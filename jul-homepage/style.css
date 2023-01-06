@@ -1,0 +1,13 @@
+body {
+	--logo-text: rgb(223, 194, 35);
+	--main-background: rgb(41, 41, 41);
+	background-color: var(--main-background);
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	color: var(--logo-text);
+	font-size: 30px;
+	font-family: monospace;
+	font-weight: bold;
+}
