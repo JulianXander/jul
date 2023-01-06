@@ -8,6 +8,6 @@ body {
 	align-items: center;
 	color: var(--logo-text);
 	font-size: 30px;
-	font-family: monospace;
+	font-family: Consolas, monospace;
 	font-weight: bold;
 }
