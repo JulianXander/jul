@@ -7,7 +7,7 @@
 "use strict";
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.runJs = exports.log = exports.timer$ = exports.subscribe = exports.complete = exports.sum = exports.subtract = exports._type = exports._error = exports._string = exports._float = exports._integer = exports._boolean = exports._any = exports.TypeOfType = exports.UnionType = exports.IntersectionType = exports.TypeType = exports.ArgumentReference = exports.FunctionType = exports.StreamType = exports.TupleType = exports.DictionaryLiteralType = exports.StringType = exports.Float = exports.Integer = exports.BooleanType = exports.Any = exports.BuiltInTypeBase = exports.deepEquals = exports._checkDictionaryType = exports._createFunction = exports._checkType = exports._callFunction = exports._branch = void 0;
+exports.runJs = exports.repeat = exports.log = exports.timer$ = exports.subscribe = exports.complete = exports.sum = exports.subtract = exports._type = exports._error = exports._string = exports._float = exports._integer = exports._boolean = exports._any = exports.TypeOfType = exports.ComplementType = exports.UnionType = exports.IntersectionType = exports.TypeType = exports.ArgumentReference = exports.FunctionType = exports.StreamType = exports.TupleType = exports.DictionaryLiteralType = exports.StringType = exports.Float = exports.Integer = exports.BooleanType = exports.Any = exports.BuiltInTypeBase = exports.deepEquals = exports._checkDictionaryType = exports._createFunction = exports._checkType = exports._callFunction = exports._branch = void 0;
 let processId = 1;
 //#region internals
 function _branch(value, ...branches) {
@@ -126,6 +126,8 @@ function isOfType(value, type) {
                         return builtInType.choiceTypes.every(coiceType => isOfType(value, coiceType));
                     case 'or':
                         return builtInType.choiceTypes.some(coiceType => isOfType(value, coiceType));
+                    case 'not':
+                        return !isOfType(value, builtInType.sourceType);
                     case 'typeOf':
                         return deepEquals(value, builtInType.value);
                     default: {
@@ -377,6 +379,15 @@ class UnionType extends BuiltInTypeBase {
     type = 'or';
 }
 exports.UnionType = UnionType;
+class ComplementType extends BuiltInTypeBase {
+    sourceType;
+    constructor(sourceType) {
+        super();
+        this.sourceType = sourceType;
+    }
+    type = 'not';
+}
+exports.ComplementType = ComplementType;
 class TypeOfType extends BuiltInTypeBase {
     value;
     constructor(value) {
@@ -764,6 +775,24 @@ exports.timer$ = _createFunction((delayMs) => {
 exports.log = _createFunction(console.log, {
     rest: {}
 });
+exports.repeat = _createFunction((count, iteratee) => {
+    for (let index = 1n; index <= count; index++) {
+        iteratee(index);
+    }
+}, {
+    singleNames: [
+        {
+            name: 'count',
+            // TODO
+            // type: Integer
+        },
+        {
+            name: 'iteratee',
+            // TODO
+            // type: Function
+        },
+    ]
+});
 exports.runJs = _createFunction(eval, {
     singleNames: [{
             name: 'js',
@@ -814,7 +843,7 @@ var __webpack_exports__ = {};
 // This entry need to be wrapped in an IIFE because it need to be isolated against other modules in the chunk.
 (() => {
 var exports = __webpack_exports__;
-const { _branch, _callFunction, _checkType, _createFunction, _checkDictionaryType, deepEquals, BuiltInTypeBase, Any, BooleanType, Integer, Float, StringType, DictionaryLiteralType, TupleType, StreamType, FunctionType, ArgumentReference, TypeType, IntersectionType, UnionType, TypeOfType, _any, _boolean, _integer, _float, _string, _error, _type, subtract, sum, complete, subscribe, timer$, log, runJs } = __webpack_require__(1);
+const { _branch, _callFunction, _checkType, _createFunction, _checkDictionaryType, deepEquals, BuiltInTypeBase, Any, BooleanType, Integer, Float, StringType, DictionaryLiteralType, TupleType, StreamType, FunctionType, ArgumentReference, TypeType, IntersectionType, UnionType, ComplementType, TypeOfType, _any, _boolean, _integer, _float, _string, _error, _type, subtract, sum, complete, subscribe, timer$, log, repeat, runJs } = __webpack_require__(1);
 const counter$ = _callFunction(timer$, [
 1000,
 ]);
@@ -831,7 +860,7 @@ return _branch(
 x,
 _createFunction(() => {return _callFunction(complete, [
 counter$,
-])}, {type:(_x) => _x === 10}),
+])}, {type:10}),
 _createFunction(() => {return null}, {
 }),
 )}, {
