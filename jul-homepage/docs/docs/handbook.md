@@ -17,7 +17,7 @@ name = §value§
 )
 ```
 
-### types
+### Typen
 Ein Typ ist eine Menge von möglichen Werten, die eine Variable annehmen kann.
 
 #### Anwendungen von Typen
@@ -32,9 +32,9 @@ Ein Typ ist eine Menge von möglichen Werten, die eine Variable annehmen kann.
 2. Builtin Types
 3. Predicate Function
 
-### functions
-#### Calling functions
-#### Creating functions
+### Funktionen
+#### Funktionen aufrufen
+#### Funktionen erzeugen
 
 ### Verzweigung (branching)
 ```
