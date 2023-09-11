@@ -20,12 +20,14 @@ name = §value§
 ### types
 
 ### functions
+#### Calling functions
+#### Creating functions
 
 ### branching
 ```
 myResult = someExpression ?
 	String => §it is a String§
-	4 => §it is 4§
+	4 => §it is the Integer 4§
 	(x: Any) =>
 		log(§hi§ x)
 		§it is something else§
