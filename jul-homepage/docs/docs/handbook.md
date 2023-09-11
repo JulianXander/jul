@@ -18,12 +18,25 @@ name = §value§
 ```
 
 ### types
+Ein Typ ist eine Menge von möglichen Werten, die eine Variable annehmen kann.
+
+#### Anwendungen von Typen
+1. Funktionsparameter
+
+	Insbesondere bei Verzweigung
+2. Funktionsrückgabe
+3. Definition
+
+#### Die verschieden Arten von Typdefinitionen
+1. Spezifischer Wert
+2. Builtin Types
+3. Predicate Function
 
 ### functions
 #### Calling functions
 #### Creating functions
 
-### branching
+### Verzweigung (branching)
 ```
 myResult = someExpression ?
 	String => §it is a String§
