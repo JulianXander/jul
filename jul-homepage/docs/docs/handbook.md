@@ -39,7 +39,7 @@ Ein Typ ist eine Menge von möglichen Werten, die eine Variable annehmen kann.
 ### Verzweigung (branching)
 ```
 myResult = someExpression ?
-	String => §it is a String§
+	Text => §it is a Text§
 	4 => §it is the Integer 4§
 	(x: Any) =>
 		log(§hi§ x)
@@ -50,18 +50,53 @@ myResult = someExpression ?
 ```
 myImportedThing = import(§./some-file.jul§)
 ```
+TODO js, ts, json, yaml
 
 ## Primitives
 
 ### Empty
+```
+test1 = ()
+```
 
 ### Boolean
+```
+test1 = true
+test2 = false
+```
 
 ### Integer
+```
+test1 = 4
+```
 
 ### Float64
+```
+test1 = 4f
+test2 = 0.5f
+```
 
-### String
+### Text
+
+Inline
+```
+test1 = §hallo§
+```
+
+Multiline
+```
+test1 = §
+	Hallo
+	# Kommentar (nicht Teil des Werts)
+	Welt
+§
+```
+
+Interpolation
+```
+test1 = 4
+test2 = §test1: §(test1)§
+```
 
 ## Complex values
 
