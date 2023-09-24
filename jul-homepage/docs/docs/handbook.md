@@ -72,6 +72,14 @@ TODO js, ts, json, yaml
 # hallo
 ```
 
+#### Regions
+```
+#region someLabel
+test1 = 1
+test2 = 2
+#endregion someLabel
+```
+
 ## Primitives
 
 ### Empty
