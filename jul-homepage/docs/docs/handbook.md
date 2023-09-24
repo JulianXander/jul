@@ -107,7 +107,41 @@ test2 = §test1: §(test1)§
 ## Container
 
 ### List
+Inline
+```
+test1 = (1 2 3 4 §hallo§)
+```
+
+Multiline
+```
+test1 = (
+	1
+	2
+	true
+	(1 2 3)
+	(
+		4
+		5
+		6
+	)
+)
+```
 
 ### Dictionary
+Inline
+```
+test1 = (a = 1 b = 2)
+```
+
+Multiline
+```
+test1 = (
+	key1 = 1
+	key2 = 3
+	blub = (
+		sub1 = §hallo§
+	)
+)
+```
 
 ### Stream
