@@ -34,7 +34,21 @@ Ein Typ ist eine Menge von möglichen Werten, die eine Variable annehmen kann.
 
 ### Funktionen
 #### Funktionen aufrufen
+```
+log(§hallo§)
+
+test1 = sum(1 2)
+test2 = sum(
+	1
+	2
+)
+test3 = 1.sum(2)
+```
 #### Funktionen erzeugen
+```
+test1 = (arg1: Text) =>
+	log(arg1)
+```
 
 ### Verzweigung (branching)
 ```
@@ -50,7 +64,13 @@ myResult = someExpression ?
 ```
 myImportedThing = import(§./some-file.jul§)
 ```
+TODO value, definitions import
 TODO js, ts, json, yaml
+
+### Kommentare
+```
+# hallo
+```
 
 ## Primitives
 
