@@ -37,12 +37,12 @@ Ein Typ ist eine Menge von möglichen Werten, die eine Variable annehmen kann.
 ```
 log(§hallo§)
 
-test1 = sum(1 2)
-test2 = sum(
+test1 = add(1 2)
+test2 = add(
 	1
 	2
 )
-test3 = 1.sum(2)
+test3 = 1.add(2)
 ```
 #### Funktionen erzeugen
 ```
