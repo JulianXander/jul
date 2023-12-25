@@ -126,6 +126,16 @@ test1 = 4
 test2 = §test1: §(test1)§
 ```
 
+Eingebettete Sprachen
+Unterstützte Sprachen: html, js
+```
+htmlText = §html
+	<div>
+		Hallo Welt
+	</div>
+§
+```
+
 ## Complex values
 
 ### Error
