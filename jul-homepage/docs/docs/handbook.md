@@ -106,12 +106,12 @@ test2 = 0.5f
 
 ### Text
 
-Inline
+#### Inline
 ```
 test1 = §hallo§
 ```
 
-Multiline
+#### Multiline
 ```
 test1 = §
 	Hallo
@@ -120,13 +120,13 @@ test1 = §
 §
 ```
 
-Interpolation
+#### Interpolation
 ```
 test1 = 4
 test2 = §test1: §(test1)§
 ```
 
-Eingebettete Sprachen
+#### Eingebettete Sprachen
 Unterstützte Sprachen: html, js
 ```
 htmlText = §html
