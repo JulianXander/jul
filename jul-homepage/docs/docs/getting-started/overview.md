@@ -4,7 +4,7 @@ jul ist eine universelle Programmiersprache, die zu JavaScript kompiliert.
 Kompiliert, graduelles? Typsystem.
 
 ## Features
-* Kompiliert nach JavaScript
+* Kompiliert zu JavaScript
 * Typsicher zur Entwickler - und Laufzeit
 * Programmierbare Typen
 * Importierte Sprachen
