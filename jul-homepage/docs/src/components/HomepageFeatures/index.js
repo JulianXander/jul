@@ -3,37 +3,37 @@ import clsx from 'clsx';
 import styles from './styles.module.css';
 
 const FeatureList = [
-  // TODO?
-  // {
-  //   title: 'Easy to Use',
-  //   Svg: require('@site/static/img/undraw_docusaurus_mountain.svg').default,
-  //   description: (
-  //     <>
-  //       Docusaurus was designed from the ground up to be easily installed and
-  //       used to get your website up and running quickly.
-  //     </>
-  //   ),
-  // },
-  // {
-  //   title: 'Focus on What Matters',
-  //   Svg: require('@site/static/img/undraw_docusaurus_tree.svg').default,
-  //   description: (
-  //     <>
-  //       Docusaurus lets you focus on your docs, and we&apos;ll do the chores. Go
-  //       ahead and move your docs into the <code>docs</code> directory.
-  //     </>
-  //   ),
-  // },
-  // {
-  //   title: 'Powered by React',
-  //   Svg: require('@site/static/img/undraw_docusaurus_react.svg').default,
-  //   description: (
-  //     <>
-  //       Extend or customize your website layout by reusing React. Docusaurus can
-  //       be extended while reusing the same header and footer.
-  //     </>
-  //   ),
-  // },
+  // TODO svgs austauschen
+  {
+    title: 'Einfach',
+    Svg: require('@site/static/img/undraw_docusaurus_mountain.svg').default,
+    description: (
+      <>
+        Minimale Syntax, klare Namen, transparente Logik.
+        Ohne Tretminen oder magische Blackboxes.
+      </>
+    ),
+  },
+  {
+    title: 'Stabil',
+    Svg: require('@site/static/img/undraw_docusaurus_tree.svg').default,
+    description: (
+      <>
+        Keine unerwarteten Laufzeitfehler durch Laufzeit-Typsicherheit
+        und Fehler als Rückgabewerte.
+      </>
+    ),
+  },
+  {
+    title: 'Mächtig',
+    Svg: require('@site/static/img/undraw_docusaurus_react.svg').default,
+    description: (
+      <>
+        Baue auf dem riesigen JavaScript Ökosystem auf mit nativen TypeScript oder JavaScript Importen.
+        Nutze dein Vorwissen für eingebettetes HTML etc.
+      </>
+    ),
+  },
 ];
 
 function Feature({ Svg, title, description }) {
