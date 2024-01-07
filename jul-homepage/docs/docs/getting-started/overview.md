@@ -1,6 +1,6 @@
 # Übersicht
 
-jul ist eine universelle Programmiersprache.  
+jul ist eine universelle Programmiersprache, die zu JavaScript kompiliert.  
 Kompiliert, graduelles? Typsystem.
 
 ## Features

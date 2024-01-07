@@ -17,8 +17,8 @@ function HomepageHeader() {
         <div className={styles.buttons}>
           <Link
             className="button button--secondary button--lg"
-            to="/docs/documentation/intro">
-            JUL Tutorial - 5min ⏱️
+            to="/docs/getting-started/quick-start">
+            JUL Schnellstart - 15min ⏱️
           </Link>
         </div>
       </div>
