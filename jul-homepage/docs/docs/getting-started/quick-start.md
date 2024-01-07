@@ -16,7 +16,7 @@ https://code.visualstudio.com/
 ### vscode-jul-language-service
 TODO
 
-## Setup (CLI)
+## Hallo Welt (CLI)
 
 ### jul-config
 jul-config.yaml anlegen mit folgendem Inhalt:
@@ -40,7 +40,7 @@ jul
 node out/bundle.js
 ```
 
-## Setup (UI)
+## Hallo Welt (UI)
 
 ### jul-config
 jul-config.yaml anlegen mit folgendem Inhalt:
