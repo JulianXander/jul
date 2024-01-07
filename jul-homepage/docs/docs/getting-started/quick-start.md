@@ -24,7 +24,7 @@ jul-config.yaml anlegen mit folgendem Inhalt:
 entryFilePath: my-file.jul
 ```
 
-### jul Datei
+### JUL Datei
 my-file.jul anlegen mit folgendem Inhalt:
 ```jul
 log(§Hallo Welt§)
@@ -48,7 +48,7 @@ jul-config.yaml anlegen mit folgendem Inhalt:
 entryFilePath: my-file.jul
 ```
 
-### jul Datei
+### JUL Datei
 my-file.jul anlegen mit folgendem Inhalt:
 ```jul
 value = §Hallo Welt§
