@@ -52,6 +52,7 @@ entryFilePath: my-file.jul
 my-file.jul anlegen mit folgendem Inhalt:
 ```jul
 value = §Hallo Welt§
+log(value)
 runJs(§js
   document.body.innerText = §(value)
 §)
