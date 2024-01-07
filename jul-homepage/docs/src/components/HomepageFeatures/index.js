@@ -2,11 +2,11 @@ import React from 'react';
 import clsx from 'clsx';
 import styles from './styles.module.css';
 
+// https://www.svgrepo.com/
 const FeatureList = [
-  // TODO svgs austauschen
   {
     title: 'Einfach',
-    Svg: require('@site/static/img/undraw_docusaurus_mountain.svg').default,
+    Svg: require('@site/static/img/paper-plane-svgrepo-com.svg').default,
     description: (
       <>
         Minimale Syntax, klare Namen, transparente Logik.
@@ -16,7 +16,7 @@ const FeatureList = [
   },
   {
     title: 'Stabil',
-    Svg: require('@site/static/img/undraw_docusaurus_tree.svg').default,
+    Svg: require('@site/static/img/helmet-svgrepo-com.svg').default,
     description: (
       <>
         Keine unerwarteten Laufzeitfehler durch Laufzeit-Typsicherheit
@@ -26,7 +26,7 @@ const FeatureList = [
   },
   {
     title: 'Mächtig',
-    Svg: require('@site/static/img/undraw_docusaurus_react.svg').default,
+    Svg: require('@site/static/img/skyline-3-svgrepo-com.svg').default,
     description: (
       <>
         Baue auf dem riesigen JavaScript Ökosystem auf mit nativen TypeScript oder JavaScript Importen.

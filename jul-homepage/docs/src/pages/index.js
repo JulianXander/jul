@@ -18,7 +18,7 @@ function HomepageHeader() {
           <Link
             className="button button--secondary button--lg"
             to="/docs/getting-started/quick-start">
-            JUL Schnellstart - 15min ⏱️
+            Schnellstart - 15min ⏱️
           </Link>
         </div>
       </div>
