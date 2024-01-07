@@ -19,10 +19,16 @@ TODO
 ## Setup (CLI)
 
 ### jul-config
-TODO
+jul-config.yaml anlegen mit folgendem Inhalt:
+```yaml
+entryFilePath: my-file.jul
+```
 
 ### jul Datei
+my-file.jul anlegen mit folgendem Inhalt:
+```jul
 TODO
+```
 
 ### Kompilieren
 ```shell
@@ -37,10 +43,16 @@ node out/bundle.js
 ## Setup (UI)
 
 ### jul-config
-TODO
+jul-config.yaml anlegen mit folgendem Inhalt:
+```yaml
+entryFilePath: my-file.jul
+```
 
 ### jul Datei
+my-file.jul anlegen mit folgendem Inhalt:
+```jul
 TODO
+```
 
 ### HTML Datei
 index.html anlegen mit folgendem Inhalt:
