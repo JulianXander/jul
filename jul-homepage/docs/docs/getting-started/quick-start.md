@@ -27,7 +27,7 @@ entryFilePath: my-file.jul
 ### jul Datei
 my-file.jul anlegen mit folgendem Inhalt:
 ```jul
-TODO
+log(§Hallo Welt§)
 ```
 
 ### Kompilieren
@@ -51,7 +51,10 @@ entryFilePath: my-file.jul
 ### jul Datei
 my-file.jul anlegen mit folgendem Inhalt:
 ```jul
-TODO
+value = §Hallo Welt§
+runJs(§js
+  document.body.innerText = §(value)
+§)
 ```
 
 ### HTML Datei
@@ -61,7 +64,7 @@ index.html anlegen mit folgendem Inhalt:
 <html>
 
 <head>
-  <script type="text/javascript" src="out/bundle.js"></script>
+  <script defer type="text/javascript" src="out/bundle.js"></script>
 </head>
 
 <body>
