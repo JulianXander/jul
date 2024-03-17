@@ -37,7 +37,15 @@ Per Konvention beginnen Typvariablen und Funktionen, die Typen liefern mit einem
 
 #### Dictionary Type Literal
 ```
+MyDictionaryType = (
+	field1: Text
+	field2: Integer
+)
+```
 
+#### Function Type Literal
+```
+MyFunctionType = (param1: Text) :> Any
 ```
 
 ### Funktionen
