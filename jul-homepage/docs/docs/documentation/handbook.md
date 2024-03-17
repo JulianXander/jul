@@ -19,6 +19,7 @@ name = §value§
 
 ### Typen
 Ein Typ ist eine Menge von möglichen Werten, die eine Variable annehmen kann.
+Per Konvention beginnen Typvariablen und Funktionen, die Typen liefern mit einem Großbuchstaben (Pascalcase).
 
 #### Anwendungen von Typen
 1. Funktionsparameter
@@ -29,8 +30,15 @@ Ein Typ ist eine Menge von möglichen Werten, die eine Variable annehmen kann.
 
 #### Die verschieden Arten von Typdefinitionen
 1. Spezifischer Wert
-2. Builtin Types
-3. Predicate Function
+2. Dictionary Type Literal
+3. Function Type Literal
+4. Builtin Types
+5. Predicate Function
+
+#### Dictionary Type Literal
+```
+
+```
 
 ### Funktionen
 #### Funktionen aufrufen
@@ -183,3 +191,32 @@ test1 = (
 ```
 
 ### Stream
+Ein Stream repräsentiert einen Wert, der sich über die Zeit verändern kann.
+Der Stream enthält immer den aktuellen (letzten) Wert, beginnend mit einem Startwert.
+Mit push kann der Wert geändert Werten.
+Auf Wertänderung kann mit subscribe reagiert werden.
+Wenn der Stream completed ist, dann kann sicht der Wert nicht mehr ändern.
+Per Konvention enden Streamvariable und Funktionen, die Streams liefern mit $ (Finnish Notation).
+
+#### Stream Operationen
+TODO
+value
+ValueType
+push
+subscribe
+complete
+
+#### Stream erzeugen
+TODO
+
+#### Stream transformieren
+TODO
+
+## Namenskonventionen
+
+| Notation | betrifft | Beispiel |
+|---|---|---|
+| Camel case | Variablen, Parameter, Felder | myVariable |
+| Pascal case | Typvariablen | MyType |
+| Finnish Notation | Streamvariablen | myTimer$, MyType$ |
+| Kebap case | Dateinamen | my-example.jul |
