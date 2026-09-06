@@ -11,10 +11,10 @@ name = §value§
 (
 	name1
 	name2
-) = (
+) = [
 	name1 = §value1§
 	name2 = §value2§
-)
+]
 ```
 
 ### types

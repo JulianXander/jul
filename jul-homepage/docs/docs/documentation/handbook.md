@@ -11,10 +11,10 @@ name = §value§
 (
 	name1
 	name2
-) = (
+) = [
 	name1 = §value1§
 	name2 = §value2§
-)
+]
 ```
 
 ### Typen
@@ -37,10 +37,10 @@ Per Konvention beginnen Typvariablen und Funktionen, die Typen liefern mit einem
 
 #### Dictionary Type Literal
 ```
-MyDictionaryType = (
+MyDictionaryType = [
 	field1: Text
 	field2: Integer
-)
+]
 ```
 
 #### Function Type Literal
@@ -59,6 +59,15 @@ test2 = add(
 	2
 )
 test3 = 1.add(2)
+```
+Die runde Klammer ist die Argumentliste, eckige Klammern sind Daten. Derselbe Inhalt
+bedeutet daher je nach Klammer etwas anderes:
+```
+myFunction(a = 1 b = 2)     # zwei benannte Argumente
+myFunction([a = 1 b = 2])   # ein Dictionary als ein Argument
+
+restFunction(1 2)           # restParameter = [1 2]
+restFunction([1 2])         # restParameter = [[1 2]]
 ```
 #### Funktionen erzeugen
 ```
@@ -100,7 +109,7 @@ test2 = 2
 
 ### Empty
 ```
-test1 = ()
+test1 = []
 ```
 
 ### Boolean
@@ -163,39 +172,39 @@ htmlText = §html
 ### List
 Inline
 ```
-test1 = (1 2 3 4 §hallo§)
+test1 = [1 2 3 4 §hallo§]
 ```
 
 Multiline
 ```
-test1 = (
+test1 = [
 	1
 	2
 	true
-	(1 2 3)
-	(
+	[1 2 3]
+	[
 		4
 		5
 		6
-	)
-)
+	]
+]
 ```
 
 ### Dictionary
 Inline
 ```
-test1 = (a = 1 b = 2)
+test1 = [a = 1 b = 2]
 ```
 
 Multiline
 ```
-test1 = (
+test1 = [
 	key1 = 1
 	key2 = 3
-	blub = (
+	blub = [
 		sub1 = §hallo§
-	)
-)
+	]
+]
 ```
 
 ### Stream
