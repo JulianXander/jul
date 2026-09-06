@@ -1,0 +1,490 @@
+# Fehlercodes
+
+Jede Meldung des Compilers trägt einen Code der Form `JUL1234`. Der Code ist stabil: Er ändert sich nicht, wenn der Meldungstext umformuliert oder übersetzt wird, und eine einmal vergebene Nummer wird nie wieder verwendet.
+
+In der Konsole sieht eine Meldung so aus:
+
+```
+my-file.jul:20:3 - SyntaxError JUL1151: Expected a nested key
+```
+
+Im Editor erscheint der Code hinter der Meldung als `jul(1151)`.
+
+## Kategorie und Schweregrad
+
+Jeder Code hat eine **Kategorie**, die sagt, welche Phase des Compilers das Problem gefunden hat und wie grundlegend es ist:
+
+| Kategorie | Bedeutung |
+| --- | --- |
+| `syntax` | Der Code ließ sich grammatikalisch nicht lesen. Es entsteht kein brauchbarer Syntaxbaum. |
+| `semantic` | Der Baum steht, aber das Konstrukt ist an dieser Stelle nicht erlaubt, ein Name kollidiert oder ein Import lässt sich nicht auflösen. |
+| `type` | Der Typprüfer hat einen Widerspruch gefunden. |
+
+Dazu einen **Schweregrad** — `error`, `warning` oder `hint`. Derzeit sind alle Codes `error`, brechen die Kompilierung also ab.
+
+## Nummernbereiche
+
+| Bereich | Kategorie | Thema |
+| --- | --- | --- |
+| 1000–1049 | syntax | Zeichen und Token |
+| 1050–1099 | syntax | Erwartete Konstrukte |
+| 1100–1149 | syntax | Zeilen und Einrückung |
+| 1150–1199 | syntax | Nicht geparster Code |
+| 1200–1249 | syntax | Eingebettetes JSON |
+| 2000–2099 | semantic | Destructuring |
+| 2100–2199 | semantic | Definitionen und Ausdrücke |
+| 2200–2299 | semantic | Dictionary-Felder |
+| 2300–2399 | semantic | Escaped Names |
+| 2400–2499 | semantic | Parameter |
+| 3000–3099 | semantic | Import |
+| 4000–4099 | semantic | Namen und Gültigkeitsbereiche |
+| 5000–5199 | type | Typprüfung |
+
+---
+
+## Syntax
+
+### JUL1000 — Unerwartetes Zeichen {#jul1000}
+
+`syntax` · `error` · `Unexpected character: X while looking for: Y`
+
+An dieser Stelle wurde ein bestimmtes Zeichen erwartet, gefunden wurde ein anderes. Typisch bei einer fehlenden schließenden Klammer oder einem vergessenen Trennzeichen.
+
+### JUL1001 — Code endet zu früh {#jul1001}
+
+`syntax` · `error` · `End of code reached while looking for X`
+
+Die Datei endet, während der Compiler noch auf etwas wartet — zum Beispiel auf eine schließende Klammer oder ein abschließendes `§`.
+
+```jul
+log(§Hallo Welt§
+```
+
+### JUL1002 — Muster am Dateiende {#jul1002}
+
+`syntax` · `error` · `Can not match regex at end of code`
+
+Wie JUL1001, aber beim Einlesen eines einzelnen Wortes: Die Datei ist zu Ende, bevor das erwartete Zeichenmuster beginnen konnte.
+
+### JUL1010 — Ungültiger Name {#jul1010}
+
+`syntax` · `error` · `Invalid name`
+
+Ein Name muss mit einem Buchstaben beginnen und darf danach Buchstaben und Ziffern enthalten, optional gefolgt von `$`. Namen, die damit nicht darstellbar sind, müssen als Escaped Name geschrieben werden — siehe JUL2302.
+
+### JUL1011 — Ungültiger Index {#jul1011}
+
+`syntax` · `error` · `Invalid index syntax`
+
+Nach dem `/` eines Indexzugriffs wurde eine Zahl ab 1 erwartet. JUL zählt Elemente ab 1, `0` ist deshalb kein gültiger Index.
+
+```jul
+werte = [10 20 30]
+log(werte/1)
+```
+
+### JUL1012 — Keine gültige Zahl {#jul1012}
+
+`syntax` · `error` · `not a valid number`
+
+Der Zahlenliteral-Aufbau stimmt nicht. Gültig sind ganze Zahlen (`42`), negative Zahlen (`-7`), Dezimalzahlen (`1.5`) und Float-Literale mit angehängtem `f` (`1.5f`). Führende Nullen sind nicht erlaubt.
+
+### JUL1013 — Ungültige Sprachkennung {#jul1013}
+
+`syntax` · `error` · `language identifier`
+
+Bei einem eingebetteten Fremdsprachen-Block wurde eine Sprachkennung aus Kleinbuchstaben erwartet, etwa `js`.
+
+```jul
+runJs(§js
+	console.log('hi')
+§)
+```
+
+### JUL1014 — Ungültiger Text {#jul1014}
+
+`syntax` · `error` · `Invalid String Syntax`
+
+Ein Textliteral zwischen `§`-Zeichen ist fehlerhaft aufgebaut. Ein einzelnes `§` innerhalb eines Textes muss als `§§` geschrieben werden.
+
+### JUL1050 — Kein passendes Konstrukt {#jul1050}
+
+`syntax` · `error` · `Expected one of: …`
+
+An dieser Stelle war eines von mehreren möglichen Konstrukten erlaubt, aber keines passte. Die Meldung nennt die Namen der Parser, die versucht wurden — das ist der genaueste Hinweis darauf, was hier hätte stehen dürfen.
+
+### JUL1100 — Zeilenanfang erwartet {#jul1100}
+
+`syntax` · `error` · `columnIndex=…, but should be at start of line`
+
+Das Konstrukt muss am Zeilenanfang beginnen, steht aber eingerückt oder hinter anderem Code. JUL ist zeilen- und einrückungsbasiert; die Position in der Zeile ist Teil der Grammatik.
+
+### JUL1101 — Zeilenende erwartet {#jul1101}
+
+`syntax` · `error` · `columnIndex=…, but should be at end of line`
+
+Nach diesem Konstrukt darf in derselben Zeile nichts mehr folgen.
+
+### JUL1102 — Rest der Zeile nicht lesbar {#jul1102}
+
+`syntax` · `error` · `multilineParser should parse until end of row`
+
+Der Anfang der Zeile ließ sich lesen, der Rest nicht. Häufig eine nicht geschlossene Klammer, deren Inhalt sich über mehrere Zeilen zieht.
+
+```jul
+4 ?
+	4 =>
+		log(
+			4)
+```
+
+### JUL1150 — Code nicht vollständig lesbar {#jul1150}
+
+`syntax` · `error` · `Failed to parse until end of code`
+
+Der Compiler konnte die Datei nicht bis zum Ende verarbeiten. Der gemeldete Ort ist die Stelle, ab der es nicht weiterging.
+
+### JUL1151 — Schlüssel fehlt {#jul1151}
+
+`syntax` · `error` · `Expected a nested key`
+
+Nach dem `/` einer verschachtelten Referenz fehlt der Name oder Index.
+
+```jul
+person = [name = §Ada§]
+log(person/)
+```
+
+Richtig ist `person/name`.
+
+### JUL1152 — Ausdruck erwartet {#jul1152}
+
+`syntax` · `error` · `expression expected`
+
+An dieser Stelle muss ein Wert stehen, sie ist aber leer — etwa ein fehlendes Element in einer Liste oder ein leeres Klammerpaar, wo ein Wert erwartet wird.
+
+### JUL1200 — Ungültiges JSON {#jul1200}
+
+`syntax` · `error` · Meldung des JSON-Parsers
+
+Eine importierte `.json`-Datei ließ sich nicht lesen. Der Text stammt direkt vom JSON-Parser; die Position zeigt auf den Dateianfang, nicht auf die Fehlerstelle innerhalb der JSON-Datei.
+
+---
+
+## Destructuring
+
+### JUL2000 — Spread beim Destructuring nicht erlaubt {#jul2000}
+
+`semantic` · `error` · `spread not allowed for destructuring`
+
+Auf der linken Seite einer Zuweisung darf kein `...` stehen.
+
+### JUL2001 — TypeGuard beim Destructuring nicht erlaubt {#jul2001}
+
+`semantic` · `error` · `typeGuard not allowed for destructuring`
+
+An dieser Stelle des Destructurings ist keine Typangabe mit `:` erlaubt.
+
+### JUL2002 — Wert fehlt beim Destructuring {#jul2002}
+
+`semantic` · `error` · `assignedValue missing for destructuring`
+
+Zum Destructuring fehlt die rechte Seite.
+
+```jul
+(a b) = [4 5]
+```
+
+### JUL2003 — Leeres Destructuring {#jul2003}
+
+`semantic` · `error` · `destructuring fields must not be empty`
+
+`() = …` bindet keinen einzigen Namen und ist deshalb nicht erlaubt.
+
+### JUL2004 — Ungültiger Feldname beim Destructuring {#jul2004}
+
+`semantic` · `error` · `… is not a valid expression for destructuring field name`
+
+Auf der linken Seite dürfen nur Namen stehen, keine berechneten Ausdrücke.
+
+### JUL2005 — Spread beim Destructuring noch nicht unterstützt {#jul2005}
+
+`semantic` · `error` · `spread is not yet supported for destructuring`
+
+Das Sammeln übriger Felder in einen Rest ist beim Destructuring noch nicht umgesetzt. Anders als die meisten Meldungen beschreibt dieser Code keine Regelverletzung, sondern eine Lücke im Compiler.
+
+---
+
+## Definitionen und Ausdrücke
+
+### JUL2100 — Wert fehlt bei Definition {#jul2100}
+
+`semantic` · `error` · `assignedValue missing for definition`
+
+Nach dem `=` einer Definition fehlt der Wert.
+
+```jul
+x = 1
+```
+
+### JUL2101 — Spread hier nicht erlaubt {#jul2101}
+
+`semantic` · `error` · `spread not allowed for valueExpression`
+
+An dieser Stelle wird ein einzelner Wert erwartet, `...` ist nur innerhalb von Datenliteralen und Argumentlisten sinnvoll.
+
+### JUL2102 — TypeGuard hier nicht erlaubt {#jul2102}
+
+`semantic` · `error` · `typeGuard not allowed for valueExpression`
+
+Eine Typangabe mit `:` gehört an eine Definition oder einen Parameter, nicht an einen freistehenden Ausdruck.
+
+### JUL2103 — Definition hier nicht erlaubt {#jul2103}
+
+`semantic` · `error` · `definition not allowed for valueExpression`
+
+An dieser Stelle wird ein Wert erwartet, keine Zuweisung mit `=`.
+
+### JUL2104 — Klammerausdruck nicht verwertbar {#jul2104}
+
+`semantic` · `error` · `could not convert bracketedExpression to ValueExpression`
+
+Der Inhalt der Klammer ergibt in dieser Position kein gültiges Konstrukt — etwa eine Mischung aus benannten und unbenannten Feldern, die weder Liste noch Dictionary ist.
+
+### JUL2105 — Daten gehören in eckige Klammern {#jul2105}
+
+`semantic` · `error` · `data literal must use square brackets [ ]`
+
+Die Klammer kodiert in JUL die Rolle. **Runde Klammern sind Bindungsstellen** — Argumentliste, Parameterliste, Destructuring-Ziel. **Eckige Klammern sind Daten** — List, Dictionary, DictionaryType und Empty.
+
+```jul
+werte = [1 2 3]
+person = [name = §Ada§]
+typ = [name: Text]
+leer = []
+```
+
+Ein rundes Datenliteral wie `werte = (1 2 3)` ist deshalb ein Fehler.
+
+---
+
+## Dictionary-Felder
+
+### JUL2200 — TypeGuard bei Spread-Feld nicht erlaubt {#jul2200}
+
+`semantic` · `error` · `typeGuard is not allowed for spread dictionary field`
+
+Ein mit `...` eingefügtes Feld bringt seine Typen mit; eine eigene Typangabe ist nicht erlaubt.
+
+### JUL2201 — Definition bei Spread-Feld nicht erlaubt {#jul2201}
+
+`semantic` · `error` · `definition is not allowed for spread dictionary field`
+
+Ein Spread-Feld übernimmt Werte, es kann ihnen keine neuen zuweisen.
+
+### JUL2202 — Wert fehlt bei Dictionary-Feld {#jul2202}
+
+`semantic` · `error` · `assignedValue missing for singleDictionaryField`
+
+Einem benannten Feld fehlt der Wert nach dem `=`.
+
+```jul
+person = [name = §Ada§]
+```
+
+### JUL2203 — Definition in DictionaryType nicht erlaubt {#jul2203}
+
+`semantic` · `error` · `definition is not allowed for dictionaryType field`
+
+Ein DictionaryType beschreibt nur Typen. Statt `=` gehört dorthin ein `:`.
+
+```jul
+typ = [name: Text]
+```
+
+### JUL2204 — TypeGuard bei Spread in DictionaryType nicht erlaubt {#jul2204}
+
+`semantic` · `error` · `typeGuard is not allowed for spread dictionaryType field`
+
+Wie JUL2200, im DictionaryType.
+
+---
+
+## Escaped Names
+
+### JUL2300 — Escaped Name über mehrere Zeilen {#jul2300}
+
+`semantic` · `error` · `escaped name can not be a multiline string literal`
+
+Ein in `§` geschriebener Name muss in einer Zeile stehen.
+
+### JUL2301 — Escaped Name mit Interpolation {#jul2301}
+
+`semantic` · `error` · `escaped name can not contain string interpolation`
+
+Ein Name muss zur Übersetzungszeit feststehen und darf deshalb keinen eingesetzten Wert enthalten.
+
+### JUL2302 — Ungültiger Escaped Name {#jul2302}
+
+`semantic` · `error` · `… is not a valid expression for escapable name`
+
+An dieser Stelle wird ein Name erwartet — entweder direkt geschrieben oder als Text zwischen `§`-Zeichen, wenn er Sonderzeichen enthält.
+
+---
+
+## Parameter
+
+### JUL2400 — Ungültige Parameterquelle {#jul2400}
+
+`semantic` · `error` · `… is not a valid expression for parameter source`
+
+Die Quelle, aus der ein Parameter befüllt wird, muss ein Name sein.
+
+### JUL2401 — Rest-Parameter nicht am Ende {#jul2401}
+
+`semantic` · `error` · `Rest argument must be last.`
+
+Ein Rest-Parameter sammelt alle übrigen Werte ein und muss deshalb an letzter Stelle stehen.
+
+```jul
+f = (erster ...weitere) => erster
+```
+
+---
+
+## Import
+
+### JUL3000 — Import ohne Argument {#jul3000}
+
+`semantic` · `error` · `arguments missing for import`
+
+`import` braucht den Pfad der einzubindenden Datei.
+
+```jul
+werte = import(§./werte.jul§)
+```
+
+### JUL3010 — Unbekannte Dateiendung beim Import {#jul3010}
+
+`semantic` · `error` · `Unexpected extension for import: …`
+
+Importierbar sind `.jul`, `.json`, `.yaml`, `.ts` und `.js`.
+
+### JUL3020 — Importierte Datei nicht gefunden {#jul3020}
+
+`semantic` · `error` · `File not found: …`
+
+Der angegebene Pfad existiert nicht. Er wird relativ zur importierenden Datei aufgelöst.
+
+```jul
+werte = import(§./gibtsnicht.jul§)
+```
+
+Dieser Fehler hängt nicht vom Quelltext ab, sondern vom Dateisystem: Derselbe unveränderte Code kann fehlerfrei sein, sobald die Datei existiert.
+
+### JUL3030 — Dynamischer Import nicht erlaubt {#jul3030}
+
+`semantic` · `error` · `dynamic import not allowed`
+
+Der Pfad muss ein Textliteral sein, kein berechneter Wert. Nur so kann der Compiler die Abhängigkeiten vor dem Ausführen bestimmen.
+
+---
+
+## Namen und Gültigkeitsbereiche
+
+### JUL4000 — Name bereits vergeben {#jul4000}
+
+`semantic` · `error` · `… is already defined`
+
+Der Name wurde im selben Gültigkeitsbereich schon definiert.
+
+```jul
+y = 1
+y = 2
+```
+
+### JUL4001 — Name nicht definiert {#jul4001}
+
+`semantic` · `error` · `… is not defined.`
+
+Der Name ist weder im Code noch in der Standardbibliothek zu finden. Häufig ein Tippfehler oder ein fehlender Import.
+
+### JUL4002 — Name vor seiner Definition benutzt {#jul4002}
+
+`semantic` · `error` · `… is used before it is defined.`
+
+Definitionen gelten ab ihrer Zeile. Eine Referenz weiter oben findet den Namen nicht.
+
+```jul
+log(x)
+x = 1
+```
+
+### JUL4003 — Name verdeckt äußere Definition {#jul4003}
+
+`semantic` · `error` · `… is already defined in upper scope`
+
+Der Name existiert bereits in einem umgebenden Gültigkeitsbereich. JUL verbietet das Verdecken, weil dabei leicht die falsche Definition getroffen wird.
+
+---
+
+## Typprüfung
+
+### JUL5000 — Wert passt nicht zum TypeGuard {#jul5000}
+
+`type` · `error`
+
+Der zugewiesene Wert erfüllt den bei der Definition angegebenen Typ nicht.
+
+```jul
+x: Text = 4
+```
+
+Die Meldung nennt den tatsächlichen und den erwarteten Typ.
+
+### JUL5001 — Feld passt nicht zum TypeGuard {#jul5001}
+
+`type` · `error`
+
+Wie JUL5000, für ein einzelnes Feld beim Destructuring.
+
+### JUL5002 — TypeGuard ist kein Typ {#jul5002}
+
+`type` · `error`
+
+Nach dem `:` muss ein Typ stehen. In JUL sind Typen gewöhnliche Werte — der hier angegebene ist aber keiner.
+
+### JUL5050 — Argument passt nicht zum Parameter {#jul5050}
+
+`type` · `error`
+
+Ein Argument des Aufrufs erfüllt den Typ des zugehörigen Parameters nicht, oder die Anzahl der Argumente stimmt nicht.
+
+```jul
+f = (n: Integer) => n
+f(§Text§)
+```
+
+### JUL5100 — Rückgabetyp passt nicht {#jul5100}
+
+`type` · `error`
+
+Der tatsächliche Rückgabetyp der Funktion erfüllt den deklarierten nicht.
+
+### JUL5150 — Branch ist keine Funktion {#jul5150}
+
+`type` · `error` · `Expected branch to be a function.`
+
+Die Zweige eines `?` sind Funktionen, die über ihren Parametertyp entscheiden, ob sie greifen.
+
+```jul
+n ?
+	0 => §null§
+	() => §etwas anderes§
+```
+
+### JUL5160 — Feld im Typ nicht gefunden {#jul5160}
+
+`type` · `error` · `Failed to dereference … in type …`
+
+Das angesprochene Feld gibt es im Typ des Werts nicht. Die Meldung zeigt den Typ, in dem gesucht wurde.
