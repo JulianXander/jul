@@ -132,8 +132,8 @@ Nach diesem Konstrukt darf in derselben Zeile nichts mehr folgen.
 Der Anfang der Zeile ließ sich lesen, der Rest nicht. Häufig eine nicht geschlossene Klammer, deren Inhalt sich über mehrere Zeilen zieht.
 
 ```jul
-4 ?
-	4 =>
+?(4)
+	[4] =>
 		log(
 			4)
 ```
@@ -454,6 +454,23 @@ Wie JUL5000, für ein einzelnes Feld beim Destructuring.
 
 Nach dem `:` muss ein Typ stehen. In JUL sind Typen gewöhnliche Werte — der hier angegebene ist aber keiner.
 
+### JUL5003 — Params-Typ ist keine Argumentkollektion {#jul5003}
+
+`type` · `error` · `Expected the params type to describe an argument collection.`
+
+Ein Params-Typ wird gegen die Argumentkollektion geprüft, und die ist eine List, ein Dictionary
+oder Empty. Beschreibt er etwas, das nie eine Kollektion sein kann, lässt sich die Funktion nicht
+aufrufen — und als Branch greift sie ebenfalls nie.
+
+```jul
+f = Integer => 0     # nie aufrufbar: geprüft würde [1] gegen Integer
+f = [Integer] => 0   # gemeint war das
+```
+
+Gemeldet wird nur, wenn der Typ bewohnt ist. `Never` fällt nicht darunter, denn dort gibt es keinen
+Wert, der die Regel verletzen könnte — und schreiben lässt sich `Never` ohnehin nicht, es entsteht
+nur aus Typarithmetik.
+
 ### JUL5050 — Argument passt nicht zum Parameter {#jul5050}
 
 `type` · `error`
@@ -475,11 +492,11 @@ Der tatsächliche Rückgabetyp der Funktion erfüllt den deklarierten nicht.
 
 `type` · `error` · `Expected branch to be a function.`
 
-Die Zweige eines `?` sind Funktionen, die über ihren Parametertyp entscheiden, ob sie greifen.
+Die Zweige eines `?` sind Funktionen, die über ihren Kopf entscheiden, ob sie greifen.
 
 ```jul
-n ?
-	0 => §null§
+?(n)
+	[0] => §null§
 	() => §etwas anderes§
 ```
 
