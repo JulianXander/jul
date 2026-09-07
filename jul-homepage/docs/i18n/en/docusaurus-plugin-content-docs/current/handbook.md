@@ -25,9 +25,9 @@ name = §value§
 
 ### branching
 ```
-myResult = someExpression ?
-	String => §it is a String§
-	4 => §it is the Integer 4§
+myResult = ?(someExpression)
+	[Text] => §it is a Text§
+	[4] => §it is the Integer 4§
 	(x: Any) =>
 		log(§hi§ x)
 		§it is something else§

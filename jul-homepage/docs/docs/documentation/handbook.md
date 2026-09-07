@@ -77,9 +77,9 @@ test1 = (arg1: Text) =>
 
 ### Verzweigung (branching)
 ```
-myResult = someExpression ?
-	Text => §it is a Text§
-	4 => §it is the Integer 4§
+myResult = ?(someExpression)
+	[Text] => §it is a Text§
+	[4] => §it is the Integer 4§
 	(x: Any) =>
 		log(§hi§ x)
 		§it is something else§
