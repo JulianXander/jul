@@ -483,6 +483,19 @@ n ?
 	() => §etwas anderes§
 ```
 
+### JUL5151 — Wert ist keine Funktion {#jul5151}
+
+`type` · `error` · `Expected a function to call.`
+
+Aufgerufen werden kann nur eine Funktion. Steht vor der Argumentliste etwas anderes, ist der Aufruf
+kein Aufruf — häufig eine verwechselte Klammer, denn runde Klammern sind Bindungsstellen und keine
+Datenliterale.
+
+```jul
+a = 1
+a(1)
+```
+
 ### JUL5160 — Feld im Typ nicht gefunden {#jul5160}
 
 `type` · `error` · `Failed to dereference … in type …`
