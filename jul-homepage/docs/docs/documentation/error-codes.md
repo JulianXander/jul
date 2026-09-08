@@ -359,18 +359,17 @@ f = (erster ...weitere) => erster
 
 `semantic` · `warning` · `This value is discarded. Expected N arguments, got M.`
 
-Ein Wert steht im Quelltext und kommt nirgends an, weil das Ziel nur die vorderen aufnimmt.
+Ein Argument steht im Quelltext und kommt nirgends an, weil die Parameterliste es nicht aufnimmt.
 
 ```jul
 f = (a: Integer) => a
-f(1 2)                           # die 2 wird verworfen
-
-x: [Integer Integer] = [1 2 3]   # die 3 wird verworfen
+f(1 2)                  # die 2 wird verworfen
+f(a = 1 b = 2)          # b = 2 wird verworfen, es gibt keinen Parameter b
 ```
 
-Ein längerer Wert ist zulässig: `[Integer Integer]` akzeptiert auch ein Tupel mit drei Elementen,
-so wie `[a: Integer]` ein Dictionary mit weiteren Feldern akzeptiert. Deshalb ist dies eine
-Warnung — die Kompilierung läuft weiter.
+Mehr Argumente zu übergeben ist zulässig: Ein Typ nennt Anforderungen, ein Wert darf sie
+übertreffen. Deshalb ist dies eine Warnung — die Kompilierung läuft weiter, und der Aufruf
+verhält sich wie ohne die überzähligen Argumente.
 
 Gemeldet wird nur, was an derselben Stelle geschrieben steht. Nicht gemeldet werden ein Spread,
 eine Variable mit längerem Wert, der gebranchte Wert eines `?` und alles, was ein Rest-Parameter
@@ -378,10 +377,24 @@ aufnimmt:
 
 ```jul
 werte = [1 2 3]
-f(...werte)                      # keine Warnung
+f(...werte)             # keine Warnung
 
 g = (...alle: Or([] List(Integer))) => alle
-g(1 2 3)                         # keine Warnung
+g(1 2 3)                # keine Warnung
+```
+
+Eine Zuweisung verwirft nichts, dort gibt es die Warnung also nicht. Der TypeGuard prüft den
+Wert, er schneidet ihn nicht zurecht:
+
+```jul
+x: [a: Integer] = [a = 1 b = 2]
+x/b                     # 2 — b ist weiterhin da
+```
+
+Beim Destructuring dagegen bleibt nur, was gebunden wird:
+
+```jul
+(a) = [a = 1 b = 2]     # b = 2 wird verworfen, niemand bindet es
 ```
 
 ---
