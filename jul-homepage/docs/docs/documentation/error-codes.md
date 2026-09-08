@@ -20,7 +20,7 @@ Jeder Code hat eine **Kategorie**, die sagt, welche Phase des Compilers das Prob
 | `semantic` | Der Baum steht, aber das Konstrukt ist an dieser Stelle nicht erlaubt, ein Name kollidiert oder ein Import lässt sich nicht auflösen. |
 | `type` | Der Typprüfer hat einen Widerspruch gefunden. |
 
-Dazu einen **Schweregrad** — `error`, `warning` oder `hint`. Derzeit sind alle Codes `error`, brechen die Kompilierung also ab.
+Dazu einen **Schweregrad** — `error`, `warning` oder `hint`. Nur `error` bricht die Kompilierung ab; `warning` und `hint` erscheinen in der Ausgabe und im Editor, das Ergebnis entsteht trotzdem.
 
 ## Nummernbereiche
 
@@ -36,6 +36,7 @@ Dazu einen **Schweregrad** — `error`, `warning` oder `hint`. Derzeit sind alle
 | 2200–2299 | semantic | Dictionary-Felder |
 | 2300–2399 | semantic | Escaped Names |
 | 2400–2499 | semantic | Parameter |
+| 2500–2599 | semantic | Verworfene Werte |
 | 3000–3099 | semantic | Import |
 | 4000–4099 | semantic | Namen und Gültigkeitsbereiche |
 | 5000–5199 | type | Typprüfung |
@@ -348,6 +349,39 @@ Ein Rest-Parameter sammelt alle übrigen Werte ein und muss deshalb an letzter S
 
 ```jul
 f = (erster ...weitere) => erster
+```
+
+---
+
+## Verworfene Werte
+
+### JUL2500 — Wert wird verworfen {#jul2500}
+
+`semantic` · `warning` · `This value is discarded. Expected N arguments, got M.`
+
+Ein Wert steht im Quelltext und kommt nirgends an, weil das Ziel nur die vorderen aufnimmt.
+
+```jul
+f = (a: Integer) => a
+f(1 2)                           # die 2 wird verworfen
+
+x: [Integer Integer] = [1 2 3]   # die 3 wird verworfen
+```
+
+Ein längerer Wert ist zulässig: `[Integer Integer]` akzeptiert auch ein Tupel mit drei Elementen,
+so wie `[a: Integer]` ein Dictionary mit weiteren Feldern akzeptiert. Deshalb ist dies eine
+Warnung — die Kompilierung läuft weiter.
+
+Gemeldet wird nur, was an derselben Stelle geschrieben steht. Nicht gemeldet werden ein Spread,
+eine Variable mit längerem Wert, der gebranchte Wert eines `?` und alles, was ein Rest-Parameter
+aufnimmt:
+
+```jul
+werte = [1 2 3]
+f(...werte)                      # keine Warnung
+
+g = (...alle: Or([] List(Integer))) => alle
+g(1 2 3)                         # keine Warnung
 ```
 
 ---
