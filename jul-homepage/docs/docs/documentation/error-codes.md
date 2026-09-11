@@ -573,8 +573,39 @@ vorherigen Zweigen abgedeckt wird. Das macht den Code-Pfad überflüssig.
 	[Integer] => 2  # dieser Zweig wird nie aufgerufen
 ```
 
-### JUL5160 — Feld im Typ nicht gefunden {#jul5160}
+### JUL5160 — Zugriff im Typ nicht gefunden {#jul5160}
 
 `type` · `error` · `Failed to dereference … in type …`
 
-Das angesprochene Feld gibt es im Typ des Werts nicht. Die Meldung zeigt den Typ, in dem gesucht wurde.
+Der Zugriff findet im Typ des Werts nichts. Die Meldung zeigt den Typ, in dem gesucht wurde.
+
+Entweder liegt der Zugriff daneben — das Feld gibt es nicht, der Index liegt hinter dem Ende:
+
+```jul
+a = [a = 1]
+a/b
+```
+
+```
+Failed to dereference field 'b' in type [a: 1]
+```
+
+Oder die Art des Zugriffs passt nicht zur Quelle. Ein Feldname braucht ein Dictionary, ein Index eine List:
+
+```jul
+a = [1 5]
+a/name
+```
+
+```
+Failed to dereference field 'name' in type [1 5]. A field name needs a Dictionary.
+```
+
+```jul
+dict = [key = 5]
+dict/1
+```
+
+```
+Failed to dereference index 1 in type [key: 5]. An index needs a List.
+```
