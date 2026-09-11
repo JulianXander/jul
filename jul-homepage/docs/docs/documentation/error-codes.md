@@ -560,6 +560,19 @@ a = 1
 a(1)
 ```
 
+### JUL5152 — Zweig ist unerreichbar {#jul5152}
+
+`type` · `warning` · `Unreachable branch detected.`
+
+Ein Zweig eines `?` kann nie aufgerufen werden, weil sein Parametertyp bereits vollständig von 
+vorherigen Zweigen abgedeckt wird. Das macht den Code-Pfad überflüssig.
+
+```jul
+?(value)
+	[Integer] => 1
+	[Integer] => 2  # dieser Zweig wird nie aufgerufen
+```
+
 ### JUL5160 — Feld im Typ nicht gefunden {#jul5160}
 
 `type` · `error` · `Failed to dereference … in type …`
