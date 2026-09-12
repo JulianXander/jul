@@ -139,6 +139,21 @@ Der Anfang der Zeile ließ sich lesen, der Rest nicht. Häufig eine nicht geschl
 			4)
 ```
 
+### JUL1103 — Einrückung verwendet Leerzeichen {#jul1103}
+
+`syntax` · `error` · `Indentation uses spaces instead of tabs. Expected … tab(s).`
+
+JUL wird ausschließlich mit Tabs eingerückt. An dieser Zeile stehen stattdessen Leerzeichen — häufig,
+weil Code aus einer anderen Quelle (z. B. einem Chat) eingefügt wurde. Die Einrückung wird trotzdem
+wie angegeben interpretiert, der Fehler zeigt aber, dass sie nachträglich auf Tabs umgestellt werden
+sollte.
+
+```jul
+foo(
+    a = 1
+)
+```
+
 ### JUL1150 — Code nicht vollständig lesbar {#jul1150}
 
 `syntax` · `error` · `Failed to parse until end of code`
