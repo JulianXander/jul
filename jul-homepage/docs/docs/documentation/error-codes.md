@@ -435,6 +435,20 @@ Dieser Fehler hängt nicht vom Quelltext ab, sondern vom Dateisystem: Derselbe u
 
 Der Pfad muss ein Textliteral sein, kein berechneter Wert. Nur so kann der Compiler die Abhängigkeiten vor dem Ausführen bestimmen.
 
+### JUL3040 — Import an nicht unterstützter Stelle {#jul3040}
+
+`semantic` · `error` · `import(...) is only supported as the direct value of a top-level definition or destructuring.`
+
+`import(...)` wird nur erkannt, wenn es direkt der Wert einer Top-Level-Definition oder eines Top-Level-Destructurings ist. Verschachtelt, ohne Zuweisung oder weitergereicht wird die eingebundene Datei nicht gefunden.
+
+```jul
+import(§./werte.jul§)
+```
+
+```jul
+werte = import(§./werte.jul§)
+```
+
 ---
 
 ## Namen und Gültigkeitsbereiche
