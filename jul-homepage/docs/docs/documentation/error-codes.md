@@ -646,3 +646,27 @@ dict/1
 ```
 Failed to dereference index 1 in type [key: 5]. An index needs a List.
 ```
+
+### JUL5170 — Zirkuläre Typdefinition {#jul5170}
+
+`type` · `error` · `Circular type definition …`
+
+Eine Definition nennt sich selbst, ohne dass ein Feld, eine List, ein Tuple, ein Stream oder eine
+Funktion dazwischenliegt. Ein solcher Typ legt nicht fest, welche Werte zu ihm gehören.
+
+```jul
+Bad = Or(Integer Bad)
+```
+
+```
+Circular type definition 'Bad'. A type can only refer to itself through a field, list, tuple, stream or function.
+```
+
+Liegt ein solcher Konstruktor dazwischen, ist die Selbstreferenz erlaubt:
+
+```jul
+Tree = [
+	value: Integer
+	children: Or([] List(Tree))
+]
+```
