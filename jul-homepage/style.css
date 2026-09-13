@@ -1,6 +1,6 @@
 body {
 	--logo-text: rgb(223, 194, 35);
-	--main-background: rgb(41, 41, 41);
+	--main-background: rgb(0, 0, 0);
 	background-color: var(--main-background);
 	margin: 0;
 	display: flex;
