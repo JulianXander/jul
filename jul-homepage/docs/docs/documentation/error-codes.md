@@ -154,6 +154,14 @@ foo(
 )
 ```
 
+### JUL1104 — Windows-Zeilenende {#jul1104}
+
+`syntax` · `error` · `Line uses \r\n (Windows) instead of \n as line ending.`
+
+JUL-Dateien verwenden `\n` als Zeilenende. Diese Zeile endet stattdessen auf `\r\n` — häufig, weil die
+Datei mit Windows-Zeilenenden gespeichert wurde. Das `\r` wird beim Parsen entfernt, die Datei
+verhält sich also wie erwartet; die Zeilenenden sollten trotzdem auf `\n` umgestellt werden.
+
 ### JUL1150 — Code nicht vollständig lesbar {#jul1150}
 
 `syntax` · `error` · `Failed to parse until end of code`
