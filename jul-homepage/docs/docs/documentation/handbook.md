@@ -65,6 +65,20 @@ MyDictionaryType = [
 MyFunctionType = (param1: Text) :> Any
 ```
 
+#### Rekursive Typen
+Eine Typdefinition darf sich selbst referenzieren:
+```
+Tree = [
+	value: Integer
+	children: List(Tree)
+]
+```
+Erlaubt ist das nur, wenn zwischen der Definition und der Selbstreferenz ein Feld, eine List, ein
+Tuple, ein Stream oder eine Funktion liegt. Ohne einen solchen Schritt ist es ein Fehler:
+```
+Bad = Or(Integer Bad)
+```
+
 ### Funktionen
 #### Funktionen aufrufen
 ```
