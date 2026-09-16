@@ -64,6 +64,16 @@ MyDictionaryType = [
 ```
 MyFunctionType = (param1: Text) :> Any
 ```
+Statt `:>` gibt es zwei weitere Pfeile, die eine Aussage über die Reinheit (Purity) der Funktion
+treffen: `->` sichert zu, dass die Funktion pure ist (deterministisch und ohne Seiteneffekte),
+`~>` sagt, dass sie es nicht ist. `:>` trifft keine Aussage. Die Zusicherung gilt für das ganze
+Function Type Literal bzw. Function Literal, unabhängig vom Rumpf:
+```
+myAdd = (a: Integer b: Integer) -> Integer => a.addInteger(b)
+logAndReturn = (value: Any) ~> Any =>
+	log(value)
+	value
+```
 
 #### Rekursive Typen
 Eine Typdefinition darf sich selbst referenzieren:
