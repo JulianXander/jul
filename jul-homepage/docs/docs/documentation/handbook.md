@@ -66,8 +66,14 @@ MyFunctionType = (param1: Text) :> Any
 ```
 Statt `:>` gibt es zwei weitere Pfeile, die eine Aussage über die Reinheit (Purity) der Funktion
 treffen: `->` sichert zu, dass die Funktion pure ist (deterministisch und ohne Seiteneffekte),
-`~>` sagt, dass sie es nicht ist. `:>` trifft keine Aussage. Die Zusicherung gilt für das ganze
-Function Type Literal bzw. Function Literal, unabhängig vom Rumpf:
+`~>` sagt, dass sie es nicht ist. `:>` trifft keine Aussage.
+
+Bei einem Function Literal (mit Rumpf) bestimmt der Rumpf die Purity, wenn der Pfeil fehlt oder
+`:>` geschrieben ist: lässt er sich als pure beweisen, gilt `->`, sonst `~>`. Ein geschriebenes `->` muss
+zum Rumpf passen — ruft er nachweislich etwas Unreines auf, ist das ein Fehler (JUL5101). `~>`
+gilt dagegen immer wie geschrieben, unabhängig vom Rumpf. Bei einem Function Type Literal (ohne
+Rumpf, z. B. an einem Parameter) gibt es keinen Rumpf zu prüfen — dort gilt der Pfeil unverändert
+als Zusicherung.
 ```
 myAdd = (a: Integer b: Integer) -> Integer => a.addInteger(b)
 logAndReturn = (value: Any) ~> Any =>
