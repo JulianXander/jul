@@ -572,6 +572,20 @@ f(§Text§)
 
 Der tatsächliche Rückgabetyp der Funktion erfüllt den deklarierten nicht.
 
+### JUL5101 — Purity passt nicht {#jul5101}
+
+`type` · `error` · `Purity mismatch.`
+
+Ein Function Literal ist mit `->` (rein) deklariert, aber sein Rumpf ruft nachweislich etwas Unreines auf.
+
+```jul
+f = () -> Empty => log(§Hallo§)
+```
+
+Ein Rumpf, dessen Reinheit sich nicht entscheiden lässt (z. B. weil er einen fremden Parameter
+aufruft oder eine `:>`-Funktion), gilt nicht als Widerspruch und wird nicht gemeldet — nur ein
+beweisbar unreiner Rumpf ist einer.
+
 ### JUL5150 — Branch ist keine Funktion {#jul5150}
 
 `type` · `error` · `Expected branch to be a function.`
