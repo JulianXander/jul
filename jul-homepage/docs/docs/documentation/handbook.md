@@ -65,15 +65,25 @@ MyDictionaryType = [
 MyFunctionType = (param1: Text) :> Any
 ```
 Statt `:>` gibt es zwei weitere Pfeile, die eine Aussage über die Reinheit (Purity) der Funktion
-treffen: `->` sichert zu, dass die Funktion pure ist (deterministisch und ohne Seiteneffekte),
-`~>` sagt, dass sie es nicht ist. `:>` trifft keine Aussage.
+treffen: `->` sichert unbedingt zu, dass die Funktion pure ist (deterministisch und ohne
+Seiteneffekte, unabhängig davon, was ihr übergeben wird), `~>` sagt, dass sie es nicht ist. `:>`
+überlässt die Purity dem Kontext: bei einem Parameter etwa der konkreten Funktion, die später
+übergeben wird.
+
+Ein Sonderfall dieses Kontexts ist die Argument-Regel für Funktionen höherer Ordnung: Ruft eine
+Funktion einen eigenen funktionswertigen Parameter auf, ist der Aufruf dieser Funktion rein, sofern
+alle übergebenen Funktionen ihrerseits rein sind. `map` etwa ist an sich selbst `:>` (nicht `->`):
+`map(values add)` ist pure, `map(values log)` nicht, je nachdem, was als `callback` übergeben wird.
 
 Bei einem Function Literal (mit Rumpf) bestimmt der Rumpf die Purity, wenn der Pfeil fehlt oder
-`:>` geschrieben ist: lässt er sich als pure beweisen, gilt `->`, sonst `~>`. Ein geschriebenes `->` muss
-zum Rumpf passen — ruft er nachweislich etwas Unreines auf, ist das ein Fehler (JUL5101). `~>`
-gilt dagegen immer wie geschrieben, unabhängig vom Rumpf. Bei einem Function Type Literal (ohne
-Rumpf, z. B. an einem Parameter) gibt es keinen Rumpf zu prüfen — dort gilt der Pfeil unverändert
-als Zusicherung.
+`:>` geschrieben ist: lässt er sich als pure beweisen, gilt `->`; lässt er sich als unrein beweisen,
+gilt `~>`; ruft er nur deshalb unentscheidbar etwas auf, weil er einen eigenen funktionswertigen
+Parameter aufruft, gilt die Argument-Regel von oben. Ein geschriebenes `->` muss zum Rumpf passen —
+ruft er nachweislich etwas Unreines auf, ist das ein Fehler (JUL5101); ist er nur wegen eines
+eigenen Parameters unentscheidbar, wird das geschriebene `->` ohne Fehler auf die Argument-Regel
+herabgesetzt (angezeigt als `:>`). `~>` gilt dagegen immer wie geschrieben, unabhängig vom Rumpf.
+Bei einem Function Type Literal (ohne Rumpf, z. B. an einem Parameter) gibt es keinen Rumpf zu
+prüfen — dort gilt der Pfeil unverändert als Zusicherung.
 ```
 myAdd = (a: Integer b: Integer) -> Integer => a.addInteger(b)
 logAndReturn = (value: Any) ~> Any =>
