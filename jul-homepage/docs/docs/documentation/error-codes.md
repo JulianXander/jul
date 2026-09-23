@@ -162,6 +162,63 @@ JUL-Dateien verwenden `\n` als Zeilenende. Diese Zeile endet stattdessen auf `\r
 Datei mit Windows-Zeilenenden gespeichert wurde. Das `\r` wird beim Parsen entfernt, die Datei
 verhält sich also wie erwartet; die Zeilenenden sollten trotzdem auf `\n` umgestellt werden.
 
+### JUL1105 — Zeile zu tief eingerückt {#jul1105}
+
+`syntax` · `error` · `Arrow line is indented … levels deeper than the function head, expected one level.`
+
+Eine Pfeilzeile unter einem Funktionskopf ist genau eine Ebene tiefer eingerückt als die Zeile, in der der Kopf beginnt. Diese steht zwei oder mehr Ebenen tiefer.
+
+```jul
+f = (a: Integer)
+		=> a
+```
+
+Richtig ist ein Tab vor `=> a`.
+
+### JUL1106 — Pfeil an falscher Stelle {#jul1106}
+
+`syntax` · `error` · Meldung je nach Fall
+
+Ein Pfeil (`->`, `:>`, `~>` oder `=>`) steht an einer Stelle, an der er nicht zum Funktionskopf gehören kann:
+
+- Der Rückgabepfeil beendet die Kopfzeile. Er gehört an den Anfang der nächsten Zeile, eine Ebene tiefer.
+- Eine Pfeilzeile steht auf gleicher Ebene wie der Kopf, oder zwischen Kopf und Pfeilzeile steht eine Leerzeile oder ein weniger tief eingerückter Kommentar.
+- Die `=>`-Zeile steht vor der Rückgabepfeil-Zeile, oder es gibt eine der beiden Zeilen doppelt.
+- Nach einem umgebrochenen Rückgabepfeil folgt `=>` in derselben Zeile statt in einer eigenen.
+
+```jul
+f = (a: Integer) ->
+		Integer
+	=> a
+```
+
+Richtig ist:
+
+```jul
+f = (a: Integer)
+	->
+		Integer
+	=> a
+```
+
+### JUL1107 — Rückgabetyp braucht einen Block {#jul1107}
+
+`syntax` · `error` · `Branching as return type must be written as a block below the return arrow.`
+
+Branching und Funktionstypen dürfen als Rückgabetyp nicht in derselben Zeile wie der Rückgabepfeil stehen, sondern nur als eingerückter Block darunter.
+
+```jul
+F = (a: Integer) :> (b: Integer) :> Integer
+```
+
+Richtig ist:
+
+```jul
+F = (a: Integer)
+	:>
+		(b: Integer) :> Integer
+```
+
 ### JUL1150 — Code nicht vollständig lesbar {#jul1150}
 
 `syntax` · `error` · `Failed to parse until end of code`
@@ -185,7 +242,12 @@ Richtig ist `person/name`.
 
 `syntax` · `error` · `expression expected`
 
-An dieser Stelle muss ein Wert stehen, sie ist aber leer — etwa ein fehlendes Element in einer Liste oder ein leeres Klammerpaar, wo ein Wert erwartet wird.
+An dieser Stelle muss ein Wert stehen, sie ist aber leer — etwa ein fehlendes Element in einer Liste oder ein leeres Klammerpaar, wo ein Wert erwartet wird. Ebenso, wenn hinter einem Pfeil weder in derselben Zeile noch eingerückt darunter ein Ausdruck folgt (`expression expected after =>`).
+
+```jul
+f = (a: Integer) =>
+x = 1
+```
 
 ### JUL1200 — Ungültiges JSON {#jul1200}
 
@@ -267,7 +329,7 @@ Eine Typangabe mit `:` gehört an eine Definition oder einen Parameter, nicht an
 
 `semantic` · `error` · `definition not allowed for valueExpression`
 
-An dieser Stelle wird ein Wert erwartet, keine Zuweisung mit `=`.
+An dieser Stelle wird ein Wert erwartet, keine Zuweisung mit `=`. Das gilt auch im Block unter einem Rückgabepfeil (`Definitions are not allowed in the return type block.`).
 
 ### JUL2104 — Klammerausdruck nicht verwertbar {#jul2104}
 

@@ -90,6 +90,33 @@ logAndReturn = (value: Any) ~> Any =>
 	log(value)
 	value
 ```
+Rückgabepfeil und `=>` dürfen auf eigenen Zeilen stehen, eine Ebene tiefer eingerückt als die Zeile,
+in der der Funktionskopf beginnt. Hinter jedem Pfeil steht der Operand in derselben Zeile oder als
+eingerückter Block darunter:
+```
+myAdd = (
+	a: Integer
+	b: Integer
+)
+	-> Integer
+	=> a.addInteger(b)
+
+SumType = (A: Type B: Type) => Or(And(Integer And(A B)) And(Fraction Or(A B)))
+mySubtract = (a: Rational b: Rational)
+	->
+		SumType(TypeOf(a) TypeOf(b))
+	=>
+		subtract(a b)
+```
+Die einzeilige Form bleibt gültig. Bricht der Rückgabepfeil um, bricht auch `=>` um; nur `=>`
+umzubrechen und den Rückgabetyp in der Kopfzeile zu lassen ist erlaubt. Der Rückgabepfeil darf die
+Kopfzeile nicht beenden (JUL1106). Branching und Funktionstypen als Rückgabetyp stehen immer als
+Block unter dem Rückgabepfeil (JUL1107):
+```
+F = (a: Integer)
+	:>
+		(b: Integer) :> Integer
+```
 
 #### Rekursive Typen
 Eine Typdefinition darf sich selbst referenzieren:
