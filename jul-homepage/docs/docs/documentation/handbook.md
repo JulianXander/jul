@@ -126,7 +126,9 @@ subtract = nativeFunction(
 		->
 			:?(TypeOf(minuend) TypeOf(subtrahend))
 				[Integer Integer] => Integer
-				() => Fraction
+				[Integer Fraction] => Fraction
+				[Fraction Integer] => Fraction
+				() => Rational
 	§js … §
 )
 ```
@@ -144,13 +146,14 @@ Der Rückgabetyp ist die Vereinigung aller geltenden Ergebnisse:
 | Aufruf | Rückgabetyp |
 |---|---|
 | `subtract(3 1)` mit Integern | `Integer` |
-| mit `minuend: Fraction` | `Fraction` |
-| mit `minuend: Rational` | `Or(Integer Fraction)` |
+| mit `minuend: Fraction`, `subtrahend: Integer` | `Fraction` |
+| mit zwei Fractions | `Rational` |
+| mit `minuend: Rational`, `subtrahend: Integer` | `Rational` |
 
 Trifft kein Zweig, ist der Rückgabetyp `Never`. `:?` steht nur als Rückgabetyp, und zwar immer als
 Block unter dem Rückgabepfeil (JUL1107, JUL5153). Ein Zweig bindet in seinem Kopf keinen Namen
 (JUL5154). Ohne Argumente, etwa im Hover auf die Funktion, zeigt der Editor die Vereinigung aller
-Ergebnisse, hier `Or(Integer Fraction)`.
+Ergebnisse, hier `Rational`.
 
 Eine eigene Funktion mit bedingtem Rückgabetyp wird gegen die Vereinigung aller Ergebnisse
 geprüft.
