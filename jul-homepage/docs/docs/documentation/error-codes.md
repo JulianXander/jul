@@ -686,6 +686,45 @@ vorherigen Zweigen abgedeckt wird. Das macht den Code-Pfad überflüssig.
 	[Integer] => 2  # dieser Zweig wird nie aufgerufen
 ```
 
+### JUL5153 — Bedingter Typ außerhalb des Rückgabetyps {#jul5153}
+
+`type` · `error` · `Type branching (:?) is only allowed as return type.`
+
+`:?` steht nur als Rückgabetyp einer Funktion, als Block unter dem Rückgabepfeil.
+
+```jul
+T = :?(Integer)
+	[Integer] => Integer
+```
+
+Richtig ist:
+
+```jul
+f = (a: Rational)
+	->
+		:?(TypeOf(a))
+			[Integer] => Integer
+			() => Fraction
+	=> a
+```
+
+### JUL5154 — Zweig eines bedingten Typs bindet einen Namen {#jul5154}
+
+`type` · `error` · `A branch of :? must not bind a name in its head. Use a type as head, e.g. [Integer] => Integer.`
+
+Der Kopf eines Zweigs von `:?` ist ein Typ oder `()`, keine Parameterliste mit Namen.
+
+```jul
+f = (a: Rational)
+	->
+		:?(TypeOf(a))
+			(x: Integer) => Integer
+			() => Fraction
+	=> a
+```
+
+Richtig ist `[Integer] => Integer`.
+
 ### JUL5160 — Zugriff im Typ nicht gefunden {#jul5160}
 
 `type` · `error` · `Failed to dereference … in type …`

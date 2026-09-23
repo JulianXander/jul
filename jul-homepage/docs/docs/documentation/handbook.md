@@ -85,7 +85,7 @@ herabgesetzt (angezeigt als `:>`). `~>` gilt dagegen immer wie geschrieben, unab
 Bei einem Function Type Literal (ohne Rumpf, z. B. an einem Parameter) gibt es keinen Rumpf zu
 prüfen — dort gilt der Pfeil unverändert als Zusicherung.
 ```
-myAdd = (a: Integer b: Integer) -> Integer => a.addInteger(b)
+myAdd = (a: Integer b: Integer) -> Integer => a.add(b)
 logAndReturn = (value: Any) ~> Any =>
 	log(value)
 	value
@@ -99,7 +99,7 @@ myAdd = (
 	b: Integer
 )
 	-> Integer
-	=> a.addInteger(b)
+	=> a.add(b)
 
 SumType = (A: Type B: Type) => Or(And(Integer And(A B)) And(Fraction Or(A B)))
 mySubtract = (a: Rational b: Rational)
@@ -117,6 +117,43 @@ F = (a: Integer)
 	:>
 		(b: Integer) :> Integer
 ```
+
+#### Bedingte Typen
+`:?` wählt einen Rückgabetyp abhängig von den Typen der Argumente:
+```
+subtract = nativeFunction(
+	(minuend: Rational subtrahend: Rational)
+		->
+			:?(TypeOf(minuend) TypeOf(subtrahend))
+				[Integer Integer] => Integer
+				() => Fraction
+	§js … §
+)
+```
+Die Operanden in der Klammer werden als Kollektion der Reihe nach mit den Köpfen der Zweige
+verglichen. Der Kopf ist ein Typ, `()` passt auf alles. Für jeden Zweig gilt:
+
+| Operanden ↔ Kopf | Wirkung |
+|---|---|
+| liegen ganz im Kopf | Ergebnis des Zweigs gilt, die folgenden Zweige werden nicht mehr betrachtet |
+| haben nichts mit dem Kopf gemeinsam | Zweig wird übersprungen |
+| liegen teilweise im Kopf | Ergebnis des Zweigs gilt, weiter mit dem nächsten Zweig |
+
+Der Rückgabetyp ist die Vereinigung aller geltenden Ergebnisse:
+
+| Aufruf | Rückgabetyp |
+|---|---|
+| `subtract(3 1)` mit Integern | `Integer` |
+| mit `minuend: Fraction` | `Fraction` |
+| mit `minuend: Rational` | `Or(Integer Fraction)` |
+
+Trifft kein Zweig, ist der Rückgabetyp `Never`. `:?` steht nur als Rückgabetyp, und zwar immer als
+Block unter dem Rückgabepfeil (JUL1107, JUL5153). Ein Zweig bindet in seinem Kopf keinen Namen
+(JUL5154). Ohne Argumente, etwa im Hover auf die Funktion, zeigt der Editor die Vereinigung aller
+Ergebnisse, hier `Or(Integer Fraction)`.
+
+Eine eigene Funktion mit bedingtem Rückgabetyp wird gegen die Vereinigung aller Ergebnisse
+geprüft.
 
 #### Rekursive Typen
 Eine Typdefinition darf sich selbst referenzieren:
