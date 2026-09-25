@@ -492,6 +492,29 @@ Beim Destructuring dagegen bleibt nur, was gebunden wird:
 (a) = [a = 1 b = 2]     # b = 2 wird verworfen, niemand bindet es
 ```
 
+### JUL2600 — Schreibweise passt nicht zum Wert {#jul2600}
+
+`semantic` · `warning` · `'name' is a type and should start with an uppercase letter.` bzw. `'Name' is not a type and should start with a lowercase letter.`
+
+Typen und Funktionen, die einen Typ liefern, beginnen mit einem Großbuchstaben, alle anderen
+Werte mit einem Kleinbuchstaben. Geprüft werden Definitionen, Destructuring und Parameter.
+
+```jul
+pair = [Integer Text]           # Warnung: pair ist ein Typ
+Wrap = (T: Type) => List(T)     # liefert einen Typ, also groß
+X = 4                           # Warnung: X ist kein Typ
+f = (t: Type) => []             # Warnung: t ist ein Typ
+```
+
+Hat die Definition einen TypeGuard, zählt dieser. Keine Warnung gibt es, wenn der Typ offen lässt,
+ob der Wert ein Typ ist, etwa bei `Any`, bei gemischten Tupeln und bei Prädikaten:
+
+```jul
+x: Any = Integer                # keine Warnung
+mixed = [Integer 4]             # keine Warnung
+H = (T: Type) => T              # keine Warnung
+```
+
 ---
 
 ## Import
