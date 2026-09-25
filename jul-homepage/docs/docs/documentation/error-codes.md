@@ -658,6 +658,15 @@ Wie JUL5000, für ein einzelnes Feld beim Destructuring.
 
 Nach dem `:` muss ein Typ stehen. In JUL sind Typen gewöhnliche Werte — der hier angegebene ist aber keiner.
 
+Eine Funktion ist als Typ zulässig, wenn sie rein ist und `true` liefern kann. Sonst lautet die
+Meldung `A predicate used as a type must be pure.` bzw.
+`A predicate used as a type must be able to return true.` Das gilt auch für eine Funktion im Kopf
+einer Verzweigung:
+```
+isChecked = (x: Integer) ~> Boolean => true
+f = (a: isChecked) => a
+```
+
 ### JUL5003 — Params-Typ ist keine Argumentkollektion {#jul5003}
 
 `type` · `error` · `Expected the params type to describe an argument collection.`

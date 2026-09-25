@@ -118,6 +118,43 @@ F = (a: Integer)
 		(b: Integer) :> Integer
 ```
 
+#### Predicate Function
+Eine Funktion in Typ-Position ist ein Prädikat: Ein Wert erfüllt den Typ, wenn die Funktion für
+ihn `true` liefert.
+```
+isEven = (n: Integer) => n.modulo(2).equal(0)
+x: isEven = 4
+f = (a: isEven) => a
+```
+Der Wert wird als einziges Argument übergeben. Passt er nicht auf die Parameter, erfüllt er das
+Prädikat nicht; `f(§x§)` ist deshalb ein Fehler. Nur genau `true` zählt, jedes andere Ergebnis
+erfüllt das Prädikat nicht.
+
+Als Typ zulässig ist jede reine Funktion, die `true` liefern kann (sonst JUL5002). Prädikate
+werden wie andere Funktionen, die einen Wert liefern, klein geschrieben.
+
+Ein Prädikat lässt sich überall verwenden, wo ein Typ stehen kann, auch in `Or`, `And`, `Not`
+und `List` und als Kopf einer Verzweigung:
+```
+describe = (n: Integer) :> Text =>
+	?(n)
+		[isEven] => §gerade§
+		[Not(isEven)] => §ungerade§
+```
+Ist der Wert konstant, wird das Prädikat schon beim Prüfen ausgerechnet: `y: isEven = 3` ist ein
+Fehler. Das gilt auch für ein Prädikat, das ein Aufruf mit konstanten Argumenten liefert:
+```
+divisibleBy = (divisor: NonZeroInteger) =>
+	(dividend: Integer) =>
+		dividend.modulo(divisor).equal(0)
+z: divisibleBy(5) = 44
+```
+Hier meldet der Checker `z`.
+
+Das Function Type Literal ist davon nicht betroffen: `(x: Any) :> Boolean` beschreibt Funktionen
+mit dieser Signatur. Wer die Menge meint, die nur genau eine bestimmte Funktion enthält, schreibt
+`TypeOf(f)`.
+
 #### Bedingte Typen
 `:?` wählt einen Rückgabetyp abhängig von den Typen der Argumente:
 ```
