@@ -394,6 +394,16 @@ typ = [name: Text]
 
 Wie JUL2200, im DictionaryType.
 
+### JUL2205 — TypeGuard bei Dictionary-Feld nicht erlaubt {#jul2205}
+
+`semantic` · `error` · `typeGuard is not allowed for dictionary field`
+
+Ein Feld eines Dictionary-Literals hat keine eigene Typangabe. Der Typ steht am ganzen Dictionary, etwa an der Definition.
+
+```jul
+person: [name: Text] = [name = §Ada§]
+```
+
 ---
 
 ## Escaped Names
