@@ -37,6 +37,13 @@ myResult = ?(someExpression)
 ```
 myImportedThing = import(§./some-file.jul§)
 ```
+A file exports its top-level definitions (`x = …`). Top-level destructuring is not exported, not
+even when it destructures an import:
+```
+(a) = import(§./a.jul§)    # a is only visible in this file
+b = import(§./b.jul§)      # b is exported
+```
+To pass an imported value on, bind it with a definition.
 
 ## Primitives
 

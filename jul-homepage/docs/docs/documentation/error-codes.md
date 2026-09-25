@@ -572,6 +572,31 @@ x = 1
 
 Der Name existiert bereits in einem umgebenden Gültigkeitsbereich. JUL verbietet das Verdecken, weil dabei leicht die falsche Definition getroffen wird.
 
+### JUL4004 — Name wird nie benutzt {#jul4004}
+
+`semantic` · `hint` · `'…' is defined but never used.`
+
+Eine lokale Definition oder ein Destructuring-Feld wird nirgends referenziert. Der Editor stellt
+den Namen ausgegraut dar, die Kommandozeile gibt den Hinweis nicht aus.
+
+```jul
+f = (a: Integer) =>
+	unused = 1        # wird nie benutzt
+	result = a
+```
+
+Nicht gemeldet werden Top-Level-Definitionen, die letzte Definition eines Funktionsrumpfs (sie ist
+der Rückgabewert), Parameter und Felder von Dictionaries. Eine Referenz innerhalb der eigenen
+Definition zählt nicht als Benutzung.
+
+Destructuring auf oberster Ebene wird nicht exportiert, auch ein Import nicht. Ungenutzte Felder
+darin werden deshalb gemeldet:
+
+```jul
+(a b) = import(§./lib.jul§)   # b wird nie benutzt
+log(a)
+```
+
 ---
 
 ## Typprüfung

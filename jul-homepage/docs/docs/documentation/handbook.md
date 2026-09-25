@@ -213,6 +213,14 @@ myResult = ?(someExpression)
 ```
 myImportedThing = import(§./some-file.jul§)
 ```
+Eine Datei exportiert ihre Top-Level-Definitionen (`x = …`). Top-Level-Destructuring wird nicht
+exportiert, auch dann nicht, wenn es einen Import zerlegt:
+```
+(a) = import(§./a.jul§)    # a ist nur in dieser Datei sichtbar
+b = import(§./b.jul§)      # b wird exportiert
+```
+Wer einen importierten Wert weitergeben will, bindet ihn mit einer Definition.
+
 TODO value, definitions import
 TODO js, ts, json, yaml
 
