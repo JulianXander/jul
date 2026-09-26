@@ -287,7 +287,7 @@ test(
 	() => deepEqual(map([1 2 3 4] (value) => fibonacci(value)) [1 1 2 3])
 )
 ```
-`jul --test` checkt alle `*.test.jul` unterhalb des Ordners der `jul-config.yaml` samt ihrer
+`jul test` checkt alle `*.test.jul` unterhalb des Ordners der `jul-config.yaml` samt ihrer
 Importe, führt die Tests aus und endet mit Exit-Code 1, sobald einer fehlschlägt. Dabei entsteht
 keine Datei. Für einen fehlgeschlagenen Test wird die Stelle ausgegeben und der äußerste Aufruf im
 Callback mit seinen Argumenten:

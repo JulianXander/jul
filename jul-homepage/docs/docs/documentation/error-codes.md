@@ -525,7 +525,7 @@ H = (T: Type) => T              # keine Warnung
 
 `semantic` · `error` · `'test' is only allowed in *.test.jul files.`
 
-`test` darf nur in Dateien stehen, deren Name auf `.test.jul` endet. Nur `jul --test` lädt diese
+`test` darf nur in Dateien stehen, deren Name auf `.test.jul` endet. Nur `jul test` lädt diese
 Dateien, der normale Build enthält sie nicht.
 
 ```jul
@@ -905,4 +905,4 @@ equal(4 5) returns false.
 ```
 
 Lässt sich das Ergebnis erst zur Laufzeit bestimmen, etwa weil der Callback `currentDate()`
-aufruft, gibt es keine Meldung. Der Test wird dann von `jul --test` ausgeführt.
+aufruft, gibt es keine Meldung. Der Test wird dann von `jul test` ausgeführt.
