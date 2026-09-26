@@ -274,6 +274,35 @@ test2 = 2
 #endregion someLabel
 ```
 
+### Tests
+Tests stehen in Dateien, deren Name auf `.test.jul` endet. Ein Test ist ein Aufruf von `test` mit
+einer Beschreibung und einem Callback ohne Parameter. Der Test ist bestanden, wenn der Callback
+`true` liefert:
+```
+(fibonacci) = import(§./fibonacci.jul§)
+
+test(§die 12. Zahl ist 144§ () => equal(fibonacci(12) 144))
+test(
+	§die ersten Zahlen§
+	() => deepEqual(map([1 2 3 4] (value) => fibonacci(value)) [1 1 2 3])
+)
+```
+`jul --test` checkt alle `*.test.jul` unterhalb des Ordners der `jul-config.yaml` samt ihrer
+Importe, führt die Tests aus und endet mit Exit-Code 1, sobald einer fehlschlägt. Dabei entsteht
+keine Datei. Für einen fehlgeschlagenen Test wird die Stelle ausgegeben und der äußerste Aufruf im
+Callback mit seinen Argumenten:
+```
+✓ die 12. Zahl ist 144
+✗ die ersten Zahlen (fibonacci.test.jul:4:1)
+    deepEqual([1 1 2 3] [1 1 2 4]) returned false
+2 tests, 1 failed
+```
+Lässt sich das Ergebnis schon beim Compilieren bestimmen, meldet der Compiler einen
+fehlschlagenden Test sofort als Fehler ([JUL5200](error-codes#jul5200)), auch im Editor.
+
+`test` ist nur in Testdateien erlaubt ([JUL2700](error-codes#jul2700)), und eine Testdatei lässt
+sich nur aus einer anderen Testdatei importieren ([JUL3050](error-codes#jul3050)).
+
 ## Primitives
 
 ### Empty

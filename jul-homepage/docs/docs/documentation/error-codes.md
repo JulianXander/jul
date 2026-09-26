@@ -37,9 +37,11 @@ Dazu einen **Schweregrad** — `error`, `warning` oder `hint`. Nur `error` brich
 | 2300–2399 | semantic | Escaped Names |
 | 2400–2499 | semantic | Parameter |
 | 2500–2599 | semantic | Verworfene Werte |
+| 2700–2799 | semantic | Testdateien |
 | 3000–3099 | semantic | Import |
 | 4000–4099 | semantic | Namen und Gültigkeitsbereiche |
 | 5000–5199 | type | Typprüfung |
+| 5200–5249 | type | Testergebnisse |
 
 ---
 
@@ -517,6 +519,22 @@ H = (T: Type) => T              # keine Warnung
 
 ---
 
+## Testdateien
+
+### JUL2700 — `test` außerhalb einer Testdatei {#jul2700}
+
+`semantic` · `error` · `'test' is only allowed in *.test.jul files.`
+
+`test` darf nur in Dateien stehen, deren Name auf `.test.jul` endet. Nur `jul --test` lädt diese
+Dateien, der normale Build enthält sie nicht.
+
+```jul
+# main.jul
+test(§addiert§ () => equal(add(1 2) 3))    # Fehler
+```
+
+---
+
 ## Import
 
 ### JUL3000 — Import ohne Argument {#jul3000}
@@ -565,6 +583,17 @@ import(§./werte.jul§)
 
 ```jul
 werte = import(§./werte.jul§)
+```
+
+### JUL3050 — Testdatei außerhalb von Tests importiert {#jul3050}
+
+`semantic` · `error` · `A *.test.jul file can only be imported from another *.test.jul file.`
+
+Eine `*.test.jul`-Datei lässt sich nur aus einer anderen `*.test.jul`-Datei importieren.
+
+```jul
+# main.jul
+hilfen = import(§./hilfen.test.jul§)    # Fehler
 ```
 
 ---
@@ -852,3 +881,28 @@ Tree = [
 	children: Or([] List(Tree))
 ]
 ```
+
+---
+
+## Testergebnisse
+
+### JUL5200 — Test schlägt fehl {#jul5200}
+
+`type` · `error` · `Test fails. …`
+
+Der Callback eines `test` liefert schon beim Compilieren `false`. Das ist der Fall, wenn alles, was
+er aufruft, pure ist und nur mit festen Werten arbeitet. Die Meldung nennt den äußersten Aufruf mit
+den ausgerechneten Argumenten.
+
+```jul
+add3 = (x: Integer) => x.add(3)
+test(§addiert drei§ () => equal(add3(1) 5))
+```
+
+```
+Test fails.
+equal(4 5) returns false.
+```
+
+Lässt sich das Ergebnis erst zur Laufzeit bestimmen, etwa weil der Callback `currentDate()`
+aufruft, gibt es keine Meldung. Der Test wird dann von `jul --test` ausgeführt.
