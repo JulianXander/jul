@@ -276,7 +276,7 @@ test2 = 2
 
 ### Tests
 Tests stehen in Dateien, deren Name auf `.test.jul` endet. Ein Test ist ein Aufruf von `test` mit
-einer Beschreibung und einem Callback ohne Parameter. Der Test ist bestanden, wenn der Callback
+einem Namen und einem Callback ohne Parameter. Der Test ist bestanden, wenn der Callback
 `true` liefert:
 ```
 (fibonacci) = import(§./fibonacci.jul§)
