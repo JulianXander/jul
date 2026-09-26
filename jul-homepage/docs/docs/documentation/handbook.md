@@ -295,8 +295,10 @@ Callback mit seinen Argumenten:
 ✓ die 12. Zahl ist 144
 ✗ die ersten Zahlen (fibonacci.test.jul:4:1)
     deepEqual([1 1 2 3] [1 1 2 4]) returned false
-2 tests, 1 failed
 ```
+Bestandene Tests erscheinen grün, fehlgeschlagene rot. Was Tests oder importierte Dateien mit `log`
+ausgeben, steht zwischen den Ergebnissen. Die Zusammenfassung folgt am Ende neben dem Logo, etwa
+`tests failed - 2 tests, 1 failed`.
 Lässt sich das Ergebnis schon beim Compilieren bestimmen, meldet der Compiler einen
 fehlschlagenden Test sofort als Fehler ([JUL5200](error-codes#jul5200)), auch im Editor.
 
