@@ -296,6 +296,11 @@ Callback mit seinen Argumenten:
 ✗ die ersten Zahlen (fibonacci.test.jul:4:1)
     deepEqual([1 1 2 3] [1 1 2 4]) returned false
 ```
+Wirft ein Test, steht hinter der Meldung die Stelle in der `.jul`-Datei, an der es geworfen hat:
+```
+✗ negativ (fibonacci.test.jul:11:1)
+    threw Maximum call stack size exceeded (fibonacci.jul:16:9)
+```
 Bestandene Tests erscheinen grün, fehlgeschlagene rot. Was Tests oder importierte Dateien mit `log`
 ausgeben, steht zwischen den Ergebnissen. Die Zusammenfassung folgt am Ende neben dem Logo, etwa
 `tests failed - 2 tests, 1 failed`.
@@ -312,6 +317,28 @@ bricht deswegen nicht ab, sondern führt den Test aus und meldet ihn als fehlges
 
 `test` ist nur in Testdateien erlaubt ([JUL2700](error-codes#jul2700)), und eine Testdatei lässt
 sich nur aus einer anderen Testdatei importieren ([JUL3050](error-codes#jul3050)).
+
+### Debuggen
+Der Build schreibt neben jede erzeugte Datei eine Source Map, dazu `out/bundle.js.map`.
+Stacktraces und der Debugger zeigen damit auf die `.jul`-Datei statt auf das erzeugte JavaScript.
+Gemappt wird je Zeile: jeder Ausdruck auf oberster Ebene und jeder Ausdruck in einem
+Funktionsrumpf. Eingebundene `.ts`-Dateien bekommen ebenfalls eine Map.
+
+Stacktraces zeigen nur dann auf die `.jul`-Datei, wenn Node mit `--enable-source-maps` läuft:
+```
+node --enable-source-maps out/bundle.js
+```
+Mit `cli: true` in der `jul-config.yaml` steht das schon im Shebang des Bundles. `jul test` braucht
+es nicht.
+
+In VSCode lassen sich Breakpoints direkt in `.jul`-Dateien setzen. Gestartet wird im
+**JavaScript Debug Terminal** (Befehl „Debug: JavaScript Debug Terminal“): Jeder Node-Prozess, der
+darin läuft, hält an den Breakpoints, der Build ebenso wie ein einzelner Test:
+```
+node out/bundle.js
+jul test --name "die 12. Zahl ist 144"
+```
+„Step into“ überspringt die Laufzeitbibliothek und landet direkt in der aufgerufenen JUL-Funktion.
 
 ## Primitives
 
