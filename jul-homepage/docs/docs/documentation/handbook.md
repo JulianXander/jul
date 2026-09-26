@@ -299,6 +299,13 @@ Callback mit seinen Argumenten:
 Bestandene Tests erscheinen grün, fehlgeschlagene rot. Was Tests oder importierte Dateien mit `log`
 ausgeben, steht zwischen den Ergebnissen. Die Zusammenfassung folgt am Ende neben dem Logo, etwa
 `tests failed - 2 tests, 1 failed`.
+
+Mit `--name` laufen nur die Tests, deren Name genau übereinstimmt, die übrigen zählen als
+übersprungen. Gibt es keinen Test dieses Namens, endet der Lauf mit Exit-Code 1:
+```
+jul test --name "die 12. Zahl ist 144"
+```
+
 Lässt sich das Ergebnis schon beim Compilieren bestimmen, meldet der Compiler einen
 fehlschlagenden Test sofort als Fehler ([JUL5200](error-codes#jul5200)), auch im Editor.
 
