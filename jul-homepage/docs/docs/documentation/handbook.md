@@ -287,6 +287,10 @@ test(
 	() => deepEqual(map([1 2 3 4] (value) => fibonacci(value)) [1 1 2 3])
 )
 ```
+Der Name ist ein Text-Literal ohne Interpolation ([JUL2701](error-codes#jul2701)) und innerhalb der
+Datei eindeutig ([JUL2703](error-codes#jul2703)). `test` steht auf oberster Ebene der Datei
+([JUL2702](error-codes#jul2702)) und wird nur direkt aufgerufen ([JUL2704](error-codes#jul2704)).
+
 `jul test` checkt alle `*.test.jul` unterhalb des Ordners der `jul-config.yaml` samt ihrer
 Importe (ausgenommen `node_modules`, der Out-Ordner und Ordner, deren Name mit `.` beginnt), führt die Tests aus und endet mit Exit-Code 1, sobald einer fehlschlägt. Dabei entsteht
 keine Datei. Für einen fehlgeschlagenen Test wird die Stelle ausgegeben und der äußerste Aufruf im
@@ -306,10 +310,27 @@ ausgeben, steht zwischen den Ergebnissen. Die Zusammenfassung folgt am Ende nebe
 `tests failed - 2 tests, 1 failed`.
 
 Mit `--name` laufen nur die Tests, deren Name genau übereinstimmt, die übrigen zählen als
-übersprungen. Gibt es keinen Test dieses Namens, endet der Lauf mit Exit-Code 1:
+übersprungen. Gibt es keinen Test dieses Namens, endet der Lauf mit Exit-Code 1. Mit `--file`
+laufen nur die Tests dieser Testdatei, eine Datei, die keine `*.test.jul` unterhalb des Projekts
+ist, beendet den Lauf mit Exit-Code 1. Beide Optionen lassen sich wiederholen:
 ```
 jul test --name "die 12. Zahl ist 144"
+jul test --file fibonacci.test.jul --name "die 12. Zahl ist 144" --name "die ersten Zahlen"
 ```
+
+Mit `--report` schreibt `jul test` zusätzlich je Ereignis eine JSON-Zeile in eine Datei, mit
+absoluten Pfaden und 1-basierten Positionen:
+```
+{"type":"result","file":"…/fibonacci.test.jul","name":"die ersten Zahlen","location":{"file":"…/fibonacci.test.jul","row":4,"column":1},"failure":"deepEqual([1 1 2 3] [1 1 2 4]) returned false","durationMs":0.1}
+{"type":"compileFailed","errors":[{"file":"…/fibonacci.jul","row":3,"column":5,"message":"JUL4001: 'x' is not defined."}]}
+{"type":"finished","testCount":2,"failedCount":1,"skippedCount":0}
+```
+`failure` fehlt bei einem bestandenen Test, `failureLocation` gibt es nur, wenn der Test geworfen
+hat.
+
+In VSCode erscheinen alle Tests im **Test Explorer**, neben jedem `test(...)` steht ein ▶ zum
+Ausführen und Debuggen. Ein fehlgeschlagener Test zeigt seine Meldung an der Stelle im Editor.
+Ausgeführt wird mit dem global installierten `jul`.
 
 Lässt sich das Ergebnis schon beim Compilieren bestimmen, meldet der Compiler einen
 fehlschlagenden Test sofort als Fehler ([JUL5200](error-codes#jul5200)), auch im Editor. `jul test`
@@ -331,7 +352,8 @@ node --enable-source-maps out/bundle.js
 Mit `cli: true` in der `jul-config.yaml` steht das schon im Shebang des Bundles. `jul test` braucht
 es nicht.
 
-In VSCode lassen sich Breakpoints direkt in `.jul`-Dateien setzen. Gestartet wird im
+In VSCode lassen sich Breakpoints direkt in `.jul`-Dateien setzen. Einen Test debuggt man am
+einfachsten über den Test Explorer (▶ mit Rechtsklick, „Debug Test“). Alles andere startet man im
 **JavaScript Debug Terminal** (Befehl „Debug: JavaScript Debug Terminal“): Jeder Node-Prozess, der
 darin läuft, hält an den Breakpoints, der Build ebenso wie ein einzelner Test:
 ```

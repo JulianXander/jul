@@ -533,6 +533,56 @@ Dateien, der normale Build enthält sie nicht.
 test(§addiert§ () => equal(add(1 2) 3))    # Fehler
 ```
 
+### JUL2701 — Testname ist kein Text-Literal {#jul2701}
+
+`semantic` · `error` · `The name of a test must be a text literal without interpolation.`
+
+Der Name eines Tests ist ein Text-Literal ohne Interpolation.
+
+```jul
+n = 1
+test(§Fall §(n)§ () => true)    # Fehler
+name = §Fall 1§
+test(name () => true)           # Fehler
+```
+
+### JUL2702 — `test` nicht auf oberster Ebene {#jul2702}
+
+`semantic` · `error` · `'test' is only allowed at the top level of a file.`
+
+Ein `test`-Aufruf steht auf oberster Ebene der Datei, nicht in einer Funktion und nicht als Wert
+einer Definition.
+
+```jul
+prüfe = () =>
+	test(§a§ () => true)        # Fehler
+x = test(§b§ () => true)        # Fehler
+```
+
+### JUL2703 — Doppelter Testname {#jul2703}
+
+`semantic` · `error` · `Duplicate test name 'a' in this file.`
+
+Innerhalb einer Datei hat jeder Test einen eigenen Namen. Gemeldet wird jedes weitere Vorkommen.
+In verschiedenen Dateien dürfen Namen gleich sein.
+
+```jul
+test(§a§ () => true)
+test(§a§ () => true)    # Fehler
+```
+
+### JUL2704 — `test` nicht direkt aufgerufen {#jul2704}
+
+`semantic` · `error` · `'test' can only be called directly.`
+
+`test` wird nur direkt aufgerufen, auch in der Präfixform `§a§.test(…)`, und nicht als Wert
+verwendet.
+
+```jul
+registriere = test      # Fehler
+tests = [test]          # Fehler
+```
+
 ---
 
 ## Import
