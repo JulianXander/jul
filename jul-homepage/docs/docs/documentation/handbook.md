@@ -307,7 +307,8 @@ jul test --name "die 12. Zahl ist 144"
 ```
 
 Lässt sich das Ergebnis schon beim Compilieren bestimmen, meldet der Compiler einen
-fehlschlagenden Test sofort als Fehler ([JUL5200](error-codes#jul5200)), auch im Editor.
+fehlschlagenden Test sofort als Fehler ([JUL5200](error-codes#jul5200)), auch im Editor. `jul test`
+bricht deswegen nicht ab, sondern führt den Test aus und meldet ihn als fehlgeschlagen.
 
 `test` ist nur in Testdateien erlaubt ([JUL2700](error-codes#jul2700)), und eine Testdatei lässt
 sich nur aus einer anderen Testdatei importieren ([JUL3050](error-codes#jul3050)).
