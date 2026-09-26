@@ -288,7 +288,7 @@ test(
 )
 ```
 `jul test` checkt alle `*.test.jul` unterhalb des Ordners der `jul-config.yaml` samt ihrer
-Importe, führt die Tests aus und endet mit Exit-Code 1, sobald einer fehlschlägt. Dabei entsteht
+Importe (ausgenommen `node_modules`, der Out-Ordner und Ordner, deren Name mit `.` beginnt), führt die Tests aus und endet mit Exit-Code 1, sobald einer fehlschlägt. Dabei entsteht
 keine Datei. Für einen fehlgeschlagenen Test wird die Stelle ausgegeben und der äußerste Aufruf im
 Callback mit seinen Argumenten:
 ```
