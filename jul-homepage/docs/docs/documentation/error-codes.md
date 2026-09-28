@@ -39,7 +39,7 @@ Dazu einen **Schweregrad** — `error`, `warning` oder `hint`. Nur `error` brich
 | 2500–2599 | semantic | Verworfene Werte |
 | 2700–2799 | semantic | Testdateien |
 | 2800–2899 | semantic | Streams |
-| 2900–2999 | semantic | Warnungen abschalten |
+| 2900–2999 | semantic | Anweisungen in Kommentaren |
 | 3000–3099 | semantic | Import |
 | 4000–4099 | semantic | Namen und Gültigkeitsbereiche |
 | 5000–5199 | type | Typprüfung |
@@ -47,11 +47,13 @@ Dazu einen **Schweregrad** — `error`, `warning` oder `hint`. Nur `error` brich
 
 ## Warnungen abschalten
 
-Ein Kommentar `#jul-ignore` mit dem Code einer Warnung schaltet diese Warnung für die nächste
+Ein Kommentar `#ignore` mit dem Code einer Warnung schaltet diese Warnung für die nächste
 Zeile ab, die weder leer noch ein Kommentar ist. Nach dem Code darf eine Erklärung stehen.
+Zwischen `#` und `ignore` steht kein Leerzeichen, wie bei `#region`: `#` direkt gefolgt von einem
+Wort ist eine Anweisung, `# ` mit Leerzeichen ein gewöhnlicher Kommentar.
 
 ```jul
-#jul-ignore JUL2800 lebt so lange wie die App
+#ignore JUL2800 lebt so lange wie die App
 state$ = create$(Integer 0)
 ```
 
@@ -649,35 +651,48 @@ schon gemeldet ist.
 Soll ein Stream so lange leben wie die App, wird die Warnung abgeschaltet:
 
 ```jul
-#jul-ignore JUL2800 Zustand der Seite
+#ignore JUL2800 Zustand der Seite
 page$ = create$(Text §start§)
 ```
 
 ---
 
-## Warnungen abschalten
+## Anweisungen in Kommentaren
 
-### JUL2900 — `jul-ignore` schaltet nichts ab {#jul2900}
+### JUL2900 — `#ignore` schaltet nichts ab {#jul2900}
 
-`semantic` · `warning` · `This jul-ignore comment suppresses nothing: the next line has no warning JUL2800.`
+`semantic` · `warning` · `This #ignore comment suppresses nothing: the next line has no warning JUL2800.`
 
 In der Zeile nach dem Kommentar beginnt keine Warnung mit diesem Code. Meist ist die Warnung
 behoben oder die Zeile verschoben worden.
 
 ```jul
-#jul-ignore JUL2800
+#ignore JUL2800
 x = 1                   # Warnung am Kommentar
 ```
 
-### JUL2901 — Ungültiges `jul-ignore` {#jul2901}
+### JUL2901 — Ungültiges `#ignore` {#jul2901}
 
-`semantic` · `warning` · `jul-ignore needs the code of a warning, e.g. #jul-ignore JUL2800.` bzw. `JUL9999 is not a known code.` bzw. `JUL4001 is not a warning and can not be suppressed.`
+`semantic` · `warning` · `#ignore needs the code of a warning, e.g. #ignore JUL2800.` bzw. `JUL9999 is not a known code.` bzw. `JUL4001 is not a warning and can not be suppressed.`
 
-Nach `jul-ignore` steht kein Code, ein unbekannter Code oder der Code eines Fehlers.
+Nach `#ignore` steht kein Code, ein unbekannter Code oder der Code eines Fehlers.
 
 ```jul
-#jul-ignore            # Warnung: kein Code
-#jul-ignore JUL4001    # Warnung: JUL4001 ist ein Fehler
+#ignore            # Warnung: kein Code
+#ignore JUL4001    # Warnung: JUL4001 ist ein Fehler
+```
+
+### JUL2902 — Unbekannte Anweisung {#jul2902}
+
+`semantic` · `warning` · `Unknown directive '#ignroe'. Known directives are #region, #endregion and #ignore. For a comment, write a space after #.`
+
+Ein Kommentar, in dem direkt nach `#` ein Wort steht, ist eine Anweisung. Bekannt sind `#region`,
+`#endregion` und `#ignore`. Ein gewöhnlicher Kommentar hat ein Leerzeichen nach dem `#`.
+
+```jul
+#ignroe JUL2800         # Warnung: Tippfehler
+#todo                   # Warnung
+# todo                  # keine Warnung, ein Kommentar
 ```
 
 ---
