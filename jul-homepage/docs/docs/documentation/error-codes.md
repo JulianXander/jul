@@ -47,11 +47,11 @@ Dazu einen **Schweregrad** — `error`, `warning` oder `hint`. Nur `error` brich
 
 ## Warnungen abschalten
 
-Ein Kommentar `# jul-ignore` mit dem Code einer Warnung schaltet diese Warnung für die nächste
+Ein Kommentar `#jul-ignore` mit dem Code einer Warnung schaltet diese Warnung für die nächste
 Zeile ab, die weder leer noch ein Kommentar ist. Nach dem Code darf eine Erklärung stehen.
 
 ```jul
-# jul-ignore JUL2800 lebt so lange wie die App
+#jul-ignore JUL2800 lebt so lange wie die App
 state$ = create$(Integer 0)
 ```
 
@@ -649,7 +649,7 @@ schon gemeldet ist.
 Soll ein Stream so lange leben wie die App, wird die Warnung abgeschaltet:
 
 ```jul
-# jul-ignore JUL2800 Zustand der Seite
+#jul-ignore JUL2800 Zustand der Seite
 page$ = create$(Text §start§)
 ```
 
@@ -665,19 +665,19 @@ In der Zeile nach dem Kommentar beginnt keine Warnung mit diesem Code. Meist ist
 behoben oder die Zeile verschoben worden.
 
 ```jul
-# jul-ignore JUL2800
+#jul-ignore JUL2800
 x = 1                   # Warnung am Kommentar
 ```
 
 ### JUL2901 — Ungültiges `jul-ignore` {#jul2901}
 
-`semantic` · `warning` · `jul-ignore needs the code of a warning, e.g. # jul-ignore JUL2800.` bzw. `JUL9999 is not a known code.` bzw. `JUL4001 is not a warning and can not be suppressed.`
+`semantic` · `warning` · `jul-ignore needs the code of a warning, e.g. #jul-ignore JUL2800.` bzw. `JUL9999 is not a known code.` bzw. `JUL4001 is not a warning and can not be suppressed.`
 
 Nach `jul-ignore` steht kein Code, ein unbekannter Code oder der Code eines Fehlers.
 
 ```jul
-# jul-ignore            # Warnung: kein Code
-# jul-ignore JUL4001    # Warnung: JUL4001 ist ein Fehler
+#jul-ignore            # Warnung: kein Code
+#jul-ignore JUL4001    # Warnung: JUL4001 ist ein Fehler
 ```
 
 ---
