@@ -20,7 +20,7 @@ Jeder Code hat eine **Kategorie**, die sagt, welche Phase des Compilers das Prob
 | `semantic` | Der Baum steht, aber das Konstrukt ist an dieser Stelle nicht erlaubt, ein Name kollidiert oder ein Import lässt sich nicht auflösen. |
 | `type` | Der Typprüfer hat einen Widerspruch gefunden. |
 
-Dazu einen **Schweregrad** — `error`, `warning`, `information` oder `hint`. Nur `error` bricht die Kompilierung ab. `warning` erscheint in der Ausgabe und im Editor, `information` und `hint` nur im Editor. Das Ergebnis entsteht in allen drei Fällen trotzdem.
+Dazu einen **Schweregrad** — `error`, `warning` oder `hint`. Nur `error` bricht die Kompilierung ab. `warning` erscheint in der Ausgabe und im Editor, `hint` nur im Editor. Das Ergebnis entsteht in beiden Fällen trotzdem.
 
 ## Nummernbereiche
 
@@ -695,24 +695,12 @@ Ein Kommentar, in dem direkt nach `#` ein Wort steht, ist eine Anweisung. Bekann
 # note                  # keine Warnung, ein Kommentar
 ```
 
-### JUL2903 — Offener Punkt {#jul2903}
-
-`semantic` · `information` · der Text des Kommentars, etwa `TODO Fehlerbehandlung`
-
-`#TODO` markiert einen offenen Punkt. Er erscheint im Editor in der Liste der Probleme, die Kompilierung läuft
-weiter.
-
-```jul
-#TODO Fehlerbehandlung für leere Antworten
-response$ = httpTextRequest$(url §get§ 5000f)
-```
-
-### JUL2904 — TODO in anderer Schreibweise {#jul2904}
+### JUL2903 — TODO in anderer Schreibweise {#jul2903}
 
 `semantic` · `warning` · `Write TODO comments as #TODO, without a space after # and in uppercase.`
 
-Ein TODO am Anfang eines Kommentars wird `#TODO` geschrieben, ohne Leerzeichen nach `#` und in
-Großbuchstaben.
+`#TODO` markiert einen offenen Punkt und wird im Editor hervorgehoben. Ein TODO am Anfang eines
+Kommentars wird so geschrieben, ohne Leerzeichen nach `#` und in Großbuchstaben.
 
 ```jul
 # TODO Fehlerbehandlung   # Warnung

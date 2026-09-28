@@ -282,12 +282,41 @@ TODO js, ts, json, yaml
 # hallo
 ```
 
+Steht direkt nach `#` ein Wort, ohne Leerzeichen, ist der Kommentar eine Anweisung. Bekannt sind
+`#region`, `#endregion`, `#ignore` und `#TODO`, ein anderes Wort ist eine Warnung
+([JUL2902](error-codes#jul2902)).
+
 #### Regions
 ```
 #region someLabel
 test1 = 1
 test2 = 2
 #endregion someLabel
+```
+
+#### Warnungen abschalten
+```
+#ignore JUL2800 lebt so lange wie die App
+state$ = create$(Integer 0)
+```
+Siehe [Warnungen abschalten](error-codes#warnungen-abschalten).
+
+#### TODO
+```
+#TODO Fehlerbehandlung für leere Antworten
+response$ = httpTextRequest$(url §get§ 5000f)
+```
+`#TODO` markiert einen offenen Punkt und wird im Editor hervorgehoben. Andere Schreibweisen am
+Anfang eines Kommentars, etwa `# TODO` oder `#todo`, sind eine Warnung
+([JUL2903](error-codes#jul2903)).
+
+`jul todo` listet alle `#TODO` der `*.jul` unterhalb des Ordners der `jul-config.yaml`
+(ausgenommen `node_modules`, der Out-Ordner und Ordner, deren Name mit `.` beginnt), je mit
+Position und Text. Im Terminal von VS Code lässt sich die Position anklicken:
+```
+src/main.jul:12:1  Fehlerbehandlung für leere Antworten
+src/ui/game-ui.jul:643:8  player 2 berücksichtigen
+2 TODOs in 2 files
 ```
 
 ### Tests
