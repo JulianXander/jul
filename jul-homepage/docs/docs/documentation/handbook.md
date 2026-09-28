@@ -258,6 +258,22 @@ b = import(§./b.jul§)      # b wird exportiert
 ```
 Wer einen importierten Wert weitergeben will, bindet ihn mit einer Definition.
 
+Funktionen aus `.ts`- und `.js`-Dateien gelten als unrein (`~>`). Mit `@pure` im JSDoc gelten sie
+als rein (`->`), geprüft wird das nicht. Hat die Funktion einen Parameter, der eine Funktion
+aufnehmen kann (ein Callback, `any` oder ein Parameter ohne Annotation), gilt für sie die
+Argument-Regel wie für `map`: Der Aufruf ist rein, wenn die übergebenen Funktionen rein sind.
+Callback-Typen in der Signatur bleiben `:>`.
+```ts
+/** @pure */
+export function double(a: bigint): bigint { return a * 2n; }
+export function show(text: string): void { console.log(text); }
+```
+```
+(double show) = import(§./util.ts§)
+# double: (a: Integer) -> Integer
+# show: (text: Text) ~> Empty
+```
+
 TODO value, definitions import
 TODO js, ts, json, yaml
 

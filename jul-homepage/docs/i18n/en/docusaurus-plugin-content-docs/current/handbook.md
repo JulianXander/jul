@@ -45,6 +45,21 @@ b = import(§./b.jul§)      # b is exported
 ```
 To pass an imported value on, bind it with a definition.
 
+Functions from `.ts` and `.js` files are impure (`~>`). With `@pure` in their JSDoc they are pure
+(`->`); this is not checked. If the function has a parameter that can hold a function (a callback,
+`any` or a parameter without annotation), the argument rule applies as for `map`: the call is pure
+if the functions passed are pure. Callback types in the signature stay `:>`.
+```ts
+/** @pure */
+export function double(a: bigint): bigint { return a * 2n; }
+export function show(text: string): void { console.log(text); }
+```
+```
+(double show) = import(§./util.ts§)
+# double: (a: Integer) -> Integer
+# show: (text: Text) ~> Empty
+```
+
 ## Primitives
 
 ### Empty
