@@ -20,7 +20,7 @@ Jeder Code hat eine **Kategorie**, die sagt, welche Phase des Compilers das Prob
 | `semantic` | Der Baum steht, aber das Konstrukt ist an dieser Stelle nicht erlaubt, ein Name kollidiert oder ein Import lässt sich nicht auflösen. |
 | `type` | Der Typprüfer hat einen Widerspruch gefunden. |
 
-Dazu einen **Schweregrad** — `error`, `warning` oder `hint`. Nur `error` bricht die Kompilierung ab; `warning` und `hint` erscheinen in der Ausgabe und im Editor, das Ergebnis entsteht trotzdem.
+Dazu einen **Schweregrad** — `error`, `warning`, `information` oder `hint`. Nur `error` bricht die Kompilierung ab. `warning` erscheint in der Ausgabe und im Editor, `information` und `hint` nur im Editor. Das Ergebnis entsteht in allen drei Fällen trotzdem.
 
 ## Nummernbereiche
 
@@ -684,15 +684,41 @@ Nach `#ignore` steht kein Code, ein unbekannter Code oder der Code eines Fehlers
 
 ### JUL2902 — Unbekannte Anweisung {#jul2902}
 
-`semantic` · `warning` · `Unknown directive '#ignroe'. Known directives are #region, #endregion and #ignore. For a comment, write a space after #.`
+`semantic` · `warning` · `Unknown directive '#ignroe'. Known directives are #region, #endregion, #ignore and #TODO. For a comment, write a space after #.`
 
 Ein Kommentar, in dem direkt nach `#` ein Wort steht, ist eine Anweisung. Bekannt sind `#region`,
-`#endregion` und `#ignore`. Ein gewöhnlicher Kommentar hat ein Leerzeichen nach dem `#`.
+`#endregion`, `#ignore` und `#TODO`. Ein gewöhnlicher Kommentar hat ein Leerzeichen nach dem `#`.
 
 ```jul
 #ignroe JUL2800         # Warnung: Tippfehler
-#todo                   # Warnung
-# todo                  # keine Warnung, ein Kommentar
+#note                   # Warnung
+# note                  # keine Warnung, ein Kommentar
+```
+
+### JUL2903 — Offener Punkt {#jul2903}
+
+`semantic` · `information` · der Text des Kommentars, etwa `TODO Fehlerbehandlung`
+
+`#TODO` markiert einen offenen Punkt. Er erscheint im Editor in der Liste der Probleme, die Kompilierung läuft
+weiter.
+
+```jul
+#TODO Fehlerbehandlung für leere Antworten
+response$ = httpTextRequest$(url §get§ 5000f)
+```
+
+### JUL2904 — TODO in anderer Schreibweise {#jul2904}
+
+`semantic` · `warning` · `Write TODO comments as #TODO, without a space after # and in uppercase.`
+
+Ein TODO am Anfang eines Kommentars wird `#TODO` geschrieben, ohne Leerzeichen nach `#` und in
+Großbuchstaben.
+
+```jul
+# TODO Fehlerbehandlung   # Warnung
+#todo Fehlerbehandlung    # Warnung
+#TODO Fehlerbehandlung    # keine Warnung
+# hier fehlt ein TODO     # keine Warnung, das TODO steht nicht am Anfang
 ```
 
 ---
