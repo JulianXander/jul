@@ -611,41 +611,42 @@ tests = [test]          # Fehler
 
 `semantic` · `warning` · `Stream 'name$' is never completed. Call complete on it or return it.` bzw. `Stream is never completed. Assign it to a name and call complete on it, or return it.`
 
-Ein Stream aus `create$` oder `timer$` läuft, bis `complete` auf ihm aufgerufen wird. Steht in dem
+Ein Stream aus `create$` oder `interval$` läuft, bis `complete` auf ihm aufgerufen wird. Steht in dem
 Rumpf, in dem er entsteht, kein `complete` darauf und wird er weder zurückgegeben noch in einer
 Liste oder einem Dictionary weitergegeben, läuft er für immer. Gemeldet wird auch auf oberster
 Ebene.
 
 ```jul
-seconds$ = timer$(1000f)                # Warnung
+seconds$ = interval$(1000f)             # Warnung
 clicks$ = create$(Integer 0)
 clicks$.complete()                      # keine Warnung
-clock$ = (ms: Float) => timer$(ms)      # keine Warnung, der Aufrufer bekommt den Stream
+clock$ = (ms: Float) => interval$(ms)   # keine Warnung, der Aufrufer bekommt den Stream
 ```
 
 Ein `complete` in einem Callback zählt, auch wenn der Callback nie aufgerufen wird:
 
 ```jul
-seconds$ = timer$(1000f)
+seconds$ = interval$(1000f)
 stop = () => seconds$.complete()        # keine Warnung
 ```
 
 Einen Stream als Argument zu übergeben beendet ihn nicht:
 
 ```jul
-show = (value$: Stream(Float)) => []
-seconds$ = timer$(1000f)                # Warnung
+show = (value$: Stream(Integer)) => []
+seconds$ = interval$(1000f)             # Warnung
 show(seconds$)
 ```
 
 `take$` und `takeUntil$` beenden nur den Stream, den sie liefern, nicht ihre Quelle:
 
 ```jul
-f = () => timer$(1000f).take$(1)        # Warnung am timer$
+f = () => interval$(1000f).take$(1)     # Warnung am interval$
+g = () => interval$(1000f 1)            # keine Warnung, endet nach einem Intervall
 ```
 
-Nicht gemeldet werden Streams, die von selbst enden (`completed$`, `httpTextRequest$`,
-`httpBlobRequest$`), Streams, die als Parameter hereinkommen, und Ableitungen einer Quelle, die
+Nicht gemeldet werden Streams, die von selbst enden (`completed$`, `delay$`, `interval$` mit
+`count`, `httpTextRequest$`, `httpBlobRequest$`), Streams, die als Parameter hereinkommen, und Ableitungen einer Quelle, die
 schon gemeldet ist.
 
 Soll ein Stream so lange leben wie die App, wird die Warnung abgeschaltet:
