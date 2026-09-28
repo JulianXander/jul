@@ -38,10 +38,28 @@ Dazu einen **Schweregrad** — `error`, `warning` oder `hint`. Nur `error` brich
 | 2400–2499 | semantic | Parameter |
 | 2500–2599 | semantic | Verworfene Werte |
 | 2700–2799 | semantic | Testdateien |
+| 2800–2899 | semantic | Streams |
+| 2900–2999 | semantic | Warnungen abschalten |
 | 3000–3099 | semantic | Import |
 | 4000–4099 | semantic | Namen und Gültigkeitsbereiche |
 | 5000–5199 | type | Typprüfung |
 | 5200–5249 | type | Testergebnisse |
+
+## Warnungen abschalten
+
+Ein Kommentar `# jul-ignore` mit dem Code einer Warnung schaltet diese Warnung für die nächste
+Zeile ab, die weder leer noch ein Kommentar ist. Nach dem Code darf eine Erklärung stehen.
+
+```jul
+# jul-ignore JUL2800 lebt so lange wie die App
+state$ = create$(Integer 0)
+```
+
+Abgeschaltet werden Warnungen, die in dieser Zeile beginnen, auch wenn der Ausdruck über mehrere
+Zeilen geht. Beginnt die Warnung weiter unten, gehört der Kommentar direkt über diese Zeile. Fehler
+lassen sich nicht abschalten.
+
+Im Editor bietet der Quick Fix „Suppress JUL… for this line“ den Kommentar an.
 
 ---
 
@@ -627,6 +645,40 @@ f = () => timer$(1000f).take$(1)        # Warnung am timer$
 Nicht gemeldet werden Streams, die von selbst enden (`completed$`, `httpTextRequest$`,
 `httpBlobRequest$`), Streams, die als Parameter hereinkommen, und Ableitungen einer Quelle, die
 schon gemeldet ist.
+
+Soll ein Stream so lange leben wie die App, wird die Warnung abgeschaltet:
+
+```jul
+# jul-ignore JUL2800 Zustand der Seite
+page$ = create$(Text §start§)
+```
+
+---
+
+## Warnungen abschalten
+
+### JUL2900 — `jul-ignore` schaltet nichts ab {#jul2900}
+
+`semantic` · `warning` · `This jul-ignore comment suppresses nothing: the next line has no warning JUL2800.`
+
+In der Zeile nach dem Kommentar beginnt keine Warnung mit diesem Code. Meist ist die Warnung
+behoben oder die Zeile verschoben worden.
+
+```jul
+# jul-ignore JUL2800
+x = 1                   # Warnung am Kommentar
+```
+
+### JUL2901 — Ungültiges `jul-ignore` {#jul2901}
+
+`semantic` · `warning` · `jul-ignore needs the code of a warning, e.g. # jul-ignore JUL2800.` bzw. `JUL9999 is not a known code.` bzw. `JUL4001 is not a warning and can not be suppressed.`
+
+Nach `jul-ignore` steht kein Code, ein unbekannter Code oder der Code eines Fehlers.
+
+```jul
+# jul-ignore            # Warnung: kein Code
+# jul-ignore JUL4001    # Warnung: JUL4001 ist ein Fehler
+```
 
 ---
 
