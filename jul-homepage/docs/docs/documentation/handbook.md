@@ -425,6 +425,25 @@ test2 = false
 test1 = 4
 ```
 
+#### Grenzen
+`GreaterInteger(n)` ist der Typ der ganzen Zahlen größer als `n`, `LessInteger(n)` der Typ der
+ganzen Zahlen kleiner als `n`. Beide Grenzen sind strikt, `n` selbst gehört nicht dazu, und beide
+enthalten nur ganze Zahlen, kein `Float`.
+```
+x: GreaterInteger(0) = 1   # ok
+y: GreaterInteger(0) = 0   # Fehler
+z: GreaterInteger(0) = 1f  # Fehler
+PositiveInteger = GreaterInteger(0)
+```
+Eine inklusive Grenze entsteht mit `Or`, ein Bereich mit `And`:
+```
+# 1 bis 10, beide inklusive
+Index = And(
+	PositiveInteger
+	Or(10 LessInteger(10))
+)
+```
+
 ### Float64
 ```
 test1 = 4f
