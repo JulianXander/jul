@@ -367,7 +367,7 @@ Mit `--report` schreibt `jul test` zusätzlich je Ereignis eine JSON-Zeile in ei
 absoluten Pfaden und 1-basierten Positionen:
 ```
 {"type":"result","file":"…/fibonacci.test.jul","name":"die ersten Zahlen","location":{"file":"…/fibonacci.test.jul","row":4,"column":1},"failure":"deepEqual([1 1 2 3] [1 1 2 4]) returned false","durationMs":0.1}
-{"type":"compileFailed","errors":[{"file":"…/fibonacci.jul","row":3,"column":5,"message":"JUL4001: 'x' is not defined."}]}
+{"type":"compileFailed","errors":[{"file":"…/fibonacci.jul","row":3,"column":5,"message":"JUL3201: 'x' is not defined."}]}
 {"type":"finished","testCount":2,"failedCount":1,"skippedCount":0}
 ```
 `failure` fehlt bei einem bestandenen Test, `failureLocation` gibt es nur, wenn der Test geworfen
@@ -382,7 +382,7 @@ fehlschlagenden Test sofort als Fehler ([JUL5200](error-codes#jul5200)), auch im
 bricht deswegen nicht ab, sondern führt den Test aus und meldet ihn als fehlgeschlagen.
 
 `test` ist nur in Testdateien erlaubt ([JUL2700](error-codes#jul2700)), und eine Testdatei lässt
-sich nur aus einer anderen Testdatei importieren ([JUL3050](error-codes#jul3050)).
+sich nur aus einer anderen Testdatei importieren ([JUL3150](error-codes#jul3150)).
 
 ### Debuggen
 Der Build schreibt neben jede erzeugte Datei eine Source Map, dazu `out/bundle.js.map`.

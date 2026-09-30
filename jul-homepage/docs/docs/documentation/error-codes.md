@@ -674,13 +674,13 @@ x = 1                   # Warnung am Kommentar
 
 ### JUL2901 — Ungültiges `#ignore` {#jul2901}
 
-`semantic` · `warning` · `#ignore needs the code of a warning, e.g. #ignore JUL2800.` bzw. `JUL9999 is not a known code.` bzw. `JUL4001 is not a warning and can not be suppressed.`
+`semantic` · `warning` · `#ignore needs the code of a warning, e.g. #ignore JUL2800.` bzw. `JUL9999 is not a known code.` bzw. `JUL3201 is not a warning and can not be suppressed.`
 
 Nach `#ignore` steht kein Code, ein unbekannter Code oder der Code eines Fehlers.
 
 ```jul
 #ignore            # Warnung: kein Code
-#ignore JUL4001    # Warnung: JUL4001 ist ein Fehler
+#ignore JUL3201    # Warnung: JUL3201 ist ein Fehler
 ```
 
 ### JUL2902 — Unbekannte Anweisung {#jul2902}
@@ -712,9 +712,25 @@ Kommentars wird so geschrieben, ohne Leerzeichen nach `#` und in Großbuchstaben
 
 ---
 
+## Branching
+
+### JUL3000 — Branching ohne Branches {#jul3000}
+
+`semantic` · `error` · `Branching has no branches.`
+
+`?(...)` ohne einen einzigen eingerückten Branch darunter kann bei jedem Argument nie einen Wert
+liefern - fast immer eine fehlende Einrückung oder unfertiger Code.
+
+```jul
+f = (value: Integer) =>
+	?(value)
+```
+
+---
+
 ## Import
 
-### JUL3000 — Import ohne Argument {#jul3000}
+### JUL3100 — Import ohne Argument {#jul3100}
 
 `semantic` · `error` · `arguments missing for import`
 
@@ -724,13 +740,13 @@ Kommentars wird so geschrieben, ohne Leerzeichen nach `#` und in Großbuchstaben
 werte = import(§./werte.jul§)
 ```
 
-### JUL3010 — Unbekannte Dateiendung beim Import {#jul3010}
+### JUL3110 — Unbekannte Dateiendung beim Import {#jul3110}
 
 `semantic` · `error` · `Unexpected extension for import: …`
 
 Importierbar sind `.jul`, `.json`, `.yaml`, `.ts` und `.js`.
 
-### JUL3020 — Importierte Datei nicht gefunden {#jul3020}
+### JUL3120 — Importierte Datei nicht gefunden {#jul3120}
 
 `semantic` · `error` · `File not found: …`
 
@@ -742,13 +758,13 @@ werte = import(§./gibtsnicht.jul§)
 
 Dieser Fehler hängt nicht vom Quelltext ab, sondern vom Dateisystem: Derselbe unveränderte Code kann fehlerfrei sein, sobald die Datei existiert.
 
-### JUL3030 — Dynamischer Import nicht erlaubt {#jul3030}
+### JUL3130 — Dynamischer Import nicht erlaubt {#jul3130}
 
 `semantic` · `error` · `dynamic import not allowed`
 
 Der Pfad muss ein Textliteral sein, kein berechneter Wert. Nur so kann der Compiler die Abhängigkeiten vor dem Ausführen bestimmen.
 
-### JUL3040 — Import an nicht unterstützter Stelle {#jul3040}
+### JUL3140 — Import an nicht unterstützter Stelle {#jul3140}
 
 `semantic` · `error` · `import(...) is only supported as the direct value of a top-level definition or destructuring.`
 
@@ -762,7 +778,7 @@ import(§./werte.jul§)
 werte = import(§./werte.jul§)
 ```
 
-### JUL3050 — Testdatei außerhalb von Tests importiert {#jul3050}
+### JUL3150 — Testdatei außerhalb von Tests importiert {#jul3150}
 
 `semantic` · `error` · `A *.test.jul file can only be imported from another *.test.jul file.`
 
@@ -777,7 +793,7 @@ hilfen = import(§./hilfen.test.jul§)    # Fehler
 
 ## Namen und Gültigkeitsbereiche
 
-### JUL4000 — Name bereits vergeben {#jul4000}
+### JUL3200 — Name bereits vergeben {#jul3200}
 
 `semantic` · `error` · `… is already defined`
 
@@ -788,13 +804,13 @@ y = 1
 y = 2
 ```
 
-### JUL4001 — Name nicht definiert {#jul4001}
+### JUL3201 — Name nicht definiert {#jul3201}
 
 `semantic` · `error` · `… is not defined.`
 
 Der Name ist weder im Code noch in der Standardbibliothek zu finden. Häufig ein Tippfehler oder ein fehlender Import.
 
-### JUL4002 — Name vor seiner Definition benutzt {#jul4002}
+### JUL3202 — Name vor seiner Definition benutzt {#jul3202}
 
 `semantic` · `error` · `… is used before it is defined.`
 
@@ -805,13 +821,13 @@ log(x)
 x = 1
 ```
 
-### JUL4003 — Name verdeckt äußere Definition {#jul4003}
+### JUL3203 — Name verdeckt äußere Definition {#jul3203}
 
 `semantic` · `error` · `… is already defined in upper scope`
 
 Der Name existiert bereits in einem umgebenden Gültigkeitsbereich. JUL verbietet das Verdecken, weil dabei leicht die falsche Definition getroffen wird.
 
-### JUL4004 — Name wird nie benutzt {#jul4004}
+### JUL3204 — Name wird nie benutzt {#jul3204}
 
 `semantic` · `hint` · `'…' is defined but never used.`
 
