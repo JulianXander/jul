@@ -73,7 +73,7 @@ Seiteneffekte, unabhängig davon, was ihr übergeben wird), `~>` sagt, dass sie 
 Ein Sonderfall dieses Kontexts ist die Argument-Regel für Funktionen höherer Ordnung: Ruft eine
 Funktion einen eigenen funktionswertigen Parameter auf, ist der Aufruf dieser Funktion rein, sofern
 alle übergebenen Funktionen ihrerseits rein sind. `map` etwa ist an sich selbst `:>` (nicht `->`):
-`map(values add)` ist pure, `map(values log)` nicht, je nachdem, was als `callback` übergeben wird.
+`map(values add)` ist pure, `map(values log)` nicht, je nachdem, was als `transform` übergeben wird.
 
 Bei einem Function Literal (mit Rumpf) bestimmt der Rumpf die Purity, wenn der Pfeil fehlt oder
 `:>` geschrieben ist: lässt er sich als pure beweisen, gilt `->`; lässt er sich als unrein beweisen,
