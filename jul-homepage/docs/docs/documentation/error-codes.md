@@ -906,6 +906,28 @@ Gemeldet wird nur, wenn der Typ bewohnt ist. `Never` fällt nicht darunter, denn
 Wert, der die Regel verletzen könnte — und schreiben lässt sich `Never` ohnehin nicht, es entsteht
 nur aus Typarithmetik.
 
+### JUL5010 — Typ nicht beweisbar {#jul5010}
+
+`type` · `warning` · `Definition type can not be verified.` bzw. `Argument type can not be verified.` bzw. `Return type can not be verified.`
+
+Der Checker kann weder beweisen noch widerlegen, dass ein Wert zu seinem Ziel passt. Zur Laufzeit
+kann es deshalb schiefgehen. Geprüft werden Definitionen mit TypeGuard, Argumente und Rückgabewerte.
+Die Meldung nennt den Typ des Werts und das Ziel.
+
+```jul
+f = (a: Any) :> Text => a        # Warnung: Any lässt sich nicht an Text beweisen
+g = (t: Text) => t
+h = (a: Any) => g(a)             # Warnung
+k = (a: Any) => log(a)           # keine Warnung: log nimmt Any
+```
+
+Keine Warnung gibt es in TypeScript- und JavaScript-Dateien. Abschalten lässt sie sich in der
+`jul-config.yaml`:
+
+```yaml
+warnUnknown: false
+```
+
 ### JUL5050 — Argument passt nicht zum Parameter {#jul5050}
 
 `type` · `error`
