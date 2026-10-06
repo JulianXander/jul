@@ -243,11 +243,12 @@ F = (a: Integer)
 
 ### JUL1108 — Funktion mit Rumpfblock nicht in eigener Zeile {#jul1108}
 
-`syntax` · `error` · `A field with a block body function must start on its own line.`
+`syntax` · `error` · `A function with a block body must start on its own line.`
 
-Ein Feld, dessen Funktion einen Rumpfblock unter dem Funktionskopf hat, beginnt in einer eigenen Zeile.
-Dieses Feld steht stattdessen in der Zeile der öffnenden Klammer. Das gilt für Werte ohne Namen und für
-benannte Felder gleichermaßen. Die Funktion wird trotzdem gelesen.
+Eine Funktion mit einem Rumpfblock unter dem Funktionskopf beginnt in einer eigenen Zeile, wenn sie in
+einer Klammer steht, als Argument, Listenelement oder Feld. Diese Funktion steht stattdessen in der Zeile
+der öffnenden Klammer. Das gilt für Werte ohne Namen und für benannte gleichermaßen. Die Funktion wird
+trotzdem gelesen.
 
 ```jul
 [].map((value) =>
