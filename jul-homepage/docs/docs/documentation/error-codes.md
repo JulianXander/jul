@@ -290,6 +290,24 @@ Richtig ist:
 ]
 ```
 
+### JUL1110 — Schließende Klammer fehlt {#jul1110}
+
+`syntax` · `error` · `Expected closing bracket ).`
+
+Eine Klammer wurde geöffnet, aber nicht wieder geschlossen. Die Meldung nennt die erwartete Klammer
+(`)` oder `]`) und steht hinter dem letzten gelesenen Feld. Die Klammer wird trotzdem mit den bis dahin
+gelesenen Feldern gelesen.
+
+```jul
+f(1 2
+```
+
+Richtig ist:
+
+```jul
+f(1 2)
+```
+
 ### JUL1150 — Code nicht vollständig lesbar {#jul1150}
 
 `syntax` · `error` · `Failed to parse until end of code`
