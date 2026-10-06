@@ -241,6 +241,55 @@ F = (a: Integer)
 		(b: Integer) :> Integer
 ```
 
+### JUL1108 — Funktion mit Rumpfblock nicht in eigener Zeile {#jul1108}
+
+`syntax` · `error` · `A field with a block body function must start on its own line.`
+
+Ein Feld, dessen Funktion einen Rumpfblock unter dem Funktionskopf hat, beginnt in einer eigenen Zeile.
+Dieses Feld steht stattdessen in der Zeile der öffnenden Klammer. Das gilt für Werte ohne Namen und für
+benannte Felder gleichermaßen. Die Funktion wird trotzdem gelesen.
+
+```jul
+[].map((value) =>
+	§test§
+)
+```
+
+Richtig ist:
+
+```jul
+[].map(
+	(value) =>
+		§test§
+)
+```
+
+Ein Rumpf in derselben Zeile (`[].map((value) => §test§)`) und eine Definition außerhalb von Klammern
+(`f = (value) =>` mit Block darunter) sind nicht betroffen.
+
+### JUL1109 — Schließende Klammer nicht in eigener Zeile {#jul1109}
+
+`syntax` · `error` · `Closing bracket must be on its own line after a multiline list.`
+
+Eine Klammerliste, deren Felder in eigenen Zeilen stehen, wird mit einer schließenden Klammer in einer
+eigenen Zeile beendet. Diese Klammer steht stattdessen hinter dem letzten Feld. Die Liste wird trotzdem
+gelesen.
+
+```jul
+[
+	1
+	2]
+```
+
+Richtig ist:
+
+```jul
+[
+	1
+	2
+]
+```
+
 ### JUL1150 — Code nicht vollständig lesbar {#jul1150}
 
 `syntax` · `error` · `Failed to parse until end of code`
