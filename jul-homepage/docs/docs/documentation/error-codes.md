@@ -308,6 +308,23 @@ Richtig ist:
 f(1 2)
 ```
 
+### JUL1111 — Schließendes § fehlt {#jul1111}
+
+`syntax` · `error` · `Expected closing §.`
+
+Ein Text in einer Zeile beginnt mit `§`, wird aber nicht mit `§` beendet. Die Meldung steht am Zeilenende.
+Der Text wird trotzdem mit dem gelesenen Inhalt gelesen.
+
+```jul
+a = §abc
+```
+
+Richtig ist:
+
+```jul
+a = §abc§
+```
+
 ### JUL1150 — Code nicht vollständig lesbar {#jul1150}
 
 `syntax` · `error` · `Failed to parse until end of code`
