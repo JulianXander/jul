@@ -241,14 +241,15 @@ F = (a: Integer)
 		(b: Integer) :> Integer
 ```
 
-### JUL1108 — Funktion mit Rumpfblock nicht in eigener Zeile {#jul1108}
+### JUL1108 — Block nicht in eigener Zeile {#jul1108}
 
-`syntax` · `error` · `A function with a block body must start on its own line.`
+`syntax` · `error` · Meldung je nach Fall
 
-Eine Funktion mit einem Rumpfblock unter dem Funktionskopf beginnt in einer eigenen Zeile, wenn sie in
-einer Klammer steht, als Argument, Listenelement oder Feld. Diese Funktion steht stattdessen in der Zeile
-der öffnenden Klammer. Das gilt für Werte ohne Namen und für benannte gleichermaßen. Die Funktion wird
-trotzdem gelesen.
+Eine Funktion mit einem Rumpfblock unter dem Funktionskopf (`A function with a block body must start on
+its own line.`) und ein Branching mit Zweigen darunter (`A branching with branches below must start on
+its own line.`) beginnen in einer eigenen Zeile, wenn sie in einer Klammer stehen, als Argument,
+Listenelement oder Feld. Dieser Wert steht stattdessen in der Zeile der öffnenden Klammer. Das gilt für
+Werte ohne Namen und für benannte gleichermaßen. Der Wert wird trotzdem gelesen.
 
 ```jul
 [].map((value) =>
@@ -262,6 +263,23 @@ Richtig ist:
 [].map(
 	(value) =>
 		§test§
+)
+```
+
+Für ein Branching gilt dasselbe:
+
+```jul
+2.add(?(1)
+	() => 1
+)
+```
+
+Richtig ist:
+
+```jul
+2.add(
+	?(1)
+		() => 1
 )
 ```
 
