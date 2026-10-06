@@ -246,10 +246,10 @@ F = (a: Integer)
 `syntax` · `error` · Meldung je nach Fall
 
 Eine Funktion mit einem Rumpfblock unter dem Funktionskopf (`A function with a block body must start on
-its own line.`) und ein Branching mit Zweigen darunter (`A branching with branches below must start on
-its own line.`) beginnen in einer eigenen Zeile, wenn sie in einer Klammer stehen, als Argument,
-Listenelement oder Feld. Dieser Wert steht stattdessen in der Zeile der öffnenden Klammer. Das gilt für
-Werte ohne Namen und für benannte gleichermaßen. Der Wert wird trotzdem gelesen.
+its own line.`) und ein Branching (`A branching must start on its own line.`) beginnen in einer eigenen
+Zeile, wenn sie in einer Klammer stehen, als Argument, Listenelement oder Feld. Dieser Wert steht
+stattdessen in der Zeile der öffnenden Klammer. Das gilt für Werte ohne Namen und für benannte
+gleichermaßen. Der Wert wird trotzdem gelesen.
 
 ```jul
 [].map((value) =>
