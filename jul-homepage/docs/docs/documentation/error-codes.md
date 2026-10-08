@@ -892,6 +892,18 @@ Eine `*.test.jul`-Datei lässt sich nur aus einer anderen `*.test.jul`-Datei imp
 hilfen = import(§./hilfen.test.jul§)    # Fehler
 ```
 
+### JUL3160 — null in TypeScript-Typ {#jul3160}
+
+`semantic` · `error` · `'null' is not allowed in a TypeScript type, use 'undefined'.`
+
+Das Leere ist in JUL `undefined`. Eine importierte TypeScript-Datei darf in Typen deshalb kein `null` verwenden.
+
+```ts
+// werte.ts
+export function lese(): string | null { ... }         // Fehler
+export function lese(): string | undefined { ... }
+```
+
 ---
 
 ## Namen und Gültigkeitsbereiche
