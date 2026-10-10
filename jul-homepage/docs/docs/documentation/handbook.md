@@ -490,7 +490,15 @@ htmlText = §html
 
 ## Container
 
+| Container | Wert heißt | Identifier | Typ des Identifiers |
+|---|---|---|---|
+| List | Element | Index (ab 1) | PositiveInteger |
+| Dictionary | Feld | Key | Text |
+
 ### List
+Eine List besteht aus Elementen.
+Jedes Element wird über seinen Index angesprochen, einen 1-basierten PositiveInteger.
+
 Inline
 ```
 test1 = [1 2 3 4 §hallo§]
@@ -512,6 +520,9 @@ test1 = [
 ```
 
 ### Dictionary
+Ein Dictionary besteht aus Feldern.
+Jedes Feld wird über seinen Key angesprochen, einen Text.
+
 Inline
 ```
 test1 = [a = 1 b = 2]
