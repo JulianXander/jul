@@ -486,6 +486,22 @@ htmlText = §html
 
 ### Error
 
+Ein Error ist ein gewöhnlicher Wert mit einer Meldung. Er wird zurückgegeben, nicht geworfen.
+`error` erzeugt einen Error aus einem Text.
+
+```
+fail = error(§Etwas ist schiefgegangen§)
+```
+
+Funktionen, die scheitern können, geben `Or(X Error)` zurück. Der Aufrufer unterscheidet die Fälle
+über den Typ.
+
+```
+parse = (text: Text) => ?(parseFloat(text))
+	(e: Error) => error(§Keine Zahl§)
+	(n: Float) => n
+```
+
 ### Date
 
 ## Container
