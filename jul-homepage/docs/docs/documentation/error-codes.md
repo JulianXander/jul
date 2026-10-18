@@ -617,6 +617,46 @@ Beim Destructuring dagegen bleibt nur, was gebunden wird:
 (a) = [a = 1 b = 2]     # b = 2 wird verworfen, niemand bindet es
 ```
 
+## Aufrufargumente
+
+### JUL2501 — Benannte Argumente in falscher Reihenfolge {#jul2501}
+
+`semantic` · `error` · `Named arguments must follow the parameter order (a, b). 'a' comes after 'b'.`
+
+Benannte Argumente stehen in der Reihenfolge der Parameter.
+
+```jul
+f = (a: Integer b: Integer) => a
+f(a = 1 b = 2)          # ok
+f(b = 2 a = 1)          # Fehler: a steht nach b
+```
+
+Ein Argument darf fehlen, wenn der Parametertyp Empty zulässt. Die übrigen behalten ihre
+Reihenfolge:
+
+```jul
+g = (a: Integer b: Or([] Integer) c: Integer) => a
+g(a = 1 c = 3)          # ok, b fehlt
+g(c = 3 a = 1)          # Fehler
+```
+
+Bei `x.f(b = 2)` belegt `x` den ersten Parameter, die benannten Argumente folgen ihm.
+
+### JUL2502 — Spread ist keine List {#jul2502}
+
+`semantic` · `error` · `A spread in the argument list must be a list.`
+
+In der Argumentliste ist ein Spread nur mit einer List zulässig. Ein Dictionary oder ein Wert
+unbekannten Typs ist es nicht.
+
+```jul
+f = (a: Integer b: Integer) => a
+werte = [1 2]
+f(...werte)             # ok
+namen = [a = 1 b = 2]
+f(...namen)             # Fehler: namen ist ein Dictionary
+```
+
 ### JUL2600 — Schreibweise passt nicht zum Wert {#jul2600}
 
 `semantic` · `warning` · `'name' is a type and should start with an uppercase letter.` bzw. `'Name' is not a type and should start with a lowercase letter.`
@@ -1041,6 +1081,24 @@ Keine Warnung gibt es in TypeScript- und JavaScript-Dateien. Abschalten lässt s
 
 ```yaml
 warnUnknown: false
+```
+
+### JUL5011 — Aufruf eines Any-Werts {#jul5011}
+
+`type` · `warning` · `Calling a value of type Any is unsafe: it is not known to be a function.`
+
+Ein Wert vom Typ `Any` wird aufgerufen. Es steht nicht fest, dass er eine Funktion ist, der Aufruf
+kann zur Laufzeit scheitern. Wie JUL5010 nur mit `warnUnknown`.
+
+```jul
+f = (g: Any) => g(1)            # Warnung
+h = (g: (a: Integer) -> Integer) => g(1)    # keine Warnung
+```
+
+Benannte Argumente an einen `Any`-Wert gehen der Reihe nach an die Funktion, die Namen entfallen:
+
+```jul
+f = (g: Any) => g(a = 1 b = 2)  # wie g(1 2)
 ```
 
 ### JUL5050 — Argument passt nicht zum Parameter {#jul5050}

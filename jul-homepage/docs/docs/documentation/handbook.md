@@ -230,6 +230,21 @@ myFunction([a = 1 b = 2])   # ein Dictionary als ein Argument
 restFunction(1 2)           # restParameter = [1 2]
 restFunction([1 2])         # restParameter = [[1 2]]
 ```
+Benannte Argumente stehen in der Reihenfolge der Parameter. Ein Argument darf fehlen, wenn der
+Parametertyp Empty zulässt:
+```
+f = (a: Integer b: Or([] Integer) c: Integer) => a
+
+f(a = 1 b = 2 c = 3)        # ok
+f(a = 1 c = 3)              # ok, b fehlt
+f(c = 3 a = 1)              # Fehler JUL2501: a steht nach c
+```
+Ein Spread in der Argumentliste muss eine List sein:
+```
+werte = [1 2 3]
+f(...werte)                 # ok
+```
+Ein Dictionary lässt sich nicht spreaden (JUL2502).
 #### Funktionen erzeugen
 ```
 test1 = (arg1: Text) =>
