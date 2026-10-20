@@ -657,6 +657,26 @@ namen = [a = 1 b = 2]
 f(...namen)             # Fehler: namen ist ein Dictionary
 ```
 
+### JUL2503 — assume ist überflüssig {#jul2503}
+
+`semantic` · `warning` · `Redundant assume: the value is already known to be Integer.`
+
+`assume` behauptet einen Typ, den die Prüfung nicht beweisen kann. Ist der Typ des Werts schon
+eine Teilmenge des behaupteten Typs, ändert der Aufruf nichts und kann entfallen.
+
+```jul
+f = (a: Integer) => assume(a Integer)   # Warnung: a ist schon ein Integer
+g = (a: Any) => assume(a Integer)       # ok: nicht bewiesen, dafür ist assume gedacht
+```
+
+Nicht gemeldet wird ein Literal als Wert und das Verbreitern auf `Any`, beides verändert den
+Typ absichtlich:
+
+```jul
+x = assume(5 Integer)                   # ok
+h = (a: Integer) => assume(a Any)       # ok
+```
+
 ### JUL2600 — Schreibweise passt nicht zum Wert {#jul2600}
 
 `semantic` · `warning` · `'name' is a type and should start with an uppercase letter.` bzw. `'Name' is not a type and should start with a lowercase letter.`
