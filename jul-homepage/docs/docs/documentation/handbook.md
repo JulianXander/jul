@@ -21,14 +21,17 @@ name = §value§
 Ein Typ ist eine Menge von möglichen Werten, die eine Variable annehmen kann.
 Per Konvention beginnen Typvariablen und Funktionen, die Typen liefern mit einem Großbuchstaben (Pascalcase).
 
-#### Ein Typ nennt Anforderungen
-Ein Dictionary muss die Felder seines Typs haben und darf weitere haben:
+#### Ein Dictionary-Typ ist geschlossen
+Ein Dictionary hat genau die Felder seines Typs. Ein weiteres Feld ist nur erlaubt, wenn es Empty ist:
 ```
-x: [a: Integer] = [a = 1 b = 2]
+x: [a: Integer] = [a = 1]           # ok
+x: [a: Integer] = [a = 1 b = []]    # ok
+x: [a: Integer] = [a = 1 b = 2]     # Fehler
 ```
-Fehlt ein Feld, ist es ein Fehler:
+Fehlt ein Feld, ist es ein Fehler, außer sein Typ lässt Empty zu:
 ```
-x: [a: Integer b: Integer] = [a = 1]
+x: [a: Integer b: Integer] = [a = 1]                # Fehler
+x: [a: Integer b: Or([] Integer)] = [a = 1]         # ok
 ```
 Ein Tuple hat genau so viele Elemente, wie sein Typ nennt. Zu viele und zu wenige sind ein Fehler, ebenso eine List:
 ```

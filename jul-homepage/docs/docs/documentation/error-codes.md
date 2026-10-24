@@ -587,8 +587,8 @@ f(1 2)                  # die 2 wird verworfen
 f(a = 1 b = 2)          # b = 2 wird verworfen, es gibt keinen Parameter b
 ```
 
-Mehr Argumente zu übergeben ist zulässig: Ein Typ nennt Anforderungen, ein Wert darf sie
-übertreffen. Deshalb ist dies eine Warnung — die Kompilierung läuft weiter, und der Aufruf
+Mehr Argumente zu übergeben ist zulässig, denn eine Parameterliste nennt Anforderungen und lässt
+mehr zu. Deshalb ist dies eine Warnung — die Kompilierung läuft weiter, und der Aufruf
 verhält sich wie ohne die überzähligen Argumente.
 
 Gemeldet wird nur, was an derselben Stelle geschrieben steht. Nicht gemeldet werden ein Spread,
@@ -1043,6 +1043,13 @@ x: Text = 4
 
 Die Meldung nennt den tatsächlichen und den erwarteten Typ.
 
+Ein Dictionary-Typ ist geschlossen: Ein Feld, das der Typ nicht nennt, ist nur zulässig, wenn es
+Empty ist. Sonst lautet die Meldung `Unexpected field 'b'.`
+
+```jul
+x: [a: Integer] = [a = 1 b = 2]
+```
+
 ### JUL5001 — Feld passt nicht zum TypeGuard {#jul5001}
 
 `type` · `error`
@@ -1062,6 +1069,19 @@ einer Verzweigung:
 ```
 isChecked = (x: Integer) ~> Boolean => true
 f = (a: isChecked) => a
+```
+
+### JUL5004 — Spread in einem Dictionary-Typ ist kein Dictionary-Typ {#jul5004}
+
+`type` · `error` · `Only a record type can be spread into a record type.`
+
+Ein Spread in einem Dictionary-Typ übernimmt dessen Felder. Was kein Dictionary-Typ ist, hat keine
+Felder, die sich übernehmen ließen.
+
+```jul
+Base = [a: Integer]
+x: [...Base b: Text] = [a = 1 b = §§]   # ok
+y: [a: Integer ...Any] = [a = 1]        # Fehler
 ```
 
 ### JUL5003 — Params-Typ ist keine Argumentkollektion {#jul5003}
