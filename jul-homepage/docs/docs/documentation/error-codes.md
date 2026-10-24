@@ -1071,19 +1071,6 @@ isChecked = (x: Integer) ~> Boolean => true
 f = (a: isChecked) => a
 ```
 
-### JUL5004 — Spread in einem Dictionary-Typ ist kein Dictionary-Typ {#jul5004}
-
-`type` · `error` · `Only a record type can be spread into a record type.`
-
-Ein Spread in einem Dictionary-Typ übernimmt dessen Felder. Was kein Dictionary-Typ ist, hat keine
-Felder, die sich übernehmen ließen.
-
-```jul
-Base = [a: Integer]
-x: [...Base b: Text] = [a = 1 b = §§]   # ok
-y: [a: Integer ...Any] = [a = 1]        # Fehler
-```
-
 ### JUL5003 — Params-Typ ist keine Argumentkollektion {#jul5003}
 
 `type` · `error` · `Expected the params type to describe an argument collection.`
@@ -1100,6 +1087,19 @@ f = [Integer] => 0   # gemeint war das
 Gemeldet wird nur, wenn der Typ bewohnt ist. `Never` fällt nicht darunter, denn dort gibt es keinen
 Wert, der die Regel verletzen könnte — und schreiben lässt sich `Never` ohnehin nicht, es entsteht
 nur aus Typarithmetik.
+
+### JUL5004 — Spread in einem Dictionary-Typ ist kein Dictionary-Typ {#jul5004}
+
+`type` · `error` · `Only a record type can be spread into a record type.`
+
+Ein Spread in einem Dictionary-Typ übernimmt dessen Felder. Was kein Dictionary-Typ ist, hat keine
+Felder, die sich übernehmen ließen.
+
+```jul
+Base = [a: Integer]
+x: [...Base b: Text] = [a = 1 b = §§]   # ok
+y: [a: Integer ...Any] = [a = 1]        # Fehler
+```
 
 ### JUL5010 — Typ nicht beweisbar {#jul5010}
 
