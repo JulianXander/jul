@@ -22,21 +22,25 @@ Ein Typ ist eine Menge von möglichen Werten, die eine Variable annehmen kann.
 Per Konvention beginnen Typvariablen und Funktionen, die Typen liefern mit einem Großbuchstaben (Pascalcase).
 
 #### Ein Typ nennt Anforderungen
-Ein Wert muss die Anforderungen eines Typs erfüllen und darf sie übertreffen. Das gilt für Felder wie für Positionen:
+Ein Dictionary muss die Felder seines Typs haben und darf weitere haben:
 ```
 x: [a: Integer] = [a = 1 b = 2]
-y: [Integer Integer] = [1 2 3]
 ```
-Fehlt dagegen etwas, ist es ein Fehler:
+Fehlt ein Feld, ist es ein Fehler:
 ```
 x: [a: Integer b: Integer] = [a = 1]
-y: [Integer Integer] = [1]
+```
+Ein Tuple hat genau so viele Elemente, wie sein Typ nennt. Zu viele und zu wenige sind ein Fehler, ebenso eine List:
+```
+y: [Integer Integer] = [1 2]        # ok
+y: [Integer Integer] = [1 2 3]      # Fehler
+y: [Integer Integer] = [1]          # Fehler
 ```
 Wer eine beliebige Anzahl fordern will, schreibt `List(X)`. Bei Funktionen nimmt ein Rest-Parameter die übrigen Argumente auf:
 ```
 f = (...args: Or([] List(Integer))) => args
 ```
-Beim Aufruf werden überzählige Argumente verworfen.
+Beim Aufruf werden überzählige Argumente verworfen. Ein Kopf eines Zweigs (`[Integer] => …`) prüft nur die Positionen, die er nennt, weitere Argumente sind zulässig.
 
 #### Anwendungen von Typen
 1. Funktionsparameter
