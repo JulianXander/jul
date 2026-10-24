@@ -608,6 +608,27 @@ TODO
 #### Stream transformieren
 TODO
 
+## Schnellen Code schreiben
+
+Records, die oft gelesen und kopiert werden (Spielzustand, Simulationen, Schleifen über viele Elemente), laufen am schnellsten, wenn alle Werte eines Typs dieselben Felder haben.
+
+- **Pflichtfelder statt `?`:** Ein Typ ohne `?`-Felder hat in jedem Wert dieselbe Schlüsselmenge. Ein `?`-Feld, das mal fehlt und mal da ist, erzeugt Werte mit verschiedener Form.
+- **Jedes Feld im Literal nennen, auch leere:** `b: Or([] X)` verlangt `b = []` im Literal. Das ist gewollt, der Schlüssel steht dann immer da.
+- **Kopieren mit Spread:** `[...state turn = 2]` behält die Schlüsselmenge von `state`. Der Wert danach hat dieselben Felder wie vorher.
+- **`?` nur dort, wo ein fehlender Schlüssel etwas bedeutet:** zum Beispiel bei JSON-Daten, in denen das Feld fehlen darf und `null` etwas anderes heißt.
+
+```
+# alle Zustände haben dieselben Felder
+Counter = [value: Integer note: Or([] Text)]
+a: Counter = [value = 1 note = []]
+b: Counter = [...a value = 2]
+
+# Werte mit und ohne note haben verschiedene Schlüssel
+Label = [value: Integer note?: Text]
+c: Label = [value = 1]
+d: Label = [value = 1 note = §x§]
+```
+
 ## Namenskonventionen
 
 | Notation | betrifft | Beispiel |
