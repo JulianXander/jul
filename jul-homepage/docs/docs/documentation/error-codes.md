@@ -531,6 +531,18 @@ person: [name: Text] = [name = §Ada§]
 
 ---
 
+### JUL2206 — Optionales Feld außerhalb eines Dictionary-Typs {#jul2206}
+
+`semantic` · `error` · `An optional field (name?: Type) is only allowed in a dictionary type.`
+
+Ein Feld mit `?` darf im Wert fehlen. Das gilt nur für ein Feld im Dictionary-Typ, nicht für ein Dictionary-Literal, einen Parameter, eine Definition oder ein Destructuring.
+
+```jul
+person: [name: Text nickname?: Text] = [name = §Ada§]
+```
+
+---
+
 ## Escaped Names
 
 ### JUL2300 — Escaped Name über mehrere Zeilen {#jul2300}

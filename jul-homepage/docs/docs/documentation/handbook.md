@@ -28,11 +28,20 @@ x: [a: Integer] = [a = 1]           # ok
 x: [a: Integer] = [a = 1 b = []]    # ok
 x: [a: Integer] = [a = 1 b = 2]     # Fehler
 ```
-Fehlt ein Feld, ist es ein Fehler, außer sein Typ lässt Empty zu:
+Fehlt ein Feld, ist es ein Fehler, auch wenn sein Typ Empty zulässt. Dann steht das Feld mit Empty da:
 ```
 x: [a: Integer b: Integer] = [a = 1]                # Fehler
-x: [a: Integer b: Or([] Integer)] = [a = 1]         # ok
+x: [a: Integer b: Or([] Integer)] = [a = 1]         # Fehler
+x: [a: Integer b: Or([] Integer)] = [a = 1 b = []]  # ok
 ```
+Ein Feld mit `?` darf im Wert fehlen. Ist es da, muss sein Wert zum Typ passen, Empty gilt nur, wenn der Typ es zulässt:
+```
+x: [a: Integer b?: Text] = [a = 1]                  # ok
+x: [a: Integer b?: Text] = [a = 1 b = §s§]          # ok
+x: [a: Integer b?: Text] = [a = 1 b = []]           # Fehler
+x: [a: Integer b?: Or([] Text)] = [a = 1 b = []]    # ok
+```
+Ein Wert, bei dem `b` fehlen darf, passt nicht auf einen Typ mit Pflichtfeld `b`. Das `?` ist nur in einem Dictionary-Typ erlaubt, nicht an Parametern oder in einem Dictionary-Literal.
 Ein Tuple hat genau so viele Elemente, wie sein Typ nennt. Zu viele und zu wenige sind ein Fehler, ebenso eine List:
 ```
 y: [Integer Integer] = [1 2]        # ok
