@@ -344,6 +344,74 @@ Richtig ist:
 a = §abc§
 ```
 
+### JUL1112 — Mehrere Felder in einer Zeile einer mehrzeiligen Liste {#jul1112}
+
+`syntax` · `error` · `Each field of a multiline list must be on its own line.`
+
+Steht hinter der öffnenden Klammer ein Zeilenumbruch, ist die Liste mehrzeilig, und jedes Feld steht in
+einer eigenen Zeile. Hier stehen mehrere Felder in einer Zeile. Die Meldung beginnt beim zweiten Feld.
+Die Liste wird trotzdem mit allen Feldern gelesen.
+
+```jul
+[
+	1 2 3
+]
+```
+
+Richtig ist:
+
+```jul
+[
+	1
+	2
+	3
+]
+```
+
+Oder einzeilig:
+
+```jul
+[1 2 3]
+```
+
+### JUL1113 — Felder einer einzeiligen Liste in Folgezeilen {#jul1113}
+
+`syntax` · `error` · `Fields of an inline list must start on the row of the opening bracket.`
+
+Steht hinter der öffnenden Klammer kein Zeilenumbruch, ist die Liste einzeilig, und alle Felder beginnen
+in der Zeile der öffnenden Klammer. Hier stehen weitere Felder in tiefer eingerückten Folgezeilen. Die
+Meldung steht einmal je Folgezeile. Die Liste wird trotzdem mit allen Feldern gelesen.
+
+```jul
+x = [1 2
+	3]
+```
+
+Richtig ist:
+
+```jul
+x = [1 2 3]
+```
+
+Oder mehrzeilig:
+
+```jul
+x = [
+	1
+	2
+	3
+]
+```
+
+Ein mehrzeiliges Feld, etwa eine mehrzeilige Liste, darf in einer einzeiligen Liste stehen. Das ist kein
+Fehler:
+
+```jul
+x = f(a [
+	b
+] c)
+```
+
 ### JUL1150 — Code nicht vollständig lesbar {#jul1150}
 
 `syntax` · `error` · `Failed to parse until end of code`
