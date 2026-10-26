@@ -412,6 +412,23 @@ x = f(a [
 ] c)
 ```
 
+### JUL1114 — Leerraum hinter der öffnenden Klammer {#jul1114}
+
+`syntax` · `error` · `The first field of an inline list must follow the opening bracket directly.`
+
+In einer einzeiligen Liste folgt das erste Feld direkt auf die öffnende Klammer. Hier stehen Leerzeichen
+oder Tabs dazwischen. Die Liste wird trotzdem gelesen.
+
+```jul
+x = f( a b)
+```
+
+Richtig ist:
+
+```jul
+x = f(a b)
+```
+
 ### JUL1150 — Code nicht vollständig lesbar {#jul1150}
 
 `syntax` · `error` · `Failed to parse until end of code`
