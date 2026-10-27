@@ -277,6 +277,30 @@ myResult = ?(someExpression)
 		§it is something else§
 ```
 
+Wird über das Ergebnis eines Vergleichs wie `greaterInteger` oder `equal` verzweigt, hat der
+verglichene Wert in jedem Zweig den passenden Typ. Das gilt auch über einen Namen für das
+Ergebnis und für ein Feld, dessen Container dann auf die passende Variante eingeschränkt ist. Die
+übrigen Argumente des Vergleichs müssen Literale sein.
+```
+takesBig = (big: GreaterInteger(1)) => big
+f = (value: Integer) =>
+	?(value.greaterInteger(1))
+		[true] => takesBig(value)   # value: GreaterInteger(1)
+		[false] => value            # value: höchstens 1
+
+g = (value: Integer) =>
+	isBig = value.greaterInteger(1)
+	?(isBig)
+		[true] => takesBig(value)
+		[false] => 0
+
+State = Or([phase: §draw§ drawn: Integer] [phase: §battle§ attacker: Integer])
+h = (state: State) :> Integer =>
+	?(state/phase.equal(§battle§))
+		[true] => state/attacker
+		[false] => state/drawn
+```
+
 ### import
 ```
 myImportedThing = import(§./some-file.jul§)
