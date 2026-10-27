@@ -1346,6 +1346,23 @@ f = (a: Rational)
 
 Richtig ist `[Integer] => Integer`.
 
+### JUL5155 — Is außerhalb einer nativen Signatur {#jul5155}
+
+`type` · `error` · `Is is only allowed as return type of a nativeFunction signature.`
+
+`Is(parameter Typ)` steht nur als Rückgabetyp der Signatur in `nativeFunction(...)`. Die Funktion liefert dann
+`Boolean`: `true` heißt, der Parameter liegt im Typ, `false`, dass er nicht darin liegt.
+
+```jul
+isPositive = (value: Integer) -> Is(value PositiveInteger) => value.greaterInteger(0)
+```
+
+Eine JUL-Funktion braucht `Is` nicht, die Verengung folgt aus dem Rumpf:
+
+```jul
+isPositive = (value: Integer) => value.greaterInteger(0)
+```
+
 ### JUL5160 — Zugriff im Typ nicht gefunden {#jul5160}
 
 `type` · `error` · `Failed to dereference … in type …`
