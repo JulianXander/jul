@@ -426,6 +426,24 @@ Wirft ein Test, steht hinter der Meldung die Stelle in der `.jul`-Datei, an der 
 ✗ negativ (fibonacci.test.jul:11:1)
     threw Maximum call stack size exceeded (fibonacci.jul:16:9)
 ```
+`jul test` prüft jedes `assume`, das der Lauf erreicht, auch in importierten Dateien. Geprüft wird,
+was der Typ des Werts offen lässt: Bei einem Wert vom Typ `Or([] Card)` und `assume(card Card)` nur,
+ob er nicht leer ist, bei einem Wert vom Typ `Any` der ganze Typ. Ist die Behauptung verletzt, schlägt
+der Test fehl, mit der Stelle des `assume`:
+```
+✗ ziehen (deck.test.jul:8:1)
+    assume violated: [] is not Card (deck.jul:21:9)
+```
+Nicht geprüft werden ein Typ, den der Wert schon hat, der Typ `Any` und ein Typ, der von einem
+Parameter abhängt (`TypeOf(values)/ElementType`). Von einem Funktionstyp wird nur geprüft, dass der
+Wert eine Funktion ist. Im normalen Build prüft `assume` nichts. Verletzt ein `assume` auf oberster
+Ebene einer Datei die Behauptung, lässt sich die Testdatei nicht laden:
+```
+✗ deck.test.jul failed to load
+    assume violated: [] is not Card (deck.jul:3:7)
+```
+Die übrigen Testdateien laufen weiter.
+
 Bestandene Tests erscheinen grün, fehlgeschlagene rot. Was Tests oder importierte Dateien mit `log`
 ausgeben, steht zwischen den Ergebnissen. Die Zusammenfassung folgt am Ende neben dem Logo, etwa
 `tests failed - 2 tests, 1 failed`.
@@ -444,10 +462,11 @@ absoluten Pfaden und 1-basierten Positionen:
 ```
 {"type":"result","file":"…/fibonacci.test.jul","name":"die ersten Zahlen","location":{"file":"…/fibonacci.test.jul","row":4,"column":1},"failure":"deepEqual([1 1 2 3] [1 1 2 4]) returned false","durationMs":0.1}
 {"type":"compileFailed","errors":[{"file":"…/fibonacci.jul","row":3,"column":5,"message":"JUL3201: 'x' is not defined."}]}
+{"type":"loadFailed","file":"…/deck.test.jul","failure":"assume violated: [] is not Card","failureLocation":{"file":"…/deck.jul","row":3,"column":7}}
 {"type":"finished","testCount":2,"failedCount":1,"skippedCount":0}
 ```
 `failure` fehlt bei einem bestandenen Test, `failureLocation` gibt es nur, wenn der Test geworfen
-hat.
+hat oder ein `assume` verletzt ist.
 
 In VSCode erscheinen alle Tests im **Test Explorer**, neben jedem `test(...)` steht ein ▶ zum
 Ausführen und Debuggen. Ein fehlgeschlagener Test zeigt seine Meldung an der Stelle im Editor.

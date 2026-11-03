@@ -774,6 +774,18 @@ x = assume(5 Integer)                   # ok
 h = (a: Integer) => assume(a Any)       # ok
 ```
 
+### JUL2504 — `assume` nicht direkt aufgerufen {#jul2504}
+
+`semantic` · `error` · `'assume' can only be called directly.`
+
+`assume` wird nur direkt aufgerufen, auch in der Präfixform `x.assume(Integer)`, und nicht als Wert
+verwendet.
+
+```jul
+behaupte = assume                       # Fehler
+liste = [assume]                        # Fehler
+```
+
 ### JUL2600 — Schreibweise passt nicht zum Wert {#jul2600}
 
 `semantic` · `warning` · `'name' is a type and should start with an uppercase letter.` bzw. `'Name' is not a type and should start with a lowercase letter.`
