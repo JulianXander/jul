@@ -133,6 +133,17 @@ F = (a: Integer)
 	:>
 		(b: Integer) :> Integer
 ```
+Hat ein Function Literal einen Rückgabetyp, liefert jeder Aufruf diesen Typ, auch wenn der Rumpf
+enger ist. Der Rumpf wird gegen den Rückgabetyp geprüft (JUL5100). Ohne Rückgabetyp gilt der Typ
+des Rumpfs. Ein Aufruf mit konstanten Argumenten wird ausgerechnet und liefert seinen Wert.
+```
+toCode = (n: Integer) :> Or(Integer Text) => n
+useCode = (n: Integer) =>
+	code: Integer = toCode(n)
+	code
+```
+Hier meldet der Checker `code` (JUL5000): `toCode(n)` ist `Or(Integer Text)`. Ohne `:> Or(Integer
+Text)` wäre `toCode(n)` ein `Integer`.
 
 #### Predicate Function
 Eine Funktion in Typ-Position ist ein Prädikat: Ein Wert erfüllt den Typ, wenn die Funktion für
@@ -209,7 +220,17 @@ Block unter dem Rückgabepfeil (JUL1107, JUL5153). Ein Zweig bindet in seinem Ko
 Ergebnisse, hier `Rational`.
 
 Eine eigene Funktion mit bedingtem Rückgabetyp wird gegen die Vereinigung aller Ergebnisse
-geprüft.
+geprüft. So bleibt erhalten, wie das Ergebnis von den Argumenten abhängt:
+```
+getIsBlank = (texts: Or([] List(Text)))
+	:>
+		:?(TypeOf(texts))
+			[Empty] => Empty
+			() => List(Boolean)
+	=> texts.map((text = value) => text.equal(§§))
+```
+Mit `texts: List(Text)` liefert der Aufruf `List(Boolean)`, mit `Or([] List(Text))` den Typ
+`Or([] List(Boolean))`.
 
 #### Rekursive Typen
 Eine Typdefinition darf sich selbst referenzieren:
