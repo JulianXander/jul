@@ -346,9 +346,9 @@ describe = (value: Or([] Integer Text)) :> Text =>
 	value   # value: Text
 ```
 
-Ein Zweig, der jeden Wert annimmt (`() =>`, `Any =>`, Parameter ohne Typ), ist dort nicht
-erlaubt (JUL3001), der Code darunter ist dieser Fall. Steht die Verzweigung am Ende des Rumpfs
-und passt kein Zweig, ist das Ergebnis ein `Error`.
+Steht die Verzweigung am Ende des Rumpfs und passt kein Zweig, ist das Ergebnis ein `Error`.
+Decken die Zweige jeden Wert ab, etwa mit einem Zweig `() =>`, wird der Code darunter nie
+ausgeführt (JUL5152).
 
 In einem Callback beendet ein passender Zweig nur den Callback:
 ```
@@ -360,9 +360,8 @@ withoutTwos = [1 2 3].map(
 )   # [1 0 3]
 ```
 
-Eine zugewiesene Verzweigung und eine Verzweigung als Argument beenden nichts, dort ist auch ein
-Zweig erlaubt, der jeden Wert annimmt. Für einen bedingten Seiteneffekt, nach dem es weitergeht,
-wird die Verzweigung an `_` zugewiesen:
+Eine zugewiesene Verzweigung und eine Verzweigung als Argument beenden nichts. Für einen bedingten
+Seiteneffekt, nach dem es weitergeht, wird die Verzweigung an `_` zugewiesen:
 ```
 f = (value: Integer) =>
 	_ = ?(value)

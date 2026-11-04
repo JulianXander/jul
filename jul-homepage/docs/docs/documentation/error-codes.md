@@ -998,40 +998,6 @@ f = (value: Integer) =>
 	?(value)
 ```
 
-### JUL3001 — catchAll in einem Branching als Anweisung {#jul3001}
-
-`semantic` · `error` · `A branching as a statement can not have a catch-all branch. Write the default case below the branching, one level less indented.`
-
-Steht ein Branching als Anweisung im Rumpf einer Funktion, ist der Code darunter der Fall, in dem
-kein Zweig passt. Ein Zweig, der jeden Wert annimmt (`() =>`, `Any =>`, Parameter ohne Typ oder
-vom Typ `Any`), ist dort nicht erlaubt.
-
-```jul
-f = (value: Integer) =>
-	?(value)
-		[0] => §null§
-		() => §etwas anderes§
-```
-
-Richtig ist:
-
-```jul
-f = (value: Integer) =>
-	?(value)
-		[0] => §null§
-	§etwas anderes§
-```
-
-In einem zugewiesenen Branching oder einem Branching als Argument ist der catchAll erlaubt:
-
-```jul
-f = (value: Integer) =>
-	text = ?(value)
-		[0] => §null§
-		() => §etwas anderes§
-	text
-```
-
 ### JUL3002 — Branching als Anweisung auf oberster Ebene {#jul3002}
 
 `semantic` · `error` · `A branching can not be a top-level statement. Write '_ = ?(…)' for a conditional side effect.`
