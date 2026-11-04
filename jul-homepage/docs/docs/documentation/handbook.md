@@ -332,6 +332,63 @@ add2 = (first: Or([] Integer) second: Or([] Integer)) :> Integer =>
 		[false] => 0
 ```
 
+#### Verzweigung als Anweisung
+
+Steht eine Verzweigung als Anweisung im Rumpf einer Funktion, beendet ein passender Zweig die
+Funktion: Sein Wert ist das Ergebnis. Passt kein Zweig, geht es mit der nächsten Zeile weiter. Der
+Code darunter sieht den Wert ohne die Typen der Zweige davor.
+```
+describe = (value: Or([] Integer Text)) :> Text =>
+	?(value)
+		[Empty] => §leer§
+	?(value)
+		[Integer] => §Zahl§
+	value   # value: Text
+```
+
+Ein Zweig, der jeden Wert annimmt (`() =>`, `Any =>`, Parameter ohne Typ), ist dort nicht
+erlaubt (JUL3001), der Code darunter ist dieser Fall. Steht die Verzweigung am Ende des Rumpfs
+und passt kein Zweig, ist das Ergebnis ein `Error`.
+
+In einem Callback beendet ein passender Zweig nur den Callback:
+```
+withoutTwos = [1 2 3].map(
+	(value) =>
+		?(value)
+			[2] => 0
+		value
+)   # [1 0 3]
+```
+
+Eine zugewiesene Verzweigung und eine Verzweigung als Argument beenden nichts, dort ist auch ein
+Zweig erlaubt, der jeden Wert annimmt. Für einen bedingten Seiteneffekt, nach dem es weitergeht,
+wird die Verzweigung an `_` zugewiesen:
+```
+f = (value: Integer) =>
+	_ = ?(value)
+		[0] => log(§null§)
+		() => []
+	value.add(1)
+```
+
+Auf oberster Ebene einer Datei ist eine Verzweigung als Anweisung ein Fehler (JUL3002).
+
+### _
+
+`_` steht anstelle eines Namens und bindet nichts. Der Wert wird verworfen und lässt sich nicht
+lesen (JUL3205). `_` darf mehrfach im selben Rumpf und in derselben Parameterliste stehen.
+```
+f = () =>
+	_ = log(§start§)        # Definition
+	(_ second) = [1 2]      # Destructuring: überspringt eine Position
+	second
+
+indexes = [5 6].map((_ index) => index)   # Parameter: [1 2]
+```
+
+Mit Typ prüft `_` den Wert, ohne ihn zu binden: `_: Integer = x`. Als letzter Ausdruck eines
+Rumpfs ist `_ = …` ein Fehler (JUL3206), dort ist der Wert das Ergebnis.
+
 ### import
 ```
 myImportedThing = import(§./some-file.jul§)

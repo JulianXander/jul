@@ -155,7 +155,7 @@ Nach diesem Konstrukt darf in derselben Zeile nichts mehr folgen.
 Der Anfang der Zeile ließ sich lesen, der Rest nicht. Häufig eine nicht geschlossene Klammer, deren Inhalt sich über mehrere Zeilen zieht.
 
 ```jul
-?(4)
+x = ?(4)
 	[4] =>
 		log(
 			4)
@@ -998,6 +998,87 @@ f = (value: Integer) =>
 	?(value)
 ```
 
+### JUL3001 — catchAll in einem Branching als Anweisung {#jul3001}
+
+`semantic` · `error` · `A branching as a statement can not have a catch-all branch. Write the default case below the branching, one level less indented.`
+
+Steht ein Branching als Anweisung im Rumpf einer Funktion, ist der Code darunter der Fall, in dem
+kein Zweig passt. Ein Zweig, der jeden Wert annimmt (`() =>`, `Any =>`, Parameter ohne Typ oder
+vom Typ `Any`), ist dort nicht erlaubt.
+
+```jul
+f = (value: Integer) =>
+	?(value)
+		[0] => §null§
+		() => §etwas anderes§
+```
+
+Richtig ist:
+
+```jul
+f = (value: Integer) =>
+	?(value)
+		[0] => §null§
+	§etwas anderes§
+```
+
+In einem zugewiesenen Branching oder einem Branching als Argument ist der catchAll erlaubt:
+
+```jul
+f = (value: Integer) =>
+	text = ?(value)
+		[0] => §null§
+		() => §etwas anderes§
+	text
+```
+
+### JUL3002 — Branching als Anweisung auf oberster Ebene {#jul3002}
+
+`semantic` · `error` · `A branching can not be a top-level statement. Write '_ = ?(…)' for a conditional side effect.`
+
+Ein Branching als Anweisung beendet die Funktion, in der es steht, wenn ein Zweig passt. Auf
+oberster Ebene einer Datei gibt es keine solche Funktion.
+
+```jul
+value = 0
+?(value)
+	[0] => log(§null§)
+```
+
+Richtig ist:
+
+```jul
+value = 0
+_ = ?(value)
+	[0] => log(§null§)
+	() => []
+```
+
+### JUL3003 — Funktion wird nie benutzt {#jul3003}
+
+`semantic` · `warning` · `This function is never used. A branch must be indented below its branching.`
+
+Ein Funktionsliteral steht als Anweisung im Rumpf, ist aber nicht dessen letzter Ausdruck. Es wird
+erzeugt und sofort verworfen. Meist ist es ein Zweig, der eine Ebene zu weit links steht:
+
+```jul
+f = (value: Integer) =>
+	?(value)
+		[0] => §null§
+	[1] => §eins§
+	§etwas anderes§
+```
+
+Richtig ist:
+
+```jul
+f = (value: Integer) =>
+	?(value)
+		[0] => §null§
+		[1] => §eins§
+	§etwas anderes§
+```
+
 ---
 
 ## Import
@@ -1134,6 +1215,37 @@ darin werden deshalb gemeldet:
 ```jul
 (a b) = import(§./lib.jul§)   # b wird nie benutzt
 log(a)
+```
+
+### JUL3205 — _ wird gelesen {#jul3205}
+
+`semantic` · `error` · `'_' discards a value and can not be read.`
+
+`_` bindet nichts. Ein Wert, der an `_` geht, lässt sich danach nicht lesen.
+
+```jul
+f = () =>
+	_ = log(§start§)
+	_
+```
+
+### JUL3206 — _ als Ergebnis einer Funktion {#jul3206}
+
+`semantic` · `error` · `'_' can not be the result. The last expression of a function is its result.`
+
+`_ = …` verwirft einen Wert. Als letzter Ausdruck eines Rumpfs wäre der Wert das Ergebnis der
+Funktion.
+
+```jul
+f = () =>
+	_ = log(§ende§)
+```
+
+Richtig ist:
+
+```jul
+f = () =>
+	log(§ende§)
 ```
 
 ---
@@ -1288,9 +1400,10 @@ beweisbar unreiner Rumpf ist einer.
 Die Zweige eines `?` sind Funktionen, die über ihren Kopf entscheiden, ob sie greifen.
 
 ```jul
-?(n)
-	[0] => §null§
-	() => §etwas anderes§
+f = (n: Integer) =>
+	?(n)
+		[0] => §null§
+	§etwas anderes§
 ```
 
 ### JUL5151 — Wert ist keine Funktion {#jul5151}
@@ -1314,10 +1427,26 @@ Ein Zweig eines `?` kann nie aufgerufen werden, weil sein Parametertyp bereits v
 vorherigen Zweigen abgedeckt wird. Das macht den Code-Pfad überflüssig.
 
 ```jul
-?(value)
-	[Integer] => 1
-	[Integer] => 2  # dieser Zweig wird nie aufgerufen
+f = (value: Integer) =>
+	?(value)
+		[Integer] => 1
+		# dieser Zweig wird nie aufgerufen
+		[Integer] => 2
 ```
+
+Bei einem Branching als Anweisung gilt dasselbe für den Code danach, die Meldung lautet dann
+`Unreachable code detected. The branches above already cover every value.`
+
+```jul
+f = (value: Integer) =>
+	?(value)
+		[Integer] => 1
+	# wird nie ausgeführt
+	2
+```
+
+Ein geschriebener catchAll (`() =>`, `Any =>`) in einem zugewiesenen Branching wird nicht
+gemeldet, auch wenn die Zweige davor schon alles abdecken.
 
 ### JUL5153 — Bedingter Typ außerhalb des Rückgabetyps {#jul5153}
 
