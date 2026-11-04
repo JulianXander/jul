@@ -322,6 +322,16 @@ h = (state: State) :> Integer =>
 		[false] => state/drawn
 ```
 
+`not` kehrt die Aussage um. Ist `and(…)` true, gilt jedes Argument als true, ist `or(…)` false,
+gilt jedes Argument als false. Im jeweils anderen Zweig bleiben die Typen unverändert. Die
+Argumente müssen einzeln dastehen, nicht als Spread.
+```
+add2 = (first: Or([] Integer) second: Or([] Integer)) :> Integer =>
+	?(and(first.equal().not() second.equal().not()))
+		[true] => first.add(second)   # first, second: Integer
+		[false] => 0
+```
+
 ### import
 ```
 myImportedThing = import(§./some-file.jul§)
