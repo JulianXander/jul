@@ -6,6 +6,23 @@
 ```
 name = §value§
 ```
+Mit einem Typ (Typguard) vor dem Wert wird der Wert gegen den Typ geprüft (JUL5000), und der Name
+hat danach diesen Typ, auch wenn der Wert enger ist. Ohne Typguard hat der Name den genauen Typ des
+Werts.
+```
+x = 1                        # x ist 1
+y: Integer = 1               # y ist Integer
+effects: Dictionary(Integer) = [
+	a = 1
+	b = 2
+]
+f = (key: Text) :> Or([] Integer) =>
+	effects.getField(key)    # ohne Typguard wäre effects ein Record mit den Feldern a und b,
+	                         # getField mit einem unbekannten Schlüssel ergäbe dann Any
+```
+Wer nur prüfen will, ohne den Typ zu verbreitern, schreibt `_: Integer = x` (siehe `_`). Steht eine
+Definition als letzte Zeile eines Rumpfs, ist ihr Typguard auch der Typ des Ergebnisses, wie beim
+Rückgabetyp einer Funktion.
 #### destructuring
 ```
 (
