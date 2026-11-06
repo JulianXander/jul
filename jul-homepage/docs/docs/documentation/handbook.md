@@ -318,7 +318,8 @@ myResult = ?(someExpression)
 Wird über das Ergebnis eines Vergleichs wie `greaterInteger` oder `equal` verzweigt, hat der
 verglichene Wert in jedem Zweig den passenden Typ. Das gilt auch über einen Namen für das
 Ergebnis und für ein Feld, dessen Container dann auf die passende Variante eingeschränkt ist. Die
-übrigen Argumente des Vergleichs müssen Literale sein.
+übrigen Argumente des Vergleichs müssen Literale sein oder die Länge einer benannten Liste
+(`values.length()`), auch über einen Namen oder plus/minus eine Konstante.
 ```
 takesBig = (big: GreaterInteger(1)) => big
 f = (value: Integer) =>
@@ -347,6 +348,11 @@ add2 = (first: Or([] Integer) second: Or([] Integer)) :> Integer =>
 	?(and(first.equal().not() second.equal().not()))
 		[true] => first.add(second)   # first, second: Integer
 		[false] => 0
+
+elementOrZero = (values: List(Integer) index: Integer) :> Integer =>
+	?(and(index.greaterInteger(0) index.greaterInteger(values.length()).not()))
+		[true] => values.getElement(index)   # Integer, ohne Empty
+	0
 ```
 
 #### Verzweigung als Anweisung
@@ -711,6 +717,26 @@ test1 = [
 		6
 	]
 ]
+```
+
+#### Index prüfen
+`getElement` liefert Empty, wenn der Index hinter dem Ende liegt. Ist geprüft, dass der Index
+nicht größer ist als die Länge derselben Liste, liefert es nur den Elementtyp. Die Prüfung kann
+eine Verzweigung über einen Vergleich sein (siehe [Verzweigung](#verzweigung-branching)) oder ein
+Typmuster im Branch-Kopf. Die Länge einer anderen Liste genügt nicht.
+```
+elementOrEmpty = (values: List(Integer) index: PositiveInteger) =>
+	values.getElement(index)   # Or([] Integer)
+
+elementOrZero = (values: List(Integer) index: PositiveInteger) :> Integer =>
+	?(index.greaterInteger(values.length()))
+		[false] => values.getElement(index)   # Integer
+	0
+
+elementOrZeroByPattern = (values: List(Integer) index: PositiveInteger) :> Integer =>
+	?(index)
+		[Not(GreaterInteger(values.length()))] => values.getElement(index)   # Integer
+	0
 ```
 
 ### Dictionary
