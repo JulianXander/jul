@@ -351,8 +351,8 @@ add2 = (first: Or([] Integer) second: Or([] Integer)) :> Integer =>
 
 elementOrZero = (values: List(Integer) index: Integer) :> Integer =>
 	?(and(index.greaterInteger(0) index.greaterInteger(values.length()).not()))
-		[true] => values.getElement(index)   # Integer, ohne Empty
 		[false] => 0
+	values.getElement(index)   # Integer, ohne Empty
 ```
 
 #### Verzweigung als Anweisung
@@ -731,12 +731,12 @@ elementOrEmpty = (values: List(Integer) index: PositiveInteger) =>
 elementOrZero = (values: List(Integer) index: PositiveInteger) :> Integer =>
 	?(index.greaterInteger(values.length()))
 		[true] => 0
-		[false] => values.getElement(index)   # Integer
+	values.getElement(index)   # Integer
 
 elementOrZeroByPattern = (values: List(Integer) index: PositiveInteger) :> Integer =>
 	?(index)
-		[Not(GreaterInteger(values.length()))] => values.getElement(index)   # Integer
-		() => 0
+		[GreaterInteger(values.length())] => 0
+	values.getElement(index)   # Integer
 ```
 
 ### Dictionary
