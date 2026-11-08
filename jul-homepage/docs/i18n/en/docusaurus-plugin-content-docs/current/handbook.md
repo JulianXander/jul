@@ -60,6 +60,23 @@ export function show(text: string): void { console.log(text); }
 # show: (text: Text) ~> Empty
 ```
 
+TS `bigint` becomes `Integer`. The compiler converts at the boundary: the TS function receives
+`bigint`, Jul gets integers back in its runtime representation (see [At runtime](#at-runtime)),
+also inside lists, records and callbacks. This costs on every call. For frequently called
+functions there is the TS type `CanonicalInteger`, which you define in TS yourself. It is not
+converted, so the function must return whole numbers in the safe range as `number`:
+```ts
+type CanonicalInteger = number | bigint;
+const maxSafe = BigInt(Number.MAX_SAFE_INTEGER);
+export function next(value: CanonicalInteger): CanonicalInteger {
+	if (typeof value === 'number' && value < Number.MAX_SAFE_INTEGER) {
+		return value + 1;
+	}
+	const result = BigInt(value) + 1n;
+	return result <= maxSafe && result >= -maxSafe ? Number(result) : result;
+}
+```
+
 ## Primitives
 
 ### Empty
@@ -67,6 +84,15 @@ export function show(text: string): void { console.log(text); }
 ### Boolean
 
 ### Integer
+
+#### At runtime
+`Integer` is unbounded. In JavaScript an integer is a `number` as long as it is in the safe range
+(±2^53 − 1), beyond that a `bigint`. The compiler picks the representation by value, Jul code does
+not change. If the type says a calculation stays within the safe range (for example with
+`GreaterInteger` and `LessInteger` bounds), the overflow check is dropped.
+
+The compiler distinguishes Integer and Float statically. At runtime `2` and `2f` are the same
+`number`: a branching over `Or(Integer Float)` sends a whole-number Float into the Integer branch.
 
 ### Float64
 

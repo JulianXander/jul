@@ -439,6 +439,23 @@ export function show(text: string): void { console.log(text); }
 # show: (text: Text) ~> Empty
 ```
 
+TS-`bigint` wird zu `Integer`. An der Grenze wandelt der Compiler um: Die TS-Funktion bekommt
+`bigint`, Jul bekommt Integer in seiner Laufzeitdarstellung zurück (siehe [Integer zur
+Laufzeit](#zur-laufzeit)), auch in Listen, Records und Callbacks. Das kostet je Aufruf. Für oft
+aufgerufene Funktionen gibt es den TS-Typ `CanonicalInteger`, den man in TS selbst definiert. Er
+wird nicht umgewandelt, die Funktion muss ganze Zahlen im sicheren Bereich als `number` liefern:
+```ts
+type CanonicalInteger = number | bigint;
+const maxSafe = BigInt(Number.MAX_SAFE_INTEGER);
+export function next(value: CanonicalInteger): CanonicalInteger {
+	if (typeof value === 'number' && value < Number.MAX_SAFE_INTEGER) {
+		return value + 1;
+	}
+	const result = BigInt(value) + 1n;
+	return result <= maxSafe && result >= -maxSafe ? Number(result) : result;
+}
+```
+
 TODO value, definitions import
 TODO js, ts, json, yaml
 
@@ -627,6 +644,16 @@ Index = And(
 	Or(10 LessInteger(10))
 )
 ```
+
+#### Zur Laufzeit
+`Integer` ist unbeschränkt. In JavaScript ist ein Integer eine `number`, solange er im sicheren
+Bereich liegt (±2^53 − 1), darüber ein `bigint`. Der Compiler wählt die Darstellung nach dem Wert,
+im Jul-Code ändert sich nichts. Liegt der Bereich einer Rechnung laut Typ sicher darin (etwa mit
+Grenzen wie oben), entfällt die Prüfung auf Überlauf.
+
+Integer und Float unterscheidet der Compiler statisch. Zur Laufzeit sind `2` und `2f` dieselbe
+`number`: Eine Verzweigung über `Or(Integer Float)` schickt einen ganzzahligen Float in den
+Integer-Zweig.
 
 ### Float64
 ```
