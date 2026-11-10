@@ -373,6 +373,31 @@ Steht die Verzweigung am Ende des Rumpfs und passt kein Zweig, ist das Ergebnis 
 Decken die Zweige jeden Wert ab, etwa mit einem Zweig `() =>`, wird der Code darunter nie
 ausgeführt (JUL5152).
 
+Wann welche Form: Eine Verzweigung als Anweisung fängt einen Sonderfall ab (Early Exit), darunter
+steht der Normalfall, egal ob eine Zeile oder viele. Sonderfall ist das, was den Normalfall
+verhindert: ein fehlender Wert, ein Fehler, eine nicht erfüllte Bedingung. Sind die Fälle
+gleichrangig, stehen alle als Zweige da, der letzte als Catch-all `() =>`.
+```
+# Sonderfall abfangen, darunter der Normalfall mit eingeengtem Typ
+getAtk = (atk: Or([] Integer)) :> Integer =>
+	?(atk)
+		[Empty] => 0
+	atk
+
+# nicht umgekehrt: der Normalfall im Zweig, der Standardwert darunter sieht aus wie der Normalfall
+getAtk = (atk: Or([] Integer)) :> Integer =>
+	?(atk)
+		[Integer] => atk
+	0
+
+# gleichrangige Fälle
+isKnown = (entry: Or([] Entry)) :> Boolean =>
+	?(entry)
+		[Entry] => true
+		() => false
+```
+Lässt sich der Sonderfall nicht direkt als Typ benennen, hilft `Not`: `[Not(Deck)] => …`.
+
 In einem Callback beendet ein passender Zweig nur den Callback:
 ```
 withoutTwos = [1 2 3].map(
