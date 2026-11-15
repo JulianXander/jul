@@ -786,6 +786,67 @@ behaupte = assume                       # Fehler
 liste = [assume]                        # Fehler
 ```
 
+### JUL2505 — `assert` nicht direkt aufgerufen {#jul2505}
+
+`semantic` · `error` · `'assert' can only be called directly.`
+
+`assert` wird nur direkt aufgerufen, auch in der Präfixform `§Meldung§.assert(bedingung)`, und
+nicht als Wert verwendet.
+
+```jul
+pruefe = assert                         # Fehler
+liste = [assert]                        # Fehler
+```
+
+### JUL2506 — Bedingung von `assert` ist immer wahr {#jul2506}
+
+`semantic` · `warning` · `The condition of assert is always true, the assert checks nothing.`
+
+Die Bedingung steht schon beim Compilieren als `true` fest. Das `assert` prüft nichts und kann
+entfallen.
+
+```jul
+f = (a: Integer) =>
+	assert(§gleich§ equal(1 1))         # Warnung
+	a
+```
+
+### JUL2507 — Bedingung von `assert` ist immer falsch {#jul2507}
+
+`semantic` · `warning` · `The condition of assert is always false, the assert fails every time.`
+
+Die Bedingung steht schon beim Compilieren als `false` fest. Das `assert` schlägt bei jeder
+Ausführung fehl.
+
+```jul
+f = (a: Integer) =>
+	assert(§nie§ false)                 # Warnung
+	a
+```
+
+### JUL2508 — Name wird nur in `assert` benutzt {#jul2508}
+
+`semantic` · `warning` · `'…' is only used in assert, but is computed even when assert is removed. Move the computation into a function called in the condition.`
+
+Eine lokale Definition oder ein Destructuring-Feld wird nur in den Argumenten von `assert`
+referenziert. Der normale Build entfernt das `assert`, berechnet die Definition aber weiter. In
+einer Funktion, die in der Bedingung aufgerufen wird, fällt die Rechnung mit dem `assert` weg.
+
+```jul
+f = (werte: List(Integer) index: PositiveInteger) =>
+	anzahl = length(werte)              # Warnung: nur in assert benutzt
+	assert(§im Bereich§ not(greaterInteger(index anzahl)))
+	index
+
+imBereich = (werte: List(Integer) index: PositiveInteger) =>
+	not(greaterInteger(index length(werte)))
+g = (werte: List(Integer) index: PositiveInteger) =>
+	assert(§im Bereich§ imBereich(werte index))   # ok
+	index
+```
+
+Nicht gemeldet werden dieselben Fälle wie bei [JUL3204](#jul3204).
+
 ### JUL2600 — Schreibweise passt nicht zum Wert {#jul2600}
 
 `semantic` · `warning` · `'name' is a type and should start with an uppercase letter.` bzw. `'Name' is not a type and should start with a lowercase letter.`

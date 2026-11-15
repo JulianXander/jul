@@ -567,13 +567,44 @@ der Test fehl, mit der Stelle des `assume`:
 ```
 Nicht geprüft werden ein Typ, den der Wert schon hat, der Typ `Any` und ein Typ, der von einem
 Parameter abhängt (`TypeOf(values)/ElementType`). Von einem Funktionstyp wird nur geprüft, dass der
-Wert eine Funktion ist. Im normalen Build prüft `assume` nichts. Verletzt ein `assume` auf oberster
+Wert eine Funktion ist. Im normalen Build prüft `assume` nichts (außer mit `checkAssertions`, siehe
+unten). Verletzt ein `assume` auf oberster
 Ebene einer Datei die Behauptung, lässt sich die Testdatei nicht laden:
 ```
 ✗ deck.test.jul failed to load
     assume violated: [] is not Card (deck.jul:3:7)
 ```
 Die übrigen Testdateien laufen weiter.
+
+`assert(message condition)` prüft eine Bedingung, etwa eine Nachbedingung an der Stelle, die einen
+Wert berechnet. Es steht als eigene Zeile im Rumpf und liefert `[]`:
+```
+abheben = (konto: Integer betrag: PositiveInteger) =>
+	neu = subtract(konto betrag)
+	assert(§Betrag abgezogen§ equal(add(neu betrag) konto))
+	neu
+```
+`jul test` prüft jedes `assert`, das der Lauf erreicht, auch in importierten Dateien. Ist die
+Bedingung `false`, schlägt der Test fehl, mit der Meldung, der Stelle des `assert` und, wenn die
+Bedingung ein Aufruf ist, diesem mit seinen Argumenten:
+```
+✗ abheben (konto.test.jul:3:1)
+    assert failed: Betrag abgezogen: equal(4 5) returned false (konto.jul:3:2)
+```
+`message` wird nur bei einem Bruch ausgewertet. Im normalen Build fällt `assert` samt Argumenten
+weg, Seiteneffekte der Argumente also auch. Eine Definition, die nur in `assert` verwendet wird,
+berechnet der Build trotzdem ([JUL2508](error-codes#jul2508)). `assert` wird nur direkt aufgerufen
+([JUL2505](error-codes#jul2505)), eine Bedingung, die schon beim Compilieren feststeht, meldet der
+Compiler ([JUL2506](error-codes#jul2506), [JUL2507](error-codes#jul2507)).
+
+Mit `checkAssertions: true` in der `jul-config.yaml` prüft auch der normale Build jedes `assume`
+und `assert`. Ein Bruch wirft dann eine Exception mit Meldung und Stelle:
+```yaml
+entryFilePath: main.jul
+checkAssertions: true
+```
+Für einen Build mit Prüfungen neben dem normalen eignet sich eine zweite Config-Datei, gewählt mit
+`--config`.
 
 Bestandene Tests erscheinen grün, fehlgeschlagene rot. Was Tests oder importierte Dateien mit `log`
 ausgeben, steht zwischen den Ergebnissen. Die Zusammenfassung folgt am Ende neben dem Logo, etwa
@@ -597,7 +628,7 @@ absoluten Pfaden und 1-basierten Positionen:
 {"type":"finished","testCount":2,"failedCount":1,"skippedCount":0}
 ```
 `failure` fehlt bei einem bestandenen Test, `failureLocation` gibt es nur, wenn der Test geworfen
-hat oder ein `assume` verletzt ist.
+hat oder ein `assume` oder `assert` verletzt ist.
 
 In VSCode erscheinen alle Tests im **Test Explorer**, neben jedem `test(...)` steht ein ▶ zum
 Ausführen und Debuggen. Ein fehlgeschlagener Test zeigt seine Meldung an der Stelle im Editor.
