@@ -711,6 +711,16 @@ Integer und Float unterscheidet der Compiler statisch. Zur Laufzeit sind `2` und
 `number`: Eine Verzweigung über `Or(Integer Float)` schickt einen ganzzahligen Float in den
 Integer-Zweig.
 
+Ein Integer passt überall, wo ein `Float` erwartet wird, wenn er sicher im Bereich ±(2^53 − 1)
+liegt: ein Literal oder ein Typ mit beiden Grenzen. Ein `Integer` ohne Grenzen passt nicht, er
+könnte größer sein und würde gerundet. Ein `Float` passt umgekehrt nie an `Integer` oder `Rational`.
+```
+x: Float = 6                                              # ok
+d = divideFloat(5 2)                                      # ok
+f = (a: Integer) => divideFloat(a 2f)                     # Fehler
+g = (a: And(Integer GreaterInteger(0) LessInteger(10))) => divideFloat(a 2f)   # ok
+```
+
 ### Float64
 ```
 test1 = 4f
