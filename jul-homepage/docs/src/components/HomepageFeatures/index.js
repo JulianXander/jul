@@ -6,32 +6,17 @@ const FeatureList = [
 	{
 		title: 'Einfach',
 		Svg: require('@site/static/img/paper-plane-svgrepo-com.svg').default,
-		description: (
-			<>
-				Minimale Syntax, klare Namen, transparente Logik.
-				Ohne Tretminen oder magische Blackboxes.
-			</>
-		),
+		description: 'Wenige Regeln, keine Ausnahmen.',
 	},
 	{
 		title: 'Stabil',
 		Svg: require('@site/static/img/helmet-svgrepo-com.svg').default,
-		description: (
-			<>
-				Keine unerwarteten Laufzeitfehler durch Laufzeit-Typsicherheit
-				und Fehler als Rückgabewerte.
-			</>
-		),
+		description: 'Typsicher, Fehler als Werte, Tests eingebaut.',
 	},
 	{
 		title: 'Mächtig',
 		Svg: require('@site/static/img/skyline-3-svgrepo-com.svg').default,
-		description: (
-			<>
-				Baue auf dem riesigen JavaScript-Ökosystem auf mit nativen TypeScript- oder JavaScript-Importen.
-				Nutze dein Vorwissen für eingebettetes HTML etc.
-			</>
-		),
+		description: 'Programmierbare Typen, das ganze JavaScript-Ökosystem.',
 	},
 ];
 

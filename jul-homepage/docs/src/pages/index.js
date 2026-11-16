@@ -8,7 +8,8 @@ import JulPlayground from '@site/src/components/JulPlayground';
 
 import styles from './index.module.css';
 
-const snippet = `isEven = (n: Integer) => n.modulo(2).equal(0)
+const snippet = `# Ändere den Code, er wird sofort geprüft und ausgeführt.
+isEven = (n: Integer) => n.modulo(2).equal(0)
 describe = (n: Integer) :> Text =>
 	?(n)
 		[isEven] => §gerade§
@@ -27,9 +28,7 @@ export default function Home() {
 				</p>
 			</header>
 			<main className={styles.main}>
-				<p className={styles.intro}>
-					Ändere den Code, er wird sofort geprüft und ausgeführt.
-				</p>
+				<HomepageFeatures />
 				<JulPlayground files={[{
 					name: 'main.jul',
 					language: 'jul',
@@ -45,7 +44,6 @@ export default function Home() {
 						Handbuch
 					</Link>
 				</div>
-				<HomepageFeatures />
 			</main>
 		</Layout>
 	);
