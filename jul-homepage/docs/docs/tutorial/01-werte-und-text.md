@@ -5,4 +5,92 @@ slug: werte-und-text
 
 # Werte und Text
 
-Folgt.
+Jeder Codeblock in diesem Tutorial ist ein Editor. Der Code wird bei jeder Änderung geprüft und
+ausgeführt, die Ausgabe steht darunter.
+
+## Ausgabe
+
+`log` gibt seine Argumente aus, mehrere durch Leerzeichen getrennt. Text steht zwischen `§`.
+
+```jul live
+log(§Hallo Welt§)
+log(§Antwort:§ 42)
+```
+
+## Definitionen
+
+`name = Wert` gibt einem Wert einen Namen. Jeder Name wird nur einmal definiert. Alles nach `#` ist
+ein Kommentar.
+
+```jul live
+# Name und Version
+name = §JUL§
+version = 1
+log(name version)
+```
+
+:::tip
+Fahre mit der Maus über einen Namen, um seinen Typ zu sehen. `version` hat den Typ `1`, nicht
+`Integer`: Ohne Angabe hat ein Name genau den Typ seines Werts.
+:::
+
+## Zahlen
+
+Ganze Zahlen sind `Integer`, Kommazahlen `Float` und enden auf `f`. Für beide gibt es eigene
+Rechenfunktionen. `divide` rechnet exakt und liefert einen Bruch, wenn das Ergebnis nicht ganz ist.
+
+```jul live
+log(add(1 2))
+log(multiply(3 4))
+log(multiplyFloat(2.5f 2f))
+log(divide(6 3))
+log(divide(1 3))
+log(divideFloat(1f 3f))
+```
+
+## Wahrheitswerte
+
+`true` und `false` sind die beiden Werte vom Typ `Boolean`. Vergleiche liefern sie.
+
+```jul live
+log(equal(1 1))
+log(greaterInteger(2 3))
+log(not(true))
+```
+
+## Text
+
+Text steht zwischen `§`. Ein Ausdruck in `§(...)` wird in den Text eingesetzt.
+
+```jul live
+name = §Ada§
+log(§Hallo, §(name)!§)
+log(§1 + 2 = §(add(1 2))§)
+```
+
+Steht nach dem öffnenden `§` ein Zeilenumbruch, geht der Text über mehrere Zeilen. Die Einrückung
+gehört nicht zum Text.
+
+```jul live
+text = §
+	Erste Zeile
+	Zweite Zeile
+§
+log(text)
+```
+
+## Übung
+
+Ändere `greeting` so, dass es mit dem Namen aus `name` „Hallo, Ada!“ ergibt. „Prüfen“ führt die
+Tests darunter aus.
+
+```jul live title="greeting.jul"
+name = §Ada§
+greeting = §Hallo§
+```
+
+```jul live title="greeting.test.jul" readonly
+(greeting) = import(§./greeting.jul§)
+
+test(§greeting begrüßt Ada§ () => equal(greeting §Hallo, Ada!§))
+```

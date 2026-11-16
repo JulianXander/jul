@@ -19,7 +19,7 @@
  * Konsolenbeispiele stehen als Playground da, Oberflächen als Code mit der gebauten Seite im iframe.
  */
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -63,23 +63,28 @@ const examples = findReadmes(examplesDirectory)
 	.filter(example => example !== undefined);
 checkUniqueSlugs(examples);
 
-rmSync(docsOutput, { recursive: true, force: true });
-rmSync(staticOutput, { recursive: true, force: true });
+/**
+ * Alle Ausgabedateien mit Inhalt. Geschrieben wird erst am Ende und nur, was sich geändert hat:
+ * Ein laufendes `docusaurus start` beobachtet die Ordner, und gleichzeitige Änderungen an vielen
+ * Dateien hinterlassen in seinem Cache (.docusaurus) kaputte JSON-Dateien.
+ * @type {Map<string, string | Buffer>}
+ */
+const outputs = new Map();
 const categories = groupByCategory(examples);
 categories.forEach(({ category, examples: categoryExamples }, index) => {
 	const categoryDirectory = join(docsOutput, `${String(index + 1).padStart(2, '0')}-${slugify(category)}`);
-	mkdirSync(categoryDirectory, { recursive: true });
-	writeFileSync(join(categoryDirectory, '_category_.json'), JSON.stringify({ label: category, position: index + 1 }, null, '\t') + '\n');
+	outputs.set(join(categoryDirectory, '_category_.json'), JSON.stringify({ label: category, position: index + 1 }, null, '\t') + '\n');
 	categoryExamples.forEach(example => {
 		verify(example);
-		writeFileSync(join(categoryDirectory, `${example.slug}.mdx`), renderPage(example));
+		outputs.set(join(categoryDirectory, `${example.slug}.mdx`), renderPage(example));
 		if (example.html) {
-			copyUi(example);
+			addUi(example);
 		}
 	});
 });
-writeFileSync(join(docsOutput, 'index.mdx'), renderOverview(categories));
-console.log(`${examples.length} Beispiele erzeugt (jul-compiler ${compilerVersion})`);
+outputs.set(join(docsOutput, 'index.mdx'), renderOverview(categories));
+const changedCount = syncOutputs();
+console.log(`${examples.length} Beispiele erzeugt (jul-compiler ${compilerVersion}), ${changedCount} Dateien geändert`);
 
 //#region Lesen
 
@@ -275,18 +280,69 @@ ${sections.join('\n\n')}
 }
 
 /**
- * Kopiert die HTML-Seite als index.html und das Bundle, auf das sie verweist, nach static.
+ * Die HTML-Seite als index.html und das Bundle, auf das sie verweist, nach static.
  */
-function copyUi(/** @type {Example} */ example) {
+function addUi(/** @type {Example} */ example) {
 	const target = join(staticOutput, example.slug);
-	mkdirSync(join(target, 'out'), { recursive: true });
 	const html = /** @type {string} */ (example.html);
-	cpSync(join(example.directory, html), join(target, 'index.html'));
+	outputs.set(join(target, 'index.html'), readFileSync(join(example.directory, html)));
 	const bundlePath = join(example.directory, 'out', 'bundle.js');
 	if (!existsSync(bundlePath)) {
 		throw new Error(`Beispiel ${example.slug}: out/bundle.js fehlt`);
 	}
-	cpSync(bundlePath, join(target, 'out', 'bundle.js'));
+	outputs.set(join(target, 'out', 'bundle.js'), readFileSync(bundlePath));
+}
+
+/**
+ * Schreibt geänderte und neue Ausgabedateien, löscht verwaiste samt leerer Ordner.
+ * @returns Zahl der geschriebenen und gelöschten Dateien
+ */
+function syncOutputs() {
+	let changedCount = 0;
+	[docsOutput, staticOutput].forEach(root => {
+		listFiles(root)
+			.filter(path => !outputs.has(path))
+			.forEach(path => {
+				rmSync(path);
+				changedCount++;
+			});
+		removeEmptyDirectories(root);
+	});
+	outputs.forEach((content, path) => {
+		const expected = typeof content === 'string' ? Buffer.from(content) : content;
+		if (existsSync(path) && readFileSync(path).equals(expected)) {
+			return;
+		}
+		mkdirSync(dirname(path), { recursive: true });
+		writeFileSync(path, expected);
+		changedCount++;
+	});
+	return changedCount;
+}
+
+/**
+ * @returns {string[]}
+ */
+function listFiles(/** @type {string} */ directory) {
+	if (!existsSync(directory)) {
+		return [];
+	}
+	return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+		const path = join(directory, entry.name);
+		return entry.isDirectory() ? listFiles(path) : [path];
+	});
+}
+
+function removeEmptyDirectories(/** @type {string} */ directory) {
+	if (!existsSync(directory)) {
+		return;
+	}
+	readdirSync(directory, { withFileTypes: true })
+		.filter(entry => entry.isDirectory())
+		.forEach(entry => removeEmptyDirectories(join(directory, entry.name)));
+	if (readdirSync(directory).length === 0) {
+		rmSync(directory, { recursive: true });
+	}
 }
 
 function slugify(/** @type {string} */ text) {
