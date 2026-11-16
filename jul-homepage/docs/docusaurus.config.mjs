@@ -80,6 +80,23 @@ const config = {
 		],
 	],
 
+	themes: [
+		[
+			'@easyops-cn/docusaurus-search-local',
+			/** @type {import('@easyops-cn/docusaurus-search-local').PluginOptions} */
+			({
+				// Der Index entsteht beim Build und wird im Browser durchsucht, ohne Server.
+				hashed: true,
+				language: ['de', 'en'],
+				// Die Startseite hat außer dem Snippet nichts zu finden.
+				indexPages: false,
+				indexBlog: false,
+				highlightSearchTermsOnTargetPage: true,
+				explicitSearchResultPath: true,
+			}),
+		],
+	],
+
 	themeConfig:
 		/** @type {import('@docusaurus/preset-classic').ThemeConfig} */
 		({
