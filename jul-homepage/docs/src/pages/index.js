@@ -29,6 +29,17 @@ export default function Home() {
 			</header>
 			<main className={styles.main}>
 				<HomepageFeatures />
+				<div className={styles.buttons}>
+					<Link className="button button--primary button--lg" to="/docs/tutorial/werte-und-text">
+						Tutorial
+					</Link>
+					<Link className="button button--secondary button--outline button--lg" to="/docs/getting-started/quick-start">
+						Schnellstart
+					</Link>
+					<Link className="button button--secondary button--outline button--lg" to="/docs/documentation/handbook">
+						Handbuch
+					</Link>
+				</div>
 				<JulPlayground files={[{
 					name: 'main.jul',
 					language: 'jul',
@@ -36,14 +47,6 @@ export default function Home() {
 					readOnly: false,
 					hideName: true,
 				}]} />
-				<div className={styles.buttons}>
-					<Link className="button button--primary button--lg" to="/docs/getting-started/quick-start">
-						Schnellstart
-					</Link>
-					<Link className="button button--secondary button--outline button--lg" to="/docs/documentation/handbook">
-						Handbuch
-					</Link>
-				</div>
 			</main>
 		</Layout>
 	);
