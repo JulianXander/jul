@@ -15,8 +15,7 @@ self.MonacoEnvironment = {
 	getWorker: () => new Worker(new URL('./editor.worker.js', import.meta.url)),
 };
 
-export const lightTheme = 'github-light';
-export const darkTheme = 'github-dark';
+export const editorTheme = 'github-dark';
 
 /** Sprachangabe des Codeblocks → Monaco-Sprache */
 export const monacoLanguages = {
@@ -36,7 +35,6 @@ export function loadMonaco() {
 	monacoPromise ??= (async () => {
 		const highlighter = await createHighlighterCore({
 			themes: [
-				import('shiki/themes/github-light.mjs'),
 				import('shiki/themes/github-dark.mjs'),
 			],
 			langs: [

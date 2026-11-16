@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useColorMode } from '@docusaurus/theme-common';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import clsx from 'clsx';
 import { notifyCompiler, requestCompiler } from './compiler-client.js';
 import { getPlaygroundFileUri, registerPlaygroundFiles, revealInEditor } from './language-features.js';
-import { darkTheme, lightTheme, loadMonaco, monacoLanguages } from './monaco.js';
+import { editorTheme, loadMonaco, monacoLanguages } from './monaco.js';
 import styles from './styles.module.css';
 
 /**
@@ -31,7 +30,6 @@ const isTestFile = name => name.endsWith('.test.jul');
  * @param {{ files: PlaygroundFile[] }} props
  */
 export default function Playground({ files }) {
-	const { colorMode } = useColorMode();
 	const errorCodesUrl = useBaseUrl('/docs/documentation/error-codes');
 	const hasTests = files.some(file => isTestFile(file.name));
 	const [monaco, setMonaco] = useState();
@@ -64,10 +62,6 @@ export default function Playground({ files }) {
 	}, []);
 
 	useEffect(() => {
-		monaco?.editor.setTheme(colorMode === 'dark' ? darkTheme : lightTheme);
-	}, [monaco, colorMode]);
-
-	useEffect(() => {
 		if (!monaco) {
 			return;
 		}
@@ -93,7 +87,7 @@ export default function Playground({ files }) {
 			const editor = monaco.editor.create(container, {
 				model: models[index],
 				readOnly: file.readOnly,
-				theme: colorMode === 'dark' ? darkTheme : lightTheme,
+				theme: editorTheme,
 				automaticLayout: true,
 				minimap: { enabled: false },
 				scrollBeyondLastLine: false,
@@ -347,7 +341,7 @@ export default function Playground({ files }) {
 			editors.forEach(editor => editor.dispose());
 			models.forEach(model => model.dispose());
 		};
-		// files kommt aus dem Markdown und ändert sich nicht, colorMode setzt der Effekt oben.
+		// files kommt aus dem Markdown und ändert sich nicht.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [monaco]);
 

@@ -1,26 +1,10 @@
 /**
- * Any CSS included here will be global. The classic template
- * bundles Infima by default. Infima is a CSS framework designed to
- * work well for content-centric websites.
+ * Globale Styles. Die Seite ist immer dunkel (colorMode in docusaurus.config.mjs), Infima wird
+ * daher nur für den dunklen Modus angepasst.
  */
 
 /* https://m2.material.io/design/color/the-color-system.html#tools-for-picking-colors */
-
-/* You can override the default Infima variables here. */
 :root {
-  --ifm-color-primary: #2e8555;
-  --ifm-color-primary-dark: #29784c;
-  --ifm-color-primary-darker: #277148;
-  --ifm-color-primary-darkest: #205d3b;
-  --ifm-color-primary-light: #33925d;
-  --ifm-color-primary-lighter: #359962;
-  --ifm-color-primary-lightest: #3cad6e;
-  --ifm-code-font-size: 95%;
-  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.1);
-}
-
-/* For readability concerns, you should choose a lighter palette in dark mode. */
-[data-theme='dark'] {
   --ifm-color-primary: #FFEB3B;
   --ifm-color-primary-dark: #FDD835;
   --ifm-color-primary-darker: #FBC02D;
@@ -28,24 +12,12 @@
   --ifm-color-primary-light: #FFEE58;
   --ifm-color-primary-lighter: #FFF176;
   --ifm-color-primary-lightest: #FFF59D;
+  --ifm-code-font-size: 95%;
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
 }
-/* Shiki schreibt die Farben beider Themes als Variablen an jedes Token */
-[data-theme='light'] pre code span {
-  color: var(--shiki-light);
-}
 
-[data-theme='dark'] pre code span {
-  color: var(--shiki-dark);
-}
-
-/* Docusaurus setzt die Prism-Farben inline am Block, daher !important */
-[data-theme='light'] .theme-code-block {
-  --prism-background-color: #f6f8fa !important;
-  --prism-color: #24292e !important;
-}
-
-[data-theme='dark'] .theme-code-block {
+/* Docusaurus setzt die Prism-Farben inline am Block, daher !important. Werte aus github-dark. */
+.theme-code-block {
   --prism-background-color: #24292e !important;
   --prism-color: #e1e4e8 !important;
 }

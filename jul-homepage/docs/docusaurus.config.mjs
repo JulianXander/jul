@@ -14,12 +14,8 @@ const julGrammar = JSON.parse(readFileSync(julGrammarPath, 'utf8'));
 const shikiPlugin = [
 	rehypeShiki,
 	{
-		themes: {
-			light: 'github-light',
-			dark: 'github-dark',
-		},
-		// Farben nur als CSS-Variablen, custom.css wählt sie passend zum Farbmodus
-		defaultColor: false,
+		// Die Seite ist immer dunkel, wie der Editor in VSCode.
+		theme: 'github-dark',
 		langs: [
 			{ ...julGrammar, name: 'jul' },
 			'html',
@@ -36,7 +32,7 @@ const shikiPlugin = [
 /** @type {import('@docusaurus/types').Config} */
 const config = {
 	title: 'JUL',
-	tagline: 'Javascript Universal Language',
+	tagline: 'JavaScript Universal Language',
 	favicon: 'img/favicon.svg',
 
 	url: 'https://julianxander.github.io',
@@ -87,6 +83,12 @@ const config = {
 	themeConfig:
 		/** @type {import('@docusaurus/preset-classic').ThemeConfig} */
 		({
+			// Nur dunkel: Logo und Farben sind für dunklen Grund gemacht.
+			colorMode: {
+				defaultMode: 'dark',
+				disableSwitch: true,
+				respectPrefersColorScheme: false,
+			},
 			navbar: {
 				title: 'JUL',
 				logo: {
