@@ -754,6 +754,8 @@ test1 = §
 	Welt
 §
 ```
+Der Wert ist `"Hallo\nWelt"`. Die Zeilen sind durch Umbrüche getrennt, die Einrückung und der Umbruch vor
+dem schließenden `§` gehören nicht dazu. Eine Leerzeile vor dem `§` ergibt einen Umbruch am Ende.
 
 #### Interpolation
 ```

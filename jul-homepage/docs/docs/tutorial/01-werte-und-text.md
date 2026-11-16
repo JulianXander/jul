@@ -69,7 +69,7 @@ log(§1 + 2 = §(add(1 2))§)
 ```
 
 Steht nach dem öffnenden `§` ein Zeilenumbruch, geht der Text über mehrere Zeilen. Die Einrückung
-gehört nicht zum Text.
+und der Umbruch vor dem schließenden `§` gehören nicht zum Text.
 
 ```jul live
 text = §
