@@ -121,6 +121,12 @@ const config = {
 					},
 					{
 						type: 'docSidebar',
+						sidebarId: 'examplesSidebar',
+						position: 'left',
+						label: 'Beispiele',
+					},
+					{
+						type: 'docSidebar',
 						sidebarId: 'gettingStartedSidebar',
 						position: 'left',
 						label: 'Erste Schritte',

@@ -4,8 +4,12 @@
   "private": true,
   "scripts": {
     "docusaurus": "docusaurus",
+    "generate-examples": "node scripts/generate-examples.mjs",
+    "prestart": "node scripts/generate-examples.mjs",
     "start": "docusaurus start",
+    "prestart-en": "node scripts/generate-examples.mjs",
     "start-en": "docusaurus start --locale en",
+    "prebuild": "node scripts/generate-examples.mjs",
     "build": "docusaurus build",
     "swizzle": "docusaurus swizzle",
     "deploy": "docusaurus deploy",
