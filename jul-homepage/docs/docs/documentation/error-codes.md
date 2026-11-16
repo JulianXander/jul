@@ -429,17 +429,21 @@ Richtig ist:
 x = f(a b)
 ```
 
-### JUL1115 — Leerzeichen um : oder = {#jul1115}
+### JUL1115 — Leerzeichen um einen Operator {#jul1115}
 
 `syntax` · `error` · `Expected no space before and exactly one space after ':': a: Text` ·
-`Expected exactly one space before and after '=': a = 1`
+`Expected exactly one space before and after '=': a = 1` ·
+`Expected exactly one space before and after '=>'.`
 
-Vor `:` steht kein Leerzeichen, dahinter genau eins. Um `=` steht auf jeder Seite genau ein
-Leerzeichen. Hier fehlt eins oder es sind zu viele. Der Rest wird trotzdem gelesen.
+Vor `:` steht kein Leerzeichen, dahinter genau eins. Um `=` und um die Pfeile `=>`, `->`, `:>` und
+`~>` steht auf jeder Seite genau ein Leerzeichen. Am Zeilenende folgt dem Pfeil keins, am
+Zeilenanfang steht ihm keins voran. Hier fehlt eins oder es sind zu viele. Der Rest wird trotzdem
+gelesen.
 
 ```jul
-f = (a:Text) => 1
+f = (a:Text)=>1
 x=[b =1]
+F = [Text]:>Boolean
 ```
 
 Richtig ist:
@@ -447,6 +451,7 @@ Richtig ist:
 ```jul
 f = (a: Text) => 1
 x = [b = 1]
+F = [Text] :> Boolean
 ```
 
 ### JUL1150 — Code nicht vollständig lesbar {#jul1150}
