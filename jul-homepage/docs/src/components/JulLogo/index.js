@@ -48,7 +48,8 @@ export default function JulLogo({ className }) {
 		<svg
 			ref={svgRef}
 			className={className}
-			viewBox="0 0 6 6"
+			// Die Glyphe reicht von y 1,3 bis 4,7, etwas Rand bleibt für den Schein.
+			viewBox="0 1 6 4"
 			role="img"
 			aria-label="JUL"
 			// Sonst beschneidet der Viewport den Bloom am Rand der Glyphe.
