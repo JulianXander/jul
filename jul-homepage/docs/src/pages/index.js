@@ -2,6 +2,7 @@ import React from 'react';
 import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import Layout from '@theme/Layout';
+import HomepageFeatures from '@site/src/components/HomepageFeatures';
 import JulLogo from '@site/src/components/JulLogo';
 import JulPlayground from '@site/src/components/JulPlayground';
 
@@ -44,6 +45,7 @@ export default function Home() {
 						Handbuch
 					</Link>
 				</div>
+				<HomepageFeatures />
 			</main>
 		</Layout>
 	);

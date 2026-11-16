@@ -1,0 +1,56 @@
+import React from 'react';
+import styles from './styles.module.css';
+
+// https://www.svgrepo.com/
+const FeatureList = [
+	{
+		title: 'Einfach',
+		Svg: require('@site/static/img/paper-plane-svgrepo-com.svg').default,
+		description: (
+			<>
+				Minimale Syntax, klare Namen, transparente Logik.
+				Ohne Tretminen oder magische Blackboxes.
+			</>
+		),
+	},
+	{
+		title: 'Stabil',
+		Svg: require('@site/static/img/helmet-svgrepo-com.svg').default,
+		description: (
+			<>
+				Keine unerwarteten Laufzeitfehler durch Laufzeit-Typsicherheit
+				und Fehler als Rückgabewerte.
+			</>
+		),
+	},
+	{
+		title: 'Mächtig',
+		Svg: require('@site/static/img/skyline-3-svgrepo-com.svg').default,
+		description: (
+			<>
+				Baue auf dem riesigen JavaScript-Ökosystem auf mit nativen TypeScript- oder JavaScript-Importen.
+				Nutze dein Vorwissen für eingebettetes HTML etc.
+			</>
+		),
+	},
+];
+
+function Feature({ Svg, title, description }) {
+	return (
+		<div className={styles.feature}>
+			<Svg className={styles.featureSvg} aria-hidden="true" />
+			<h3>{title}</h3>
+			<p>{description}</p>
+		</div>
+	);
+}
+
+export default function HomepageFeatures() {
+	return (
+		<section className={styles.features}>
+			{FeatureList.map(props => (
+				<Feature key={props.title} {...props} />
+			))}
+		</section>
+	);
+}
