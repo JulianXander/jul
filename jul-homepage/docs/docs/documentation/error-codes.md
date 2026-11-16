@@ -150,9 +150,11 @@ Nach diesem Konstrukt darf in derselben Zeile nichts mehr folgen.
 
 ### JUL1102 — Rest der Zeile nicht lesbar {#jul1102}
 
-`syntax` · `error` · `multilineParser should parse until end of row`
+`syntax` · `error` · `Unexpected ' '. Expected end of row.`
 
-Der Anfang der Zeile ließ sich lesen, der Rest nicht. Häufig eine nicht geschlossene Klammer, deren Inhalt sich über mehrere Zeilen zieht.
+Der Anfang der Zeile ließ sich lesen, der Rest nicht. Die Meldung nennt das Zeichen, an dem der
+Rest beginnt, markiert ist der Rest bis zum Zeilenende. Häufig stehen zwei Ausdrücke nebeneinander
+(`x = 1 2`), oder eine nicht geschlossene Klammer zieht ihren Inhalt über mehrere Zeilen.
 
 ```jul
 x = ?(4)
