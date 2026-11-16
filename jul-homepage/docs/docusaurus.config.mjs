@@ -1,15 +1,14 @@
 // @ts-check
 import { readFileSync } from 'node:fs';
 import rehypeShiki from '@shikijs/rehype';
+import julPlaygroundPlugin, { julGrammarPath } from './plugins/jul-playground/index.mjs';
+import remarkLivePlayground from './plugins/jul-playground/remark-live-playground.mjs';
 
 /**
  * Die Grammatik kommt direkt aus der VSCode-Extension, damit Editor und Homepage
  * dieselbe Hervorhebung verwenden.
  */
-const julGrammar = JSON.parse(readFileSync(
-	new URL('../../vscode-jul-language-service/syntaxes/jul.tmLanguage.json', import.meta.url),
-	'utf8',
-));
+const julGrammar = JSON.parse(readFileSync(julGrammarPath, 'utf8'));
 
 /** @type {[typeof rehypeShiki, import('@shikijs/rehype').RehypeShikiOptions]} */
 const shikiPlugin = [
@@ -61,6 +60,8 @@ const config = {
 		],
 	},
 
+	plugins: [julPlaygroundPlugin],
+
 	presets: [
 		[
 			'classic',
@@ -68,10 +69,12 @@ const config = {
 			({
 				docs: {
 					sidebarPath: './sidebars.js',
+					beforeDefaultRemarkPlugins: [remarkLivePlayground],
 					beforeDefaultRehypePlugins: [shikiPlugin],
 				},
 				blog: false,
 				pages: {
+					beforeDefaultRemarkPlugins: [remarkLivePlayground],
 					beforeDefaultRehypePlugins: [shikiPlugin],
 				},
 				theme: {

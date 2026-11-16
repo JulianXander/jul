@@ -18,8 +18,11 @@
     "@docusaurus/core": "3.10.2",
     "@docusaurus/preset-classic": "3.10.2",
     "@mdx-js/react": "^3.1.1",
+    "@shikijs/monaco": "^4.6.0",
     "@shikijs/rehype": "^4.6.0",
     "clsx": "^2.1.1",
+    "es-module-lexer": "^3.0.5",
+    "monaco-editor": "^0.57.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "shiki": "^4.6.0"
