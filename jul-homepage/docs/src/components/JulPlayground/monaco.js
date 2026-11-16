@@ -4,6 +4,7 @@ import { shikiToMonaco } from '@shikijs/monaco';
 import { createHighlighterCore } from 'shiki/core';
 import { createOnigurumaEngine } from 'shiki/engine/oniguruma';
 import julGrammar from 'jul-grammar';
+import { registerLanguageFeatures } from './language-features.js';
 
 /**
  * Monaco nur mit dem Editor, ohne die mitgelieferten Sprachen. Hervorgehoben wird über Shiki mit
@@ -29,7 +30,7 @@ export const monacoLanguages = {
 let monacoPromise;
 
 /**
- * Einmal je Seitenaufruf: Grammatiken und Themes laden und bei Monaco anmelden.
+ * Einmal je Seitenaufruf: Grammatiken, Themes und Sprachfeatures bei Monaco anmelden.
  */
 export function loadMonaco() {
 	monacoPromise ??= (async () => {
@@ -51,6 +52,7 @@ export function loadMonaco() {
 			monaco.languages.register({ id: id });
 		});
 		shikiToMonaco(highlighter, monaco);
+		registerLanguageFeatures(monaco);
 		return monaco;
 	})();
 	return monacoPromise;

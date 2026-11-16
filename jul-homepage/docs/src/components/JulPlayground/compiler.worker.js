@@ -1,45 +1,106 @@
-import { compile, errorInfos, initCompiler } from 'jul-compiler/browser.js';
-import coreLibCode from 'jul-compiler/runtime/core-lib.jul';
+import { check, compile, errorInfos, initCompiler, ReferenceIndex } from 'jul-compiler/out/browser.js';
+import coreLibCode from 'jul-compiler/out/runtime/core-lib.jul';
+import * as languageService from 'jul-language-server/out/browser.js';
 
 /**
- * Prüft und übersetzt die Dateien eines Playgrounds. Ein Worker für alle Playgrounds der Seite, die
- * core-lib wird nur einmal geprüft.
+ * Prüft und übersetzt die Dateien der Playgrounds und beantwortet die Anfragen der Sprachfeatures.
+ * Ein Worker für alle Playgrounds der Seite, die core-lib wird nur einmal geprüft.
  *
- * Nachricht: { id, files: { [name]: code } }
- * Antwort: { id, diagnostics, program } mit program undefined bei Fehlern, sonst die übersetzten
- * Dateien; oder { id, crash } bei einer Exception im Compiler.
+ * Nachrichten, jede mit id und playgroundId:
+ * - { type: 'compile', files: { [name]: code } } → { id, diagnostics, program } mit program
+ *   undefined bei Fehlern, sonst die übersetzten Dateien
+ * - { type: 'feature', files, feature, args } → { id, result }, feature ist eine Funktion aus
+ *   browser.ts des Language Servers, args ihre Argumente nach dem Workspace
+ * - { type: 'dispose' } vergisst den Stand des Playgrounds, ohne Antwort
+ * Bei einer Exception im Compiler { id, crash }.
  */
 
 initCompiler(coreLibCode);
 
+/** Funktionen, die statt des Workspace nur Code und Dateipfad brauchen. */
+const featuresWithoutWorkspace = new Set(['formatting', 'codeActions']);
+
+/**
+ * Je Playground der zuletzt geprüfte Stand. Die Sprachfeatures arbeiten darauf, solange sich der
+ * Code nicht geändert hat, sonst wird vorher neu geprüft.
+ * @type {Map<number, { files: { [name: string]: string }; workspace: languageService.Workspace }>}
+ */
+const playgrounds = new Map();
+
 self.onmessage = async ({ data }) => {
-	const { id, files } = data;
+	const { id, playgroundId } = data;
 	try {
-		const output = await compile(files, {
-			// Nackte Bezeichner, der Ausführungs-Worker setzt die Runtime ein.
-			runtimeImportPath: 'jul-runtime',
-			testRuntimeImportPath: 'jul-test-runtime',
-		});
-		const diagnostics = Object.entries(output.errors).flatMap(([filePath, errors]) =>
-			errors.map(error => ({
-				filePath: filePath,
-				severity: errorInfos[error.code].severity,
-				code: error.code,
-				message: error.message,
-				startRowIndex: error.startRowIndex,
-				startColumnIndex: error.startColumnIndex,
-				endRowIndex: error.endRowIndex,
-				endColumnIndex: error.endColumnIndex,
-			})));
-		self.postMessage({
-			id: id,
-			diagnostics: diagnostics,
-			program: output.type === 'success'
-				? Object.values(output.files)
-				: undefined,
-		});
+		switch (data.type) {
+			case 'compile':
+				self.postMessage({ id: id, ...await compileFiles(playgroundId, data.files) });
+				return;
+			case 'feature': {
+				const workspace = await getWorkspace(playgroundId, data.files);
+				const result = featuresWithoutWorkspace.has(data.feature)
+					? languageService[data.feature](...data.args)
+					: languageService[data.feature](workspace, ...data.args);
+				self.postMessage({ id: id, result: result });
+				return;
+			}
+			case 'dispose':
+				playgrounds.delete(playgroundId);
+				return;
+		}
 	}
 	catch (error) {
 		self.postMessage({ id: id, crash: String(error?.stack ?? error) });
 	}
 };
+
+async function compileFiles(playgroundId, files) {
+	const referenceIndex = new ReferenceIndex();
+	const output = await compile(files, {
+		// Nackte Bezeichner, der Ausführungs-Worker setzt die Runtime ein.
+		runtimeImportPath: 'jul-runtime',
+		testRuntimeImportPath: 'jul-test-runtime',
+		referenceIndex: referenceIndex,
+	});
+	playgrounds.set(playgroundId, {
+		files: files,
+		workspace: { documents: output.documents, referenceIndex: referenceIndex },
+	});
+	const diagnostics = Object.entries(output.errors).flatMap(([filePath, errors]) =>
+		errors.map(error => ({
+			filePath: filePath,
+			severity: errorInfos[error.code].severity,
+			code: error.code,
+			message: error.message,
+			startRowIndex: error.startRowIndex,
+			startColumnIndex: error.startColumnIndex,
+			endRowIndex: error.endRowIndex,
+			endColumnIndex: error.endColumnIndex,
+		})));
+	return {
+		diagnostics: diagnostics,
+		program: output.type === 'success'
+			? Object.values(output.files)
+			: undefined,
+	};
+}
+
+/**
+ * Der geprüfte Stand zu genau diesen Dateien. Beim Tippen kommt die Anfrage eines Sprachfeatures
+ * vor der entprellten Prüfung des Playgrounds.
+ */
+async function getWorkspace(playgroundId, files) {
+	const current = playgrounds.get(playgroundId);
+	if (current && haveSameContent(current.files, files)) {
+		return current.workspace;
+	}
+	const referenceIndex = new ReferenceIndex();
+	const { documents } = await check(files, { referenceIndex: referenceIndex });
+	const workspace = { documents: documents, referenceIndex: referenceIndex };
+	playgrounds.set(playgroundId, { files: files, workspace: workspace });
+	return workspace;
+}
+
+function haveSameContent(files, otherFiles) {
+	const names = Object.keys(files);
+	return names.length === Object.keys(otherFiles).length
+		&& names.every(name => files[name] === otherFiles[name]);
+}

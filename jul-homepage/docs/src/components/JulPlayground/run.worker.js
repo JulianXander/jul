@@ -1,6 +1,6 @@
 import { init } from 'es-module-lexer';
-import runtimeCode from 'jul-compiler/runtime/runtime.js?raw';
-import testRuntimeCode from 'jul-compiler/runtime/test-runtime.js?raw';
+import runtimeCode from 'jul-compiler/out/runtime/runtime.js?raw';
+import testRuntimeCode from 'jul-compiler/out/runtime/test-runtime.js?raw';
 import { formatValue } from './format-value.js';
 import { linkModules } from './link-modules.js';
 

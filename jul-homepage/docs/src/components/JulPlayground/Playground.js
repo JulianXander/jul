@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useColorMode } from '@docusaurus/theme-common';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import clsx from 'clsx';
+import { notifyCompiler, requestCompiler } from './compiler-client.js';
+import { getPlaygroundFileUri, registerPlaygroundFiles } from './language-features.js';
 import { darkTheme, lightTheme, loadMonaco, monacoLanguages } from './monaco.js';
 import styles from './styles.module.css';
 
@@ -13,33 +15,6 @@ const checkDelayMs = 300;
 const runTimeoutMs = 3000;
 const maxEditorHeight = 400;
 const maxOutputLines = 1000;
-
-//#region Compiler-Worker
-
-/** Ein Worker für alle Playgrounds, er bleibt beim Seitenwechsel bestehen. */
-let compilerWorker;
-let nextRequestId = 1;
-const pendingRequests = new Map();
-
-/**
- * @param {{ [name: string]: string }} sources
- */
-function compileInWorker(sources) {
-	if (!compilerWorker) {
-		compilerWorker = new Worker(new URL('./compiler.worker.js', import.meta.url));
-		compilerWorker.onmessage = ({ data }) => {
-			pendingRequests.get(data.id)?.(data);
-			pendingRequests.delete(data.id);
-		};
-	}
-	const id = nextRequestId++;
-	return new Promise(resolve => {
-		pendingRequests.set(id, resolve);
-		compilerWorker.postMessage({ id: id, files: sources });
-	});
-}
-
-//#endregion Compiler-Worker
 
 let nextPlaygroundId = 1;
 
@@ -86,7 +61,7 @@ export default function Playground({ files }) {
 		const models = files.map(file => monaco.editor.createModel(
 			file.code,
 			monacoLanguages[file.language],
-			monaco.Uri.parse(`file:///playground-${playgroundId}/${file.name}`)));
+			getPlaygroundFileUri(monaco, playgroundId, file.name)));
 		const editors = files.map((file, index) => {
 			const container = containerRefs.current[index];
 			const editor = monaco.editor.create(container, {
@@ -165,7 +140,7 @@ export default function Playground({ files }) {
 			const version = ++state.checkVersion;
 			setStatus('prüft');
 			const sources = Object.fromEntries(files.map((file, index) => [file.name, models[index].getValue()]));
-			const result = await compileInWorker(sources);
+			const result = await requestCompiler({ type: 'compile', playgroundId: playgroundId, files: sources });
 			if (state.disposed || version !== state.checkVersion) {
 				return;
 			}
@@ -187,6 +162,17 @@ export default function Playground({ files }) {
 			run(result.program);
 		};
 
+		const unregisterFiles = registerPlaygroundFiles({
+			id: playgroundId,
+			files: files.map((file, index) => ({
+				name: file.name,
+				model: models[index],
+				editor: editors[index],
+				container: containerRefs.current[index],
+				readOnly: file.readOnly,
+			})),
+		});
+
 		const scheduleCheck = () => {
 			clearTimeout(state.checkTimer);
 			state.checkTimer = setTimeout(check, checkDelayMs);
@@ -201,6 +187,8 @@ export default function Playground({ files }) {
 			state.disposed = true;
 			clearTimeout(state.checkTimer);
 			state.runWorker?.terminate();
+			unregisterFiles();
+			notifyCompiler({ type: 'dispose', playgroundId: playgroundId });
 			editors.forEach(editor => editor.dispose());
 			models.forEach(model => model.dispose());
 		};
