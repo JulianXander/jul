@@ -1,4 +1,4 @@
-import { check, compile, errorInfos, initCompiler, ReferenceIndex } from 'jul-compiler/out/browser.js';
+import { check, compile, errorInfos, initCompiler, isTestFilePath, ReferenceIndex } from 'jul-compiler/out/browser.js';
 import coreLibCode from 'jul-compiler/out/runtime/core-lib.jul';
 import * as languageService from 'jul-language-server/out/browser.js';
 
@@ -7,8 +7,9 @@ import * as languageService from 'jul-language-server/out/browser.js';
  * Ein Worker für alle Playgrounds der Seite, die core-lib wird nur einmal geprüft.
  *
  * Nachrichten, jede mit id und playgroundId:
- * - { type: 'compile', files: { [name]: code } } → { id, diagnostics, program } mit program
- *   undefined bei Fehlern, sonst die übersetzten Dateien
+ * - { type: 'compile', files: { [name]: code } } → { id, diagnostics, tests, program } mit program
+ *   undefined bei Fehlern, sonst die übersetzten Dateien (EmittedFile), tests die Tests aller
+ *   Testdateien mit filePath, auch bei Fehlern
  * - { type: 'feature', files, feature, args } → { id, result }, feature ist eine Funktion aus
  *   browser.ts des Language Servers, args ihre Argumente nach dem Workspace
  * - { type: 'dispose' } vergisst den Stand des Playgrounds, ohne Antwort
@@ -54,16 +55,17 @@ self.onmessage = async ({ data }) => {
 
 async function compileFiles(playgroundId, files) {
 	const referenceIndex = new ReferenceIndex();
+	const testFilePaths = Object.keys(files).filter(isTestFilePath);
 	const output = await compile(files, {
 		// Nackte Bezeichner, der Ausführungs-Worker setzt die Runtime ein.
 		runtimeImportPath: 'jul-runtime',
 		testRuntimeImportPath: 'jul-test-runtime',
 		referenceIndex: referenceIndex,
+		// Wie unter jul test: assume und assert prüfen ihre Behauptung.
+		checkAssertions: testFilePaths.length > 0,
 	});
-	playgrounds.set(playgroundId, {
-		files: files,
-		workspace: { documents: output.documents, referenceIndex: referenceIndex },
-	});
+	const workspace = { documents: output.documents, referenceIndex: referenceIndex };
+	playgrounds.set(playgroundId, { files: files, workspace: workspace });
 	const diagnostics = Object.entries(output.errors).flatMap(([filePath, errors]) =>
 		errors.map(error => ({
 			filePath: filePath,
@@ -77,6 +79,8 @@ async function compileFiles(playgroundId, files) {
 		})));
 	return {
 		diagnostics: diagnostics,
+		tests: testFilePaths.flatMap(filePath =>
+			languageService.tests(workspace, filePath).map(test => ({ filePath: filePath, ...test }))),
 		program: output.type === 'success'
 			? Object.values(output.files)
 			: undefined,

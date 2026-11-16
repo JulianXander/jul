@@ -11,7 +11,7 @@ import { requestCompiler } from './compiler-client.js';
 
 /**
  * @typedef {{ name: string; model: any; editor: any; container: HTMLElement; readOnly: boolean; }} PlaygroundFileEditor
- * @typedef {{ id: number; files: PlaygroundFileEditor[]; }} PlaygroundEditors
+ * @typedef {{ id: number; files: PlaygroundFileEditor[]; runTests: (names?: string[]) => void; }} PlaygroundEditors
  */
 
 /** URI des Modells → Playground und Datei */
@@ -36,6 +36,29 @@ export function registerPlaygroundFiles(playground) {
 export function getPlaygroundFileUri(monaco, playgroundId, fileName) {
 	return monaco.Uri.parse(`file:///playground-${playgroundId}/${fileName}`);
 }
+
+/**
+ * Zum Editor scrollen und dort die Stelle zeigen.
+ * @param {PlaygroundFileEditor} fileEditor
+ * @param selectionOrPosition Bereich oder Position, 1-basiert
+ */
+export function revealInEditor(fileEditor, selectionOrPosition) {
+	const { editor, container } = fileEditor;
+	if (selectionOrPosition) {
+		if ('startLineNumber' in selectionOrPosition) {
+			editor.setSelection(selectionOrPosition);
+			editor.revealRangeInCenterIfOutsideViewport(selectionOrPosition);
+		}
+		else {
+			editor.setPosition(selectionOrPosition);
+			editor.revealPositionInCenterIfOutsideViewport(selectionOrPosition);
+		}
+	}
+	container.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+	editor.focus();
+}
+
+const runTestCommand = 'jul.playground.runTest';
 
 let registered = false;
 
@@ -285,6 +308,31 @@ export function registerLanguageFeatures(monaco) {
 		},
 	});
 
+	// ▶ über jedem Test einer Testdatei, wie im Test Explorer von VSCode.
+	monaco.languages.registerCodeLensProvider(language, {
+		async provideCodeLenses(model) {
+			const response = await requestFeature(model, 'tests', fileName => [fileName]);
+			return {
+				lenses: (response?.result ?? []).map(test => {
+					const line = test.range.start.line + 1;
+					return {
+						range: new monaco.Range(line, 1, line, 1),
+						command: {
+							id: runTestCommand,
+							title: '▶ Ausführen',
+							tooltip: `Nur „${test.name}“ ausführen`,
+							arguments: [model.uri.toString(), test.name],
+						},
+					};
+				}),
+				dispose() { },
+			};
+		},
+	});
+	monaco.editor.registerCommand(runTestCommand, (accessor, uri, name) => {
+		modelFiles.get(uri)?.playground.runTests([name]);
+	});
+
 	// Gehe zu Definition in eine andere Datei: zu deren Editor scrollen und dort den Cursor setzen.
 	// Ohne diesen Opener öffnet Monaco nur Stellen im selben Editor.
 	monaco.editor.registerEditorOpener({
@@ -293,19 +341,7 @@ export function registerLanguageFeatures(monaco) {
 			if (!entry) {
 				return false;
 			}
-			const { editor, container } = entry.file;
-			if (selectionOrPosition) {
-				if ('startLineNumber' in selectionOrPosition) {
-					editor.setSelection(selectionOrPosition);
-					editor.revealRangeInCenterIfOutsideViewport(selectionOrPosition);
-				}
-				else {
-					editor.setPosition(selectionOrPosition);
-					editor.revealPositionInCenterIfOutsideViewport(selectionOrPosition);
-				}
-			}
-			container.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-			editor.focus();
+			revealInEditor(entry.file, selectionOrPosition);
 			return true;
 		},
 	});

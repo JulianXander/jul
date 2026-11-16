@@ -17,6 +17,9 @@
  * double = (x: Integer) => x.multiply(2)
  * ```
  *
+ * Ein einzelner JUL-Block ohne title, der Tests enthält (`test(` am Zeilenanfang), heißt intern
+ * main.test.jul, weil `test` nur in Testdateien steht. Sichtbar ist der Name nicht.
+ *
  * Normale Codeblöcke bleiben statisch.
  */
 
@@ -96,8 +99,9 @@ function toFile(/** @type {any} */ node, /** @type {{ title?: string; readOnly: 
 	if (!extension) {
 		throw new Error(`live-Block mit unbekannter Sprache ${language}`);
 	}
+	const isTest = language === 'jul' && /^test\(/m.test(node.value);
 	return {
-		name: live.title ?? `main.${extension}`,
+		name: live.title ?? (isTest ? 'main.test.jul' : `main.${extension}`),
 		language: language,
 		code: node.value,
 		readOnly: live.readOnly,

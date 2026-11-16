@@ -530,7 +530,7 @@ src/ui/game-ui.jul:643:8  player 2 berücksichtigen
 Tests stehen in Dateien, deren Name auf `.test.jul` endet. Ein Test ist ein Aufruf von `test` mit
 einem Namen und einem Callback ohne Parameter. Der Test ist bestanden, wenn der Callback
 `true` liefert:
-```
+```jul live title="fibonacci.test.jul"
 (fibonacci) = import(§./fibonacci.jul§)
 
 test(§die 12. Zahl ist 144§ () => equal(fibonacci(12) 144))
@@ -538,6 +538,18 @@ test(
 	§die ersten Zahlen§
 	() => deepEqual(map([1 2 3 4] (value) => fibonacci(value)) [1 1 2 3])
 )
+```
+```jul live title="fibonacci.jul"
+fibonacciHelper = (
+	countdown: Integer
+	current: Integer
+	previous: Integer
+) =>
+	?(countdown)
+		[0] => previous
+	fibonacciHelper(subtract(countdown 1) add(current previous) current)
+fibonacci = (x: Integer) =>
+	fibonacciHelper(x 1 0)
 ```
 Der Name ist ein Text-Literal ohne Interpolation ([JUL2701](error-codes#jul2701)) und innerhalb der
 Datei eindeutig ([JUL2703](error-codes#jul2703)). `test` steht auf oberster Ebene der Datei

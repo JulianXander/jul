@@ -84,3 +84,125 @@
 .outputEmpty {
 	color: var(--ifm-color-emphasis-500);
 }
+
+/* Reiter „Tests“ und „Ausgabe“ */
+
+.tabs {
+	display: flex;
+	gap: 0.25rem;
+}
+
+.tab {
+	padding: 0.1rem 0.5rem;
+	font: inherit;
+	font-weight: normal;
+	color: var(--ifm-color-emphasis-700);
+	cursor: pointer;
+	background: transparent;
+	border: none;
+	border-bottom: 2px solid transparent;
+}
+
+.tabActive {
+	font-weight: var(--ifm-font-weight-semibold);
+	color: var(--ifm-font-color-base);
+	border-bottom-color: var(--ifm-color-primary);
+}
+
+/* Testliste */
+
+.testsMessage {
+	white-space: pre-wrap;
+}
+
+.testRow {
+	display: flex;
+	gap: 0.5rem;
+	align-items: baseline;
+	padding: 0.1rem 0;
+}
+
+.testIcon {
+	flex: none;
+	width: 1em;
+	text-align: center;
+	color: var(--ifm-color-emphasis-500);
+}
+
+/* Mit .testIcon, sonst gewinnt dessen Farbe: Der Minifier legt eine Regel, die nur die Farbe
+   setzt, mit einer gleichen aus Infima zusammen (.text--success), die vor .testIcon steht. */
+.testIcon.testPassed {
+	color: var(--ifm-color-success);
+}
+
+.testIcon.testFailed {
+	color: var(--ifm-color-danger);
+}
+
+.testBody {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 0.75rem;
+	align-items: baseline;
+	min-width: 0;
+}
+
+.testName,
+.testFailure {
+	padding: 0;
+	font: inherit;
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+	background: none;
+	border: none;
+}
+
+.testName:hover,
+.testFailure:hover {
+	text-decoration: underline;
+}
+
+.testMeta {
+	font-size: 0.8em;
+	color: var(--ifm-color-emphasis-600);
+}
+
+.testFailure {
+	flex-basis: 100%;
+	color: var(--ifm-color-danger);
+	white-space: pre-wrap;
+}
+
+.testSummary {
+	margin-top: 0.4rem;
+	padding-top: 0.3rem;
+	border-top: 1px solid var(--ifm-color-emphasis-200);
+	color: var(--ifm-color-emphasis-700);
+}
+
+/* ✓ und ✗ am Rand des Editors nach einem Testlauf */
+
+.glyphPassed::before,
+.glyphFailed::before {
+	display: block;
+	text-align: center;
+	font-weight: bold;
+}
+
+.glyphPassed::before {
+	content: '✓';
+	color: var(--ifm-color-success);
+}
+
+.glyphFailed::before {
+	content: '✗';
+	color: var(--ifm-color-danger);
+}
+
+/* Wie die Ausgabe, die ein pre ist und ihr Aussehen von Infima bekommt. */
+.testPanel {
+	padding: var(--ifm-pre-padding);
+	font-size: var(--ifm-code-font-size);
+	background: var(--ifm-pre-background);
+}
