@@ -30,3 +30,26 @@
   --ifm-color-primary-lightest: #FFF59D;
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
 }
+/* Shiki schreibt die Farben beider Themes als Variablen an jedes Token */
+[data-theme='light'] pre code span {
+  color: var(--shiki-light);
+}
+
+[data-theme='dark'] pre code span {
+  color: var(--shiki-dark);
+}
+
+/* Docusaurus setzt die Prism-Farben inline am Block, daher !important */
+[data-theme='light'] .theme-code-block {
+  --prism-background-color: #f6f8fa !important;
+  --prism-color: #24292e !important;
+}
+
+[data-theme='dark'] .theme-code-block {
+  --prism-background-color: #24292e !important;
+  --prism-color: #e1e4e8 !important;
+}
+
+pre {
+  tab-size: 4;
+}

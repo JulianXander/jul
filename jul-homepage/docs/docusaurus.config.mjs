@@ -1,0 +1,124 @@
+// @ts-check
+import { readFileSync } from 'node:fs';
+import rehypeShiki from '@shikijs/rehype';
+
+/**
+ * Die Grammatik kommt direkt aus der VSCode-Extension, damit Editor und Homepage
+ * dieselbe Hervorhebung verwenden.
+ */
+const julGrammar = JSON.parse(readFileSync(
+	new URL('../../vscode-jul-language-service/syntaxes/jul.tmLanguage.json', import.meta.url),
+	'utf8',
+));
+
+/** @type {[typeof rehypeShiki, import('@shikijs/rehype').RehypeShikiOptions]} */
+const shikiPlugin = [
+	rehypeShiki,
+	{
+		themes: {
+			light: 'github-light',
+			dark: 'github-dark',
+		},
+		// Farben nur als CSS-Variablen, custom.css wählt sie passend zum Farbmodus
+		defaultColor: false,
+		langs: [
+			{ ...julGrammar, name: 'jul' },
+			'html',
+			'shell',
+			'ts',
+			'yaml',
+		],
+		// Blöcke ohne Sprachangabe sind auf dieser Seite JUL
+		defaultLanguage: 'jul',
+		fallbackLanguage: 'text',
+	},
+];
+
+/** @type {import('@docusaurus/types').Config} */
+const config = {
+	title: 'JUL',
+	tagline: 'Javascript Universal Language',
+	favicon: 'img/favicon.svg',
+
+	url: 'https://julianxander.github.io',
+	baseUrl: '/',
+
+	organizationName: 'JulianXander',
+	projectName: 'jul-homepage',
+
+	onBrokenLinks: 'throw',
+	markdown: {
+		hooks: {
+			onBrokenMarkdownLinks: 'warn',
+		},
+	},
+
+	i18n: {
+		defaultLocale: 'de',
+		locales: [
+			'de',
+			'en',
+		],
+	},
+
+	presets: [
+		[
+			'classic',
+			/** @type {import('@docusaurus/preset-classic').Options} */
+			({
+				docs: {
+					sidebarPath: './sidebars.js',
+					beforeDefaultRehypePlugins: [shikiPlugin],
+				},
+				blog: false,
+				pages: {
+					beforeDefaultRehypePlugins: [shikiPlugin],
+				},
+				theme: {
+					customCss: './src/css/custom.css',
+				},
+			}),
+		],
+	],
+
+	themeConfig:
+		/** @type {import('@docusaurus/preset-classic').ThemeConfig} */
+		({
+			navbar: {
+				title: 'JUL',
+				logo: {
+					alt: 'JUL Logo',
+					src: 'img/favicon.svg',
+				},
+				items: [
+					{
+						type: 'docSidebar',
+						sidebarId: 'gettingStartedSidebar',
+						position: 'left',
+						label: 'Erste Schritte',
+					},
+					{
+						type: 'docSidebar',
+						sidebarId: 'documentationSidebar',
+						position: 'left',
+						label: 'Dokumentation',
+					},
+					{
+						href: 'https://github.com/JulianXander/jul-compiler',
+						label: 'GitHub',
+						position: 'right',
+					},
+					{
+						type: 'localeDropdown',
+						position: 'right',
+					},
+				],
+			},
+			footer: {
+				style: 'dark',
+				links: [],
+			},
+		}),
+};
+
+export default config;

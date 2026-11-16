@@ -520,7 +520,7 @@ Anfang eines Kommentars, etwa `# TODO` oder `#todo`, sind eine Warnung
 `jul todo` listet alle `#TODO` der `*.jul` unterhalb des Ordners der `jul-config.yaml`
 (ausgenommen `node_modules`, der Out-Ordner und Ordner, deren Name mit `.` beginnt), je mit
 Position und Text. Im Terminal von VS Code lässt sich die Position anklicken:
-```
+```text
 src/main.jul:12:1  Fehlerbehandlung für leere Antworten
 src/ui/game-ui.jul:643:8  player 2 berücksichtigen
 2 TODOs in 2 files
@@ -547,13 +547,13 @@ Datei eindeutig ([JUL2703](error-codes#jul2703)). `test` steht auf oberster Eben
 Importe (ausgenommen `node_modules`, der Out-Ordner und Ordner, deren Name mit `.` beginnt), führt die Tests aus und endet mit Exit-Code 1, sobald einer fehlschlägt. Dabei entsteht
 keine Datei. Für einen fehlgeschlagenen Test wird die Stelle ausgegeben und der äußerste Aufruf im
 Callback mit seinen Argumenten:
-```
+```text
 ✓ die 12. Zahl ist 144
 ✗ die ersten Zahlen (fibonacci.test.jul:4:1)
     deepEqual([1 1 2 3] [1 1 2 4]) returned false
 ```
 Wirft ein Test, steht hinter der Meldung die Stelle in der `.jul`-Datei, an der es geworfen hat:
-```
+```text
 ✗ negativ (fibonacci.test.jul:11:1)
     threw Maximum call stack size exceeded (fibonacci.jul:16:9)
 ```
@@ -561,7 +561,7 @@ Wirft ein Test, steht hinter der Meldung die Stelle in der `.jul`-Datei, an der 
 was der Typ des Werts offen lässt: Bei einem Wert vom Typ `Or([] Card)` und `assume(card Card)` nur,
 ob er nicht leer ist, bei einem Wert vom Typ `Any` der ganze Typ. Ist die Behauptung verletzt, schlägt
 der Test fehl, mit der Stelle des `assume`:
-```
+```text
 ✗ ziehen (deck.test.jul:8:1)
     assume violated: [] is not Card (deck.jul:21:9)
 ```
@@ -570,7 +570,7 @@ Parameter abhängt (`TypeOf(values)/ElementType`). Von einem Funktionstyp wird n
 Wert eine Funktion ist. Im normalen Build prüft `assume` nichts (außer mit `checkAssertions`, siehe
 unten). Verletzt ein `assume` auf oberster
 Ebene einer Datei die Behauptung, lässt sich die Testdatei nicht laden:
-```
+```text
 ✗ deck.test.jul failed to load
     assume violated: [] is not Card (deck.jul:3:7)
 ```
@@ -587,7 +587,7 @@ abheben = (konto: Integer betrag: PositiveInteger) =>
 `jul test` prüft jedes `assert`, das der Lauf erreicht, auch in importierten Dateien. Ist die
 Bedingung `false`, schlägt der Test fehl, mit der Meldung, der Stelle des `assert` und, wenn die
 Bedingung ein Aufruf ist, diesem mit seinen Argumenten:
-```
+```text
 ✗ abheben (konto.test.jul:3:1)
     assert failed: Betrag abgezogen: equal(4 5) returned false (konto.jul:3:2)
 ```
@@ -614,14 +614,14 @@ Mit `--name` laufen nur die Tests, deren Name genau übereinstimmt, die übrigen
 übersprungen. Gibt es keinen Test dieses Namens, endet der Lauf mit Exit-Code 1. Mit `--file`
 laufen nur die Tests dieser Testdatei, eine Datei, die keine `*.test.jul` unterhalb des Projekts
 ist, beendet den Lauf mit Exit-Code 1. Beide Optionen lassen sich wiederholen:
-```
+```shell
 jul test --name "die 12. Zahl ist 144"
 jul test --file fibonacci.test.jul --name "die 12. Zahl ist 144" --name "die ersten Zahlen"
 ```
 
 Mit `--report` schreibt `jul test` zusätzlich je Ereignis eine JSON-Zeile in eine Datei, mit
 absoluten Pfaden und 1-basierten Positionen:
-```
+```text
 {"type":"result","file":"…/fibonacci.test.jul","name":"die ersten Zahlen","location":{"file":"…/fibonacci.test.jul","row":4,"column":1},"failure":"deepEqual([1 1 2 3] [1 1 2 4]) returned false","durationMs":0.1}
 {"type":"compileFailed","errors":[{"file":"…/fibonacci.jul","row":3,"column":5,"message":"JUL3201: 'x' is not defined."}]}
 {"type":"loadFailed","file":"…/deck.test.jul","failure":"assume violated: [] is not Card","failureLocation":{"file":"…/deck.jul","row":3,"column":7}}
@@ -648,7 +648,7 @@ Gemappt wird je Zeile: jeder Ausdruck auf oberster Ebene und jeder Ausdruck in e
 Funktionsrumpf. Eingebundene `.ts`-Dateien bekommen ebenfalls eine Map.
 
 Stacktraces zeigen nur dann auf die `.jul`-Datei, wenn Node mit `--enable-source-maps` läuft:
-```
+```shell
 node --enable-source-maps out/bundle.js
 ```
 Mit `cli: true` in der `jul-config.yaml` steht das schon im Shebang des Bundles. `jul test` braucht
@@ -658,7 +658,7 @@ In VSCode lassen sich Breakpoints direkt in `.jul`-Dateien setzen. Einen Test de
 einfachsten über den Test Explorer (▶ mit Rechtsklick, „Debug Test“). Alles andere startet man im
 **JavaScript Debug Terminal** (Befehl „Debug: JavaScript Debug Terminal“): Jeder Node-Prozess, der
 darin läuft, hält an den Breakpoints, der Build ebenso wie ein einzelner Test:
-```
+```shell
 node out/bundle.js
 jul test --name "die 12. Zahl ist 144"
 ```

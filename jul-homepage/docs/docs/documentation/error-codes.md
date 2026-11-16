@@ -4,7 +4,7 @@ Jede Meldung des Compilers trägt einen Code der Form `JUL1234`. Der Code ist st
 
 In der Konsole sieht eine Meldung so aus:
 
-```
+```text
 my-file.jul:20:3 - SyntaxError JUL1151: Expected a nested key
 ```
 
@@ -1544,7 +1544,7 @@ a = [a = 1]
 a/b
 ```
 
-```
+```text
 Failed to dereference field 'b' in type [a: 1]
 ```
 
@@ -1555,7 +1555,7 @@ a = [1 5]
 a/name
 ```
 
-```
+```text
 Failed to dereference field 'name' in type [1 5]. A field name needs a Dictionary.
 ```
 
@@ -1564,7 +1564,7 @@ dict = [key = 5]
 dict/1
 ```
 
-```
+```text
 Failed to dereference index 1 in type [key: 5]. An index needs a List.
 ```
 
@@ -1579,7 +1579,7 @@ Funktion dazwischenliegt. Ein solcher Typ legt nicht fest, welche Werte zu ihm g
 Bad = Or(Integer Bad)
 ```
 
-```
+```text
 Circular type definition 'Bad'. A type can only refer to itself through a field, list, tuple, stream or function.
 ```
 
@@ -1609,7 +1609,7 @@ add3 = (x: Integer) => x.add(3)
 test(§addiert drei§ () => equal(add3(1) 5))
 ```
 
-```
+```text
 Test fails.
 equal(4 5) returns false.
 ```
