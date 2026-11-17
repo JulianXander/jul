@@ -19,8 +19,8 @@ log(§Antwort:§ 42)
 
 ## Definitionen
 
-`name = Wert` gibt einem Wert einen Namen. Jeder Name wird nur einmal definiert. Alles nach `#` ist
-ein Kommentar.
+`name = Wert` gibt einem Wert einen Namen. Jeder Name wird nur einmal definiert, sein Wert ist
+unveränderlich. Alles nach `#` ist ein Kommentar.
 
 ```jul live
 # Name und Version

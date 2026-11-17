@@ -27,6 +27,18 @@ log(flaeche(3 4))
 log(flaeche(breite = 3 hoehe = 4))
 ```
 
+## Rumpf über mehrere Zeilen
+
+Steht nach dem `=>` ein Zeilenumbruch, folgt der Rumpf eingerückt darunter. Er kann eigene
+Definitionen enthalten, das Ergebnis ist die letzte Zeile.
+
+```jul live
+umfang = (breite: Integer hoehe: Integer) =>
+	summe = add(breite hoehe)
+	multiply(summe 2)
+log(umfang(3 4))
+```
+
 ## Rückgabetypen
 
 `:> Typ` zwischen Parametern und `=>` legt fest, was eine Funktion liefert.
@@ -43,30 +55,23 @@ Seiteneffekte hat. `log` ist ein Seiteneffekt. Der Pfeil vor dem Rückgabetyp sa
 rein, `~>` unrein, `:>` lässt es offen. Bei `:>` ergibt sich die Reinheit aus dem Rumpf. Ein
 Rumpf, der etwas Unreines aufruft, ist mit `->` ein Fehler.
 
+Ruft man eine reine Funktion mit festen Werten auf, wird das Ergebnis schon beim Prüfen
+ausgerechnet und ist der Typ des Aufrufs.
+
 ```jul live
 summe = (a: Integer b: Integer) -> Integer => add(a b)
 ausgeben = (wert: Integer) ~> Integer =>
 	log(wert)
 	wert
-log(summe(1 2))
-log(ausgeben(3))
+drei = summe(1 2)
+auchDrei = ausgeben(3)
+log(drei auchDrei)
 ```
 
 :::tip
-Fahre mit der Maus über `verdoppeln` im Abschnitt davor: Der Rumpf ist rein, der Editor zeigt `->`.
+Fahre mit der Maus über `drei`: Der Typ ist `3`. `auchDrei` hat nur den Typ `Integer`. Über
+`verdoppeln` im Abschnitt davor zeigt der Editor `->`, weil der Rumpf rein ist.
 :::
-
-## Rumpf über mehrere Zeilen
-
-Steht nach dem `=>` ein Zeilenumbruch, folgt der Rumpf eingerückt darunter. Er kann eigene
-Definitionen enthalten, das Ergebnis ist die letzte Zeile.
-
-```jul live
-umfang = (breite: Integer hoehe: Integer) =>
-	summe = add(breite hoehe)
-	multiply(summe 2)
-log(umfang(3 4))
-```
 
 ## Verzweigung im Rumpf
 
