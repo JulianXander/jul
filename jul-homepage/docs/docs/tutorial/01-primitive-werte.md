@@ -34,6 +34,27 @@ Fahre mit der Maus über einen Namen, um seinen Typ zu sehen. `version` hat den 
 `Integer`: Ohne Angabe hat ein Name genau den Typ seines Werts.
 :::
 
+## Text
+
+Text steht zwischen `§`. Ein Ausdruck in `§(...)` wird in den Text eingesetzt.
+
+```jul live
+name = §Ada§
+log(§Hallo, §(name)!§)
+log(§1 + 2 = §(add(1 2))§)
+```
+
+Steht nach dem öffnenden `§` ein Zeilenumbruch, geht der Text über mehrere Zeilen. Die Einrückung
+und der Umbruch vor dem schließenden `§` gehören nicht zum Text.
+
+```jul live
+text = §
+	Erste Zeile
+	Zweite Zeile
+§
+log(text)
+```
+
 ## Zahlen
 
 Ganze Zahlen sind `Integer`. Eine Kommazahl ohne Endung ist exakt: `0.5` ist der Bruch `1/2`
@@ -62,27 +83,6 @@ log(greaterInteger(2 3))
 log(not(true))
 log(and(true false))
 log(or(false true false))
-```
-
-## Text
-
-Text steht zwischen `§`. Ein Ausdruck in `§(...)` wird in den Text eingesetzt.
-
-```jul live
-name = §Ada§
-log(§Hallo, §(name)!§)
-log(§1 + 2 = §(add(1 2))§)
-```
-
-Steht nach dem öffnenden `§` ein Zeilenumbruch, geht der Text über mehrere Zeilen. Die Einrückung
-und der Umbruch vor dem schließenden `§` gehören nicht zum Text.
-
-```jul live
-text = §
-	Erste Zeile
-	Zweite Zeile
-§
-log(text)
 ```
 
 ## Übung
