@@ -254,10 +254,9 @@ export default function Playground({ files }) {
 			state.program = result.program;
 			setCanRunTests(true);
 			// Fehler halten den Lauf nicht auf, sie stehen über der Ausgabe. Ein statisch
-			// fehlschlagender Test (JUL5200) steht nur im Editor, der Lauf meldet ihn als
-			// fehlgeschlagen, samt Argumentwerten.
+			// fehlschlagender Test (JUL5200) steht auch dort, Tests laufen erst auf „Prüfen“.
 			setErrors(result.diagnostics
-				.filter(diagnostic => diagnostic.severity === 'error' && diagnostic.code !== 5200)
+				.filter(diagnostic => diagnostic.severity === 'error')
 				.map(diagnostic => ({ type: 'error', text: formatDiagnostic(diagnostic, files.length > 1) })));
 			if (hasTests) {
 				if (pendingTests) {
