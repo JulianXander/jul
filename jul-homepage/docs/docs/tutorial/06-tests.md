@@ -42,7 +42,14 @@ test(§abheben§ () => equal(abheben(10 3) 7))
 
 `assume(Wert Typ)` behauptet, dass ein Wert einen Typ hat, und liefert ihn mit diesem Typ. Bei einem
 Testlauf schlägt der Test fehl, wenn die Behauptung nicht stimmt. Bei einem normalen Lauf wird
-nichts geprüft. Die Übung unten zeigt ein verletztes `assume`.
+nichts geprüft. „Prüfen“ zeigt, dass der Text `§21§` kein `Integer` ist.
+
+```jul live
+verdoppeln = (wert: Any) :> Integer => multiply(assume(wert Integer) 2)
+
+test(§Zahl§ () => equal(verdoppeln(21) 42))
+test(§Text§ () => equal(verdoppeln(§21§) 42))
+```
 
 ## Tests im eigenen Projekt
 
