@@ -88,6 +88,9 @@ export default function Playground({ files }) {
 			const editor = monaco.editor.create(container, {
 				model: models[index],
 				readOnly: file.readOnly,
+				// Ohne das zeigt Monaco in schreibgeschützten Dateien keine Fehler, etwa einen
+				// fehlschlagenden Test.
+				renderValidationDecorations: 'on',
 				theme: editorTheme,
 				automaticLayout: true,
 				minimap: { enabled: false },
