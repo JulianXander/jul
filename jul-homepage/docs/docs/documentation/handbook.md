@@ -556,7 +556,9 @@ Datei eindeutig ([JUL2703](error-codes#jul2703)). `test` steht auf oberster Eben
 ([JUL2702](error-codes#jul2702)) und wird nur direkt aufgerufen ([JUL2704](error-codes#jul2704)).
 
 `jul test` checkt alle `*.test.jul` unterhalb des Ordners der `jul-config.yaml` samt ihrer
-Importe (ausgenommen `node_modules`, der Out-Ordner und Ordner, deren Name mit `.` beginnt), führt die Tests aus und endet mit Exit-Code 1, sobald einer fehlschlägt. Dabei entsteht
+Importe (ausgenommen `node_modules`, der Out-Ordner und Ordner, deren Name mit `.` beginnt), führt die Tests aus und endet mit Exit-Code 1, sobald einer fehlschlägt oder der Code einen Fehler
+hat. Fehler im Code halten den Lauf nicht auf, was der Code an einer fehlerhaften Stelle tut, ist
+nicht festgelegt. Dabei entsteht
 keine Datei. Für einen fehlgeschlagenen Test wird die Stelle ausgegeben und der äußerste Aufruf im
 Callback mit seinen Argumenten:
 ```text
@@ -635,12 +637,13 @@ Mit `--report` schreibt `jul test` zusätzlich je Ereignis eine JSON-Zeile in ei
 absoluten Pfaden und 1-basierten Positionen:
 ```text
 {"type":"result","file":"…/fibonacci.test.jul","name":"die ersten Zahlen","location":{"file":"…/fibonacci.test.jul","row":4,"column":1},"failure":"deepEqual([1 1 2 3] [1 1 2 4]) returned false","durationMs":0.1}
-{"type":"compileFailed","errors":[{"file":"…/fibonacci.jul","row":3,"column":5,"message":"JUL3201: 'x' is not defined."}]}
+{"type":"compileFailed","errors":[{"file":"…/data.json","row":1,"column":1,"message":"Output file conflict: …"}]}
 {"type":"loadFailed","file":"…/deck.test.jul","failure":"assume violated: [] is not Card","failureLocation":{"file":"…/deck.jul","row":3,"column":7}}
 {"type":"finished","testCount":2,"failedCount":1,"skippedCount":0}
 ```
 `failure` fehlt bei einem bestandenen Test, `failureLocation` gibt es nur, wenn der Test geworfen
-hat oder ein `assume` oder `assert` verletzt ist.
+hat oder ein `assume` oder `assert` verletzt ist. `compileFailed` steht da, wenn der Lauf gar nicht
+beginnt, etwa weil zwei Dateien dieselbe Ausgabedatei ergäben.
 
 In VSCode erscheinen alle Tests im **Test Explorer**, neben jedem `test(...)` steht ein ▶ zum
 Ausführen und Debuggen. Ein fehlgeschlagener Test zeigt seine Meldung an der Stelle im Editor.
@@ -648,7 +651,7 @@ Ausgeführt wird mit dem global installierten `jul`.
 
 Lässt sich das Ergebnis schon beim Compilieren bestimmen, meldet der Compiler einen
 fehlschlagenden Test sofort als Fehler ([JUL5200](error-codes#jul5200)), auch im Editor. `jul test`
-bricht deswegen nicht ab, sondern führt den Test aus und meldet ihn als fehlgeschlagen.
+führt den Test trotzdem aus und meldet ihn als fehlgeschlagen.
 
 `test` ist nur in Testdateien erlaubt ([JUL2700](error-codes#jul2700)), und eine Testdatei lässt
 sich nur aus einer anderen Testdatei importieren ([JUL3150](error-codes#jul3150)).

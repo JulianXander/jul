@@ -252,18 +252,13 @@ export default function Playground({ files }) {
 			setMarkers(monaco, files, models, result.diagnostics, errorCodesUrl);
 			setTests(result.tests);
 			state.program = result.program;
-			setCanRunTests(!!result.program);
-			if (!result.program) {
-				state.runWorker?.terminate();
-				state.runWorker = undefined;
-				setOutput([]);
-				setErrors(result.diagnostics
-					.filter(diagnostic => diagnostic.severity === 'error')
-					.map(diagnostic => ({ type: 'error', text: formatDiagnostic(diagnostic, files.length > 1) })));
-				setStatus('bereit');
-				return;
-			}
-			setErrors([]);
+			setCanRunTests(true);
+			// Fehler halten den Lauf nicht auf, sie stehen über der Ausgabe. Ein statisch
+			// fehlschlagender Test (JUL5200) steht nur im Editor, der Lauf meldet ihn als
+			// fehlgeschlagen, samt Argumentwerten.
+			setErrors(result.diagnostics
+				.filter(diagnostic => diagnostic.severity === 'error' && diagnostic.code !== 5200)
+				.map(diagnostic => ({ type: 'error', text: formatDiagnostic(diagnostic, files.length > 1) })));
 			if (hasTests) {
 				if (pendingTests) {
 					run(result.program, pendingTests);
@@ -409,7 +404,7 @@ export default function Playground({ files }) {
 						className={styles.button}
 						onClick={() => stateRef.current.runTests?.()}
 						disabled={!canRunTests || testRun === 'running'}
-						title={canRunTests ? 'Alle Tests ausführen' : 'Erst die Fehler beheben'}
+						title={canRunTests ? 'Alle Tests ausführen' : 'Noch nicht bereit'}
 					>
 						Prüfen
 					</button>

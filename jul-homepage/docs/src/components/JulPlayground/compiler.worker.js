@@ -81,9 +81,8 @@ async function compileFiles(playgroundId, files) {
 		diagnostics: diagnostics,
 		tests: testFilePaths.flatMap(filePath =>
 			languageService.tests(workspace, filePath).map(test => ({ filePath: filePath, ...test }))),
-		program: output.type === 'success'
-			? Object.values(output.files)
-			: undefined,
+		// Auch bei Fehlern, was das Programm an einer fehlerhaften Stelle tut, ist offen.
+		program: Object.values(output.files),
 	};
 }
 

@@ -35,6 +35,9 @@ log(§Hallo Welt§)
 jul
 ```
 
+Hat der Code Fehler, meldet `jul` sie, baut trotzdem und endet mit Exit-Code 1. Was der Code an
+einer fehlerhaften Stelle tut, ist nicht festgelegt. `jul check` prüft nur und baut nichts.
+
 ### Ausführen
 ```shell
 node out/bundle.js
