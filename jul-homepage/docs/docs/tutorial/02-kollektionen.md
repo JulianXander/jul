@@ -85,6 +85,16 @@ log(person.removeField(§jahr§))
 log(person.toList())
 ```
 
+## Vergleichen
+
+`equal` ist für zwei Kollektionen nur `true`, wenn es dieselbe ist. `deepEqual` vergleicht den
+Inhalt.
+
+```jul live
+log(equal([1 2] [1 2]))
+log(deepEqual([1 2] [1 2]))
+```
+
 ## Destructuring
 
 Runde Klammern links vom `=` zerlegen eine Kollektion in Namen: bei einem Dictionary nach den

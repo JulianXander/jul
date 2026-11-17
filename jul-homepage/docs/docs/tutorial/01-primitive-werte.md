@@ -85,10 +85,19 @@ log(and(true false))
 log(or(false true false))
 ```
 
+## Tests
+
+Jede Übung hat eine Testdatei. Eine Datei mit der Endung `.test.jul` enthält Tests:
+
+- `test(§Name§ () => Bedingung)` ist ein Test. Er ist bestanden, wenn die Bedingung `true` liefert.
+- `equal` vergleicht zwei Werte.
+- `(greeting) = import(§./greeting.jul§)` holt den Namen `greeting` aus einer anderen Datei.
+
+„Prüfen“ führt die Tests einer Übung aus. Mehr dazu im Kapitel [Tests](06-tests.md).
+
 ## Übung
 
-Ändere `greeting` so, dass es mit dem Namen aus `name` „Hallo, Ada!“ ergibt. „Prüfen“ führt die
-Tests darunter aus.
+Ändere `greeting` so, dass es mit dem Namen aus `name` „Hallo, Ada!“ ergibt.
 
 ```jul live title="greeting.jul"
 name = §Ada§

@@ -16,6 +16,7 @@ import styles from './styles.module.css';
 
 const checkDelayMs = 300;
 const runTimeoutMs = 3000;
+const asyncRunTimeoutMs = 10000;
 const maxEditorHeight = 400;
 const maxOutputLines = 1000;
 const testMarkerOwner = 'jul-tests';
@@ -147,6 +148,9 @@ export default function Playground({ files }) {
 					: {});
 			}
 			let timeout;
+			/** Das Programm ist durchgelaufen, Streams und Timer können noch Ausgaben liefern. */
+			let done = false;
+			let outputAfterDone = false;
 			worker.onmessage = ({ data }) => {
 				if (state.runWorker !== worker) {
 					return;
@@ -155,7 +159,7 @@ export default function Playground({ files }) {
 					case 'start':
 						// Erst ab hier: Start des Workers und Laden der Runtime zählen nicht.
 						timeout = setTimeout(() => {
-							if (state.runWorker !== worker) {
+							if (state.runWorker !== worker || done) {
 								return;
 							}
 							worker.terminate();
@@ -166,6 +170,17 @@ export default function Playground({ files }) {
 								setTestRun('aborted');
 							}
 						}, runTimeoutMs);
+						// Ausgaben nach dem Ende des Programms, etwa aus interval$, bis zu dieser Grenze.
+						setTimeout(() => {
+							if (state.runWorker !== worker) {
+								return;
+							}
+							worker.terminate();
+							state.runWorker = undefined;
+							if (outputAfterDone) {
+								appendOutput({ type: 'error', text: `Nach ${asyncRunTimeoutMs / 1000} s beendet.` });
+							}
+						}, asyncRunTimeoutMs);
 						return;
 					case 'test': {
 						const result = data.result;
@@ -177,13 +192,15 @@ export default function Playground({ files }) {
 						return;
 					case 'done':
 						clearTimeout(timeout);
-						state.runWorker = undefined;
+						// Der Worker bleibt bis zum nächsten Lauf oder bis asyncRunTimeoutMs bestehen.
+						done = true;
 						setStatus('bereit');
 						if (tests) {
 							setTestRun('done');
 						}
 						return;
 					default:
+						outputAfterDone ||= done;
 						appendOutput(data);
 				}
 			};
