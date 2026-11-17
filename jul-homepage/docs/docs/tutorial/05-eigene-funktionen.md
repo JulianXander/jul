@@ -36,6 +36,26 @@ verdoppeln = (zahl: Integer) :> Integer => multiply(zahl 2)
 log(verdoppeln(21))
 ```
 
+## Reinheit
+
+Eine Funktion ist rein (pure), wenn sie für dieselben Argumente immer dasselbe liefert und keine
+Seiteneffekte hat. `log` ist ein Seiteneffekt. Der Pfeil vor dem Rückgabetyp sagt, was gilt: `->`
+rein, `~>` unrein, `:>` lässt es offen. Bei `:>` ergibt sich die Reinheit aus dem Rumpf. Ein
+Rumpf, der etwas Unreines aufruft, ist mit `->` ein Fehler.
+
+```jul live
+summe = (a: Integer b: Integer) -> Integer => add(a b)
+ausgeben = (wert: Integer) ~> Integer =>
+	log(wert)
+	wert
+log(summe(1 2))
+log(ausgeben(3))
+```
+
+:::tip
+Fahre mit der Maus über `verdoppeln` im Abschnitt davor: Der Rumpf ist rein, der Editor zeigt `->`.
+:::
+
 ## Rumpf über mehrere Zeilen
 
 Steht nach dem `=>` ein Zeilenumbruch, folgt der Rumpf eingerückt darunter. Er kann eigene
