@@ -97,10 +97,17 @@ log(name jahr)
 log(x y)
 ```
 
-:::note
-`[]` ist keine leere Liste, sondern der Wert Empty. Mehr dazu im Kapitel
-[Typen und Empty](05-typen-und-empty.md).
-:::
+## Empty
+
+`[]` ist Empty, der Wert für „nichts“. Es gibt keine leere Liste und kein leeres Dictionary: Wo eine
+Kollektion leer würde, entsteht Empty. Die Funktionen für Kollektionen nehmen auch Empty.
+
+```jul live
+log([])
+log(getElement([1 2] 3))
+log([a = 1].removeField(§a§))
+log(length([]))
+```
 
 ## Übung
 
