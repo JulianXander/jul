@@ -29,7 +29,7 @@ const compilerDirectory = fileURLToPath(new URL('../../../jul-compiler', import.
 const cliPath = join(compilerDirectory, 'out', 'compiler', 'cli.js');
 const docsOutput = join(siteDirectory, 'docs', 'examples');
 const staticOutput = join(siteDirectory, 'static', 'examples');
-const sourceBaseUrl = 'https://github.com/JulianXander/jul-examples/tree/main';
+const sourceBaseUrl = 'https://github.com/JulianXander/jul-examples/tree/master';
 
 /** Reihenfolge der Kategorien in Sidebar und Übersicht, unbekannte kommen danach. */
 const categoryOrder = ['Einstieg', 'Kollektionen', 'Text', 'Oberfläche'];
