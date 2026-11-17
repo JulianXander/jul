@@ -1,9 +1,9 @@
 ---
 sidebar_position: 1
-slug: werte-und-text
+slug: primitive-werte
 ---
 
-# Werte und Text
+# Primitive Werte
 
 Jeder Codeblock in diesem Tutorial ist ein Editor. Der Code wird bei jeder Änderung geprüft und
 ausgeführt, die Ausgabe steht darunter.
@@ -36,11 +36,14 @@ Fahre mit der Maus über einen Namen, um seinen Typ zu sehen. `version` hat den 
 
 ## Zahlen
 
-Ganze Zahlen sind `Integer`, Kommazahlen `Float` und enden auf `f`. Für beide gibt es eigene
-Rechenfunktionen. `divide` rechnet exakt und liefert einen Bruch, wenn das Ergebnis nicht ganz ist.
+Ganze Zahlen sind `Integer`. Eine Kommazahl ohne Endung ist exakt: `0.5` ist der Bruch `1/2`
+(`Fraction`), `2.0` der Integer `2`. Mit `f` am Ende wird sie zum Gleitkommawert `Float`, für den es
+eigene Rechenfunktionen gibt. `divide` rechnet exakt und liefert einen Bruch, wenn das Ergebnis nicht
+ganz ist.
 
 ```jul live
 log(add(1 2))
+log(add(0.5 0.25))
 log(multiply(3 4))
 log(multiplyFloat(2.5f 2f))
 log(divide(6 3))
@@ -50,12 +53,15 @@ log(divideFloat(1f 3f))
 
 ## Wahrheitswerte
 
-`true` und `false` sind die beiden Werte vom Typ `Boolean`. Vergleiche liefern sie.
+`true` und `false` sind die beiden Werte vom Typ `Boolean`. Vergleiche liefern sie. `and` und `or`
+nehmen beliebig viele Argumente und werten von links nach rechts nur so weit aus, wie nötig.
 
 ```jul live
 log(equal(1 1))
 log(greaterInteger(2 3))
 log(not(true))
+log(and(true false))
+log(or(false true false))
 ```
 
 ## Text

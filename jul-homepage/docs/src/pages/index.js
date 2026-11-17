@@ -30,7 +30,7 @@ export default function Home() {
 			<main className={styles.main}>
 				<HomepageFeatures />
 				<div className={styles.buttons}>
-					<Link className="button button--primary button--lg" to="/docs/tutorial/werte-und-text">
+					<Link className="button button--primary button--lg" to="/docs/tutorial/primitive-werte">
 						Tutorial
 					</Link>
 					<Link className="button button--secondary button--outline button--lg" to="/docs/getting-started/quick-start">
