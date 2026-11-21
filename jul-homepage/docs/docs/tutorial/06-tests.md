@@ -12,11 +12,11 @@ Eine Testdatei kann mehrere Tests enthalten, auch eigene Definitionen. „Prüfe
 Argumenten.
 
 ```jul live
-quadrat = (zahl: Integer) => multiply(zahl zahl)
+square = (number: Integer) => multiply(number number)
 
-test(§3 zum Quadrat§ () => equal(quadrat(3) 9))
-test(§mehrere Zahlen§ () => deepEqual([1 2 3].map((value: Integer) => quadrat(value)) [1 4 9]))
-test(§negative Zahl§ () => equal(quadrat(-2) 4))
+test(§3 zum Quadrat§ () => equal(square(3) 9))
+test(§mehrere Zahlen§ () => deepEqual([1 2 3].map((value: Integer) => square(value)) [1 4 9]))
+test(§negative Zahl§ () => equal(square(-2) 4))
 ```
 
 Steht das Ergebnis eines Tests schon beim Prüfen fest, meldet der Editor einen fehlschlagenden Test
@@ -26,16 +26,16 @@ sofort als Fehler.
 
 `assert(Meldung Bedingung)` steht als eigene Zeile im Rumpf einer Funktion. Bei einem Testlauf
 schlägt der Test fehl, wenn die Bedingung `false` ist, mit der Meldung und der Stelle des `assert`.
-Bei einem normalen Lauf wird `assert` nicht ausgeführt. In `abheben` steckt absichtlich ein Fehler,
+Bei einem normalen Lauf wird `assert` nicht ausgeführt. In `withdraw` steckt absichtlich ein Fehler,
 „Prüfen“ zeigt ihn.
 
 ```jul live
-abheben = (konto: Integer betrag: PositiveInteger) :> Integer =>
-	neu = subtract(konto 1)
-	assert(§Betrag abgezogen§ equal(add(neu betrag) konto))
-	neu
+withdraw = (balance: Integer amount: PositiveInteger) :> Integer =>
+	remaining = subtract(balance 1)
+	assert(§Betrag abgezogen§ equal(add(remaining amount) balance))
+	remaining
 
-test(§abheben§ () => equal(abheben(10 3) 7))
+test(§withdraw§ () => equal(withdraw(10 3) 7))
 ```
 
 ## assume
@@ -45,10 +45,10 @@ Testlauf schlägt der Test fehl, wenn die Behauptung nicht stimmt. Bei einem nor
 nichts geprüft. „Prüfen“ zeigt, dass der Text `§21§` kein `Integer` ist.
 
 ```jul live
-verdoppeln = (wert: Any) :> Integer => multiply(assume(wert Integer) 2)
+double = (value: Any) :> Integer => multiply(assume(value Integer) 2)
 
-test(§Zahl§ () => equal(verdoppeln(21) 42))
-test(§Text§ () => equal(verdoppeln(§21§) 42))
+test(§Zahl§ () => equal(double(21) 42))
+test(§Text§ () => equal(double(§21§) 42))
 ```
 
 ## Tests im eigenen Projekt
@@ -58,17 +58,17 @@ Tests im Test Explorer.
 
 ## Übung
 
-Drücke „Prüfen“: Für eine Kiwi gibt es keinen Preis, das `assume` ist verletzt. Ändere `preis` so,
+Drücke „Prüfen“: Für eine Kiwi gibt es keinen Preis, das `assume` ist verletzt. Ändere `price` so,
 dass es für fehlende Obstsorten 0 liefert.
 
-```jul live title="preis.jul"
-preise: Dictionary(Integer) = [apfel = 2 birne = 3]
-preis = (name: Text) :> Integer => assume(preise.getField(name) Integer)
+```jul live title="price.jul"
+prices: Dictionary(Integer) = [apple = 2 pear = 3]
+price = (name: Text) :> Integer => assume(prices.getField(name) Integer)
 ```
 
-```jul live title="preis.test.jul" readonly
-(preis) = import(§./preis.jul§)
+```jul live title="price.test.jul" readonly
+(price) = import(§./price.jul§)
 
-test(§Apfel kostet 2§ () => equal(preis(§apfel§) 2))
-test(§Kiwi kostet 0§ () => equal(preis(§kiwi§) 0))
+test(§Apfel kostet 2§ () => equal(price(§apple§) 2))
+test(§Kiwi kostet 0§ () => equal(price(§kiwi§) 0))
 ```

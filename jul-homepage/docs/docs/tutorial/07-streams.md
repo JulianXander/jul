@@ -14,11 +14,11 @@ Streams enden per Konvention auf `$`.
 Wert auf und danach mit jedem neuen. `push` setzt einen neuen Wert, `complete` beendet den Stream.
 
 ```jul live
-zaehler$ = create$(Integer 0)
-zaehler$.subscribe((value) => log(§Wert:§ value))
-zaehler$.push(1)
-zaehler$.push(2)
-zaehler$.complete()
+counter$ = create$(Integer 0)
+counter$.subscribe((value) => log(§Wert:§ value))
+counter$.push(1)
+counter$.push(2)
+counter$.complete()
 ```
 
 Wird ein Stream weder beendet noch von einer Funktion zurückgegeben, meldet der Editor eine Warnung.
@@ -29,8 +29,8 @@ Wird ein Stream weder beendet noch von einer Funktion zurückgegeben, meldet der
 Anzahl.
 
 ```jul live
-sekunden$ = interval$(1000f 3)
-sekunden$.subscribe((value) => log(§Sekunde§ value))
+seconds$ = interval$(1000f 3)
+seconds$.subscribe((value) => log(§Sekunde§ value))
 log(§gestartet§)
 ```
 
@@ -40,11 +40,11 @@ log(§gestartet§)
 aktuellen Werte mehrerer Streams als Liste, bei jeder Änderung neu.
 
 ```jul live
-preis$ = create$(Integer 10)
-doppelt$ = preis$.map$((value: Integer) => multiply(value 2))
-doppelt$.subscribe((value) => log(§doppelt:§ value))
-preis$.push(20)
-preis$.complete()
+price$ = create$(Integer 10)
+doubled$ = price$.map$((value: Integer) => multiply(value 2))
+doubled$.subscribe((value) => log(§doppelt:§ value))
+price$.push(20)
+price$.complete()
 
 a$ = create$(Integer 1)
 b$ = create$(Text §x§)
@@ -57,8 +57,8 @@ b$.complete()
 
 ## Übung
 
-Gib mit `map$` und `subscribe` jeden Wert von `zahlen$` zum Quadrat aus: 0, 1, 4, 9.
+Gib mit `map$` und `subscribe` jeden Wert von `numbers$` zum Quadrat aus: 0, 1, 4, 9.
 
 ```jul live
-zahlen$ = interval$(500f 3)
+numbers$ = interval$(500f 3)
 ```

@@ -5,7 +5,7 @@ slug: verzweigung
 
 # Verzweigung
 
-`?(wert)` wählt anhand eines Werts einen Zweig. Die Verzweigung beginnt eine eigene Zeile, jeder
+`?(value)` wählt anhand eines Werts einen Zweig. Die Verzweigung beginnt eine eigene Zeile, jeder
 Zweig steht eingerückt darunter: links vom `=>` das Muster, rechts das Ergebnis. Der erste passende
 Zweig gilt.
 
@@ -14,15 +14,15 @@ Zweig gilt.
 Ein Muster steht in eckigen Klammern. `()` ohne Muster passt immer und steht deshalb zuletzt.
 
 ```jul live
-zahl: Integer = 7
-name = ?(zahl)
+number: Integer = 7
+name = ?(number)
 	[0] => §null§
 	[1] => §eins§
 	() => §viele§
 log(name)
 ```
 
-Ohne den Typguard hätte `zahl` den Typ `7`, der Editor meldet die Zweige `[0]` und `[1]` dann als
+Ohne den Typguard hätte `number` den Typ `7`, der Editor meldet die Zweige `[0]` und `[1]` dann als
 unerreichbar.
 
 ## Bedingungen
@@ -30,17 +30,17 @@ unerreichbar.
 Für eine Bedingung wird über einen Wahrheitswert verzweigt.
 
 ```jul live
-temperatur: Integer = 25
-wetter = ?(temperatur.greaterInteger(20))
+temperature: Integer = 25
+weather = ?(temperature.greaterInteger(20))
 	[true] => §warm§
 	[false] => §kalt§
-log(wetter)
+log(weather)
 
-zahl: Integer = 7
-stellen = ?(and(zahl.greaterInteger(0) zahl.greaterInteger(9).not()))
+number: Integer = 7
+digits = ?(and(number.greaterInteger(0) number.greaterInteger(9).not()))
 	[true] => §einstellig§
 	[false] => §anders§
-log(stellen)
+log(digits)
 ```
 
 ## Typen als Muster
@@ -48,21 +48,21 @@ log(stellen)
 Ein Typ als Muster passt auf jeden Wert dieses Typs. Im Zweig hat der Wert den Typ des Musters.
 
 ```jul live
-wert: Or(Integer Text) = §sieben§
-art = ?(wert)
+value: Or(Integer Text) = §sieben§
+kind = ?(value)
 	[Integer] => §eine Zahl§
 	[Text] => §ein Text§
-log(art)
+log(kind)
 ```
 
 `(name: Typ) =>` gibt dem Wert im Zweig einen Namen, etwa wenn er selbst keinen hat.
 
 ```jul live
 person: Dictionary(Text) = [name = §Ada§]
-wohnort = ?(person.getField(§ort§))
-	(stadt: Text) => §wohnt in §(stadt)§
+residence = ?(person.getField(§city§))
+	(city: Text) => §wohnt in §(city)§
 	() => §Ort unbekannt§
-log(wohnort)
+log(residence)
 ```
 
 ## Mehrere Zeilen
@@ -71,8 +71,8 @@ Steht nach dem `=>` ein Zeilenumbruch, folgt der Zweig eingerückt darunter. Sei
 letzte Zeile.
 
 ```jul live
-zahl: Integer = 7
-text = ?(zahl)
+number: Integer = 7
+text = ?(number)
 	[7] =>
 		log(§Sonderfall§)
 		§sieben§
@@ -82,15 +82,15 @@ log(text)
 
 ## Übung
 
-`note` soll „bestanden“ sein, wenn `punkte` mindestens 50 ist, sonst „durchgefallen“.
+`grade` soll „bestanden“ sein, wenn `points` mindestens 50 ist, sonst „durchgefallen“.
 
-```jul live title="note.jul"
-punkte: Integer = 49
-note = §§
+```jul live title="grade.jul"
+points: Integer = 49
+grade = §§
 ```
 
-```jul live title="note.test.jul" readonly
-(note) = import(§./note.jul§)
+```jul live title="grade.test.jul" readonly
+(grade) = import(§./grade.jul§)
 
-test(§49 Punkte fallen durch§ () => equal(note §durchgefallen§))
+test(§49 Punkte fallen durch§ () => equal(grade §durchgefallen§))
 ```

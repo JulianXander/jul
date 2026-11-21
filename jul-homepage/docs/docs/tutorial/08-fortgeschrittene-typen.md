@@ -14,10 +14,10 @@ ein Typ sein.
 entgegen.
 
 ```jul live
-Paar = (T: Type) => [T T]
-punkt: Paar(Integer) = [3 4]
-namen: Paar(Text) = [§Ada§ §Grace§]
-log(punkt namen)
+Pair = (T: Type) => [T T]
+point: Pair(Integer) = [3 4]
+names: Pair(Text) = [§Ada§ §Grace§]
+log(point names)
 ```
 
 ## Prädikate
@@ -27,22 +27,22 @@ Eine Funktion an der Stelle eines Typs ist ein Prädikat: Ein Wert passt, wenn d
 Mustern einer Verzweigung.
 
 ```jul live
-istGerade = (n: Integer) => equal(modulo(n 2) 0)
-zahl: istGerade = 4
-beschreibe = (n: Integer) =>
+isEven = (n: Integer) => equal(modulo(n 2) 0)
+number: isEven = 4
+describe = (n: Integer) =>
 	?(n)
-		[istGerade] => §gerade§
+		[isEven] => §gerade§
 		() => §ungerade§
-log(beschreibe(4) beschreibe(7))
+log(describe(4) describe(7))
 ```
 
 Eine Funktion, die ein Prädikat liefert, beschreibt eine ganze Familie von Typen.
 
 ```jul live
-teilbarDurch = (teiler: NonZeroInteger) =>
-	(zahl: Integer) => equal(modulo(zahl teiler) 0)
-preis: teilbarDurch(5) = 45
-log(preis)
+divisibleBy = (divisor: NonZeroInteger) =>
+	(number: Integer) => equal(modulo(number divisor) 0)
+price: divisibleBy(5) = 45
+log(price)
 ```
 
 :::tip
@@ -56,34 +56,34 @@ Die Zweige vergleichen die Typen in der Klammer mit ihrem Muster, `()` passt imm
 der Typ von `x`. `:?` steht eingerückt unter dem Rückgabepfeil.
 
 ```jul live
-verdoppeln = (werte: Or([] List(Integer)))
+double = (values: Or([] List(Integer)))
 	:>
-		:?(TypeOf(werte))
+		:?(TypeOf(values))
 			[Empty] => Empty
 			() => List(Integer)
-	=> werte.map((wert = value) => multiply(wert 2))
-zahlen: List(Integer) = [1 2 3]
-vielleicht: Or([] List(Integer)) = []
-doppelt = verdoppeln(zahlen)
-auchDoppelt = verdoppeln(vielleicht)
-log(doppelt auchDoppelt)
+	=> values.map((number = value) => multiply(number 2))
+numbers: List(Integer) = [1 2 3]
+maybe: Or([] List(Integer)) = []
+doubled = double(numbers)
+maybeDoubled = double(maybe)
+log(doubled maybeDoubled)
 ```
 
 :::tip
-Fahre mit der Maus über `doppelt` und `auchDoppelt`: Nur `auchDoppelt` kann Empty sein. Mit
+Fahre mit der Maus über `doubled` und `maybeDoubled`: Nur `maybeDoubled` kann Empty sein. Mit
 `:> Or([] List(Integer))` als Rückgabetyp könnten es beide.
 :::
 
 ## Übung
 
 `fizz` soll für jede durch 3 teilbare Zahl „Fizz“ liefern, bisher nur für 3. Ändere das Prädikat
-`istDurchDreiTeilbar`.
+`isDivisibleByThree`.
 
 ```jul live title="fizz.jul"
-istDurchDreiTeilbar = (n: Integer) => equal(n 3)
+isDivisibleByThree = (n: Integer) => equal(n 3)
 fizz = (n: Integer) =>
 	?(n)
-		[istDurchDreiTeilbar] => §Fizz§
+		[isDivisibleByThree] => §Fizz§
 		() => §§(n)§
 ```
 

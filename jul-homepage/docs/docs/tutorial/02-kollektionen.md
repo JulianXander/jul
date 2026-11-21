@@ -13,14 +13,14 @@ Zeilenumbrüche getrennt.
 Eine Liste enthält Elemente beliebiger Art, auch weitere Listen.
 
 ```jul live
-zahlen = [1 2 3]
-gemischt = [
+numbers = [1 2 3]
+mixed = [
 	§a§
 	true
 	[4 5]
 ]
-log(zahlen)
-log(gemischt)
+log(numbers)
+log(mixed)
 ```
 
 ## Zugriff auf Elemente
@@ -29,10 +29,10 @@ log(gemischt)
 `getElement` liefert stattdessen Empty.
 
 ```jul live
-zahlen = [10 20 30]
-log(zahlen/1)
-log(getElement(zahlen 3))
-log(getElement(zahlen 4))
+numbers = [10 20 30]
+log(numbers/1)
+log(getElement(numbers 3))
+log(getElement(numbers 4))
 ```
 
 ## Punktschreibweise
@@ -41,16 +41,16 @@ log(getElement(zahlen 4))
 Aufrufe hintereinander schreiben.
 
 ```jul live
-zahlen = [10 20 30]
-log(zahlen.length())
-log(zahlen.lastElement())
+numbers = [10 20 30]
+log(numbers.length())
+log(numbers.lastElement())
 log(range(1 5).slice(2 4))
 log([[1 2] [3]].flatten())
 ```
 
 :::tip
-Tippe hinter `zahlen` einen Punkt: Der Editor schlägt die Funktionen vor, deren erstes Argument zu
-`zahlen` passt.
+Tippe hinter `numbers` einen Punkt: Der Editor schlägt die Funktionen vor, deren erstes Argument zu
+`numbers` passt.
 :::
 
 ## Neue Listen bilden
@@ -59,11 +59,11 @@ Eine Liste ändert sich nicht. `setElement` liefert eine neue Liste, die alte bl
 fügt die Elemente einer Liste in eine andere ein.
 
 ```jul live
-zahlen = [10 20 30]
-neu = zahlen.setElement(2 25)
-log(zahlen)
-log(neu)
-log([...zahlen 40])
+numbers = [10 20 30]
+updated = numbers.setElement(2 25)
+log(numbers)
+log(updated)
+log([...numbers 40])
 ```
 
 ## Dictionaries
@@ -75,13 +75,13 @@ Ein Dictionary besteht aus Feldern der Form `name = Wert`. `/` mit dem Namen lie
 ```jul live
 person = [
 	name = §Ada§
-	jahr = 1815
+	year = 1815
 ]
 log(person/name)
-log(person.getField(§jahr§))
-log(person.getField(§ort§))
-log(person.setField(§jahr§ 1816))
-log(person.removeField(§jahr§))
+log(person.getField(§year§))
+log(person.getField(§city§))
+log(person.setField(§year§ 1816))
+log(person.removeField(§year§))
 log(person.toList())
 ```
 
@@ -101,9 +101,9 @@ Runde Klammern links vom `=` zerlegen eine Kollektion in Namen: bei einem Dictio
 Feldnamen, bei einer Liste nach der Position.
 
 ```jul live
-(name jahr) = [name = §Ada§ jahr = 1815]
+(name year) = [name = §Ada§ year = 1815]
 (x y) = [3 4]
-log(name jahr)
+log(name year)
 log(x y)
 ```
 
@@ -121,20 +121,20 @@ log(length([]))
 
 ## Übung
 
-Setze `name` auf den Namen aus `person` und `ersteSprache` auf die erste Sprache.
+Setze `name` auf den Namen aus `person` und `firstLanguage` auf die erste Sprache.
 
 ```jul live title="person.jul"
 person = [
 	name = §Ada§
-	sprachen = [§Englisch§ §Französisch§]
+	languages = [§Englisch§ §Französisch§]
 ]
 name = §§
-ersteSprache = §§
+firstLanguage = §§
 ```
 
 ```jul live title="person.test.jul" readonly
-(name ersteSprache) = import(§./person.jul§)
+(name firstLanguage) = import(§./person.jul§)
 
 test(§name ist Ada§ () => equal(name §Ada§))
-test(§ersteSprache ist Englisch§ () => equal(ersteSprache §Englisch§))
+test(§firstLanguage ist Englisch§ () => equal(firstLanguage §Englisch§))
 ```
