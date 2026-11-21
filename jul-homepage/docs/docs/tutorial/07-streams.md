@@ -21,7 +21,30 @@ counter$.push(2)
 counter$.complete()
 ```
 
-Wird ein Stream weder beendet noch von einer Funktion zurückgegeben, meldet der Editor eine Warnung.
+## Streams beenden
+
+Ein Stream aus `create$` läuft, bis `complete` auf ihm aufgerufen wird. Steht im selben Rumpf kein
+`complete` darauf und wird er nicht zurückgegeben, meldet der Editor eine Warnung
+([JUL2800](../documentation/error-codes.md#jul2800)).
+
+```jul live
+clicks$ = create$(Integer 0)
+clicks$.subscribe((value) => log(value))
+```
+
+:::tip
+Füge `clicks$.complete()` an: Die Warnung verschwindet.
+:::
+
+Eine Funktion, die den Stream zurückgibt, bekommt keine Warnung, das Beenden ist dann Sache des
+Aufrufers. Soll ein Stream so lange leben wie die App, schaltet `#ignore` die Warnung ab.
+
+```jul live
+counter = (start: Integer) => create$(Integer start)
+#ignore JUL2800 lebt so lange wie die App
+page$ = create$(Text §start§)
+log(page$)
+```
 
 ## Zeit
 
@@ -33,6 +56,23 @@ seconds$ = interval$(1000f 3)
 seconds$.subscribe((value) => log(§Sekunde§ value))
 log(§gestartet§)
 ```
+
+## Endliche Streams
+
+`FiniteStream(X)` ist ein Stream, der von selbst endet, etwa `interval$` mit Anzahl. Er passt überall,
+wo `Stream(X)` verlangt wird, aber nicht umgekehrt. Wer einen FiniteStream bekommt, muss ihn nicht
+beenden. Ein Stream, auf dem im selben Rumpf `complete` steht, ist ebenfalls endlich.
+
+```jul live
+ticks$: FiniteStream(Integer) = interval$(100f 3)
+answer$: FiniteStream(Integer) = create$(Integer 42)
+answer$.complete()
+log(ticks$ answer$)
+```
+
+:::tip
+Lösche die `3`: `interval$` läuft dann endlos, und der Editor meldet einen Fehler.
+:::
 
 ## Streams umformen
 
