@@ -31,6 +31,34 @@ ort: Or([] Text) = []
 log(wert)
 ```
 
+## And und Not
+
+`And(A B)` erlaubt nur Werte, die zu `A` und zu `B` passen. `Not(A)` erlaubt alle Werte außer denen
+von `A`.
+
+```jul live
+NichtNull = And(Integer Not(0))
+teiler: NichtNull = 3
+log(teiler)
+```
+
+## Zahlenbereiche
+
+`GreaterInteger(n)` sind die ganzen Zahlen größer als `n`, `LessInteger(n)` die kleiner als `n`. `n`
+selbst gehört nicht dazu. Ein Bereich entsteht mit `And`, eine Grenze mit `n` mit `Or`.
+
+```jul live
+Augen = And(GreaterInteger(0) LessInteger(7))
+Prozent = And(Or(0 GreaterInteger(0)) Or(100 LessInteger(100)))
+wurf: Augen = 5
+anteil: Prozent = 100
+log(wurf anteil)
+```
+
+:::tip
+Ändere `5` in `7`: Der Editor meldet einen Fehler.
+:::
+
 ## Typen für Kollektionen
 
 `List(X)` ist eine Liste beliebiger Länge mit Elementen vom Typ `X`, `Dictionary(X)` ein Dictionary
