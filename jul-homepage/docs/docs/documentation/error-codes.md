@@ -1232,6 +1232,22 @@ export function lese(): string | null { ... }         // Fehler
 export function lese(): string | undefined { ... }
 ```
 
+### JUL3170 — Importierter Wert passt nicht zum Typ {#jul3170}
+
+`semantic` · `error` · `Import type mismatch.`
+
+Der Wert einer Datei, die mit Typ importiert wird, erfüllt den Typ nicht. Derselbe Fehler gilt, wenn
+der Compiler den Wert nicht kennt, zum Beispiel beim default-Export einer TypeScript-Datei. Bei
+vielen falschen Einträgen nennt die Meldung die ersten drei.
+
+```jul
+# zahlen.json: [1, 2, 3]
+zahlen = import(§./zahlen.json§ List(Text))       # Fehler
+zahlen = import(§./zahlen.json§ List(Integer))
+```
+
+Eine Datei über 1 MB lädt der Editor nicht, den Fehler meldet dann erst der Build.
+
 ---
 
 ## Namen und Gültigkeitsbereiche

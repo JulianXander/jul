@@ -481,6 +481,17 @@ export function next(value: CanonicalInteger): CanonicalInteger {
 }
 ```
 
+Mit einem Typ als zweitem Argument hat der Import diesen Typ. Der Compiler prüft den Wert der Datei
+dagegen (JUL3170):
+```
+cards = import(§./cards.json§ Dictionary([name: Text attack: Integer]))
+```
+Ohne Typ hat ein JSON-Import den Typ seines Literals. Mit Typ lässt sich der Wert wie jeder andere
+benutzen, zum Beispiel `cards.getField(key)` mit einem Schlüssel, der erst zur Laufzeit feststeht.
+
+Eine Datei über 1 MB hat ohne Typ den Typ `Any`. Mit Typ prüft der Build sie trotzdem, der Editor
+lädt sie nicht und übernimmt den Typ ungeprüft.
+
 TODO value, definitions import
 TODO js, ts, json, yaml
 
