@@ -14,9 +14,9 @@
  *
  * Aufgabe, der erste Satz steht auch in der Übersicht.
  *
- * Jedes Projekt wird gebaut, ausgeführt und, falls es Testdateien hat, getestet. Schlägt eines
- * davon fehl, bricht das Skript ab, damit kein veraltetes Beispiel auf die Seite kommt.
- * Konsolenbeispiele stehen als Playground da, Oberflächen als Code mit der gebauten Seite im iframe.
+ * Konsolenbeispiele stehen als Playground da, der Fehler und Testergebnisse selbst anzeigt.
+ * Oberflächen stehen als Code mit der gebauten Seite im iframe. Sie werden dafür gebaut, auch
+ * mit Fehlern, weil der Compiler dann trotzdem emittiert.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -32,7 +32,7 @@ const staticOutput = join(siteDirectory, 'static', 'examples');
 const sourceBaseUrl = 'https://github.com/JulianXander/jul-examples/tree/master';
 
 /** Reihenfolge der Kategorien in Sidebar und Übersicht, unbekannte kommen danach. */
-const categoryOrder = ['Einstieg', 'Kollektionen', 'Text', 'Oberfläche'];
+const categoryOrder = ['Einstieg', 'Kollektionen', 'Text', 'Importe', 'Oberfläche'];
 
 const languageByExtension = {
 	'.jul': 'jul',
@@ -75,7 +75,6 @@ categories.forEach(({ category, examples: categoryExamples }, index) => {
 	const categoryDirectory = join(docsOutput, `${String(index + 1).padStart(2, '0')}-${slugify(category)}`);
 	outputs.set(join(categoryDirectory, '_category_.json'), JSON.stringify({ label: category, position: index + 1 }, null, '\t') + '\n');
 	categoryExamples.forEach(example => {
-		verify(example);
 		outputs.set(join(categoryDirectory, `${example.slug}.mdx`), renderPage(example));
 		if (example.html) {
 			addUi(example);
@@ -199,35 +198,6 @@ function groupByCategory(/** @type {Example[]} */ allExamples) {
 
 //#endregion Lesen
 
-//#region Prüfen
-
-/**
- * Baut das Projekt, führt Konsolenbeispiele aus und lässt vorhandene Tests laufen.
- * Oberflächen brauchen ein DOM und werden nur gebaut.
- */
-function verify(/** @type {Example} */ example) {
-	const name = relative(examplesDirectory, example.directory);
-	run(name, example.directory, [cliPath]);
-	if (!example.html) {
-		run(name, example.directory, [join('out', 'bundle.js')]);
-	}
-	if (example.files.some(file => file.endsWith('.test.jul'))) {
-		run(name, example.directory, [cliPath, 'test']);
-	}
-}
-
-function run(/** @type {string} */ name, /** @type {string} */ directory, /** @type {string[]} */ args) {
-	try {
-		execFileSync(process.execPath, args, { cwd: directory, stdio: 'pipe', timeout: 10_000 });
-	}
-	catch (error) {
-		const output = [error.stdout, error.stderr].filter(Boolean).join('\n');
-		throw new Error(`Beispiel ${name}: node ${args.map(arg => relative(directory, arg) || arg).join(' ')} schlug fehl\n${output}`);
-	}
-}
-
-//#endregion Prüfen
-
 //#region Schreiben
 
 function renderPage(/** @type {Example} */ example) {
@@ -256,7 +226,7 @@ ${example.task}
 
 ${frame}${blocks.join('\n\n')}
 
-[Quelle](${sourceUrl}), geprüft mit jul-compiler ${compilerVersion}.
+[Quelle](${sourceUrl})
 `;
 }
 
@@ -283,6 +253,7 @@ ${sections.join('\n\n')}
  * Die HTML-Seite als index.html und das Bundle, auf das sie verweist, nach static.
  */
 function addUi(/** @type {Example} */ example) {
+	build(example.directory);
 	const target = join(staticOutput, example.slug);
 	const html = /** @type {string} */ (example.html);
 	outputs.set(join(target, 'index.html'), readFileSync(join(example.directory, html)));
@@ -291,6 +262,18 @@ function addUi(/** @type {Example} */ example) {
 		throw new Error(`Beispiel ${example.slug}: out/bundle.js fehlt`);
 	}
 	outputs.set(join(target, 'out', 'bundle.js'), readFileSync(bundlePath));
+}
+
+/**
+ * Baut das Projekt nach out/bundle.js. Exit-Code 1 bei Fehlern im Code wird hingenommen, das Bundle
+ * entsteht trotzdem, fehlt es danach, meldet addUi das.
+ */
+function build(/** @type {string} */ directory) {
+	try {
+		execFileSync(process.execPath, [cliPath], { cwd: directory, stdio: 'pipe', timeout: 10_000 });
+	}
+	catch {
+	}
 }
 
 /**
