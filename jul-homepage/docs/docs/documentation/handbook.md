@@ -902,6 +902,11 @@ cardOrDefault = (id: Text) :> Card =>
 knownIds = (ids: List(Text)) :> Or([] List(CardId)) =>
 	ids.filter((value) => cards.hasField(value))
 ```
+Keys, die das Dictionary selbst liefert, sind schon vom Typ `KeyOf`: der Key im Callback von
+`mapDictionary`, `findField` und `findKey` und das Ergebnis von `findKey` (oder Empty).
+```
+allIds = cards.mapDictionary((value key) => key).toList()   # Or([] List(CardId))
+```
 Bei einem Record-Typ ist jedes Pflichtfeld ein Key: `x: KeyOf(r) = §a§` mit `r = [a = 1]`. Ein Feld mit
 `?` darf fehlen und ist deshalb keiner.
 
