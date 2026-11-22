@@ -874,6 +874,30 @@ g = (werte: List(Integer) index: PositiveInteger) =>
 
 Nicht gemeldet werden dieselben Fälle wie bei [JUL3204](#jul3204).
 
+### JUL2509 — assume wird nicht geprüft {#jul2509}
+
+`semantic` · `warning` · `Unchecked assume: outside of tests nothing checks that the value is Integer. Explain why it always holds with #ignore JUL2509.`
+
+Ein `assume` außerhalb einer `*.test.jul`-Datei behauptet einen Typ, den die Prüfung nicht beweisen
+kann. Der normale Build übernimmt die Behauptung ungeprüft, nur `jul test` und `checkAssertions`
+prüfen sie. Ein `#ignore JUL2509` darüber nennt den Grund, warum der Typ immer passt.
+
+```jul
+f = (a: Any) => assume(a Integer)       # Warnung
+
+second = (values: List(Integer)) =>
+	#ignore JUL2509 Aufrufer übergeben nur Listen mit mindestens zwei Elementen
+	assume(values.getElement(2) Integer)  # ok
+```
+
+Nicht gemeldet wird ein `assume` in einer `*.test.jul`-Datei und eines, dessen Typ bewiesen ist:
+das Verbreitern eines Literals oder auf `Any` und das überflüssige `assume` ([JUL2503](#jul2503)).
+
+```jul
+x = assume(5 Integer)                   # ok
+h = (a: Integer) => assume(a Any)       # ok
+```
+
 ### JUL2600 — Schreibweise passt nicht zum Wert {#jul2600}
 
 `semantic` · `warning` · `'name' is a type and should start with an uppercase letter.` bzw. `'Name' is not a type and should start with a lowercase letter.`

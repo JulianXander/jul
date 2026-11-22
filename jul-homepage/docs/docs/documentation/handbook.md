@@ -582,7 +582,8 @@ der Test fehl, mit der Stelle des `assume`:
 Nicht geprüft werden ein Typ, den der Wert schon hat, der Typ `Any` und ein Typ, der von einem
 Parameter abhängt (`TypeOf(values)/ElementType`). Von einem Funktionstyp wird nur geprüft, dass der
 Wert eine Funktion ist. Im normalen Build prüft `assume` nichts (außer mit `checkAssertions`, siehe
-unten). Verletzt ein `assume` auf oberster
+unten), außerhalb von `*.test.jul` warnt der Compiler deshalb bei jedem `assume`, dessen Typ er nicht
+beweisen kann ([JUL2509](error-codes#jul2509)). Verletzt ein `assume` auf oberster
 Ebene einer Datei die Behauptung, lässt sich die Testdatei nicht laden:
 ```text
 ✗ deck.test.jul failed to load
