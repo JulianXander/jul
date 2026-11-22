@@ -881,6 +881,30 @@ test1 = [
 ]
 ```
 
+#### Schlüssel prüfen
+`getField` liefert Empty, wenn der Key fehlt. `KeyOf(dictionary)` ist der Typ der Keys, die genau
+dieses Dictionary hat, auch mit leerem Wert. Mit einem solchen Key liefert `getField` nur den
+Elementtyp. Ein Text wird zum Key über `hasField` oder ein Typmuster im Branch-Kopf. Die Keys eines
+anderen Dictionary gleichen Typs genügen nicht, ebenso wenig die eines Aufrufergebnisses: Zwei Aufrufe
+liefern vielleicht verschiedene Werte.
+```
+cards: Dictionary(Card) = …
+CardId = KeyOf(cards)
+
+getCard = (id: CardId) :> Card =>
+	cards.getField(id)   # Card
+
+cardOrDefault = (id: Text) :> Card =>
+	?(id)
+		[Not(CardId)] => defaultCard
+	cards.getField(id)   # Card
+
+knownIds = (ids: List(Text)) :> Or([] List(CardId)) =>
+	ids.filter((value) => cards.hasField(value))
+```
+Bei einem Record-Typ ist jedes Pflichtfeld ein Key: `x: KeyOf(r) = §a§` mit `r = [a = 1]`. Ein Feld mit
+`?` darf fehlen und ist deshalb keiner.
+
 ### Stream
 Ein Stream repräsentiert einen Wert, der sich über die Zeit verändern kann.
 Der Stream enthält immer den aktuellen (letzten) Wert, beginnend mit einem Startwert.
