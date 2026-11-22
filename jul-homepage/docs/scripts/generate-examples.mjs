@@ -2,17 +2,8 @@
 /**
  * Erzeugt die Beispielseiten unter docs/examples aus den Projekten in jul-examples.
  *
- * Ein Projekt kommt auf die Seite, wenn sein Ordner eine README.md mit Frontmatter hat:
- *
- * ---
- * category: Einstieg
- * files: fizz-buzz.jul            (optional, sonst alle Quelldateien des Ordners)
- * html: index.html                (nur Oberflächen: die Seite, die das Bundle lädt)
- * height: 16rem                   (optional, Höhe der eingebetteten Seite)
- * ---
- * # Titel
- *
- * Aufgabe, der erste Satz steht auch in der Übersicht.
+ * Ein Projekt kommt auf die Seite, wenn sein Ordner eine README.md mit Frontmatter hat. Das Format
+ * beschreibt jul-examples/README.md.
  *
  * Konsolenbeispiele stehen als Playground da, der Fehler und Testergebnisse selbst anzeigt.
  * Oberflächen stehen als Code mit der gebauten Seite im iframe. Sie werden dafür gebaut, auch
