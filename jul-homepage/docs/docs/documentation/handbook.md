@@ -202,7 +202,7 @@ mit dieser Signatur. Wer die Menge meint, die nur genau eine bestimmte Funktion 
 #### Bedingte Typen
 `:?` wählt einen Rückgabetyp abhängig von den Typen der Argumente:
 ```
-subtract = nativeFunction(
+subtract = native(
 	(minuend: Rational subtrahend: Rational)
 		->
 			:?(TypeOf(minuend) TypeOf(subtrahend))

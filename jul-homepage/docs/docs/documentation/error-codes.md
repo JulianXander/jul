@@ -1591,9 +1591,9 @@ Richtig ist `[Integer] => Integer`.
 
 ### JUL5155 — Is außerhalb einer nativen Signatur {#jul5155}
 
-`type` · `error` · `Is is only allowed as return type of a nativeFunction signature.`
+`type` · `error` · `Is is only allowed as return type of a native signature.`
 
-`Is(parameter Typ)` steht nur als Rückgabetyp der Signatur in `nativeFunction(...)`. Die Funktion liefert dann
+`Is(parameter Typ)` steht nur als Rückgabetyp der Signatur in `native(...)`. Die Funktion liefert dann
 `Boolean`: `true` heißt, der Parameter liegt im Typ, `false`, dass er nicht darin liegt.
 
 ```jul
