@@ -872,7 +872,15 @@ g = (werte: List(Integer) index: PositiveInteger) =>
 	index
 ```
 
-Nicht gemeldet werden dieselben Fälle wie bei [JUL3204](#jul3204).
+Nicht gemeldet werden dieselben Fälle wie bei [JUL3204](#jul3204), außerdem Namen aus einem
+Import und alles in `*.test.jul`-Dateien, dort wird jedes `assert` geprüft.
+
+```jul
+(isPositive) = import(§./lib.jul§)
+f = (a: Integer) =>
+	assert(§positiv§ isPositive(a))      # ok, ein Import berechnet nichts
+	a
+```
 
 ### JUL2509 — assume wird nicht geprüft {#jul2509}
 

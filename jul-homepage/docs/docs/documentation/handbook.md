@@ -619,7 +619,8 @@ Bedingung ein Aufruf ist, diesem mit seinen Argumenten:
 ```
 `message` wird nur bei einem Bruch ausgewertet. Im normalen Build fällt `assert` samt Argumenten
 weg, Seiteneffekte der Argumente also auch. Eine Definition, die nur in `assert` verwendet wird,
-berechnet der Build trotzdem ([JUL2508](error-codes#jul2508)). `assert` wird nur direkt aufgerufen
+berechnet der Build trotzdem ([JUL2508](error-codes#jul2508), nicht gemeldet in `*.test.jul`
+und für importierte Namen). `assert` wird nur direkt aufgerufen
 ([JUL2505](error-codes#jul2505)), eine Bedingung, die schon beim Compilieren feststeht, meldet der
 Compiler ([JUL2506](error-codes#jul2506), [JUL2507](error-codes#jul2507)).
 
