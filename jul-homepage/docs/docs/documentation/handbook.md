@@ -927,7 +927,7 @@ Per Konvention enden Streamvariable und Funktionen, die Streams liefern mit $ (F
 
 #### Stream Operationen
 TODO
-value
+getCurrentValue
 ValueType
 push
 subscribe

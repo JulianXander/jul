@@ -11,13 +11,15 @@ Streams enden per Konvention auf `$`.
 ## Streams erzeugen
 
 `create$(Typ Startwert)` erzeugt einen Stream. `subscribe` ruft eine Funktion mit dem aktuellen
-Wert auf und danach mit jedem neuen. `push` setzt einen neuen Wert, `complete` beendet den Stream.
+Wert auf und danach mit jedem neuen. `push` setzt einen neuen Wert, `getCurrentValue` liefert den
+aktuellen, `complete` beendet den Stream.
 
 ```jul live
 counter$ = create$(Integer 0)
 counter$.subscribe((value) => log(§Wert:§ value))
 counter$.push(1)
 counter$.push(2)
+log(counter$.getCurrentValue())
 counter$.complete()
 ```
 
