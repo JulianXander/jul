@@ -94,6 +94,6 @@ book: Book = [title = §Emma§ year = 1815]
 ```jul live title="book.test.jul" readonly
 (book) = import(§./book.jul§)
 
-test(§title ist Emma§ () => equal(book/title §Emma§))
-test(§year ist 1815§ () => equal(book/year 1815))
+test(§title ist Emma§ () => assert(§Titel§ equal(book/title §Emma§)))
+test(§year ist 1815§ () => assert(§Jahr§ equal(book/year 1815)))
 ```

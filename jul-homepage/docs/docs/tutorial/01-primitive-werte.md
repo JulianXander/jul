@@ -89,7 +89,8 @@ log(or(false true false))
 
 Jede Übung hat eine Testdatei. Eine Datei mit der Endung `.test.jul` enthält Tests:
 
-- `test(§Name§ () => Bedingung)` ist ein Test. Er ist bestanden, wenn die Bedingung `true` liefert.
+- `test(§Name§ () => assert(§Meldung§ Bedingung))` ist ein Test. Er ist bestanden, wenn die Bedingung
+  `true` ist, sonst zeigt er die Meldung.
 - `equal` vergleicht zwei Werte.
 - `(greeting) = import(§./greeting.jul§)` holt den Namen `greeting` aus einer anderen Datei.
 
@@ -107,5 +108,5 @@ greeting = §Hallo§
 ```jul live title="greeting.test.jul" readonly
 (greeting) = import(§./greeting.jul§)
 
-test(§greeting begrüßt Ada§ () => equal(greeting §Hallo, Ada!§))
+test(§greeting begrüßt Ada§ () => assert(§Gruß mit Name§ equal(greeting §Hallo, Ada!§)))
 ```

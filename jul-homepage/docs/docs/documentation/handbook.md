@@ -539,15 +539,18 @@ src/ui/game-ui.jul:643:8  player 2 berücksichtigen
 
 ### Tests
 Tests stehen in Dateien, deren Name auf `.test.jul` endet. Ein Test ist ein Aufruf von `test` mit
-einem Namen und einem Callback ohne Parameter. Der Test ist bestanden, wenn der Callback
-`true` liefert:
+einem Namen und einem Callback ohne Parameter, der `[]` liefert. Geprüft wird mit
+`assert(message condition)`: Der Test ist bestanden, wenn der Callback durchläuft, ohne dass eine
+Bedingung `false` ist, ein `assume` verletzt ist oder etwas wirft:
 ```jul live title="fibonacci.test.jul"
 (fibonacci) = import(§./fibonacci.jul§)
 
-test(§die 12. Zahl ist 144§ () => equal(fibonacci(12) 144))
+test(§die 12. Zahl ist 144§ () => assert(§12. Zahl§ equal(fibonacci(12) 144)))
 test(
 	§die ersten Zahlen§
-	() => deepEqual(map([1 2 3 4] (value) => fibonacci(value)) [1 1 2 3])
+	() =>
+		assert(§erste Zahl§ equal(fibonacci(1) 1))
+		assert(§die ersten vier§ deepEqual(map([1 2 3 4] (value) => fibonacci(value)) [1 1 2 3]))
 )
 ```
 ```jul live title="fibonacci.jul"
@@ -570,13 +573,15 @@ Datei eindeutig ([JUL2703](error-codes#jul2703)). `test` steht auf oberster Eben
 Importe (ausgenommen `node_modules`, der Out-Ordner und Ordner, deren Name mit `.` beginnt), führt die Tests aus und endet mit Exit-Code 1, sobald einer fehlschlägt oder der Code einen Fehler
 hat. Fehler im Code halten den Lauf nicht auf, was der Code an einer fehlerhaften Stelle tut, ist
 nicht festgelegt. Dabei entsteht
-keine Datei. Für einen fehlgeschlagenen Test wird die Stelle ausgegeben und der äußerste Aufruf im
-Callback mit seinen Argumenten:
+keine Datei. Für einen fehlgeschlagenen Test werden seine Stelle und die Meldung des `assert`
+ausgegeben, dahinter, wenn die Bedingung ein Aufruf ist, dieser mit seinen Argumenten, und die
+Stelle des `assert`. Lange Werte der Argumente sind gekürzt, `message` nicht:
 ```text
 ✓ die 12. Zahl ist 144
 ✗ die ersten Zahlen (fibonacci.test.jul:4:1)
-    deepEqual([1 1 2 3] [1 1 2 4]) returned false
+    assert failed: die ersten vier: deepEqual([1 1 2 3] [1 1 2 4]) returned false (fibonacci.test.jul:8:3)
 ```
+Ein Test bricht beim ersten fehlgeschlagenen `assert` ab.
 Wirft ein Test, steht hinter der Meldung die Stelle in der `.jul`-Datei, an der es geworfen hat:
 ```text
 ✗ negativ (fibonacci.test.jul:11:1)
@@ -602,8 +607,8 @@ Ebene einer Datei die Behauptung, lässt sich die Testdatei nicht laden:
 ```
 Die übrigen Testdateien laufen weiter.
 
-`assert(message condition)` prüft eine Bedingung, etwa eine Nachbedingung an der Stelle, die einen
-Wert berechnet. Es steht als eigene Zeile im Rumpf und liefert `[]`:
+`assert` steht auch außerhalb von Tests, etwa als Nachbedingung an der Stelle, die einen Wert
+berechnet. Es steht als eigene Zeile im Rumpf und liefert `[]`:
 ```
 abheben = (konto: Integer betrag: PositiveInteger) =>
 	neu = subtract(konto betrag)
@@ -611,8 +616,7 @@ abheben = (konto: Integer betrag: PositiveInteger) =>
 	neu
 ```
 `jul test` prüft jedes `assert`, das der Lauf erreicht, auch in importierten Dateien. Ist die
-Bedingung `false`, schlägt der Test fehl, mit der Meldung, der Stelle des `assert` und, wenn die
-Bedingung ein Aufruf ist, diesem mit seinen Argumenten:
+Bedingung `false`, schlägt der Test fehl, ausgegeben wie bei einem `assert` im Test:
 ```text
 ✗ abheben (konto.test.jul:3:1)
     assert failed: Betrag abgezogen: equal(4 5) returned false (konto.jul:3:2)
@@ -622,7 +626,9 @@ weg, Seiteneffekte der Argumente also auch. Eine Definition, die nur in `assert`
 berechnet der Build trotzdem ([JUL2508](error-codes#jul2508), nicht gemeldet in `*.test.jul`
 und für importierte Namen). `assert` wird nur direkt aufgerufen
 ([JUL2505](error-codes#jul2505)), eine Bedingung, die schon beim Compilieren feststeht, meldet der
-Compiler ([JUL2506](error-codes#jul2506), [JUL2507](error-codes#jul2507)).
+Compiler ([JUL2506](error-codes#jul2506), [JUL2507](error-codes#jul2507)). In `*.test.jul` ist
+eine solche Bedingung der Normalfall, wenn sie `true` ist, und ein fehlschlagender Test, wenn sie
+`false` ist ([JUL5200](error-codes#jul5200)).
 
 Mit `checkAssertions: true` in der `jul-config.yaml` prüft auch der normale Build jedes `assume`
 und `assert`. Ein Bruch wirft dann eine Exception mit Meldung und Stelle:
@@ -649,22 +655,22 @@ jul test --file fibonacci.test.jul --name "die 12. Zahl ist 144" --name "die ers
 Mit `--report` schreibt `jul test` zusätzlich je Ereignis eine JSON-Zeile in eine Datei, mit
 absoluten Pfaden und 1-basierten Positionen:
 ```text
-{"type":"result","file":"…/fibonacci.test.jul","name":"die ersten Zahlen","location":{"file":"…/fibonacci.test.jul","row":4,"column":1},"failure":"deepEqual([1 1 2 3] [1 1 2 4]) returned false","durationMs":0.1}
+{"type":"result","file":"…/fibonacci.test.jul","name":"die ersten Zahlen","location":{"file":"…/fibonacci.test.jul","row":4,"column":1},"failure":"assert failed: die ersten vier: deepEqual([1 1 2 3] [1 1 2 4]) returned false","failureLocation":{"file":"…/fibonacci.test.jul","row":8,"column":3},"durationMs":0.1}
 {"type":"compileFailed","errors":[{"file":"…/data.json","row":1,"column":1,"message":"Output file conflict: …"}]}
 {"type":"loadFailed","file":"…/deck.test.jul","failure":"assume violated: [] is not Card","failureLocation":{"file":"…/deck.jul","row":3,"column":7}}
 {"type":"finished","testCount":2,"failedCount":1,"skippedCount":0}
 ```
-`failure` fehlt bei einem bestandenen Test, `failureLocation` gibt es nur, wenn der Test geworfen
-hat oder ein `assume` oder `assert` verletzt ist. `compileFailed` steht da, wenn der Lauf gar nicht
+`failure` fehlt bei einem bestandenen Test, `failureLocation` gibt es nur, wenn ein `assert` oder
+`assume` verletzt ist oder der Test geworfen hat. `compileFailed` steht da, wenn der Lauf gar nicht
 beginnt, etwa weil zwei Dateien dieselbe Ausgabedatei ergäben.
 
 In VSCode erscheinen alle Tests im **Test Explorer**, neben jedem `test(...)` steht ein ▶ zum
 Ausführen und Debuggen. Ein fehlgeschlagener Test zeigt seine Meldung an der Stelle im Editor.
 Ausgeführt wird mit dem global installierten `jul`.
 
-Lässt sich das Ergebnis schon beim Compilieren bestimmen, meldet der Compiler einen
-fehlschlagenden Test sofort als Fehler ([JUL5200](error-codes#jul5200)), auch im Editor. `jul test`
-führt den Test trotzdem aus und meldet ihn als fehlgeschlagen.
+Steht schon beim Compilieren fest, dass die Bedingung eines `assert` in einer Testdatei `false` ist,
+meldet der Compiler den fehlschlagenden Test sofort als Fehler ([JUL5200](error-codes#jul5200)), auch
+im Editor. `jul test` führt den Test trotzdem aus und meldet ihn als fehlgeschlagen.
 
 `test` ist nur in Testdateien erlaubt ([JUL2700](error-codes#jul2700)), und eine Testdatei lässt
 sich nur aus einer anderen Testdatei importieren ([JUL3150](error-codes#jul3150)).

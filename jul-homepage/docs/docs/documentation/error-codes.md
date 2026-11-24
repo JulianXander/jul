@@ -830,7 +830,7 @@ liste = [assert]                        # Fehler
 `semantic` · `warning` · `The condition of assert is always true, the assert checks nothing.`
 
 Die Bedingung steht schon beim Compilieren als `true` fest. Das `assert` prüft nichts und kann
-entfallen.
+entfallen. In `*.test.jul` gibt es die Warnung nicht, dort ist das der Normalfall.
 
 ```jul
 f = (a: Integer) =>
@@ -843,7 +843,7 @@ f = (a: Integer) =>
 `semantic` · `warning` · `The condition of assert is always false, the assert fails every time.`
 
 Die Bedingung steht schon beim Compilieren als `false` fest. Das `assert` schlägt bei jeder
-Ausführung fehl.
+Ausführung fehl. In `*.test.jul` ist das stattdessen [JUL5200](#jul5200).
 
 ```jul
 f = (a: Integer) =>
@@ -942,7 +942,7 @@ Dateien, der normale Build enthält sie nicht.
 
 ```jul
 # main.jul
-test(§addiert§ () => equal(add(1 2) 3))    # Fehler
+test(§addiert§ () => assert(§1 plus 2§ equal(add(1 2) 3)))    # Fehler
 ```
 
 ### JUL2701 — Testname ist kein Text-Literal {#jul2701}
@@ -953,9 +953,9 @@ Der Name eines Tests ist ein Text-Literal ohne Interpolation.
 
 ```jul
 n = 1
-test(§Fall §(n)§ () => true)    # Fehler
+test(§Fall §(n)§ () => [])      # Fehler
 name = §Fall 1§
-test(name () => true)           # Fehler
+test(name () => [])             # Fehler
 ```
 
 ### JUL2702 — `test` nicht auf oberster Ebene {#jul2702}
@@ -967,8 +967,8 @@ einer Definition.
 
 ```jul
 prüfe = () =>
-	test(§a§ () => true)        # Fehler
-x = test(§b§ () => true)        # Fehler
+	test(§a§ () => [])          # Fehler
+x = test(§b§ () => [])          # Fehler
 ```
 
 ### JUL2703 — Doppelter Testname {#jul2703}
@@ -979,8 +979,8 @@ Innerhalb einer Datei hat jeder Test einen eigenen Namen. Gemeldet wird jedes we
 In verschiedenen Dateien dürfen Namen gleich sein.
 
 ```jul
-test(§a§ () => true)
-test(§a§ () => true)    # Fehler
+test(§a§ () => [])
+test(§a§ () => [])    # Fehler
 ```
 
 ### JUL2704 — `test` nicht direkt aufgerufen {#jul2704}
@@ -1675,13 +1675,13 @@ Tree = [
 
 `type` · `error` · `Test fails. …`
 
-Der Callback eines `test` liefert schon beim Compilieren `false`. Das ist der Fall, wenn alles, was
-er aufruft, pure ist und nur mit festen Werten arbeitet. Die Meldung nennt den äußersten Aufruf mit
-den ausgerechneten Argumenten.
+Die Bedingung eines `assert` in einer `*.test.jul` ist schon beim Compilieren `false`. Das ist der
+Fall, wenn alles, was sie aufruft, pure ist und nur mit festen Werten arbeitet. Die Meldung nennt den
+äußersten Aufruf mit den ausgerechneten Argumenten.
 
 ```jul
 add3 = (x: Integer) => x.add(3)
-test(§addiert drei§ () => equal(add3(1) 5))
+test(§addiert drei§ () => assert(§1 plus 3§ equal(add3(1) 5)))
 ```
 
 ```text
@@ -1689,5 +1689,5 @@ Test fails.
 equal(4 5) returns false.
 ```
 
-Lässt sich das Ergebnis erst zur Laufzeit bestimmen, etwa weil der Callback `currentDate()`
+Lässt sich das Ergebnis erst zur Laufzeit bestimmen, etwa weil die Bedingung `currentDate()`
 aufruft, gibt es keine Meldung. Der Test wird dann von `jul test` ausgeführt.

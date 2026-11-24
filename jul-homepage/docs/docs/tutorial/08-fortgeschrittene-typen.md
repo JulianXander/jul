@@ -90,7 +90,7 @@ fizz = (n: Integer) =>
 ```jul live title="fizz.test.jul" readonly
 (fizz) = import(§./fizz.jul§)
 
-test(§3 ergibt Fizz§ () => equal(fizz(3) §Fizz§))
-test(§9 ergibt Fizz§ () => equal(fizz(9) §Fizz§))
-test(§4 ergibt 4§ () => equal(fizz(4) §4§))
+test(§3 ergibt Fizz§ () => assert(§durch 3 teilbar§ equal(fizz(3) §Fizz§)))
+test(§9 ergibt Fizz§ () => assert(§Vielfaches von 3§ equal(fizz(9) §Fizz§)))
+test(§4 ergibt 4§ () => assert(§nicht durch 3 teilbar§ equal(fizz(4) §4§)))
 ```

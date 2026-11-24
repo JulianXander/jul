@@ -7,24 +7,30 @@ slug: tests
 
 ## Tests schreiben
 
-Eine Testdatei kann mehrere Tests enthalten, auch eigene Definitionen. „Prüfen“ führt alle aus,
-▶ neben einem Test nur diesen. Ein fehlgeschlagener Test zeigt den äußersten Aufruf mit seinen
-Argumenten.
+Im Rumpf eines Tests prüft `assert(Meldung Bedingung)` eine Bedingung, ein Test kann mehrere
+enthalten. Eine Testdatei kann mehrere Tests enthalten, auch eigene Definitionen. „Prüfen“ führt
+alle aus, ▶ neben einem Test nur diesen. Ein fehlgeschlagener Test zeigt die Meldung des `assert`
+und den äußersten Aufruf der Bedingung mit seinen Argumenten.
 
 ```jul live
 square = (number: Integer) => multiply(number number)
 
-test(§3 zum Quadrat§ () => equal(square(3) 9))
-test(§mehrere Zahlen§ () => deepEqual([1 2 3].map((value: Integer) => square(value)) [1 4 9]))
-test(§negative Zahl§ () => equal(square(-2) 4))
+test(§3 zum Quadrat§ () => assert(§ergibt 9§ equal(square(3) 9)))
+test(
+	§mehrere Zahlen§
+	() =>
+		squares = [1 2 3].map((value: Integer) => square(value))
+		assert(§drei Quadrate§ deepEqual(squares [1 4 9]))
+)
+test(§negative Zahl§ () => assert(§positives Quadrat§ equal(square(-2) 4)))
 ```
 
-Steht das Ergebnis eines Tests schon beim Prüfen fest, meldet der Editor einen fehlschlagenden Test
-sofort als Fehler.
+Steht schon beim Prüfen fest, dass eine Bedingung `false` ist, meldet der Editor den fehlschlagenden
+Test sofort als Fehler.
 
-## assert
+## assert in Funktionen
 
-`assert(Meldung Bedingung)` steht als eigene Zeile im Rumpf einer Funktion. Bei einem Testlauf
+`assert` steht auch als eigene Zeile im Rumpf einer gewöhnlichen Funktion. Bei einem Testlauf
 schlägt der Test fehl, wenn die Bedingung `false` ist, mit der Meldung und der Stelle des `assert`.
 Bei einem normalen Lauf wird `assert` nicht ausgeführt. In `withdraw` steckt absichtlich ein Fehler,
 „Prüfen“ zeigt ihn.
@@ -35,7 +41,7 @@ withdraw = (balance: Integer amount: PositiveInteger) :> Integer =>
 	assert(§Betrag abgezogen§ equal(add(remaining amount) balance))
 	remaining
 
-test(§withdraw§ () => equal(withdraw(10 3) 7))
+test(§withdraw§ () => assert(§10 minus 3§ equal(withdraw(10 3) 7)))
 ```
 
 ## assume
@@ -47,8 +53,8 @@ nichts geprüft. „Prüfen“ zeigt, dass der Text `§21§` kein `Integer` ist.
 ```jul live
 double = (value: Any) :> Integer => multiply(assume(value Integer) 2)
 
-test(§Zahl§ () => equal(double(21) 42))
-test(§Text§ () => equal(double(§21§) 42))
+test(§Zahl§ () => assert(§verdoppelt§ equal(double(21) 42)))
+test(§Text§ () => assert(§verdoppelt§ equal(double(§21§) 42)))
 ```
 
 ## Tests im eigenen Projekt
@@ -69,6 +75,6 @@ price = (name: Text) :> Integer => assume(prices.getField(name) Integer)
 ```jul live title="price.test.jul" readonly
 (price) = import(§./price.jul§)
 
-test(§Apfel kostet 2§ () => equal(price(§apple§) 2))
-test(§Kiwi kostet 0§ () => equal(price(§kiwi§) 0))
+test(§Apfel kostet 2§ () => assert(§Preis aus der Liste§ equal(price(§apple§) 2)))
+test(§Kiwi kostet 0§ () => assert(§fehlender Preis ist 0§ equal(price(§kiwi§) 0)))
 ```

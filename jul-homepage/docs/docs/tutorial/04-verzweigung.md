@@ -92,5 +92,5 @@ grade = §§
 ```jul live title="grade.test.jul" readonly
 (grade) = import(§./grade.jul§)
 
-test(§49 Punkte fallen durch§ () => equal(grade §durchgefallen§))
+test(§49 Punkte fallen durch§ () => assert(§Note für 49 Punkte§ equal(grade §durchgefallen§)))
 ```

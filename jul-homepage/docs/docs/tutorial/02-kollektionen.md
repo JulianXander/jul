@@ -135,6 +135,6 @@ firstLanguage = §§
 ```jul live title="person.test.jul" readonly
 (name firstLanguage) = import(§./person.jul§)
 
-test(§name ist Ada§ () => equal(name §Ada§))
-test(§firstLanguage ist Englisch§ () => equal(firstLanguage §Englisch§))
+test(§name ist Ada§ () => assert(§Name§ equal(name §Ada§)))
+test(§firstLanguage ist Englisch§ () => assert(§erste Sprache§ equal(firstLanguage §Englisch§)))
 ```
