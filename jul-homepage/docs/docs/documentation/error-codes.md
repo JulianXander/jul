@@ -34,7 +34,8 @@ Dazu einen **Schweregrad** — `error`, `warning` oder `hint`. Nur `error` brich
 | 2000–2099 | semantic | Destructuring |
 | 2100–2199 | semantic | Definitionen und Ausdrücke |
 | 2200–2299 | semantic | Dictionary-Felder |
-| 2300–2399 | semantic | Escaped Names |
+| 2300–2349 | semantic | Escaped Names |
+| 2350–2399 | semantic | Regex |
 | 2400–2499 | semantic | Parameter |
 | 2500–2599 | semantic | Verworfene Werte |
 | 2700–2799 | semantic | Testdateien |
@@ -114,14 +115,13 @@ Der Zahlenliteral-Aufbau stimmt nicht. Gültig sind ganze Zahlen (`42`), negativ
 
 ### JUL1013 — Ungültige Sprachkennung {#jul1013}
 
-`syntax` · `error` · `language identifier`
+`syntax` · `error` · `Unknown language identifier …`
 
-Bei einem eingebetteten Fremdsprachen-Block wurde eine Sprachkennung aus Kleinbuchstaben erwartet, etwa `js`.
+Vor dem öffnenden `§` eines Texts steht eine unbekannte Sprachkennung. Bekannt sind `html`, `js`,
+`regex` und `sql`. Der Text wird trotzdem gelesen.
 
 ```jul
-runJs(§js
-	console.log('hi')
-§)
+query = graphql§{ user }§
 ```
 
 ### JUL1014 — Ungültiger Text {#jul1014}
@@ -788,6 +788,44 @@ Ein Name muss zur Übersetzungszeit feststehen und darf deshalb keinen eingesetz
 `semantic` · `error` · `… is not a valid expression for escapable name`
 
 An dieser Stelle wird ein Name erwartet — entweder direkt geschrieben oder als Text zwischen `§`-Zeichen, wenn er Sonderzeichen enthält.
+
+---
+
+## Regex
+
+### JUL2350 — Ungültiges Regex {#jul2350}
+
+`semantic` · `error` · `Invalid regular expression: …`
+
+Das Pattern eines `regex§`-Literals ist kein gültiger regulärer Ausdruck. Die Meldung stammt von
+JavaScript. Das Literal hat dann den Typ `Regex` ohne bekannte Gruppen.
+
+```jul
+pattern = regex§(a§
+```
+
+### JUL2351 — Interpolation an ungültiger Stelle {#jul2351}
+
+`semantic` · `error` · `A pattern can not be interpolated …`
+
+Ein Teilmuster lässt sich nur dort einsetzen, wo ein ganzes Atom stehen darf, nicht in einer
+Zeichenklasse, in einem Quantor, direkt nach `\` oder in einem Gruppenkopf.
+
+```jul
+inner = regex§a§
+pattern = regex§[§(inner)]§
+```
+
+### JUL2352 — Doppelter Gruppenname {#jul2352}
+
+`semantic` · `error` · `Duplicate group name …`
+
+Zwei Gruppen eines Patterns haben denselben Namen, auch über eingesetzte Teilmuster hinweg.
+
+```jul
+inner = regex§(?<year>[0-9]{4})§
+pattern = regex§(?<year>[0-9]{2})§(inner)§
+```
 
 ---
 
@@ -1779,6 +1817,23 @@ Tree = [
 	value: Integer
 	children: Or([] List(Tree))
 ]
+```
+
+### JUL5180 — Interpolation in Regex ist kein Regex {#jul5180}
+
+`type` · `error` · `Only a Regex can be interpolated in a regex literal, …`
+
+In einem `regex§`-Literal lässt sich nur ein `Regex` einsetzen. Ein Text kommt über `escapeRegex`
+hinein und matcht dann genau sich selbst.
+
+```jul
+prefix = §1.5§
+pattern = regex§^§(prefix)§
+```
+
+```jul
+prefix = §1.5§
+pattern = regex§^§(escapeRegex(prefix))§
 ```
 
 ---

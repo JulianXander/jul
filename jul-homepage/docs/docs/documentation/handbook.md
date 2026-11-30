@@ -812,14 +812,58 @@ test2 = §test1: §(test1)§
 ```
 
 #### Eingebettete Sprachen
-Unterstützte Sprachen: html, js
+Eine Sprachkennung direkt vor dem öffnenden `§` kennzeichnet Text in einer anderen Sprache. Bekannt
+sind `html`, `js`, `regex` und `sql`, eine andere Kennung ist ein Fehler (JUL1013). Folgt auf `kennung§`
+ein Zeilenumbruch, ist der Text mehrzeilig, sonst einzeilig.
 ```
-htmlText = §html
+greeting = html§<b>Hallo</b>§
+htmlText = html§
 	<div>
 		Hallo Welt
 	</div>
 §
 ```
+Escapes und Interpolation gelten wie in jedem Text. Ein Text mit `regex` ist kein Text, sondern ein
+`Regex` (siehe unten).
+
+### Regex
+Ein `regex§`-Literal ist ein regulärer Ausdruck ohne Flags, zur Laufzeit ein JavaScript-`RegExp`. Der
+Typ kennt die Gruppen des Patterns, ein ungültiges Pattern ist ein Fehler (JUL2350).
+```
+datePattern = regex§^(?<year>[0-9]{4})-(?<month>[0-9]{2})(-(?<day>[0-9]{2}))?$§
+```
+Mehrzeilig werden die Zeilen ohne Umbruch und ohne Einrückung verbunden, Kommentarzeilen sind erlaubt:
+```
+datePattern = regex§
+	# Jahr
+	^(?<year>[0-9]{4})-
+	# Monat
+	(?<month>[0-9]{2})
+§
+```
+
+`matchRegex(text pattern)` sucht das erste Match. Ohne Match ist das Ergebnis Empty, sonst ein Record:
+
+- `namedCaptures`: ein Feld je benannter Gruppe, Empty ohne benannte Gruppen.
+- `unnamedCaptures`: das ganze Match, dann jede Gruppe in der Reihenfolge ihrer öffnenden Klammer.
+
+Eine Gruppe, die sicher am Match beteiligt ist, hat den Typ `Text`, eine unter `?`, `*`, `{0,…}`
+oder in einem Zweig von `|` den Typ `Or([] Text)`.
+```
+captures = matchRegex(§2026-10§ datePattern)/namedCaptures
+# Or(Empty [year: Text month: Text day: Or(Empty Text)])
+```
+
+Interpolierbar ist nur ein `Regex`. Es wird als Einheit eingesetzt, ein Quantor dahinter gilt für das
+ganze Teilmuster. Ein Text kommt über `escapeRegex` hinein und matcht dann genau sich selbst
+(JUL5180):
+```
+separator = escapeRegex(§.§)
+versionPattern = regex§^([0-9]+)§(separator)([0-9]+)$§
+```
+
+Ein Pattern, das erst zur Laufzeit feststeht, erzeugt `parseRegex(text)`. Das Ergebnis ist
+`Or(Regex Error)`, seine Gruppen sind unbekannt: Die Captures sind dann `Or([] Text)`.
 
 ## Complex values
 
