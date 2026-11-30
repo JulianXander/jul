@@ -33,7 +33,7 @@ confirm$ = (
 ) =>
 	result$ = create$(Or([] §ok§ §cancel§) [])
 	dialog = appendHtml(
-		§html
+		html§
 			<dialog>
 				<form method="dialog">
 					<h2></h2>

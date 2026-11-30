@@ -16,7 +16,7 @@ multiLine = §
 	§# Escape Sequenz für Raute
 §
 
-multiLineHtml = §html
+multiLineHtml = html§
 	<div>
 		Hallo §(inline)
 	</div>
@@ -24,7 +24,7 @@ multiLineHtml = §html
 
 pageSize = 10
 table = §Customer§
-sql = §sql
+sql = sql§
 	select top §(pageSize) * from §(table)
 	where name like '%test%'
 §

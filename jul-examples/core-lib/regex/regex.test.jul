@@ -21,7 +21,7 @@ test(
 test(
 	§no match§
 	() =>
-		assert(§kein Treffer ist false§ noMatch.equal(false))
+		assert(§kein Treffer ist Empty§ noMatch.equal([]))
 )
 
 test(

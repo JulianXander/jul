@@ -16,7 +16,7 @@
 #TODO support native at runtime in userland
 # subscribeEvent = native(
 # 	(listener) :> []
-# 	§js
+# 	js§
 # 		document.addEventListener('click', listener);
 # 	§
 # )
