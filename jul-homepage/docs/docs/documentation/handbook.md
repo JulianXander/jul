@@ -34,6 +34,21 @@ Rückgabetyp einer Funktion.
 ]
 ```
 
+#### Reihenfolge der Definitionen
+Ein Name gilt erst ab seiner Definition (JUL3202). Das betrifft auch Funktionen und Typen auf
+oberster Ebene einer Datei, anders als etwa in JavaScript oder TypeScript: Eine Funktion kann nur
+aufrufen, was weiter oben in der Datei steht. Hilfsfunktionen stehen deshalb vor ihren Nutzern.
+```
+isEven = (n: Integer) => n.modulo(2).equal(0)
+countEven = (values: List(Integer)) => values.filter((value) => isEven(value)).length()
+```
+Umgekehrt (`countEven` vor `isEven`) meldet der Compiler `'isEven' is used before it is defined.`
+
+Eine Funktion darf sich selbst aufrufen, ein Typ darf sich selbst referenzieren (siehe
+[Rekursive Typen](#rekursive-typen)). Wechselseitige Rekursion geht dagegen nicht, weil eine der
+beiden Definitionen immer vor der anderen steht. Stattdessen fasst man die beteiligten Funktionen
+zu einer zusammen, die sich selbst aufruft.
+
 ### Typen
 Ein Typ ist eine Menge von möglichen Werten, die eine Variable annehmen kann.
 Per Konvention beginnen Typvariablen und Funktionen, die Typen liefern mit einem Großbuchstaben (Pascalcase).
