@@ -456,6 +456,120 @@ x = [b = 1]
 F = [Text] :> Boolean
 ```
 
+### JUL1116 — Mehrere Glieder in einer Zeile einer mehrzeiligen Kette {#jul1116}
+
+`syntax` · `error` · `Each link of a multiline call chain must be on its own row.`
+
+Beginnt ein Glied einer Aufrufkette eine eigene Zeile, ist die Kette mehrzeilig, und jedes Glied steht in
+einer eigenen Zeile. Hier steht ein Glied in der Zeile vor dem ersten Umbruch oder ein zweites Glied in
+einer Folgezeile. Die Meldung steht an jedem solchen Glied. Die Kette wird trotzdem mit allen Gliedern
+gelesen.
+
+```jul
+x = values.filter(isEven)
+	.map(double).map(increment)
+```
+
+Richtig ist:
+
+```jul
+x = values
+	.filter(isEven)
+	.map(double)
+	.map(increment)
+```
+
+Oder einzeilig:
+
+```jul
+x = values.filter(isEven).map(double).map(increment)
+```
+
+### JUL1117 — Glied einer Kette falsch eingerückt {#jul1117}
+
+`syntax` · `error` · `A call chain link must be indented one level deeper than the start of the expression.`
+
+Die Folgezeilen einer Aufrufkette stehen genau eine Ebene tiefer als die Zeile, in der der Ausdruck
+beginnt, Kommentarzeilen zwischen den Gliedern ebenso. Hier steht ein Glied oder ein Kommentar auf
+derselben Ebene oder tiefer. Die Meldung steht an der Einrückung. Das Glied wird trotzdem an die Kette
+gehängt.
+
+```jul
+f = (values: List(Integer)) =>
+	result = values
+	.filter(isEven)
+	result
+```
+
+Richtig ist:
+
+```jul
+f = (values: List(Integer)) =>
+	result = values
+		.filter(isEven)
+	result
+```
+
+### JUL1118 — Leerzeile in einer Kette {#jul1118}
+
+`syntax` · `error` · `A blank line ends the call chain. Remove the blank line before the link.`
+
+Eine Leerzeile beendet die Aufrufkette. Hier folgt danach noch ein Glied. Die Meldung steht an der
+Leerzeile. Das Glied wird trotzdem an die Kette gehängt.
+
+```jul
+x = values
+	.filter(isEven)
+
+	.map(double)
+```
+
+Richtig ist:
+
+```jul
+x = values
+	.filter(isEven)
+	.map(double)
+```
+
+### JUL1119 — Glied einer Kette ohne Ausdruck {#jul1119}
+
+`syntax` · `error` · `A call chain link must follow an expression on the row above.`
+
+Eine Zeile beginnt mit einem Glied einer Aufrufkette, über ihr steht aber kein Ausdruck, an den es sich
+hängen lässt: Sie ist die erste Zeile eines Blocks, steht unter einer Zeile ohne Ausdruck am Ende (etwa
+`?(value)`) oder ist flacher eingerückt als der Ausdruck darüber. Die Zeile wird übersprungen.
+
+```jul
+f = (values: List(Integer)) =>
+	.filter(isEven)
+```
+
+Richtig ist:
+
+```jul
+f = (values: List(Integer)) =>
+	values
+		.filter(isEven)
+```
+
+### JUL1120 — Argumentliste eines Glieds fehlt {#jul1120}
+
+`syntax` · `error` · `A function call in a chain needs an argument list, e.g. .length().`
+
+Hinter dem Funktionsnamen eines Infix-Aufrufs steht eine Argumentliste, auch wenn sie leer ist. Die
+Meldung steht am Funktionsnamen. Die Kette wird dahinter trotzdem weiter gelesen.
+
+```jul
+x = values.length
+```
+
+Richtig ist:
+
+```jul
+x = values.length()
+```
+
 ### JUL1150 — Code nicht vollständig lesbar {#jul1150}
 
 `syntax` · `error` · `Failed to parse until end of code`

@@ -314,6 +314,17 @@ werte = [1 2 3]
 f(...werte)                 # ok
 ```
 Ein Dictionary lässt sich nicht spreaden (JUL2502).
+
+Eine Kette aus Aufrufen mit `.` darf über mehrere Zeilen laufen. Dann steht jedes Glied in einer
+eigenen Zeile, eine Ebene tiefer als die Zeile, in der der Ausdruck beginnt. Zwischen den Gliedern
+dürfen Kommentarzeilen stehen, eine Leerzeile beendet die Kette:
+```
+evenDoubled = values
+	.filter(isEven)
+	# .filter(isPositive)
+	.map(double)
+```
+Die erste Zeile enthält dann nur, was vor dem ersten `.` steht (JUL1116).
 #### Funktionen erzeugen
 ```
 test1 = (arg1: Text) =>
