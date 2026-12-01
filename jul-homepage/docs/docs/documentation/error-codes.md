@@ -1768,23 +1768,44 @@ für `[Empty]`), der deutlich schneller ist. Die Meldung nennt, was das verhinde
 Argument oder den Kopf des Zweigs:
 
 - `a cheap test needs exactly one argument without spread`: `?(a b)` oder ein Spread als Argument.
-- `the argument type is …` / `the argument type contains …`: Der Argumenttyp ist oder enthält
-  `Any`, einen Funktionstyp oder einen anderen Typ, über den die Prüfung nichts Verlässliches weiß.
+- `the argument type is …` / `the argument type contains …`: Der Argumenttyp ist oder enthält einen
+  Typ, dessen Laufzeitart unbekannt ist, etwa `Any` als ganzes Argument oder als Glied eines `Or`.
 - `this branch is not a function with a single type as head`: Der Zweig ist kein Funktionsliteral
   mit einem Typ als Kopf, zum Beispiel eine Referenz auf eine Funktion oder ein Kopf mit mehreren
   Parametern.
 - `no cheap test separates … from …`: Der Kopf lässt sich von den übrigen möglichen Typen nicht mit
-  einem einfachen Vergleich trennen, etwa zwei Records ohne Feld mit Literaltyp.
+  einem einfachen Vergleich trennen, etwa zwei Records ohne Feld mit Literaltyp. Dazu gehört auch
+  `Any` innerhalb eines Typs, sobald der Test hineinschauen müsste.
 
 ```jul
-count = (cards: Or([] List(Any))) :> Integer =>
-	?(cards)        # the argument type contains Any.
-		[Empty] => 0
-	cards.length()
+count = (cards: Or(Text List(Any))) :> Integer =>
+	?(cards)
+		[List(Integer)] => 0    # no cheap test separates List(Integer) from Text List(Any).
+	1
 ```
 
-Mit `List(Integer)` statt `List(Any)` genügt der Vergleich mit `undefined`. Das Verhalten des
+Ob jedes Element ein Integer ist, entscheidet erst die volle Prüfung. Mit dem Kopf `[Text]` genügt
+der Test auf die Laufzeitart, auch mit `Any` im Elementtyp. Das Verhalten des
 Programms hängt nicht davon ab. Die Kommandozeile gibt den Hinweis nicht aus.
+
+### JUL5157 — Not nimmt nichts heraus {#jul5157}
+
+`type` · `warning` · `Not excludes nothing: … has no value in common with the other types of And.`
+
+Ein `Not(X)` in einem `And` schließt nur Werte aus, die auch in den übrigen Typen liegen. Hat X mit
+ihnen keinen Wert gemeinsam, bleibt der Typ unverändert, das `Not` ist wirkungslos. Meist steht im
+`Not` ein anderer Typ als gemeint:
+
+```jul
+# 0.5 ist eine Fraction, kein Float: der Typ ist Float
+NonHalf = And(Float Not(0.5))
+```
+
+Gemeint war das Float-Literal:
+
+```jul
+NonHalf = And(Float Not(0.5f))
+```
 
 ### JUL5160 — Zugriff im Typ nicht gefunden {#jul5160}
 
