@@ -781,6 +781,33 @@ f = (a: Integer) => divideFloat(a 2f)                     # Fehler
 g = (a: And(Integer GreaterInteger(0) LessInteger(10))) => divideFloat(a 2f)   # ok
 ```
 
+### Fraction
+Eine Zahl mit Dezimalpunkt und ohne `f` ist ein exakter Bruch, kein Float. Der Compiler kürzt ihn,
+ein Bruch mit Nenner 1 ist ein Integer.
+```
+a = 0.5    # Fraction [numerator: 1 denominator: 2]
+b = 0.50   # dasselbe wie 0.5
+c = 2.0    # Integer 2
+d = -0.5   # [numerator: -1 denominator: 2]
+e = 0.5f   # Float
+```
+`Fraction` ist ein Record aus `numerator: Integer` und `denominator: NonZeroInteger`, auch zur
+Laufzeit. `Rational` ist `Or(Integer Fraction)`. Die Rechenfunktionen `add`, `subtract`, `multiply`
+und `divide` rechnen exakt mit `Rational` und liefern einen Integer, wo das Ergebnis ganzzahlig ist.
+Für Float gibt es eigene Funktionen (`addFloat`, `divideFloat`, …).
+```
+x = add(0.5 1)      # [numerator: 3 denominator: 2]
+y = add(0.5 0.5)    # Integer 1
+z = divide(1 3)     # [numerator: 1 denominator: 3]
+```
+Fraction und Float sind disjunkt: `0.5` passt nicht an `Float`, `0.5f` nicht an `Fraction` oder
+`Rational`. Umwandeln mit `rationalToFloat`.
+```
+f: Float = 0.5                   # Fehler
+g: Float = 0.5f                  # ok
+h: Float = 0.5.rationalToFloat() # ok
+```
+
 ### Float64
 ```
 test1 = 4f
