@@ -1758,6 +1758,34 @@ Eine JUL-Funktion braucht `Is` nicht, die Verengung folgt aus dem Rumpf:
 isPositive = (value: Integer) => value.greaterInteger(0)
 ```
 
+### JUL5156 — Verzweigung prüft den vollen Typ {#jul5156}
+
+`type` · `hint` · `Branching uses the full runtime type check: …`
+
+Ein `?` wählt seinen Zweig zur Laufzeit mit einer vollständigen Typprüfung des Arguments gegen
+jeden Kopf. Wenn die Typen es erlauben, genügt sonst ein einfacher Vergleich (etwa `x === undefined`
+für `[Empty]`), der deutlich schneller ist. Die Meldung nennt, was das verhindert, und markiert das
+Argument oder den Kopf des Zweigs:
+
+- `a cheap test needs exactly one argument without spread`: `?(a b)` oder ein Spread als Argument.
+- `the argument type is …` / `the argument type contains …`: Der Argumenttyp ist oder enthält
+  `Any`, einen Funktionstyp oder einen anderen Typ, über den die Prüfung nichts Verlässliches weiß.
+- `this branch is not a function with a single type as head`: Der Zweig ist kein Funktionsliteral
+  mit einem Typ als Kopf, zum Beispiel eine Referenz auf eine Funktion oder ein Kopf mit mehreren
+  Parametern.
+- `no cheap test separates … from …`: Der Kopf lässt sich von den übrigen möglichen Typen nicht mit
+  einem einfachen Vergleich trennen, etwa zwei Records ohne Feld mit Literaltyp.
+
+```jul
+count = (cards: Or([] List(Any))) :> Integer =>
+	?(cards)        # the argument type contains Any.
+		[Empty] => 0
+	cards.length()
+```
+
+Mit `List(Integer)` statt `List(Any)` genügt der Vergleich mit `undefined`. Das Verhalten des
+Programms hängt nicht davon ab. Die Kommandozeile gibt den Hinweis nicht aus.
+
 ### JUL5160 — Zugriff im Typ nicht gefunden {#jul5160}
 
 `type` · `error` · `Failed to dereference … in type …`
