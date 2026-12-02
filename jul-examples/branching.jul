@@ -53,7 +53,7 @@ _ = ?(myList)
 	(a: List(Integer)) => log(a)
 	() => log(§etwas anderes§)
 
-# ?(x) und f(x) bilden dieselbe Argumentkollektion, x ? f ist also f(x).
+# ?(x) und f(x) bilden dieselbe Argumentkollektion, ?(x) f ist also f(x).
 myFunction = (a: Integer) => log(a)
 myFunction(1)
 _ = ?(1)
