@@ -678,21 +678,41 @@ jul test --name "die 12. Zahl ist 144"
 jul test --file fibonacci.test.jul --name "die 12. Zahl ist 144" --name "die ersten Zahlen"
 ```
 
+Mit `--coverage` zählt `jul test`, wie oft jedes Funktionsliteral lief, und hängt an die
+Zusammenfassung an, welcher Anteil mindestens einmal lief, abgerundet:
+```text
+tests passed - 17 tests, coverage 64 % (37/57 functions)
+```
+Jeder Arm einer Verzweigung ist ein eigenes Funktionsliteral, auch der Normalfall unter einer
+[Verzweigung als Anweisung](#verzweigung-als-anweisung). Gezählt wird bei jedem Aufruf, bei einer
+Funktion, die sich in Tail-Position selbst aufruft, einmal je Aufruf von außen, ihre Arme je
+Durchlauf. Gemessen werden alle `.jul`-Dateien unterhalb des Ordners der `jul-config.yaml` außer
+`*.test.jul` und `node_modules`, auch Dateien, die kein Test importiert. Ein Arm, der nie greifen kann
+([JUL5152](error-codes#jul5152)), zählt nicht mit. Mit `--file` oder `--name` bezieht sich der Anteil
+weiter auf das ganze Projekt.
+
 Mit `--report` schreibt `jul test` zusätzlich je Ereignis eine JSON-Zeile in eine Datei, mit
 absoluten Pfaden und 1-basierten Positionen:
 ```text
 {"type":"result","file":"…/fibonacci.test.jul","name":"die ersten Zahlen","location":{"file":"…/fibonacci.test.jul","row":4,"column":1},"failure":"assert failed: die ersten vier: deepEqual([1 1 2 3] [1 1 2 4]) returned false","failureLocation":{"file":"…/fibonacci.test.jul","row":8,"column":3},"durationMs":0.1}
 {"type":"compileFailed","errors":[{"file":"…/data.json","row":1,"column":1,"message":"Output file conflict: …"}]}
 {"type":"loadFailed","file":"…/deck.test.jul","failure":"assume violated: [] is not Card","failureLocation":{"file":"…/deck.jul","row":3,"column":7}}
+{"type":"coverage","coveredCount":4,"functionCount":4,"files":[{"file":"…/fibonacci.jul","functions":[{"name":"fibonacciHelper","start":{"row":9,"column":19},"end":{"row":16,"column":70},"count":10},{"start":{"row":15,"column":3},"end":{"row":15,"column":18},"count":10},{"start":{"row":16,"column":2},"end":{"row":16,"column":70},"count":48},…],"branchings":[{"start":{"row":14,"column":2},"end":{"row":16,"column":70},"arms":[1,2]}],"lines":[{"row":9,"count":1},{"row":14,"count":10},{"row":15,"count":10},{"row":16,"count":48},…]}]}
 {"type":"finished","testCount":2,"failedCount":1,"skippedCount":0}
 ```
 `failure` fehlt bei einem bestandenen Test, `failureLocation` gibt es nur, wenn ein `assert` oder
 `assume` verletzt ist oder der Test geworfen hat. `compileFailed` steht da, wenn der Lauf gar nicht
-beginnt, etwa weil zwei Dateien dieselbe Ausgabedatei ergäben.
+beginnt, etwa weil zwei Dateien dieselbe Ausgabedatei ergäben. `coverage` gibt es nur mit
+`--coverage`, vor `finished`: je Datei die Funktionsliterale mit Bereich und Anzahl der Aufrufe,
+`name` nur bei einer benannten Funktion, je Verzweigung ihre Arme als Indizes in `functions` und je
+Zeile mit Code eine Anzahl. Eine Zeile zählt wie das innerste Funktionsliteral, in dessen Rumpf sie
+steht, die erste Zeile einer Funktion wie die Definition, die Zeile eines Arms wie der Arm.
+Zeilen auf oberster Ebene zählen 1, wenn die Datei geladen wurde.
 
 In VSCode erscheinen alle Tests im **Test Explorer**, neben jedem `test(...)` steht ein ▶ zum
 Ausführen und Debuggen. Ein fehlgeschlagener Test zeigt seine Meldung an der Stelle im Editor.
-Ausgeführt wird mit dem global installierten `jul`.
+Das Profil **Coverage** startet den Lauf mit `--coverage` und färbt im Editor Zeilen, Arme und
+Funktionen ein. Ausgeführt wird mit dem global installierten `jul`.
 
 Steht schon beim Compilieren fest, dass die Bedingung eines `assert` in einer Testdatei `false` ist,
 meldet der Compiler den fehlschlagenden Test sofort als Fehler ([JUL5200](error-codes#jul5200)), auch
