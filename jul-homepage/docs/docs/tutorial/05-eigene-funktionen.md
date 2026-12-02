@@ -79,7 +79,7 @@ Ein Parameter hat den Typ, den er nennt. Wertzweige brauchen deshalb keinen Typg
 
 ```jul live
 describe = (number: Integer) =>
-	?(number)
+	number ?
 		[0] => §null§
 		[1] => §eins§
 		() => §viele§
@@ -92,13 +92,13 @@ Sonderfall abgefangen, darunter steht der Normalfall.
 
 ```jul live
 absolute = (number: Integer) =>
-	?(number.greaterInteger(-1))
+	number.greaterInteger(-1) ?
 		[true] => number
 	subtract(0 number)
 log(absolute(-3) absolute(4))
 
 greet = (name: Or([] Text)) :> Text =>
-	?(name)
+	name ?
 		[Empty] => §Hallo!§
 	§Hallo, §(name)!§
 log(greet([]) greet(§Ada§))
@@ -112,7 +112,7 @@ passt, wenn der Wert zu ihrem Parameter passt.
 ```jul live
 formatNumber = (n: Integer) => §Zahl §(n)§
 display = (value: Or(Integer Text)) :> Text =>
-	?(value)
+	value ?
 		formatNumber
 		(text: Text) => text
 log(display(3) display(§drei§))

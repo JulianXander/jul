@@ -196,7 +196,7 @@ Ein Prädikat lässt sich überall verwenden, wo ein Typ stehen kann, auch in `O
 und `List` und als Kopf einer Verzweigung:
 ```
 describe = (n: Integer) :> Text =>
-	?(n)
+	n ?
 		[isEven] => §gerade§
 		[Not(isEven)] => §ungerade§
 ```
@@ -220,7 +220,7 @@ mit dieser Signatur. Wer die Menge meint, die nur genau eine bestimmte Funktion 
 subtract = native(
 	(minuend: Rational subtrahend: Rational)
 		->
-			:?(TypeOf(minuend) TypeOf(subtrahend))
+			(TypeOf(minuend) TypeOf(subtrahend)) :?
 				[Integer Integer] => Integer
 				[Integer Fraction] => Fraction
 				[Fraction Integer] => Fraction
@@ -256,7 +256,7 @@ geprüft. So bleibt erhalten, wie das Ergebnis von den Argumenten abhängt:
 ```
 getIsBlank = (texts: Or([] List(Text)))
 	:>
-		:?(TypeOf(texts))
+		TypeOf(texts) :?
 			[Empty] => Empty
 			() => List(Boolean)
 	=> texts.map((text = value) => text.equal(§§))
@@ -333,12 +333,39 @@ test1 = (arg1: Text) =>
 
 ### Verzweigung (branching)
 ```
-myResult = ?(someExpression)
+myResult = someExpression ?
 	[Text] => §it is a Text§
 	[4] => §it is the Integer 4§
 	(x: Any) =>
 		log(§hi§ x)
 		§it is something else§
+```
+
+Das `?` steht mit einem Leerzeichen davor am Ende der Zeile, die Zweige stehen eingerückt darunter.
+Links vom `?` stehen die Argumente, bis zum `=`, `=>` oder `:` davor bzw. über die ganze Zeile. Ein
+Ausdruck ohne Klammer ist genau ein Argument. Eine runde Klammer ist die Argumentliste wie bei einem
+Aufruf, mit mehreren, benannten oder gespreadeten Argumenten. Eine eckige Klammer ist ein einziges
+Argument, eine Liste. Hier zuerst ein Argument, dann zwei, dann ein Argument, die Liste `[a b]`:
+```
+size = count ?
+	[0] => §keins§
+	() => §einige§
+sum = (a b) ?
+	(x: Integer y: Integer) => x.add(y)
+	() => 0
+pair = [a b] ?
+	[[1 2]] => §eins zwei§
+	() => §anders§
+```
+
+Geht ein Argument über mehrere Zeilen, steht `) ?` in der letzten. Hinter einer Aufrufkette, deren
+Glieder in eigenen Zeilen stehen, ist `?` ein Fehler (JUL1123), die Kette bekommt vorher einen Namen.
+```
+_ = and(
+	first.greaterInteger(0)
+	second.greaterInteger(0)
+) ?
+	[true] => log(§beide positiv§)
 ```
 
 Wird über das Ergebnis eines Vergleichs wie `greaterInteger` oder `equal` verzweigt, hat der
@@ -349,19 +376,19 @@ Ergebnis und für ein Feld, dessen Container dann auf die passende Variante eing
 ```
 takesBig = (big: GreaterInteger(1)) => big
 f = (value: Integer) =>
-	?(value.greaterInteger(1))
+	value.greaterInteger(1) ?
 		[true] => takesBig(value)   # value: GreaterInteger(1)
 		[false] => value            # value: höchstens 1
 
 g = (value: Integer) =>
 	isBig = value.greaterInteger(1)
-	?(isBig)
+	isBig ?
 		[true] => takesBig(value)
 		[false] => 0
 
 State = Or([phase: §draw§ drawn: Integer] [phase: §battle§ attacker: Integer])
 h = (state: State) :> Integer =>
-	?(state/phase.equal(§battle§))
+	state/phase.equal(§battle§) ?
 		[true] => state/attacker
 		[false] => state/drawn
 ```
@@ -371,12 +398,12 @@ gilt jedes Argument als false. Im jeweils anderen Zweig bleiben die Typen unver�
 Argumente müssen einzeln dastehen, nicht als Spread.
 ```
 add2 = (first: Or([] Integer) second: Or([] Integer)) :> Integer =>
-	?(and(first.equal().not() second.equal().not()))
+	and(first.equal().not() second.equal().not()) ?
 		[true] => first.add(second)   # first, second: Integer
 		[false] => 0
 
 elementOrZero = (values: List(Integer) index: Integer) :> Integer =>
-	?(and(index.greaterInteger(0) index.greaterInteger(values.length()).not()))
+	and(index.greaterInteger(0) index.greaterInteger(values.length()).not()) ?
 		[false] => 0
 	values.getElement(index)   # Integer, ohne Empty
 ```
@@ -388,9 +415,9 @@ Funktion: Sein Wert ist das Ergebnis. Passt kein Zweig, geht es mit der nächste
 Code darunter sieht den Wert ohne die Typen der Zweige davor.
 ```
 describe = (value: Or([] Integer Text)) :> Text =>
-	?(value)
+	value ?
 		[Empty] => §leer§
-	?(value)
+	value ?
 		[Integer] => §Zahl§
 	value   # value: Text
 ```
@@ -406,19 +433,19 @@ gleichrangig, stehen alle als Zweige da, der letzte als Catch-all `() =>`.
 ```
 # Sonderfall abfangen, darunter der Normalfall mit eingeengtem Typ
 getAtk = (atk: Or([] Integer)) :> Integer =>
-	?(atk)
+	atk ?
 		[Empty] => 0
 	atk
 
 # nicht umgekehrt: der Normalfall im Zweig, der Standardwert darunter sieht aus wie der Normalfall
 getAtk = (atk: Or([] Integer)) :> Integer =>
-	?(atk)
+	atk ?
 		[Integer] => atk
 	0
 
 # gleichrangige Fälle
 isKnown = (entry: Or([] Entry)) :> Boolean =>
-	?(entry)
+	entry ?
 		[Entry] => true
 		() => false
 ```
@@ -428,7 +455,7 @@ In einem Callback beendet ein passender Zweig nur den Callback:
 ```
 withoutTwos = [1 2 3].map(
 	(value) =>
-		?(value)
+		value ?
 			[2] => 0
 		value
 )   # [1 0 3]
@@ -438,7 +465,7 @@ Eine zugewiesene Verzweigung und eine Verzweigung als Argument beenden nichts. F
 Seiteneffekt, nach dem es weitergeht, wird die Verzweigung an `_` zugewiesen:
 ```
 f = (value: Integer) =>
-	_ = ?(value)
+	_ = value ?
 		[0] => log(§null§)
 		() => []
 	value.add(1)
@@ -585,7 +612,7 @@ fibonacciHelper = (
 	current: Integer
 	previous: Integer
 ) =>
-	?(countdown)
+	countdown ?
 		[0] => previous
 	fibonacciHelper(subtract(countdown 1) add(current previous) current)
 fibonacci = (x: Integer) =>
@@ -927,7 +954,7 @@ Funktionen, die scheitern können, geben `Or(X Error)` zurück. Der Aufrufer unt
 über den Typ.
 
 ```
-parse = (text: Text) => ?(parseFloat(text))
+parse = (text: Text) => parseFloat(text) ?
 	(e: Error) => error(§Keine Zahl§)
 	(n: Float) => n
 ```
@@ -975,12 +1002,12 @@ elementOrEmpty = (values: List(Integer) index: PositiveInteger) =>
 	values.getElement(index)   # Or([] Integer)
 
 elementOrZero = (values: List(Integer) index: PositiveInteger) :> Integer =>
-	?(index.greaterInteger(values.length()))
+	index.greaterInteger(values.length()) ?
 		[true] => 0
 	values.getElement(index)   # Integer
 
 elementOrZeroByPattern = (values: List(Integer) index: PositiveInteger) :> Integer =>
-	?(index)
+	index ?
 		[GreaterInteger(values.length())] => 0
 	values.getElement(index)   # Integer
 ```
@@ -1019,7 +1046,7 @@ getCard = (id: CardId) :> Card =>
 	cards.getField(id)   # Card
 
 cardOrDefault = (id: Text) :> Card =>
-	?(id)
+	id ?
 		[Not(CardId)] => defaultCard
 	cards.getField(id)   # Card
 

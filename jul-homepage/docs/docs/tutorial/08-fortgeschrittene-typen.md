@@ -30,7 +30,7 @@ Mustern einer Verzweigung.
 isEven = (n: Integer) => equal(modulo(n 2) 0)
 number: isEven = 4
 describe = (n: Integer) =>
-	?(n)
+	n ?
 		[isEven] => §gerade§
 		() => §ungerade§
 log(describe(4) describe(7))
@@ -51,14 +51,14 @@ log(price)
 
 ## Bedingte Rückgabetypen
 
-Ein Rückgabetyp gilt für jeden Aufruf. `:?(…)` wählt ihn stattdessen nach den Typen der Argumente:
+Ein Rückgabetyp gilt für jeden Aufruf. `… :?` wählt ihn stattdessen nach den Typen der Argumente:
 Die Zweige vergleichen die Typen in der Klammer mit ihrem Muster, `()` passt immer. `TypeOf(x)` ist
 der Typ von `x`. `:?` steht eingerückt unter dem Rückgabepfeil.
 
 ```jul live
 double = (values: Or([] List(Integer)))
 	:>
-		:?(TypeOf(values))
+		TypeOf(values) :?
 			[Empty] => Empty
 			() => List(Integer)
 	=> values.map((number = value) => multiply(number 2))
@@ -82,7 +82,7 @@ Fahre mit der Maus über `doubled` und `maybeDoubled`: Nur `maybeDoubled` kann E
 ```jul live title="fizz.jul"
 isDivisibleByThree = (n: Integer) => equal(n 3)
 fizz = (n: Integer) =>
-	?(n)
+	n ?
 		[isDivisibleByThree] => §Fizz§
 		() => §§(n)§
 ```

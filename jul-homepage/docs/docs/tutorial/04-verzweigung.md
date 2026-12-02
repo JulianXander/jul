@@ -5,7 +5,7 @@ slug: verzweigung
 
 # Verzweigung
 
-`?(value)` wählt anhand eines Werts einen Zweig. Die Verzweigung beginnt eine eigene Zeile, jeder
+`value ?` wählt anhand eines Werts einen Zweig. Das `?` steht am Ende der Zeile hinter dem Wert, jeder
 Zweig steht eingerückt darunter: links vom `=>` das Muster, rechts das Ergebnis. Der erste passende
 Zweig gilt.
 
@@ -15,7 +15,7 @@ Ein Muster steht in eckigen Klammern. `()` ohne Muster passt immer und steht des
 
 ```jul live
 number: Integer = 7
-name = ?(number)
+name = number ?
 	[0] => §null§
 	[1] => §eins§
 	() => §viele§
@@ -31,13 +31,13 @@ Für eine Bedingung wird über einen Wahrheitswert verzweigt.
 
 ```jul live
 temperature: Integer = 25
-weather = ?(temperature.greaterInteger(20))
+weather = temperature.greaterInteger(20) ?
 	[true] => §warm§
 	[false] => §kalt§
 log(weather)
 
 number: Integer = 7
-digits = ?(and(number.greaterInteger(0) number.greaterInteger(9).not()))
+digits = and(number.greaterInteger(0) number.greaterInteger(9).not()) ?
 	[true] => §einstellig§
 	[false] => §anders§
 log(digits)
@@ -49,7 +49,7 @@ Ein Typ als Muster passt auf jeden Wert dieses Typs. Im Zweig hat der Wert den T
 
 ```jul live
 value: Or(Integer Text) = §sieben§
-kind = ?(value)
+kind = value ?
 	[Integer] => §eine Zahl§
 	[Text] => §ein Text§
 log(kind)
@@ -59,7 +59,7 @@ log(kind)
 
 ```jul live
 person: Dictionary(Text) = [name = §Ada§]
-residence = ?(person.getField(§city§))
+residence = person.getField(§city§) ?
 	(city: Text) => §wohnt in §(city)§
 	() => §Ort unbekannt§
 log(residence)
@@ -72,7 +72,7 @@ letzte Zeile.
 
 ```jul live
 number: Integer = 7
-text = ?(number)
+text = number ?
 	[7] =>
 		log(§Sonderfall§)
 		§sieben§

@@ -67,7 +67,7 @@ Grund schreibt man dahinter:
 
 ```jul
 #ignore JUL5156 nur beim Laden, nicht im Hot Path
-?(envWeights)
+envWeights ?
 	[Not(EvaluationWeights)] => fallback
 ```
 
@@ -169,7 +169,7 @@ Rest beginnt, markiert ist der Rest bis zum Zeilenende. Häufig stehen zwei Ausd
 (`x = 1 2`), oder eine nicht geschlossene Klammer zieht ihren Inhalt über mehrere Zeilen.
 
 ```jul
-x = ?(4)
+x = 4 ?
 	[4] =>
 		log(
 			4)
@@ -283,7 +283,7 @@ Richtig ist:
 Für ein Branching gilt dasselbe:
 
 ```jul
-2.add(?(1)
+2.add(1 ?
 	() => 1
 )
 ```
@@ -292,7 +292,7 @@ Richtig ist:
 
 ```jul
 2.add(
-	?(1)
+	1 ?
 		() => 1
 )
 ```
@@ -447,12 +447,12 @@ x = f(a b)
 
 `syntax` · `error` · `Expected no space before and exactly one space after ':': a: Text` ·
 `Expected exactly one space before and after '=': a = 1` ·
-`Expected exactly one space before and after '=>'.`
+`Expected exactly one space before and after '=>'.` · `Write a space before ?.`
 
 Vor `:` steht kein Leerzeichen, dahinter genau eins. Um `=` und um die Pfeile `=>`, `->`, `:>` und
 `~>` steht auf jeder Seite genau ein Leerzeichen. Am Zeilenende folgt dem Pfeil keins, am
-Zeilenanfang steht ihm keins voran. Hier fehlt eins oder es sind zu viele. Der Rest wird trotzdem
-gelesen.
+Zeilenanfang steht ihm keins voran. Vor `?` und `:?` am Zeilenende steht genau ein Leerzeichen.
+Hier fehlt eins oder es sind zu viele. Der Rest wird trotzdem gelesen.
 
 ```jul
 f = (a:Text)=>1
@@ -550,7 +550,7 @@ x = values
 
 Eine Zeile beginnt mit einem Glied einer Aufrufkette, über ihr steht aber kein Ausdruck, an den es sich
 hängen lässt: Sie ist die erste Zeile eines Blocks, steht unter einer Zeile ohne Ausdruck am Ende (etwa
-`?(value)`) oder ist flacher eingerückt als der Ausdruck darüber. Die Zeile wird übersprungen.
+`value ?`) oder ist flacher eingerückt als der Ausdruck darüber. Die Zeile wird übersprungen.
 
 ```jul
 f = (values: List(Integer)) =>
@@ -580,6 +580,75 @@ Richtig ist:
 
 ```jul
 x = values.length()
+```
+
+### JUL1121 — `?` vor den Argumenten {#jul1121}
+
+`syntax` · `error` · `Write ? at the end of the row, after the arguments: 'x ?' or '(a b) ?'.`
+
+`?` und `:?` stehen hinter den Argumenten am Ende der Zeile. Die Verzweigung wird trotzdem gelesen.
+
+```jul
+f = (value: Integer) =>
+	?(value)
+		[0] => §null§
+	§anders§
+```
+
+Richtig ist:
+
+```jul
+f = (value: Integer) =>
+	value ?
+		[0] => §null§
+	§anders§
+```
+
+### JUL1122 — `?` mitten in der Zeile {#jul1122}
+
+`syntax` · `error` · `? must be at the end of the row, the branches follow indented below.`
+
+Hinter `?` bzw. `:?` steht nichts mehr in der Zeile, die Zweige folgen eingerückt darunter. Der Rest
+der Zeile wird übersprungen.
+
+```jul
+name = value ? [0] => §null§
+```
+
+Richtig ist:
+
+```jul
+name = value ?
+	[0] => §null§
+	() => §anders§
+```
+
+### JUL1123 — `?` hinter einer mehrzeiligen Aufrufkette {#jul1123}
+
+`syntax` · `error` · `? can not follow a multiline call chain. Assign the chain to a name and write 'name ?'.`
+
+Endet eine Aufrufkette, deren Glieder in eigenen Zeilen stehen, auf `?`, stünden die Zweige auf
+derselben Ebene wie die Glieder. Die Kette bekommt vorher einen Namen.
+
+```jul
+f = (values: List(Integer)) =>
+	values
+		.filter(isEven)
+		.length() ?
+		[0] => §keine§
+	§einige§
+```
+
+Richtig ist:
+
+```jul
+f = (values: List(Integer)) =>
+	evenCount = values
+		.filter(isEven)
+		.length()
+	evenCount ?
+		[0] => §keine§
+	§einige§
 ```
 
 ### JUL1150 — Code nicht vollständig lesbar {#jul1150}
@@ -1274,24 +1343,24 @@ Kommentars wird so geschrieben, ohne Leerzeichen nach `#` und in Großbuchstaben
 
 `semantic` · `error` · `Branching has no branches.`
 
-`?(...)` ohne einen einzigen eingerückten Branch darunter kann bei jedem Argument nie einen Wert
+`… ?` ohne einen einzigen eingerückten Branch darunter kann bei jedem Argument nie einen Wert
 liefern - fast immer eine fehlende Einrückung oder unfertiger Code.
 
 ```jul
 f = (value: Integer) =>
-	?(value)
+	value ?
 ```
 
 ### JUL3002 — Branching als Anweisung auf oberster Ebene {#jul3002}
 
-`semantic` · `error` · `A branching can not be a top-level statement. Write '_ = ?(…)' for a conditional side effect.`
+`semantic` · `error` · `A branching can not be a top-level statement. Write '_ = … ?' for a conditional side effect.`
 
 Ein Branching als Anweisung beendet die Funktion, in der es steht, wenn ein Zweig passt. Auf
 oberster Ebene einer Datei gibt es keine solche Funktion.
 
 ```jul
 value = 0
-?(value)
+value ?
 	[0] => log(§null§)
 ```
 
@@ -1299,7 +1368,7 @@ Richtig ist:
 
 ```jul
 value = 0
-_ = ?(value)
+_ = value ?
 	[0] => log(§null§)
 	() => []
 ```
@@ -1313,7 +1382,7 @@ erzeugt und sofort verworfen. Meist ist es ein Zweig, der eine Ebene zu weit lin
 
 ```jul
 f = (value: Integer) =>
-	?(value)
+	value ?
 		[0] => §null§
 	[1] => §eins§
 	§etwas anderes§
@@ -1323,7 +1392,7 @@ Richtig ist:
 
 ```jul
 f = (value: Integer) =>
-	?(value)
+	value ?
 		[0] => §null§
 		[1] => §eins§
 	§etwas anderes§
@@ -1667,7 +1736,7 @@ Die Zweige eines `?` sind Funktionen, die über ihren Kopf entscheiden, ob sie g
 
 ```jul
 f = (n: Integer) =>
-	?(n)
+	n ?
 		[0] => §null§
 	§etwas anderes§
 ```
@@ -1694,7 +1763,7 @@ vorherigen Zweigen abgedeckt wird. Das macht den Code-Pfad überflüssig.
 
 ```jul
 f = (value: Integer) =>
-	?(value)
+	value ?
 		[Integer] => 1
 		# dieser Zweig wird nie aufgerufen
 		[Integer] => 2
@@ -1705,7 +1774,7 @@ Bei einem Branching als Anweisung gilt dasselbe für den Code danach, die Meldun
 
 ```jul
 f = (value: Integer) =>
-	?(value)
+	value ?
 		[Integer] => 1
 	# wird nie ausgeführt
 	2
@@ -1721,7 +1790,7 @@ gemeldet, auch wenn die Zweige davor schon alles abdecken.
 `:?` steht nur als Rückgabetyp einer Funktion, als Block unter dem Rückgabepfeil.
 
 ```jul
-T = :?(Integer)
+T = Integer :?
 	[Integer] => Integer
 ```
 
@@ -1730,7 +1799,7 @@ Richtig ist:
 ```jul
 f = (a: Rational)
 	->
-		:?(TypeOf(a))
+		TypeOf(a) :?
 			[Integer] => Integer
 			() => Fraction
 	=> a
@@ -1745,7 +1814,7 @@ Der Kopf eines Zweigs von `:?` ist ein Typ oder `()`, keine Parameterliste mit N
 ```jul
 f = (a: Rational)
 	->
-		:?(TypeOf(a))
+		TypeOf(a) :?
 			(x: Integer) => Integer
 			() => Fraction
 	=> a
@@ -1779,7 +1848,7 @@ jeden Kopf. Wenn die Typen es erlauben, genügt sonst ein einfacher Vergleich (e
 für `[Empty]`), der deutlich schneller ist. Die Meldung nennt, was das verhindert, und markiert das
 Argument oder den Kopf des Zweigs:
 
-- `a cheap test needs exactly one argument without spread`: `?(a b)` oder ein Spread als Argument.
+- `a cheap test needs exactly one argument without spread`: `(a b) ?` oder ein Spread als Argument.
 - `the argument type is …` / `the argument type contains …`: Der Argumenttyp ist oder enthält einen
   Typ, dessen Laufzeitart unbekannt ist, etwa `Any` als ganzes Argument oder als Glied eines `Or`.
 - `this branch is not a function with a single type as head`: Der Zweig ist kein Funktionsliteral
@@ -1793,7 +1862,7 @@ Argument oder den Kopf des Zweigs:
 
 ```jul
 count = (cards: Or(Text List(Any))) :> Integer =>
-	?(cards)
+	cards ?
 		[List(Integer)] => 0    # no cheap test separates List(Integer) from Text List(Any).
 	1
 ```

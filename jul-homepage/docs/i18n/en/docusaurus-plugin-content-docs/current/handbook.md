@@ -25,13 +25,16 @@ name = §value§
 
 ### branching
 ```
-myResult = ?(someExpression)
+myResult = someExpression ?
 	[Text] => §it is a Text§
 	[4] => §it is the Integer 4§
 	(x: Any) =>
 		log(§hi§ x)
 		§it is something else§
 ```
+The `?` ends the row, the branches follow indented below. A single value needs no brackets, several
+values go in round brackets like an argument list: `(a b) ?`. Square brackets are one value, a list:
+`[a b] ?`.
 
 ### import
 ```
