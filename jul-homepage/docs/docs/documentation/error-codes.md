@@ -20,7 +20,7 @@ Jeder Code hat eine **Kategorie**, die sagt, welche Phase des Compilers das Prob
 | `semantic` | Der Baum steht, aber das Konstrukt ist an dieser Stelle nicht erlaubt, ein Name kollidiert oder ein Import lässt sich nicht auflösen. |
 | `type` | Der Typprüfer hat einen Widerspruch gefunden. |
 
-Dazu einen **Schweregrad** — `error`, `warning` oder `hint`. Nur `error` bricht die Kompilierung ab. `warning` erscheint in der Ausgabe und im Editor, `hint` nur im Editor. Das Ergebnis entsteht in beiden Fällen trotzdem.
+Dazu einen **Schweregrad** — `error`, `warning` oder `hint`. Nur `error` bricht die Kompilierung ab. `warning` erscheint in der Ausgabe und im Editor, `hint` nur im Editor, in der Ausgabe nur mit `--hints` (`jul --hints`, `jul check --hints`, `jul test --hints`). Das Ergebnis entsteht in beiden Fällen trotzdem.
 
 ## Nummernbereiche
 
@@ -48,8 +48,8 @@ Dazu einen **Schweregrad** — `error`, `warning` oder `hint`. Nur `error` brich
 
 ## Warnungen abschalten
 
-Ein Kommentar `#ignore` mit dem Code einer Warnung schaltet diese Warnung für die nächste
-Zeile ab, die weder leer noch ein Kommentar ist. Nach dem Code darf eine Erklärung stehen.
+Ein Kommentar `#ignore` mit dem Code einer Warnung oder eines Hinweises schaltet diese Meldung für
+die nächste Zeile ab, die weder leer noch ein Kommentar ist. Nach dem Code darf eine Erklärung stehen.
 Zwischen `#` und `ignore` steht kein Leerzeichen, wie bei `#region`: `#` direkt gefolgt von einem
 Wort ist eine Anweisung, `# ` mit Leerzeichen ein gewöhnlicher Kommentar.
 
@@ -61,6 +61,18 @@ state$ = create$(Integer 0)
 Abgeschaltet werden Warnungen, die in dieser Zeile beginnen, auch wenn der Ausdruck über mehrere
 Zeilen geht. Beginnt die Warnung weiter unten, gehört der Kommentar direkt über diese Zeile. Fehler
 lassen sich nicht abschalten.
+
+Bei Hinweisen hakt `#ignore` eine geprüfte Stelle ab, damit `--hints` nur neue Stellen zeigt. Den
+Grund schreibt man dahinter:
+
+```jul
+#ignore JUL5156 nur beim Laden, nicht im Hot Path
+?(envWeights)
+	[Not(EvaluationWeights)] => fallback
+```
+
+Ein `#ignore JUL5156` gilt nur, wo der Hinweis ermittelt wird (Editor und `--hints`). Im Build ohne
+`--hints` meldet es deshalb nicht [JUL2900](#jul2900).
 
 Im Editor bietet der Quick Fix „Suppress JUL… for this line“ den Kommentar an.
 
@@ -1206,9 +1218,9 @@ page$ = create$(Text §start§)
 
 ### JUL2900 — `#ignore` schaltet nichts ab {#jul2900}
 
-`semantic` · `warning` · `This #ignore comment suppresses nothing: the next line has no warning JUL2800.`
+`semantic` · `warning` · `This #ignore comment suppresses nothing: the next line has no warning or hint JUL2800.`
 
-In der Zeile nach dem Kommentar beginnt keine Warnung mit diesem Code. Meist ist die Warnung
+In der Zeile nach dem Kommentar beginnt keine Warnung und kein Hinweis mit diesem Code. Meist ist die Warnung
 behoben oder die Zeile verschoben worden.
 
 ```jul
@@ -1218,7 +1230,7 @@ x = 1                   # Warnung am Kommentar
 
 ### JUL2901 — Ungültiges `#ignore` {#jul2901}
 
-`semantic` · `warning` · `#ignore needs the code of a warning, e.g. #ignore JUL2800.` bzw. `JUL9999 is not a known code.` bzw. `JUL3201 is not a warning and can not be suppressed.`
+`semantic` · `warning` · `#ignore needs the code of a warning or hint, e.g. #ignore JUL2800.` bzw. `JUL9999 is not a known code.` bzw. `JUL3201 is an error and can not be suppressed.`
 
 Nach `#ignore` steht kein Code, ein unbekannter Code oder der Code eines Fehlers.
 
