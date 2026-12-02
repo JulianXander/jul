@@ -16,7 +16,7 @@ bindText = (
 	text: Or(Text Stream(Text))
 	until$: Stream(Any)
 ) =>
-	?(text)
+	text ?
 		(fixedText: Text) => element.setText(fixedText)
 		(textStream: Stream(Text)) =>
 			textStream.takeUntil$(until$).subscribe(
@@ -50,7 +50,7 @@ confirm$ = (
 	dialog.onDialogClose(
 		(returnValue) =>
 			dialog.removeElement()
-			answer = ?(returnValue)
+			answer = returnValue ?
 				[§ok§] => §ok§
 				() => §cancel§
 			result$.push(answer)
@@ -70,12 +70,12 @@ elementById(§delete§).onClick(
 		)
 		result$.subscribe(
 			(value) =>
-				?(value)
+				value ?
 					(answer: Or(§ok§ §cancel§)) =>
 						# Das Intervall gehört dem Aufrufer, also beendet es auch der Aufrufer, sobald der Dialog zu ist.
 						# Das completed auch den daraus abgeleiteten Text-Stream.
 						seconds$.complete()
-						message = ?(answer)
+						message = answer ?
 							[§ok§] => §gelöscht§
 							[§cancel§] => §abgebrochen§
 						elementById(§log§).setText(message)

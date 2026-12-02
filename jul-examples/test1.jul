@@ -2,7 +2,7 @@ check1 = (value: Integer) =>
 	value.greaterInteger(1)
 
 check2 = (value: Integer) =>
-	?(value)
+	value ?
 		[GreaterInteger(1)] => true
 	false
 
@@ -13,12 +13,12 @@ do2 = (arr: List(Integer)) =>
 	filtered2 = arr.filter(check2)
 
 branchCheck1 = (value: Integer) =>
-	?(value.greaterInteger(1))
+	value.greaterInteger(1) ?
 		[true] => value
 		[false] => value
 
 branchCheck2 = (value: Integer) =>
-	?(value)
+	value ?
 		#TODO value narrowed ?
 		[check1] => value
 	value

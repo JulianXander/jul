@@ -99,24 +99,24 @@ computeMoveDelta = (
 	newRow = currentRow.setElement(columnIndex currentPlayer)
 	newGameBoard = gameState/gameBoard.setElement(rowIndex newRow)
 	isWinner = checkWinner(newGameBoard currentPlayer rowIndex columnIndex)
-	status: GameStatus = ?(isWinner)
+	status: GameStatus = isWinner ?
 		[true] => §win§
 		[false] =>
 			ongoing = hasFreeCell(newGameBoard)
-			?(ongoing)
+			ongoing ?
 				[true] => §running§
 				[false] => §tie§
 	clickedChange = [rowIndex = rowIndex columnIndex = columnIndex value = currentPlayer enabled = false]
 	[
-		cellChanges = ?(status)
+		cellChanges = status ?
 			[§running§] => [clickedChange]
 			[§win§] => [clickedChange ...disableEmptyCells(newGameBoard)]
 			# bei einem Unentschieden ist das Brett voll, es gibt keine leeren Zellen zu deaktivieren
 			[§tie§] => [clickedChange]
 		# Der Spieler wechselt nur im laufenden Spiel, bei §win§ ist currentPlayer der Gewinner.
-		currentPlayer = ?(status)
+		currentPlayer = status ?
 			[§running§] =>
-				?(currentPlayer)
+				currentPlayer ?
 					[§x§] => §o§
 					[§o§] => §x§
 			[§win§] => currentPlayer
@@ -133,7 +133,7 @@ computeResetDelta = (gameState: GameState) -> GameStateChange =>
 	# leere Zellen werden nur wieder aktiviert, belegte zusätzlich geleert
 	cellChanges = changedCells.map(
 		(cell = value) =>
-			?(cell/value.equal(§§))
+			cell/value.equal(§§) ?
 				[true] => [
 					rowIndex = cell/rowIndex
 					columnIndex = cell/columnIndex
@@ -158,7 +158,7 @@ applyDelta = (gameState: GameState delta: GameStateChange) -> GameState =>
 		gameState/gameBoard
 		(gameBoard = accumulator cellChange = value) =>
 			row = gameBoard.getElement(cellChange/rowIndex)
-			?(cellChange/value)
+			cellChange/value ?
 				(newValue: Cell) =>
 					newRow = row.setElement(cellChange/columnIndex newValue)
 					gameBoard.setElement(cellChange/rowIndex newRow)

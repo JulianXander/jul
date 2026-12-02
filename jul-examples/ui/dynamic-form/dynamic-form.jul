@@ -37,7 +37,7 @@ data$ = combine$(name$ age$ ageVisible$).map$(
 		(name age ageVisible) = value
 		[
 			name = name
-			age = ?(ageVisible)
+			age = ageVisible ?
 				[true] => age
 				() => []
 		]

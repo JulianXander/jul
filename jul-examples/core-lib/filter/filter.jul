@@ -1,7 +1,7 @@
 # Ein Prädikat, das nur für einen Teil des Elementtyps true liefert, schränkt den Elementtyp
 # des Ergebnisses ein: filter liefert hier List(Integer), nicht List(Or(Integer Text)).
 isInteger = (value: Any) :> Boolean =>
-	?(value)
+	value ?
 		[Integer] => true
 	false
 

@@ -3,11 +3,11 @@ progress$ = timer1$.map$((value) => value.multiply(2))
 progress$.subscribe(
 	(value) =>
 		endReached = value.greaterInteger(100)
-		?(endReached)
+		endReached ?
 			[true] =>
 				timer1$.complete()
 			[false] =>
-				moveJs = ?(value.greaterInteger(2))
+				moveJs = value.greaterInteger(2) ?
 					[true] => §process.stdout.moveCursor(0, -2);§
 					[false] => []
 				runJs(

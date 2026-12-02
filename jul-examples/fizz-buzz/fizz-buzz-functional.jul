@@ -2,7 +2,7 @@ divisibleBy = (divisor: NonZeroInteger) =>
 	(dividend: Integer) => dividend.modulo(divisor).equal(0)
 
 getFizzBuzzMessage = (value: PositiveInteger) =>
-	?(value)
+	value ?
 		[divisibleBy(15)] => §FizzBuzz§
 		[divisibleBy(5)] => §Buzz§
 		[divisibleBy(3)] => §Fizz§

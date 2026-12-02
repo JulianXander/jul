@@ -14,7 +14,7 @@ todoItemHtml = html§
 
 subscribeEvent(
 	(sender event) =>
-		?(event)
+		event ?
 			[§add§] => addHtml(todoItemHtml)
 			[§delete§] => removeElement(sender/parentElement)
 		[]

@@ -2,10 +2,10 @@ divisibleBy = (divisor: NonZeroInteger) =>
 	(dividend: Integer) => dividend.modulo(divisor).equal(0)
 
 fizzBuzz = (index: PositiveInteger) =>
-	_ = ?(index)
+	_ = index ?
 		[1] => []
 		Any => fizzBuzz(index.subtract(1))
-	message = ?(index)
+	message = index ?
 		[divisibleBy(15)] => §FizzBuzz§
 		[divisibleBy(5)] => §Buzz§
 		[divisibleBy(3)] => §Fizz§
