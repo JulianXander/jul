@@ -62,6 +62,20 @@ test(§Text§ () => assert(§verdoppelt§ equal(double(§21§) 42)))
 `jul test` führt alle Dateien mit der Endung `.test.jul` eines Projekts aus. In VSCode stehen die
 Tests im Test Explorer.
 
+## Coverage
+
+`jul test --coverage` zählt, wie oft jede Funktion und jeder Arm eines Branchings während der Tests
+lief, und hängt an die Schlusszeile an, welcher Anteil mindestens einmal lief:
+
+```text
+tests passed - 17 tests, coverage 64 % (37/57 functions)
+```
+
+Gezählt werden alle `.jul`-Dateien des Projekts außer `.test.jul` und `node_modules`, auch Dateien,
+die kein Test importiert. Ein Arm, der nie greifen kann (JUL5152), zählt nicht mit. Im Test Explorer
+von VSCode startet das Profil „Coverage“ denselben Lauf und färbt im Editor die Zeilen, Arme und
+Funktionen ein, die nie liefen.
+
 ## Übung
 
 Drücke „Prüfen“: Für eine Kiwi gibt es keinen Preis, das `assume` ist verletzt. Ändere `price` so,
