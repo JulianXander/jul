@@ -1786,7 +1786,9 @@ Argument oder den Kopf des Zweigs:
   mit einem Typ als Kopf, zum Beispiel eine Referenz auf eine Funktion oder ein Kopf mit mehreren
   Parametern.
 - `no cheap test separates … from …`: Der Kopf lässt sich von den übrigen möglichen Typen nicht mit
-  einem einfachen Vergleich trennen, etwa zwei Records ohne Feld mit Literaltyp. Dazu gehört auch
+  einem einfachen Vergleich trennen, etwa zwei Records ohne ein Feld, dessen Typ ein Literal oder eine
+  Union aus Literalen ist (`[event: Or(§a§ §b§)]`), oder ein Record, dessen Feldwerte nur zum Teil im
+  Kopf liegen. Dazu gehört auch
   `Any` innerhalb eines Typs, sobald der Test hineinschauen müsste.
 
 ```jul
@@ -1798,7 +1800,9 @@ count = (cards: Or(Text List(Any))) :> Integer =>
 
 Ob jedes Element ein Integer ist, entscheidet erst die volle Prüfung. Mit dem Kopf `[Text]` genügt
 der Test auf die Laufzeitart, auch mit `Any` im Elementtyp. Das Verhalten des
-Programms hängt nicht davon ab. Die Kommandozeile gibt den Hinweis nicht aus.
+Programms hängt nicht davon ab. Die Kommandozeile gibt den Hinweis nur mit `--hints` aus. Eine
+geprüfte Stelle, an der der volle Check gewollt ist (Daten von außen), hakt `#ignore JUL5156` mit
+Grund ab.
 
 ### JUL5157 — Not nimmt nichts heraus {#jul5157}
 
