@@ -23,7 +23,7 @@ Article = [
 # Ist äquivalent zu:
 Article =
 # Union Type:
-Number = or(Int32 Int64 Integer Float Decimal Real0)
+Number = Or(Int32 Int64 Integer Float Decimal Real0)
 
 # Text und Number Literale können auch als Typ verwendet werden
 myVar: §5§ = §5§
