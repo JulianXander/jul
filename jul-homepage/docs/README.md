@@ -1,41 +1,40 @@
 # Website
 
-This website is built using [Docusaurus 2](https://docusaurus.io/), a modern static website generator.
+Die Homepage von JUL, gebaut mit [Docusaurus](https://docusaurus.io/).
 
-### Installation
+## Voraussetzung
 
-```
-$ yarn
-```
-
-### Local Development
+Die Playgrounds bündeln Compiler und Language Server aus `jul-compiler/out` und
+`jul-language-server/out`. Vorher also im Compiler bauen:
 
 ```
-$ yarn start
+cd ../../jul-compiler
+npm run build-all
 ```
 
-This command starts a local development server and opens up a browser window. Most changes are reflected live without having to restart the server.
-
-### Build
+## Installation
 
 ```
-$ yarn build
+npm i
 ```
 
-This command generates static content into the `build` directory and can be served using any static contents hosting service.
-
-### Deployment
-
-Using SSH:
+## Entwicklung
 
 ```
-$ USE_SSH=true yarn deploy
+npm start
 ```
 
-Not using SSH:
+Startet einen lokalen Server und öffnet den Browser, Änderungen erscheinen ohne Neustart. Die
+englische Fassung startet `npm run start-en`.
+
+Vor `start` und `build` erzeugt `scripts/generate-examples.mjs` die Beispielseiten unter
+`docs/examples` aus `jul-examples`. Die erzeugten Seiten nicht von Hand ändern, sondern die Quelle in
+`jul-examples`.
+
+## Build
 
 ```
-$ GIT_USER=<Your GitHub username> yarn deploy
+npm run build
 ```
 
-If you are using GitHub pages for hosting, this command is a convenient way to build the website and push to the `gh-pages` branch.
+Schreibt die statische Seite nach `build`. Ansehen mit `npm run serve`.
