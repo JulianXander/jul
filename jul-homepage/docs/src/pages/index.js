@@ -11,7 +11,7 @@ import styles from './index.module.css';
 const snippet = `# Ändere den Code, er wird sofort geprüft und ausgeführt.
 isEven = (n: Integer) => n.modulo(2).equal(0)
 describe = (n: Integer) :> Text =>
-	?(n)
+	n ?
 		[isEven] => §gerade§
 		[Not(isEven)] => §ungerade§
 log([1 2 3].map((value) => describe(value)))
