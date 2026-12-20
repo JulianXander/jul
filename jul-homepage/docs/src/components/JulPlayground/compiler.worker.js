@@ -1,5 +1,7 @@
 import { check, compile, errorInfos, initCompiler, isTestFilePath, ReferenceIndex } from 'jul-compiler/out/browser.js';
 import coreLibCode from 'jul-compiler/out/runtime/core-lib.jul';
+import runtimeCode from 'jul-compiler/out/runtime/runtime.bundle.js?raw';
+import testRuntimeCode from 'jul-compiler/out/runtime/test-runtime.bundle.js?raw';
 import * as languageService from 'jul-language-server/out/browser.js';
 
 /**
@@ -8,9 +10,9 @@ import * as languageService from 'jul-language-server/out/browser.js';
  *
  * Nachrichten, jede mit id und playgroundId:
  * - { type: 'compile', files: { [name]: code } } → { id, diagnostics, tests, program } mit program
- *   undefined bei einem Fehler, der den Build aufhält, sonst die übersetzten Dateien (EmittedFile),
- *   auch bei anderen Fehlern, tests die Tests aller
- *   Testdateien mit filePath, auch bei Fehlern
+ *   undefined bei einem Fehler, der den Build aufhält oder das Bündeln verhindert, sonst das Bundle
+ *   ({ js, sourceMap }), auch bei anderen Fehlern. Mit Testdateien ein Testlauf über sie, sonst das
+ *   Programm. tests die Tests aller Testdateien mit filePath, auch bei Fehlern
  * - { type: 'feature', files, feature, args } → { id, result }, feature ist eine Funktion aus
  *   browser.ts des Language Servers, args ihre Argumente nach dem Workspace
  * - { type: 'dispose' } vergisst den Stand des Playgrounds, ohne Antwort
@@ -18,6 +20,13 @@ import * as languageService from 'jul-language-server/out/browser.js';
  */
 
 initCompiler(coreLibCode);
+
+/**
+ * Ohne Map: Runtime und Test-Runtime stehen im Bundle vor der ersten Zuordnung, ihre Frames
+ * übergeht getSourceLocationFromStack auch so.
+ */
+const runtime = { js: runtimeCode, filePath: 'runtime.js' };
+const testRuntime = { js: testRuntimeCode, filePath: 'test-runtime.js' };
 
 /** Funktionen, die statt des Workspace nur Code und Dateipfad brauchen. */
 const featuresWithoutWorkspace = new Set(['formatting', 'codeActions']);
@@ -57,13 +66,13 @@ self.onmessage = async ({ data }) => {
 async function compileFiles(playgroundId, files) {
 	const referenceIndex = new ReferenceIndex();
 	const testFilePaths = Object.keys(files).filter(isTestFilePath);
+	const hasTests = testFilePaths.length > 0;
 	const output = await compile(files, {
-		// Nackte Bezeichner, der Ausführungs-Worker setzt die Runtime ein.
-		runtimeImportPath: 'jul-runtime',
-		testRuntimeImportPath: 'jul-test-runtime',
+		runtime: runtime,
+		...hasTests && { testRuntime: testRuntime },
 		referenceIndex: referenceIndex,
 		// Wie unter jul test: assume und assert prüfen ihre Behauptung.
-		checkAssertions: testFilePaths.length > 0,
+		checkAssertions: hasTests,
 	});
 	const workspace = { documents: output.documents, referenceIndex: referenceIndex };
 	playgrounds.set(playgroundId, { files: files, workspace: workspace });
@@ -84,7 +93,7 @@ async function compileFiles(playgroundId, files) {
 			languageService.tests(workspace, filePath).map(test => ({ filePath: filePath, ...test }))),
 		// Auch bei Fehlern, was das Programm an einer fehlerhaften Stelle tut, ist offen. Nur ein
 		// Fehler, der den Build aufhält, lässt es weg.
-		program: output.files && Object.values(output.files),
+		program: output.bundle,
 	};
 }
 

@@ -210,7 +210,7 @@ export default function Playground({ files }) {
 			worker.onerror = event => {
 				appendOutput({ type: 'error', text: event.message });
 			};
-			worker.postMessage({ files: program, tests: tests });
+			worker.postMessage({ program: program, tests: tests });
 		};
 
 		/**
