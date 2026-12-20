@@ -1,0 +1,208 @@
+.playground {
+	margin-bottom: var(--ifm-leading);
+	border: 1px solid var(--ifm-color-emphasis-300);
+	border-radius: var(--ifm-code-border-radius);
+	overflow: hidden;
+}
+
+.file + .file {
+	border-top: 1px solid var(--ifm-color-emphasis-300);
+}
+
+.fileName {
+	display: flex;
+	gap: 0.75rem;
+	align-items: baseline;
+	padding: 0.25rem 0.75rem;
+	font-family: var(--ifm-font-family-monospace);
+	font-size: 0.85rem;
+	background: var(--ifm-color-emphasis-100);
+	border-bottom: 1px solid var(--ifm-color-emphasis-300);
+}
+
+.readOnly {
+	font-family: var(--ifm-font-family-base);
+	font-size: 0.75rem;
+	color: var(--ifm-color-emphasis-600);
+}
+
+.editor {
+	/* Bis die Höhe aus dem Inhalt feststeht. */
+	min-height: 2rem;
+}
+
+.staticCode {
+	margin: 0;
+	border-radius: 0;
+	tab-size: 4;
+}
+
+.outputHeader {
+	display: flex;
+	gap: 0.75rem;
+	align-items: center;
+	padding: 0.25rem 0.75rem;
+	font-size: 0.85rem;
+	font-weight: var(--ifm-font-weight-semibold);
+	background: var(--ifm-color-emphasis-100);
+	border-top: 1px solid var(--ifm-color-emphasis-300);
+}
+
+.status {
+	flex: 1;
+	font-weight: normal;
+	color: var(--ifm-color-emphasis-600);
+}
+
+.button {
+	padding: 0.1rem 0.6rem;
+	font-size: 0.8rem;
+	color: var(--ifm-font-color-base);
+	cursor: pointer;
+	background: transparent;
+	border: 1px solid var(--ifm-color-emphasis-400);
+	border-radius: 4px;
+}
+
+.button:hover:not(:disabled) {
+	background: var(--ifm-color-emphasis-200);
+}
+
+.output {
+	min-height: 2.5rem;
+	max-height: 300px;
+	margin: 0;
+	overflow: auto;
+	border-radius: 0;
+	tab-size: 4;
+}
+
+.outputError {
+	color: var(--ifm-color-danger);
+}
+
+.outputEmpty {
+	color: var(--ifm-color-emphasis-500);
+}
+
+/* Reiter „Tests“ und „Ausgabe“ */
+
+.tabs {
+	display: flex;
+	gap: 0.25rem;
+}
+
+.tab {
+	padding: 0.1rem 0.5rem;
+	font: inherit;
+	font-weight: normal;
+	color: var(--ifm-color-emphasis-700);
+	cursor: pointer;
+	background: transparent;
+	border: none;
+	border-bottom: 2px solid transparent;
+}
+
+.tabActive {
+	font-weight: var(--ifm-font-weight-semibold);
+	color: var(--ifm-font-color-base);
+	border-bottom-color: var(--ifm-color-primary);
+}
+
+/* Testliste */
+
+.testsMessage {
+	white-space: pre-wrap;
+}
+
+.testRow {
+	display: flex;
+	gap: 0.5rem;
+	align-items: baseline;
+	padding: 0.1rem 0;
+}
+
+.testIcon {
+	flex: none;
+	width: 1em;
+	text-align: center;
+	color: var(--ifm-color-emphasis-500);
+}
+
+/* Mit .testIcon, sonst gewinnt dessen Farbe: Der Minifier legt eine Regel, die nur die Farbe
+   setzt, mit einer gleichen aus Infima zusammen (.text--success), die vor .testIcon steht. */
+.testIcon.testPassed {
+	color: var(--ifm-color-success);
+}
+
+.testIcon.testFailed {
+	color: var(--ifm-color-danger);
+}
+
+.testBody {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 0.75rem;
+	align-items: baseline;
+	min-width: 0;
+}
+
+.testName,
+.testFailure {
+	padding: 0;
+	font: inherit;
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+	background: none;
+	border: none;
+}
+
+.testName:hover,
+.testFailure:hover {
+	text-decoration: underline;
+}
+
+.testMeta {
+	font-size: 0.8em;
+	color: var(--ifm-color-emphasis-600);
+}
+
+.testFailure {
+	flex-basis: 100%;
+	color: var(--ifm-color-danger);
+	white-space: pre-wrap;
+}
+
+.testSummary {
+	margin-top: 0.4rem;
+	padding-top: 0.3rem;
+	border-top: 1px solid var(--ifm-color-emphasis-200);
+	color: var(--ifm-color-emphasis-700);
+}
+
+/* ✓ und ✗ am Rand des Editors nach einem Testlauf */
+
+.glyphPassed::before,
+.glyphFailed::before {
+	display: block;
+	text-align: center;
+	font-weight: bold;
+}
+
+.glyphPassed::before {
+	content: '✓';
+	color: var(--ifm-color-success);
+}
+
+.glyphFailed::before {
+	content: '✗';
+	color: var(--ifm-color-danger);
+}
+
+/* Wie die Ausgabe, die ein pre ist und ihr Aussehen von Infima bekommt. */
+.testPanel {
+	padding: var(--ifm-pre-padding);
+	font-size: var(--ifm-code-font-size);
+	background: var(--ifm-pre-background);
+}

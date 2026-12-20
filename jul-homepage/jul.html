@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+	<title>JUL</title>
+	<link
+		rel="shortcut icon"
+		type="image/svg"
+		href="favicon.svg"
+	>
+	<link
+		rel="stylesheet"
+		type="text/css"
+		href="style.css"
+	>
+	<style>
+		.logo {
+			/* oben nur 1/3 der übrigen Seite margin, unten 2/3 */
+			margin-top: calc((100vh - 30rem) / 3);
+			width: 30rem;
+			/* sonst beschneidet der Viewport den Bloom am Rand der Glyphe */
+			overflow: visible;
+		}
+
+		.logo-text {
+			color: var(--logo-text);
+			margin-top: 10px;
+		}
+	</style>
+</head>
+
+<body>
+	<!-- https://yqnn.github.io/svg-path-editor/ -->
+	<svg
+		class="logo"
+		viewbox="0 0 6 6"
+	>
+		<defs>
+			<path
+				id="logo-shape"
+				d="M 0.9 3.4 A 0.4 0.4 0 0 0 1.7 3.4 L 1.7 1.3 L 2.6 1.3 L 2.6 3.4 A 1.3 1.3 0 0 1 0 3.4 M 1.7 1.3 L 2.6 1.3 L 2.6 3.4 A 0.4 0.4 0 0 0 3.4 3.4 L 3.4 1.3 L 4.3 1.3 L 4.3 3.4 A 1.3 1.3 0 0 1 1.7 3.4 M 4.3 1.3 L 4.3 3.4 A 0.4 0.4 0 0 0 4.7 3.8 L 6 3.8 L 6 4.7 L 4.7 4.7 A 1.3 1.3 0 0 1 3.4 3.4 L 3.4 1.3"
+			></path>
+			<!-- Rauschen als Lichttextur: die Alpha-Zeile der Matrix leitet die Deckkraft aus dem Rotkanal ab, Steigung 3 spreizt das flache Rauschen auf sichtbaren Kontrast -->
+			<filter
+				id="logo-wobble"
+				x="-100%"
+				y="-150%"
+				width="300%"
+				height="400%"
+				color-interpolation-filters="sRGB"
+			>
+				<feTurbulence
+					type="fractalNoise"
+					baseFrequency="0.28"
+					numOctaves="3"
+					seed="5"
+					result="noise"
+				></feTurbulence>
+				<!-- verschoben statt skaliert: eine baseFrequency-Animation wuerde um den Ursprung zoomen und den oberen Logorand dauerhaft gleich hell lassen -->
+				<feOffset
+					in="noise"
+					result="drift"
+				>
+					<animate
+						attributeName="dx"
+						values="0;-3.4;0"
+						calcMode="spline"
+						keyTimes="0;0.5;1"
+						keySplines="0.4 0 0.6 1;0.4 0 0.6 1"
+						dur="17s"
+						repeatCount="indefinite"
+					></animate>
+					<animate
+						attributeName="dy"
+						values="0;2.6;0"
+						calcMode="spline"
+						keyTimes="0;0.5;1"
+						keySplines="0.4 0 0.6 1;0.4 0 0.6 1"
+						dur="11s"
+						repeatCount="indefinite"
+					></animate>
+				</feOffset>
+				<feColorMatrix
+					in="drift"
+					type="matrix"
+					values="0 0 0 0 1
+					        0 0 0 0 0.93
+					        0 0 0 0 0.62
+					        3 0 0 0 -1.2"
+				></feColorMatrix>
+			</filter>
+			<filter
+				id="logo-bloom"
+				x="-100%"
+				y="-100%"
+				width="300%"
+				height="300%"
+			>
+				<feGaussianBlur stdDeviation="0.22"></feGaussianBlur>
+			</filter>
+			<filter
+				id="logo-ambient"
+				x="-50%"
+				y="-50%"
+				width="200%"
+				height="200%"
+			>
+				<feGaussianBlur stdDeviation="0.3"></feGaussianBlur>
+			</filter>
+			<clipPath id="logo-clip">
+				<use href="#logo-shape"></use>
+			</clipPath>
+			<g
+				id="logo-light"
+				clip-path="url(#logo-clip)"
+			>
+				<rect
+					x="0"
+					y="1.3"
+					width="6"
+					height="3.4"
+					filter="url(#logo-wobble)"
+				>
+					<animate
+						attributeName="opacity"
+						values="0.35;0.8;0.35"
+						calcMode="spline"
+						keyTimes="0;0.5;1"
+						keySplines="0.4 0 0.6 1;0.4 0 0.6 1"
+						dur="7s"
+						repeatCount="indefinite"
+					></animate>
+				</rect>
+			</g>
+		</defs>
+		<!-- konstanter Grundschein um die gesamte Form, unabhaengig vom Pulsieren -->
+		<use
+			href="#logo-shape"
+			fill="var(--logo-text)"
+			opacity="0.3"
+			filter="url(#logo-ambient)"
+		></use>
+		<use
+			href="#logo-shape"
+			fill="var(--logo-text)"
+			fill-opacity="0.82"
+		></use>
+		<!-- Filter sitzt aussen, wirkt also auf das bereits beschnittene Licht: der Bloom tritt ueber die Glyphe hinaus -->
+		<use
+			href="#logo-light"
+			filter="url(#logo-bloom)"
+		></use>
+		<use href="#logo-light"></use>
+	</svg>
+	<div
+		class="logo-text"
+	>
+		<span style="text-decoration: underline;">J</span>avaScript
+		<span style="text-decoration: underline;">U</span>niversal
+		<span style="text-decoration: underline;">L</span>anguage
+	</div>
+</body>
+
+</html>

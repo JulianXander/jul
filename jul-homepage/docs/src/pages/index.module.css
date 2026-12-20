@@ -1,0 +1,40 @@
+.hero {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 2rem 1rem;
+	/* Schwarz wie der Grund, für den das Logo gemacht ist. */
+	background: #000;
+	color: rgb(223, 194, 35);
+}
+
+.logo {
+	width: min(18rem, 60vw);
+}
+
+.tagline {
+	margin: 1rem 0 0;
+	font-family: var(--ifm-font-family-monospace);
+	font-size: clamp(1rem, 4vw, 1.5rem);
+	font-weight: bold;
+}
+
+/* Nur die Anfangsbuchstaben unterstrichen, wie im Kürzel. */
+.tagline u {
+	text-underline-offset: 0.2em;
+}
+
+.main {
+	width: 100%;
+	max-width: 48rem;
+	margin: 0 auto;
+	padding: 2rem 1rem 3rem;
+}
+
+.buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1rem;
+	justify-content: center;
+	margin-bottom: 1.5rem;
+}

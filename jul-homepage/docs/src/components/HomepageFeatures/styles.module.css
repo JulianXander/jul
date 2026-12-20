@@ -1,0 +1,20 @@
+.features {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+	gap: 2rem;
+	margin-bottom: 1rem;
+}
+
+.feature {
+	text-align: center;
+}
+
+.feature p {
+	margin: 0;
+}
+
+.featureSvg {
+	width: 4rem;
+	height: 4rem;
+	margin-bottom: 0.5rem;
+}

@@ -1,0 +1,94 @@
+---
+sidebar_position: 6
+slug: tests
+---
+
+# Tests
+
+## Tests schreiben
+
+Im Rumpf eines Tests prüft `assert(Meldung Bedingung)` eine Bedingung, ein Test kann mehrere
+enthalten. Eine Testdatei kann mehrere Tests enthalten, auch eigene Definitionen. „Prüfen“ führt
+alle aus, ▶ neben einem Test nur diesen. Ein fehlgeschlagener Test zeigt die Meldung des `assert`
+und den äußersten Aufruf der Bedingung mit seinen Argumenten.
+
+```jul live
+square = (number: Integer) => multiply(number number)
+
+test(§3 zum Quadrat§ () => assert(§ergibt 9§ equal(square(3) 9)))
+test(
+	§mehrere Zahlen§
+	() =>
+		squares = [1 2 3].map((value: Integer) => square(value))
+		assert(§drei Quadrate§ deepEqual(squares [1 4 9]))
+)
+test(§negative Zahl§ () => assert(§positives Quadrat§ equal(square(-2) 4)))
+```
+
+Steht schon beim Prüfen fest, dass eine Bedingung `false` ist, meldet der Editor den fehlschlagenden
+Test sofort als Fehler.
+
+## assert in Funktionen
+
+`assert` steht auch als eigene Zeile im Rumpf einer gewöhnlichen Funktion. Bei einem Testlauf
+schlägt der Test fehl, wenn die Bedingung `false` ist, mit der Meldung und der Stelle des `assert`.
+Bei einem normalen Lauf wird `assert` nicht ausgeführt. In `withdraw` steckt absichtlich ein Fehler,
+„Prüfen“ zeigt ihn.
+
+```jul live
+withdraw = (balance: Integer amount: PositiveInteger) :> Integer =>
+	remaining = subtract(balance 1)
+	assert(§Betrag abgezogen§ equal(add(remaining amount) balance))
+	remaining
+
+test(§withdraw§ () => assert(§10 minus 3§ equal(withdraw(10 3) 7)))
+```
+
+## assume
+
+`assume(Wert Typ)` behauptet, dass ein Wert einen Typ hat, und liefert ihn mit diesem Typ. Bei einem
+Testlauf schlägt der Test fehl, wenn die Behauptung nicht stimmt. Bei einem normalen Lauf wird
+nichts geprüft. „Prüfen“ zeigt, dass der Text `§21§` kein `Integer` ist.
+
+```jul live
+double = (value: Any) :> Integer => multiply(assume(value Integer) 2)
+
+test(§Zahl§ () => assert(§verdoppelt§ equal(double(21) 42)))
+test(§Text§ () => assert(§verdoppelt§ equal(double(§21§) 42)))
+```
+
+## Tests im eigenen Projekt
+
+`jul test` führt alle Dateien mit der Endung `.test.jul` eines Projekts aus. In VSCode stehen die
+Tests im Test Explorer.
+
+## Coverage
+
+`jul test --coverage` zählt, wie oft jede Funktion und jeder Arm eines Branchings während der Tests
+lief, und hängt an die Schlusszeile an, welcher Anteil mindestens einmal lief:
+
+```text
+tests passed - 17 tests, coverage 64 % (37/57 functions)
+```
+
+Gezählt werden alle `.jul`-Dateien des Projekts außer `.test.jul` und `node_modules`, auch Dateien,
+die kein Test importiert. Ein Arm, der nie greifen kann (JUL5152), zählt nicht mit. Im Test Explorer
+von VSCode startet das Profil „Coverage“ denselben Lauf und färbt im Editor die Zeilen, Arme und
+Funktionen ein, die nie liefen.
+
+## Übung
+
+Drücke „Prüfen“: Für eine Kiwi gibt es keinen Preis, das `assume` ist verletzt. Ändere `price` so,
+dass es für fehlende Obstsorten 0 liefert.
+
+```jul live title="price.jul"
+prices: Dictionary(Integer) = [apple = 2 pear = 3]
+price = (name: Text) :> Integer => assume(prices.getField(name) Integer)
+```
+
+```jul live title="price.test.jul" readonly
+(price) = import(§./price.jul§)
+
+test(§Apfel kostet 2§ () => assert(§Preis aus der Liste§ equal(price(§apple§) 2)))
+test(§Kiwi kostet 0§ () => assert(§fehlender Preis ist 0§ equal(price(§kiwi§) 0)))
+```

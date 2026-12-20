@@ -1,0 +1,1149 @@
+# Handbuch
+
+## Core concepts
+
+### definitions
+```
+name = §value§
+```
+Mit einem Typ (Typguard) vor dem Wert wird der Wert gegen den Typ geprüft (JUL5000), und der Name
+hat danach diesen Typ, auch wenn der Wert enger ist. Ohne Typguard hat der Name den genauen Typ des
+Werts.
+```
+x = 1                        # x ist 1
+y: Integer = 1               # y ist Integer
+effects: Dictionary(Integer) = [
+	a = 1
+	b = 2
+]
+f = (key: Text) :> Or([] Integer) =>
+	effects.getField(key)    # ohne Typguard wäre effects ein Record mit den Feldern a und b,
+	                         # getField mit einem unbekannten Schlüssel ergäbe dann Any
+```
+Wer nur prüfen will, ohne den Typ zu verbreitern, schreibt `_: Integer = x` (siehe `_`). Steht eine
+Definition als letzte Zeile eines Rumpfs, ist ihr Typguard auch der Typ des Ergebnisses, wie beim
+Rückgabetyp einer Funktion.
+#### destructuring
+```
+(
+	name1
+	name2
+) = [
+	name1 = §value1§
+	name2 = §value2§
+]
+```
+
+#### Reihenfolge der Definitionen
+Ein Name gilt erst ab seiner Definition (JUL3202). Das betrifft auch Funktionen und Typen auf
+oberster Ebene einer Datei, anders als etwa in JavaScript oder TypeScript: Eine Funktion kann nur
+aufrufen, was weiter oben in der Datei steht. Hilfsfunktionen stehen deshalb vor ihren Nutzern.
+```
+isEven = (n: Integer) => n.modulo(2).equal(0)
+countEven = (values: List(Integer)) => values.filter((value) => isEven(value)).length()
+```
+Umgekehrt (`countEven` vor `isEven`) meldet der Compiler `'isEven' is used before it is defined.`
+
+Eine Funktion darf sich selbst aufrufen, ein Typ darf sich selbst referenzieren (siehe
+[Rekursive Typen](#rekursive-typen)). Wechselseitige Rekursion geht dagegen nicht, weil eine der
+beiden Definitionen immer vor der anderen steht. Stattdessen fasst man die beteiligten Funktionen
+zu einer zusammen, die sich selbst aufruft.
+
+### Typen
+Ein Typ ist eine Menge von möglichen Werten, die eine Variable annehmen kann.
+Per Konvention beginnen Typvariablen und Funktionen, die Typen liefern mit einem Großbuchstaben (Pascalcase).
+
+#### Ein Dictionary-Typ ist geschlossen
+Ein Dictionary hat genau die Felder seines Typs. Ein weiteres Feld ist nur erlaubt, wenn es Empty ist:
+```
+x: [a: Integer] = [a = 1]           # ok
+x: [a: Integer] = [a = 1 b = []]    # ok
+x: [a: Integer] = [a = 1 b = 2]     # Fehler
+```
+Fehlt ein Feld, ist es ein Fehler, auch wenn sein Typ Empty zulässt. Dann steht das Feld mit Empty da:
+```
+x: [a: Integer b: Integer] = [a = 1]                # Fehler
+x: [a: Integer b: Or([] Integer)] = [a = 1]         # Fehler
+x: [a: Integer b: Or([] Integer)] = [a = 1 b = []]  # ok
+```
+Ein Feld mit `?` darf im Wert fehlen. Ist es da, muss sein Wert zum Typ passen, Empty gilt nur, wenn der Typ es zulässt:
+```
+x: [a: Integer b?: Text] = [a = 1]                  # ok
+x: [a: Integer b?: Text] = [a = 1 b = §s§]          # ok
+x: [a: Integer b?: Text] = [a = 1 b = []]           # Fehler
+x: [a: Integer b?: Or([] Text)] = [a = 1 b = []]    # ok
+```
+Ein Wert, bei dem `b` fehlen darf, passt nicht auf einen Typ mit Pflichtfeld `b`. Das `?` ist nur in einem Dictionary-Typ erlaubt, nicht an Parametern oder in einem Dictionary-Literal.
+Ein Tuple hat genau so viele Elemente, wie sein Typ nennt. Zu viele und zu wenige sind ein Fehler, ebenso eine List:
+```
+y: [Integer Integer] = [1 2]        # ok
+y: [Integer Integer] = [1 2 3]      # Fehler
+y: [Integer Integer] = [1]          # Fehler
+```
+Wer eine beliebige Anzahl fordern will, schreibt `List(X)`. Bei Funktionen nimmt ein Rest-Parameter die übrigen Argumente auf:
+```
+f = (...args: Or([] List(Integer))) => args
+```
+Beim Aufruf werden überzählige Argumente verworfen. Ein Kopf eines Zweigs (`[Integer] => …`) prüft nur die Positionen, die er nennt, weitere Argumente sind zulässig.
+
+#### Anwendungen von Typen
+1. Funktionsparameter
+
+	Insbesondere bei Verzweigung
+2. Funktionsrückgabe
+3. Definition
+
+#### Die verschieden Arten von Typdefinitionen
+1. Spezifischer Wert
+2. Dictionary Type Literal
+3. Function Type Literal
+4. Builtin Types
+5. Predicate Function
+
+#### Dictionary Type Literal
+```
+MyDictionaryType = [
+	field1: Text
+	field2: Integer
+]
+```
+
+#### Function Type Literal
+```
+MyFunctionType = (param1: Text) :> Any
+```
+Statt `:>` gibt es zwei weitere Pfeile, die eine Aussage über die Reinheit (Purity) der Funktion
+treffen: `->` sichert unbedingt zu, dass die Funktion pure ist (deterministisch und ohne
+Seiteneffekte, unabhängig davon, was ihr übergeben wird), `~>` sagt, dass sie es nicht ist. `:>`
+überlässt die Purity dem Kontext: bei einem Parameter etwa der konkreten Funktion, die später
+übergeben wird.
+
+Ein Sonderfall dieses Kontexts ist die Argument-Regel für Funktionen höherer Ordnung: Ruft eine
+Funktion einen eigenen funktionswertigen Parameter auf, ist der Aufruf dieser Funktion rein, sofern
+alle übergebenen Funktionen ihrerseits rein sind. `map` etwa ist an sich selbst `:>` (nicht `->`):
+`map(values add)` ist pure, `map(values log)` nicht, je nachdem, was als `transform` übergeben wird.
+
+Bei einem Function Literal (mit Rumpf) bestimmt der Rumpf die Purity, wenn der Pfeil fehlt oder
+`:>` geschrieben ist: lässt er sich als pure beweisen, gilt `->`; lässt er sich als unrein beweisen,
+gilt `~>`; ruft er nur deshalb unentscheidbar etwas auf, weil er einen eigenen funktionswertigen
+Parameter aufruft, gilt die Argument-Regel von oben. Ein geschriebenes `->` muss zum Rumpf passen —
+ruft er nachweislich etwas Unreines auf, ist das ein Fehler (JUL5101); ist er nur wegen eines
+eigenen Parameters unentscheidbar, wird das geschriebene `->` ohne Fehler auf die Argument-Regel
+herabgesetzt (angezeigt als `:>`). `~>` gilt dagegen immer wie geschrieben, unabhängig vom Rumpf.
+Bei einem Function Type Literal (ohne Rumpf, z. B. an einem Parameter) gibt es keinen Rumpf zu
+prüfen — dort gilt der Pfeil unverändert als Zusicherung.
+```
+myAdd = (a: Integer b: Integer) -> Integer => a.add(b)
+logAndReturn = (value: Any) ~> Any =>
+	log(value)
+	value
+```
+Rückgabepfeil und `=>` dürfen auf eigenen Zeilen stehen, eine Ebene tiefer eingerückt als die Zeile,
+in der der Funktionskopf beginnt. Hinter jedem Pfeil steht der Operand in derselben Zeile oder als
+eingerückter Block darunter:
+```
+myAdd = (
+	a: Integer
+	b: Integer
+)
+	-> Integer
+	=> a.add(b)
+
+SumType = (A: Type B: Type) => Or(And(Integer And(A B)) And(Fraction Or(A B)))
+mySubtract = (a: Rational b: Rational)
+	->
+		SumType(TypeOf(a) TypeOf(b))
+	=>
+		subtract(a b)
+```
+Die einzeilige Form bleibt gültig. Bricht der Rückgabepfeil um, bricht auch `=>` um; nur `=>`
+umzubrechen und den Rückgabetyp in der Kopfzeile zu lassen ist erlaubt. Der Rückgabepfeil darf die
+Kopfzeile nicht beenden (JUL1106). Branching und Funktionstypen als Rückgabetyp stehen immer als
+Block unter dem Rückgabepfeil (JUL1107):
+```
+F = (a: Integer)
+	:>
+		(b: Integer) :> Integer
+```
+Hat ein Function Literal einen Rückgabetyp, liefert jeder Aufruf diesen Typ, auch wenn der Rumpf
+enger ist. Der Rumpf wird gegen den Rückgabetyp geprüft (JUL5100). Ohne Rückgabetyp gilt der Typ
+des Rumpfs. Ein Aufruf mit konstanten Argumenten wird ausgerechnet und liefert seinen Wert.
+```
+toCode = (n: Integer) :> Or(Integer Text) => n
+useCode = (n: Integer) =>
+	code: Integer = toCode(n)
+	code
+```
+Hier meldet der Checker `code` (JUL5000): `toCode(n)` ist `Or(Integer Text)`. Ohne `:> Or(Integer
+Text)` wäre `toCode(n)` ein `Integer`.
+
+#### Predicate Function
+Eine Funktion in Typ-Position ist ein Prädikat: Ein Wert erfüllt den Typ, wenn die Funktion für
+ihn `true` liefert.
+```
+isEven = (n: Integer) => n.modulo(2).equal(0)
+x: isEven = 4
+f = (a: isEven) => a
+```
+Der Wert wird als einziges Argument übergeben. Passt er nicht auf die Parameter, erfüllt er das
+Prädikat nicht; `f(§x§)` ist deshalb ein Fehler. Nur genau `true` zählt, jedes andere Ergebnis
+erfüllt das Prädikat nicht.
+
+Als Typ zulässig ist jede reine Funktion, die `true` liefern kann (sonst JUL5002). Prädikate
+werden wie andere Funktionen, die einen Wert liefern, klein geschrieben.
+
+Ein Prädikat lässt sich überall verwenden, wo ein Typ stehen kann, auch in `Or`, `And`, `Not`
+und `List` und als Kopf einer Verzweigung:
+```
+describe = (n: Integer) :> Text =>
+	n ?
+		[isEven] => §gerade§
+		[Not(isEven)] => §ungerade§
+```
+Ist der Wert konstant, wird das Prädikat schon beim Prüfen ausgerechnet: `y: isEven = 3` ist ein
+Fehler. Das gilt auch für ein Prädikat, das ein Aufruf mit konstanten Argumenten liefert:
+```
+divisibleBy = (divisor: NonZeroInteger) =>
+	(dividend: Integer) =>
+		dividend.modulo(divisor).equal(0)
+z: divisibleBy(5) = 44
+```
+Hier meldet der Checker `z`.
+
+Das Function Type Literal ist davon nicht betroffen: `(x: Any) :> Boolean` beschreibt Funktionen
+mit dieser Signatur. Wer die Menge meint, die nur genau eine bestimmte Funktion enthält, schreibt
+`TypeOf(f)`.
+
+#### Bedingte Typen
+`:?` wählt einen Rückgabetyp abhängig von den Typen der Argumente:
+```
+subtract = native(
+	(minuend: Rational subtrahend: Rational)
+		->
+			(TypeOf(minuend) TypeOf(subtrahend)) :?
+				[Integer Integer] => Integer
+				[Integer Fraction] => Fraction
+				[Fraction Integer] => Fraction
+				() => Rational
+	§js … §
+)
+```
+Die Operanden in der Klammer werden als Kollektion der Reihe nach mit den Köpfen der Zweige
+verglichen. Der Kopf ist ein Typ, `()` passt auf alles. Für jeden Zweig gilt:
+
+| Operanden ↔ Kopf | Wirkung |
+|---|---|
+| liegen ganz im Kopf | Ergebnis des Zweigs gilt, die folgenden Zweige werden nicht mehr betrachtet |
+| haben nichts mit dem Kopf gemeinsam | Zweig wird übersprungen |
+| liegen teilweise im Kopf | Ergebnis des Zweigs gilt, weiter mit dem nächsten Zweig |
+
+Der Rückgabetyp ist die Vereinigung aller geltenden Ergebnisse:
+
+| Aufruf | Rückgabetyp |
+|---|---|
+| `subtract(3 1)` mit Integern | `Integer` |
+| mit `minuend: Fraction`, `subtrahend: Integer` | `Fraction` |
+| mit zwei Fractions | `Rational` |
+| mit `minuend: Rational`, `subtrahend: Integer` | `Rational` |
+
+Trifft kein Zweig, ist der Rückgabetyp `Never`. `:?` steht nur als Rückgabetyp, und zwar immer als
+Block unter dem Rückgabepfeil (JUL1107, JUL5153). Ein Zweig bindet in seinem Kopf keinen Namen
+(JUL5154). Ohne Argumente, etwa im Hover auf die Funktion, zeigt der Editor die Vereinigung aller
+Ergebnisse, hier `Rational`.
+
+Eine eigene Funktion mit bedingtem Rückgabetyp wird gegen die Vereinigung aller Ergebnisse
+geprüft. So bleibt erhalten, wie das Ergebnis von den Argumenten abhängt:
+```
+getIsBlank = (texts: Or([] List(Text)))
+	:>
+		TypeOf(texts) :?
+			[Empty] => Empty
+			() => List(Boolean)
+	=> texts.map((text = value) => text.equal(§§))
+```
+Mit `texts: List(Text)` liefert der Aufruf `List(Boolean)`, mit `Or([] List(Text))` den Typ
+`Or([] List(Boolean))`.
+
+#### Rekursive Typen
+Eine Typdefinition darf sich selbst referenzieren:
+```
+Tree = [
+	value: Integer
+	children: List(Tree)
+]
+```
+Erlaubt ist das nur, wenn zwischen der Definition und der Selbstreferenz ein Feld, eine List, ein
+Tuple, ein Stream oder eine Funktion liegt. Ohne einen solchen Schritt ist es ein Fehler:
+```
+Bad = Or(Integer Bad)
+```
+
+### Funktionen
+#### Funktionen aufrufen
+```
+log(§hallo§)
+
+test1 = add(1 2)
+test2 = add(
+	1
+	2
+)
+test3 = 1.add(2)
+```
+Die runde Klammer ist die Argumentliste, eckige Klammern sind Daten. Derselbe Inhalt
+bedeutet daher je nach Klammer etwas anderes:
+```
+myFunction(a = 1 b = 2)     # zwei benannte Argumente
+myFunction([a = 1 b = 2])   # ein Dictionary als ein Argument
+
+restFunction(1 2)           # restParameter = [1 2]
+restFunction([1 2])         # restParameter = [[1 2]]
+```
+Benannte Argumente stehen in der Reihenfolge der Parameter. Ein Argument darf fehlen, wenn der
+Parametertyp Empty zulässt:
+```
+f = (a: Integer b: Or([] Integer) c: Integer) => a
+
+f(a = 1 b = 2 c = 3)        # ok
+f(a = 1 c = 3)              # ok, b fehlt
+f(c = 3 a = 1)              # Fehler JUL2501: a steht nach c
+```
+Ein Spread in der Argumentliste muss eine List sein:
+```
+werte = [1 2 3]
+f(...werte)                 # ok
+```
+Ein Dictionary lässt sich nicht spreaden (JUL2502).
+
+Eine Kette aus Aufrufen mit `.` darf über mehrere Zeilen laufen. Dann steht jedes Glied in einer
+eigenen Zeile, eine Ebene tiefer als die Zeile, in der der Ausdruck beginnt. Zwischen den Gliedern
+dürfen Kommentarzeilen stehen, eine Leerzeile beendet die Kette:
+```
+evenDoubled = values
+	.filter(isEven)
+	# .filter(isPositive)
+	.map(double)
+```
+Die erste Zeile enthält dann nur, was vor dem ersten `.` steht (JUL1116).
+#### Funktionen erzeugen
+```
+test1 = (arg1: Text) =>
+	log(arg1)
+```
+
+### Verzweigung (branching)
+```
+myResult = someExpression ?
+	[Text] => §it is a Text§
+	[4] => §it is the Integer 4§
+	(x: Any) =>
+		log(§hi§ x)
+		§it is something else§
+```
+
+Das `?` steht mit einem Leerzeichen davor am Ende der Zeile, die Zweige stehen eingerückt darunter.
+Links vom `?` stehen die Argumente, bis zum `=`, `=>` oder `:` davor bzw. über die ganze Zeile. Ein
+Ausdruck ohne Klammer ist genau ein Argument. Eine runde Klammer ist die Argumentliste wie bei einem
+Aufruf, mit mehreren, benannten oder gespreadeten Argumenten. Eine eckige Klammer ist ein einziges
+Argument, eine Liste. Hier zuerst ein Argument, dann zwei, dann ein Argument, die Liste `[a b]`:
+```
+size = count ?
+	[0] => §keins§
+	() => §einige§
+sum = (a b) ?
+	(x: Integer y: Integer) => x.add(y)
+	() => 0
+pair = [a b] ?
+	[[1 2]] => §eins zwei§
+	() => §anders§
+```
+
+Geht ein Argument über mehrere Zeilen, steht `) ?` in der letzten. Hinter einer Aufrufkette, deren
+Glieder in eigenen Zeilen stehen, ist `?` ein Fehler (JUL1123), die Kette bekommt vorher einen Namen.
+```
+_ = and(
+	first.greaterInteger(0)
+	second.greaterInteger(0)
+) ?
+	[true] => log(§beide positiv§)
+```
+
+Wird über das Ergebnis eines Vergleichs wie `greaterInteger` oder `equal` verzweigt, hat der
+verglichene Wert in jedem Zweig den passenden Typ. Das gilt auch über einen Namen für das
+Ergebnis und für ein Feld, dessen Container dann auf die passende Variante eingeschränkt ist. Die
+übrigen Argumente des Vergleichs müssen Literale sein oder die Länge einer benannten Liste
+(`values.length()`), auch über einen Namen oder plus/minus eine Konstante.
+```
+takesBig = (big: GreaterInteger(1)) => big
+f = (value: Integer) =>
+	value.greaterInteger(1) ?
+		[true] => takesBig(value)   # value: GreaterInteger(1)
+		[false] => value            # value: höchstens 1
+
+g = (value: Integer) =>
+	isBig = value.greaterInteger(1)
+	isBig ?
+		[true] => takesBig(value)
+		[false] => 0
+
+State = Or([phase: §draw§ drawn: Integer] [phase: §battle§ attacker: Integer])
+h = (state: State) :> Integer =>
+	state/phase.equal(§battle§) ?
+		[true] => state/attacker
+		[false] => state/drawn
+```
+
+`not` kehrt die Aussage um. Ist `and(…)` true, gilt jedes Argument als true, ist `or(…)` false,
+gilt jedes Argument als false. Im jeweils anderen Zweig bleiben die Typen unverändert. Die
+Argumente müssen einzeln dastehen, nicht als Spread.
+```
+add2 = (first: Or([] Integer) second: Or([] Integer)) :> Integer =>
+	and(first.equal().not() second.equal().not()) ?
+		[true] => first.add(second)   # first, second: Integer
+		[false] => 0
+
+elementOrZero = (values: List(Integer) index: Integer) :> Integer =>
+	and(index.greaterInteger(0) index.greaterInteger(values.length()).not()) ?
+		[false] => 0
+	values.getElement(index)   # Integer, ohne Empty
+```
+
+#### Verzweigung als Anweisung
+
+Steht eine Verzweigung als Anweisung im Rumpf einer Funktion, beendet ein passender Zweig die
+Funktion: Sein Wert ist das Ergebnis. Passt kein Zweig, geht es mit der nächsten Zeile weiter. Der
+Code darunter sieht den Wert ohne die Typen der Zweige davor.
+```
+describe = (value: Or([] Integer Text)) :> Text =>
+	value ?
+		[Empty] => §leer§
+	value ?
+		[Integer] => §Zahl§
+	value   # value: Text
+```
+
+Steht die Verzweigung am Ende des Rumpfs und passt kein Zweig, ist das Ergebnis ein `Error`.
+Decken die Zweige jeden Wert ab, etwa mit einem Zweig `() =>`, wird der Code darunter nie
+ausgeführt (JUL5152).
+
+Wann welche Form: Eine Verzweigung als Anweisung fängt einen Sonderfall ab (Early Exit), darunter
+steht der Normalfall, egal ob eine Zeile oder viele. Sonderfall ist das, was den Normalfall
+verhindert: ein fehlender Wert, ein Fehler, eine nicht erfüllte Bedingung. Sind die Fälle
+gleichrangig, stehen alle als Zweige da, der letzte als Catch-all `() =>`.
+```
+# Sonderfall abfangen, darunter der Normalfall mit eingeengtem Typ
+getAtk = (atk: Or([] Integer)) :> Integer =>
+	atk ?
+		[Empty] => 0
+	atk
+
+# nicht umgekehrt: der Normalfall im Zweig, der Standardwert darunter sieht aus wie der Normalfall
+getAtk = (atk: Or([] Integer)) :> Integer =>
+	atk ?
+		[Integer] => atk
+	0
+
+# gleichrangige Fälle
+isKnown = (entry: Or([] Entry)) :> Boolean =>
+	entry ?
+		[Entry] => true
+		() => false
+```
+Lässt sich der Sonderfall nicht direkt als Typ benennen, hilft `Not`: `[Not(Deck)] => …`.
+
+In einem Callback beendet ein passender Zweig nur den Callback:
+```
+withoutTwos = [1 2 3].map(
+	(value) =>
+		value ?
+			[2] => 0
+		value
+)   # [1 0 3]
+```
+
+Eine zugewiesene Verzweigung und eine Verzweigung als Argument beenden nichts. Für einen bedingten
+Seiteneffekt, nach dem es weitergeht, wird die Verzweigung an `_` zugewiesen:
+```
+f = (value: Integer) =>
+	_ = value ?
+		[0] => log(§null§)
+		() => []
+	value.add(1)
+```
+
+Auf oberster Ebene einer Datei ist eine Verzweigung als Anweisung ein Fehler (JUL3002).
+
+### _
+
+`_` steht anstelle eines Namens und bindet nichts. Der Wert wird verworfen und lässt sich nicht
+lesen (JUL3205). `_` darf mehrfach im selben Rumpf und in derselben Parameterliste stehen.
+```
+f = () =>
+	_ = log(§start§)        # Definition
+	(_ second) = [1 2]      # Destructuring: überspringt eine Position
+	second
+
+indexes = [5 6].map((_ index) => index)   # Parameter: [1 2]
+```
+
+Mit Typ prüft `_` den Wert, ohne ihn zu binden: `_: Integer = x`. Als letzter Ausdruck eines
+Rumpfs ist `_ = …` ein Fehler (JUL3206), dort ist der Wert das Ergebnis.
+
+### import
+```
+myImportedThing = import(§./some-file.jul§)
+```
+Eine Datei exportiert ihre Top-Level-Definitionen (`x = …`). Top-Level-Destructuring wird nicht
+exportiert, auch dann nicht, wenn es einen Import zerlegt:
+```
+(a) = import(§./a.jul§)    # a ist nur in dieser Datei sichtbar
+b = import(§./b.jul§)      # b wird exportiert
+```
+Wer einen importierten Wert weitergeben will, bindet ihn mit einer Definition.
+
+Eine Datei darf sich nicht selbst importieren, auch nicht über andere Dateien
+([JUL3180](error-codes#jul3180)). Ein zyklischer Import hält Build und Testlauf auf.
+
+Funktionen aus `.ts`- und `.js`-Dateien gelten als unrein (`~>`). Mit `@pure` im JSDoc gelten sie
+als rein (`->`), geprüft wird das nicht. Hat die Funktion einen Parameter, der eine Funktion
+aufnehmen kann (ein Callback, `any` oder ein Parameter ohne Annotation), gilt für sie die
+Argument-Regel wie für `map`: Der Aufruf ist rein, wenn die übergebenen Funktionen rein sind.
+Callback-Typen in der Signatur bleiben `:>`.
+```ts
+/** @pure */
+export function double(a: bigint): bigint { return a * 2n; }
+export function show(text: string): void { console.log(text); }
+```
+```
+(double show) = import(§./util.ts§)
+# double: (a: Integer) -> Integer
+# show: (text: Text) ~> Empty
+```
+
+TS-`bigint` wird zu `Integer`. An der Grenze wandelt der Compiler um: Die TS-Funktion bekommt
+`bigint`, Jul bekommt Integer in seiner Laufzeitdarstellung zurück (siehe [Integer zur
+Laufzeit](#zur-laufzeit)), auch in Listen, Records und Callbacks. Das kostet je Aufruf. Für oft
+aufgerufene Funktionen gibt es den TS-Typ `CanonicalInteger`, den man in TS selbst definiert. Er
+wird nicht umgewandelt, die Funktion muss ganze Zahlen im sicheren Bereich als `number` liefern:
+```ts
+type CanonicalInteger = number | bigint;
+const maxSafe = BigInt(Number.MAX_SAFE_INTEGER);
+export function next(value: CanonicalInteger): CanonicalInteger {
+	if (typeof value === 'number' && value < Number.MAX_SAFE_INTEGER) {
+		return value + 1;
+	}
+	const result = BigInt(value) + 1n;
+	return result <= maxSafe && result >= -maxSafe ? Number(result) : result;
+}
+```
+
+Mit einem Typ als zweitem Argument hat der Import diesen Typ. Der Compiler prüft den Wert der Datei
+dagegen (JUL3170):
+```
+cards = import(§./cards.json§ Dictionary([name: Text attack: Integer]))
+```
+Ohne Typ hat ein JSON-Import den Typ seines Literals. Mit Typ lässt sich der Wert wie jeder andere
+benutzen, zum Beispiel `cards.getField(key)` mit einem Schlüssel, der erst zur Laufzeit feststeht.
+
+Eine Datei über 1 MB hat ohne Typ den Typ `Any`. Mit Typ prüft der Build sie trotzdem, der Editor
+lädt sie nicht und übernimmt den Typ ungeprüft.
+
+TODO value, definitions import
+TODO js, ts, json, yaml
+
+### Kommentare
+```
+# hallo
+```
+
+Steht direkt nach `#` ein Wort, ohne Leerzeichen, ist der Kommentar eine Anweisung. Bekannt sind
+`#region`, `#endregion`, `#ignore` und `#TODO`, ein anderes Wort ist eine Warnung
+([JUL2902](error-codes#jul2902)).
+
+#### Regions
+```
+#region someLabel
+test1 = 1
+test2 = 2
+#endregion someLabel
+```
+
+#### Warnungen abschalten
+```
+#ignore JUL2800 lebt so lange wie die App
+state$ = create$(Integer 0)
+```
+Siehe [Warnungen abschalten](error-codes#warnungen-abschalten).
+
+#### TODO
+```
+#TODO Fehlerbehandlung für leere Antworten
+response$ = httpTextRequest$(url §get§ 5000f)
+```
+`#TODO` markiert einen offenen Punkt und wird im Editor hervorgehoben. Andere Schreibweisen am
+Anfang eines Kommentars, etwa `# TODO` oder `#todo`, sind eine Warnung
+([JUL2903](error-codes#jul2903)).
+
+`jul todo` listet alle `#TODO` der `*.jul` unterhalb des Ordners der `jul-config.yaml`
+(ausgenommen `node_modules`, die Ausgabeordner der Ziele und Ordner, deren Name mit `.` beginnt), je mit
+Position und Text. Im Terminal von VS Code lässt sich die Position anklicken:
+```text
+src/main.jul:12:1  Fehlerbehandlung für leere Antworten
+src/ui/game-ui.jul:643:8  player 2 berücksichtigen
+2 TODOs in 2 files
+```
+
+### Build
+`jul` baut nach der `jul-config.yaml` im aktuellen Ordner, eine andere gibt `--config pfad` an.
+`entryFilePath` nennt die Einstiegsdatei, `targets` die Ziele, mindestens eines. Geprüft wird
+einmal, dann wird jedes Ziel in seinen Ausgabeordner `outputFolder` (relativ zur Config) gebaut,
+das Ergebnis ist dort `bundle.js`:
+```yaml
+entryFilePath: src/main.jul
+targets:
+  - platform: browser
+    outputFolder: out/web
+  - platform: node
+    outputFolder: out/cli
+    cli: true
+```
+`platform` ist `node` (läuft mit Node.js) oder `browser` (läuft in einer Webseite, eingebunden mit
+`<script>`). `cli: true` gibt es nur bei `node`: Das Bundle beginnt dann mit einem Shebang und ist
+ausführbar. Jeder Build leert die Ausgabeordner vorher, deshalb dürfen die Ausgabeordner zweier Ziele
+weder gleich sein noch einander enthalten.
+
+Ins Bundle kommen alle importierten Dateien, auch `.ts` und `.js` samt den Dateien, die sie
+importieren. Neben `bundle.js` liegt `bundle.js.map` (siehe [Debuggen](#debuggen)). npm-Pakete, die
+eine `.ts`- oder `.js`-Datei importiert, behandeln die Plattformen verschieden:
+
+- `node`: Das Paket bleibt außerhalb des Bundles. `bundle.js` lädt es beim Start, Node sucht es in
+  `node_modules` ab dem Ordner des Bundles aufwärts. Dort muss es also installiert sein. Module von
+  Node wie `fs` lassen sich ebenso importieren.
+- `browser`: Das Paket kommt mit ins Bundle, zur Laufzeit braucht es kein `node_modules`. Module von
+  Node gibt es dort nicht ([JUL3182](error-codes#jul3182)).
+
+### Tests
+Tests stehen in Dateien, deren Name auf `.test.jul` endet. Ein Test ist ein Aufruf von `test` mit
+einem Namen und einem Callback ohne Parameter, der `[]` liefert. Geprüft wird mit
+`assert(message condition)`: Der Test ist bestanden, wenn der Callback durchläuft, ohne dass eine
+Bedingung `false` ist, ein `assume` verletzt ist oder etwas wirft:
+```jul live title="fibonacci.test.jul"
+(fibonacci) = import(§./fibonacci.jul§)
+
+test(§die 12. Zahl ist 144§ () => assert(§12. Zahl§ equal(fibonacci(12) 144)))
+test(
+	§die ersten Zahlen§
+	() =>
+		assert(§erste Zahl§ equal(fibonacci(1) 1))
+		assert(§die ersten vier§ deepEqual(map([1 2 3 4] (value) => fibonacci(value)) [1 1 2 3]))
+)
+```
+```jul live title="fibonacci.jul"
+fibonacciHelper = (
+	countdown: Integer
+	current: Integer
+	previous: Integer
+) =>
+	countdown ?
+		[0] => previous
+	fibonacciHelper(subtract(countdown 1) add(current previous) current)
+fibonacci = (x: Integer) =>
+	fibonacciHelper(x 1 0)
+```
+Der Name ist ein Text-Literal ohne Interpolation ([JUL2701](error-codes#jul2701)) und innerhalb der
+Datei eindeutig ([JUL2703](error-codes#jul2703)). `test` steht auf oberster Ebene der Datei
+([JUL2702](error-codes#jul2702)) und wird nur direkt aufgerufen ([JUL2704](error-codes#jul2704)).
+
+`jul test` checkt alle `*.test.jul` unterhalb des Ordners der `jul-config.yaml` samt ihrer
+Importe (ausgenommen `node_modules`, die Ausgabeordner der Ziele und Ordner, deren Name mit `.` beginnt), führt die Tests aus und endet mit Exit-Code 1, sobald einer fehlschlägt oder der Code einen Fehler
+hat. Fehler im Code halten den Lauf nicht auf, was der Code an einer fehlerhaften Stelle tut, ist
+nicht festgelegt. Ausnahme ist ein zyklischer Import ([JUL3180](error-codes#jul3180)). Dabei entsteht
+keine Datei. Für einen fehlgeschlagenen Test werden seine Stelle und die Meldung des `assert`
+ausgegeben, dahinter, wenn die Bedingung ein Aufruf ist, dieser mit seinen Argumenten, und die
+Stelle des `assert`. Lange Werte der Argumente sind gekürzt, `message` nicht:
+```text
+✓ die 12. Zahl ist 144
+✗ die ersten Zahlen (fibonacci.test.jul:4:1)
+    assert failed: die ersten vier: deepEqual([1 1 2 3] [1 1 2 4]) returned false (fibonacci.test.jul:8:3)
+```
+Ein Test bricht beim ersten fehlgeschlagenen `assert` ab.
+Wirft ein Test, steht hinter der Meldung die Stelle in der `.jul`-Datei, an der es geworfen hat:
+```text
+✗ negativ (fibonacci.test.jul:11:1)
+    threw Maximum call stack size exceeded (fibonacci.jul:16:9)
+```
+`jul test` prüft jedes `assume`, das der Lauf erreicht, auch in importierten Dateien. Geprüft wird,
+was der Typ des Werts offen lässt: Bei einem Wert vom Typ `Or([] Card)` und `assume(card Card)` nur,
+ob er nicht leer ist, bei einem Wert vom Typ `Any` der ganze Typ. Ist die Behauptung verletzt, schlägt
+der Test fehl, mit der Stelle des `assume`:
+```text
+✗ ziehen (deck.test.jul:8:1)
+    assume violated: [] is not Card (deck.jul:21:9)
+```
+Nicht geprüft werden ein Typ, den der Wert schon hat, der Typ `Any` und ein Typ, der von einem
+Parameter abhängt (`TypeOf(values)/ElementType`). Von einem Funktionstyp wird nur geprüft, dass der
+Wert eine Funktion ist. Im normalen Build prüft `assume` nichts (außer mit `checkAssertions`, siehe
+unten), außerhalb von `*.test.jul` warnt der Compiler deshalb bei jedem `assume`, dessen Typ er nicht
+beweisen kann ([JUL2509](error-codes#jul2509)). Verletzt ein `assume` auf oberster
+Ebene einer Datei die Behauptung, lässt sich die Testdatei nicht laden:
+```text
+✗ deck.test.jul failed to load
+    assume violated: [] is not Card (deck.jul:3:7)
+```
+Die übrigen Testdateien laufen weiter.
+
+`assert` steht auch außerhalb von Tests, etwa als Nachbedingung an der Stelle, die einen Wert
+berechnet. Es steht als eigene Zeile im Rumpf und liefert `[]`:
+```
+abheben = (konto: Integer betrag: PositiveInteger) =>
+	neu = subtract(konto betrag)
+	assert(§Betrag abgezogen§ equal(add(neu betrag) konto))
+	neu
+```
+`jul test` prüft jedes `assert`, das der Lauf erreicht, auch in importierten Dateien. Ist die
+Bedingung `false`, schlägt der Test fehl, ausgegeben wie bei einem `assert` im Test:
+```text
+✗ abheben (konto.test.jul:3:1)
+    assert failed: Betrag abgezogen: equal(4 5) returned false (konto.jul:3:2)
+```
+`message` wird nur bei einem Bruch ausgewertet. Im normalen Build fällt `assert` samt Argumenten
+weg, Seiteneffekte der Argumente also auch. Eine Definition, die nur in `assert` verwendet wird,
+berechnet der Build trotzdem ([JUL2508](error-codes#jul2508), nicht gemeldet in `*.test.jul`
+und für importierte Namen). `assert` wird nur direkt aufgerufen
+([JUL2505](error-codes#jul2505)), eine Bedingung, die schon beim Compilieren feststeht, meldet der
+Compiler ([JUL2506](error-codes#jul2506), [JUL2507](error-codes#jul2507)). In `*.test.jul` ist
+eine solche Bedingung der Normalfall, wenn sie `true` ist, und ein fehlschlagender Test, wenn sie
+`false` ist ([JUL5200](error-codes#jul5200)).
+
+Mit `checkAssertions: true` in der `jul-config.yaml` prüft auch der normale Build jedes `assume`
+und `assert`. Ein Bruch wirft dann eine Exception mit Meldung und Stelle:
+```yaml
+entryFilePath: main.jul
+targets:
+  - platform: node
+    outputFolder: out
+checkAssertions: true
+```
+Für einen Build mit Prüfungen neben dem normalen eignet sich eine zweite Config-Datei, gewählt mit
+`--config`.
+
+Bestandene Tests erscheinen grün, fehlgeschlagene rot. Was Tests oder importierte Dateien mit `log`
+ausgeben, steht zwischen den Ergebnissen. Die Zusammenfassung folgt am Ende neben dem Logo, etwa
+`tests failed - 2 tests, 1 failed`.
+
+Mit `--name` laufen nur die Tests, deren Name genau übereinstimmt, die übrigen zählen als
+übersprungen. Gibt es keinen Test dieses Namens, endet der Lauf mit Exit-Code 1. Mit `--file`
+laufen nur die Tests dieser Testdatei, eine Datei, die keine `*.test.jul` unterhalb des Projekts
+ist, beendet den Lauf mit Exit-Code 1. Beide Optionen lassen sich wiederholen:
+```shell
+jul test --name "die 12. Zahl ist 144"
+jul test --file fibonacci.test.jul --name "die 12. Zahl ist 144" --name "die ersten Zahlen"
+```
+
+Mit `--coverage` zählt `jul test`, wie oft jedes Funktionsliteral lief, und hängt an die
+Zusammenfassung an, welcher Anteil mindestens einmal lief, abgerundet:
+```text
+tests passed - 17 tests, coverage 64 % (37/57 functions)
+```
+Jeder Arm einer Verzweigung ist ein eigenes Funktionsliteral, auch der Normalfall unter einer
+[Verzweigung als Anweisung](#verzweigung-als-anweisung). Gezählt wird bei jedem Aufruf, bei einer
+Funktion, die sich in Tail-Position selbst aufruft, einmal je Aufruf von außen, ihre Arme je
+Durchlauf. Gemessen werden alle `.jul`-Dateien unterhalb des Ordners der `jul-config.yaml` außer
+`*.test.jul` und `node_modules`, auch Dateien, die kein Test importiert. Ein Arm, der nie greifen kann
+([JUL5152](error-codes#jul5152)), zählt nicht mit. Mit `--file` oder `--name` bezieht sich der Anteil
+weiter auf das ganze Projekt.
+
+Mit `--report` schreibt `jul test` zusätzlich je Ereignis eine JSON-Zeile in eine Datei, mit
+absoluten Pfaden und 1-basierten Positionen:
+```text
+{"type":"result","file":"…/fibonacci.test.jul","name":"die ersten Zahlen","location":{"file":"…/fibonacci.test.jul","row":4,"column":1},"failure":"assert failed: die ersten vier: deepEqual([1 1 2 3] [1 1 2 4]) returned false","failureLocation":{"file":"…/fibonacci.test.jul","row":8,"column":3},"durationMs":0.1}
+{"type":"compileFailed","errors":[{"file":"…/deck.jul","row":1,"column":17,"message":"JUL3180: Import cycle: deck.jul -> card.jul -> deck.jul"}]}
+{"type":"loadFailed","file":"…/deck.test.jul","failure":"assume violated: [] is not Card","failureLocation":{"file":"…/deck.jul","row":3,"column":7}}
+{"type":"coverage","coveredCount":4,"functionCount":4,"files":[{"file":"…/fibonacci.jul","functions":[{"name":"fibonacciHelper","start":{"row":9,"column":19},"end":{"row":16,"column":70},"count":10},{"start":{"row":15,"column":3},"end":{"row":15,"column":18},"count":10},{"start":{"row":16,"column":2},"end":{"row":16,"column":70},"count":48},…],"branchings":[{"start":{"row":14,"column":2},"end":{"row":16,"column":70},"arms":[1,2]}],"lines":[{"row":9,"count":1},{"row":14,"count":10},{"row":15,"count":10},{"row":16,"count":48},…]}]}
+{"type":"finished","testCount":2,"failedCount":1,"skippedCount":0}
+```
+`failure` fehlt bei einem bestandenen Test, `failureLocation` gibt es nur, wenn ein `assert` oder
+`assume` verletzt ist oder der Test geworfen hat. `compileFailed` steht da, wenn der Lauf gar nicht
+beginnt, etwa wegen eines zyklischen Imports. `coverage` gibt es nur mit
+`--coverage`, vor `finished`: je Datei die Funktionsliterale mit Bereich und Anzahl der Aufrufe,
+`name` nur bei einer benannten Funktion, je Verzweigung ihre Arme als Indizes in `functions` und je
+Zeile mit Code eine Anzahl. Eine Zeile zählt wie das innerste Funktionsliteral, in dessen Rumpf sie
+steht, die erste Zeile einer Funktion wie die Definition, die Zeile eines Arms wie der Arm.
+Zeilen auf oberster Ebene zählen 1, wenn die Datei geladen wurde.
+
+In VSCode erscheinen alle Tests im **Test Explorer**, neben jedem `test(...)` steht ein ▶ zum
+Ausführen und Debuggen. Ein fehlgeschlagener Test zeigt seine Meldung an der Stelle im Editor.
+Das Profil **Coverage** startet den Lauf mit `--coverage` und färbt im Editor Zeilen, Arme und
+Funktionen ein. Ausgeführt wird mit dem global installierten `jul`.
+
+Steht schon beim Compilieren fest, dass die Bedingung eines `assert` in einer Testdatei `false` ist,
+meldet der Compiler den fehlschlagenden Test sofort als Fehler ([JUL5200](error-codes#jul5200)), auch
+im Editor. `jul test` führt den Test trotzdem aus und meldet ihn als fehlgeschlagen.
+
+`test` ist nur in Testdateien erlaubt ([JUL2700](error-codes#jul2700)), und eine Testdatei lässt
+sich nur aus einer anderen Testdatei importieren ([JUL3150](error-codes#jul3150)).
+
+### Debuggen
+Der Build schreibt neben das Bundle seine Source Map `bundle.js.map`. Stacktraces und der Debugger
+zeigen damit auf die `.jul`-Datei statt auf das erzeugte JavaScript. Gemappt wird je Zeile: jeder
+Ausdruck auf oberster Ebene und jeder Ausdruck in einem Funktionsrumpf. Eingebundene `.ts`- und
+`.js`-Dateien sind ebenfalls gemappt.
+
+Stacktraces zeigen nur dann auf die `.jul`-Datei, wenn Node mit `--enable-source-maps` läuft:
+```shell
+node --enable-source-maps out/bundle.js
+```
+Mit `cli: true` im Ziel steht das schon im Shebang des Bundles. `jul test` braucht
+es nicht.
+
+In VSCode lassen sich Breakpoints direkt in `.jul`-Dateien setzen. Einen Test debuggt man am
+einfachsten über den Test Explorer (▶ mit Rechtsklick, „Debug Test“). Alles andere startet man im
+**JavaScript Debug Terminal** (Befehl „Debug: JavaScript Debug Terminal“): Jeder Node-Prozess, der
+darin läuft, hält an den Breakpoints, der Build ebenso wie ein einzelner Test:
+```shell
+node out/bundle.js
+jul test --name "die 12. Zahl ist 144"
+```
+„Step into“ überspringt die Laufzeitbibliothek und landet direkt in der aufgerufenen JUL-Funktion.
+
+## Primitives
+
+### Empty
+```
+test1 = []
+```
+
+### Boolean
+```
+test1 = true
+test2 = false
+```
+
+### Integer
+```
+test1 = 4
+```
+
+#### Grenzen
+`GreaterInteger(n)` ist der Typ der ganzen Zahlen größer als `n`, `LessInteger(n)` der Typ der
+ganzen Zahlen kleiner als `n`. Beide Grenzen sind strikt, `n` selbst gehört nicht dazu, und beide
+enthalten nur ganze Zahlen, kein `Float`.
+```
+x: GreaterInteger(0) = 1   # ok
+y: GreaterInteger(0) = 0   # Fehler
+z: GreaterInteger(0) = 1f  # Fehler
+PositiveInteger = GreaterInteger(0)
+```
+Eine inklusive Grenze entsteht mit `Or`, ein Bereich mit `And`:
+```
+# 1 bis 10, beide inklusive
+Index = And(
+	PositiveInteger
+	Or(10 LessInteger(10))
+)
+```
+
+#### Zur Laufzeit
+`Integer` ist unbeschränkt. In JavaScript ist ein Integer eine `number`, solange er im sicheren
+Bereich liegt (±2^53 − 1), darüber ein `bigint`. Der Compiler wählt die Darstellung nach dem Wert,
+im Jul-Code ändert sich nichts. Liegt der Bereich einer Rechnung laut Typ sicher darin (etwa mit
+Grenzen wie oben), entfällt die Prüfung auf Überlauf.
+
+Integer und Float unterscheidet der Compiler statisch. Zur Laufzeit sind `2` und `2f` dieselbe
+`number`: Eine Verzweigung über `Or(Integer Float)` schickt einen ganzzahligen Float in den
+Integer-Zweig.
+
+Ein Integer passt überall, wo ein `Float` erwartet wird, wenn er sicher im Bereich ±(2^53 − 1)
+liegt: ein Literal oder ein Typ mit beiden Grenzen. Ein `Integer` ohne Grenzen passt nicht, er
+könnte größer sein und würde gerundet. Ein `Float` passt umgekehrt nie an `Integer` oder `Rational`.
+```
+x: Float = 6                                              # ok
+d = divideFloat(5 2)                                      # ok
+f = (a: Integer) => divideFloat(a 2f)                     # Fehler
+g = (a: And(Integer GreaterInteger(0) LessInteger(10))) => divideFloat(a 2f)   # ok
+```
+
+### Fraction
+Eine Zahl mit Dezimalpunkt und ohne `f` ist ein exakter Bruch, kein Float. Der Compiler kürzt ihn,
+ein Bruch mit Nenner 1 ist ein Integer.
+```
+a = 0.5    # Fraction [numerator: 1 denominator: 2]
+b = 0.50   # dasselbe wie 0.5
+c = 2.0    # Integer 2
+d = -0.5   # [numerator: -1 denominator: 2]
+e = 0.5f   # Float
+```
+`Fraction` ist ein Record aus `numerator: Integer` und `denominator: NonZeroInteger`, auch zur
+Laufzeit. `Rational` ist `Or(Integer Fraction)`. Die Rechenfunktionen `add`, `subtract`, `multiply`
+und `divide` rechnen exakt mit `Rational` und liefern einen Integer, wo das Ergebnis ganzzahlig ist.
+Für Float gibt es eigene Funktionen (`addFloat`, `divideFloat`, …).
+```
+x = add(0.5 1)      # [numerator: 3 denominator: 2]
+y = add(0.5 0.5)    # Integer 1
+z = divide(1 3)     # [numerator: 1 denominator: 3]
+```
+Fraction und Float sind disjunkt: `0.5` passt nicht an `Float`, `0.5f` nicht an `Fraction` oder
+`Rational`. Umwandeln mit `rationalToFloat`.
+```
+f: Float = 0.5                   # Fehler
+g: Float = 0.5f                  # ok
+h: Float = 0.5.rationalToFloat() # ok
+```
+
+### Float64
+```
+test1 = 4f
+test2 = 0.5f
+```
+
+### Text
+
+#### Inline
+```
+test1 = §hallo§
+```
+
+#### Multiline
+```
+test1 = §
+	Hallo
+	# Kommentar (nicht Teil des Werts)
+	Welt
+§
+```
+Der Wert ist `"Hallo\nWelt"`. Die Zeilen sind durch Umbrüche getrennt, die Einrückung und der Umbruch vor
+dem schließenden `§` gehören nicht dazu. Eine Leerzeile vor dem `§` ergibt einen Umbruch am Ende.
+
+#### Interpolation
+```
+test1 = 4
+test2 = §test1: §(test1)§
+```
+
+#### Eingebettete Sprachen
+Eine Sprachkennung direkt vor dem öffnenden `§` kennzeichnet Text in einer anderen Sprache. Bekannt
+sind `html`, `js`, `regex` und `sql`, eine andere Kennung ist ein Fehler (JUL1013). Folgt auf `kennung§`
+ein Zeilenumbruch, ist der Text mehrzeilig, sonst einzeilig.
+```
+greeting = html§<b>Hallo</b>§
+htmlText = html§
+	<div>
+		Hallo Welt
+	</div>
+§
+```
+Escapes und Interpolation gelten wie in jedem Text. Ein Text mit `regex` ist kein Text, sondern ein
+`Regex` (siehe unten).
+
+### Regex
+Ein `regex§`-Literal ist ein regulärer Ausdruck ohne Flags, zur Laufzeit ein JavaScript-`RegExp`. Der
+Typ kennt die Gruppen des Patterns, ein ungültiges Pattern ist ein Fehler (JUL2350).
+```
+datePattern = regex§^(?<year>[0-9]{4})-(?<month>[0-9]{2})(-(?<day>[0-9]{2}))?$§
+```
+Mehrzeilig werden die Zeilen ohne Umbruch und ohne Einrückung verbunden, Kommentarzeilen sind erlaubt:
+```
+datePattern = regex§
+	# Jahr
+	^(?<year>[0-9]{4})-
+	# Monat
+	(?<month>[0-9]{2})
+§
+```
+
+`matchRegex(text pattern)` sucht das erste Match. Ohne Match ist das Ergebnis Empty, sonst ein Record:
+
+- `namedCaptures`: ein Feld je benannter Gruppe, Empty ohne benannte Gruppen.
+- `unnamedCaptures`: das ganze Match, dann jede Gruppe in der Reihenfolge ihrer öffnenden Klammer.
+
+Eine Gruppe, die sicher am Match beteiligt ist, hat den Typ `Text`, eine unter `?`, `*`, `{0,…}`
+oder in einem Zweig von `|` den Typ `Or([] Text)`.
+```
+captures = matchRegex(§2026-10§ datePattern)/namedCaptures
+# Or(Empty [year: Text month: Text day: Or(Empty Text)])
+```
+
+Interpolierbar ist nur ein `Regex`. Es wird als Einheit eingesetzt, ein Quantor dahinter gilt für das
+ganze Teilmuster. Ein Text kommt über `escapeRegex` hinein und matcht dann genau sich selbst
+(JUL5180):
+```
+separator = escapeRegex(§.§)
+versionPattern = regex§^([0-9]+)§(separator)([0-9]+)$§
+```
+
+Ein Pattern, das erst zur Laufzeit feststeht, erzeugt `parseRegex(text)`. Das Ergebnis ist
+`Or(Regex Error)`, seine Gruppen sind unbekannt: Die Captures sind dann `Or([] Text)`.
+
+## Complex values
+
+### Error
+
+Ein Error ist ein gewöhnlicher Wert mit einer Meldung. Er wird zurückgegeben, nicht geworfen.
+`error` erzeugt einen Error aus einem Text.
+
+```
+fail = error(§Etwas ist schiefgegangen§)
+```
+
+Funktionen, die scheitern können, geben `Or(X Error)` zurück. Der Aufrufer unterscheidet die Fälle
+über den Typ.
+
+```
+parse = (text: Text) => parseFloat(text) ?
+	(e: Error) => error(§Keine Zahl§)
+	(n: Float) => n
+```
+
+### Date
+
+## Container
+
+| Container | Wert heißt | Identifier | Typ des Identifiers |
+|---|---|---|---|
+| List | Element | Index (ab 1) | PositiveInteger |
+| Dictionary | Feld | Key | Text |
+
+### List
+Eine List besteht aus Elementen.
+Jedes Element wird über seinen Index angesprochen, einen 1-basierten PositiveInteger.
+
+Inline
+```
+test1 = [1 2 3 4 §hallo§]
+```
+
+Multiline
+```
+test1 = [
+	1
+	2
+	true
+	[1 2 3]
+	[
+		4
+		5
+		6
+	]
+]
+```
+
+#### Index prüfen
+`getElement` liefert Empty, wenn der Index hinter dem Ende liegt. Ist geprüft, dass der Index
+nicht größer ist als die Länge derselben Liste, liefert es nur den Elementtyp. Die Prüfung kann
+eine Verzweigung über einen Vergleich sein (siehe [Verzweigung](#verzweigung-branching)) oder ein
+Typmuster im Branch-Kopf. Die Länge einer anderen Liste genügt nicht.
+```
+elementOrEmpty = (values: List(Integer) index: PositiveInteger) =>
+	values.getElement(index)   # Or([] Integer)
+
+elementOrZero = (values: List(Integer) index: PositiveInteger) :> Integer =>
+	index.greaterInteger(values.length()) ?
+		[true] => 0
+	values.getElement(index)   # Integer
+
+elementOrZeroByPattern = (values: List(Integer) index: PositiveInteger) :> Integer =>
+	index ?
+		[GreaterInteger(values.length())] => 0
+	values.getElement(index)   # Integer
+```
+
+### Dictionary
+Ein Dictionary besteht aus Feldern.
+Jedes Feld wird über seinen Key angesprochen, einen Text.
+
+Inline
+```
+test1 = [a = 1 b = 2]
+```
+
+Multiline
+```
+test1 = [
+	key1 = 1
+	key2 = 3
+	blub = [
+		sub1 = §hallo§
+	]
+]
+```
+
+#### Schlüssel prüfen
+`getField` liefert Empty, wenn der Key fehlt. `KeyOf(dictionary)` ist der Typ der Keys, die genau
+dieses Dictionary hat, auch mit leerem Wert. Mit einem solchen Key liefert `getField` nur den
+Elementtyp. Ein Text wird zum Key über `hasField` oder ein Typmuster im Branch-Kopf. Die Keys eines
+anderen Dictionary gleichen Typs genügen nicht, ebenso wenig die eines Aufrufergebnisses: Zwei Aufrufe
+liefern vielleicht verschiedene Werte.
+```
+cards: Dictionary(Card) = …
+CardId = KeyOf(cards)
+
+getCard = (id: CardId) :> Card =>
+	cards.getField(id)   # Card
+
+cardOrDefault = (id: Text) :> Card =>
+	id ?
+		[Not(CardId)] => defaultCard
+	cards.getField(id)   # Card
+
+knownIds = (ids: List(Text)) :> Or([] List(CardId)) =>
+	ids.filter((value) => cards.hasField(value))
+```
+Keys, die das Dictionary selbst liefert, sind schon vom Typ `KeyOf`: der Key im Callback von
+`mapDictionary`, `findField` und `findKey` und das Ergebnis von `findKey` (oder Empty).
+```
+allIds = cards.mapDictionary((value key) => key).toList()   # Or([] List(CardId))
+```
+Bei einem Record-Typ ist jedes Pflichtfeld ein Key: `x: KeyOf(r) = §a§` mit `r = [a = 1]`. Ein Feld mit
+`?` darf fehlen und ist deshalb keiner.
+
+### Stream
+Ein Stream repräsentiert einen Wert, der sich über die Zeit verändern kann.
+Der Stream enthält immer den aktuellen (letzten) Wert, beginnend mit einem Startwert.
+Mit push kann der Wert geändert Werten.
+Auf Wertänderung kann mit subscribe reagiert werden.
+Wenn der Stream completed ist, dann kann sicht der Wert nicht mehr ändern.
+Per Konvention enden Streamvariable und Funktionen, die Streams liefern mit $ (Finnish Notation).
+
+#### Stream Operationen
+TODO
+getCurrentValue
+ValueType
+push
+subscribe
+complete
+
+#### Stream erzeugen
+TODO
+
+#### Stream transformieren
+TODO
+
+## Schnellen Code schreiben
+
+Records, die oft gelesen und kopiert werden (Spielzustand, Simulationen, Schleifen über viele Elemente), laufen am schnellsten, wenn alle Werte eines Typs dieselben Felder haben.
+
+- **Pflichtfelder statt `?`:** Ein Typ ohne `?`-Felder hat in jedem Wert dieselbe Schlüsselmenge. Ein `?`-Feld, das mal fehlt und mal da ist, erzeugt Werte mit verschiedener Form.
+- **Jedes Feld im Literal nennen, auch leere:** `b: Or([] X)` verlangt `b = []` im Literal. Das ist gewollt, der Schlüssel steht dann immer da.
+- **Kopieren mit Spread:** `[...state turn = 2]` behält die Schlüsselmenge von `state`. Der Wert danach hat dieselben Felder wie vorher.
+- **`?` nur dort, wo ein fehlender Schlüssel etwas bedeutet:** zum Beispiel bei JSON-Daten, in denen das Feld fehlen darf und `null` etwas anderes heißt.
+
+```
+# alle Zustände haben dieselben Felder
+Counter = [value: Integer note: Or([] Text)]
+a: Counter = [value = 1 note = []]
+b: Counter = [...a value = 2]
+
+# Werte mit und ohne note haben verschiedene Schlüssel
+Label = [value: Integer note?: Text]
+c: Label = [value = 1]
+d: Label = [value = 1 note = §x§]
+```
+
+## Namenskonventionen
+
+| Notation | betrifft | Beispiel |
+|---|---|---|
+| Camel case | Variablen, Parameter, Felder | myVariable |
+| Pascal case | Typvariablen | MyType |
+| Finnish Notation | Streamvariablen | myTimer$, MyType$ |
+| Kebap case | Dateinamen | my-example.jul |
