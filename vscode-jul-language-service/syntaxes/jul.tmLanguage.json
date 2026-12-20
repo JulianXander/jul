@@ -1,0 +1,468 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "scopeName": "source.jul",
+  "fileTypes": [
+    ".jul"
+  ],
+  "patterns": [
+    {
+      "include": "#expression"
+    }
+  ],
+  "repository": {
+    "expression": {
+      "patterns": [
+        {
+          "name": "constant.numeric",
+          "match": "-?[0-9]+(\\.[0-9]+)?(f?)",
+          "captures": {
+            "2": {
+              "name": "keyword.operator.expression.float.jul"
+            }
+          }
+        },
+        {
+          "name": "meta.embedded.block",
+          "begin": "\\b(html)(§)",
+          "beginCaptures": {
+            "1": {
+              "name": "string.jul"
+            },
+            "2": {
+              "name": "constant.character.escape.jul"
+            }
+          },
+          "end": "(§)(?![(§#])",
+          "endCaptures": {
+            "1": {
+              "name": "constant.character.escape.jul"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#textContent"
+            },
+            {
+              "begin": "(?=.)",
+              "end": "([^§]*)((?=§)|\\n)",
+              "contentName": "meta.embedded.block.html",
+              "endCaptures": {
+                "1": {
+                  "name": "meta.embedded.block.html",
+                  "patterns": [
+                    {
+                      "include": "text.html.basic"
+                    }
+                  ]
+                }
+              },
+              "patterns": [
+                {
+                  "include": "text.html.basic"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "meta.embedded.block",
+          "begin": "\\b(js)(§)",
+          "beginCaptures": {
+            "1": {
+              "name": "string.jul"
+            },
+            "2": {
+              "name": "constant.character.escape.jul"
+            }
+          },
+          "end": "(§)(?![(§#])",
+          "endCaptures": {
+            "1": {
+              "name": "constant.character.escape.jul"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#textContent"
+            },
+            {
+              "begin": "(?=.)",
+              "end": "([^§]*)((?=§)|\\n)",
+              "endCaptures": {
+                "1": {
+                  "name": "meta.embedded.block.javascript",
+                  "patterns": [
+                    {
+                      "include": "source.js"
+                    }
+                  ]
+                }
+              },
+              "contentName": "meta.embedded.block.javascript",
+              "patterns": [
+                {
+                  "include": "source.js"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "meta.embedded.block",
+          "begin": "\\b(regex)(§)",
+          "beginCaptures": {
+            "1": {
+              "name": "string.jul"
+            },
+            "2": {
+              "name": "constant.character.escape.jul"
+            }
+          },
+          "end": "(§)(?![(§#])",
+          "endCaptures": {
+            "1": {
+              "name": "constant.character.escape.jul"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#textContent"
+            },
+            {
+              "include": "#regexContent"
+            }
+          ]
+        },
+        {
+          "name": "string.jul",
+          "begin": "\\b([a-zA-Z][0-9a-zA-Z]*)(§)",
+          "beginCaptures": {
+            "1": {
+              "name": "string.jul"
+            },
+            "2": {
+              "name": "constant.character.escape.jul"
+            }
+          },
+          "end": "(§)(?![(§#])",
+          "endCaptures": {
+            "1": {
+              "name": "constant.character.escape.jul"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#textContent"
+            }
+          ]
+        },
+        {
+          "name": "string.jul",
+          "begin": "§",
+          "beginCaptures": {
+            "0": {
+              "name": "constant.character.escape.jul"
+            }
+          },
+          "end": "(§)(?![(§#])",
+          "endCaptures": {
+            "1": {
+              "name": "constant.character.escape.jul"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#textContent"
+            }
+          ]
+        },
+        {
+          "name": "keyword.operator.expression.branching.jul",
+          "match": ":\\?"
+        },
+        {
+          "match": "\\?(?=:)"
+        },
+        {
+          "name": "keyword.operator.expression.branching.jul",
+          "match": "\\?"
+        },
+        {
+          "name": "keyword.operator.expression.function.jul",
+          "match": "=>"
+        },
+        {
+          "name": "keyword.operator.expression.returntype.jul",
+          "match": "(:|-|~)>"
+        },
+        {
+          "name": "import-call.jul",
+          "begin": "(import)\\(",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.control.import.jul"
+            }
+          },
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#expression"
+            }
+          ]
+        },
+        {
+          "name": "test-call.jul",
+          "begin": "\\b(test)\\(",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.control.test.jul"
+            }
+          },
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#expression"
+            }
+          ]
+        },
+        {
+          "name": "assume-call.jul",
+          "begin": "\\b(assume)\\(",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.control.assume.jul"
+            }
+          },
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#expression"
+            }
+          ]
+        },
+        {
+          "name": "assert-call.jul",
+          "begin": "\\b(assert)\\(",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.control.assert.jul"
+            }
+          },
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#expression"
+            }
+          ]
+        },
+        {
+          "name": "function-call.jul",
+          "begin": "([a-zA-Z][0-9a-zA-Z]*\\$?)\\(",
+          "beginCaptures": {
+            "1": {
+              "name": "entity.name.function"
+            }
+          },
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#expression"
+            }
+          ]
+        },
+        {
+          "name": "meta.structure.jul",
+          "begin": "\\[",
+          "end": "\\]",
+          "patterns": [
+            {
+              "include": "#expression"
+            }
+          ]
+        },
+        {
+          "name": "entity.object.jul",
+          "begin": "\\(",
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#expression"
+            }
+          ]
+        },
+        {
+          "name": "entity.name.type.jul",
+          "match": "[A-Z][0-9a-zA-Z]*"
+        },
+        {
+          "name": "variable.jul",
+          "match": "[a-zA-Z][0-9a-zA-Z]*\\$"
+        },
+        {
+          "name": "constant.language.boolean.jul",
+          "match": "\\b(true|false)\\b"
+        },
+        {
+          "name": "keyword.control.import.jul",
+          "match": "\\bimport\\b(?!\\()"
+        },
+        {
+          "name": "keyword.control.test.jul",
+          "match": "\\btest\\b(?!\\()"
+        },
+        {
+          "name": "keyword.control.assume.jul",
+          "match": "\\bassume\\b(?!\\()"
+        },
+        {
+          "name": "keyword.control.assert.jul",
+          "match": "\\bassert\\b(?!\\()"
+        },
+        {
+          "name": "variable.language.discard.jul",
+          "match": "(?<![0-9a-zA-Z_$])_(?![0-9a-zA-Z_$])"
+        },
+        {
+          "name": "variable.other.constant.jul",
+          "match": "[a-z][0-9a-zA-Z]*"
+        },
+        {
+          "include": "#comment"
+        },
+        {
+          "name": "definition.jul",
+          "match": "="
+        }
+      ]
+    },
+    "comment": {
+      "patterns": [
+        {
+          "name": "punctuation.definition.tag.jul",
+          "begin": "\\t*#(end)?region",
+          "end": "\\n"
+        },
+        {
+          "name": "punctuation.definition.tag.jul",
+          "begin": "\\t*#ignore\\b",
+          "end": "\\n"
+        },
+        {
+          "name": "invalid.jul",
+          "begin": "\\t*#TODO\\b",
+          "end": "\\n"
+        },
+        {
+          "name": "comment.jul",
+          "begin": "\\t*#",
+          "end": "\\n"
+        }
+      ]
+    },
+    "regexContent": {
+      "patterns": [
+        {
+          "name": "constant.character.escape.regexp",
+          "match": "\\\\(?:x\\h{2}|u\\h{4}|c[A-Za-z]|k<[^>§]*>|[1-9][0-9]*|[^§])"
+        },
+        {
+          "name": "keyword.control.anchor.regexp",
+          "match": "\\^|\\$"
+        },
+        {
+          "name": "keyword.operator.quantifier.regexp",
+          "match": "[?+*]|\\{[0-9]+(,[0-9]*)?\\}"
+        },
+        {
+          "name": "keyword.operator.or.regexp",
+          "match": "\\|"
+        },
+        {
+          "name": "constant.other.character-class.regexp",
+          "match": "\\."
+        },
+        {
+          "name": "constant.other.character-class.set.regexp",
+          "begin": "\\[\\^?",
+          "end": "\\]|(?=§(?![(§#]))",
+          "patterns": [
+            {
+              "include": "#textContent"
+            },
+            {
+              "name": "constant.character.escape.regexp",
+              "match": "\\\\(?:x\\h{2}|u\\h{4}|c[A-Za-z]|[^§])"
+            },
+            {
+              "name": "keyword.operator.range.regexp",
+              "match": "-"
+            }
+          ]
+        },
+        {
+          "name": "meta.group.regexp",
+          "begin": "(\\()(\\?<[^>=!§]+>|\\?:|\\?=|\\?!|\\?<=|\\?<!)?",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.group.regexp"
+            },
+            "2": {
+              "name": "punctuation.definition.group.assertion.regexp"
+            }
+          },
+          "end": "(\\))|(?=§(?![(§#]))",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.group.regexp"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#textContent"
+            },
+            {
+              "include": "#regexContent"
+            }
+          ]
+        }
+      ]
+    },
+    "textContent": {
+      "patterns": [
+        {
+          "name": "constant.character.escape.jul",
+          "match": "§#"
+        },
+        {
+          "name": "comment.jul",
+          "begin": "^\\t*#",
+          "end": "\\n"
+        },
+        {
+          "name": "constant.character.escape.jul",
+          "match": "§§"
+        },
+        {
+          "name": "string.interpolation.jul",
+          "begin": "§\\(",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.template-expression.begin"
+            }
+          },
+          "end": "\\)",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.template-expression.end"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#expression"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

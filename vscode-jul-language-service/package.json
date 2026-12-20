@@ -1,0 +1,144 @@
+{
+	"name": "vscode-jul",
+	"publisher": "JulianXander",
+	"version": "0.0.1",
+	"displayName": "JUL",
+	"description": "JUL language support",
+	"categories": [
+		"Programming Languages"
+	],
+	"icon": "icons/icon.png",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/JulianXander/vscode-jul-language-client"
+	},
+	"engines": {
+		"vscode": "^1.91.0"
+	},
+	"activationEvents": [
+		"workspaceContains:**/*.test.jul"
+	],
+	"contributes": {
+		"languages": [
+			{
+				"id": "jul",
+				"extensions": [
+					".jul"
+				],
+				"icon": {
+					"light": "./icons/jul.svg",
+					"dark": "./icons/jul.svg"
+				},
+				"configuration": "./language-configuration.json"
+			}
+		],
+		"grammars": [
+			{
+				"language": "jul",
+				"scopeName": "source.jul",
+				"path": "./syntaxes/jul.tmLanguage.json",
+				"embeddedLanguages": {
+					"meta.embedded.block.html": "html",
+					"meta.embedded.block.javascript": "javascript"
+				}
+			}
+		],
+		"snippets": [
+			{
+				"language": "jul",
+				"path": "./snippets.json"
+			}
+		],
+		"colors": [
+			{
+				"id": "jul.emptyLiteralForeground",
+				"description": "Farbe des Empty-Literals [], das ein eigener Wert ist und kein leeres Klammernpaar",
+				"defaults": {
+					"dark": "#569CD6",
+					"light": "#0000FF",
+					"highContrast": "#569CD6",
+					"highContrastLight": "#0000FF"
+				}
+			}
+		],
+		"semanticTokenTypes": [
+			{
+				"id": "typeConstructor",
+				"description": "Funktion, die einen Typ liefert, wie List oder Or"
+			}
+		],
+		"semanticTokenScopes": [
+			{
+				"language": "jul",
+				"scopes": {
+					"variable.stream": [
+						"variable"
+					],
+					"typeConstructor": [
+						"constant.numeric"
+					]
+				}
+			}
+		],
+		"breakpoints": [
+			{
+				"language": "jul"
+			}
+		],
+		"configurationDefaults": {
+			"debug.javascript.terminalOptions": {
+				"skipFiles": [
+					"<node_internals>/**",
+					"**/jul-compiler/out/**",
+					"**/jul-compiler/src/runtime/**"
+				]
+			},
+			"editor.semanticTokenColorCustomizations": {
+				"rules": {
+					"*.impure:jul": {
+						"italic": true
+					}
+				}
+			},
+			"[jul]": {
+				"editor.detectIndentation": false,
+				"editor.formatOnType": true,
+				"editor.insertSpaces": false,
+				"editor.tabSize": 2,
+				"editor.wordSeparators": "`~!@#%^&*()-=+[{]}\\|;:'\",.<>/?§",
+				"files.eol": "\n"
+			}
+		},
+		"yamlValidation": [
+			{
+				"fileMatch": "*jul-config.yaml",
+				"url": "./node_modules/jul-lsp-server/node_modules/jul-compiler/src/compiler/jul-config-schema.json"
+			}
+		]
+	},
+	"extensionDependencies": [
+		"redhat.vscode-yaml"
+	],
+	"main": "./out/extension",
+	"scripts": {
+		"build": "rimraf out && npx tsc",
+		"convert-grammar": "npx js-yaml syntaxes/jul.tmLanguage.yaml > syntaxes/jul.tmLanguage.json",
+		"package": "vsce package --skip-license --no-dependencies",
+		"install-vsix": "code --install-extension vscode-jul-0.0.1.vsix",
+		"test-deploy": "npm run package && npm run install-vsix && npm run copy-modules",
+		"copy-modules": "run-script-os",
+		"copy-modules:nix": "copyfiles --follow ./node_modules/** \"$HOME/.vscode/extensions/julianxander.vscode-jul-0.0.1\"",
+		"copy-modules:windows": "copyfiles --follow ./node_modules/** \"%USERPROFILE%/.vscode/extensions/julianxander.vscode-jul-0.0.1\""
+	},
+	"dependencies": {
+		"jul-lsp-server": "file:../jul-language-server",
+		"vscode-languageclient": "^10.1.1"
+	},
+	"devDependencies": {
+		"@types/node": "^24.13.3",
+		"@types/vscode": "1.91",
+		"js-yaml": "^5.4.1",
+		"run-script-os": "^1.1.6",
+		"typescript": "^6.0.3"
+	}
+}
