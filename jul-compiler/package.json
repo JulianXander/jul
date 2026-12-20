@@ -18,7 +18,8 @@
 	"license": "ISC",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/JulianXander/jul-compiler.git"
+		"url": "git+https://github.com/JulianXander/jul.git",
+		"directory": "jul-compiler"
 	},
 	"scripts": {
 		"build": "rimraf out && npx tsc -p tsconfig.build.json && copyfiles --flat src/runtime/core-lib.jul out/runtime && node scripts/prepare-bundle-runtime.mjs",

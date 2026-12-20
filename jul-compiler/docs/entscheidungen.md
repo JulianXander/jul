@@ -10,6 +10,32 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Monorepo
+
+- **20.12.2026, angenommen** (umgesetzt, Repo `JulianXander/jul`).
+- **Idee:** `jul-compiler`, `jul-language-server`, `jul-examples`, `vscode-jul-language-service` und
+  `jul-homepage` in einem Git-Repo statt fünf, die Projekte bleiben Unterordner mit ihren Namen.
+- **Begründung:** Die Repos änderten sich fast immer gemeinsam, in den sechs Monaten davor an 56 von
+  69 Tagen mit Commits in mehreren Repos. Eine Sprachänderung verteilte sich auf bis zu fünf Commits,
+  ein alter Stand ließ sich nicht als Ganzes auschecken (der Language Server hing per `file:` am
+  Arbeitsstand des Compilers, nicht an einem Commit), `git bisect` über Projektgrenzen ging nicht, ein
+  Worktree isolierte nur ein Repo, und `CLAUDE.md` im Wurzelordner war unversioniert.
+- **Verworfen:** ein Meta-Repo, das die fünf Ordner ignoriert (versioniert nur die Wurzeldateien,
+  hält nicht fest, welche Stände zusammenpassen). Submodules (ein zweiter Commit für jeden Zeiger,
+  losgelöster HEAD nach dem Auschecken). Beides verwaltet die Trennung, statt sie aufzuheben, obwohl
+  die Projekte keine unabhängigen Releases und keine getrennten Beteiligten haben.
+- **Verworfen: npm workspaces.** Im Monorepo zeigt `file:` auf denselben Checkout, die Stände passen
+  damit je Commit zusammen, und npm verlinkt den Ordner wie bei workspaces. Workspaces brächten nur
+  Bequemlichkeit (ein `npm install`, eine Lock-Datei), legten die Abhängigkeiten aber ins
+  `node_modules` des Wurzelordners, an dem `copy-modules` und `vsce package` der Extension scheitern.
+  Jedes Projekt behält seine `package.json` und sein `node_modules`, es gibt keine Root-`package.json`.
+- **Verworfen: `git subtree add`.** Die alten Commits blieben auf den alten Pfaden, `git log` auf eine
+  Datei fände sie nur mit `--follow`. Stattdessen `git filter-repo --to-subdirectory-filter` je Repo,
+  danach ein Merge pro Repo: Alle Commits liegen auf den neuen Pfaden.
+- **Was gilt:** Veröffentlicht wird je Projekt aus seinem Unterordner, `repository` in der
+  `package.json` nennt `directory`. Tags tragen das Projekt als Präfix (`jul-compiler@0.0.2`). Die
+  alten Repos sind archiviert und verweisen auf `jul`.
+
 ## Eigener Bundler statt webpack
 
 - **20.12.2026, angenommen** (umgesetzt, `bundle` in `src/compiler/bundler.ts`, Resolver in

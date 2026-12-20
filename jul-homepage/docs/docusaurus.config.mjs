@@ -138,7 +138,7 @@ const config = {
 						label: 'Dokumentation',
 					},
 					{
-						href: 'https://github.com/JulianXander/jul-compiler',
+						href: 'https://github.com/JulianXander/jul',
 						label: 'GitHub',
 						position: 'right',
 					},

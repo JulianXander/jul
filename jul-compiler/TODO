@@ -1,3 +1,10 @@
+-monorepo (docs/entscheidungen.md, Monorepo), offen:
+	-lsp-snapshot hängt an den ignorierten out-ordnern in jul-examples (die completion für dateipfade listet sie), auf einem frischen klon ohne gebaute beispiele weicht er in einer zeile ab
+	-extension bündeln (client und server mit compiler je zu einer datei): das .vsix enthält heute keine abhängigkeiten (--no-dependencies, copy-modules) und taugt nicht für den marketplace. erst danach wären npm workspaces möglich
+	-jul-compiler/package.json braucht ein files-feld (out), heute landen quellen, tests und docs im npm-paket
+	-github pages: workflow mit actions/upload-pages-artifact und actions/deploy-pages, der compiler und language server baut, dann die homepage. vorher die url entscheiden (eigene domain oder julianxander.github.io/jul/), url, baseUrl und projectName in docusaurus.config.mjs passen zu keiner
+	-alte statische dateien der homepage neben docs/ (jul.html, roadmap.html, style.css, favicon.svg): übernehmen oder löschen
+	-jul-language-server/README.md (npm link ../jul-compiler) ist veraltet
 -statische Test-Erreichbarkeit im Language Server: Funktionen markieren, die kein Test über Referenzen erreicht (live, ohne Testlauf), ergänzt jul test --coverage (docs/entscheidungen.md, Coverage für jul test)
 -jul test --coverage:
 	-Teillauf (--file, --name): die Quote bezieht sich weiter aufs ganze Projekt und sinkt entsprechend, die Schlusszeile kennzeichnet das nicht
