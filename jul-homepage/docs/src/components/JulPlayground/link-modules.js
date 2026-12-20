@@ -31,6 +31,8 @@ export function linkModules(files, { runtimeCode, testRuntimeCode, createUrl }) 
 		if (!file) {
 			throw new Error(`Datei nicht gefunden: ${filePath}`);
 		}
+		// Zusicherung: Ein zyklischer Import (JUL3180) hält den Build vorher auf, compile liefert
+		// dann kein Programm.
 		if (linking.has(filePath)) {
 			throw new Error(`Zyklischer Import über ${filePath}`);
 		}

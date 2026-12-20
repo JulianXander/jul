@@ -8,7 +8,8 @@ import * as languageService from 'jul-language-server/out/browser.js';
  *
  * Nachrichten, jede mit id und playgroundId:
  * - { type: 'compile', files: { [name]: code } } → { id, diagnostics, tests, program } mit program
- *   undefined bei Fehlern, sonst die übersetzten Dateien (EmittedFile), tests die Tests aller
+ *   undefined bei einem Fehler, der den Build aufhält, sonst die übersetzten Dateien (EmittedFile),
+ *   auch bei anderen Fehlern, tests die Tests aller
  *   Testdateien mit filePath, auch bei Fehlern
  * - { type: 'feature', files, feature, args } → { id, result }, feature ist eine Funktion aus
  *   browser.ts des Language Servers, args ihre Argumente nach dem Workspace
@@ -81,8 +82,9 @@ async function compileFiles(playgroundId, files) {
 		diagnostics: diagnostics,
 		tests: testFilePaths.flatMap(filePath =>
 			languageService.tests(workspace, filePath).map(test => ({ filePath: filePath, ...test }))),
-		// Auch bei Fehlern, was das Programm an einer fehlerhaften Stelle tut, ist offen.
-		program: Object.values(output.files),
+		// Auch bei Fehlern, was das Programm an einer fehlerhaften Stelle tut, ist offen. Nur ein
+		// Fehler, der den Build aufhält, lässt es weg.
+		program: output.files && Object.values(output.files),
 	};
 }
 

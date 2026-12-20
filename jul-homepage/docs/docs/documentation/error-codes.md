@@ -1489,6 +1489,25 @@ zahlen = import(§./zahlen.json§ List(Integer))
 
 Eine Datei über 1 MB lädt der Editor nicht, den Fehler meldet dann erst der Build.
 
+### JUL3180 — Zyklischer Import {#jul3180}
+
+`semantic` · `error` · `Import cycle: …`
+
+Eine Datei importiert sich selbst, direkt oder über andere Dateien. Gemeldet wird in jeder Datei des
+Zyklus am Import, der in den Zyklus führt. Die Meldung nennt den Weg aus Sicht dieser Datei.
+
+```jul
+# a.jul
+(b) = import(§./b.jul§)    # Fehler: Import cycle: a.jul -> b.jul -> a.jul
+a = 1
+
+# b.jul
+(a) = import(§./a.jul§)    # Fehler: Import cycle: b.jul -> a.jul -> b.jul
+b = 2
+```
+
+Anders als andere Fehler hält ein zyklischer Import Build und Testlauf auf, es entsteht kein JS.
+
 ---
 
 ## Namen und Gültigkeitsbereiche

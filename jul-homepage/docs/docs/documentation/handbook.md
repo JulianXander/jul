@@ -501,6 +501,9 @@ b = import(§./b.jul§)      # b wird exportiert
 ```
 Wer einen importierten Wert weitergeben will, bindet ihn mit einer Definition.
 
+Eine Datei darf sich nicht selbst importieren, auch nicht über andere Dateien
+([JUL3180](error-codes#jul3180)). Ein zyklischer Import hält Build und Testlauf auf.
+
 Funktionen aus `.ts`- und `.js`-Dateien gelten als unrein (`~>`). Mit `@pure` im JSDoc gelten sie
 als rein (`->`), geprüft wird das nicht. Hat die Funktion einen Parameter, der eine Funktion
 aufnehmen kann (ein Callback, `any` oder ein Parameter ohne Annotation), gilt für sie die
@@ -625,7 +628,7 @@ Datei eindeutig ([JUL2703](error-codes#jul2703)). `test` steht auf oberster Eben
 `jul test` checkt alle `*.test.jul` unterhalb des Ordners der `jul-config.yaml` samt ihrer
 Importe (ausgenommen `node_modules`, der Out-Ordner und Ordner, deren Name mit `.` beginnt), führt die Tests aus und endet mit Exit-Code 1, sobald einer fehlschlägt oder der Code einen Fehler
 hat. Fehler im Code halten den Lauf nicht auf, was der Code an einer fehlerhaften Stelle tut, ist
-nicht festgelegt. Dabei entsteht
+nicht festgelegt. Ausnahme ist ein zyklischer Import ([JUL3180](error-codes#jul3180)). Dabei entsteht
 keine Datei. Für einen fehlgeschlagenen Test werden seine Stelle und die Meldung des `assert`
 ausgegeben, dahinter, wenn die Bedingung ein Aufruf ist, dieser mit seinen Argumenten, und die
 Stelle des `assert`. Lange Werte der Argumente sind gekürzt, `message` nicht:
