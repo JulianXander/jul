@@ -1,0 +1,14 @@
+{
+	"editor.formatOnSave": true,
+	"files.watcherExclude": {
+		"**/node_modules/**": true,
+		"jul-examples/**/out/**": true,
+		"jul-homepage/docs/build/**": true,
+		"jul-homepage/docs/.docusaurus/**": true
+	},
+	"search.exclude": {
+		"**/out": true,
+		"**/build": true,
+		"**/.docusaurus": true
+	}
+}
