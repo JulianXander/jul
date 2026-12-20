@@ -1,0 +1,363 @@
+-statische Test-Erreichbarkeit im Language Server: Funktionen markieren, die kein Test über Referenzen erreicht (live, ohne Testlauf), ergänzt jul test --coverage (docs/entscheidungen.md, Coverage für jul test)
+-jul test --coverage:
+	-Teillauf (--file, --name): die Quote bezieht sich weiter aufs ganze Projekt und sinkt entsprechend, die Schlusszeile kennzeichnet das nicht
+	-Funktionsliterale in Typposition (Prädikat als Typ, needsRuntimeParams im Emitter) zählen mit, stört das im Bericht?
+	-Coverage-Profil der Extension von Hand in VSCode ausprobieren
+-zyklischer Import (JUL3180) von Hand ausprobieren:
+	-language server: import einfügen und wieder entfernen, der fehler muss in beiden dateien kommen und gehen. das recheck der importeure steht in server.ts und ist nur über den snapshot abgedeckt, project-loader.test.ts bildet den ablauf nach
+	-playground im browser: kein lauf, die fehler stehen über der ausgabe, "tests ausführen" ist gesperrt
+-Importe in fremdem Code (JUL3181-3184) von Hand ausprobieren:
+	-language server: in einer .ts unter einer jul-config.yaml mit targets browser `import 'fs'` und einen fehlenden Pfad tippen, die Fehler müssen sofort kommen; eine .ts ohne jul-config.yaml meldet nichts. Nach Änderung der targets gilt die neue Plattform erst nach erneutem Parsen der .ts (Auflösung je Parse)
+	-yugioh und ui-Beispiele im Browser öffnen: Bundles kommen seit den targets für browser (eigener Bundler, IIFE, npm-Pakete gebündelt)
+-Playground über den Bundler von Hand im Browser ausprobieren: Import-Beispiel (ts-file.ts, js-file.js), Tests mit scheiterndem assert (Marker an der Stelle) und mit Ladefehler, Programm mit Laufzeitfehler, Größe und Dauer je Prüfung (Runtime ungeschnitten im Bundle)
+-immer emittieren: Playground im Browser mit fehlerhaftem Code ausprobieren. Gerät halbfertiger Code beim Tippen in eine Endlosschleife, startet der Lauf bei jeder Änderung neu und endet nach 3 s (wartet er auf Ereignisse, nach 10 s), reicht das?
+-homepage:
+	-tutorial im browser durchsehen
+	-tutorial nach i18n/en übersetzen, ebenso die texte der startseite (unter /en stehen sie deutsch)
+	-snippet der startseite durch einen ausschnitt aus dem ersten tutorial-kapitel ersetzen
+	-von shiki erzeugte blöcke rendert docusaurus als jsx-inhalt, damit fehlen kopier-button und title. lösbar mit einem geswizzelten CodeBlock, der den quelltext aus einem shiki-transformer bekommt
+	-playground-tests: ein abbruch nach 3 s markiert den laufenden test nicht, die nicht gelaufenen bleiben offen (○)
+	-kapitel fortgeschrittene typen: rechnen mit bereichen fehlt, add behält nur die untere grenze
+	-semantische tokens im playground: bräuchte eigene theme-regeln je tokentyp, aus den scopes des shiki-themes abgeleitet
+	-extension erlaubt laut engines noch vscode 1.91 (node 20.9), path-util braucht process.getBuiltinModule (node 20.16 bzw. 22.3), engines anheben
+-formatter:
+	-roundtrip-test: umbrechen, signal entfernen, zusammenziehen ergibt den ausgangstext
+	-formatter über fuzz und alle dateien in yugioh laufen lassen
+	-optional jul format [--write] in der cli
+	-nach demselben muster: JUL1104 windows-zeilenende (\r entfernen), JUL1103 leerzeichen-einrückung (fehler trägt expectedIndent, durch tabs ersetzen), imports sortieren (docs/backlog/imports-sortieren.md)
+	-kommentar- und leerzeilen zwischen den folgezeilen einer einzeiligen klammerliste parst der parser nicht wieder her, dort bleibt es bei JUL1110
+-multi target compilation paradigm: die Ziele stehen in der Config (targets, Pflicht, platform node/browser), der Sprachteil fehlt noch
+	-branching über target im jul code, exhaustiveness checks
+	-target spezifische libs, dürfen nur in branches des richtigen targets importiert/benutzt? werden
+	-solange nur ein target, darf die target lib überall importiert und benutzt werden
+	-httpRequest aus corelib rausziehen in node/browser libs
+	-customTypes? z.b. Blob, File in targetlibs
+-eigener bundler (docs/entscheidungen.md, Eigener Bundler statt webpack), offen:
+	-ein importiertes .ts/.js kommt als exports-objekt der modulfunktion, nicht als namensraum eines es-moduls: schlüssel in der reihenfolge der commonjs-übersetzung (testfn2 greeting test2 testfn1 statt sortiert), kein [Module]. mit webpack und bei node extern sortiert. auffällig bei log(import(§./ts-file.ts§)) in jul-examples/core-lib/import, relevant, sobald jul über die schlüssel eines imports iteriert
+	-await auf oberster ebene und import.meta (JUL3185, JUL3186) meldet erst der bundler, der editor zeigt sie nicht. bei lokalem code könnte sie auch der loader melden wie JUL3130
+	-ein externes modul bei node kommt immer über import, auch wenn der code require schreibt. bei einem paket mit getrennten einstiegen für import und require lädt das bundle den für import
+	-nicht im resolver: feld imports (#name), selbstimporte eines pakets über seinen namen, veraltete ordnerangaben in exports. erst, wenn ein echtes paket sie braucht
+	-bundler-eigenheiten, die pakete erwarten (process.env.NODE_ENV, __dirname, importe von css oder bildern): erst, wenn ein echtes paket es braucht
+	-npm-pakete bei browser ohne map: die mitgelieferte map eines pakets auswerten
+	-aus fremden modulen fällt nichts ungenutztes heraus: erst wenn ein paket das bundle sichtbar aufbläht, scope hoisting auch für fremden code (scope-analyse von typescript)
+	-var $$mN = { … } nennt alle definitionen, ein minifier könnte ungenutzte nicht entfernen. heute ohne folgen (kein minifier). falls nötig: der bundler nennt dem emitter nur die namen, die ein anderes modul importiert
+	-native binaries: eigenes vorhaben, eine plattform native in targets (docs/entscheidungen.md, Ziele in der Config)
+	?check-browser ohne webpack: out/browser.js als vm.SourceTextModule im leeren kontext laden, importe über createModuleResolver (browser) auflösen, node-module als fehler, commonjs-pakete (source-map 0.6) in eine modulfunktion. spart webpack als devDependency in compiler und language server, das pinnen (5.114.1) und etwa 10 s in build-all; verliert die größe des minifizierten bündels und fehler, die nur webpack beim bündeln hat
+-assume() ohne argumente meldet keinen fehler
+-crud screen example mit fake rest backend
+	?realtime
+-usages von assume in yugioh untersuchen:
+	-warum sind sie aktuell notwendig?
+	-wie könnte man das vermeiden?
+-vgl todos in test1.jul
+	-function literal syntax überdenken, folgende form evtl erlauben, oder auto umformatieren:
+		myList.filter((x) =>
+			x.equal(true))
+-formatierer der imports sortiert
+?transform in corelib map auch in parameter position als function färben
+-fuzzer findings fixen
+-unmögliche typen an der ursache melden (plan in docs/three-valued-assignability.md, abschnitt Never):
+	-warnung an einem parameter vom typ Never: nie aufrufbar
+	-:? ohne passenden zweig am aufrufort: gibt es dafür schon eine meldung?
+?impure variables kursiv?
+-flatMap in CoreLib und weitere fehlende core funktionen ermitteln
+-warnungen bei unknown: jedes unknown an einer meldenden stelle (definition mit typ, argument, rückgabewert,
+	feldzugriff x/name wie getField) ist eine warnung, mit meldung aus isTypeAssignable. betrifft Any, typen,
+	die vom parameter abhängen (im rumpf), prädikate. setzt auf docs/three-valued-assignability.md auf
+	(abschnitt "Anschluss: Warnung bei unknown"), voraussetzung ist dort phase 2
+-language features für embedded languages: regex, ts, js
+-sprachkennungen vor dem § (html, js, regex, sql) stehen fest im parser (knownLanguages), eine unbekannte ist
+	JUL1013. offen: wie sprachen mit eigenen parsern von außen definiert und eingebunden werden
+-flags für regex§ (i, m, s, u): schreibweise offen. u ändert auch die regeln fürs escaping (escapeRegex) und
+	die analyse der gruppen (regex-analysis.ts, z.b. \u{…} und \p{…})
+-positionen für .yaml/.json: der syntaxbaum entsteht aus dem geparsten wert (jsonValueToParsedExpressions),
+	alle knoten stehen auf 0:0. gehe zu definition auf einen schlüssel landet in zeile 1, ein json-fehler
+	hat keine stelle. bräuchte einen yaml-parser mit positionen (paket yaml statt js-yaml) und einen eigenen
+	weg für json. rename von der importierenden seite schreibt bewusst einen alias und lässt die datei stehen
+-signaturhilfe kommt nur bei leeren klammern (f( und f()), mit argument (f(2, f(2)) nicht mehr
+-userland pure nativefunctions falten
+-debug mode: throw bei violated type guards (assume und assert prüft jul test schon). schalter für normale
+	builds ist checkAssertions in der jul-config.yaml
+-grenzen in der arithmetik (docs/typberechnung-im-rueckgabetyp.md): Add für add umgesetzt, offen
+	-literal-unions genau statt über die untere grenze: Or(1 2).add(1) = Or(2 3)
+	-Multiply (vorzeichenregeln), Subtract (braucht obere grenzen)
+	-Greater mit Fraction- oder Float-Wert als grenze
+	-ein aufruf im rückgabetyp faltet nicht am aufrufort: -> Greater(add(a 1)) ergibt Greater(Integer),
+	 Greater mit nicht konstantem wert wird zudem still akzeptiert
+	-anzeige: And(Integer Greater(0)) als PositiveInteger wiedererkennen
+?constant-folding.test.ts läuft einzeln nicht: der checker prüft die core-lib beim laden des moduls,
+	bevor forEachChild aus syntax-tree.ts initialisiert ist (ladezyklus). in der ganzen suite fällt
+	das nicht auf
+?lsp-snapshot (jul-language-server/scripts/snapshot.baseline.txt) ist veraltet: schon vor Add
+	2791 zeilen erwartet, 2903 gemessen
+?verpuffte Ausdrücke in Blöcken melden: im Funktionsrumpf und im Typblock unter einem
+	umgebrochenen Rückgabepfeil gilt der letzte Ausdruck, davorstehende Ausdrücke ohne Definition
+	verschwinden heute ohne Meldung (z.B. Rumpf `1` + Zeile `a`). Nur Ausdrücke, die nachweislich
+	pure sind, wären wirklich wirkungslos, `log(x)` davor ist gewollt. Warnung (JUL2500
+	discardedValue ausweiten oder eigener Code) oder gar nichts? Im Typblock sind alle Ausdrücke
+	pure.
+?builtin types/literale direkt als prädikat-argument (filter(Integer) statt filter(isInteger)) -
+	siehe docs/backlog/predicate-types-and-filter-narrowing.md, Abschnitt "Weitergehende Idee: Typ-/Literal-Werte
+	direkt als Prädikat-Argument", fuer Generalisierung, Checker/Runtime-Symmetrie-Problem und skizzierten
+	Predicate(X)-Mittelweg. Reine Ideensammlung, keine Entscheidung getroffen.
+-dictionary literal field completion anhand des erwarteten Zieltyps
+-erwarteter typ je ausdruck: folgeschritte, siehe docs/expected-types.md
+	-zwei durchgänge für aufrufargumente (callback vor dem argument, aus dem sein typ kommt)
+	-union mit mehreren funktionszweigen (docs/expected-types.md, frage 3)
+-feldreferenzen (docs/field-references.md): umgesetzt, offen
+	-zugriff auf eine union (u/name) hängt an allen zweigen, rename einer deklaration kann den
+	 anderen zweig brechen, siehe risiken im dokument
+	-möglicher ausbau: eindeutige literale über den datenfluss verknüpfen (frage 3)
+-webpack 5.114.1 macht in check-browser aus dem externen import('typescript') ein leeres `()`, das bündel ist dann ungültiges JS (5.110.3 und 5.112.2 gehen). check-browser bleibt deshalb auf 5.110.3; vor einem update prüfen, ob es ein fehler von webpack ist (issue?) oder an externalsType 'import' liegt
+-debug experience vebessern
+	-source maps und breakpoints: umgesetzt, offen
+		-breakpoints und skipFiles im vscode-debug-terminal von hand prüfen
+		-shebang mit env -S unter den windows-shims von npm i -g prüfen
+		-spätere stufen in docs/backlog/source-maps.md (stream-inspektor/time travel, mapping auf
+		 ausdrucksebene, werte in jul-schreibweise im debugger)
+?was tun mit typeGuard bei destructuring import
+?shared code? libraries?
+?branch verengung über feldpfade: was gilt für felder auf einem stream
+?wertebereich von timeoutMs bei httpTextRequest$/httpBlobRequest$: heute Float, 0 und negative
+	werte lösen den abbruch sofort aus (setTimeout in httpRequest$, runtime.ts). ausschließen, etwa
+	mit einem positiven Float-typ, oder so lassen?
+	-der timeout liefert vorerst einen gewöhnlichen Error mit meldung, unterscheidbar von anderen
+	 fehlern erst, wenn die fehlerbehandlung von httpRequest$ ohnehin überarbeitet wird (TODO dort)
+?httpRequest$ als primitiv ohne verlorene information: status, header, fehler-body, download-
+	fortschritt als zwischenwerte im stream, leerlauf-timeout. text/blob-varianten nur noch
+	abkürzungen. reine idee, siehe docs/backlog/http-request.md
+-lebensdauer-analyse für streams umsetzen, schritte in docs/stream-lifetimes.md (Umsetzung)
+-httpRequest$: complete auf einen laufenden request bricht fetch ab, der catch-zweig pusht dann den
+	AbortError auf den schon beendeten stream, push wirft "Can not push to completed stream." als
+	unbehandelte rejection. erst roter test
+-yugioh (eigenes repo), game-logic.jul: interval$(2000f).take$(1).map$(…) startet bei jeder
+	aufgelösten kette einen timer, der nach dem ersten wert ohne listener für immer weitertickt.
+	take$ meldet sich nur ab, beendet die quelle nicht
+-jul-homepage/docs nachziehen: timeout bei httpTextRequest$/httpBlobRequest$, takeUntil$,
+	FiniteStream, delay$. JUL2800, JUL2900, JUL2901 und #ignore stehen schon in error-codes.md
+-branch-muster dürfen nur verlangen, was die runtime prüft: _branch prüft bei Stream nur
+	instanceof StreamClass, bei Funktionen nur typeof function (runtime.ts, case 'stream' und
+	'function' im getTypeError). s ? (x: Stream(Text)) => … (y: Stream(Integer)) => … nimmt zur
+	laufzeit für jeden stream den ersten zweig, der checker verengt aber auf Stream(Text) und hält
+	den zweiten für erreichbar. funktionen genauso: der emitter schreibt für jeden funktionstyp nur
+	_Function, die runtime kennt den rückgabetyp nie und bei nativen funktionen auch die parameter
+	nicht
+	-regel: ein muster ist erlaubt, wenn laufzeitprojektion des musters geschnitten mit dem
+	 eingangstyp im mustertyp enthalten ist, sonst fehler. laufzeitprojektion: jeder stream wird
+	 zu "irgendein stream" (ohne ValueType und FiniteStream), jede funktion zu "irgendeine
+	 funktion", rekursiv durch dictionary-felder, tupel, listen und Or
+	-erlaubt: text ? (fixedText: Text) … (textStream: Stream(Text)) bei Or(Text Stream(Text)),
+	 ein alias wie PlayerInputSource (yugioh, feld mit funktionstyp) bei einem eingang, der ihn
+	 schon garantiert, FiniteStream bei einem schon endlichen eingang
+	-fehler: Stream(Text) neben Stream(Integer), zwei dictionary-muster, die sich nur in der
+	 signatur eines funktionsfelds unterscheiden, FiniteStream bei einem eingang, der nicht
+	 endlich ist (docs/stream-lifetimes.md)
+	-auch bei eingang Any ein fehler: der checker weiß sicher, dass die runtime die signatur nicht
+	 prüft, das muster sagt nachweislich etwas anderes als der code tut
+	-für muster, deren eingang nichts garantiert, braucht es "irgendeine funktion" als
+	 schreibweise, etwa Function = native(Type §_Function§). (...args: Any) :> Any taugt nicht,
+	 das heißt wegen der kontravarianz "nimmt alles an". für streams reicht Stream(Any)
+	-kosten je zweig: projektion, schnitt, getTypeError. vorher und nachher messen, branching ist
+	 in yugioh häufig
+-branch verengung auch für benannte argumente
+	-getWrittenArguments liefert nur bei args.type === 'list', bei (a = someVar) ? ist es
+	 'dictionary' und es wird gar nicht verengt
+	-verifiziert: f = (someVar: Or(Text Integer)) => (v = someVar) ? (v: Integer) => g(someVar)
+	 meldet "Can not assign Text to Integer", obwohl v: Integer bereits geprüft hat
+	-sicher (keine falschen freigaben), aber (a = 4 b = 6) ? ist laut sprachregel
+	 (?, Argumentliste, Zielzustand) zu (4 6) ? gleichwertig
+-paramsTypeIsNotCollection erkennt and-typen nicht
+	-isDefinitelyNotCollectionType lässt 'and' bewusst durch, weil ein disjunkter schnitt zu
+	 Never normalisiert und dort nichts gemeldet werden darf
+	-kehrseite: ein bewohnter, aber trotzdem garantiert skalarer schnitt fällt mit durch
+	-verifiziert: f = PositiveInteger => 0 (= And(Integer Greater(0))) wird nicht gemeldet,
+	 obwohl PositiveInteger nie Liste/Dictionary/Empty sein kann
+	-false negative, keine falschmeldung - aber ungenutzte schärfe
+-branching constant folding: zweig auswählen statt union, wenn der gebranchte wert feststeht
+	-feststehend <=> singleton type: integerLiteral, textLiteral, booleanLiteral, floatLiteral, typeOf
+	-die info liegt vor: x = 5 hat den typ 5, T = Integer hat den typ TypeOf(Integer)
+	-x = 5 gefolgt von x ? [1] => a; [5] => b liefert heute Or(a b) statt b
+	-erster treffer gewinnt, so wie _branch zur laufzeit
+	-nur falten wenn das matching entscheidbar ist, sonst weiter union.
+	 "nicht entscheidbar" darf nie zu "passt nicht" werden
+	-liefert den unerreichbaren branch mit, vgl checker case 'branching'
+	-für laufzeitwerte bleibt die union richtig: x: Integer kann 1 sein oder nicht
+?cache für resolvePlaceholders
+	-gemessen (2026-09-07): yugioh 2664581 → 22861 aufrufe, laufzeit 3800ms → 3158ms
+	 = 99% weniger aufrufe, aber nur 17% zeit. apparentType ist nach dem umbau nicht
+	 mehr der flaschenhals. 17% verschieben keine schwelle für das risiko
+	-risiko: typen sind nicht immutable. functionType wird mit platzhaltern erzeugt,
+	 parameter-symbole gehängt und erst danach mutiert. vor der mutation gecachtes
+	 ergebnis wäre falsch
+	-neu messen, wenn getTypeError (193000 aufrufe in yugioh) teurer wird oder neue
+	 features die performance-ratio verschieben. entscheidung ist an messungen gebunden
+-exhaustivitätsprüfung für branching: melden, wenn nicht alle fälle abgedeckt sind
+	-die info liegt vor: getPreviousBranchArgumentType zieht schon ab, was vorherige branches
+	 abfangen. nach dem letzten branch bleibt ein resttyp übrig
+	-ist der resttyp nicht Never, gibt es werte, die keinen branch treffen
+	-zur laufzeit liefert _branch dafür new Error(`... did not match any branch`), also ein
+	 stiller fehlerwert statt einer meldung beim schreiben
+	-gegenrichtung (unerreichbare branches) ist umgesetzt: JUL5152 im checker, case 'branching'.
+	 sie vergleicht mit der union der vorherigen köpfe, nicht mit dem abgezogenen resttyp,
+	 und über typesOverlap mit den argumenten (kopf ohne gemeinsamen wert)
+	-hängt an der catchAll frage weiter unten: () und Any decken beide alles ab, ein branching
+	 mit einem davon ist immer exhaustiv
+	-vorbild: rust non-exhaustive patterns. ts hat nur das never idiom von hand
+	-vorsicht bei Or über streams/generics: nicht auflösbarer resttyp darf nicht als
+	 "fall fehlt" gemeldet werden, sonst wird aus unwissen eine falschmeldung
+-typgestützte emission, siehe docs/typed-emission.md
+	-branching: billigster test, der im restbereich trennt, statt _branch mit vollem typcheck
+	-dieselbe restbereich-rechnung wie die exhaustivitätsprüfung darüber
+	-any nur ablehnen, wo der test die innere struktur bräuchte: Or([] List(Any)) mit kopf [Empty]
+	 trennt schon die laufzeitart (undefined gegen array), getMembers lehnt das glied trotzdem ab
+	 (hinweis JUL5156 meldet die stellen im editor)
+	-findUncheckableType kennt regex nicht (getJsKinds schon): ein regex-glied verhindert jeden
+	 dispatch. prüfen, ob die teilmengenprüfung für regex belastbar ist. dasselbe für funktionstypen
+	 (default-zweig)
+	-JUL5156 in yugioh (01.12.2026, 106 stellen), lücken außer any:
+		-And mit Not als glied (And(PositiveInteger Not(GreaterInteger(LengthOf(…))))): getJsKinds kennt
+		 and nicht, findUncheckableType nicht not. 5 stellen
+		-kopf aus endlich vielen literalen gegen einen offenen rest (Or(§a§ §b§) gegen Text,
+		 Not(AgentKind) gegen Text): der vergleich mit den werten wäre exakt, getSingletonStep verlangt
+		 aber, dass auch der rest nur aus einzelwerten besteht
+		-records mit literal-feld als diskriminator, kopf ist ein Or oder Not mehrerer varianten
+		 (Or(NormalInput SynchroInput), Not(AttackInput)): getFieldTest kennt nur einen einzelnen wert
+-params an den builtins in runtime.ts entfernen (rund 540 _createFunction-Aufrufe mit Parameterliste)
+	-tryFoldCall erkennt faltbare builtins an 'params' in fn, das ist nur ein Erkennungsmerkmal.
+	 ersetzen, etwa durch "in der core-lib deklariert und in runtime.ts exportiert" (coreBuiltInSymbolTypes)
+	-vorher prüfen: ein builtin als prädikat in typposition (Or(1 isEmpty)) liefe ohne params über
+	 type(value) === true und prüfte seine parametertypen nicht mehr
+	-vorher und nachher messen: ladezeit der runtime, bundle-größe
+-n-stellige And/Or in createNormalizedIntersectionType paarweise reduzieren
+	-die regeln greifen heute nur bei genau zwei choices
+	-And(TypeOf(a) TypeOf(b) Integer) bleibt sonst als knoten stehen statt zu Integer zu werden
+	-macht das Never idiom für bedingte typen erst lesbar
+-TS-Typannotationen übernehmen, siehe docs/typescript-import-types.md
+	-yugioh: deleteDeck ohne aktives Deck gibt Empty an removeField/deleteRecordFromDb
+	 (key: string), main.jul 563/565 - in yugioh auflösen
+-getPathFromImport meldet importArgumentsMissing und dynamicImportNotAllowed mit
+ endRowIndex = endColumnIndex (Tippfehler, Position der Meldung falsch)
+-cross-file reference index (language server), siehe docs/cross-file-reference-index.md
+	-transitive Invalidierung bisher nur beim Speichern statt bei jedem Tastendruck
+	-die "ganze-datei-als-dictionary"-Importform (x = import(...); x/feld) hängt nicht am index
+-fehlermeldungen für ungültige syntax verbessern, vermessen an 14 invaliden snippets
+	-"multilineParser should parse until end of row" ist die sammelmeldung: in 7 von 14 fällen
+	 das einzige, was der nutzer sieht, u.a. bei f(1 2 / a = / a = 1 2 / a = 0x10.
+	 der text nennt einen kombinator und ist als behauptung formuliert. gemeint ist je nach
+	 fall "Expected )" oder "assignedValue missing". größter hebel, weil fast jeder
+	 syntaxfehler hier landet
+	-"Expected one of: roundBracketedBaseParser,squareBracketedBaseParser,numberParser,,referenceParser"
+	 leakt funktionsnamen, das doppelte komma verrät einen unbenannten kombinator.
+	 tritt auf bei a: = 1 und bei /a
+	-falsche diagnose bei unabgeschlossenen werten: a = §abc und a = [1 2 melden
+	 "assignedValue missing for definition", obwohl ein wert dasteht und nur nicht
+	 geschlossen ist. richtig wäre "text nicht geschlossen" bzw. "] erwartet"
+	-vgl indexParser: erst großzügig konsumieren, dann prüfen. eine strenge regex lehnt
+	 korrekt ab, hinterlässt aber restzeichen, und die erzeugen genau diese sammelmeldung
+-1/2 wird still zu Any
+	-parst als index zugriff 2 auf die ganzzahl 1, kein fehler, kein hinweis
+	-sieht wie eine zahl aus und ist damit eine plausible eingabe. 1.5 liefert dagegen
+	 einen bruch, allerdings ungekürzt als [numerator: 15 denominator: 10]
+	-gehört zum Any fallback: dereferenceIndexFromObject kennt integerLiteral nicht,
+	 hasKnownLength ist false, also wird nichts gemeldet
+	?soll 1/2 ein bruch sein oder ein fehler?
+-examples sortieren, aufräumen, organisieren?
+-homepage
+	?deutsch vs englisch
+	-title navbar
+		-home, roadmap, documentation
+?FractionValueType
+	-für custom typeToString
+	-alternativ custom typeToString für Fraction structured values
+?typeToString mit custom types, custom toString?
+?function as type
+	-1. check args assignable
+	-2. check returnValue = true
+?catchAll default case in branching mit () oder Any?
+	-seit der Datenklammer nur noch eine Stilfrage, keine Mehrdeutigkeit mehr:
+		() => x   bindet nichts, verwirft alles, matcht jeden Wert
+		[] => x   matcht nur das Empty-Literal
+		Any => x  matcht jeden Wert, sagt es ausdrücklich
+	-für die Typverengung sind () und Any gleichwertig: () liefert keinen branch Typ,
+	 Any ist das neutrale Element des Schnitts. Beide lassen den Typ also unverändert.
+-taschenrechner demo app
+?fix dictionary value als type typeChecking?
+	?wie soll sich das verhalten? wird das gebraucht?
+?typeChecking: return union mit Error, oder compiler error
+	?compiler error wenn assignment unmöglich, error union type wenn Fehler möglich?
+-compile yaml to js wegen rundungsfehler bei großen zahlen
+	-https://github.com/nodeca/js-yaml/blob/2b5620ed8f03ba0df319fe7710f6d7fd44811742/examples/int_type_override.js
+?weitere eingebettete sprachen außer html,js
+-programmatic language support für embbedded languages
+	-css (direkt embedded in jul)
+	-css embedded in html
+	-js
+	?Language Services vs Request Forwarding
+	-https://code.visualstudio.com/api/language-extensions/embedded-languages
+-colorization und scopes sauber konzipieren
+	-eigene farben für parameter, aliase, felder, importe statt geliehener theme-farben,
+	 vgl jul.emptyLiteralForeground als color-contribution
+	-jetziger stand ist gewachsen und nicht entworfen: grammatik-scopes, semantic tokens und
+	 die semanticTokenScopes-abbildung wurden einzeln aneinander angepasst
+	-mitentscheiden: welche unterscheidungen sind es dem leser wert, welche sind nur möglich
+-anführungsstriche in paragaph umwandeln
+?elixirs performance-optimierungen am set-theoretischen typsystem untersuchen
+	-elixir nutzt seit ende 2025 binary decision diagrams (bdds) zur repräsentation von
+	 union/intersection/negation, mit "lazy bdds" und "eager literal differences/intersections"
+	 als eigene optimierungsrunden (elixir-lang.org/blog, 2025-12 und 2026-02/03)
+	-relevant für createNormalizedUnionType/removeSubtypes: getTypeError ist dort der teure
+	 O(n²)-Kandidat (subtypeReductionLimit begrenzt das nur, löst es nicht), bdds könnten
+	 dafür eine schnellere Darstellung sein
+	-prüfen ob sich lohnt oder ob der ansatz nur bei elixirs deutlich größerem
+	 typ-vokabular (maps, tuples, domains) greift
+-language server: diagnostics beim öffnen beschleunigen (gemessen 2026-09-24 auf yugioh: parse
+	fällt kaum ins gewicht, teuer sind check und recheck der importeure - öffnen von game-types.jul
+	checkt 8 importeure neu, 185 ms, obwohl sich nichts geändert hat; workspace-scan ~950 ms)
+	-didOpen ohne änderung: stimmt der editor-text mit dem gecheckten stand überein, nur die
+	 vorhandenen diagnostics senden - kein reparse, kein check, kein recheckDependents. dafür den
+	 quelltext je ParsedFile merken (map im server oder feld am ParsedFile). vorbild: versionen je
+	 datei in tsserver, "unchanged" + resultId bei lsp pull diagnostics (3.17)
+	-workspace-scan in onInitialized läuft synchron und blockiert das erste didOpen: geöffnete datei
+	 zuerst, rest häppchenweise per setImmediate. rename/find-all-references warten solange auf den
+	 fertigen scan. vorbild: pyright, roslyn, rust-analyzer (hintergrund-indexierung)
+	-recheckDependents nur bei geänderter schnittstelle: nach dem check einen fingerabdruck der
+	 exportierten symboltypen bilden (z.b. über typeToString), importeure nur neu checken, wenn er
+	 sich geändert hat. entlastet auch didChange, tippen im funktionsrumpf ändert selten den typ.
+	 vorbild: signatur-hash der .d.ts im inkrementellen tsc, export-hash im cache-key bei gopls,
+	 "early cutoff" in salsa/rust-analyzer
+	-bei didChange zuerst die eigenen diagnostics senden, recheck der importeure per setImmediate
+	 danach; debounce wie bei clangd/tsserver
+	?find-all-references über textfilter auf den symbolnamen statt workspace-scan beim start: nur
+	 kandidaten-dateien per loadFile laden und semantisch auflösen (wie rust-analyzer). würde den
+	 scan ganz ersparen und könnte auch feldnamen an literalen finden (siehe find-all-references
+	 auf dictionary-feldern oben)
+	?check selbst: game-logic.jul braucht allein 140 ms - profiling im checker, vgl. cache für
+	 resolvePlaceholders
+	-vor und nach jedem schritt npm run bench -- --save
+-bundling: cli aus "bin" der package.json des projekts ableiten, wenn es aufs bundle zeigt, dann cli aus den targets im jul-config-schema entfernen. tradeoff: ohne package.json (yugioh) kein cli; keine schema-hilfe wie bei jul-config
+	-große json-importe vom code trennen (eigener chunk), card-data.json ist 84 % des yugioh-bundles und
+	 jede codeänderung invalidiert den browser-cache für die ganzen 2 mb
+	?minify als opt-in: ungenutzte runtime entfernt schon der compiler (shakeRuntime), minify brächte nur noch größe. kostet auf
+	 yugioh rund 0,9 s build-dauer (gemessen mit terser ohne mangle), kompakte ausgabe -20 % roh,
+	 -8 % gzip. mit mangle bräuchte der stacktrace die names der source map, terser ordnet sie aber
+	 node-seitig dem falschen frame zu (dort beschrieben)
+	?weitergehend (runtime in module aufteilen, runtime als paket):
+	 docs/backlog/runtime-linking.md
+-json-import verliert \r: emitter schreibt texte als template-literal mit echtem zeilenumbruch, js
+	normalisiert crlf darin zu lf. import von card-data.json (yugioh, karte 295517) liefert dadurch
+	andere texte als _parseJson auf dieselbe datei
+-json-import: jsonValueToJulAst (parser/json-parser.ts) behandelt eine fraction als dictionary
+	[numerator denominator], sie landet im case 'object'. dezimalzahlen in importiertem json werden
+	dadurch falsch typisiert
+-json-import: fehler ohne position (TODO position? in parser.ts). _parseJson nennt in der meldung
+	die zeichenposition, daraus zeile/spalte berechnen (besser: position als feld am error statt aus
+	dem text lesen)
+-JUL5050 bei ':' statt '=' im dictionary-literal: create$(ReplayState [replays: []]) übergibt einen
+	DictionaryType statt eines werts, die meldung sagt nur "Can not assign TypeOf([replays: Empty]) to
+	[replays: …]" (yugioh main.jul:61). eigener hinweis, wenn ein typ übergeben wird, wo ein wert
+	erwartet ist und das literal mit '=' passen würde: "meintest du '='?"
+-early return (branching als anweisung, der rest ist der default), offene punkte:
+	-refactoring "letzten arm als rest schreiben" im language server, ohne diagnose
+	-yugioh: fünf unerreichbare reste (JUL5152) hinter armen, die eine union von text-literalen
+	 aufzählen: main.jul:1027, game-logic.jul:506, 576, 3683, 4675. entfernen oder als catchAll-arm
+	 schreiben (ein geschriebener catchAll gilt nie als unerreichbar)

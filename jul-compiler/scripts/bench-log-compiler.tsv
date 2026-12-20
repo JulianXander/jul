@@ -1,0 +1,736 @@
+# timestamp	commit	deps	machine	target	label	n	median	p95	max	note
+2026-09-08 11:10:48	78cb717+	-	ADV-DEV-56627	yugioh	parse+check	5	3778.63	4017.06	4017.06	erste messung gegen yugioh
+2026-09-08 15:38:38	58b008f+	-	ADV-DEV-56627	yugioh	parse+check	5	3574.07	4633.27	4633.27	vor Teilmengen-Elimination in createNormalizedUnionType
+2026-09-08 15:55:19	58b008f+	-	ADV-DEV-56627	yugioh	parse+check	5	3470.54	3568.54	3568.54	nach Teilmengen-Elimination in createNormalizedUnionType
+2026-09-09 10:10:45	4bc1cab+	-	ADV-DEV-56627	yugioh	parse+check	5	3612.75	4009.19	4009.19	vor ElementAt-Umbau (nachtraeglich gemessen)
+2026-09-09 10:32:05	4bc1cab+	-	ADV-DEV-56627	yugioh	parse+check	5	3382.16	3680.73	3680.73	nach ElementAt-Umbau (getElement rein deklarativ)
+2026-09-09 11:24:34	2f37659+	-	ADV-DEV-56627	yugioh	parse+check	5	3684.55	3905.50	3905.50	vor Verengung ueber Feldzugriff
+2026-09-09 14:23:34	2f37659+	-	ADV-DEV-56627	yugioh	parse+check	5	3397.82	3773.74	3773.74	nach Verengung ueber Pfade
+2026-09-09 18:44:40	2961841	-	ADV-DEV-56627	yugioh	parse+check	5	3316.90	3574.74	3574.74	vor Dictionary-Merge im Intersection-Shortcut
+2026-09-09 19:15:16	2961841+	-	ADV-DEV-56627	yugioh	parse+check	5	3419.49	3550.22	3550.22	nach Dictionary-Merge im Intersection-Shortcut
+2026-09-09 20:10:35	c494862+	-	ADV-DEV-56627	yugioh	parse+check	5	3390.08	3628.90	3628.90	functionLiteral: Any-Rueckgabetyp faellt auf deklarierten Typ zurueck
+2026-09-09 22:08:08	4f4700e+	-	ADV-DEV-56627	yugioh	parse+check	5	3544.51	3575.26	3575.26	Elaboration fuer fehlende/falsche Dictionary-Felder bei Definitionen
+2026-09-09 22:08:42	4f4700e+	-	ADV-DEV-56627	jul-examples	parse+check	5	21.27	45.97	45.97	Elaboration - Gegenprobe auf fehlerfreiem Ziel
+2026-09-09 22:28:47	4f4700e+	-	ADV-DEV-56627	jul-examples	parse+check	5	20.20	38.79	38.79	Elaboration auch fuer generisches Dictionary(T) Ziel
+2026-09-10 09:43:20	3dae426+	-	ADV-DEV-56627	jul-examples	parse+check	5	19.45	52.87	52.87	spread-flatten-start
+2026-09-10 09:47:53	3dae426+	-	ADV-DEV-56627	yugioh	parse+check	5	3433.64	3680.68	3680.68	spread-flatten-start
+2026-09-10 10:06:41	1cb6051+	-	ADV-DEV-56627	yugioh	parse+check	5	3425.68	3692.68	3692.68	spread-flatten-end
+2026-09-10 10:35:04	bd049c8+	-	ADV-DEV-56627	yugioh	parse+check	5	3495.44	3881.51	3881.51	spread-complete-final
+2026-09-10 12:19:19	139fbde+	-	ADV-DEV-56627	yugioh	parse+check	5	3460.11	3712.18	3712.18	vor Missing-field Sammelzeile
+2026-09-10 12:22:12	139fbde+	-	ADV-DEV-56627	yugioh	parse+check	5	3402.61	3506.10	3506.10	nach Missing-field Sammelzeile
+2026-09-10 12:38:01	9d05a26+	-	ADV-DEV-56627	yugioh	parse+check	5	3627.45	3860.41	3860.41	vor C1 (nach A+B)
+2026-09-10 12:41:04	9d05a26+	-	ADV-DEV-56627	yugioh	parse+check	5	3993.20	4378.42	4378.42	nach C1 (A+B+C1 komplett)
+2026-09-10 14:12:55	0dbc86b	-	ADV-DEV-56627	yugioh	parse+check	5	3469.60	3758.98	3758.98	returnTypeMismatch Position: last(body) statt ganze Funktion
+2026-09-10 14:31:07	66641a8+	-	ADV-DEV-56627	yugioh	parse+check	5	3665.74	3774.64	3774.64	Tupel-Element-Fehler deduplizieren (getTupleTypeError2)
+2026-09-10 14:35:56	977056a+	-	ADV-DEV-56627	yugioh	parse+check	5	3744.47	3828.89	3828.89	Listen-Element-Fehler deduplizieren (Nachbarfall zu getTupleTypeError2)
+2026-09-10 14:45:03	9fb37a0+	-	ADV-DEV-56627	yugioh	parse+check	5	3942.61	4112.80	4112.80	redundante Missing-field-Elaboration entfernt
+2026-09-10 14:59:54	9c22e50+	-	ADV-DEV-56627	yugioh	parse+check	5	10294.39	12595.79	12595.79	eine Diagnose statt zwei bei verschachtelten Dictionary-Literalen (findInnermostErrorPosition)
+2026-09-10 15:03:38	9c22e50+	-	ADV-DEV-56627	yugioh	parse+check	5	4046.82	8313.71	8313.71	Ein-Diagnose-Architektur: Position rekursiv zum innersten Fehler statt Zwei-Diagnosen-Elaboration
+2026-09-10 15:23:19	7db6623+	-	ADV-DEV-56627	yugioh	parse+check	5	3383.02	3579.17	3579.17	Feldname vor Erklaerung + Einrueckung pro Verschachtelungsebene (TS-Vorbild)
+2026-09-10 15:37:09	16c5e89+	-	ADV-DEV-56627	yugioh	parse+check	5	3515.81	3868.01	3868.01	typeToString: Leerzeichen statt Tabs fuer mehrzeilige Typen (dieselbe Einheit wie indentLines)
+2026-09-10 15:48:06	2277f04+	-	ADV-DEV-56627	yugioh	parse+check	5	3550.16	3859.70	3859.70	Echte Positionen je Tupel-/Listen-Element (findInnermostElementErrorPosition)
+2026-09-10 16:01:55	733e44d+	-	ADV-DEV-56627	yugioh	parse+check	5	3601.40	3943.16	3943.16	Or([] List(X))-Spread korrekt als List statt Tuple erkannt (getSpreadElementTypes)
+2026-09-10 16:08:43	a35c8ba+	-	ADV-DEV-56627	yugioh	parse+check	5	3512.89	3749.83	3749.83	Große Dictionary-Typen in Fehlermeldungen nach 5 Feldern gekürzt (maxFieldsInTypeDump)
+2026-09-10 16:15:52	dca69d5+	-	ADV-DEV-56627	yugioh	parse+check	5	3629.24	3901.03	3901.03	Definition-Fehler mit großen Typ-Dumps werden klarer (mehrzeilige erste Zeile entfernt)
+2026-09-10 16:22:14	dca69d5+	-	ADV-DEV-56627	yugioh	parse+check	5	4898.61	10933.74	10933.74	BASELINE vor Diff-Modus-Umbau (for comparison)
+2026-09-10 16:45:12	dca69d5+	-	ADV-DEV-56627	yugioh	parse+check	5	4208.41	8115.76	8115.76	aliasName-Leck behoben: argumentsType zeigt nie mehr Wertnamen als Typ (suppressAlias durch gesamte typeToString-Rekursion)
+2026-09-10 17:12:56	ea2a1f3+	-	ADV-DEV-56627	yugioh	parse+check	5	4697.28	7884.03	7884.03	Namen (Felder, Referenzen, Parameter) durchgaengig in Anfuehrungszeichen in Fehlermeldungen
+2026-09-10 17:25:13	7ed9a84+	-	ADV-DEV-56627	yugioh	parse+check	5	3913.62	4211.42	4211.42	List-gegen-List Element-Fehler mit umschliessendem List(X)-zu-List(Y) umhuellt statt roh durchgereicht
+2026-09-10 17:45:18	7ed9a84+	-	ADV-DEV-56627	yugioh	parse+check	5	3453.40	3736.40	3736.40	Or-Ziel: Best-Match statt Alle-Choices-Dump, voller Or-Zieltyp bleibt im Kopf sichtbar
+2026-09-10 17:55:59	398e670+	-	ADV-DEV-56627	yugioh	parse+check	5	3652.58	3870.53	3870.53	Sauberer Umbau: Huellen-Entscheid faellt an der Quelle (Header-Text pruefen), keine Text-Heuristik/Dedent mehr im definition-Handler
+2026-09-10 18:11:17	a1efc13+	-	ADV-DEV-56627	yugioh	parse+check	5	3543.16	3746.66	3746.66	filter Rueckgabetyp korrigiert: Or([] List(TypeOf(values)/ElementType)) statt TypeOf(values), analog zu slice
+2026-09-11 08:37:52	67e9c86+	-	ADV-DEV-56627	yugioh	parse+check	5	6333.85	11038.00	11038.00	vor Praedikat-Narrowing Schritt 1
+2026-09-11 09:11:59	837efef+	-	ADV-DEV-56627	yugioh	parse+check	5	9368.46	9753.38	9753.38	Praedikat-Narrowing Schritt 1: narrowsTo am Funktionstyp
+2026-09-11 09:23:39	837efef+	-	ADV-DEV-56627	yugioh	parse+check	5	3601.33	3847.47	3847.47	Wiederholung ohne Codeaenderung: 9368 ms war Maschinenlast, Zaehler identisch
+2026-09-11 09:42:05	9e714a1+	-	ADV-DEV-56627	yugioh	parse+check	5	3753.73	4283.52	4283.52	Praedikat-Narrowing Schritt 2: Gegenrichtung (excludedIfFalse)
+2026-09-11 15:40:30	549a23b+	-	ADV-DEV-56627	yugioh	parse+check	5	3807.36	3986.54	3986.54	Bug #1: unreachable branch detection implemented
+2026-09-11 17:04:23	d8bb361+	-	ADV-DEV-56627	yugioh	parse+check	5	3972.56	4183.83	4183.83	core-lib: lastElement Empty-Fix (alias-only bug)
+2026-09-11 19:30:11	2a27a92+	-	ADV-DEV-56627	yugioh	parse+check	5	3607.67	3863.95	3863.95	lengthOf: ElementAt+length Komposition praezise fuer List
+2026-09-11 23:25:44	e0beea7	-	ADV-DEV-56627	yugioh	parse+check	5	3655.47	3850.77	3850.77	vor LengthOf-Konstruktor (length hat noch case im Checker)
+2026-09-11 23:29:37	e0beea7+	-	ADV-DEV-56627	yugioh	parse+check	5	3674.17	3869.81	3869.81	nach LengthOf-Konstruktor: length rein deklarativ, case length entfernt
+2026-09-11 23:34:05	dfd708d+	-	ADV-DEV-56627	yugioh	parse+check	5	3638.65	3957.53	3957.53	nach lastElement rein deklarativ (ElementAt+length), getLastElementFromType entfernt
+2026-09-11 23:55:53	8899bc6+	-	ADV-DEV-56627	yugioh	parse+check	5	3677.67	3873.12	3873.12	vor WithElementAt-Knoten (setElement-Deklaration schon praezisiert, case setElement noch da)
+2026-09-12 00:01:20	8899bc6+	-	ADV-DEV-56627	yugioh	parse+check	5	3800.17	4103.37	4103.37	nach WithElementAt: setElement rein deklarativ, case setElement entfernt
+2026-09-12 00:14:24	6b05802+	-	ADV-DEV-56627	yugioh	parse+check	5	3884.05	4121.23	4121.23	vor Range-Folgenschluessel (map und slice haben noch grobe Deklaration bzw. case)
+2026-09-12 00:29:43	6b05802+	-	ADV-DEV-56627	yugioh	parse+check	5	3927.75	4169.28	4169.28	nach Range und TupleOf: map und slice rein deklarativ, case map entfernt - Ausnahmenliste leer
+2026-09-12 01:02:44	49d047c+	-	ADV-DEV-56627	yugioh	parse+check	5	3696.56	3983.26	3983.26	Concat implementation
+2026-09-12 01:20:50	49d047c+	-	ADV-DEV-56627	yugioh	parse+check	5	3679.63	3894.85	3894.85	Fix: generischer Rueckgabetyp bleibt erhalten wenn Platzhalter
+2026-09-12 01:48:53	06da68e+	-	ADV-DEV-56627	yugioh	parse+check	5	3645.90	3917.57	3917.57	spread im rumpf deferred, greater-case + exhaustive switch in resolvePlaceholders
+2026-09-12 13:24:06	68c1f99+	-	ADV-DEV-56627	yugioh	parse+check	5	3652.50	3955.72	3955.72	cross-file reference-index (rename/find-references), CLI-Pfad ohne referenceIndex unveraendert
+2026-09-12 14:28:22	6a2fb8d+	-	ADV-DEV-56627	yugioh	parse+check	5	3888.90	3982.26	3982.26	vor space-indentation umbau (ziel enthaelt space-konvertierte game-logic.jul)
+2026-09-12 14:31:18	6a2fb8d+	-	ADV-DEV-56627	yugioh	parse+check	5	5070.34	6291.66	6291.66	space-indentation erkennung in indentParser (ziel enthaelt space-konvertierte game-logic.jul)
+2026-09-12 14:34:45	6a2fb8d+	-	ADV-DEV-56627	yugioh	parse+check	5	4939.52	4996.13	4996.13	space-indentation erkennung in indentParser; A/B auf Tab-Kopie ohne echten Regress (4285 vs 4520ms alt) - Sprung im vorherigen Log kam vom space-konvertierten game-logic.jul, das jetzt vollstaendig statt abgebrochen geparst wird
+2026-09-12 19:38:50	e4ac2d6+	-	ADV-DEV-56627	yugioh	parse+check	5	3733.65	3970.14	3970.14	Phase 2 abgeschlossen: assertNever validiert
+2026-09-12 20:01:53	4dc8177+	-	ADV-DEV-56627	yugioh	parse+check	5	3985.65	4107.67	4107.67	Phase 3: Blatt-Typen durch builtins ersetzt
+2026-09-12 20:06:48	c30feb6	-	ADV-DEV-56627	yugioh	parse+check	5	3774.58	4047.88	4047.88	Phase 3: Alle Inlines durch Konstruktoren/builtins ersetzt (verhaltensneutral)
+2026-09-12 20:13:48	c30feb6+	-	ADV-DEV-56627	yugioh	parse+check	5	3726.04	4149.99	4149.99	Phase 4: resolvePlaceholders und dereferenceArgumentTypesNested zu traversePlaceholders vereint
+2026-09-12 20:26:20	71ccc28+	-	ADV-DEV-56627	yugioh	parse+check	5	3867.61	4239.12	4239.12	Phase 3 fertig: isUnresolvedPlaceholderType ist Feldzugriff statt Traversierung
+2026-09-12 20:34:32	71ccc28+	-	ADV-DEV-56627	yugioh	parse+check	5	3792.08	4048.26	4048.26	Phase 5: Praefix-Argument bleibt fuer den Rueckgabetyp symbolisch; getTypeError loest nestedReference auf
+2026-09-12 21:14:50	1b9aaf6+	-	ADV-DEV-56627	yugioh	parse+check	5	3863.89	4092.23	4092.23	vor: Feldreferenzen im ReferenceIndex
+2026-09-12 21:20:47	fe73419+	-	ADV-DEV-56627	yugioh	parse+check	5	3806.14	4127.50	4127.50	nach: Feldreferenzen im ReferenceIndex
+2026-09-13 06:57:26	b985b0b+	-	ADV-DEV-56627	yugioh	parse+check	5	3862.21	3959.05	3959.05	Fix: Index 1 auf List(X) liefert keine Empty-Beimischung mehr
+2026-09-13 07:18:34	1c92171	-	ADV-DEV-56627	yugioh	parse+check	5	3775.60	4298.49	4298.49	vor Fix: Argumentfehler-Position
+2026-09-13 07:19:05	1c92171+	-	ADV-DEV-56627	yugioh	parse+check	5	3946.74	4278.53	4278.53	nach Fix: Argumentfehler-Position
+2026-09-13 07:19:59	1c92171+	-	ADV-DEV-56627	yugioh	parse+check	5	3737.96	4210.72	4210.72	nach Fix: Argumentfehler-Position, ungeloeste Vorpruefung
+2026-09-13 07:20:55	1c92171+	-	ADV-DEV-56627	yugioh	parse+check	5	3774.32	3990.59	3990.59	nach Fix: Argumentfehler-Position, Endstand
+2026-09-13 07:34:23	b3c389c+	-	ADV-DEV-56627	yugioh	parse+check	5	4382.56	4838.39	4838.39	Argumentposition: ungeloeste Vorpruefung wie am Aufruf
+2026-09-13 07:35:50	b3c389c+	-	ADV-DEV-56627	yugioh	parse+check	5	3770.70	4051.27	4051.27	Wiederholung derselben Fassung: +16% davor war Rauschen, Zaehler identisch
+2026-09-13 07:41:50	b3c389c+	-	ADV-DEV-56627	yugioh	parse+check	5	3753.91	4087.98	4087.98	TupleOf als Argumenttyp in getTypeError behandelt
+2026-09-13 08:19:36	0fe302e+	-	ADV-DEV-56627	yugioh	parse+check	5	3854.47	4019.20	4019.20	Or-Feldzugriff: fehlendes Feld auf allen Choices wird gemeldet
+2026-09-13 09:05:03	5726ca5+	-	ADV-DEV-56627	yugioh	parse+check	5	4403.79	4674.06	4674.06	vor Kontravarianz-Fix bei Callback-Parametern
+2026-09-13 09:11:00	5726ca5+	-	ADV-DEV-56627	yugioh	parse+check	5	4199.44	4277.31	4277.31	Kontravarianz bei Callback-Parametern, TypeGuard schlaegt Aufrufkontext
+2026-09-13 10:40:52	020b631	-	ADV-DEV-56627	yugioh	parse+check	5	4270.42	4393.31	4393.31	vor: Typalias-Namen an Typdefinitionen
+2026-09-13 10:41:34	020b631+	-	ADV-DEV-56627	yugioh	parse+check	5	4163.98	4423.38	4423.38	nach: Typalias-Namen an Typdefinitionen
+2026-09-13 10:48:48	730a947	-	ADV-DEV-56627	yugioh	parse+check	5	4137.05	4588.27	4588.27	vor: benannte Union nicht flatten
+2026-09-13 11:59:24	0fd01d0+	-	ADV-DEV-56627	yugioh	parse+check	5	4387.37	4805.74	4805.74	nach: alias-knoten + resolveAlias-tore
+2026-09-13 12:04:27	0fd01d0+	-	ADV-DEV-56627	yugioh	parse+check	5	4421.66	4723.87	4723.87	nach: parents nachgelagert setzen
+2026-09-13 12:16:31	bef9732	-	ADV-DEV-56627	yugioh	parse+check	5	3991.98	4309.30	4309.30	nach: alias-knoten bei jeder typreferenz
+2026-09-13 12:27:13	7046c1e+	-	ADV-DEV-56627	yugioh	parse+check	5	4046.44	4200.85	4200.85	nach: besuchsmengen gegen zyklische typvergleiche
+2026-09-13 12:36:33	e115c97+	-	ADV-DEV-56627	yugioh	parse+check	5	3828.26	4044.46	4044.46	nach: tiefenlimit als notbremse
+2026-09-13 13:22:29	a6856e4	-	ADV-DEV-56627	yugioh	parse+check	5	4176.43	4381.52	4381.52	nach: assertNever in hasReliableTypeError, valueOf und getTypeError-argumentsType
+2026-09-16 11:37:47	8509628	-	ADV-DEV-56627	yugioh	parse+check	5	3701.78	3864.23	3864.23	vor pure-functions Schritt 1-10
+2026-09-16 11:57:32	8509628+	-	ADV-DEV-56627	yugioh	parse+check	5	4090.96	4213.74	4213.74	nach pure-functions Schritt 1-10 (Pfeile, Purity im Typ)
+2026-09-16 16:45:48	5038bbd	-	ADV-DEV-56627	yugioh	parse+check	5	3721.21	3725.67	3725.67	nach constant folding
+2026-09-17 12:21:19	0fbf0cf	-	ADV-DEV-56627	yugioh	parse+check	5	3473.96	3715.64	3715.64	nach pure inference Schritt 1-4 (Aufruf-Purity dreiwertig, Rumpf-Walker, Verdrahtung, JUL5101)
+2026-09-21 09:35:00	eedaa94	-	ADV-DEV-56627	yugioh	parse+check	5	3312.24	3535.00	3535.00	vor constant folding fuer Nutzerfunktionen
+2026-09-21 09:35:25	2836862+	-	ADV-DEV-56627	yugioh	parse+check	5	3613.71	3824.62	3824.62	nach constant folding fuer Nutzerfunktionen (Schritte 1-4 + Purity-Fix)
+2026-09-22 10:13:01	546656d+	-	ADV-DEV-56627	yugioh	parse+check	5	3824.12	3993.98	3993.98	vor purity-bedingte-reinheit
+2026-09-22 10:29:51	546656d+	-	ADV-DEV-56627	yugioh	parse+check	5	4775.74	4935.71	4935.71	nach purity-bedingte-reinheit
+2026-09-22 17:39:19	d4ec271+	-	ADV-DEV-56627	yugioh	parse+check	5	3610.47	4007.35	4007.35	nach spread-liste gegen parameter (case list in getTypeErrorForParameters)
+2026-09-22 17:50:22	2452abf+	-	ADV-DEV-56627	yugioh	parse+check	5	3737.80	3911.82	3911.82	vor Fix: hasReliableTypeError rekursiv fuer and/or/not
+2026-09-22 17:52:57	2452abf+	-	ADV-DEV-56627	yugioh	parse+check	5	3698.49	4413.86	4413.86	nach Fix: hasReliableTypeError erbt Verlaesslichkeit bei and/or/not
+2026-09-23 09:08:01	b7693a9	-	ADV-DEV-56627	yugioh	parse+check	5	3584.53	3867.74	3867.74	vor mehrzeiligem Funktionskopf
+2026-09-23 09:45:27	fc0dbc8+	-	ADV-DEV-56627	yugioh	parse+check	5	3846.65	3993.59	3993.59	nach mehrzeiligem Funktionskopf
+2026-09-23 11:02:21	2635535	-	ADV-DEV-56627	yugioh	parse+check	5	3589.39	3932.62	3932.62	vor :?
+2026-09-23 11:40:46	ba86e2f+	-	ADV-DEV-56627	yugioh	parse+check	5	3882.63	4352.73	4352.73	nach :?
+2026-09-23 12:01:27	1e7f2d7+	-	ADV-DEV-56627	yugioh	parse+check	5	3752.40	3982.63	3982.63	vor TS-Typannotationen
+2026-09-23 12:06:46	1e7f2d7+	-	ADV-DEV-56627	yugioh	parse+check	5	3681.27	3912.09	3912.09	Stufe 1: TS-Rückgabetypen
+2026-09-23 12:29:29	1e7f2d7+	-	ADV-DEV-56627	yugioh	parse+check	5	3817.61	4002.61	4002.61	gemeinsamer Loader (Compiler-Seite)
+2026-09-23 13:01:29	a814359+	-	ADV-DEV-56627	yugioh	parse+check	5	3670.00	3786.53	3786.53	TS-Collections ohne Empty; Verengung: Dictionary mit Never-Feld wird Never, getNarrowedType löst And auf
+2026-09-24 08:45:53	177a7bd+	-	ADV-DEV-56627	yugioh	parse+check	5	3693.47	4049.54	4049.54	Spread einer Union im Dictionary-Literal verteilt sich über die Choices; Emitter: Spread in Dictionary-Typen
+2026-09-24 08:58:37	17cd907	-	ADV-DEV-56627	yugioh	parse+check	5	13520.73	14388.61	14388.61	Dictionary-Spread als Merge-Funktion (spreadDictionaryTypes), Empty als neutrales Element
+2026-09-24 09:01:24	17cd907+	-	ADV-DEV-56627	yugioh	parse+check	5	3885.73	4020.79	4020.79	Dictionary-Spread: Felder sammeln statt Merge je Feld (vorige Messung 13,5 s war der Merge je Feld)
+2026-09-24 15:33:51	a744a34+	-	ADV-DEV-56627	yugioh	parse+check	5	3868.64	4223.28	4223.28	Stufe 2: TS-Parametertypen
+2026-09-24 18:38:03	3a09593	-	ADV-DEV-56627	yugioh	parse+check	5	3643.33	3989.96	3989.96	vor erwartetem typ
+2026-09-24 18:55:49	a859d87+	-	ADV-DEV-56627	yugioh	parse+check	5	3778.63	4272.43	4272.43	erwarteter typ
+2026-09-24 19:32:57	aa873a6+	-	ADV-DEV-56627	yugioh	parse+check	5	3668.01	3909.50	3909.50	vor CheckRun-Umbau
+2026-09-24 19:35:14	aa873a6+	-	ADV-DEV-56627	yugioh	parse+check	5	3561.63	3870.33	3870.33	nach CheckRun-Umbau
+2026-09-24 19:45:43	4d0d742+	-	ADV-DEV-56627	yugioh	parse+check	5	3919.89	3941.18	3941.18	onProgress-Haken in inferType
+2026-09-24 20:34:09	4d0d742+	-	ADV-DEV-56627	yugioh	parse+check	5	1204.95	1548.08	1548.08	Bench wie CLI ohne Klon von unchecked (cloneUnchecked: false)
+2026-09-25 08:31:25	600ec3f+	-	ADV-DEV-56627	yugioh	parse+check	5	10635.22	12615.77	12615.77	feldreferenzen
+2026-09-25 08:48:47	600ec3f+	-	ADV-DEV-56627	yugioh	parse+check	5	1418.32	1688.99	1688.99	feldreferenzen, wiederholt ohne fremde last
+2026-09-25 10:16:23	c68184a+	-	ADV-DEV-56627	yugioh	parse+check	5	1336.54	1718.41	1718.41	erwarteter Typ hinter Spread bei List(X) und Rest-Parameter
+2026-09-25 10:30:14	7e26875+	-	ADV-DEV-56627	yugioh	parse+check	5	1464.30	1701.76	1701.76	Fehlerposition liest expectedType
+2026-09-25 10:50:18	ef8cdeb+	-	ADV-DEV-56627	yugioh	parse+check	5	1387.12	1753.88	1753.88	vor unused-definitions
+2026-09-25 10:56:22	ef8cdeb+	-	ADV-DEV-56627	yugioh	parse+check	5	1361.24	1667.63	1667.63	nach unused-definitions
+2026-09-25 11:05:24	c01e970+	-	ADV-DEV-56627	yugioh	parse+check	5	1305.46	1606.77	1606.77	erwarteter Typ für Präfix-Argument
+2026-09-25 11:31:43	cd3399c+	-	ADV-DEV-56627	yugioh	parse+check	5	2217.95	2621.42	2621.42	Typguard im Dictionary-Literal abgeschafft
+2026-09-25 11:46:47	72972ac	-	ADV-DEV-56627	yugioh	parse+check	5	2083.42	2207.24	2207.24	vor Namensprüfung
+2026-09-25 11:54:38	72972ac+	-	ADV-DEV-56627	yugioh	parse+check	5	2042.38	2392.14	2392.14	Namensprüfung
+2026-09-25 13:33:13	6fc3cdc+	-	ADV-DEV-56627	yugioh	parse+check	5	1384.78	1709.03	1709.03	vor Praedikate als Typ
+2026-09-25 13:52:44	6fc3cdc+	-	ADV-DEV-56627	yugioh	parse+check	5	1345.34	1663.15	1663.15	nach Praedikate als Typ
+2026-09-25 14:04:05	b637150+	-	ADV-DEV-56627	yugioh	parse+check	5	1345.27	1635.79	1635.79	Not als unzuverlaessig
+2026-09-26 10:06:41	17c9c34	-	ADV-DEV-56627	yugioh	parse+check	5	1316.85	1690.98	1690.98	vor test-builtin
+2026-09-26 10:18:40	17c9c34+	-	ADV-DEV-56627	yugioh	parse+check	5	1290.38	1580.48	1580.48	test-builtin: checkTestCall, JUL2700/3050/5200
+2026-09-26 10:54:09	595b0b9	-	ADV-DEV-56627	yugioh	parse+check	5	1512.24	1959.49	1959.49	fizzbuzz folding
+2026-09-26 14:52:46	8084930+	-	ADV-DEV-56627	yugioh	parse+check	5	1599.96	2030.00	2030.00	vor test-explorer-regeln
+2026-09-26 15:04:38	8084930+	-	ADV-DEV-56627	yugioh	parse+check	5	1551.87	2024.12	2024.12	nach test-explorer-regeln
+2026-09-26 15:11:45	83ef5b6+	-	ADV-DEV-56627	yugioh	parse+check	5	1451.85	1890.53	1890.53	vor nativem JSON.parse
+2026-09-26 15:13:08	83ef5b6+	-	ADV-DEV-56627	yugioh	parse+check	5	1371.09	1737.90	1737.90	natives JSON.parse mit reviver
+2026-09-26 15:41:09	83ef5b6+	-	ADV-DEV-56627	yugioh	parse+check	5	1466.04	1873.12	1873.12	json-parser: fraction-kürzung, strikter, strings per substring
+2026-09-26 15:58:36	c0e2241+	-	ADV-DEV-56627	yugioh	parse+check	5	1397.29	1757.84	1757.84	vor unreachable branch gegen argumenttyp
+2026-09-26 16:00:52	c0e2241+	-	ADV-DEV-56627	yugioh	parse+check	5	1378.00	1763.11	1763.11	unreachable branch auch gegen argumenttyp (typesOverlap)
+2026-09-27 08:42:14	291a43e+	-	ADV-DEV-56627	yugioh	parse+check	5	1533.06	1807.28	1807.28	vor Fix Parametertyp aus früherem Parameter
+2026-09-27 08:45:45	291a43e+	-	ADV-DEV-56627	yugioh	parse+check	5	1393.71	1769.61	1769.61	Parametertyp aus früherem Parameter wird am Aufruf geprüft
+2026-09-27 10:04:37	e0f4ecf+	-	ADV-DEV-56627	yugioh	parse+check	5	1497.49	1844.31	1844.31	vor aufgeschobenem Aufruf im Rueckgabetyp
+2026-09-27 10:21:19	e0f4ecf+	-	ADV-DEV-56627	yugioh	parse+check	5	1392.26	1732.71	1732.71	aufgeschobener Aufruf im Rueckgabetyp
+2026-09-27 10:53:25	e0f4ecf+	-	ADV-DEV-56627	yugioh	parse+check	5	1497.74	1656.77	1656.77	Add als Typfunktion fuer add
+2026-09-27 12:32:13	ef1a297	-	ADV-DEV-56627	yugioh	parse+check	5	1378.01	1726.81	1726.81	vor Call-Site-Signatur mit eingesetzten Projektionen (Hover)
+2026-09-27 12:36:58	ef1a297+	-	ADV-DEV-56627	yugioh	parse+check	5	1374.34	1745.99	1745.99	nach Call-Site-Signatur mit eingesetzten Projektionen (Hover)
+2026-09-27 12:45:18	3e6ecd3+	-	ADV-DEV-56627	yugioh	parse+check	5	1434.65	1749.75	1749.75	vor Umbau: Lesen/Schreiben von Typ-Eigenschaften zusammenlegen
+2026-09-27 12:48:07	3e6ecd3+	-	ADV-DEV-56627	yugioh	parse+check	5	1396.82	1772.19	1772.19	nach Umbau: Lesen/Schreiben von Typ-Eigenschaften zusammengelegt
+2026-09-27 12:56:35	3e6ecd3+	-	ADV-DEV-56627	yugioh	parse+check	5	1557.98	1860.87	1860.87	Typparameter in Dictionary-Literal und Tupel am Aufruf eingesetzt
+2026-09-27 13:00:00	3e6ecd3+	-	ADV-DEV-56627	yugioh	parse+check	5	1549.36	1763.48	1763.48	Typparameter in Dictionary-Literal und Tupel am Aufruf eingesetzt, mit Platzhalter-Cache
+2026-09-27 13:35:20	68321d7+	-	ADV-DEV-56627	yugioh	parse+check	5	1461.89	1784.02	1784.02	rekursive Typfunktionen: Anwendungsknoten, Budget, _lazyType-Aufruf
+2026-09-27 14:17:04	3d7bf03+	-	ADV-DEV-56627	yugioh	parse+check	5	1955.89	2292.91	2292.91	Or: Alias in Pruefung und Anwendungen beim Normalisieren undurchsichtig, classifyTypeness mit Pfad
+2026-09-27 14:21:04	3d7bf03+	-	ADV-DEV-56627	yugioh	parse+check	5	1459.32	1770.66	1770.66	Or: Alias in Pruefung und Anwendungen beim Normalisieren undurchsichtig, classifyTypeness mit Pfad (korrigiert)
+2026-09-27 16:02:17	61f2e0a+	-	ADV-DEV-56627	yugioh	parse+check	5	1816.20	2282.71	2282.71	Destructuring aus Or([] List(X)) liest über die Position
+2026-09-27 17:01:36	12d5738+	-	ADV-DEV-56627	yugioh	parse+check	5	1560.84	1910.79	1910.79	vor strenger Semantik für Typeigenschaften
+2026-09-27 17:12:10	12d5738+	-	ADV-DEV-56627	yugioh	parse+check	5	1615.21	1949.30	1949.30	strenge Semantik für Typeigenschaften
+2026-09-27 17:29:06	56028fa+	-	ADV-DEV-56627	yugioh	parse+check	5	1681.10	1912.09	1912.09	Wertform für Typeigenschaften abgeschafft
+2026-09-27 17:36:13	614d410+	-	ADV-DEV-56627	yugioh	parse+check	5	1622.69	1853.58	1853.58	vor MapElements
+2026-09-27 17:40:32	614d410+	-	ADV-DEV-56627	yugioh	parse+check	5	1635.74	1917.29	1917.29	MapElements: map über Tupel je Position
+2026-09-27 17:42:14	614d410+	-	ADV-DEV-56627	yugioh	parse+check	5	1624.30	1908.14	1908.14	MapElements: map über Tupel je Position
+2026-09-27 17:52:11	d407122+	-	ADV-DEV-56627	yugioh	parse+check	5	1502.91	1859.24	1859.24	combine$ je Position, valueOf steigt in List ab
+2026-09-27 17:55:42	d407122+	-	ADV-DEV-56627	yugioh	parse+check	5	1505.89	1919.20	1919.20	TupleOf entfernt
+2026-09-27 18:03:05	a7a4322+	-	ADV-DEV-56627	yugioh	parse+check	5	1595.56	1888.05	1888.05	Rest-Parameter mit deklariertem Typ im Rumpf
+2026-09-28 07:44:47	5e8794e+	-	ADV-DEV-56627	yugioh	parse+check	5	1850.17	2080.84	2080.84	vor FiniteStream
+2026-09-28 07:55:13	5e8794e+	-	ADV-DEV-56627	yugioh	parse+check	5	1635.78	2110.91	2110.91	FiniteStream als Merkmal am Stream-Typ, bedingte Rückgabetypen in core-lib
+2026-09-28 08:53:12	2a6346f+	-	ADV-DEV-56627	yugioh	parse+check	5	1577.81	1931.77	1931.77	Lebensdauer: complete im Rumpf, FiniteStream-Aufwertung, Warnung JUL2800
+2026-09-28 09:01:18	275c6a5+	-	ADV-DEV-56627	yugioh	parse+check	5	1630.24	2367.29	2367.29	jul-ignore: Kommentare im Parser lesen, am Ende von checkTypes anwenden
+2026-09-28 12:04:20	8a53e5e+	-	ADV-DEV-56627	yugioh	parse+check	5	1893.57	2191.67	2191.67	vor: fehlendes Argument als Empty im bedingten Rückgabetyp
+2026-09-28 12:07:35	8a53e5e+	-	ADV-DEV-56627	yugioh	parse+check	5	1573.37	1990.51	1990.51	nach: fehlendes Argument als Empty im bedingten Rückgabetyp, interval$ statt timer$
+2026-09-30 08:23:08	5eaac45	-	ADV-DEV-56627	yugioh	parse+check	5	2389.46	2555.48	2555.48	vor: obere Grenzen in Not/Not, typesOverlap und And(A Not(B))
+2026-09-30 08:23:22	5eaac45+	-	ADV-DEV-56627	yugioh	parse+check	5	2382.98	3011.38	3011.38	nach: obere Grenzen in Not/Not, typesOverlap und And(A Not(B))
+2026-09-30 09:07:25	613c1d9+	-	ADV-DEV-56627	yugioh	parse+check	5	1635.80	1971.31	1971.31	vor: GreaterInteger/LessInteger statt Greater
+2026-09-30 09:18:31	613c1d9+	-	ADV-DEV-56627	yugioh	parse+check	5	3732.47	3911.33	3911.33	nach: GreaterInteger/LessInteger statt Greater
+2026-09-30 09:20:33	613c1d9+	-	ADV-DEV-56627	yugioh	parse+check	5	1727.19	2892.13	2892.13	nach, wiederholt: GreaterInteger/LessInteger statt Greater (vorige Messung durch Last verfaelscht, im Wechsel gemessen alt 1666/1695 ms, neu 1632/1604 ms)
+2026-09-30 09:28:13	429a8d6+	-	ADV-DEV-56627	yugioh	parse+check	5	1685.89	2086.20	2086.20	nach: Bereichssicht liest Or und Not(n), leerer Bereich wird Never
+2026-09-30 09:44:12	b9ffa16+	-	ADV-DEV-56627	yugioh	parse+check	5	1662.10	1924.40	1924.40	nach: Index mit Grenzen liest nur die Positionen im Bereich
+2026-10-03 10:09:49	021a522+	-	ADV-DEV-56627	yugioh	parse+check	5	1548.38	1939.28	1939.28	nach: dreiwertige Zuweisbarkeit Phase 1 (isTypeAssignable), Korrektur der drei Umbaufehler
+2026-10-03 10:19:42	fafba6d+	-	ADV-DEV-56627	yugioh	parse+check	5	1715.48	2057.25	2057.25	nach: isSubtypeOf fuer branch-dispatch, Dictionary-Felder dreiwertig
+2026-10-03 10:36:34	e295194+	-	ADV-DEV-56627	yugioh	parse+check	5	1525.03	1919.42	1919.42	nach: dreiwertige Zuweisbarkeit Phase 2 (yes eingeordnet, Never yes, Not als Quelle genau)
+2026-10-03 10:54:40	297a9f1+	-	ADV-DEV-56627	yugioh	parse+check	5	1638.41	2098.81	2098.81	nach: dreiwertige Zuweisbarkeit Phase 3 (getTypeError ersetzt, Cache fuer Praedikatfaltung)
+2026-10-03 11:01:54	3ea25f6+	-	ADV-DEV-56627	yugioh	parse+check	5	1567.88	1978.63	1978.63	nach: Phase 3 komplett (Korrekturen isBranchingExhaustive, Spread unvollstaendiger Dictionaries)
+2026-10-03 11:06:06	1060dc0+	-	ADV-DEV-56627	yugioh	parse+check	5	1872.49	2002.41	2002.41	nach: dreiwertige Zuweisbarkeit Phase 4 (lengthOf als Ziel, Or-Form der oberen Grenzen)
+2026-10-03 11:18:22	9e1f78e+	-	ADV-DEV-56627	yugioh	parse+check	5	1677.05	2122.39	2122.39	nach: Empfaenger als erstes Argument (Concat), isTypeAssignable ohne prefixArgumentType
+2026-10-03 11:32:39	9199117+	-	ADV-DEV-56627	yugioh	parse+check	5	1596.35	1958.59	1958.59	nach: Empfaenger in der Argumentkollektion (bindReceiver/splitReceiver)
+2026-10-03 11:34:31	9199117+	-	ADV-DEV-56627	yugioh	parse+check	5	1622.13	1960.89	1960.89	nach: benannte Argumente im Parameterverweis (dereferenceParameterFromArgumentType)
+2026-10-03 11:57:47	472ac9c+	-	ADV-DEV-56627	yugioh	parse+check	5	1778.85	2207.74	2207.74	nach: core-lib setField/toList/toDictionary mit Elementtyp, Blob als Basistyp
+2026-10-03 12:12:20	4b0c129+	-	ADV-DEV-56627	yugioh	parse+check	5	1725.73	2140.59	2140.59	nach: Argumentpruefung beweist mit aufgeloesten Platzhaltern (unknown abbauen b)
+2026-10-03 15:06:03	a9dfd05+	-	ADV-DEV-56627	yugioh	parse+check	5	1738.85	2170.96	2170.96	vor Auslagerung type-algebra
+2026-10-03 15:08:57	a9dfd05+	-	ADV-DEV-56627	yugioh	parse+check	5	1792.86	2075.98	2075.98	nach Auslagerung type-algebra
+2026-10-03 16:01:35	b59a87f+	-	ADV-DEV-56627	yugioh	parse+check	5	1655.79	2073.12	2073.12	nach: mapDictionary in der core-lib, MapElements fuer Dictionaries und Never
+2026-10-03 16:46:44	bced935+	-	ADV-DEV-56627	yugioh	parse+check	5	1648.83	1946.62	1946.62	nach: Dictionary-Literal ist beim Casing immer ein Wert
+2026-10-04 07:05:50	5f6429f	-	ADV-DEV-56627	yugioh	parse+check	5	1578.17	1995.30	1995.30	Baseline vor lazy Fehlermeldung in getDefaultTypeError
+2026-10-04 07:10:25	5f6429f+	-	ADV-DEV-56627	yugioh	parse+check	5	1287.54	1672.41	1672.41	AssignabilityError mit lazy getMessage statt eager typeToString-Meldung
+2026-10-04 08:09:32	076dab8+	-	ADV-DEV-56627	yugioh	parse+check	5	1327.16	1683.29	1683.29	Funktionstypen unveraendlich (FunctionIdentity, Konstruktor mit Fakten)
+2026-10-04 08:58:43	2de10e4+	-	ADV-DEV-56627	yugioh	parse+check	5	1359.39	1736.24	1736.24	vor Faltbudget-Abbruch
+2026-10-04 08:59:04	bca5a9d+	-	ADV-DEV-56627	yugioh	parse+check	5	1400.95	2031.17	2031.17	nach Faltbudget-Abbruch
+2026-10-04 09:08:33	eb1d085+	-	ADV-DEV-56627	yugioh	parse+check	5	1324.04	1714.98	1714.98	nach: Warnung bei unknown (typeNotProven) hinter Schalter, Bench ohne Schalter
+2026-10-06 11:14:17	0c9e93c+	-	ADV-DEV-56627	yugioh	parse+check	5	1314.19	1644.10	1644.10	Parser: Blockausdruecke (Lambda, Branching) und schliessende Klammer in Klammerlisten tolerant parsen, Fehler 1108/1109
+2026-10-07 16:45:05	ef77f7b	-	ADV-DEV-56627	yugioh	parse+check	5	1244.16	1556.09	1556.09	nachher: Union-Funktionsaufruf, aufgeloester Empfaenger, instantiateCallbackSignature (ef77f7b)
+2026-10-08 09:21:20	699bb6e+	-	ADV-DEV-56627	yugioh	parse+check	5	1239.19	1717.76	1717.76	vorher: HEAD ohne literalParameterNames/Invalid
+2026-10-08 09:21:28	699bb6e+	-	ADV-DEV-56627	yugioh	parse+check	5	1222.18	1670.41	1670.41	nachher: literalParameterNames + Invalid Phase 1-4
+2026-10-08 14:44:16	699bb6e+	-	ADV-DEV-56627	yugioh	parse+check	5	1220.48	1691.53	1691.53	nachher: Invalid-Umbau komplett (Phase 1-7)
+2026-10-10 09:56:59	58876c2+	-	ADV-DEV-56627	yugioh	parse+check	5	1816.30	2168.72	2168.72	typesOverlap: disjunkte Dictionary-Literale
+2026-10-10 12:23:04	cae95cf	-	ADV-DEV-56627	yugioh	parse+check	5	10295.47	11536.49	11536.49	vor getLookupType-Fix (Ausgangsstand)
+2026-10-10 12:23:58	cae95cf+	-	ADV-DEV-56627	yugioh	parse+check	5	7991.25	8497.12	8497.12	nach getLookupType-Fix (Aufrufort, Destructuring)
+2026-10-10 12:25:58	7fb7fdc	-	ADV-DEV-56627	jul-examples	parse+check	5	91.46	152.99	152.99	jul-examples vor getLookupType-Fix
+2026-10-10 12:25:59	7fb7fdc+	-	ADV-DEV-56627	jul-examples	parse+check	5	86.68	139.85	139.85	jul-examples nach getLookupType-Fix
+2026-10-10 14:51:47	8e4bb7e+	-	ADV-DEV-56627	yugioh	parse+check	5	4710.14	5332.36	5332.36	concatFromTypes: lineare Zusammenfassung ab 8 Faellen statt 2^n Verteilung
+2026-10-20 09:07:07	b8b98f3+	-	ADV-DEV-56627	yugioh	parse+check	5	19736.81	23273.87	23273.87	vor lengthOf-Fix (getLengthFromType)
+2026-10-20 09:08:53	b8b98f3+	-	ADV-DEV-56627	yugioh	parse+check	5	19482.94	20975.77	20975.77	nach lengthOf-Fix (getLengthFromType)
+2026-10-21 06:23:06	155094e	-	ADV-DEV-56627	yugioh	parse+check	5	16515.96	17192.79	17192.79	Neumessung, ruhige Maschine
+2026-10-21 11:36:04	10bf712+	-	ADV-DEV-56627	yugioh	parse+check	5	11540.27	12110.94	12110.94	nach: Interning aller strukturellen Typen (Ids), Ergebnis-Caches, lazy Narrowing, Diskriminator in removeSubtypes
+2026-10-21 11:50:51	-	-	ADV-DEV-56627	yugioh	parse+check	5	17461.90	22616.86	22616.86	vor Umbau: Ausgangsstand 10bf712 (Interning und Caches fehlen)
+2026-10-21 11:50:51	-	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	2767.01	2899.62	2899.62	vor Umbau: Ausgangsstand 10bf712 (Interning und Caches fehlen)
+2026-10-21 11:52:23	-	-	ADV-DEV-56627	yugioh	parse+check	5	16244.19	16993.37	16993.37	lazy Narrowing und Diskriminator in removeSubtypes
+2026-10-21 11:52:23	-	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1775.24	1816.27	1816.27	lazy Narrowing und Diskriminator in removeSubtypes
+2026-10-21 11:53:56	-	-	ADV-DEV-56627	yugioh	parse+check	5	16641.31	17615.26	17615.26	wie vorher, dazu Kürzel: Identität in typesOverlap, typeEquals in isTypeAssignable
+2026-10-21 11:53:56	-	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1593.15	1834.16	1834.16	wie vorher, dazu Kürzel: Identität in typesOverlap, typeEquals in isTypeAssignable
+2026-10-21 11:55:02	-	-	ADV-DEV-56627	yugioh	parse+check	5	11990.83	12535.84	12535.84	nach Umbau: Interning mit Ids, Ergebnis-Caches, Siegel der Funktionsidentität, Leeren je loadFile
+2026-10-21 11:55:02	-	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	901.91	943.76	943.76	nach Umbau: Interning mit Ids, Ergebnis-Caches, Siegel der Funktionsidentität, Leeren je loadFile
+2026-10-21 15:13:08	f8a553c+	-	ADV-DEV-56627	yugioh	parse+check	5	12078.44	12278.22	12278.22	Dictionary-Literale interniert über Hash der Ids statt Schlüssel-String (Feldnamen als Nummern)
+2026-10-21 15:13:08	f8a553c+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	890.04	927.69	927.69	Dictionary-Literale interniert über Hash der Ids statt Schlüssel-String (Feldnamen als Nummern)
+2026-10-21 15:14:31	-	-	ADV-DEV-56627	yugioh	parse+check	5	12588.59	12930.17	12930.17	Paar mit Dictionary-Hash, Basis: Stand nach Umbau (Schlüssel als String)
+2026-10-21 15:14:31	-	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	916.45	987.14	987.14	Paar mit Dictionary-Hash, Basis: Stand nach Umbau (Schlüssel als String)
+2026-10-21 15:15:37	-	-	ADV-DEV-56627	yugioh	parse+check	5	12047.06	12161.01	12161.01	Paar mit Basis: Dictionary-Literale über Hash der Ids statt Schlüssel-String
+2026-10-21 15:15:37	-	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	917.59	935.10	935.10	Paar mit Basis: Dictionary-Literale über Hash der Ids statt Schlüssel-String
+2026-10-21 18:30:00	f68d551+	-	ADV-DEV-56627	yugioh	parse+check	5	10657.56	10727.06	10727.06	Parser vorher (Grammatik je Aufruf neu gebaut)
+2026-10-21 18:30:00	f68d551+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	776.80	858.73	858.73	Parser vorher (Grammatik je Aufruf neu gebaut)
+2026-10-21 18:30:00	f68d551+	-	ADV-DEV-56627	yugioh	parse	5	117.41	127.18	127.18	Parser vorher (Grammatik je Aufruf neu gebaut)
+2026-10-21 18:30:56	f68d551+	-	ADV-DEV-56627	yugioh	parse+check	5	9207.77	9900.71	9900.71	Parser nachher (Grammatik einmal gebaut, Schnellpfade für Prädikate)
+2026-10-21 18:30:56	f68d551+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	696.59	731.82	731.82	Parser nachher (Grammatik einmal gebaut, Schnellpfade für Prädikate)
+2026-10-21 18:30:56	f68d551+	-	ADV-DEV-56627	yugioh	parse	5	90.08	109.38	109.38	Parser nachher (Grammatik einmal gebaut, Schnellpfade für Prädikate)
+2026-10-21 18:44:52	f68d551+	-	ADV-DEV-56627	yugioh	parse+check	5	10278.23	10440.21	10440.21	Parser: canStart, Blockende ohne Fehlerobjekt, lazy Fehlerlisten
+2026-10-21 18:44:52	f68d551+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	798.68	840.53	840.53	Parser: canStart, Blockende ohne Fehlerobjekt, lazy Fehlerlisten
+2026-10-21 18:44:52	f68d551+	-	ADV-DEV-56627	yugioh	parse	5	100.41	103.14	103.14	Parser: canStart, Blockende ohne Fehlerobjekt, lazy Fehlerlisten
+2026-10-21 18:55:28	f68d551+	-	ADV-DEV-56627	yugioh	parse+check	5	10163.87	10361.83	10361.83	Parser: nameParser/referenceParser geradlinig
+2026-10-21 18:55:28	f68d551+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	809.96	849.30	849.30	Parser: nameParser/referenceParser geradlinig
+2026-10-21 18:55:28	f68d551+	-	ADV-DEV-56627	yugioh	parse	5	97.89	100.90	100.90	Parser: nameParser/referenceParser geradlinig
+2026-10-21 19:04:08	f68d551+	-	ADV-DEV-56627	yugioh	parse+check	5	9712.63	9815.17	9815.17	Parser: Feld, Wert, simpleExpression, Klammern, Einrückung geradlinig
+2026-10-21 19:04:08	f68d551+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	758.69	802.03	802.03	Parser: Feld, Wert, simpleExpression, Klammern, Einrückung geradlinig
+2026-10-21 19:04:08	f68d551+	-	ADV-DEV-56627	yugioh	parse	5	64.57	67.75	67.75	Parser: Feld, Wert, simpleExpression, Klammern, Einrückung geradlinig
+2026-10-21 19:17:30	f68d551+	-	ADV-DEV-56627	yugioh	parse+check	5	9490.30	9774.52	9774.52	Parser ohne Kombinatoren (parser-combinator.ts entfernt)
+2026-10-21 19:17:30	f68d551+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	748.04	777.95	777.95	Parser ohne Kombinatoren (parser-combinator.ts entfernt)
+2026-10-21 19:17:30	f68d551+	-	ADV-DEV-56627	yugioh	parse	5	41.19	50.45	50.45	Parser ohne Kombinatoren (parser-combinator.ts entfernt)
+2026-10-24 09:22:02	d1b54d0+	-	ADV-DEV-56627	yugioh	parse+check	5	9579.86	10422.36	10422.36	vor Umbau: Kopf als parameters (geschlossene Tupel, Schritt 1)
+2026-10-24 09:22:02	d1b54d0+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	708.78	727.69	727.69	vor Umbau: Kopf als parameters (geschlossene Tupel, Schritt 1)
+2026-10-24 09:22:02	d1b54d0+	-	ADV-DEV-56627	yugioh	parse	5	39.59	44.40	44.40	vor Umbau: Kopf als parameters (geschlossene Tupel, Schritt 1)
+2026-10-24 09:23:08	d1b54d0+	-	ADV-DEV-56627	yugioh	parse+check	5	10310.17	10894.69	10894.69	nach Umbau: Kopf als parameters (geschlossene Tupel, Schritt 1)
+2026-10-24 09:23:08	d1b54d0+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	695.33	710.86	710.86	nach Umbau: Kopf als parameters (geschlossene Tupel, Schritt 1)
+2026-10-24 09:23:08	d1b54d0+	-	ADV-DEV-56627	yugioh	parse	5	37.66	42.65	42.65	nach Umbau: Kopf als parameters (geschlossene Tupel, Schritt 1)
+2026-10-24 09:45:37	2748110+	-	ADV-DEV-56627	yugioh	parse+check	5	10794.64	11170.28	11170.28	nach Umbau: Tupel geschlossen (Schritt 3), Kopf aus Positionen
+2026-10-24 09:45:37	2748110+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	784.02	832.38	832.38	nach Umbau: Tupel geschlossen (Schritt 3), Kopf aus Positionen
+2026-10-24 09:45:37	2748110+	-	ADV-DEV-56627	yugioh	parse	5	43.54	47.26	47.26	nach Umbau: Tupel geschlossen (Schritt 3), Kopf aus Positionen
+2026-10-24 13:15:07	c8bc464+	-	ADV-DEV-56627	yugioh	parse+check	5	9887.76	10514.74	10514.74	vor geschlossenen Records
+2026-10-24 13:15:07	c8bc464+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	686.86	755.10	755.10	vor geschlossenen Records
+2026-10-24 13:15:07	c8bc464+	-	ADV-DEV-56627	yugioh	parse	5	38.87	44.03	44.03	vor geschlossenen Records
+2026-10-24 13:40:29	397bffa	-	ADV-DEV-56627	yugioh	parse+check	5	10794.01	11226.31	11226.31	nach geschlossenen Records
+2026-10-24 13:40:29	397bffa	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	770.35	795.85	795.85	nach geschlossenen Records
+2026-10-24 13:40:29	397bffa	-	ADV-DEV-56627	yugioh	parse	5	40.98	47.00	47.00	nach geschlossenen Records
+2026-10-24 15:52:27	3accd19+	-	ADV-DEV-56627	yugioh	parse+check	5	10472.04	10947.55	10947.55	vor optionalen Feldern
+2026-10-24 15:52:27	3accd19+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	734.80	784.63	784.63	vor optionalen Feldern
+2026-10-24 15:52:27	3accd19+	-	ADV-DEV-56627	yugioh	parse	5	43.05	48.87	48.87	vor optionalen Feldern
+2026-10-24 16:07:40	3accd19+	-	ADV-DEV-56627	yugioh	parse+check	5	9862.96	11054.20	11054.20	nach Flag optional am Feld
+2026-10-24 16:07:40	3accd19+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	724.27	746.95	746.95	nach Flag optional am Feld
+2026-10-24 16:07:40	3accd19+	-	ADV-DEV-56627	yugioh	parse	5	39.57	46.83	46.83	nach Flag optional am Feld
+2026-10-24 19:30:18	3278fb5	-	ADV-DEV-56627	yugioh	parse+check	5	10674.99	10929.93	10929.93	vor json-symbols
+2026-10-24 19:30:18	3278fb5	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	765.12	784.62	784.62	vor json-symbols
+2026-10-24 19:30:18	3278fb5	-	ADV-DEV-56627	yugioh	parse	5	59.84	63.08	63.08	vor json-symbols
+2026-10-24 19:31:46	3278fb5+	-	ADV-DEV-56627	yugioh	parse+check	5	9068.91	9669.62	9669.62	nach json-symbols
+2026-10-24 19:31:46	3278fb5+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	669.46	693.13	693.13	nach json-symbols
+2026-10-24 19:31:46	3278fb5+	-	ADV-DEV-56627	yugioh	parse	5	53.07	67.44	67.44	nach json-symbols
+2026-10-24 19:41:01	8969d0d	-	ADV-DEV-56627	yugioh	parse+check	5	10055.56	10356.65	10356.65	vor tryFoldCall-Reihenfolge
+2026-10-24 19:41:01	8969d0d	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	768.19	815.44	815.44	vor tryFoldCall-Reihenfolge
+2026-10-24 19:41:01	8969d0d	-	ADV-DEV-56627	yugioh	parse	5	61.95	76.85	76.85	vor tryFoldCall-Reihenfolge
+2026-10-24 19:42:10	8969d0d+	-	ADV-DEV-56627	yugioh	parse+check	5	8992.26	9462.44	9462.44	nach tryFoldCall-Reihenfolge
+2026-10-24 19:42:10	8969d0d+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	659.52	689.25	689.25	nach tryFoldCall-Reihenfolge
+2026-10-24 19:42:10	8969d0d+	-	ADV-DEV-56627	yugioh	parse	5	54.06	79.41	79.41	nach tryFoldCall-Reihenfolge
+2026-10-24 19:53:24	764daa7	-	ADV-DEV-56627	yugioh	parse+check	5	9064.23	9284.39	9284.39	p3-vorher
+2026-10-24 19:53:24	764daa7	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	730.46	768.41	768.41	p3-vorher
+2026-10-24 19:53:24	764daa7	-	ADV-DEV-56627	yugioh	parse	5	65.25	74.48	74.48	p3-vorher
+2026-10-24 19:57:00	764daa7+	-	ADV-DEV-56627	yugioh	parse+check	5	8611.52	9442.29	9442.29	p3-nachher
+2026-10-24 19:57:00	764daa7+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	665.15	690.14	690.14	p3-nachher
+2026-10-24 19:57:00	764daa7+	-	ADV-DEV-56627	yugioh	parse	5	55.62	59.81	59.81	p3-nachher
+2026-10-24 20:08:31	78a801d	-	ADV-DEV-56627	yugioh	parse+check	5	8657.62	9384.73	9384.73	vor p4 stream-lifetime namenssammlung
+2026-10-24 20:08:31	78a801d	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	681.37	712.66	712.66	vor p4 stream-lifetime namenssammlung
+2026-10-24 20:08:31	78a801d	-	ADV-DEV-56627	yugioh	parse	5	64.59	81.06	81.06	vor p4 stream-lifetime namenssammlung
+2026-10-24 20:09:59	78a801d+	-	ADV-DEV-56627	yugioh	parse+check	5	8432.07	8899.42	8899.42	nach p4 stream-lifetime einmal je datei
+2026-10-24 20:09:59	78a801d+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	666.08	718.09	718.09	nach p4 stream-lifetime einmal je datei
+2026-10-24 20:09:59	78a801d+	-	ADV-DEV-56627	yugioh	parse	5	58.88	67.22	67.22	nach p4 stream-lifetime einmal je datei
+2026-10-24 20:13:01	7403e80+	-	ADV-DEV-56627	yugioh	parse+check	5	8177.95	8962.26	8962.26	nach p5 paar-caches zweistufig
+2026-10-24 20:13:01	7403e80+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	624.78	755.57	755.57	nach p5 paar-caches zweistufig
+2026-10-24 20:13:01	7403e80+	-	ADV-DEV-56627	yugioh	parse	5	51.79	59.49	59.49	nach p5 paar-caches zweistufig
+2026-10-24 20:13:47	7403e80+	-	ADV-DEV-56627	yugioh	parse+check	5	8307.04	8776.31	8776.31	p5 wiederholung
+2026-10-24 20:13:47	7403e80+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	622.26	681.24	681.24	p5 wiederholung
+2026-10-24 20:13:47	7403e80+	-	ADV-DEV-56627	yugioh	parse	5	54.15	58.30	58.30	p5 wiederholung
+2026-10-25 08:33:50	cadfa2a+	-	ADV-DEV-56627	yugioh	parse+check	5	9289.63	11764.89	11764.89	vor Box-Modell branching
+2026-10-25 08:33:50	cadfa2a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	663.61	687.62	687.62	vor Box-Modell branching
+2026-10-25 08:33:50	cadfa2a+	-	ADV-DEV-56627	yugioh	parse	5	73.06	89.11	89.11	vor Box-Modell branching
+2026-10-25 08:55:07	cadfa2a+	-	ADV-DEV-56627	yugioh	parse+check	5	8367.84	10377.83	10377.83	Box-Modell branch-coverage
+2026-10-25 08:55:07	cadfa2a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	670.54	680.84	680.84	Box-Modell branch-coverage
+2026-10-25 08:55:07	cadfa2a+	-	ADV-DEV-56627	yugioh	parse	5	58.83	64.67	64.67	Box-Modell branch-coverage
+2026-10-25 09:09:18	151fd2a+	-	ADV-DEV-56627	yugioh	parse+check	5	8257.68	8565.40	8565.40	vor And-Normalisierung n-aer
+2026-10-25 09:09:18	151fd2a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	607.94	677.05	677.05	vor And-Normalisierung n-aer
+2026-10-25 09:09:18	151fd2a+	-	ADV-DEV-56627	yugioh	parse	5	53.86	58.72	58.72	vor And-Normalisierung n-aer
+2026-10-25 09:11:38	151fd2a+	-	ADV-DEV-56627	yugioh	parse+check	5	9410.81	10094.99	10094.99	nach And-Normalisierung n-aer
+2026-10-25 09:11:38	151fd2a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	734.13	760.64	760.64	nach And-Normalisierung n-aer
+2026-10-25 09:11:38	151fd2a+	-	ADV-DEV-56627	yugioh	parse	5	60.01	64.36	64.36	nach And-Normalisierung n-aer
+2026-10-25 09:12:35	151fd2a+	-	ADV-DEV-56627	yugioh	parse+check	5	9917.86	10167.43	10167.43	nach And n-aer, Wiederholung 1
+2026-10-25 09:12:35	151fd2a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	651.29	690.41	690.41	nach And n-aer, Wiederholung 1
+2026-10-25 09:12:35	151fd2a+	-	ADV-DEV-56627	yugioh	parse	5	54.53	61.13	61.13	nach And n-aer, Wiederholung 1
+2026-10-25 09:13:27	151fd2a+	-	ADV-DEV-56627	yugioh	parse+check	5	9499.37	10227.18	10227.18	nach And n-aer, Wiederholung 2
+2026-10-25 09:13:27	151fd2a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	687.51	780.45	780.45	nach And n-aer, Wiederholung 2
+2026-10-25 09:13:27	151fd2a+	-	ADV-DEV-56627	yugioh	parse	5	57.30	92.30	92.30	nach And n-aer, Wiederholung 2
+2026-10-25 09:31:33	ca735c2+	-	ADV-DEV-56627	yugioh	parse+check	5	9020.80	10012.18	10012.18	vor And-Aufflachen neben Dictionary
+2026-10-25 09:31:33	ca735c2+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	716.29	846.25	846.25	vor And-Aufflachen neben Dictionary
+2026-10-25 09:31:33	ca735c2+	-	ADV-DEV-56627	yugioh	parse	5	61.68	66.12	66.12	vor And-Aufflachen neben Dictionary
+2026-10-25 09:32:56	ca735c2+	-	ADV-DEV-56627	yugioh	parse+check	5	8789.30	9411.64	9411.64	nach And-Aufflachen neben Dictionary
+2026-10-25 09:32:56	ca735c2+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	832.08	853.88	853.88	nach And-Aufflachen neben Dictionary
+2026-10-25 09:32:56	ca735c2+	-	ADV-DEV-56627	yugioh	parse	5	85.34	103.50	103.50	nach And-Aufflachen neben Dictionary
+2026-10-25 09:50:08	c0d5573	-	ADV-DEV-56627	yugioh	parse+check	5	7841.16	8836.05	8836.05	vor Neutral-Umbau
+2026-10-25 09:50:08	c0d5573	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	597.60	647.59	647.59	vor Neutral-Umbau
+2026-10-25 09:50:08	c0d5573	-	ADV-DEV-56627	yugioh	parse	5	58.34	78.99	78.99	vor Neutral-Umbau
+2026-10-25 09:57:43	c0d5573+	-	ADV-DEV-56627	yugioh	parse+check	5	7838.85	8571.13	8571.13	offene Rechnungen: Kategorie und Tabelle
+2026-10-25 09:57:43	c0d5573+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	597.48	662.85	662.85	offene Rechnungen: Kategorie und Tabelle
+2026-10-25 09:57:43	c0d5573+	-	ADV-DEV-56627	yugioh	parse	5	58.61	61.73	61.73	offene Rechnungen: Kategorie und Tabelle
+2026-10-25 12:32:22	c0d5573+	-	ADV-DEV-56627	yugioh	parse+check	5	8655.39	8956.13	8956.13	rigide Ziele, Aufruf übergebener Funktionen geprüft
+2026-10-25 12:32:22	c0d5573+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	707.62	736.58	736.58	rigide Ziele, Aufruf übergebener Funktionen geprüft
+2026-10-25 12:32:22	c0d5573+	-	ADV-DEV-56627	yugioh	parse	5	64.55	68.87	68.87	rigide Ziele, Aufruf übergebener Funktionen geprüft
+2026-10-25 12:54:40	c0d5573+	-	ADV-DEV-56627	yugioh	parse+check	5	8113.75	9290.25	9290.25	Zugriffe auf offene Rechnungen warten mit
+2026-10-25 12:54:40	c0d5573+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	627.87	649.17	649.17	Zugriffe auf offene Rechnungen warten mit
+2026-10-25 12:54:40	c0d5573+	-	ADV-DEV-56627	yugioh	parse	5	55.30	60.59	60.59	Zugriffe auf offene Rechnungen warten mit
+2026-10-25 13:13:44	c0d5573+	-	ADV-DEV-56627	yugioh	parse+check	5	7759.42	8427.64	8427.64	deferValueOf als offene Rechnung valueAsType
+2026-10-25 13:13:44	c0d5573+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	593.98	634.71	634.71	deferValueOf als offene Rechnung valueAsType
+2026-10-25 13:13:44	c0d5573+	-	ADV-DEV-56627	yugioh	parse	5	56.13	66.21	66.21	deferValueOf als offene Rechnung valueAsType
+2026-10-26 15:50:23	3be10e0+	-	ADV-DEV-56627	yugioh	parse+check	5	11984.88	13594.40	13594.40	vor and-Nachschlagen (Finding 58)
+2026-10-26 15:50:23	3be10e0+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	838.22	883.35	883.35	vor and-Nachschlagen (Finding 58)
+2026-10-26 15:50:23	3be10e0+	-	ADV-DEV-56627	yugioh	parse	5	60.20	61.58	61.58	vor and-Nachschlagen (Finding 58)
+2026-10-26 16:09:05	3be10e0+	-	ADV-DEV-56627	yugioh	parse+check	5	12020.02	12419.57	12419.57	nach and-Nachschlagen (Finding 58)
+2026-10-26 16:09:05	3be10e0+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	850.39	876.92	876.92	nach and-Nachschlagen (Finding 58)
+2026-10-26 16:09:05	3be10e0+	-	ADV-DEV-56627	yugioh	parse	5	63.67	68.53	68.53	nach and-Nachschlagen (Finding 58)
+2026-10-26 16:59:17	e070dea+	-	ADV-DEV-56627	yugioh	parse+check	5	12518.60	12560.37	12560.37	vor Parser-Recovery 1112/1113
+2026-10-26 16:59:17	e070dea+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	865.13	879.17	879.17	vor Parser-Recovery 1112/1113
+2026-10-26 16:59:17	e070dea+	-	ADV-DEV-56627	yugioh	parse	5	67.67	88.29	88.29	vor Parser-Recovery 1112/1113
+2026-10-26 17:02:08	e070dea+	-	ADV-DEV-56627	yugioh	parse+check	5	12080.86	12704.00	12704.00	nach Parser-Recovery 1112/1113
+2026-10-26 17:02:08	e070dea+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	746.17	815.79	815.79	nach Parser-Recovery 1112/1113
+2026-10-26 17:02:08	e070dea+	-	ADV-DEV-56627	yugioh	parse	5	60.66	78.71	78.71	nach Parser-Recovery 1112/1113
+2026-10-26 17:23:00	d86f4fd+	-	ADV-DEV-56627	yugioh	parse+check	5	10928.58	11420.56	11420.56	Parser toleriert Leerraum hinter Klammer (1114)
+2026-10-26 17:23:00	d86f4fd+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	773.44	778.85	778.85	Parser toleriert Leerraum hinter Klammer (1114)
+2026-10-26 17:23:00	d86f4fd+	-	ADV-DEV-56627	yugioh	parse	5	59.80	63.34	63.34	Parser toleriert Leerraum hinter Klammer (1114)
+2026-10-27 08:10:52	5577a33	-	ADV-DEV-56627	yugioh	parse+check	5	11593.77	12267.53	12267.53	vor Is-Vertrag (Prädikate aus Aufrufen)
+2026-10-27 08:10:52	5577a33	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	866.33	908.06	908.06	vor Is-Vertrag (Prädikate aus Aufrufen)
+2026-10-27 08:10:52	5577a33	-	ADV-DEV-56627	yugioh	parse	5	69.20	84.44	84.44	vor Is-Vertrag (Prädikate aus Aufrufen)
+2026-10-27 08:32:09	5577a33+	-	ADV-DEV-56627	yugioh	parse+check	5	12427.16	25128.42	25128.42	nach Is-Vertrag, greater -> greaterInteger/greaterFloat
+2026-10-27 08:32:09	5577a33+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	948.75	1001.61	1001.61	nach Is-Vertrag, greater -> greaterInteger/greaterFloat
+2026-10-27 08:32:09	5577a33+	-	ADV-DEV-56627	yugioh	parse	5	71.50	77.49	77.49	nach Is-Vertrag, greater -> greaterInteger/greaterFloat
+2026-10-27 10:39:10	4be1c0e	-	ADV-DEV-56627	yugioh	parse+check	5	11784.11	12012.59	12012.59	vor Occurrence Typing im Branching
+2026-10-27 10:39:10	4be1c0e	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	863.97	877.33	877.33	vor Occurrence Typing im Branching
+2026-10-27 10:39:10	4be1c0e	-	ADV-DEV-56627	yugioh	parse	5	71.04	72.91	72.91	vor Occurrence Typing im Branching
+2026-10-27 10:47:36	4be1c0e+	-	ADV-DEV-56627	yugioh	parse+check	5	12088.79	14245.73	14245.73	nach Occurrence Typing im Branching
+2026-10-27 10:47:36	4be1c0e+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	803.19	838.59	838.59	nach Occurrence Typing im Branching
+2026-10-27 10:47:36	4be1c0e+	-	ADV-DEV-56627	yugioh	parse	5	60.02	62.05	62.05	nach Occurrence Typing im Branching
+2026-10-27 11:38:39	4be1c0e+	-	ADV-DEV-56627	yugioh	parse+check	5	14561.93	15090.70	15090.70	nach Occurrence Typing im Branching, Wiederholung ohne Last
+2026-10-27 11:38:39	4be1c0e+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	840.18	1175.92	1175.92	nach Occurrence Typing im Branching, Wiederholung ohne Last
+2026-10-27 11:38:39	4be1c0e+	-	ADV-DEV-56627	yugioh	parse	5	63.61	110.18	110.18	nach Occurrence Typing im Branching, Wiederholung ohne Last
+2026-10-27 11:40:17	4be1c0e+	-	ADV-DEV-56627	yugioh	parse+check	5	11796.26	11848.20	11848.20	nach Occurrence Typing im Branching, dritter Lauf
+2026-10-27 11:40:17	4be1c0e+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	798.04	846.05	846.05	nach Occurrence Typing im Branching, dritter Lauf
+2026-10-27 11:40:17	4be1c0e+	-	ADV-DEV-56627	yugioh	parse	5	59.35	83.56	83.56	nach Occurrence Typing im Branching, dritter Lauf
+2026-10-27 15:34:01	003ac3f+	-	ADV-DEV-56627	yugioh	parse+check	5	10962.95	11756.67	11756.67	erwarteter Rückgabetyp in branches
+2026-10-27 15:34:01	003ac3f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	789.84	853.07	853.07	erwarteter Rückgabetyp in branches
+2026-10-27 15:34:01	003ac3f+	-	ADV-DEV-56627	yugioh	parse	5	56.87	64.56	64.56	erwarteter Rückgabetyp in branches
+2026-10-28 10:11:52	5d93bc9	-	ADV-DEV-56627	yugioh	parse+check	5	11812.52	12319.03	12319.03	vor 3b: LessInteger/GreaterInteger mit aufgeschobenem Typ-Argument
+2026-10-28 10:11:52	5d93bc9	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	808.22	839.60	839.60	vor 3b: LessInteger/GreaterInteger mit aufgeschobenem Typ-Argument
+2026-10-28 10:11:52	5d93bc9	-	ADV-DEV-56627	yugioh	parse	5	62.07	91.05	91.05	vor 3b: LessInteger/GreaterInteger mit aufgeschobenem Typ-Argument
+2026-10-28 10:21:39	5d93bc9+	-	ADV-DEV-56627	yugioh	parse+check	5	11657.55	12240.62	12240.62	nach 3b: findFirstIndex/findLastIndex durch length(values) begrenzt (nur core-lib)
+2026-10-28 10:21:39	5d93bc9+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	786.26	829.31	829.31	nach 3b: findFirstIndex/findLastIndex durch length(values) begrenzt (nur core-lib)
+2026-10-28 10:21:39	5d93bc9+	-	ADV-DEV-56627	yugioh	parse	5	61.92	62.82	62.82	nach 3b: findFirstIndex/findLastIndex durch length(values) begrenzt (nur core-lib)
+2026-10-28 10:49:37	5474aad+	-	ADV-DEV-56627	yugioh	parse+check	5	11570.46	12204.43	12204.43	vor Längen-Terme Schritt 1+2
+2026-10-28 10:49:37	5474aad+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	832.87	887.72	887.72	vor Längen-Terme Schritt 1+2
+2026-10-28 10:49:37	5474aad+	-	ADV-DEV-56627	yugioh	parse	5	58.98	64.45	64.45	vor Längen-Terme Schritt 1+2
+2026-10-28 11:00:07	5474aad+	-	ADV-DEV-56627	yugioh	parse+check	5	13716.27	14466.77	14466.77	nach Längen-Terme Schritt 1+2
+2026-10-28 11:00:07	5474aad+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	924.56	952.09	952.09	nach Längen-Terme Schritt 1+2
+2026-10-28 11:00:07	5474aad+	-	ADV-DEV-56627	yugioh	parse	5	62.18	66.87	66.87	nach Längen-Terme Schritt 1+2
+2026-10-28 11:27:45	75670ee+	-	ADV-DEV-56627	yugioh	parse+check	5	12357.21	13030.51	13030.51	nach Längen-Terme Schritt 1+2 (Fund 57)
+2026-10-28 11:27:45	75670ee+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	864.93	884.43	884.43	nach Längen-Terme Schritt 1+2 (Fund 57)
+2026-10-28 11:27:45	75670ee+	-	ADV-DEV-56627	yugioh	parse	5	59.00	63.71	63.71	nach Längen-Terme Schritt 1+2 (Fund 57)
+2026-10-28 11:35:06	75670ee+	-	ADV-DEV-56627	yugioh	parse+check	5	14318.19	15499.40	15499.40	nach Längen-Terme Schritt 3 (length - k)
+2026-10-28 11:35:06	75670ee+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1021.88	1107.18	1107.18	nach Längen-Terme Schritt 3 (length - k)
+2026-10-28 11:35:06	75670ee+	-	ADV-DEV-56627	yugioh	parse	5	68.58	78.30	78.30	nach Längen-Terme Schritt 3 (length - k)
+2026-10-28 12:57:46	13a357f+	-	ADV-DEV-56627	yugioh	parse+check	5	12210.91	12385.84	12385.84	Perf: Callback-Index Not(GreaterInteger), Interning ohne Strings, Loader ohne existsSync
+2026-10-28 12:57:46	13a357f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	829.96	868.63	868.63	Perf: Callback-Index Not(GreaterInteger), Interning ohne Strings, Loader ohne existsSync
+2026-10-28 12:57:46	13a357f+	-	ADV-DEV-56627	yugioh	parse	5	66.35	73.18	73.18	Perf: Callback-Index Not(GreaterInteger), Interning ohne Strings, Loader ohne existsSync
+2026-10-28 14:24:23	6f39675+	-	ADV-DEV-56627	yugioh	parse+check	5	12506.40	13360.08	13360.08	vor Schritt 2 (Zugriffsschicht CheckResult)
+2026-10-28 14:24:23	6f39675+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	863.17	926.58	926.58	vor Schritt 2 (Zugriffsschicht CheckResult)
+2026-10-28 14:24:23	6f39675+	-	ADV-DEV-56627	yugioh	parse	5	70.96	77.77	77.77	vor Schritt 2 (Zugriffsschicht CheckResult)
+2026-10-28 14:42:44	6f39675+	-	ADV-DEV-56627	yugioh	parse+check	5	11668.03	12529.32	12529.32	Schritt 2: Zugriffsschicht CheckResult (Felder am Knoten, Ergebnis durchgereicht)
+2026-10-28 14:42:44	6f39675+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	736.72	752.79	752.79	Schritt 2: Zugriffsschicht CheckResult (Felder am Knoten, Ergebnis durchgereicht)
+2026-10-28 14:42:44	6f39675+	-	ADV-DEV-56627	yugioh	parse	5	66.97	72.21	72.21	Schritt 2: Zugriffsschicht CheckResult (Felder am Knoten, Ergebnis durchgereicht)
+2026-10-28 17:23:25	ebd578d+	-	ADV-DEV-56627	yugioh	parse+check	5	10797.17	11481.07	11481.07	Schritt 3: Ausdrücke in Tabellen des CheckResult (Knoten-Id), Fehler im Ergebnis
+2026-10-28 17:23:25	ebd578d+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	717.88	803.65	803.65	Schritt 3: Ausdrücke in Tabellen des CheckResult (Knoten-Id), Fehler im Ergebnis
+2026-10-28 17:23:25	ebd578d+	-	ADV-DEV-56627	yugioh	parse	5	61.64	63.42	63.42	Schritt 3: Ausdrücke in Tabellen des CheckResult (Knoten-Id), Fehler im Ergebnis
+2026-10-28 17:41:23	ebd578d+	-	ADV-DEV-56627	yugioh	parse+check	5	12451.72	13281.05	13281.05	Schritt 4: Symbole (Typ, functionRef, isUsed) im CheckResult
+2026-10-28 17:41:23	ebd578d+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	858.93	940.77	940.77	Schritt 4: Symbole (Typ, functionRef, isUsed) im CheckResult
+2026-10-28 17:41:23	ebd578d+	-	ADV-DEV-56627	yugioh	parse	5	72.61	81.74	81.74	Schritt 4: Symbole (Typ, functionRef, isUsed) im CheckResult
+2026-10-28 17:49:06	ebd578d+	-	ADV-DEV-56627	yugioh	parse+check	5	12452.00	13218.58	13218.58	Schritt 4 Endstand: Symbol-Ids im ersten Durchlauf (voriger Eintrag unter Last)
+2026-10-28 17:49:06	ebd578d+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	854.73	876.90	876.90	Schritt 4 Endstand: Symbol-Ids im ersten Durchlauf (voriger Eintrag unter Last)
+2026-10-28 17:49:06	ebd578d+	-	ADV-DEV-56627	yugioh	parse	5	72.37	75.59	75.59	Schritt 4 Endstand: Symbol-Ids im ersten Durchlauf (voriger Eintrag unter Last)
+2026-10-28 18:11:42	ebd578d+	-	ADV-DEV-56627	yugioh	parse+check	5	12549.08	12901.34	12901.34	Schritt 5: syntax statt unchecked, readonly, loadErrors, recheckFile
+2026-10-28 18:11:42	ebd578d+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	836.47	912.79	912.79	Schritt 5: syntax statt unchecked, readonly, loadErrors, recheckFile
+2026-10-28 18:11:42	ebd578d+	-	ADV-DEV-56627	yugioh	parse	5	71.69	76.41	76.41	Schritt 5: syntax statt unchecked, readonly, loadErrors, recheckFile
+2026-10-28 18:29:01	ebd578d+	-	ADV-DEV-56627	yugioh	parse+check	5	12272.63	12934.22	12934.22	Schritt 5 Endstand: getrennte Id-Räume, Tabellen gepackt, Alias-Schlüssel ohne WeakMap
+2026-10-28 18:29:01	ebd578d+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	841.90	868.13	868.13	Schritt 5 Endstand: getrennte Id-Räume, Tabellen gepackt, Alias-Schlüssel ohne WeakMap
+2026-10-28 18:29:01	ebd578d+	-	ADV-DEV-56627	yugioh	parse	5	65.27	72.02	72.02	Schritt 5 Endstand: getrennte Id-Räume, Tabellen gepackt, Alias-Schlüssel ohne WeakMap
+2026-11-03 10:30:19	ce7c5ce	-	ADV-DEV-56627	yugioh	parse+check	5	11984.83	14889.93	14889.93	vor A: deklarierte Signatur im rekursiven Rumpf
+2026-11-03 10:30:19	ce7c5ce	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	790.76	836.25	836.25	vor A: deklarierte Signatur im rekursiven Rumpf
+2026-11-03 10:30:19	ce7c5ce	-	ADV-DEV-56627	yugioh	parse	5	65.36	89.20	89.20	vor A: deklarierte Signatur im rekursiven Rumpf
+2026-11-03 10:46:29	ce7c5ce+	-	ADV-DEV-56627	yugioh	parse+check	5	13682.45	16423.82	16423.82	nach A: deklarierte Signatur im rekursiven Rumpf
+2026-11-03 10:46:29	ce7c5ce+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1016.54	1186.92	1186.92	nach A: deklarierte Signatur im rekursiven Rumpf
+2026-11-03 10:46:29	ce7c5ce+	-	ADV-DEV-56627	yugioh	parse	5	79.26	92.16	92.16	nach A: deklarierte Signatur im rekursiven Rumpf
+2026-11-03 10:47:59	ce7c5ce+	-	ADV-DEV-56627	yugioh	parse+check	5	14822.81	15179.35	15179.35	nach A, Wiederholung ohne parallele Last
+2026-11-03 10:47:59	ce7c5ce+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	843.60	898.66	898.66	nach A, Wiederholung ohne parallele Last
+2026-11-03 10:47:59	ce7c5ce+	-	ADV-DEV-56627	yugioh	parse	5	61.34	82.16	82.16	nach A, Wiederholung ohne parallele Last
+2026-11-03 12:18:00	1f68a1a+	-	ADV-DEV-56627	yugioh	parse+check	5	13228.36	14766.13	14766.13	vor: deklarierter Rückgabetyp gilt immer
+2026-11-03 12:18:00	1f68a1a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	834.92	850.03	850.03	vor: deklarierter Rückgabetyp gilt immer
+2026-11-03 12:18:00	1f68a1a+	-	ADV-DEV-56627	yugioh	parse	5	65.70	70.58	70.58	vor: deklarierter Rückgabetyp gilt immer
+2026-11-03 12:29:00	1f68a1a+	-	ADV-DEV-56627	yugioh	parse+check	5	11159.99	14010.84	14010.84	nach: deklarierter Rückgabetyp gilt immer
+2026-11-03 12:29:00	1f68a1a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	808.38	1003.50	1003.50	nach: deklarierter Rückgabetyp gilt immer
+2026-11-03 12:29:00	1f68a1a+	-	ADV-DEV-56627	yugioh	parse	5	97.76	115.52	115.52	nach: deklarierter Rückgabetyp gilt immer
+2026-11-03 12:31:33	1f68a1a+	-	ADV-DEV-56627	yugioh	parse+check	5	16202.31	21286.39	21286.39	nach: deklarierter Rückgabetyp gilt immer (Wiederholung, erster Lauf verrauscht)
+2026-11-03 12:31:33	1f68a1a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	698.06	805.96	805.96	nach: deklarierter Rückgabetyp gilt immer (Wiederholung, erster Lauf verrauscht)
+2026-11-03 12:31:33	1f68a1a+	-	ADV-DEV-56627	yugioh	parse	5	68.93	104.60	104.60	nach: deklarierter Rückgabetyp gilt immer (Wiederholung, erster Lauf verrauscht)
+2026-11-03 14:59:32	7af62f5+	-	ADV-DEV-56627	yugioh	parse+check	5	9442.77	9848.09	9848.09	vor: declaration bei Dictionary-Schnittmenge erhalten
+2026-11-03 14:59:32	7af62f5+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	617.02	673.58	673.58	vor: declaration bei Dictionary-Schnittmenge erhalten
+2026-11-03 14:59:32	7af62f5+	-	ADV-DEV-56627	yugioh	parse	5	68.70	91.46	91.46	vor: declaration bei Dictionary-Schnittmenge erhalten
+2026-11-03 15:00:48	7af62f5+	-	ADV-DEV-56627	yugioh	parse+check	5	9760.33	10398.05	10398.05	nach: declaration bei Dictionary-Schnittmenge erhalten
+2026-11-03 15:00:48	7af62f5+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	571.12	644.62	644.62	nach: declaration bei Dictionary-Schnittmenge erhalten
+2026-11-03 15:00:48	7af62f5+	-	ADV-DEV-56627	yugioh	parse	5	65.71	82.89	82.89	nach: declaration bei Dictionary-Schnittmenge erhalten
+2026-11-03 18:05:14	773f83a+	-	ADV-DEV-56627	yugioh	parse+check	5	9022.53	9628.28	9628.28	vor assume-check
+2026-11-03 18:05:14	773f83a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	581.60	619.92	619.92	vor assume-check
+2026-11-03 18:05:14	773f83a+	-	ADV-DEV-56627	yugioh	parse	5	62.83	69.32	69.32	vor assume-check
+2026-11-03 18:17:08	773f83a+	-	ADV-DEV-56627	yugioh	parse+check	5	8974.63	9571.97	9571.97	nach assume-check
+2026-11-03 18:17:08	773f83a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	570.19	611.43	611.43	nach assume-check
+2026-11-03 18:17:08	773f83a+	-	ADV-DEV-56627	yugioh	parse	5	64.86	70.81	70.81	nach assume-check
+2026-11-03 20:37:19	f8daa0e+	-	ADV-DEV-56627	yugioh	parse+check	5	9054.49	9110.39	9110.39	vor union-feldzugriff optional
+2026-11-03 20:37:19	f8daa0e+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	578.68	612.30	612.30	vor union-feldzugriff optional
+2026-11-03 20:37:19	f8daa0e+	-	ADV-DEV-56627	yugioh	parse	5	66.17	71.34	71.34	vor union-feldzugriff optional
+2026-11-03 20:39:13	f8daa0e+	-	ADV-DEV-56627	yugioh	parse+check	5	8944.58	9556.24	9556.24	nach union-feldzugriff optional
+2026-11-03 20:39:13	f8daa0e+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	574.76	619.41	619.41	nach union-feldzugriff optional
+2026-11-03 20:39:13	f8daa0e+	-	ADV-DEV-56627	yugioh	parse	5	65.40	87.27	87.27	nach union-feldzugriff optional
+2026-11-03 21:00:50	f8daa0e+	-	ADV-DEV-56627	yugioh	parse+check	5	9166.41	9778.37	9778.37	flache unions mit origin
+2026-11-03 21:00:50	f8daa0e+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	578.70	617.51	617.51	flache unions mit origin
+2026-11-03 21:00:50	f8daa0e+	-	ADV-DEV-56627	yugioh	parse	5	65.03	88.90	88.90	flache unions mit origin
+2026-11-04 09:17:33	e1639cc+	-	ADV-DEV-56627	yugioh	parse+check	5	9453.79	9864.40	9864.40	vor Verengung über not/and/or
+2026-11-04 09:17:33	e1639cc+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	558.22	589.69	589.69	vor Verengung über not/and/or
+2026-11-04 09:17:33	e1639cc+	-	ADV-DEV-56627	yugioh	parse	5	62.71	69.13	69.13	vor Verengung über not/and/or
+2026-11-04 09:26:35	e1639cc+	-	ADV-DEV-56627	yugioh	parse+check	5	10853.19	22172.76	22172.76	Verengung über not/and/or
+2026-11-04 09:26:35	e1639cc+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	599.99	721.27	721.27	Verengung über not/and/or
+2026-11-04 09:26:35	e1639cc+	-	ADV-DEV-56627	yugioh	parse	5	63.05	66.60	66.60	Verengung über not/and/or
+2026-11-04 09:27:44	e1639cc+	-	ADV-DEV-56627	yugioh	parse+check	5	9975.17	11354.30	11354.30	Verengung über not/and/or, Wiederholung ohne Parallellast
+2026-11-04 09:27:44	e1639cc+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	977.00	1220.98	1220.98	Verengung über not/and/or, Wiederholung ohne Parallellast
+2026-11-04 09:27:44	e1639cc+	-	ADV-DEV-56627	yugioh	parse	5	114.72	128.41	128.41	Verengung über not/and/or, Wiederholung ohne Parallellast
+2026-11-04 13:07:34	5e305bf+	-	ADV-DEV-56627	yugioh	parse+check	5	9305.26	10121.08	10121.08	vor early return
+2026-11-04 13:07:34	5e305bf+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	597.71	640.09	640.09	vor early return
+2026-11-04 13:07:34	5e305bf+	-	ADV-DEV-56627	yugioh	parse	5	62.45	70.89	70.89	vor early return
+2026-11-04 13:33:51	5e305bf+	-	ADV-DEV-56627	yugioh	parse+check	5	14751.16	25373.24	25373.24	nach early return
+2026-11-04 13:33:51	5e305bf+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	637.00	685.07	685.07	nach early return
+2026-11-04 13:33:51	5e305bf+	-	ADV-DEV-56627	yugioh	parse	5	67.63	74.14	74.14	nach early return
+2026-11-04 13:36:11	5e305bf+	-	ADV-DEV-56627	yugioh	parse+check	5	9671.25	17727.73	17727.73	nach early return, wiederholt ohne parallele last
+2026-11-04 13:36:11	5e305bf+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1181.19	1324.45	1324.45	nach early return, wiederholt ohne parallele last
+2026-11-04 13:36:11	5e305bf+	-	ADV-DEV-56627	yugioh	parse	5	127.16	174.34	174.34	nach early return, wiederholt ohne parallele last
+2026-11-04 15:23:27	a35b778+	-	ADV-DEV-56627	yugioh	parse+check	5	10567.96	12103.97	12103.97	vor fix praedikat im rest
+2026-11-04 15:23:27	a35b778+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	665.36	939.43	939.43	vor fix praedikat im rest
+2026-11-04 15:23:27	a35b778+	-	ADV-DEV-56627	yugioh	parse	5	67.63	72.02	72.02	vor fix praedikat im rest
+2026-11-04 15:26:23	a35b778+	-	ADV-DEV-56627	yugioh	parse+check	5	9354.88	10995.52	10995.52	nach fix praedikat-untergrenze in And(A Not(P))
+2026-11-04 15:26:23	a35b778+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	601.03	635.01	635.01	nach fix praedikat-untergrenze in And(A Not(P))
+2026-11-04 15:26:23	a35b778+	-	ADV-DEV-56627	yugioh	parse	5	67.11	77.82	77.82	nach fix praedikat-untergrenze in And(A Not(P))
+2026-11-04 16:27:04	1e09d96+	-	ADV-DEV-56627	yugioh	parse+check	5	10136.61	15156.82	15156.82	arm-parameter mit verengtem argument
+2026-11-04 16:27:04	1e09d96+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	588.78	658.83	658.83	arm-parameter mit verengtem argument
+2026-11-04 16:27:04	1e09d96+	-	ADV-DEV-56627	yugioh	parse	5	62.00	67.45	67.45	arm-parameter mit verengtem argument
+2026-11-04 16:41:37	2c34a4d	-	ADV-DEV-56627	yugioh	parse+check	5	9302.21	10199.84	10199.84	vor entfernen JUL3001
+2026-11-04 16:41:37	2c34a4d	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	578.68	618.43	618.43	vor entfernen JUL3001
+2026-11-04 16:41:37	2c34a4d	-	ADV-DEV-56627	yugioh	parse	5	67.35	95.29	95.29	vor entfernen JUL3001
+2026-11-04 16:44:26	0462291	-	ADV-DEV-56627	yugioh	parse+check	5	10839.14	11490.96	11490.96	nach entfernen JUL3001
+2026-11-04 16:44:26	0462291	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	710.22	748.37	748.37	nach entfernen JUL3001
+2026-11-04 16:44:26	0462291	-	ADV-DEV-56627	yugioh	parse	5	75.11	85.79	85.79	nach entfernen JUL3001
+2026-11-04 16:45:35	0462291+	-	ADV-DEV-56627	yugioh	parse+check	5	10722.08	15623.06	15623.06	nach entfernen JUL3001, wiederholt
+2026-11-04 16:45:35	0462291+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	706.27	807.35	807.35	nach entfernen JUL3001, wiederholt
+2026-11-04 16:45:35	0462291+	-	ADV-DEV-56627	yugioh	parse	5	72.83	76.80	76.80	nach entfernen JUL3001, wiederholt
+2026-11-04 16:58:44	9967ba2+	-	ADV-DEV-56627	yugioh	parse+check	5	9393.21	10128.14	10128.14	vor fix unerreichbarer rest bei zusammen abdeckenden armen
+2026-11-04 16:58:44	9967ba2+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	601.87	686.05	686.05	vor fix unerreichbarer rest bei zusammen abdeckenden armen
+2026-11-04 16:58:44	9967ba2+	-	ADV-DEV-56627	yugioh	parse	5	63.84	66.56	66.56	vor fix unerreichbarer rest bei zusammen abdeckenden armen
+2026-11-04 17:01:47	9967ba2+	-	ADV-DEV-56627	yugioh	parse+check	5	9861.95	10172.43	10172.43	fix unerreichbarer rest bei zusammen abdeckenden armen
+2026-11-04 17:01:47	9967ba2+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	641.39	712.74	712.74	fix unerreichbarer rest bei zusammen abdeckenden armen
+2026-11-04 17:01:47	9967ba2+	-	ADV-DEV-56627	yugioh	parse	5	66.57	82.19	82.19	fix unerreichbarer rest bei zusammen abdeckenden armen
+2026-11-04 17:19:19	57db077+	-	ADV-DEV-56627	yugioh	parse+check	5	9592.54	9959.39	9959.39	vor boolean ohne literal normalisieren
+2026-11-04 17:19:19	57db077+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	605.90	641.85	641.85	vor boolean ohne literal normalisieren
+2026-11-04 17:19:19	57db077+	-	ADV-DEV-56627	yugioh	parse	5	63.08	66.67	66.67	vor boolean ohne literal normalisieren
+2026-11-04 17:21:19	57db077+	-	ADV-DEV-56627	yugioh	parse+check	5	13109.96	14128.54	14128.54	boolean ohne literal normalisieren
+2026-11-04 17:21:19	57db077+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	683.95	1360.19	1360.19	boolean ohne literal normalisieren
+2026-11-04 17:21:19	57db077+	-	ADV-DEV-56627	yugioh	parse	5	117.73	133.68	133.68	boolean ohne literal normalisieren
+2026-11-04 17:23:53	57db077+	-	ADV-DEV-56627	yugioh	parse+check	5	9373.69	10787.51	10787.51	boolean ohne literal normalisieren, wiederholt
+2026-11-04 17:23:53	57db077+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	616.91	677.39	677.39	boolean ohne literal normalisieren, wiederholt
+2026-11-04 17:23:53	57db077+	-	ADV-DEV-56627	yugioh	parse	5	68.92	84.44	84.44	boolean ohne literal normalisieren, wiederholt
+2026-11-05 13:22:43	b38d686+	-	ADV-DEV-56627	yugioh	parse+check	5	11738.64	23682.62	23682.62	vor: Typguard einer Definition gilt
+2026-11-05 13:22:43	b38d686+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	730.72	1182.13	1182.13	vor: Typguard einer Definition gilt
+2026-11-05 13:22:43	b38d686+	-	ADV-DEV-56627	yugioh	parse	5	124.80	131.80	131.80	vor: Typguard einer Definition gilt
+2026-11-05 13:30:13	b38d686+	-	ADV-DEV-56627	yugioh	parse+check	5	9326.46	9988.66	9988.66	nach: Typguard einer Definition gilt
+2026-11-05 13:30:13	b38d686+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	613.93	685.05	685.05	nach: Typguard einer Definition gilt
+2026-11-05 13:30:13	b38d686+	-	ADV-DEV-56627	yugioh	parse	5	66.60	72.11	72.11	nach: Typguard einer Definition gilt
+2026-11-05 17:43:14	b1c352f+	-	ADV-DEV-56627	yugioh	parse+check	5	8923.50	9569.73	9569.73	vor and-Normalisierung (Finding 64)
+2026-11-05 17:43:14	b1c352f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	596.69	637.90	637.90	vor and-Normalisierung (Finding 64)
+2026-11-05 17:43:14	b1c352f+	-	ADV-DEV-56627	yugioh	parse	5	65.20	69.52	69.52	vor and-Normalisierung (Finding 64)
+2026-11-05 17:50:34	b1c352f+	-	ADV-DEV-56627	yugioh	parse+check	5	9265.30	9909.23	9909.23	nach and-Normalisierung und distributeOverChoices (Finding 64)
+2026-11-05 17:50:34	b1c352f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	599.17	628.26	628.26	nach and-Normalisierung und distributeOverChoices (Finding 64)
+2026-11-05 17:50:34	b1c352f+	-	ADV-DEV-56627	yugioh	parse	5	65.19	90.24	90.24	nach and-Normalisierung und distributeOverChoices (Finding 64)
+2026-11-05 17:54:06	b1c352f+	-	ADV-DEV-56627	yugioh	parse+check	5	9449.42	10212.10	10212.10	nach and-Normalisierung und distributeOverChoices, ohne map-Einengung (Finding 64)
+2026-11-05 17:54:06	b1c352f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	626.83	655.00	655.00	nach and-Normalisierung und distributeOverChoices, ohne map-Einengung (Finding 64)
+2026-11-05 17:54:06	b1c352f+	-	ADV-DEV-56627	yugioh	parse	5	74.77	76.26	76.26	nach and-Normalisierung und distributeOverChoices, ohne map-Einengung (Finding 64)
+2026-11-05 19:26:42	acbece1+	-	ADV-DEV-56627	yugioh	parse+check	5	9061.43	9575.96	9575.96	vor statischem Default-Import
+2026-11-05 19:26:42	acbece1+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	622.14	656.54	656.54	vor statischem Default-Import
+2026-11-05 19:26:42	acbece1+	-	ADV-DEV-56627	yugioh	parse	5	67.61	76.28	76.28	vor statischem Default-Import
+2026-11-05 19:32:20	acbece1+	-	ADV-DEV-56627	yugioh	parse+check	5	9185.97	9728.49	9728.49	nach statischem Default-Import
+2026-11-05 19:32:20	acbece1+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	587.54	624.03	624.03	nach statischem Default-Import
+2026-11-05 19:32:20	acbece1+	-	ADV-DEV-56627	yugioh	parse	5	63.91	69.74	69.74	nach statischem Default-Import
+2026-11-06 12:09:47	599ab29+	-	ADV-DEV-56627	yugioh	parse+check	5	9491.38	10241.74	10241.74	vor Längen-Termen in Is-Zusicherungen
+2026-11-06 12:09:47	599ab29+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	562.76	608.22	608.22	vor Längen-Termen in Is-Zusicherungen
+2026-11-06 12:09:47	599ab29+	-	ADV-DEV-56627	yugioh	parse	5	66.98	78.07	78.07	vor Längen-Termen in Is-Zusicherungen
+2026-11-06 12:13:06	599ab29+	-	ADV-DEV-56627	yugioh	parse+check	5	9299.70	10170.36	10170.36	Längen-Terme in Is-Zusicherungen
+2026-11-06 12:13:06	599ab29+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	619.75	657.11	657.11	Längen-Terme in Is-Zusicherungen
+2026-11-06 12:13:06	599ab29+	-	ADV-DEV-56627	yugioh	parse	5	63.50	68.90	68.90	Längen-Terme in Is-Zusicherungen
+2026-11-06 12:15:25	599ab29+	-	ADV-DEV-56627	yugioh	parse+check	5	9891.15	12130.50	12130.50	Längen-Terme in Is-Zusicherungen, Auflösen nur bei Bedarf
+2026-11-06 12:15:25	599ab29+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	707.70	761.34	761.34	Längen-Terme in Is-Zusicherungen, Auflösen nur bei Bedarf
+2026-11-06 12:15:25	599ab29+	-	ADV-DEV-56627	yugioh	parse	5	80.25	105.31	105.31	Längen-Terme in Is-Zusicherungen, Auflösen nur bei Bedarf
+2026-11-06 14:30:55	f4b9c92+	-	ADV-DEV-56627	yugioh	parse+check	5	9449.79	10425.90	10425.90	Wächter-Prädikate und Not(Not(X)), yugioh auf Wächter migriert
+2026-11-06 14:30:55	f4b9c92+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	627.22	673.58	673.58	Wächter-Prädikate und Not(Not(X)), yugioh auf Wächter migriert
+2026-11-06 14:30:55	f4b9c92+	-	ADV-DEV-56627	yugioh	parse	5	71.30	74.50	74.50	Wächter-Prädikate und Not(Not(X)), yugioh auf Wächter migriert
+2026-11-12 15:53:41	1e66bff+	-	ADV-DEV-56627	yugioh	parse+check	5	17253.03	17627.57	17627.57	vor Fix 79 (Narrowing über Zwischennamen)
+2026-11-12 15:53:41	1e66bff+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	886.44	948.78	948.78	vor Fix 79 (Narrowing über Zwischennamen)
+2026-11-12 15:53:41	1e66bff+	-	ADV-DEV-56627	yugioh	parse	5	90.49	94.75	94.75	vor Fix 79 (Narrowing über Zwischennamen)
+2026-11-12 15:57:50	1e66bff+	-	ADV-DEV-56627	yugioh	parse+check	5	16751.75	17583.80	17583.80	nach Fix 79 (kanonische Zugriffspfade über Zwischennamen)
+2026-11-12 15:57:50	1e66bff+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	962.74	1007.42	1007.42	nach Fix 79 (kanonische Zugriffspfade über Zwischennamen)
+2026-11-12 15:57:50	1e66bff+	-	ADV-DEV-56627	yugioh	parse	5	91.36	97.11	97.11	nach Fix 79 (kanonische Zugriffspfade über Zwischennamen)
+2026-11-14 12:08:45	2e97f9f+	-	ADV-DEV-56627	yugioh	parse+check	5	17164.92	17743.99	17743.99	vor fix spread empty (finding 80)
+2026-11-14 12:08:45	2e97f9f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	962.74	1045.83	1045.83	vor fix spread empty (finding 80)
+2026-11-14 12:08:45	2e97f9f+	-	ADV-DEV-56627	yugioh	parse	5	91.04	93.38	93.38	vor fix spread empty (finding 80)
+2026-11-14 12:11:17	2e97f9f+	-	ADV-DEV-56627	yugioh	parse+check	5	17815.45	21610.59	21610.59	nach fix spread empty (finding 80)
+2026-11-14 12:11:17	2e97f9f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	944.85	1000.84	1000.84	nach fix spread empty (finding 80)
+2026-11-14 12:11:17	2e97f9f+	-	ADV-DEV-56627	yugioh	parse	5	88.96	94.01	94.01	nach fix spread empty (finding 80)
+2026-11-14 15:00:53	8e5b4ac+	-	ADV-DEV-56627	yugioh	parse+check	5	17695.15	18056.80	18056.80	vor fix feldpfad-verengung empty (finding 82)
+2026-11-14 15:00:53	8e5b4ac+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1012.78	1031.31	1031.31	vor fix feldpfad-verengung empty (finding 82)
+2026-11-14 15:00:53	8e5b4ac+	-	ADV-DEV-56627	yugioh	parse	5	98.31	100.85	100.85	vor fix feldpfad-verengung empty (finding 82)
+2026-11-14 15:06:01	8e5b4ac+	-	ADV-DEV-56627	yugioh	parse+check	5	17732.89	18000.81	18000.81	nach fix feldpfad-verengung empty (finding 82)
+2026-11-14 15:06:01	8e5b4ac+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	993.03	1093.00	1093.00	nach fix feldpfad-verengung empty (finding 82)
+2026-11-14 15:06:01	8e5b4ac+	-	ADV-DEV-56627	yugioh	parse	5	95.06	117.18	117.18	nach fix feldpfad-verengung empty (finding 82)
+2026-11-15 20:04:05	8aed0e6+	-	ADV-DEV-56627	yugioh	parse+check	5	18456.18	18756.69	18756.69	vor assert
+2026-11-15 20:04:05	8aed0e6+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1146.63	1166.73	1166.73	vor assert
+2026-11-15 20:04:05	8aed0e6+	-	ADV-DEV-56627	yugioh	parse	5	100.36	105.39	105.39	vor assert
+2026-11-15 20:15:11	8aed0e6+	-	ADV-DEV-56627	yugioh	parse+check	5	19193.93	20268.16	20268.16	nach assert
+2026-11-15 20:15:11	8aed0e6+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1033.97	1094.57	1094.57	nach assert
+2026-11-15 20:15:11	8aed0e6+	-	ADV-DEV-56627	yugioh	parse	5	99.80	121.48	121.48	nach assert
+2026-11-15 20:37:37	314f2f9	-	ADV-DEV-56627	yugioh	parse+check	5	18540.58	19438.57	19438.57	Integer an Float
+2026-11-15 20:37:37	314f2f9	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1102.09	1134.37	1134.37	Integer an Float
+2026-11-15 20:37:37	314f2f9	-	ADV-DEV-56627	yugioh	parse	5	99.05	122.79	122.79	Integer an Float
+2026-11-16 09:53:53	05717b1	-	ADV-DEV-56627	yugioh	parse+check	5	19544.40	22709.49	22709.49	vor Browser-Umbau
+2026-11-16 09:53:53	05717b1	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1146.01	1496.32	1496.32	vor Browser-Umbau
+2026-11-16 09:53:53	05717b1	-	ADV-DEV-56627	yugioh	parse	5	108.24	147.67	147.67	vor Browser-Umbau
+2026-11-16 10:10:34	05717b1+	-	ADV-DEV-56627	yugioh	parse+check	5	20301.99	26713.63	26713.63	nach Browser-Umbau (core-lib per initCoreLib, node-host)
+2026-11-16 10:10:34	05717b1+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1154.33	1175.56	1175.56	nach Browser-Umbau (core-lib per initCoreLib, node-host)
+2026-11-16 10:10:34	05717b1+	-	ADV-DEV-56627	yugioh	parse	5	102.54	108.90	108.90	nach Browser-Umbau (core-lib per initCoreLib, node-host)
+2026-11-16 10:29:29	05717b1+	-	ADV-DEV-56627	yugioh	parse+check	5	18211.96	20285.26	20285.26	path-util statt import path
+2026-11-16 10:29:29	05717b1+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1008.51	1075.06	1075.06	path-util statt import path
+2026-11-16 10:29:29	05717b1+	-	ADV-DEV-56627	yugioh	parse	5	107.49	109.29	109.29	path-util statt import path
+2026-11-16 12:42:32	59ada3f+	-	ADV-DEV-56627	yugioh	parse+check	5	19134.59	19898.26	19898.26	Leerzeichen um : und = gezielt melden
+2026-11-16 12:42:32	59ada3f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1231.31	1350.97	1350.97	Leerzeichen um : und = gezielt melden
+2026-11-16 12:42:32	59ada3f+	-	ADV-DEV-56627	yugioh	parse	5	117.43	164.81	164.81	Leerzeichen um : und = gezielt melden
+2026-11-16 12:55:54	8722eff+	-	ADV-DEV-56627	yugioh	parse+check	5	19367.64	19783.38	19783.38	Leerzeichen um Pfeile gezielt melden
+2026-11-16 12:55:54	8722eff+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1111.21	1126.86	1126.86	Leerzeichen um Pfeile gezielt melden
+2026-11-16 12:55:54	8722eff+	-	ADV-DEV-56627	yugioh	parse	5	107.23	107.96	107.96	Leerzeichen um Pfeile gezielt melden
+2026-11-16 13:10:33	7d2a394+	-	ADV-DEV-56627	yugioh	parse+check	5	19662.66	20386.60	20386.60	1102 nennt das gefundene Zeichen
+2026-11-16 13:10:33	7d2a394+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1160.01	1174.28	1174.28	1102 nennt das gefundene Zeichen
+2026-11-16 13:10:33	7d2a394+	-	ADV-DEV-56627	yugioh	parse	5	105.43	111.57	111.57	1102 nennt das gefundene Zeichen
+2026-11-16 13:41:35	0e3eab0+	-	ADV-DEV-56627	yugioh	parse+check	5	31967.59	32217.96	32217.96	vor Tests im Playground
+2026-11-16 13:41:35	0e3eab0+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1800.69	1924.55	1924.55	vor Tests im Playground
+2026-11-16 13:41:35	0e3eab0+	-	ADV-DEV-56627	yugioh	parse	5	196.77	205.80	205.80	vor Tests im Playground
+2026-11-16 13:44:17	0e3eab0+	-	ADV-DEV-56627	yugioh	parse+check	5	26714.98	27333.76	27333.76	vor Tests im Playground, Wiederholung ohne Last
+2026-11-16 13:44:17	0e3eab0+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1259.11	1511.18	1511.18	vor Tests im Playground, Wiederholung ohne Last
+2026-11-16 13:44:17	0e3eab0+	-	ADV-DEV-56627	yugioh	parse	5	126.21	146.14	146.14	vor Tests im Playground, Wiederholung ohne Last
+2026-11-16 13:58:31	0e3eab0+	-	ADV-DEV-56627	yugioh	parse+check	5	20700.67	21050.36	21050.36	nach Tests im Playground (Mappings aus emitToJs, ErrorLocator)
+2026-11-16 13:58:31	0e3eab0+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1148.99	1220.18	1220.18	nach Tests im Playground (Mappings aus emitToJs, ErrorLocator)
+2026-11-16 13:58:31	0e3eab0+	-	ADV-DEV-56627	yugioh	parse	5	118.03	140.97	140.97	nach Tests im Playground (Mappings aus emitToJs, ErrorLocator)
+2026-11-16 15:40:21	389d024+	-	ADV-DEV-56627	yugioh	parse+check	5	22425.44	23732.24	23732.24	vor: Kommentarzeilen in mehrzeiligem Text
+2026-11-16 15:40:21	389d024+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1266.77	1337.55	1337.55	vor: Kommentarzeilen in mehrzeiligem Text
+2026-11-16 15:40:21	389d024+	-	ADV-DEV-56627	yugioh	parse	5	127.57	142.23	142.23	vor: Kommentarzeilen in mehrzeiligem Text
+2026-11-16 15:43:00	389d024+	-	ADV-DEV-56627	yugioh	parse+check	5	30560.24	36965.30	36965.30	nach: Kommentarzeilen in mehrzeiligem Text
+2026-11-16 15:43:00	389d024+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1388.11	1512.81	1512.81	nach: Kommentarzeilen in mehrzeiligem Text
+2026-11-16 15:43:00	389d024+	-	ADV-DEV-56627	yugioh	parse	5	133.75	142.68	142.68	nach: Kommentarzeilen in mehrzeiligem Text
+2026-11-16 15:52:25	e4a87fb+	-	ADV-DEV-56627	yugioh	parse+check	5	21990.16	30137.90	30137.90	vor: mehrzeiliger Text ohne Umbruch am Ende
+2026-11-16 15:52:25	e4a87fb+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	2533.13	2648.51	2648.51	vor: mehrzeiliger Text ohne Umbruch am Ende
+2026-11-16 15:52:25	e4a87fb+	-	ADV-DEV-56627	yugioh	parse	5	209.50	235.22	235.22	vor: mehrzeiliger Text ohne Umbruch am Ende
+2026-11-16 15:57:45	e4a87fb+	-	ADV-DEV-56627	yugioh	parse+check	5	21848.29	28376.12	28376.12	nach: mehrzeiliger Text ohne Umbruch am Ende
+2026-11-16 15:57:45	e4a87fb+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1282.93	1341.05	1341.05	nach: mehrzeiliger Text ohne Umbruch am Ende
+2026-11-16 15:57:45	e4a87fb+	-	ADV-DEV-56627	yugioh	parse	5	122.64	128.94	128.94	nach: mehrzeiliger Text ohne Umbruch am Ende
+2026-11-17 08:37:22	2601b4b+	-	ADV-DEV-56627	yugioh	parse+check	5	20472.36	21102.47	21102.47	vor fix: and-not gegen or-ziel
+2026-11-17 08:37:22	2601b4b+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1172.62	1230.29	1230.29	vor fix: and-not gegen or-ziel
+2026-11-17 08:37:22	2601b4b+	-	ADV-DEV-56627	yugioh	parse	5	133.80	160.13	160.13	vor fix: and-not gegen or-ziel
+2026-11-17 08:39:42	2601b4b+	-	ADV-DEV-56627	yugioh	parse+check	5	20471.39	21336.09	21336.09	nach fix: and-not gegen or-ziel
+2026-11-17 08:39:42	2601b4b+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1193.47	1270.33	1270.33	nach fix: and-not gegen or-ziel
+2026-11-17 08:39:42	2601b4b+	-	ADV-DEV-56627	yugioh	parse	5	112.60	115.98	115.98	nach fix: and-not gegen or-ziel
+2026-11-17 09:32:37	cfe96af+	-	ADV-DEV-56627	yugioh	parse+check	5	27804.00	39390.83	39390.83	vor immer emittieren
+2026-11-17 09:32:37	cfe96af+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1122.39	1188.02	1188.02	vor immer emittieren
+2026-11-17 09:32:37	cfe96af+	-	ADV-DEV-56627	yugioh	parse	5	109.08	111.44	111.44	vor immer emittieren
+2026-11-17 09:42:04	a6ef4a1+	-	ADV-DEV-56627	yugioh	parse+check	5	20804.08	21778.75	21778.75	nach Emitter ohne Abstürze
+2026-11-17 09:42:04	a6ef4a1+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1178.26	1192.56	1192.56	nach Emitter ohne Abstürze
+2026-11-17 09:42:04	a6ef4a1+	-	ADV-DEV-56627	yugioh	parse	5	112.58	133.48	133.48	nach Emitter ohne Abstürze
+2026-11-22 12:22:59	934343a	-	ADV-DEV-56627	yugioh	parse+check	5	18457.89	19942.15	19942.15	vor getyptem Import
+2026-11-22 12:22:59	934343a	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1098.72	1423.89	1423.89	vor getyptem Import
+2026-11-22 12:22:59	934343a	-	ADV-DEV-56627	yugioh	parse	5	104.76	120.89	120.89	vor getyptem Import
+2026-11-22 12:29:56	934343a+	-	ADV-DEV-56627	yugioh	parse+check	5	20401.94	21028.41	21028.41	getypter Import (JUL3170), yugioh card-data mit Typ
+2026-11-22 12:29:56	934343a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1097.63	1136.37	1136.37	getypter Import (JUL3170), yugioh card-data mit Typ
+2026-11-22 12:29:56	934343a+	-	ADV-DEV-56627	yugioh	parse	5	102.02	107.82	107.82	getypter Import (JUL3170), yugioh card-data mit Typ
+2026-11-22 13:17:13	a147d51+	-	ADV-DEV-56627	yugioh	parse+check	5	20005.66	21115.72	21115.72	vor KeyOf
+2026-11-22 13:17:13	a147d51+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1090.87	1184.52	1184.52	vor KeyOf
+2026-11-22 13:17:13	a147d51+	-	ADV-DEV-56627	yugioh	parse	5	106.07	108.69	108.69	vor KeyOf
+2026-11-22 13:34:55	a147d51+	-	ADV-DEV-56627	yugioh	parse+check	5	20436.68	21634.76	21634.76	nach KeyOf
+2026-11-22 13:34:55	a147d51+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1152.91	1178.55	1178.55	nach KeyOf
+2026-11-22 13:34:55	a147d51+	-	ADV-DEV-56627	yugioh	parse	5	106.02	137.66	137.66	nach KeyOf
+2026-11-22 14:19:49	409f3ad+	-	ADV-DEV-56627	yugioh	parse+check	5	84101.38	84283.51	84283.51	KeyOf Schritt 4/5 (yugioh umgestellt, findKey, mapDictionary-Schlüssel)
+2026-11-22 14:19:49	409f3ad+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	2675.57	2775.15	2775.15	KeyOf Schritt 4/5 (yugioh umgestellt, findKey, mapDictionary-Schlüssel)
+2026-11-22 14:19:49	409f3ad+	-	ADV-DEV-56627	yugioh	parse	5	118.92	127.70	127.70	KeyOf Schritt 4/5 (yugioh umgestellt, findKey, mapDictionary-Schlüssel)
+2026-11-22 14:23:38	409f3ad+	-	ADV-DEV-56627	yugioh	parse+check	5	22278.11	22825.89	22825.89	KeyOf Schritt 4/5, Record-Schlüssel ohne Normalisierung gecacht
+2026-11-22 14:23:38	409f3ad+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1139.32	1339.11	1339.11	KeyOf Schritt 4/5, Record-Schlüssel ohne Normalisierung gecacht
+2026-11-22 14:23:38	409f3ad+	-	ADV-DEV-56627	yugioh	parse	5	122.28	123.53	123.53	KeyOf Schritt 4/5, Record-Schlüssel ohne Normalisierung gecacht
+2026-11-24 13:50:34	3dfe0f1+	-	ADV-DEV-56627	yugioh	parse+check	5	21961.13	22225.45	22225.45	vor test ohne Boolean-Rückgabe
+2026-11-24 13:50:34	3dfe0f1+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1163.00	1256.20	1256.20	vor test ohne Boolean-Rückgabe
+2026-11-24 13:50:34	3dfe0f1+	-	ADV-DEV-56627	yugioh	parse	5	105.33	110.94	110.94	vor test ohne Boolean-Rückgabe
+2026-11-24 14:05:53	3dfe0f1+	-	ADV-DEV-56627	yugioh	parse+check	5	24846.77	26099.14	26099.14	nach test ohne Boolean-Rückgabe
+2026-11-24 14:05:53	3dfe0f1+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1593.30	1641.54	1641.54	nach test ohne Boolean-Rückgabe
+2026-11-24 14:05:53	3dfe0f1+	-	ADV-DEV-56627	yugioh	parse	5	119.64	122.57	122.57	nach test ohne Boolean-Rückgabe
+2026-11-24 14:53:06	78e8b56+	-	ADV-DEV-56627	yugioh	parse+check	5	24163.17	27983.79	27983.79	vor native statt nativeFunction/nativeValue
+2026-11-24 14:53:06	78e8b56+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1412.03	1502.60	1502.60	vor native statt nativeFunction/nativeValue
+2026-11-24 14:53:06	78e8b56+	-	ADV-DEV-56627	yugioh	parse	5	107.50	112.39	112.39	vor native statt nativeFunction/nativeValue
+2026-11-24 14:56:53	78e8b56+	-	ADV-DEV-56627	yugioh	parse+check	5	25282.56	26123.20	26123.20	nach native statt nativeFunction/nativeValue
+2026-11-24 14:56:53	78e8b56+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1556.43	1593.03	1593.03	nach native statt nativeFunction/nativeValue
+2026-11-24 14:56:53	78e8b56+	-	ADV-DEV-56627	yugioh	parse	5	116.36	120.33	120.33	nach native statt nativeFunction/nativeValue
+2026-11-24 15:06:46	78e8b56+	-	ADV-DEV-56627	yugioh	parse+check	5	24944.94	26438.35	26438.35	Error-Felder aus der core-lib
+2026-11-24 15:06:46	78e8b56+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1664.41	1727.92	1727.92	Error-Felder aus der core-lib
+2026-11-24 15:06:46	78e8b56+	-	ADV-DEV-56627	yugioh	parse	5	113.96	116.63	116.63	Error-Felder aus der core-lib
+2026-11-24 15:25:07	bb04418+	-	ADV-DEV-56627	yugioh	parse+check	5	24696.42	25357.42	25357.42	nach getCurrentValue statt Stream-Feld getValue
+2026-11-24 15:25:07	bb04418+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1530.01	1837.73	1837.73	nach getCurrentValue statt Stream-Feld getValue
+2026-11-24 15:25:07	bb04418+	-	ADV-DEV-56627	yugioh	parse	5	111.75	114.76	114.76	nach getCurrentValue statt Stream-Feld getValue
+2026-11-24 18:06:27	b3da4fb	-	ADV-DEV-56627	yugioh	parse+check	5	21850.33	22810.09	22810.09	vor Fund 48: ueberzaehliges Feld mit Empty
+2026-11-24 18:06:27	b3da4fb	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1401.63	1423.52	1423.52	vor Fund 48: ueberzaehliges Feld mit Empty
+2026-11-24 18:06:27	b3da4fb	-	ADV-DEV-56627	yugioh	parse	5	108.77	117.17	117.17	vor Fund 48: ueberzaehliges Feld mit Empty
+2026-11-24 18:12:50	b3da4fb+	-	ADV-DEV-56627	yugioh	parse+check	5	22647.24	23629.81	23629.81	nach Fund 48: ueberzaehliges Feld mit Empty ist Fehler
+2026-11-24 18:12:50	b3da4fb+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1423.80	1455.43	1455.43	nach Fund 48: ueberzaehliges Feld mit Empty ist Fehler
+2026-11-24 18:12:50	b3da4fb+	-	ADV-DEV-56627	yugioh	parse	5	111.07	113.89	113.89	nach Fund 48: ueberzaehliges Feld mit Empty ist Fehler
+2026-11-30 11:00:43	2a6f012+	-	ADV-DEV-56627	yugioh	parse+check	5	23006.59	24604.55	24604.55	vor: mehrzeilige Aufrufkette
+2026-11-30 11:00:43	2a6f012+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1401.11	1579.23	1579.23	vor: mehrzeilige Aufrufkette
+2026-11-30 11:00:43	2a6f012+	-	ADV-DEV-56627	yugioh	parse	5	106.77	107.25	107.25	vor: mehrzeilige Aufrufkette
+2026-11-30 11:08:45	2a6f012+	-	ADV-DEV-56627	yugioh	parse+check	5	23662.18	24156.70	24156.70	nach: mehrzeilige Aufrufkette
+2026-11-30 11:08:45	2a6f012+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1353.96	1391.95	1391.95	nach: mehrzeilige Aufrufkette
+2026-11-30 11:08:45	2a6f012+	-	ADV-DEV-56627	yugioh	parse	5	104.86	107.15	107.15	nach: mehrzeilige Aufrufkette
+2026-11-30 12:08:17	8547373+	-	ADV-DEV-56627	yugioh	parse+check	5	22648.50	23597.00	23597.00	vor regex-pattern
+2026-11-30 12:08:17	8547373+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1420.40	1465.67	1465.67	vor regex-pattern
+2026-11-30 12:08:17	8547373+	-	ADV-DEV-56627	yugioh	parse	5	110.99	118.87	118.87	vor regex-pattern
+2026-11-30 12:38:54	8547373+	-	ADV-DEV-56627	yugioh	parse+check	5	22376.89	24379.44	24379.44	nach regex-pattern
+2026-11-30 12:38:54	8547373+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1359.51	1388.38	1388.38	nach regex-pattern
+2026-11-30 12:38:54	8547373+	-	ADV-DEV-56627	yugioh	parse	5	105.19	151.05	151.05	nach regex-pattern
+2026-12-01 16:55:46	e85d219	-	ADV-DEV-56627	yugioh	parse+check	5	21576.96	22434.67	22434.67	vor: Hinweis für _branch-Rückfall
+2026-12-01 16:55:46	e85d219	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1063.29	1120.45	1120.45	vor: Hinweis für _branch-Rückfall
+2026-12-01 16:55:46	e85d219	-	ADV-DEV-56627	yugioh	parse	5	111.52	118.74	118.74	vor: Hinweis für _branch-Rückfall
+2026-12-01 17:02:27	e85d219+	-	ADV-DEV-56627	yugioh	parse+check	5	21605.01	22540.62	22540.62	nach: Hinweis für _branch-Rückfall (nur mit Option)
+2026-12-01 17:02:27	e85d219+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1368.77	1417.97	1417.97	nach: Hinweis für _branch-Rückfall (nur mit Option)
+2026-12-01 17:02:27	e85d219+	-	ADV-DEV-56627	yugioh	parse	5	110.76	132.78	132.78	nach: Hinweis für _branch-Rückfall (nur mit Option)
+2026-12-01 19:20:14	ef36dc0+	-	ADV-DEV-56627	yugioh	parse+check	5	23767.89	24003.11	24003.11	nach: Warnung ineffectiveNot (JUL5157) bei And
+2026-12-01 19:20:14	ef36dc0+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1465.87	1497.79	1497.79	nach: Warnung ineffectiveNot (JUL5157) bei And
+2026-12-01 19:20:14	ef36dc0+	-	ADV-DEV-56627	yugioh	parse	5	115.41	127.80	127.80	nach: Warnung ineffectiveNot (JUL5157) bei And
+2026-12-02 00:18:34	3d68d78	-	ADV-DEV-56627	yugioh	parse+check	5	22778.06	23971.38	23971.38	vor test-coverage
+2026-12-02 00:18:34	3d68d78	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1364.02	1412.22	1412.22	vor test-coverage
+2026-12-02 00:18:34	3d68d78	-	ADV-DEV-56627	yugioh	parse	5	122.08	138.48	138.48	vor test-coverage
+2026-12-02 00:29:31	3d68d78+	-	ADV-DEV-56627	yugioh	parse+check	5	21973.04	23399.95	23399.95	nach test-coverage
+2026-12-02 00:29:31	3d68d78+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1293.28	1312.35	1312.35	nach test-coverage
+2026-12-02 00:29:31	3d68d78+	-	ADV-DEV-56627	yugioh	parse	5	107.26	109.66	109.66	nach test-coverage
+2026-12-02 10:04:41	1b907f1	-	ADV-DEV-56627	yugioh	parse+check	5	22146.93	23616.79	23616.79	vor Branching-Postfix
+2026-12-02 10:04:41	1b907f1	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1152.46	1201.74	1201.74	vor Branching-Postfix
+2026-12-02 10:04:41	1b907f1	-	ADV-DEV-56627	yugioh	parse	5	119.95	120.65	120.65	vor Branching-Postfix
+2026-12-02 10:19:48	1b907f1+	-	ADV-DEV-56627	yugioh	parse+check	5	22101.94	23037.27	23037.27	nach Branching-Postfix
+2026-12-02 10:19:48	1b907f1+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1139.11	1153.46	1153.46	nach Branching-Postfix
+2026-12-02 10:19:48	1b907f1+	-	ADV-DEV-56627	yugioh	parse	5	116.00	118.94	118.94	nach Branching-Postfix
+2026-12-12 20:27:46	e080630+	-	ADV-DEV-56627	yugioh	parse+check	5	21448.74	22008.09	22008.09	vor Finding 100 (yugioh): Listenschleife als Rückgabewert ohne IIFE
+2026-12-12 20:27:46	e080630+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1303.82	1358.63	1358.63	vor Finding 100 (yugioh): Listenschleife als Rückgabewert ohne IIFE
+2026-12-12 20:27:46	e080630+	-	ADV-DEV-56627	yugioh	parse	5	109.85	126.02	126.02	vor Finding 100 (yugioh): Listenschleife als Rückgabewert ohne IIFE
+2026-12-12 20:32:35	e080630+	-	ADV-DEV-56627	yugioh	parse+check	5	21813.65	22336.62	22336.62	Finding 100 (yugioh): Listenschleife als Rückgabewert als Anweisungen statt IIFE (Emitter, Parsen und Prüfen unberührt)
+2026-12-12 20:32:35	e080630+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1296.12	1374.44	1374.44	Finding 100 (yugioh): Listenschleife als Rückgabewert als Anweisungen statt IIFE (Emitter, Parsen und Prüfen unberührt)
+2026-12-12 20:32:35	e080630+	-	ADV-DEV-56627	yugioh	parse	5	110.53	127.17	127.17	Finding 100 (yugioh): Listenschleife als Rückgabewert als Anweisungen statt IIFE (Emitter, Parsen und Prüfen unberührt)
+2026-12-12 20:46:44	2f74c06+	-	ADV-DEV-56627	yugioh	parse+check	5	21212.08	22374.47	22374.47	vor Punkt 2, Schritt Definitionen (Emitter)
+2026-12-12 20:46:44	2f74c06+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1268.34	1284.74	1284.74	vor Punkt 2, Schritt Definitionen (Emitter)
+2026-12-12 20:46:44	2f74c06+	-	ADV-DEV-56627	yugioh	parse	5	111.82	124.06	124.06	vor Punkt 2, Schritt Definitionen (Emitter)
+2026-12-12 20:58:28	2f74c06+	-	ADV-DEV-56627	yugioh	parse+check	5	22206.30	22973.44	22973.44	Punkt 2, Schritt Definitionen (Emitter, Parsen und Prüfen unberührt)
+2026-12-12 20:58:28	2f74c06+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1347.38	1372.16	1372.16	Punkt 2, Schritt Definitionen (Emitter, Parsen und Prüfen unberührt)
+2026-12-12 20:58:28	2f74c06+	-	ADV-DEV-56627	yugioh	parse	5	109.26	119.34	119.34	Punkt 2, Schritt Definitionen (Emitter, Parsen und Prüfen unberührt)
+2026-12-19 12:09:19	f7e6415+	-	ADV-DEV-56627	yugioh	parse+check	5	23733.81	26173.71	26173.71	vor Funktionsnamen (Zuweisungsform)
+2026-12-19 12:09:19	f7e6415+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1460.12	1596.35	1596.35	vor Funktionsnamen (Zuweisungsform)
+2026-12-19 12:09:19	f7e6415+	-	ADV-DEV-56627	yugioh	parse	5	119.85	125.33	125.33	vor Funktionsnamen (Zuweisungsform)
+2026-12-19 12:28:01	38683b2+	-	ADV-DEV-56627	yugioh	parse+check	5	23091.55	25105.21	25105.21	nach Funktionsnamen (Zuweisungsform)
+2026-12-19 12:28:01	38683b2+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1365.68	1495.93	1495.93	nach Funktionsnamen (Zuweisungsform)
+2026-12-19 12:28:01	38683b2+	-	ADV-DEV-56627	yugioh	parse	5	108.92	113.66	113.66	nach Funktionsnamen (Zuweisungsform)
+2026-12-19 17:24:48	2377e54	-	ADV-DEV-56627	yugioh	parse+check	5	24271.01	24940.03	24940.03	vor for-Schleifen statt Index-Adaptern in der Runtime
+2026-12-19 17:24:48	2377e54	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1358.37	1517.83	1517.83	vor for-Schleifen statt Index-Adaptern in der Runtime
+2026-12-19 17:24:48	2377e54	-	ADV-DEV-56627	yugioh	parse	5	112.34	128.07	128.07	vor for-Schleifen statt Index-Adaptern in der Runtime
+2026-12-19 17:30:04	2377e54+	-	ADV-DEV-56627	yugioh	parse+check	5	23550.05	25227.17	25227.17	nach for-Schleifen statt Index-Adaptern in der Runtime
+2026-12-19 17:30:04	2377e54+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1327.03	1484.60	1484.60	nach for-Schleifen statt Index-Adaptern in der Runtime
+2026-12-19 17:30:04	2377e54+	-	ADV-DEV-56627	yugioh	parse	5	114.11	148.80	148.80	nach for-Schleifen statt Index-Adaptern in der Runtime
+2026-12-20 09:11:54	d8c035f	-	ADV-DEV-56627	yugioh	parse+check	5	21190.88	21557.18	21557.18	vor Branch-Arme als Anweisungen in Definition und Listen-Callback
+2026-12-20 09:11:54	d8c035f	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1296.24	1355.75	1355.75	vor Branch-Arme als Anweisungen in Definition und Listen-Callback
+2026-12-20 09:11:54	d8c035f	-	ADV-DEV-56627	yugioh	parse	5	111.33	124.50	124.50	vor Branch-Arme als Anweisungen in Definition und Listen-Callback
+2026-12-20 09:29:57	d8c035f+	-	ADV-DEV-56627	yugioh	parse+check	5	21369.20	22018.59	22018.59	nach Branch-Arme als Anweisungen in Definition und Listen-Callback
+2026-12-20 09:29:57	d8c035f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1319.50	1330.86	1330.86	nach Branch-Arme als Anweisungen in Definition und Listen-Callback
+2026-12-20 09:29:57	d8c035f+	-	ADV-DEV-56627	yugioh	parse	5	108.54	111.41	111.41	nach Branch-Arme als Anweisungen in Definition und Listen-Callback
+2026-12-20 10:17:28	d781993+	-	ADV-DEV-56627	yugioh	parse+check	5	22537.59	24327.44	24327.44	nach gemeinsamem Ausgang (Exit) für Rumpf, branching und Listenschleife
+2026-12-20 10:17:28	d781993+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1318.38	1356.23	1356.23	nach gemeinsamem Ausgang (Exit) für Rumpf, branching und Listenschleife
+2026-12-20 10:17:28	d781993+	-	ADV-DEV-56627	yugioh	parse	5	110.16	125.63	125.63	nach gemeinsamem Ausgang (Exit) für Rumpf, branching und Listenschleife
+2026-12-20 10:48:55	4cd4239+	-	ADV-DEV-56627	yugioh	parse+check	5	24079.94	24173.11	24173.11	Emitter: Vorziehen aus Ausdrücken
+2026-12-20 10:48:55	4cd4239+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1356.44	1525.05	1525.05	Emitter: Vorziehen aus Ausdrücken
+2026-12-20 10:48:55	4cd4239+	-	ADV-DEV-56627	yugioh	parse	5	111.54	114.98	114.98	Emitter: Vorziehen aus Ausdrücken
+2026-12-20 11:04:22	c21a9eb+	-	ADV-DEV-56627	yugioh	parse+check	5	23217.40	24734.55	24734.55	vor Zyklenerkennung im Loader
+2026-12-20 11:04:22	c21a9eb+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1260.31	1321.36	1321.36	vor Zyklenerkennung im Loader
+2026-12-20 11:04:22	c21a9eb+	-	ADV-DEV-56627	yugioh	parse	5	134.65	148.51	148.51	vor Zyklenerkennung im Loader
+2026-12-20 11:07:01	c21a9eb+	-	ADV-DEV-56627	yugioh	parse+check	5	23537.83	24005.99	24005.99	nach Zyklenerkennung im Loader
+2026-12-20 11:07:01	c21a9eb+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1221.11	1262.05	1262.05	nach Zyklenerkennung im Loader
+2026-12-20 11:07:01	c21a9eb+	-	ADV-DEV-56627	yugioh	parse	5	131.01	155.58	155.58	nach Zyklenerkennung im Loader
+2026-12-20 13:52:34	d8a1695+	-	ADV-DEV-56627	yugioh	parse+check	5	23966.96	24471.32	24471.32	Importe in fremdem Code auflösen (Schritt 3 Bundler)
+2026-12-20 13:52:34	d8a1695+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1354.69	1469.15	1469.15	Importe in fremdem Code auflösen (Schritt 3 Bundler)
+2026-12-20 13:52:34	d8a1695+	-	ADV-DEV-56627	yugioh	parse	5	114.86	118.36	118.36	Importe in fremdem Code auflösen (Schritt 3 Bundler)

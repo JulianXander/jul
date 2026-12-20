@@ -1,0 +1,20 @@
+# Lineare Suche nach einem Element, wie elementExists in der Spiellogik: je Aufruf eine Closure
+# über das gesuchte Element und ein exists über die Liste
+elementExists = (values: List(Integer) element: Integer) =>
+	values.exists((value) => equal(value element))
+
+# Treffer und Fehlschlag auf kurzer Liste
+containsBoth = (values: List(Integer)) =>
+	and(elementExists(values 3) not(elementExists(values 99)))
+
+# Wie removeElements in der Spiellogik vor dem Workaround (yugioh Finding 100): je Element einer langen Liste ein
+# elementExists über eine kurze, also je Element ein Aufruf mit eigener Listenschleife
+hasAnyOf = (lists: [values: List(Integer) searched: List(Integer)]) =>
+	lists/values.exists((value) => elementExists(lists/searched value))
+
+# Wie removeElements in der Spiellogik: Listenschleife als Definition, danach Early Exit
+removeIfPresent = (lists: [values: List(Integer) searched: List(Integer)]) =>
+	hasRemoved = lists/searched.exists((value) => elementExists(lists/values value))
+	hasRemoved ?
+		[false] => lists/values.length()
+	lists/values.filter((value) => not(elementExists(lists/searched value))).length()

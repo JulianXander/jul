@@ -1,0 +1,99 @@
+MyComplexType = [
+	a: Integer
+	b: [
+		c: Text
+		d: List(Integer)
+	]
+]
+
+emptyOrComplex = (x: Or([] MyComplexType)) =>
+	x ?
+		[MyComplexType] => 1
+	2
+
+textListOrDictionary = (v: Or(Text List(Integer) [name: Text])) =>
+	v ?
+		[Text] => 1
+		[List(Integer)] => 2
+	3
+
+Shape = Or([kind: §circle§ radius: Float] [kind: §rect§ width: Float height: Float])
+
+tagField = (s: Shape) =>
+	s ?
+		[[kind: §circle§ radius: Float]] => 1
+	2
+
+Phase = Or(§draw§ §standby§ §main1§ §battle§ §main2§ §end§)
+
+literalUnion = (phase: Phase) =>
+	phase ?
+		[Or(§draw§ §standby§)] => 1
+		[Or(§main1§ §main2§)] => 2
+		[Or(§battle§)] => 3
+	4
+
+emptyOrIntegerUnion = (level: Or([] 1 2 3 4 5 6 7 8)) =>
+	level ?
+		[Or([] 1 2 3 4)] => 0
+		[Or(5 6)] => 1
+	2
+
+# Records mit PositiveInteger-Feldern (wie GameCardId in yugioh): bound ist ein Integer mit Grenze,
+# die Laufzeitart steht trotzdem fest
+BoundCard = [
+	id: PositiveInteger
+	name: Text
+	atk?: Integer
+]
+
+BoundState = [
+	turn: PositiveInteger
+	cards: List(BoundCard)
+]
+
+# Fehler oder großer Record: der Test auf Error darf den Record nicht prüfen
+errorOrBoundState = (x: Or(Error BoundState)) =>
+	x ?
+		[Error] => 1
+	2
+
+# Leer oder großer Record
+emptyOrBoundState = (x: Or([] BoundState)) =>
+	x ?
+		[Empty] => 1
+	2
+
+# Kopf mit dem Record-Typ, wie [PlayerInput] in apply
+boundStateHead = (x: Or([] BoundState)) =>
+	x ?
+		[BoundState] => 1
+	2
+
+# Kopf mit einem Grenztyp: der Vergleich reicht, die Laufzeitart steht fest
+boundHead = (value: Integer) =>
+	value ?
+		[GreaterInteger(1)] => 1
+	2
+
+# Grenztyp neben einer anderen Laufzeitart: vor dem Vergleich die Art prüfen
+textOrBoundHead = (value: Or(Text Integer)) =>
+	value ?
+		[GreaterInteger(1)] => 1
+	2
+
+# Derselbe Test als Aufruf, Vergleichsmaßstab für boundHead
+greaterCall = (value: Integer) =>
+	value.greaterInteger(1)
+
+# Früher Ausstieg mit Not-Kopf, wie [Not(GameCardId)] => [] in der Engine
+notGuard = (x: Or([] PositiveInteger)) =>
+	x ?
+		[Not(PositiveInteger)] => 0
+	1
+
+# Not-Kopf mit Record-Typ, wie [Not(List(GameCardId))] oder [Not(DamageInfo)] in der Engine
+notRecordGuard = (x: Or([] BoundState)) =>
+	x ?
+		[Not(BoundState)] => 1
+	2

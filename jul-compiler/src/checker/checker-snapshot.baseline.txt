@@ -1,0 +1,461 @@
+=== autocomplete.jul ===
+MyType: TypeOf([   field1: Integer   someOtherField: Text   function: () :> Text ])
+a: [   f1: 4   f2: §asdf§   f3: () ~> 4 ]
+myFn: (   par1: MyType   par2: Integer ) -> Integer
+myValue: [   field1: Integer   someOtherField: Text   function: () :> Text ]
+  error 1151 at 10:2 Expected a nested key
+  error 1151 at 29:6 Expected a nested key
+  error 1050 at 35:2 Expected a bracket, number, text or reference.
+  error 2202 at 37:2 assignedValue missing for singleDictionaryField
+  error 1050 at 42:2 Expected a bracket, number, text or reference.
+  error 5000 at 33:1 Definition type mismatch. | Can not assign [field1: Any] to MyType. |   Missing fields: 'someOtherField', 'function'.
+  error 5050 at 40:6 Argument type mismatch. | Invalid value for parameter 'par1' |   Can not assign Empty to [ |     field1: Integer |     someOtherField: Text |     function: () :> Text |   ].
+  error 5050 at 49:6 Argument type mismatch. | Invalid value for parameter 'par1' |   Can not assign Empty to [ |     field1: Integer |     someOtherField: Text |     function: () :> Text |   ].
+=== bracketed-expression-example.jul ===
+inlineList: [1 4]
+inlineObj: [   a: 1   b: 4 ]
+multiLineList: [1 2 5 Any]
+multiLineObj: Any
+someVar: [1 2 1 4 4 5]
+  error 2401 at 52:4 Rest argument must be last.
+  error 3201 at 69:6 'a' is not defined.
+  error 3201 at 69:8 'b' is not defined.
+  warning 5152 at 71:2 Unreachable branch detected.
+=== branching.jul ===
+myEmpty: Empty
+myFunction: (a: Integer) ~> Empty
+myList: [1 2]
+myVal: 6
+  warning 5152 at 10:2 Unreachable branch detected.
+  warning 5152 at 16:2 Unreachable branch detected.
+  warning 5152 at 37:2 Unreachable branch detected.
+=== cli/cli.jul ===
+cliArguments: Any
+=== console-progress/console-progress.jul ===
+progress$: FiniteStream(Integer)
+timer1$: FiniteStream(Or(0 PositiveInteger))
+=== core-lib/aggregate/aggregate.jul ===
+aggregateRecursive: (   values: List(Any)   init: Any   fn: (     acc: Any     val: Any     i: Any   ) :> Any   index: PositiveInteger   curr: Any ) :> Any
+sumBuiltin: 6
+sumRecursive: 6
+testValues: [1 2 3]
+=== core-lib/aggregate/aggregate.test.jul ===
+aggregateRecursive: (   values: List(Any)   init: Any   fn: (     acc: Any     val: Any     i: Any   ) :> Any   index: PositiveInteger   curr: Any ) :> Any
+testValues: [1 2 3]
+=== core-lib/assume/assume.jul ===
+second: (values: List(Integer)) -> Integer
+=== core-lib/assume/assume.test.jul ===
+second: (values: List(Integer)) -> Integer
+=== core-lib/filter/filter.jul ===
+allOf: (values: List(Or(Integer Text))) -> Or(Empty List(Or(Integer Text)))
+firstIntegerOf: (values: List(Or(Integer Text))) -> Or(Empty Integer)
+integersOf: (values: List(Or(Integer Text))) -> Or(Empty List(Integer))
+isInteger: (value: Any) -> Boolean
+lastIntegerOf: (values: List(Or(Integer Text))) -> Or(Empty Integer)
+=== core-lib/filter/filter.test.jul ===
+allOf: (values: List(Or(Integer Text))) -> Or(Empty List(Or(Integer Text)))
+firstIntegerOf: (values: List(Or(Integer Text))) -> Or(Empty Integer)
+integersOf: (values: List(Or(Integer Text))) -> Or(Empty List(Integer))
+lastIntegerOf: (values: List(Or(Integer Text))) -> Or(Empty Integer)
+mixedValues: [1 §zwei§ 3 §vier§]
+=== core-lib/get-element/get-element.jul ===
+elementOrEmpty: (   values: List(Integer)   index: PositiveInteger ) -> Or(Empty Integer)
+elementOrZero: (   values: List(Integer)   index: PositiveInteger ) -> Integer
+elementOrZeroAnyIndex: (   values: List(Integer)   index: Integer ) -> Integer
+elementOrZeroByCount: (   values: List(Integer)   index: PositiveInteger ) -> Integer
+elementOrZeroByPattern: (   values: List(Integer)   index: PositiveInteger ) -> Integer
+=== core-lib/get-element/get-element.test.jul ===
+elementOrEmpty: (   values: List(Integer)   index: PositiveInteger ) -> Or(Empty Integer)
+elementOrZero: (   values: List(Integer)   index: PositiveInteger ) -> Integer
+elementOrZeroAnyIndex: (   values: List(Integer)   index: Integer ) -> Integer
+elementOrZeroByCount: (   values: List(Integer)   index: PositiveInteger ) -> Integer
+elementOrZeroByPattern: (   values: List(Integer)   index: PositiveInteger ) -> Integer
+values: [10 20 30]
+=== core-lib/http-request/http-request.jul ===
+=== core-lib/import/file1.jul ===
+=== core-lib/import/file2.jul ===
+MyType: TypeOf([hallo: Integer])
+logText: (value: Text) ~> Empty
+someText: §test token 1§
+=== core-lib/import/import.jul ===
+MyType: TypeOf([hallo: Integer])
+alias: (value: Text) ~> Empty
+file2: [   someText: §test token 1§   logText: (value: Text) ~> Empty   MyType: TypeOf(MyType) ]
+javascriptImport: [   testfn1: (par1: Any) ~> Any   testfn2: (par1: Any) ~> Any   greeting: §hello js§   test2: 4f ]
+jsonImport: §hello json§
+people: Dictionary([   name: Text   age: Integer ])
+someText: §test token 1§
+test1: [hallo: Integer]
+typescriptImport: [   greeting: §hello ts§   test2: 4f   testfn1: (par1: Text) ~> Any   testfn2: (par1: Text) ~> Any ]
+valueImport: 15
+yamlImport: §hello yaml§
+  error 1151 at 20:3 Expected a nested key
+=== core-lib/regex/regex.jul ===
+beforeHash: Or(Empty [Text Text])
+date: Or(   Empty   [     year: Text     month: Text     day: Text   ] )
+dateMultiline: Or(   Empty   [     year: Text     month: Text     day: Text   ] )
+datePattern: Regex(year month day)
+dateWithSeparator: Or(Empty [Text Text Text Text])
+noMatch: Or(   Empty   [     namedCaptures: Empty     unnamedCaptures: [Text]   ] )
+separator: Regex()
+=== core-lib/regex/regex.test.jul ===
+beforeHash: Or(Empty [Text Text])
+date: Or(   Empty   [     year: Text     month: Text     day: Text   ] )
+dateMultiline: Or(   Empty   [     year: Text     month: Text     day: Text   ] )
+dateWithSeparator: Or(Empty [Text Text Text Text])
+noMatch: Or(   Empty   [     namedCaptures: Empty     unnamedCaptures: [Text]   ] )
+=== fibonacci/fibonacci.jul ===
+fibonacci: (x: Integer) -> Any
+fibonacciHelper: (   countdown: Integer   current: Integer   previous: Integer ) -> Any
+result: 144
+=== fibonacci/fibonacci.test.jul ===
+fibonacci: (x: Integer) -> Any
+=== fizz-buzz/fizz-buzz-functional.jul ===
+divisibleBy: (divisor: NonZeroInteger) -> (dividend: Integer) -> Boolean
+fizzBuzzMessages: [   1   2   §Fizz§   4   §Buzz§   §Fizz§   7   8   §Fizz§   §Buzz§   11   §Fizz§   13   14   §FizzBuzz§   16   17   §Fizz§   19   §Buzz§   §Fizz§   22   23   §Fizz§   §Buzz§   26   §Fizz§   28   29   §FizzBuzz§   31   32   §Fizz§   34   §Buzz§   §Fizz§   37   38   §Fizz§   §Buzz§   41   §Fizz§   43   44   §FizzBuzz§   46   47   §Fizz§   49   §Buzz§   §Fizz§   52   53   §Fizz§   §Buzz§   56   §Fizz§   58   59   §FizzBuzz§   61   62   §Fizz§   64   §Buzz§   §Fizz§   67   68   §Fizz§   §Buzz§   71   §Fizz§   73   74   §FizzBuzz§   76   77   §Fizz§   79   §Buzz§   §Fizz§   82   83   §Fizz§   §Buzz§   86   §Fizz§   88   89   §FizzBuzz§   91   92   §Fizz§   94   §Buzz§   §Fizz§   97   98   §Fizz§   §Buzz§ ]
+getFizzBuzzMessage: (value: PositiveInteger) -> Or(   §FizzBuzz§   §Buzz§   §Fizz§   And(PositiveInteger Not(Or(divisibleBy(15) divisibleBy(5) divisibleBy(3)))) )
+numbers: [   1   2   3   4   5   6   7   8   9   10   11   12   13   14   15   16   17   18   19   20   21   22   23   24   25   26   27   28   29   30   31   32   33   34   35   36   37   38   39   40   41   42   43   44   45   46   47   48   49   50   51   52   53   54   55   56   57   58   59   60   61   62   63   64   65   66   67   68   69   70   71   72   73   74   75   76   77   78   79   80   81   82   83   84   85   86   87   88   89   90   91   92   93   94   95   96   97   98   99   100 ]
+=== fizz-buzz/fizz-buzz-recursive.jul ===
+divisibleBy: (divisor: NonZeroInteger) -> (dividend: Integer) -> Boolean
+fizzBuzz: (index: PositiveInteger) ~> Empty
+=== fizz-buzz/fizz-buzz.jul ===
+divisibleBy: (divisor: NonZeroInteger) -> (dividend: Integer) -> Boolean
+=== function-call.jul ===
+MyType: TypeOf([   a: 1   b: 2 ])
+aliasFn: (   a: Boolean   b: Any ) ~> Empty
+fn1: (   a: Boolean   b: Text ) -> Empty
+fn2: (   b: Text   a: Boolean ) -> Empty
+higherOrderFn: (   fn: (     a: Boolean     b: Text   ) :> Empty ) -> Empty
+myFunction: (   a: Any   b: Any ) ~> Empty
+myFunction1: (a: MyType) ~> Empty
+myFunction4: (   a: 1   b: 2 ) ~> Empty
+myList: [1 2]
+primitiveTypeFunction: Integer ~> Empty
+restFunction: (...restParameter: Any) ~> Empty
+restFunction2: (...restParameter: MyType) ~> Empty
+typeFunction: MyType ~> Empty
+  error 5050 at 28:1 Argument type mismatch. | Can not assign [ |   [ |     a: 1 |     b: 2 |   ] | ] to [ |   a: 1 |   b: 2 | ].
+  error 5003 at 33:25 Expected the params type to describe an argument collection. Did you mean [Integer]?
+  error 5050 at 34:1 Argument type mismatch. | Can not assign [1] to Integer.
+  error 5050 at 50:1 Argument type mismatch. | Can not assign dictionary to rest parameter
+=== object-example.jul ===
+myDictValue1: 1
+myDictValue2: 1234
+myDictionary: [   a: 1   b: 2   c: 3 ]
+myDictionary2: [   a: 1   b: [     b1: 1     b2: 112344     b3: 1234   ]   c: 3 ]
+myDictionary3: [   a: 1   b: 2   c: 30 ]
+myDictionary4: [   a: 1   b: [     b1: 1     b2: 112344     a: 1     b: 2     c: 3     # and 1 more field   ]   c: 3 ]
+myList: [1 2 3]
+myList2: [1 [21 22 23] 3]
+myList3: [10 20 1 2 3 30]
+myList4: [1 2 1 2 3 4]
+myListValue: 1
+myListValue2: 21
+=== stream.jul ===
+combined$: FiniteStream([Or(0 PositiveInteger) Integer Integer])
+mapped1$: FiniteStream(Integer)
+mapped2$: FiniteStream(Integer)
+source$: FiniteStream(Or(0 PositiveInteger))
+  error 3201 at 4:3 'console' is not defined.
+  error 5050 at 3:2 Argument type mismatch. | Invalid value for parameter 'listener' |   Parameter name mismatch. Got 'x' but expected 'value'
+  error 5050 at 7:25 Argument type mismatch. | Invalid value for parameter 'transform$' |   Parameter name mismatch. Got 'count' but expected 'value'
+  error 3201 at 8:27 'console' is not defined.
+  error 5050 at 8:20 Argument type mismatch. | Invalid value for parameter 'listener' |   Parameter name mismatch. Got 'x' but expected 'value'
+  error 5050 at 10:25 Argument type mismatch. | Invalid value for parameter 'transform$' |   Parameter name mismatch. Got 'count' but expected 'value'
+  error 3201 at 11:27 'console' is not defined.
+  error 5050 at 11:20 Argument type mismatch. | Invalid value for parameter 'listener' |   Parameter name mismatch. Got 'x' but expected 'value'
+  error 3201 at 14:28 'console' is not defined.
+  error 5050 at 14:21 Argument type mismatch. | Invalid value for parameter 'listener' |   Parameter name mismatch. Got 'x' but expected 'value'
+  error 3201 at 15:11 'onCompleted' is not defined.
+  error 3201 at 15:29 'console' is not defined.
+=== text-example.jul ===
+inline: §Hallo Welt§
+mitInterpolation: Text
+multiLine: Text
+multiLineHtml: Text
+pageSize: 10
+sql: Text
+table: §Customer§
+=== type-checking-test.jul ===
+t1: TypeOf(true)
+t2: TypeOf(false)
+t3: TypeOf(false)
+testAnd1: 4
+testAnd2: Never
+testAnd3: Never
+testAnd4: Never
+testAnd5: Never
+testBoolean1: Boolean
+testBoolean2: Boolean
+testBooleanLiteral: true
+testDictionary1: Dictionary(Text)
+testDictionary2: Dictionary(Text)
+testDictionary3: Dictionary(Text)
+testDictionaryLiteral1: [a: 4]
+testDictionaryLiteral2: [a: 4]
+testDictionaryLiteral3: [   a: 4   b: 6 ]
+testDictionaryLiteral3a: [a: 4]
+testDictionaryLiteral4: [a: [b: 4]]
+testDictionaryLiteral5: [a: [b: 4]]
+testDictionaryLiteral6: [a: Float]
+testDictionaryLiteral7: [a: Float]
+testEmpty1: Empty
+testEmpty2: Empty
+testEmpty3: Empty
+testEmptyLiteral1: Empty
+testEmptyLiteral2: Empty
+testEmptyLiteral3: Empty
+testEmptyLiteral4: Empty
+testFloat1: Float
+testFloat2: Float
+testFloat3: (a: Integer) -> Float
+testInteger1: Integer
+testInteger2: Integer
+testIntegerLiteral1: 4
+testIntegerLiteral2: 4
+testList1: List(Text)
+testList2: List(Text)
+testList3: List(Text)
+testNonZeroInteger1: And(Integer Not(0))
+testNonZeroInteger2: And(Integer Not(0))
+testNot1: Not(true)
+testNot2: Not(true)
+testOr1: Or(4 5)
+testOr2: Or(4 5)
+testOr3: Integer
+testText1: Text
+testText2: Text
+testText3: Text
+testTuple1: [Float Integer]
+testTuple2: [Float 2]
+testWithout1: false
+testWithout11: false
+testWithout2: false
+testWithout21: false
+  error 3200 at 34:1 testNonZeroInteger2 is already defined
+  error 5000 at 4:1 Definition type mismatch. | Can not assign TypeOf(Empty) to Empty.
+  error 5000 at 6:1 Definition type mismatch. | Can not assign [1] to Empty.
+  error 5000 at 10:1 Definition type mismatch. | Can not assign 4 to Empty.
+  error 5000 at 12:1 Definition type mismatch. | Can not assign [4] to Empty.
+  error 5000 at 14:1 Definition type mismatch. | Can not assign [a: 4] to Empty.
+  error 5000 at 18:1 Definition type mismatch. | Can not assign 5 to 4.
+  error 5000 at 20:1 Definition type mismatch. | Can not assign 4 to true.
+  error 5000 at 24:1 Definition type mismatch. | Can not assign 6 to Boolean.
+  error 5000 at 28:1 Definition type mismatch. | Can not assign 4f to Integer.
+  error 5000 at 32:1 Definition type mismatch. | Can not assign 0 to Not(0).
+  error 5000 at 34:1 Definition type mismatch. | Can not assign [ |   numerator: 7 |   denominator: 2 | ] to Integer.
+  error 5050 at 40:42 Argument type mismatch. | Invalid value for parameter 'dividend' |   Can not assign Integer to Float.
+  error 5000 at 46:1 Definition type mismatch. | Can not assign 4 to Text.
+  error 5000 at 50:1 Definition type mismatch. | Can not assign 6 to 4. | Can not assign 6 to 5.
+  error 5000 at 56:1 Definition type mismatch. | Can not assign 5 to Never.
+  error 5000 at 58:1 Definition type mismatch. | Can not assign 6 to Never.
+  error 5000 at 60:1 Definition type mismatch. | Can not assign [ |   a: 4 |   b: 5 | ] to Never.
+  error 5000 at 68:1 Definition type mismatch. | Can not assign [ |   a: 4 |   b: 6 | ] to Never.
+  error 5000 at 76:1 Definition type mismatch. | Can not assign true to Not(true).
+  warning 2600 at 79:1 't1' is a type and should start with an uppercase letter.
+  warning 2600 at 80:1 't2' is a type and should start with an uppercase letter.
+  warning 2600 at 81:1 't3' is a type and should start with an uppercase letter.
+  error 5000 at 86:1 Definition type mismatch. | Can not assign true to false.
+  error 5000 at 87:1 Definition type mismatch. | Can not assign true to false.
+  error 5000 at 91:29 Definition type mismatch. | Can not assign 1 to 2.
+  error 5000 at 95:31 Definition type mismatch. | Can not assign 4 to Text.
+  error 5000 at 97:1 Definition type mismatch. | Can not assign Empty to List(Text).
+  error 5000 at 101:39 Definition type mismatch. | Can not assign [a: 6] to [a: 4]. |   Invalid value for field 'a' |     Can not assign 6 to 4.
+  error 5000 at 111:1 Definition type mismatch. | Unexpected field 'b'.
+  error 5000 at 120:49 Definition type mismatch. | Can not assign [a: [b: 5]] to [a: [b: 4]]. |   Invalid value for field 'a' |     Can not assign [b: 5] to [b: 4]. |       Invalid value for field 'b' |         Can not assign 5 to 4.
+  error 5000 at 122:43 Definition type mismatch. | Can not assign [a: [b: 4f]] to [a: Float]. |   Invalid value for field 'a' |     Can not assign [b: 4f] to Float.
+  error 5000 at 128:42 Definition type mismatch. | Invalid value for field 'a' |   Can not assign 4 to Text.
+  error 5000 at 130:1 Definition type mismatch. | Can not assign Empty to Dictionary(Text).
+  error 5050 at 134:1 Argument type mismatch. | Invalid value for parameter 'minuend' |   Can not assign Empty to Integer. |   Can not assign Empty to [ |     numerator: Integer |     denominator: NonZeroInteger |   ].
+=== type-function.jul ===
+BlubType: TypeOf([   a: List(Text)   b: Or(Empty Text) ])
+arg1: true
+b: 2
+higherOrderFn: (   lowerFn: (     arg1: Text     arg2: Boolean   ) -> Empty ) -> Empty
+myA1: NO TYPE
+parameterFn2: (   x: [     blobNames: List(Text)     nextMarker: Or(Empty Text)   ] ) -> Empty
+paramterFn: (   blobNames: List(Text)   nextMarker: Or(Empty Text) ) -> Empty
+typeFnLong: (_: BlubType) -> Empty
+typeFnShort: BlubType -> Empty
+  error 2105 at 7:31 data literal must use square brackets [ ]
+  error 2400 at 19:9 nestedReference is not a valid expression for parameter source.
+  error 2400 at 32:7 nestedReference is not a valid expression for parameter source.
+  error 2101 at 35:1 spread not allowed for valueExpression
+  error 3002 at 30:1 A branching can not be a top-level statement. Write '_ = … ?' for a conditional side effect.
+  error 3002 at 35:4 A branching can not be a top-level statement. Write '_ = … ?' for a conditional side effect.
+  error 5160 at 19:2 Failed to dereference 'myA1' in type [ |   a: [ |     a1: 1 |     b1: 3 |   ] |   b: 2 | ]
+  error 3203 at 24:28 'arg1' is already defined in upper scope
+  error 5002 at 24:27 A predicate used as a type must be able to return true.
+  error 5050 at 27:15 Argument type mismatch. | Invalid value for parameter 'lowerFn' |   Can not assign ( |     arg2: Any |     arg1: Any |   ) -> Empty to ( |     arg1: Text |     arg2: Boolean |   ) -> Empty.
+  warning 5152 at 33:2 Unreachable branch detected.
+  error 3203 at 36:5 'b' is already defined in upper scope
+  warning 5152 at 37:2 Unreachable branch detected.
+=== type-switch.jul ===
+someVar: 32
+  warning 5152 at 4:2 Unreachable branch detected.
+  warning 5152 at 5:2 Unreachable branch detected.
+  error 3201 at 6:3 'Number' is not defined.
+  warning 5152 at 8:2 Unreachable branch detected.
+=== types.jul ===
+Article: TypeOf([   name: Text   price: Invalid   color: Text ])
+Even: (num: Integer) -> Boolean
+Number: TypeOf(Invalid)
+ParserResult: (TypeParam: Text) -> Invalid :> Boolean
+addNums: (T: Number) -> (   num1: Number   num2: Number ) :> Number
+myVar: 4
+myVarIsText: Invalid
+  error 1102 at 15:26 Unexpected ' '. Expected end of row.
+  error 1102 at 24:8 Unexpected ' '. Expected end of row.
+  error 1102 at 30:13 Unexpected ' '. Expected end of row.
+  error 1102 at 34:33 Unexpected ' '. Expected end of row.
+  error 1050 at 35:1 Expected a bracket, number, text or reference.
+  error 1050 at 36:1 Expected a bracket, number, text or reference.
+  error 1050 at 37:1 Expected a bracket, number, text or reference.
+  error 1050 at 38:1 Expected a bracket, number, text or reference.
+  error 1050 at 45:4 Expected a bracket, number, text or reference.
+  error 1102 at 50:14 Unexpected '<'. Expected end of row.
+  error 2103 at 48:1 definition not allowed for valueExpression
+  error 1120 at 59:19 A function call in a chain needs an argument list, e.g. .length().
+  error 1120 at 59:38 A function call in a chain needs an argument list, e.g. .length().
+  error 3200 at 8:1 myVar is already defined
+  error 3200 at 10:1 myVar is already defined
+  error 3200 at 29:1 myVar is already defined
+  error 3200 at 30:1 myVar is already defined
+  error 3200 at 40:1 addNums is already defined
+  error 3200 at 57:1 ParserResult is already defined
+  error 5000 at 8:1 Definition type mismatch. | Can not assign 4 to Text.
+  error 3201 at 11:9 'TypeError' is not defined.
+  error 5151 at 15:15 Expected a function to call. | Can not assign TypeOf(Text) to Any :> Any.
+  error 3202 at 15:20 'myVar' is used before it is defined.
+  error 3201 at 20:9 'Decimal' is not defined.
+  error 3201 at 26:13 'Int32' is not defined.
+  error 3201 at 26:19 'Int64' is not defined.
+  error 3201 at 26:39 'Decimal' is not defined.
+  error 3201 at 26:47 'Real0' is not defined.
+  error 5000 at 30:1 Definition type mismatch. | Can not assign 3 to 4.
+  error 3201 at 34:18 'T' is not defined.
+  error 3201 at 34:26 'T' is not defined.
+  error 3201 at 34:32 'T' is not defined.
+  warning 2600 at 34:1 'addNums' is a type and should start with an uppercase letter.
+  error 3201 at 43:11 'Int32' is not defined.
+  error 3203 at 43:5 'num1' is already defined in upper scope
+  error 3201 at 43:23 'Int32' is not defined.
+  error 3203 at 43:17 'num2' is already defined in upper scope
+  error 3201 at 43:33 'addInt32' is not defined.
+  error 3201 at 44:11 'Int64' is not defined.
+  error 3203 at 44:5 'num1' is already defined in upper scope
+  error 3201 at 44:23 'Int64' is not defined.
+  error 3203 at 44:17 'num2' is already defined in upper scope
+  error 3201 at 44:33 'addInt64' is not defined.
+  error 3202 at 48:1 'ParserResult' is used before it is defined.
+  warning 2600 at 53:17 'TypeParam' is not a type and should start with a lowercase letter.
+  warning 2600 at 57:17 'TypeParam' is not a type and should start with a lowercase letter.
+  error 3201 at 58:2 'x' is not defined.
+  error 5151 at 59:7 Expected a function to call. | Can not assign Text to Any :> Any.
+  error 3201 at 59:19 'type' is not defined.
+  error 3201 at 59:17 'x' is not defined.
+  error 5151 at 59:25 Expected a function to call. | Can not assign TypeOf(List(Text)) to Any :> Any.
+  error 3201 at 59:38 'errors' is not defined.
+  error 3201 at 59:36 'x' is not defined.
+  warning 2600 at 57:1 'ParserResult' is not a type and should start with a lowercase letter.
+  warning 2600 at 62:1 'Even' is not a type and should start with a lowercase letter.
+=== ui/counter/counter.jul ===
+counter$: FiniteStream(Or(0 PositiveInteger))
+=== ui/dialog/dialog.jul ===
+appendHtml: (html: Text) ~> Any
+bindText: (   element: Any   text: Or(Text Stream(Text))   until$: Stream(Any) ) ~> Any
+confirm$: (   title: Or(Text Stream(Text))   question: Or(Text Stream(Text)) ) ~> FiniteStream(Or(Empty §ok§ §cancel§))
+elementById: (id: Text) ~> Any
+findElement: (   parent: Any   selector: Text ) ~> Any
+onClick: (   element: Any   listener: () :> Any ) ~> Any
+onDialogClose: (   dialog: Any   listener: (returnValue: Text) :> Any ) ~> Any
+removeElement: (element: Any) ~> Any
+setText: (   element: Any   text: Text ) ~> Any
+showModal: (dialog: Any) ~> Any
+=== ui/dynamic-form/dynamic-form.jul ===
+age$: Stream(Or(Empty Integer))
+ageField: Any
+ageVisible$: Stream(Boolean)
+data$: Stream([   name: Text   age: Or(Empty Integer) ])
+elementById: (id: Text) ~> Any
+inputValue$: (   element: Any   read: (input: Any) :> Any ) ~> Stream(Any)
+integerValue: (input: Any) ~> Or(Empty Integer)
+isChecked: (input: Any) ~> Boolean
+name$: Stream(Text)
+onInput: (   input: Any   listener: () :> Any ) ~> Empty
+output: Any
+setHidden: (   element: Any   hidden: Boolean ) ~> Empty
+setText: (   element: Any   text: Text ) ~> Empty
+textValue: (input: Any) ~> Text
+=== ui/dynamic-form/dynamic-form2.jul ===
+ageInput: Invalid
+body: Invalid
+booleanInput: Invalid
+data$: Stream([   name: Invalid   age: Invalid   visible: Invalid ])
+htmlIf: Invalid
+inputValue$: Invalid
+label: Invalid
+nameInput: Invalid
+numberInput: Invalid
+stackPanel: Invalid
+textInput: Invalid
+visibleInput: Invalid
+  error 3110 at 1:88 Unexpected extension for import: 
+  error 5050 at 6:9 Argument type mismatch. | Can not assign dictionary to rest parameter
+  error 3201 at 29:3 'button' is not defined.
+  error 5160 at 32:15 Failed to dereference field 'value' in type Stream([ |   name: Invalid |   age: Invalid |   visible: Invalid | ])
+  hint 3204 at 1:66 'inputValue$' is defined but never used.
+  warning 2800 at 6:9 Stream 'data$' is never completed. Call complete on it or return it.
+=== ui/preserve-dom/main.jul ===
+addMessage: (message: Text) ~> Any
+=== ui/tic-tac-toe/tic-tac-toe-logic.jul ===
+Cell: TypeOf(Or(§§ Player))
+CellChange: TypeOf([   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3)   value?: Cell   enabled?: Boolean ])
+GameBoard: [   [TypeOf(Cell) TypeOf(Cell) TypeOf(Cell)]   [TypeOf(Cell) TypeOf(Cell) TypeOf(Cell)]   [TypeOf(Cell) TypeOf(Cell) TypeOf(Cell)] ]
+GameState: TypeOf([   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   currentPlayer: Player   status: GameStatus ])
+GameStateChange: TypeOf([   cellChanges: Or(Empty List(CellChange))   currentPlayer: Player   status: GameStatus ])
+GameStatus: TypeOf(Or(§running§ §tie§ §win§))
+Player: TypeOf(Or(§x§ §o§))
+PositionedCell: TypeOf([   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3)   value: Cell ])
+allEqual: (   values: List(Any)   expected: Any ) -> Boolean
+applyDelta: (   gameState: GameState   delta: GameStateChange ) -> GameState
+cellsOf: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Or(Empty List(PositionedCell))
+checkWinner: (   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   player: Player   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> Boolean
+computeMoveDelta: (   gameState: GameState   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> GameStateChange
+computeResetDelta: (gameState: GameState) -> GameStateChange
+disableEmptyCells: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Or(Empty List(CellChange))
+hasFreeCell: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean
+isBoardEmpty: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean
+=== ui/tic-tac-toe/tic-tac-toe-logic.test.jul ===
+allEqual: (   values: List(Any)   expected: Any ) -> Boolean
+applyDelta: (   gameState: GameState   delta: GameStateChange ) -> GameState
+checkWinner: (   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   player: Player   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> Boolean
+computeMoveDelta: (   gameState: GameState   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> GameStateChange
+computeResetDelta: (gameState: GameState) -> GameStateChange
+hasFreeCell: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean
+isBoardEmpty: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean
+=== ui/tic-tac-toe/tic-tac-toe.jul ===
+GameState: TypeOf([   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   currentPlayer: Player   status: GameStatus ])
+GameStateChange: TypeOf([   cellChanges: Or(Empty List(CellChange))   currentPlayer: Player   status: GameStatus ])
+applyDelta: (   gameState: GameState   delta: GameStateChange ) -> GameState
+computeMoveDelta: (   gameState: GameState   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> GameStateChange
+computeResetDelta: (gameState: GameState) -> GameStateChange
+delta$: Stream(GameStateChange)
+elementById: (id: Text) ~> Any
+gameState$: Stream(GameState)
+initialDelta: [   cellChanges: Or(Empty List(CellChange))   currentPlayer: Player   status: GameStatus ]
+initialGameState: [   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   currentPlayer: Player   status: GameStatus ]
+isBoardEmpty: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean
+resetElement: Any
+resetEnabled$: Stream(Boolean)
+setEnabled: (   element: Any   enabled: Boolean ) ~> Empty
+setText: (   element: Any   text: Text ) ~> Empty
+statusElement: Any
+statusText: (gameState: GameState) -> Text
+statusText$: Stream(Text)
+subscribeEvent: (   element: Any   event: Text   listener: () :> Any ) ~> Empty
+=== ui/todo-list/todo-list.jul ===
+addHtml: (html: Text) ~> Any
+removeElement: (element: Any) ~> Any
+subscribeEvent: (   listener: (     sender: Any     event: Text   ) :> Any ) ~> Any
+todoItemHtml: §<div> 	<input type="checkbox"> 	<input> 	<button onclick="emit(this, 'delete')">x</button> </div>§
