@@ -1416,7 +1416,8 @@ werte = import(§./werte.jul§)
 
 `semantic` · `error` · `Unexpected extension for import: …`
 
-Importierbar sind `.jul`, `.json`, `.yaml`, `.ts` und `.js`.
+Importierbar sind `.jul`, `.json`, `.yaml`, `.ts` und `.js`. Innerhalb von npm-Paketen, die für
+`browser` gebündelt werden, auch `.mjs` und `.cjs`, aber keine anderen Dateien wie `.css`.
 
 ### JUL3120 — Importierte Datei nicht gefunden {#jul3120}
 
@@ -1563,6 +1564,33 @@ Der Fehler hält Build und Testlauf auf.
 
 Beim Auflösen eines Imports in einer `.ts`- oder `.js`-Datei kam eine `package.json`, die kein
 gültiges JSON ist. Der Fehler hält Build und Testlauf auf.
+
+### JUL3185 — await auf oberster Ebene in fremdem Code {#jul3185}
+
+`semantic` · `error` · `Top-level await is not supported in bundled .ts/.js modules`
+
+Eine `.ts`- oder `.js`-Datei, die ins Bundle kommt, verwendet `await` außerhalb einer Funktion. Das
+gilt auch für npm-Pakete, die für `browser` gebündelt werden. In einer `async`-Funktion ist `await`
+erlaubt.
+
+```ts
+const config = await loadConfig();    // Fehler
+```
+
+Gemeldet wird der Fehler beim Build, der dann abbricht.
+
+### JUL3186 — import.meta in fremdem Code {#jul3186}
+
+`semantic` · `error` · `import.meta is not supported in bundled .ts/.js modules`
+
+Eine `.ts`- oder `.js`-Datei, die ins Bundle kommt, verwendet `import.meta`. Das gilt auch für
+npm-Pakete, die für `browser` gebündelt werden.
+
+```ts
+const here = new URL('.', import.meta.url);    // Fehler
+```
+
+Gemeldet wird der Fehler beim Build, der dann abbricht.
 
 ---
 

@@ -774,10 +774,10 @@ im Editor. `jul test` führt den Test trotzdem aus und meldet ihn als fehlgeschl
 sich nur aus einer anderen Testdatei importieren ([JUL3150](error-codes#jul3150)).
 
 ### Debuggen
-Der Build schreibt neben jede erzeugte Datei eine Source Map, dazu `out/bundle.js.map`.
-Stacktraces und der Debugger zeigen damit auf die `.jul`-Datei statt auf das erzeugte JavaScript.
-Gemappt wird je Zeile: jeder Ausdruck auf oberster Ebene und jeder Ausdruck in einem
-Funktionsrumpf. Eingebundene `.ts`-Dateien bekommen ebenfalls eine Map.
+Der Build schreibt neben das Bundle seine Source Map `bundle.js.map`. Stacktraces und der Debugger
+zeigen damit auf die `.jul`-Datei statt auf das erzeugte JavaScript. Gemappt wird je Zeile: jeder
+Ausdruck auf oberster Ebene und jeder Ausdruck in einem Funktionsrumpf. Eingebundene `.ts`- und
+`.js`-Dateien sind ebenfalls gemappt.
 
 Stacktraces zeigen nur dann auf die `.jul`-Datei, wenn Node mit `--enable-source-maps` läuft:
 ```shell
