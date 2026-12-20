@@ -1,0 +1,4 @@
+entryFilePath: counter.jul
+targets:
+  - platform: browser
+    outputFolder: out

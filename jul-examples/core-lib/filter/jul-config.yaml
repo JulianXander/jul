@@ -1,0 +1,4 @@
+entryFilePath: filter.jul
+targets:
+  - platform: node
+    outputFolder: out

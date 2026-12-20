@@ -1,0 +1,4 @@
+entryFilePath: http-request.jul
+targets:
+  - platform: node
+    outputFolder: out

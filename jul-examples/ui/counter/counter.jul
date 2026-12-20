@@ -1,0 +1,14 @@
+# jul
+counter$ = interval$(1000f 10)
+counter$.subscribe(
+	(value) =>
+		log(value)
+		runJs(js§
+			document.body.innerText = §(value)
+		§)
+		# runJs(§document.body.innerText = §(value)§)
+)
+
+# test1 = ValueOf(test)
+# test2 = Stream(Float)
+# test3 = (delayMs: Float) :> Stream(Float)

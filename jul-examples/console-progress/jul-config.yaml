@@ -1,0 +1,4 @@
+entryFilePath: console-progress.jul
+targets:
+  - platform: node
+    outputFolder: out

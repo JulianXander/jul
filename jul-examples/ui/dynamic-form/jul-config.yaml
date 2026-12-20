@@ -1,0 +1,4 @@
+entryFilePath: dynamic-form.jul
+targets:
+  - platform: browser
+    outputFolder: out

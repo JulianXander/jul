@@ -1,0 +1,4 @@
+entryFilePath: regex.jul
+targets:
+  - platform: node
+    outputFolder: out

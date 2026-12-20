@@ -1,0 +1,14 @@
+divisibleBy = (divisor: NonZeroInteger) =>
+	(dividend: Integer) => dividend.modulo(divisor).equal(0)
+
+getFizzBuzzMessage = (value: PositiveInteger) =>
+	value ?
+		[divisibleBy(15)] => §FizzBuzz§
+		[divisibleBy(5)] => §Buzz§
+		[divisibleBy(3)] => §Fizz§
+	value
+
+numbers = range(1 100)
+fizzBuzzMessages = numbers.map(getFizzBuzzMessage)
+
+fizzBuzzMessages.forEach((value) => log(value))

@@ -1,0 +1,69 @@
+myFunction = (a b) => log(a b)
+
+# 1. Argumente direkt übergeben
+myFunction(1 2)
+
+# 2. Argumente mit Parameternamen übergeben, in der Reihenfolge der Parameter
+myFunction(
+	a = 1
+	b = 2
+)
+
+# 3. Argumente in einer List mit spread-Operator
+myList = [1 2]
+myFunction(...myList)
+
+# Bei 1. und 2. ist die Übergabe von nicht definierten Parametern nicht erlaubt.
+# Bei 3. ist die Übergabe von nicht definierten Parametern erlaubt.
+
+# Type Parametered Function
+MyType = [
+	a: 1
+	b: 2
+]
+myFunction1 = (a: MyType) => log(§hi§)
+myFunction1([a = 1 b = 2])
+# nicht äquivalent
+typeFunction = MyType => log(§hi§)
+typeFunction([a = 1 b = 2])
+# stattdessen greift Type Parametered Function eine ebene tiefer
+typeFunction(a = 1 b = 2)
+
+# mit Primitiven Werten ist eine Type Parametered Function gar nicht mehr direkt aufrufbar
+primitiveTypeFunction = Integer => log(§hi§)
+primitiveTypeFunction(1)
+
+# stattdessen ist sie nur in branching sinnvoll einsetzbar
+_ = 5 ?
+	primitiveTypeFunction
+
+# Rest Parameter
+restFunction = (...restParameter) => log(restParameter)
+
+restFunction(1 2)
+# äquivalent
+restFunction(...[1 2])
+# nicht äquivalent
+restFunction([1 2])
+
+#TODO mit Parameternamen nicht erlaubt?
+restFunction(
+	a = 1
+	b = 2
+)
+
+# Rest Parameter getypt
+#TODO rest type nur List oder auch Dictionary? bei rest Dictionary Parameternamen spreaden?
+# bei rest type Tuple/DictionaryLiteral: feste Anzahl Argumente erzwingen?
+restFunction2 = (...restParameter: MyType) => log(§hi§)
+# äquivalent?
+myFunction4 = (a: 1 b: 2) => log(§hi§)
+
+# alias
+aliasFn = (a1: Boolean = a b1 = b) => log(b1)
+higherOrderFn = (fn: (a: Boolean b: Text) :> []) => []
+higherOrderFn(aliasFn)
+
+# nicht äquivalent
+fn1 = (a: Boolean b: Text) => []
+fn2 = (b: Text a: Boolean) => []

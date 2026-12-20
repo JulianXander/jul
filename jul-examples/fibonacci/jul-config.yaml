@@ -1,0 +1,4 @@
+entryFilePath: fibonacci.jul
+targets:
+  - platform: node
+    outputFolder: out

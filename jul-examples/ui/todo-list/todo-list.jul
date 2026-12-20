@@ -1,0 +1,21 @@
+(
+	addHtml
+	removeElement
+	subscribeEvent
+) = import(§./dom.ts§)
+
+todoItemHtml = html§
+	<div>
+		<input type="checkbox">
+		<input>
+		<button onclick="emit(this, 'delete')">x</button>
+	</div>
+§
+
+subscribeEvent(
+	(sender event) =>
+		event ?
+			[§add§] => addHtml(todoItemHtml)
+			[§delete§] => removeElement(sender/parentElement)
+		[]
+)

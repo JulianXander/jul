@@ -1,0 +1,30 @@
+inline = §Hallo Welt§
+
+mitInterpolation = §Hier ist §(inline) ...§
+
+multiLine = §
+	Das ist
+	ein mehrzeiliger
+		Text!
+
+	# Kommentare eingerückt
+	# Die erste Einrückung am Anfang jeder Zeile
+	# sowie der Zeilenumbruch am Anfang
+	# sind nicht Teil des Textes.
+	mit §(mitInterpolation)
+	§§ Escape Sequenz für Paragraph
+	§# Escape Sequenz für Raute
+§
+
+multiLineHtml = html§
+	<div>
+		Hallo §(inline)
+	</div>
+§
+
+pageSize = 10
+table = §Customer§
+sql = sql§
+	select top §(pageSize) * from §(table)
+	where name like '%test%'
+§

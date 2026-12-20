@@ -1,0 +1,9 @@
+{
+  "name": "example-cli",
+  "bin": "out/bundle.js",
+  "scripts": {
+    "build": "jul",
+    "install-cli": "npm i -g",
+    "start": "example-cli someArg1 someArg2"
+  }
+}

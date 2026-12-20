@@ -1,0 +1,4 @@
+entryFilePath: tic-tac-toe.jul
+targets:
+  - platform: browser
+    outputFolder: out
