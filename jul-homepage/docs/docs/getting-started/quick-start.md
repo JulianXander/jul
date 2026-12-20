@@ -22,6 +22,9 @@ TODO
 jul-config.yaml anlegen mit folgendem Inhalt:
 ```yaml
 entryFilePath: my-file.jul
+targets:
+  - platform: node
+    outputFolder: out
 ```
 
 ### JUL Datei
@@ -49,6 +52,9 @@ node out/bundle.js
 jul-config.yaml anlegen mit folgendem Inhalt:
 ```yaml
 entryFilePath: my-file.jul
+targets:
+  - platform: browser
+    outputFolder: out
 ```
 
 ### JUL Datei

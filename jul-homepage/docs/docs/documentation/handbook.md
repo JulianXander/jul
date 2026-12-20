@@ -585,13 +585,32 @@ Anfang eines Kommentars, etwa `# TODO` oder `#todo`, sind eine Warnung
 ([JUL2903](error-codes#jul2903)).
 
 `jul todo` listet alle `#TODO` der `*.jul` unterhalb des Ordners der `jul-config.yaml`
-(ausgenommen `node_modules`, der Out-Ordner und Ordner, deren Name mit `.` beginnt), je mit
+(ausgenommen `node_modules`, die Ausgabeordner der Ziele und Ordner, deren Name mit `.` beginnt), je mit
 Position und Text. Im Terminal von VS Code lässt sich die Position anklicken:
 ```text
 src/main.jul:12:1  Fehlerbehandlung für leere Antworten
 src/ui/game-ui.jul:643:8  player 2 berücksichtigen
 2 TODOs in 2 files
 ```
+
+### Build
+`jul` baut nach der `jul-config.yaml` im aktuellen Ordner, eine andere gibt `--config pfad` an.
+`entryFilePath` nennt die Einstiegsdatei, `targets` die Ziele, mindestens eines. Geprüft wird
+einmal, dann wird jedes Ziel in seinen Ausgabeordner `outputFolder` (relativ zur Config) gebaut,
+das Ergebnis ist dort `bundle.js`:
+```yaml
+entryFilePath: src/main.jul
+targets:
+  - platform: browser
+    outputFolder: out/web
+  - platform: node
+    outputFolder: out/cli
+    cli: true
+```
+`platform` ist `node` (läuft mit Node.js) oder `browser` (läuft in einer Webseite, eingebunden mit
+`<script>`). `cli: true` gibt es nur bei `node`: Das Bundle beginnt dann mit einem Shebang und ist
+ausführbar. Jeder Build leert die Ausgabeordner vorher, deshalb dürfen die Ausgabeordner zweier Ziele
+weder gleich sein noch einander enthalten.
 
 ### Tests
 Tests stehen in Dateien, deren Name auf `.test.jul` endet. Ein Test ist ein Aufruf von `test` mit
@@ -626,7 +645,7 @@ Datei eindeutig ([JUL2703](error-codes#jul2703)). `test` steht auf oberster Eben
 ([JUL2702](error-codes#jul2702)) und wird nur direkt aufgerufen ([JUL2704](error-codes#jul2704)).
 
 `jul test` checkt alle `*.test.jul` unterhalb des Ordners der `jul-config.yaml` samt ihrer
-Importe (ausgenommen `node_modules`, der Out-Ordner und Ordner, deren Name mit `.` beginnt), führt die Tests aus und endet mit Exit-Code 1, sobald einer fehlschlägt oder der Code einen Fehler
+Importe (ausgenommen `node_modules`, die Ausgabeordner der Ziele und Ordner, deren Name mit `.` beginnt), führt die Tests aus und endet mit Exit-Code 1, sobald einer fehlschlägt oder der Code einen Fehler
 hat. Fehler im Code halten den Lauf nicht auf, was der Code an einer fehlerhaften Stelle tut, ist
 nicht festgelegt. Ausnahme ist ein zyklischer Import ([JUL3180](error-codes#jul3180)). Dabei entsteht
 keine Datei. Für einen fehlgeschlagenen Test werden seine Stelle und die Meldung des `assert`
@@ -690,6 +709,9 @@ Mit `checkAssertions: true` in der `jul-config.yaml` prüft auch der normale Bui
 und `assert`. Ein Bruch wirft dann eine Exception mit Meldung und Stelle:
 ```yaml
 entryFilePath: main.jul
+targets:
+  - platform: node
+    outputFolder: out
 checkAssertions: true
 ```
 Für einen Build mit Prüfungen neben dem normalen eignet sich eine zweite Config-Datei, gewählt mit
@@ -761,7 +783,7 @@ Stacktraces zeigen nur dann auf die `.jul`-Datei, wenn Node mit `--enable-source
 ```shell
 node --enable-source-maps out/bundle.js
 ```
-Mit `cli: true` in der `jul-config.yaml` steht das schon im Shebang des Bundles. `jul test` braucht
+Mit `cli: true` im Ziel steht das schon im Shebang des Bundles. `jul test` braucht
 es nicht.
 
 In VSCode lassen sich Breakpoints direkt in `.jul`-Dateien setzen. Einen Test debuggt man am
