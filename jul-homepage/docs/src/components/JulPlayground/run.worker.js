@@ -51,7 +51,7 @@ function runTests(bundle, url, sourceMap, names) {
 			post({
 				type: 'loadFailure',
 				filePath: filePath,
-				...bundle._getLoadFailure(failure.error, getErrorLocation),
+				...bundle._getLoadFailure(failure, getErrorLocation),
 			});
 		}
 	});
