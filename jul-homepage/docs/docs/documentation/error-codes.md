@@ -1436,6 +1436,12 @@ Dieser Fehler hängt nicht vom Quelltext ab, sondern vom Dateisystem: Derselbe u
 
 Der Pfad muss ein Textliteral sein, kein berechneter Wert. Nur so kann der Compiler die Abhängigkeiten vor dem Ausführen bestimmen.
 
+Das gilt auch für `import(…)` und `require(…)` in eingebundenen `.ts`- und `.js`-Dateien:
+
+```ts
+const helper = require(name);    // Fehler: dynamic import not allowed
+```
+
 ### JUL3140 — Import an nicht unterstützter Stelle {#jul3140}
 
 `semantic` · `error` · `import(...) is only supported as the direct value of a top-level definition or destructuring.`
@@ -1507,6 +1513,56 @@ b = 2
 ```
 
 Anders als andere Fehler hält ein zyklischer Import Build und Testlauf auf, es entsteht kein JS.
+
+`.ts`- und `.js`-Dateien dürfen sich untereinander zyklisch importieren.
+
+### JUL3181 — Modul nicht gefunden {#jul3181}
+
+`semantic` · `error` · `Module not found: …` oder `Module not found for platform …: …`
+
+Ein Import in einer `.ts`- oder `.js`-Datei lässt sich nicht auflösen. Aufgelöst wird wie in Node:
+relative Pfade mit und ohne Endung (`./util.js` findet auch `util.ts`), Ordner mit `index`, Pakete
+in `node_modules` samt `exports` ihrer `package.json`. Aufgelöst wird für jede Plattform unter
+`targets` in der `jul-config.yaml`, gilt der Fehler nur für einige, nennt die Meldung sie.
+
+```ts
+import { format } from './format.js';    // Fehler, wenn es weder format.js noch format.ts gibt
+```
+
+Der Fehler hält Build und Testlauf auf. Ohne `jul-config.yaml` wird nichts aufgelöst.
+
+### JUL3182 — Modul von Node im Browser {#jul3182}
+
+`semantic` · `error` · `Node module … is not available for platform browser`
+
+Eine `.ts`- oder `.js`-Datei importiert ein Modul von Node, gebaut wird aber auch für `browser`.
+
+```ts
+import { readFileSync } from 'fs';    // Fehler bei platform: browser
+```
+
+Ersetzt das Feld `browser` der `package.json` das Modul (`"browser": { "fs": false }`), ist der Import
+im Browser ein leeres Modul und kein Fehler. Der Fehler hält Build und Testlauf auf.
+
+### JUL3183 — JUL-Datei aus fremdem Code importiert {#jul3183}
+
+`semantic` · `error` · `A .ts or .js file cannot import a .jul file: …`
+
+Eine `.ts`- oder `.js`-Datei importiert eine `.jul`-Datei. JUL-Code kann `.ts` und `.js` importieren,
+nicht umgekehrt. `.json` und `.yaml` lassen sich aus beiden importieren.
+
+```ts
+import { cards } from './cards.jul';    // Fehler
+```
+
+Der Fehler hält Build und Testlauf auf.
+
+### JUL3184 — Ungültige package.json {#jul3184}
+
+`semantic` · `error` · `Invalid package.json: …`
+
+Beim Auflösen eines Imports in einer `.ts`- oder `.js`-Datei kam eine `package.json`, die kein
+gültiges JSON ist. Der Fehler hält Build und Testlauf auf.
 
 ---
 
