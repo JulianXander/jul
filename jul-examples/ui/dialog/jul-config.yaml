@@ -1,1 +1,4 @@
 entryFilePath: dialog.jul
+targets:
+  - platform: browser
+    outputFolder: out

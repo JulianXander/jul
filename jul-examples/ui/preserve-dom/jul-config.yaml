@@ -1,1 +1,4 @@
 entryFilePath: main.jul
+targets:
+  - platform: browser
+    outputFolder: out

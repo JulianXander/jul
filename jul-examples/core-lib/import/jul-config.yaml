@@ -1,1 +1,4 @@
 entryFilePath: import.jul
+targets:
+  - platform: browser
+    outputFolder: out

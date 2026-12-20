@@ -1,1 +1,4 @@
 entryFilePath: assume.jul
+targets:
+  - platform: node
+    outputFolder: out

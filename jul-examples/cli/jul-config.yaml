@@ -1,2 +1,5 @@
 entryFilePath: cli.jul
-cli: true
+targets:
+  - platform: node
+    outputFolder: out
+    cli: true

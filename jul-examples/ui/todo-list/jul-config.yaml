@@ -1,1 +1,4 @@
 entryFilePath: todo-list.jul
+targets:
+  - platform: browser
+    outputFolder: out

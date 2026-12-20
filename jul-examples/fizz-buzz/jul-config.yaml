@@ -1,1 +1,4 @@
 entryFilePath: fizz-buzz.jul
+targets:
+  - platform: node
+    outputFolder: out

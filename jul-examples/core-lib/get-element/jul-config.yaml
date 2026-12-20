@@ -1,1 +1,4 @@
 entryFilePath: get-element.jul
+targets:
+  - platform: node
+    outputFolder: out
