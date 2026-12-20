@@ -612,6 +612,16 @@ targets:
 ausführbar. Jeder Build leert die Ausgabeordner vorher, deshalb dürfen die Ausgabeordner zweier Ziele
 weder gleich sein noch einander enthalten.
 
+Ins Bundle kommen alle importierten Dateien, auch `.ts` und `.js` samt den Dateien, die sie
+importieren. Neben `bundle.js` liegt `bundle.js.map` (siehe [Debuggen](#debuggen)). npm-Pakete, die
+eine `.ts`- oder `.js`-Datei importiert, behandeln die Plattformen verschieden:
+
+- `node`: Das Paket bleibt außerhalb des Bundles. `bundle.js` lädt es beim Start, Node sucht es in
+  `node_modules` ab dem Ordner des Bundles aufwärts. Dort muss es also installiert sein. Module von
+  Node wie `fs` lassen sich ebenso importieren.
+- `browser`: Das Paket kommt mit ins Bundle, zur Laufzeit braucht es kein `node_modules`. Module von
+  Node gibt es dort nicht ([JUL3182](error-codes#jul3182)).
+
 ### Tests
 Tests stehen in Dateien, deren Name auf `.test.jul` endet. Ein Test ist ein Aufruf von `test` mit
 einem Namen und einem Callback ohne Parameter, der `[]` liefert. Geprüft wird mit
