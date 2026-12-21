@@ -89,16 +89,15 @@ Node-Einstieg importiert `node-host.ts` daher vor dem ersten `loadFile`, der Bro
 
 ```mermaid
 flowchart LR
-	cli[cli/] --> emitter[emitter/] & project[project/]
-	emitter <--> project
-	emitter & project --> checker[checker/] --> parser[parser/] --> runtime[runtime/]
+	cli[cli/] --> middle["emitter/ ⇄ project/"] --> checker[checker/] --> parser[parser/] --> runtime[runtime/]
 ```
 
 - `parser/` importiert aus dem Compiler nur `runtime/`.
 - `checker/` importiert nur `parser/` und `runtime/`, nichts aus `emitter/` oder `project/`.
   Constant Folding übersetzt Nutzerfunktionen mit dem Emitter, bekommt ihn aber über `initCoreLib`
   herein.
-- `emitter/` und `project/` stehen auf derselben Stufe: Der Emitter löst Importe fremder Module über
+- `emitter/` und `project/` stehen auf derselben Stufe und importieren sich gegenseitig (`⇄`): Der
+  Emitter löst Importe fremder Module über
   `project/module-resolver.ts` auf, `project/node-host.ts` reicht den Emitter an `initCoreLib`.
 - `checker/type-algebra.ts` importiert nichts aus `checker.ts`, Emitter und Language Server nutzen
   sie direkt. Der Checker gehört in keinen Importzyklus, weil er beim Laden die core-lib prüft.
