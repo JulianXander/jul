@@ -3,6 +3,7 @@ import { ReferenceIndex } from './checker/reference-index.js';
 import type { RawSourceMap } from 'source-map';
 import { CompilerError } from './compiler-errors.js';
 import { bundle, RuntimeSource } from './compiler/bundler.js';
+import { functionLiteralToEvaluableJs } from './compiler/emitter.js';
 import { createInMemoryHost, hasBuildBlockingError, loadFile, ProjectHost } from './compiler/project-loader.js';
 import { isTypeScriptLoaded, setTypeScript } from './typescript-module.js';
 import { Extension, isTestFilePath } from './util.js';
@@ -73,7 +74,7 @@ export interface CompileOptions extends CheckOptions {
  * @param coreLibCode Inhalt von core-lib.jul (out/runtime/core-lib.jul)
  */
 export function initCompiler(coreLibCode: string): void {
-	initCoreLib(coreLibCode);
+	initCoreLib(coreLibCode, functionLiteralToEvaluableJs);
 }
 
 /**

@@ -1,6 +1,6 @@
 import { extname, join } from '../path-util.js';
 import * as runtime from '../runtime/runtime.js';
-import { constantValueToType, resetFoldBudget, typeToConstantValue, tryBuildCallable } from './constant-folding.js';
+import { constantValueToType, FunctionLiteralToJs, resetFoldBudget, setFunctionLiteralToJs, typeToConstantValue, tryBuildCallable } from './constant-folding.js';
 import {
 	BracketedExpression,
 	CompileTimeDictionary,
@@ -414,12 +414,15 @@ export function isCoreLibInitialized(): boolean {
 /**
  * Parst und prüft die core-lib. Nur der erste Aufruf wirkt, alle Dateien eines Prozesses teilen
  * sich deren Symbole.
+ * @param functionLiteralToJs für constant folding von Nutzerfunktionen, functionLiteralToEvaluableJs
+ * aus dem Emitter. Schon die Prüfung der core-lib faltet.
  * @param filePath unter Node der Pfad der Datei, für Fehlermeldungen in der core-lib
  */
-export function initCoreLib(code: string, filePath = coreLibFileName): void {
+export function initCoreLib(code: string, functionLiteralToJs: FunctionLiteralToJs, filePath = coreLibFileName): void {
 	if (isCoreLibInitialized()) {
 		return;
 	}
+	setFunctionLiteralToJs(functionLiteralToJs);
 	const parsedCoreLib = parseCode(code, filePath);
 	const syntax = parsedCoreLib.syntax;
 	const checkResult = createCheckResult(parsedCoreLib);

@@ -91,7 +91,8 @@ immer über `loadFile` (`project-loader.ts`), derselbe Weg für CLI, Language Se
   `recheckFile`. Hintergrund: `jul-compiler/docs/backlog/immutable-syntax-tree.md`.
 - Die Typalgebra (`checker/type-algebra.ts`) importiert nichts aus `checker.ts`, Emitter und
   Language Server nutzen sie direkt. Der Checker gehört nicht in einen Importzyklus, weil er beim
-  Laden die core-lib prüft.
+  Laden die core-lib prüft. `checker/` importiert nichts aus dem Emitter: Constant folding
+  übersetzt Nutzerfunktionen mit dem Emitter, bekommt ihn aber über `initCoreLib` herein.
 - Emittiert wird auch bei Fehlern (`jul`, `jul test`, Playground), nur `jul check`, Projektfehler
   (Einstieg fehlt) und Fehler mit `blocksBuild` in `errorInfos` (zyklischer
   Import, JUL3180) halten den Build auf, der Exit-Code ist bei Fehlern 1.

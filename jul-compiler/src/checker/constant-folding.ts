@@ -1,6 +1,6 @@
 // Übersetzung zwischen CompileTimeType und dem JS-Wert, mit dem constant folding rechnet, sowie
 // der Auswerter, der Nutzerfunktionen tatsächlich ausführt: Literal + Umgebung zu JS emittieren
-// (emitter.ts), mit new Function instanziieren, aufrufen. Der Auswerter liegt hier
+// (Übersetzer aus initCoreLib), mit new Function instanziieren, aufrufen. Der Auswerter liegt hier
 // und nicht in einer eigenen Datei, weil typeToConstantValue im Fall 'function' den Auswerter
 // braucht und der Auswerter umgekehrt typeToConstantValue/constantValueToType - eine Trennung
 // erzeugte einen Zyklus. Bewusst ohne Abhängigkeit von checker.ts (siehe buildEnvironment): die
@@ -10,7 +10,6 @@ import * as runtime from '../runtime/runtime.js';
 import { resultContext } from './checker-stats.js';
 import { CheckResult, getAliasSymbolType, getTypeInfo } from './check-result.js';
 import { _julTypeSymbol } from '../runtime/runtime.js';
-import { functionLiteralToEvaluableJs } from '../compiler/emitter.js';
 import { escapeReservedJsVariableName } from '../util.js';
 import { analyzeRegex } from './regex-analysis.js';
 import {
@@ -310,6 +309,23 @@ export function constantValueToType(
 //#region Auswerter
 
 /**
+ * Übersetzt ein geprüftes Funktionsliteral in den Rumpf einer Funktion für new Function, die das
+ * Callable zurückgibt (functionLiteralToEvaluableJs im Emitter).
+ */
+export type FunctionLiteralToJs = (checkResult: CheckResult, literal: ParseFunctionLiteral) => string;
+
+/**
+ * Der Übersetzer kommt über initCoreLib herein statt per Import: Der Emitter erzeugt typgesteuerten
+ * Code mit der Typalgebra, und die Typalgebra faltet über diesen Auswerter. Ein Import schlösse den
+ * Zyklus type-algebra → constant-folding → emitter → type-algebra.
+ */
+let functionLiteralToJs: FunctionLiteralToJs | undefined;
+
+export function setFunctionLiteralToJs(toJs: FunctionLiteralToJs): void {
+	functionLiteralToJs = toJs;
+}
+
+/**
  * Notbremse gegen nicht terminierende Rekursion: Purity sagt "rein", nicht "terminiert". Ein
  * erschöpftes Budget erzeugt keine Diagnose, nur "nicht gefaltet" (siehe tryBuildCallable/catch).
  * Global pro Check-Lauf (resetFoldBudget), nicht pro Aufrufstelle - sonst bleiben viele kleine
@@ -502,6 +518,10 @@ export function tryBuildCallable(functionType: CompileTimeFunctionType): Functio
 		}
 		return undefined;
 	}
+	// Ohne Übersetzer fiele das Falten still weg, und Typen wichen je nach Einstieg voneinander ab.
+	if (!functionLiteralToJs) {
+		throw new Error('constant folding ohne Übersetzer: initCoreLib wurde nicht aufgerufen');
+	}
 	const environment = buildEnvironment(literalResult, literal, functionType.boundArguments?.values);
 	if (!environment) {
 		return undefined;
@@ -512,7 +532,7 @@ export function tryBuildCallable(functionType: CompileTimeFunctionType): Functio
 	const bindingNames = [...runtimeKeys, ...environment.map(entry => entry.name)];
 	const bindingValues: unknown[] = [...runtimeKeys.map(key => key === '_createFunction' ? createBudgetedCreateFunction() : (runtime as { [key: string]: unknown; })[key]), ...environment.map(entry => entry.value)];
 	try {
-		const factory = new Function(...bindingNames, functionLiteralToEvaluableJs(literalResult, literal));
+		const factory = new Function(...bindingNames, functionLiteralToJs(literalResult, literal));
 		return factory(...bindingValues) as Function;
 	}
 	catch {
