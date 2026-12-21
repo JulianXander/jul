@@ -11,7 +11,7 @@ import { join, resolve } from 'path';
 import typescript from 'typescript';
 import { ParsedDocuments } from '../checker/checker.js';
 import { emitToJs } from './emit-file.js';
-import { createInMemoryHost, loadFile } from './project-loader.js';
+import { createInMemoryHost, loadFile } from '../project/project-loader.js';
 
 const expectEmit = reportAtCaller((code: string, result: string) => {
 	const parsed = parseCode(code, 'dummy.jul');

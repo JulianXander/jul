@@ -3,7 +3,7 @@ import { join } from 'path';
 import { CheckOptions, initCoreLib } from '../checker/checker.js';
 import { coreLibFileName, parseCode } from '../parser/parser.js';
 import { ParsedFile } from '../syntax-tree.js';
-import { functionLiteralToEvaluableJs } from './emitter.js';
+import { functionLiteralToEvaluableJs } from '../emitter/emitter.js';
 import { setTypeScript } from '../typescript-module.js';
 import { executingDirectory, isFile, readTextFile } from '../node-util.js';
 import { ProjectHost, SourceReadResult } from './project-loader.js';

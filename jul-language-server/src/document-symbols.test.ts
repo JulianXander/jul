@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import { join, resolve } from 'path';
 import { ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
-import { createInMemoryHost, loadFile } from 'jul-compiler/out/compiler/project-loader.js';
+import { createInMemoryHost, loadFile } from 'jul-compiler/out/project/project-loader.js';
 import { DocumentSymbol, SymbolKind } from 'vscode-languageserver-types';
 import { getDocumentSymbols } from './document-symbols.js';
 

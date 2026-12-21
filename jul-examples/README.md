@@ -4,7 +4,7 @@ Lauffähige JUL-Projekte. Jeder Ordner mit einer `jul-config.yaml` ist ein eigen
 gebaut:
 
 ```bash
-node ../../jul-compiler/out/compiler/cli.js [check|test]
+node ../../jul-compiler/out/cli/cli.js [check|test]
 ```
 
 ## Beispiele auf der Homepage

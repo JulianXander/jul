@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 // Lädt die core-lib für den Checker
-import './node-host.js';
+import '../project/node-host.js';
 import { parseCode } from '../parser/parser.js';
 import { checkTypes } from '../checker/checker.js';
 import { getFileCheckResult } from '../checker/check-result.js';

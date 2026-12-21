@@ -1,6 +1,6 @@
 {
 	"files": [
-		"src/compiler/cli.ts",
+		"src/cli/cli.ts",
 		// "src/interpreter.ts"
 	],
 	"include": [

@@ -2,16 +2,16 @@ import { initCoreLib, ParsedDocuments } from './checker/checker.js';
 import { ReferenceIndex } from './checker/reference-index.js';
 import type { RawSourceMap } from 'source-map';
 import { CompilerError } from './compiler-errors.js';
-import { bundle, RuntimeSource } from './compiler/bundler.js';
-import { functionLiteralToEvaluableJs } from './compiler/emitter.js';
-import { createInMemoryHost, hasBuildBlockingError, loadFile, ProjectHost } from './compiler/project-loader.js';
+import { bundle, RuntimeSource } from './emitter/bundler.js';
+import { functionLiteralToEvaluableJs } from './emitter/emitter.js';
+import { createInMemoryHost, hasBuildBlockingError, loadFile, ProjectHost } from './project/project-loader.js';
 import { isTypeScriptLoaded, setTypeScript } from './typescript-module.js';
 import { Extension, isTestFilePath } from './util.js';
 
 export { ReferenceIndex } from './checker/reference-index.js';
 export { errorInfos } from './compiler-errors.js';
 export type { CompilerError } from './compiler-errors.js';
-export type { RuntimeSource, TestBundleExports } from './compiler/bundler.js';
+export type { RuntimeSource, TestBundleExports } from './emitter/bundler.js';
 export { isTestFilePath } from './util.js';
 
 /**
@@ -33,14 +33,14 @@ export interface CheckOutput {
 
 export interface CompileOutput extends CheckOutput {
 	/**
-	 * Das Bundle (compiler/bundler.ts), auch bei Fehlern im Code. Was das JS an einer fehlerhaften
+	 * Das Bundle (emitter/bundler.ts), auch bei Fehlern im Code. Was das JS an einer fehlerhaften
 	 * Stelle tut, ist offen. undefined, wenn ein Fehler den Build aufhält (ErrorInfo.blocksBuild)
 	 * oder das Bündeln scheitert, dessen Fehler stehen dann in errors.
 	 */
 	bundle?: {
 		js: string;
 		/**
-		 * Für die Stelle einer Exception (getSourceLocationFromStack in compiler/stack-location.ts).
+		 * Für die Stelle einer Exception (getSourceLocationFromStack in testing/stack-location.ts).
 		 */
 		sourceMap: RawSourceMap;
 	};

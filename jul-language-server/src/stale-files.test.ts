@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import { join } from 'path';
 import { ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
-import { createInMemoryHost, loadFile, recheckFile } from 'jul-compiler/out/compiler/project-loader.js';
+import { createInMemoryHost, loadFile, recheckFile } from 'jul-compiler/out/project/project-loader.js';
 import {
 	recheckAllInDependencyOrder,
 	recheckInDependencyOrder,

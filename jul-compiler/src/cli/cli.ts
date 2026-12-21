@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { dirname, join } from 'path';
-import { BuildTarget, compileProject, listTodos, testProject } from './compiler.js';
+import { BuildTarget, compileProject } from './build.js';
+import { testProject } from './test-runner.js';
+import { listTodos } from './todo.js';
 import { defaultWarnUnknown, JulCompilerConfiguration, parseConfig } from './config.js';
 import { executingDirectory, readTextFile } from '../node-util.js';
 
@@ -169,7 +171,7 @@ try {
 	}
 	switch (command) {
 		case undefined:
-		// Nur parsen und checken, kein Emit/Bundle - siehe checkOnly in compiler.ts.
+		// Nur parsen und checken, kein Emit/Bundle - siehe checkOnly in build.ts.
 		case 'check': {
 			const { rootFolder, targets, config } = loadConfig(optionValues['--config']?.[0]);
 			compileProject(
@@ -222,7 +224,7 @@ try {
 		case 'version': {
 			// package.json liegt nicht unter src/ (rootDir in tsconfig.build.json) und lässt sich deshalb
 			// nicht per JSON-Import einbinden - stattdessen zur Laufzeit relativ zur ausgeführten Datei
-			// gelesen, wie runtime.js in compiler.ts.
+			// gelesen, wie runtime.js in build.ts.
 			const packageJson: PackageJson = JSON.parse(readTextFile(join(executingDirectory, '..', 'package.json')));
 			console.log(packageJson.version);
 			break;

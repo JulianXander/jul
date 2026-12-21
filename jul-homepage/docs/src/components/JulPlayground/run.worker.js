@@ -1,4 +1,4 @@
-import { getSourceLocationFromStack, getSourceMapEntries } from 'jul-compiler/out/compiler/stack-location.js';
+import { getSourceLocationFromStack, getSourceMapEntries } from 'jul-compiler/out/testing/stack-location.js';
 import { formatValue } from './format-value.js';
 
 /**

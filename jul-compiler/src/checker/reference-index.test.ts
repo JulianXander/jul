@@ -5,7 +5,7 @@ import { ParsedDocuments } from './checker.js';
 import { getSymbolTypeInfo } from './check-result.js';
 import { createNormalizedIntersectionType } from './type-algebra.js';
 import { errorInfos } from '../compiler-errors.js';
-import { createInMemoryHost, loadFile, ProjectHost, recheckFile } from '../compiler/project-loader.js';
+import { createInMemoryHost, loadFile, ProjectHost, recheckFile } from '../project/project-loader.js';
 import { builtinEmpty, createCompileTimeComplementType, createCompileTimeDictionaryLiteralType, ParsedFile, SymbolDefinition } from '../syntax-tree.js';
 import { getFieldSymbolsFromDictionaryType, ReferenceIndex } from './reference-index.js';
 

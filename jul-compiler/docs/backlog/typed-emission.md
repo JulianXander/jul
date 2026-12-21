@@ -114,7 +114,7 @@ zur Laufzeit ein einfaches Objekt und fällt mit Dictionary unter `object`.
   Parameter bindet, sonst mit `()`.
 - Ist das Branching nicht erschöpfend, endet die Kette mit `_noBranchMatched(argJs)`, einem Runtime-Helper mit der
   bisherigen Meldung aus `_branch`.
-- `compiler.ts` emittiert aus `parsed.checked ?? parsed.unchecked`. Im CLI ist das dasselbe Objekt
+- `emit-file.ts` emittiert aus `parsed.checked ?? parsed.unchecked`. Im CLI ist das dasselbe Objekt
   (`cloneUnchecked: false`), aber so ist sichtbar, dass die typeInfo gebraucht wird.
 
 ## Schritt 2: Direkte Aufrufe bei benannten Argumenten (umgesetzt)

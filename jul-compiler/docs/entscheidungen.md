@@ -10,6 +10,41 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Ordner in `src` nach Zuständigkeit
+
+- **21.12.2026, angenommen** (umgesetzt).
+- **Idee:** `src/compiler/` aufteilen. Es sammelte das Laden eines Projekts, die Codegenerierung samt
+  Bündeln und die CLI, und `compiler/compiler.ts` (1349 Zeilen) war selbst ein Sammelbecken aus Build,
+  Testlauf, TODO-Liste und Konsolenausgabe. Der Ordnername sagte nichts, weil das ganze Paket der
+  Compiler ist.
+- **Was gilt:** Die Ordner folgen der Pipeline: `parser/`, `project/` (Loader, Resolver, `node-host`),
+  `checker/`, `emitter/` (Emitter, `emit-file`, Bundler), dazu `runtime/`, `testing/` (Coverage,
+  Stack-Positionen) und `cli/` (CLI, Config, `build`, `test-runner`, `todo`, `console-output`).
+  Node-Builtins nur in `cli/` und in Dateien `node-*.ts`, und nur diese importieren aus `cli/` oder
+  eine `node-*.ts`. `check-browser` prüft das im Quelltext, auch für Dateien, die `browser.ts` nicht
+  erreicht und webpack deshalb nicht sieht.
+- **Verworfen: ein Ordner `node/`** für alles, was Node braucht. Er sammelte CLI, Testlauf,
+  Konsolenausgabe und Dateisystem-Host nur nach Plattform, also wieder einen Sammelordner, und „Node“
+  ist im Compiler für Knoten des Syntaxbaums belegt. Die Plattformgrenze zeigt das Präfix `node-`.
+- **Verworfen: nur nach Plattform teilen** (`compiler/` für alles Browserfähige, daneben Node). Die
+  wichtigste Grenze wäre gezogen, `compiler/` bliebe aber gemischt.
+- **Verworfen: der Loader allein im Wurzelordner.** Loader und Resolver hängen gegenseitig voneinander
+  ab (`ProjectHost` ↔ `ModuleResolver`), sie bleiben zusammen in `project/`.
+- **Verworfen: ein Ordner `bundler/`.** Der Bundler ist eine Datei, verarbeitet nur, was `emit-file`
+  liefert, und liegt deshalb in `emitter/`.
+- **Verworfen: der Testlauf in `testing/`.** `test-runner.ts` braucht Node (Module-Hooks, Umleiten von
+  `console`, Report-Datei) und benutzt Fehlerausgabe und Runtime-Laden aus `build.ts` sowie
+  `console-output.ts`. In `testing/` hinge der Baustein, den auch der Playground nutzt, an `cli/`.
+  `jul test` ist ein Befehl der CLI wie Build und `jul todo`.
+- **`node-util.ts` bleibt im Wurzelordner:** `executingDirectory` ist sein Ordner, also `out/`, darauf
+  bauen die Pfade zur core-lib und zur Runtime auf.
+- **Vorab aufgelöst:** Constant folding importierte den Emitter und schloss den Zyklus
+  `type-algebra → constant-folding → emitter → type-algebra`. Den Übersetzer bekommt der Checker jetzt
+  über `initCoreLib`, `checker/` importiert nichts aus dem Emitter. Verworfen: der Emitter liest nur das
+  `CheckResult` (der Language Server berechnete Dispatches, die er nie braucht, und das Falten bräuchte
+  den Emitter weiter), ein eigener Interpreter fürs Falten (zweite Implementierung der Semantik), den
+  Zyklus hinnehmen (Falle beim Laden). Bench auf yugioh unverändert.
+
 ## Monorepo
 
 - **20.12.2026, angenommen** (umgesetzt, Repo `JulianXander/jul`).
@@ -38,8 +73,8 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 
 ## Eigener Bundler statt webpack
 
-- **20.12.2026, angenommen** (umgesetzt, `bundle` in `src/compiler/bundler.ts`, Resolver in
-  `src/compiler/module-resolver.ts`).
+- **20.12.2026, angenommen** (umgesetzt, `bundle` in `src/emitter/bundler.ts`, Resolver in
+  `src/project/module-resolver.ts`).
 - **Idee:** Der Compiler bündelt selbst, ohne webpack, `source-map-loader` und `es-module-lexer`, mit
   einem Bundler für CLI, `jul test` und Playground. Er liest nur über den `ProjectHost`, läuft also
   auch im Browser und ohne IO im Test.

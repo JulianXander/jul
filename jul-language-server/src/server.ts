@@ -30,10 +30,10 @@ import {
 import { URI } from 'vscode-uri';
 import { isCoreLibPath } from 'jul-compiler/out/parser/parser.js';
 // Prüft beim Laden die core-lib und setzt TypeScript, vor dem ersten loadFile.
-import { coreLibPath } from 'jul-compiler/out/compiler/node-host.js';
-import { readPlatforms, readWarnUnknown } from 'jul-compiler/out/compiler/config.js';
+import { coreLibPath } from 'jul-compiler/out/project/node-host.js';
+import { readPlatforms, readWarnUnknown } from 'jul-compiler/out/cli/config.js';
 import { isFile } from 'jul-compiler/out/node-util.js';
-import { loadFile, maxTypedFileSize, ProjectHost, recheckFile } from 'jul-compiler/out/compiler/project-loader.js';
+import { loadFile, maxTypedFileSize, ProjectHost, recheckFile } from 'jul-compiler/out/project/project-loader.js';
 import { CompilerErrorSeverity, ErrorCode, errorInfos } from 'jul-compiler/out/compiler-errors.js';
 import { ImportedDependency, ParsedFile } from 'jul-compiler/out/syntax-tree.js';
 import { ParsedDocuments } from 'jul-compiler/out/checker/checker.js';

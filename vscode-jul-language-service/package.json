@@ -113,7 +113,7 @@
 		"yamlValidation": [
 			{
 				"fileMatch": "*jul-config.yaml",
-				"url": "./node_modules/jul-lsp-server/node_modules/jul-compiler/src/compiler/jul-config-schema.json"
+				"url": "./node_modules/jul-lsp-server/node_modules/jul-compiler/src/cli/jul-config-schema.json"
 			}
 		]
 	},

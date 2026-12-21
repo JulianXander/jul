@@ -60,7 +60,7 @@ interface ReportLocation {
 }
 
 /**
- * Wie TestReportEvent in compiler.ts des Compilers.
+ * Wie TestReportEvent in cli/test-runner.ts des Compilers.
  */
 type ReportEvent =
 	| {
@@ -96,7 +96,7 @@ type ReportEvent =
 	};
 
 /**
- * Wie ReportPosition in compiler.ts des Compilers: 1-basiert.
+ * Wie ReportPosition in cli/test-runner.ts des Compilers: 1-basiert.
  */
 interface ReportPosition {
 	row: number;
@@ -104,7 +104,7 @@ interface ReportPosition {
 }
 
 /**
- * Wie ReportFileCoverage in compiler.ts des Compilers.
+ * Wie ReportFileCoverage in cli/test-runner.ts des Compilers.
  */
 interface ReportFileCoverage {
 	file: string;

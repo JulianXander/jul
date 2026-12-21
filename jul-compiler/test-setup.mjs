@@ -14,4 +14,4 @@ Error.stackTraceLimit = 10;
 process.env.JUL_VERIFY_NODE_OWNERSHIP = '1';
 
 // Prüft die core-lib und setzt TypeScript, für alle Tests, die Code über createInMemoryHost laden.
-await import('./src/compiler/node-host.ts');
+await import('./src/project/node-host.ts');

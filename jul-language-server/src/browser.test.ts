@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { join, resolve } from 'path';
 import { ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
 import { ReferenceIndex } from 'jul-compiler/out/checker/reference-index.js';
-import { createInMemoryHost, loadFile } from 'jul-compiler/out/compiler/project-loader.js';
+import { createInMemoryHost, loadFile } from 'jul-compiler/out/project/project-loader.js';
 import { completion, documentHighlights, formatting, prepareRename, tests, Workspace } from './browser.js';
 
 const folder = resolve('/browser-test');

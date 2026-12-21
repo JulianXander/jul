@@ -4,7 +4,7 @@ Reine Ideensammlung, keine Entscheidung getroffen.
 
 ## Idee
 
-Der Emitter ([emitter.ts](../../src/compiler/emitter.ts)) setzt heute Strings zusammen:
+Der Emitter ([emitter.ts](../../src/emitter/emitter.ts)) setzt heute Strings zusammen:
 `expressionToJs` und seine Helfer liefern `string`. Stattdessen könnte er einen JS-Syntaxbaum
 aufbauen, den ein eigener Printer am Ende ausgibt. Ohne Abhängigkeit: Baum und Printer decken nur
 den Teil von JS ab, den der Emitter tatsächlich erzeugt.

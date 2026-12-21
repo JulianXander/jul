@@ -2,6 +2,9 @@
  * Prüft, dass der Compiler und der erzeugte Code im Browser laufen (src/browser.ts, Playground der
  * Homepage). Läuft nach dem Build auf out/browser.js und out/runtime.
  *
+ * 0. Die Grenze im Quelltext: Node-Builtins nur in src/cli und in Dateien node-*.ts, und nur diese
+ *    importieren aus src/cli oder eine node-*.ts. Das gilt auch für Dateien, die browser.ts (noch)
+ *    nicht erreicht und die webpack deshalb nicht sieht. Tests laufen unter Node und sind ausgenommen.
  * 1. webpack bündelt out/browser.js für target 'web'. Webpack 5 hat keine Polyfills für
  *    Node-Module, ein Import von path, fs, url & Co. bricht ab (Pfade über path-util.ts).
  * 2. Das Bündel läuft in einem leeren VM-Kontext ohne process, Buffer und require, prüft und
@@ -13,9 +16,10 @@
  *
  * TypeScript bleibt extern: Der Einstieg lädt es nur für .ts/.js nach, die Probe braucht es nicht.
  */
-import { mkdtempSync, readFileSync, rmSync } from 'fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'fs';
+import { builtinModules } from 'module';
 import { tmpdir } from 'os';
-import { dirname, join } from 'path';
+import { basename, dirname, join, relative, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { createContext, runInContext, SourceTextModule } from 'vm';
 import webpack from 'webpack';
@@ -30,6 +34,8 @@ const probeFiles = {
 	'lib/math.test.jul': '(double) = import(§./math.jul§)\n\ntest(§verdoppelt§ () => assert(§2 verdoppelt§ equal(double(2) 4)))\n',
 };
 
+checkNodeBoundary(join(compilerDirectory, 'src'));
+
 try {
 	const compilerBundle = await bundle(join(compilerDirectory, 'out', 'browser.js'), 'compiler');
 	if (compilerBundle === undefined) {
@@ -41,6 +47,52 @@ try {
 }
 finally {
 	rmSync(workDirectory, { recursive: true, force: true });
+}
+
+/**
+ * Meldet jeden Import eines Node-Builtins, einer Datei aus cli/ oder einer node-*.ts in einer Datei,
+ * die im Browser laufen darf. Ein reiner Typimport (import type) bleibt erlaubt, er verschwindet
+ * beim Übersetzen.
+ */
+function checkNodeBoundary(sourceDirectory) {
+	const isNodeOnly = path => {
+		const relativePath = relative(sourceDirectory, path).replaceAll('\\', '/');
+		return relativePath.startsWith('cli/') || basename(relativePath).startsWith('node-');
+	};
+	const violations = [];
+	for (const filePath of findSourceFiles(sourceDirectory)) {
+		if (isNodeOnly(filePath)) {
+			continue;
+		}
+		const code = readFileSync(filePath, 'utf8');
+		for (const match of code.matchAll(/^(?:import|export)(\s+type)?[^'";]*?from\s+'([^']+)'|^import\s+'([^']+)'/gms)) {
+			const isTypeOnly = match[1] !== undefined;
+			const specifier = match[2] ?? match[3];
+			const isBuiltin = specifier.startsWith('node:') || builtinModules.includes(specifier);
+			const isNodeOnlyImport = specifier.startsWith('.') && isNodeOnly(resolve(dirname(filePath), specifier));
+			if ((isBuiltin || isNodeOnlyImport) && !isTypeOnly) {
+				violations.push(`  ${relative(sourceDirectory, filePath).replaceAll('\\', '/')} importiert ${specifier}`);
+			}
+		}
+	}
+	if (violations.length) {
+		fail('Node-Import außerhalb von src/cli und node-*.ts:', ...violations);
+	}
+}
+
+/**
+ * Alle .ts unter directory ohne Tests und Test-Helfer.
+ */
+function findSourceFiles(directory) {
+	return readdirSync(directory).flatMap(name => {
+		const path = join(directory, name);
+		if (statSync(path).isDirectory()) {
+			return findSourceFiles(path);
+		}
+		return name.endsWith('.ts') && !name.endsWith('.test.ts') && name !== 'test-util.ts'
+			? [path]
+			: [];
+	});
 }
 
 /**

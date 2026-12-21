@@ -3,8 +3,8 @@ import { readFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
 import { ReferenceIndex } from 'jul-compiler/out/checker/reference-index.js';
-import { coreLibPath } from 'jul-compiler/out/compiler/node-host.js';
-import { createInMemoryHost, loadFile } from 'jul-compiler/out/compiler/project-loader.js';
+import { coreLibPath } from 'jul-compiler/out/project/node-host.js';
+import { createInMemoryHost, loadFile } from 'jul-compiler/out/project/project-loader.js';
 import { getDefinitionLocations } from './definition.js';
 
 const folder = resolve('/definition-test');

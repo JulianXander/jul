@@ -36,7 +36,7 @@ npm run test-snapshot                # LSP-Antworten gegen scripts/snapshot.base
 `test-snapshot` und `bench` des Language Servers messen den **gebauten** Stand, vorher
 `npm run build-all` im Compiler.
 
-CLI auf einem JUL-Projekt (`jul-examples/<name>`): `node ../../jul-compiler/out/compiler/cli.js
+CLI auf einem JUL-Projekt (`jul-examples/<name>`): `node ../../jul-compiler/out/cli/cli.js
 [check|test|todo]`. Gelesen wird die `jul-config.yaml` im aktuellen Ordner, nie die Quelldatei.
 
 Die Homepage (`jul-homepage/docs`, `npm start` bzw. `npm run build`) bündelt Compiler und
@@ -67,17 +67,22 @@ Aufrufe ohne `/*#__PURE__*/`), die das Tree-Shaking still kaputt machen, ohne da
 
 ### Compiler (`jul-compiler/src`)
 
-Pro Datei: parse → Abhängigkeiten rekursiv laden → check → emit → bundle (`compiler/bundler.ts`). Geladen wird
-immer über `loadFile` (`project-loader.ts`), derselbe Weg für CLI, Language Server, Bench und Tests.
+Pro Datei: parse → Abhängigkeiten rekursiv laden → check → emit → bundle. Die Ordner folgen dieser
+Pipeline: `parser/`, `project/` (Loader, Resolver, Host), `checker/`, `emitter/` (samt Bundler),
+dazu `runtime/`, `testing/` (Coverage, Stack-Positionen) und `cli/` (CLI, Config, Build, Testlauf,
+Konsolenausgabe). Geladen wird immer über `loadFile` (`project/project-loader.ts`), derselbe Weg für
+CLI, Language Server, Bench und Tests.
 
 - **Parser, Checker, Loader und Emitter greifen nicht aufs Dateisystem zu** und laufen auch im
   Browser (Einstieg `src/browser.ts`, Playground der Homepage). Gelesen wird nur über den
-  `ProjectHost` (`createFileSystemHost` in `compiler/node-host.ts`, in Tests `createInMemoryHost`).
+  `ProjectHost` (`createFileSystemHost` in `project/node-host.ts`, in Tests `createInMemoryHost`).
   Die core-lib bekommt der Checker über `initCoreLib`: Unter Node prüft `node-host.ts` sie beim
   Laden und setzt TypeScript (`typescript-module.ts`), jeder Node-Einstieg importiert es daher vor
-  dem ersten `loadFile`. Node-Builtins nur in `node-util.ts`, `node-host.ts` und `compiler.ts`/`cli.ts`,
-  Pfade sonst über `path-util.ts` (unter Node das eingebaute `path`, im Browser POSIX). `npm run
-  check-browser` (Teil von `build-all`) bündelt `out/browser.js` mit webpack und schlägt sonst fehl.
+  dem ersten `loadFile`. Node-Builtins nur in `cli/` und in Dateien `node-*.ts`, und nur diese
+  importieren aus `cli/` oder eine `node-*.ts`. Pfade sonst über `path-util.ts` (unter Node das
+  eingebaute `path`, im Browser POSIX). `npm run check-browser` (Teil von `build-all`) prüft diese
+  Grenze im Quelltext, bündelt `out/browser.js` mit webpack und schlägt sonst fehl. `node-util.ts`
+  bleibt im Wurzelordner: `executingDirectory` ist sein Ordner, also `out/`.
 - Der JUL-Parser ist **zeilen- und einrückungsbasiert** (`rows`, `rowIndex`, `columnIndex`,
   `indent`). `.json`/`.yaml`/`.ts`/`.js` werden in denselben Syntaxbaum übersetzt.
 - Geprüft wird **jede** Datei, nicht nur `.jul`, sonst kommt beim Importeur `Any` an.

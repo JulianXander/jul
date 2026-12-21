@@ -1,7 +1,7 @@
 import { CheckResult, getTypeInfo } from './checker/check-result.js';
 import type { ParsedDocuments } from './checker/checker.js';
 import { errorInfos } from './compiler-errors.js';
-import type { BundleEmitOptions } from './compiler/emitter.js';
+import type { BundleEmitOptions } from './emitter/emitter.js';
 import { forEachChild, ParseExpressionBase, PositionedExpression } from './syntax-tree.js';
 
 /**
@@ -12,6 +12,16 @@ export const standaloneModule: BundleEmitOptions = {
 	moduleJs: '$$m0',
 	getImportedModule: () => undefined,
 };
+
+// eslint-disable-next-line no-control-regex
+const ansiPattern = /\x1b\[[0-9;]*m/g;
+
+/**
+ * Entfernt die Farbcodes der Konsolenausgabe, damit ein Test den sichtbaren Text vergleicht.
+ */
+export function stripAnsi(text: string): string {
+	return text.replace(ansiPattern, '');
+}
 
 /**
  * Macht aus einer Prüffunktion einen Test-Helfer, der Fehler an der Aufrufstelle meldet, wie

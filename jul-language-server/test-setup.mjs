@@ -8,4 +8,4 @@ process.env.JUL_VERIFY_NODE_OWNERSHIP = '1';
 // Prüft die core-lib und setzt TypeScript, für alle Tests, die Code über createInMemoryHost laden.
 // Über require statt import: tsx übersetzt die Testdateien nach CommonJS und lädt den Compiler dort
 // als eigene Modulinstanz. Ein import erreichte nur die ESM-Instanz, die die Tests nicht sehen.
-createRequire(import.meta.url)('jul-compiler/out/compiler/node-host.js');
+createRequire(import.meta.url)('jul-compiler/out/project/node-host.js');

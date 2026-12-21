@@ -332,6 +332,6 @@ export function createInMemoryHost(
 
 function assertCoreLibInitialized(): void {
 	if (!isCoreLibInitialized()) {
-		throw new Error('core-lib is not initialized. Node: import compiler/node-host.js, browser: call initCompiler.');
+		throw new Error('core-lib is not initialized. Node: import project/node-host.js, browser: call initCompiler.');
 	}
 }

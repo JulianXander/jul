@@ -6,8 +6,8 @@ import { ParsedDocuments } from '../checker/checker.js';
 import { ErrorCode } from '../compiler-errors.js';
 import { reportAtCaller } from '../test-util.js';
 import { bundle, BundleError, BundleOptions, BundleResult, shebang, TestBundleExports } from './bundler.js';
-import { Platform } from './module-resolver.js';
-import { createInMemoryHost, hasBuildBlockingError, loadFile } from './project-loader.js';
+import { Platform } from '../project/module-resolver.js';
+import { createInMemoryHost, hasBuildBlockingError, loadFile } from '../project/project-loader.js';
 
 // Ein ausgedachter Ordner - die Dateien gibt es nur im Speicher.
 const root = resolve('/bundler-test');

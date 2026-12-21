@@ -6,7 +6,7 @@ Reine Ideensammlung, keine Entscheidung getroffen.
 
 Der Emitter schreibt in der Bedingung eines `assert` nur den **äußersten** Aufruf um, als
 `_assertCall('equal', equal, [args])`, und das nur bei positionellen Argumenten
-([emitter.ts](../src/compiler/emitter.ts), `assertCallToInstrumentedJs`; [testing.md](testing.md)). Bei
+([emitter.ts](../../src/emitter/emitter.ts), `assertCallToInstrumentedJs`; [testing.md](testing.md)). Bei
 
 ```jul
 test(§die ersten beiden Zahlen sind 1§ () => assert(§beide 1§ and(equal(fibonacci(1) 1) equal(fibonacci(2) 1))))

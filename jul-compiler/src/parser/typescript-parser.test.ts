@@ -6,7 +6,7 @@ import { parseCode } from './parser.js';
 import { checkTypes, ParsedDocuments } from '../checker/checker.js';
 import { isFunctionType, typeToString } from '../checker/type-algebra.js';
 import { ErrorCode } from '../compiler-errors.js';
-import { createInMemoryHost, loadFile } from '../compiler/project-loader.js';
+import { createInMemoryHost, loadFile } from '../project/project-loader.js';
 import { ParsedFile, ParseSingleDefinition, TypePurity } from '../syntax-tree.js';
 import { reportAtCaller } from '../test-util.js';
 

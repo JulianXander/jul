@@ -6,7 +6,7 @@ import * as runtime from '../runtime/runtime.js';
 import { _coverageCounters, _takeCoverageCounters } from '../runtime/test-runtime.js';
 import { ParsedFile } from '../syntax-tree.js';
 import { FileCoverage, getCoverageTotals, getFileCoverage } from './coverage.js';
-import { syntaxTreeToJsWithMappings } from './emitter.js';
+import { syntaxTreeToJsWithMappings } from '../emitter/emitter.js';
 import { standaloneModule } from '../test-util.js';
 
 interface CoverageRun {
