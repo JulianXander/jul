@@ -67,46 +67,29 @@ Aufrufe ohne `/*#__PURE__*/`), die das Tree-Shaking still kaputt machen, ohne da
 
 ### Compiler (`jul-compiler/src`)
 
-Pro Datei: parse → Abhängigkeiten rekursiv laden → check → emit → bundle. Die Ordner folgen dieser
-Pipeline: `parser/`, `project/` (Loader, Resolver, Host), `checker/`, `emitter/` (samt Bundler),
-dazu `runtime/`, `testing/` (Coverage, Stack-Positionen) und `cli/` (CLI, Config, Build, Testlauf,
-Konsolenausgabe). Geladen wird immer über `loadFile` (`project/project-loader.ts`), derselbe Weg für
-CLI, Language Server, Bench und Tests.
+Pipeline, Ordner, Datenstrukturen und Grenzen stehen mit Diagramm in
+`jul-compiler/docs/architektur.md`, dort vor einem Umbau nachlesen. Kurz: parse → Abhängigkeiten
+rekursiv laden → check → emit → bundle, Einstieg immer `loadFile` (`project/project-loader.ts`).
+Die Regeln, die beim Schreiben von Code ständig gelten:
 
-- **Parser, Checker, Loader und Emitter greifen nicht aufs Dateisystem zu** und laufen auch im
-  Browser (Einstieg `src/browser.ts`, Playground der Homepage). Gelesen wird nur über den
-  `ProjectHost` (`createFileSystemHost` in `project/node-host.ts`, in Tests `createInMemoryHost`).
-  Die core-lib bekommt der Checker über `initCoreLib`: Unter Node prüft `node-host.ts` sie beim
-  Laden und setzt TypeScript (`typescript-module.ts`), jeder Node-Einstieg importiert es daher vor
-  dem ersten `loadFile`. Node-Builtins nur in `cli/` und in Dateien `node-*.ts`, und nur diese
-  importieren aus `cli/` oder eine `node-*.ts`. Pfade sonst über `path-util.ts` (unter Node das
-  eingebaute `path`, im Browser POSIX). `npm run check-browser` (Teil von `build-all`) prüft diese
-  Grenze im Quelltext, bündelt `out/browser.js` mit webpack und schlägt sonst fehl. `node-util.ts`
-  bleibt im Wurzelordner: `executingDirectory` ist sein Ordner, also `out/`.
-- Der JUL-Parser ist **zeilen- und einrückungsbasiert** (`rows`, `rowIndex`, `columnIndex`,
-  `indent`). `.json`/`.yaml`/`.ts`/`.js` werden in denselben Syntaxbaum übersetzt.
+- **Kein Dateisystem in Parser, Checker, Loader und Emitter**, gelesen wird nur über den
+  `ProjectHost`. Node-Builtins nur in `cli/` und in Dateien `node-*.ts`, Pfade sonst über
+  `path-util.ts`. `npm run check-browser` (Teil von `build-all`) prüft das.
 - Geprüft wird **jede** Datei, nicht nur `.jul`, sonst kommt beim Importeur `Any` an.
-- **Der Syntaxbaum (`ParsedFile.syntax`) bleibt nach dem Parsen unverändert.** Der Checker schreibt
-  Typen, aufgelöste Aufrufe, Symboltypen und Fehler in ein `CheckResult` je Datei und Lauf
-  (`ParsedFile.checkResult`), gelesen nur über `checker/check-result.ts`, indiziert über Ids, die der
-  Parser je Datei vergibt. Das Ergebnis gilt nur für Knoten und Symbole der eigenen Datei: Für eine
-  andere Datei deren Ergebnis nehmen (Import: `importedDocument.checkResult`, core-lib:
-  `getSymbolResult`, Typen tragen es als `literalResult`, `TypeDeclaration.result`, `symbolResult`).
-  In den Tests prüft jeder Zugriff das (`JUL_VERIFY_NODE_OWNERSHIP`). Ein Recheck ohne Neuparsen:
-  `recheckFile`. Hintergrund: `jul-compiler/docs/backlog/immutable-syntax-tree.md`.
-- Die Typalgebra (`checker/type-algebra.ts`) importiert nichts aus `checker.ts`, Emitter und
-  Language Server nutzen sie direkt. Der Checker gehört nicht in einen Importzyklus, weil er beim
-  Laden die core-lib prüft. `checker/` importiert nichts aus dem Emitter: Constant folding
-  übersetzt Nutzerfunktionen mit dem Emitter, bekommt ihn aber über `initCoreLib` herein.
+- **Der Syntaxbaum bleibt nach dem Parsen unverändert.** Der Checker schreibt in ein `CheckResult`
+  je Datei und Lauf, gelesen nur über `checker/check-result.ts`. Es gilt nur für Knoten und Symbole
+  der eigenen Datei, für eine andere Datei deren Ergebnis nehmen (`JUL_VERIFY_NODE_OWNERSHIP` prüft
+  das in den Tests). Hintergrund: `jul-compiler/docs/backlog/immutable-syntax-tree.md`.
+- `checker/` importiert nichts aus `emitter/` oder `project/`, `checker/type-algebra.ts` nichts aus
+  `checker.ts`. Der Checker gehört in keinen Importzyklus, weil er beim Laden die core-lib prüft.
 - Emittiert wird auch bei Fehlern (`jul`, `jul test`, Playground), nur `jul check`, Projektfehler
-  (Einstieg fehlt) und Fehler mit `blocksBuild` in `errorInfos` (zyklischer
-  Import, JUL3180) halten den Build auf, der Exit-Code ist bei Fehlern 1.
-  Parser und Checker tolerieren unvollständige Ausdrücke absichtlich, damit der Language Server beim
-  Tippen weiterarbeitet. Der Emitter sieht deshalb auch unvollständige Bäume und Fehlerstellen: Er
-  darf dort nicht werfen und muss gültiges JS erzeugen, eine Lücke wird `undefined`. Was das JS
-  dort tut, ist offen. Tests: „Emitter mit Fehlern im Code“ in `emitter.test.ts`.
-- Das Tree-Shaking der Runtime setzt voraus, dass jede Definition in `runtime.ts` seiteneffektfrei
-  geschrieben ist (`/*#__PURE__*/`), siehe „Runtime im Compiler zuschneiden“ in `jul-compiler/docs/entscheidungen.md`.
+  (Einstieg fehlt) und Fehler mit `blocksBuild` in `errorInfos` (zyklischer Import, JUL3180) halten
+  den Build auf, der Exit-Code ist bei Fehlern 1. Der Emitter sieht deshalb auch unvollständige
+  Bäume: Er darf dort nicht werfen und muss gültiges JS erzeugen, eine Lücke wird `undefined`. Was
+  das JS dort tut, ist offen. Tests: „Emitter mit Fehlern im Code“ in `emitter.test.ts`.
+- Jede Definition in `runtime.ts` ist seiteneffektfrei geschrieben (`/*#__PURE__*/`), sonst bricht
+  das Tree-Shaking der Runtime, siehe „Runtime im Compiler zuschneiden“ in
+  `jul-compiler/docs/entscheidungen.md`.
 
 ### Sprachkern: core-lib und runtime
 
@@ -233,11 +216,17 @@ sie verworfen, kommt das nach `entscheidungen.md`, und das Backlog-Dokument kann
 
 Ist ein Plan umgesetzt, bleibt er nicht als Plan liegen, auch nicht direkt in `jul-compiler/docs/`.
 Seine Entscheidungen und verworfenen Varianten kommen nach `entscheidungen.md`, seine offenen Punkte
-nach `jul-compiler/TODO`, dann wird er gelöscht. Was er über den Aufbau sagt, steht im Code und
-veraltet als Doku still. Als eigenes Dokument in `jul-compiler/docs/` bleibt nur, was der Code an
-keiner einzelnen Stelle zeigt: eine Invariante oder ein Konzept, auf das sich viele Stellen verlassen
-(wie `integer-darstellung.md`). Direkt in `jul-compiler/docs/` liegen damit nur `design-principles.md`,
-`naming.md`, `entscheidungen.md` und solche Dokumente.
+nach `jul-compiler/TODO`, dann wird er gelöscht. Was er über einzelne Dateien und Funktionen sagt,
+steht im Code und veraltet als Doku still. Als eigenes Dokument in `jul-compiler/docs/` bleibt nur,
+was der Code an keiner einzelnen Stelle zeigt: eine Invariante oder ein Konzept, auf das sich viele
+Stellen verlassen (wie `integer-darstellung.md`). Direkt in `jul-compiler/docs/` liegen damit nur
+`design-principles.md`, `naming.md`, `entscheidungen.md`, `architektur.md` und solche Dokumente.
+
+`jul-compiler/docs/architektur.md` beschreibt den Aufbau des Compilers auf der Ebene von Ordnern,
+Pipeline, Datenstrukturen und Modulgrenzen, ohne einzelne Funktionen. Wer davon etwas ändert (Ordner
+anlegen, verschieben oder auflösen, einen Pipeline-Schritt umbauen, eine Importrichtung oder die
+Browser/Node-Grenze ändern), passt das Dokument **im selben Commit** an, auch den Kurzüberblick unter
+„Architektur“ in dieser Datei.
 
 `jul-homepage/docs` ist die **öffentliche** Doku und beschreibt ausschließlich das Verhalten der
 Sprache: was gilt, mit Beispiel. Keine Designentscheidungen, keine Begründungen, keine Verweise auf

@@ -1,0 +1,124 @@
+# Aufbau des Compilers
+
+Übersicht über Pipeline, Ordner und Grenzen in `src/`. Beschrieben ist nur, was sich selten ändert:
+Ordner, ihre Zuständigkeit und die Regeln dazwischen, keine einzelnen Funktionen. Wer Ordner, Pipeline
+oder Modulgrenzen umbaut, passt dieses Dokument im selben Commit an.
+
+## Pipeline
+
+```mermaid
+flowchart TB
+	subgraph load["loadFile (project/), je Datei"]
+		direction LR
+		parse["parsen (parser/)"] --> deps[Importe laden] --> check["prüfen (checker/)"]
+		deps -- je Import --> parse
+		check -. Constant Folding .-> translator["Übersetzer (emitter/, über initCoreLib)"]
+	end
+	subgraph build[Ausgabe erzeugen]
+		direction LR
+		emitFile["JS je Modul (emitter/)"] --> bundler["bündeln (emitter/)"] --> output[JS-Bundle]
+		runtime[runtime/] -.-> bundler
+	end
+	load -- ParsedDocuments --> build
+```
+
+Pro Datei: parsen, Abhängigkeiten rekursiv laden, prüfen. Erst wenn alle Dateien geladen sind, wird
+emittiert und gebündelt. Den Einstieg bildet immer `loadFile` (`project/project-loader.ts`), derselbe
+Weg für CLI, Language Server, Playground, Bench und Tests. Wer `loadFile` aufruft, entscheidet, ob
+danach emittiert wird: der Language Server nie, `jul check` nie, `jul`, `jul test` und der
+Playground auch bei Fehlern im Code.
+
+Zwischen den Schritten liegen drei Datenstrukturen:
+
+- **`ParsedFile`** (`syntax-tree.ts`): der Syntaxbaum einer Datei, mit Ids, die der Parser je Datei
+  vergibt. Nach dem Parsen unverändert.
+- **`CheckResult`** (`checker/check-result.ts`): Typen, aufgelöste Aufrufe, Symboltypen und Fehler
+  einer Datei aus einem Checker-Lauf, indiziert über die Ids des Baums. Hängt als
+  `ParsedFile.checkResult` an der Datei, ein neuer Lauf (`recheckFile`) ersetzt es ohne Neuparsen.
+- **`ParsedDocuments`**: alle geladenen Dateien nach Pfad. Der Checker liest darüber die
+  Ergebnisse importierter Dateien, der Bundler die Module.
+
+## Bausteine quer zur Pipeline
+
+Zwei Teile von `checker/` sind keine eigenen Schritte. Im Diagramm steht nur der gestrichelte Pfeil
+des Constant Folding, die Typalgebra nutzen zu viele Stellen für einen Pfeil:
+
+- **Typalgebra** (`checker/type-algebra.ts`): die Typen zur Compilezeit (`CompileTimeType`) und die
+  Operationen darauf, etwa Teilmenge (`isSubtypeOf`), Vereinigung, Schnitt, Feldzugriff und
+  Darstellung als Text. Der Checker rechnet mit ihr, der Emitter entscheidet mit ihr über die
+  Emission (etwa ob ein Operand laut Typ sicher ein Integer ist), der Language Server zeigt mit ihr
+  Typen in Hover und Completion an. Damit alle drei sie direkt nutzen können, importiert sie nichts aus
+  `checker.ts`.
+- **Constant Folding** (`checker/constant-folding.ts`): Der Checker berechnet Werte schon zur
+  Compilezeit, wenn alle Eingaben bekannt sind, und das Ergebnis wird zum Literaltyp. Für
+  Nutzerfunktionen führt er sie dazu wirklich aus: Er übersetzt die Funktion mit dem Emitter in JS
+  und ruft sie auf. Hier läuft die Pipeline also rückwärts, der Checker braucht den Emitter. Damit
+  `checker/` trotzdem nichts aus `emitter/` importiert, bekommt er den Übersetzer über `initCoreLib`
+  von außen herein.
+
+## Ordner
+
+| Ordner | Zuständigkeit |
+|---|---|
+| `parser/` | Quelltext → Syntaxbaum. JUL zeilen- und einrückungsbasiert, dazu `.json`, `.yaml`, `.ts` und `.js` in denselben Baum. Anweisungen in Kommentaren (`#ignore`). |
+| `project/` | Laden eines Projekts: `loadFile`/`recheckFile`, Auflösen von Importen (`module-resolver.ts`), der `ProjectHost` als einziger Zugang zu Dateien. `node-host.ts` ist der Host fürs Dateisystem, `createInMemoryHost` der für Tests und Browser. |
+| `checker/` | Typprüfung und alles, was dafür am Typ hängt: Typalgebra, Branch-Dispatch, Constant Folding, Stream-Lebensdauer, Regex-Analyse, Referenzindex für den Language Server. |
+| `emitter/` | Syntaxbaum + `CheckResult` → JS je Modul (`emitter.ts`, `emit-file.ts`), Bündeln samt Importen fremder Module (`bundler.ts`). |
+| `runtime/` | `runtime.ts` (Laufzeit-Helper und Builtins), `test-runtime.ts`, `core-lib.jul` (Standardbibliothek in JUL), `runtime-shaking.ts` (schneidet die Runtime aufs Benutzte zu). |
+| `testing/` | Bausteine für `jul test`, die auch im Browser laufen: Coverage, Stack-Positionen. |
+| `formatter/` | Formatieren von Klammerlisten, genutzt vom Language Server. |
+| `cli/` | Befehle `jul`, `jul check`, `jul test`, `jul todo`: Config, Build, Testlauf, Konsolenausgabe. |
+
+Im Wurzelordner liegen Querschnittliches (`syntax-tree.ts`, `compiler-errors.ts`, `util.ts`,
+`path-util.ts`, `typescript-module.ts`), die Einstiege `browser.ts` (Playground) und `node-util.ts`.
+`node-util.ts` bleibt dort, weil sein Ordner (`out/`) die Basis der Pfade zu core-lib und Runtime ist.
+
+## Grenzen
+
+**Browser und Node.** Parser, Checker, Loader und Emitter greifen nicht aufs Dateisystem zu, gelesen
+wird nur über den `ProjectHost`. Node-Builtins stehen nur in `cli/` und in Dateien `node-*.ts`, und
+nur diese importieren aus `cli/` oder eine `node-*.ts`. Pfade gehen sonst über `path-util.ts`.
+`npm run check-browser` prüft das im Quelltext und bündelt `out/browser.js` mit webpack.
+
+**core-lib und TypeScript.** Der Checker bekommt die core-lib über `initCoreLib`, unter Node ruft
+`node-host.ts` das beim Laden auf und setzt das TypeScript-Paket (`typescript-module.ts`). Jeder
+Node-Einstieg importiert `node-host.ts` daher vor dem ersten `loadFile`, der Browser-Einstieg ruft
+`initCoreLib` selbst auf.
+
+**Importrichtungen.** Ein Pfeil heißt „importiert aus“:
+
+```mermaid
+flowchart LR
+	cli[cli/] --> emitter[emitter/] & project[project/]
+	emitter <--> project
+	emitter & project --> checker[checker/] --> parser[parser/] --> runtime[runtime/]
+```
+
+- `parser/` importiert aus dem Compiler nur `runtime/`.
+- `checker/` importiert nur `parser/` und `runtime/`, nichts aus `emitter/` oder `project/`.
+  Constant Folding übersetzt Nutzerfunktionen mit dem Emitter, bekommt ihn aber über `initCoreLib`
+  herein.
+- `emitter/` und `project/` stehen auf derselben Stufe: Der Emitter löst Importe fremder Module über
+  `project/module-resolver.ts` auf, `project/node-host.ts` reicht den Emitter an `initCoreLib`.
+- `checker/type-algebra.ts` importiert nichts aus `checker.ts`, Emitter und Language Server nutzen
+  sie direkt. Der Checker gehört in keinen Importzyklus, weil er beim Laden die core-lib prüft.
+
+**Besitz der Ergebnisse.** Ein `CheckResult` gilt nur für Knoten und Symbole der eigenen Datei. Für
+eine andere Datei wird deren Ergebnis genommen (`importedDocument.checkResult`, für die core-lib
+`getSymbolResult`, Typen tragen es als `literalResult`, `TypeDeclaration.result`, `symbolResult`).
+In den Tests prüft jeder Zugriff das (`JUL_VERIFY_NODE_OWNERSHIP`).
+
+**Unvollständiger Code.** Parser und Checker tolerieren unvollständige Ausdrücke, damit der Language
+Server beim Tippen weiterarbeitet. Der Emitter sieht deshalb auch Fehlerstellen, wirft dort nicht und
+erzeugt gültiges JS, eine Lücke wird `undefined`. Den Build halten nur Projektfehler und Fehler mit
+`blocksBuild` auf (`hasBuildBlockingError`).
+
+**Runtime.** Jede Definition in `runtime.ts` ist seiteneffektfrei geschrieben (`/*#__PURE__*/`),
+sonst schneidet `runtime-shaking.ts` nichts weg. `npm run check-runtime-purity` prüft das.
+
+## Nutzer außerhalb des Compilers
+
+- **Language Server** (`jul-language-server`): importiert `out/` des Compilers, hält
+  `ParsedDocuments` im Speicher und arbeitet nur auf Syntaxbaum und `CheckResult`, ohne Emitter.
+- **Playground der Homepage**: `browser.ts` im Worker, mit `createInMemoryHost`, emittiert und
+  bündelt im Browser.
