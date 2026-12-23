@@ -365,8 +365,3 @@
 	erwartet ist und das literal mit '=' passen würde: "meintest du '='?"
 -early return (branching als anweisung, der rest ist der default), offene punkte:
 	-refactoring "letzten arm als rest schreiben" im language server, ohne diagnose
-	-yugioh: fünf unerreichbare reste (JUL5152) hinter armen, die eine union von text-literalen
-	 aufzählen: main.jul:1027, game-logic.jul:506, 576, 3683, 4675. entfernen, ein catchAll-arm wird
-	 dort ebenfalls als unerreichbar gemeldet
-	-yugioh: zwölf unerreichbare catchAll-arme (JUL5152), main.jul:590, 676, game-logic.jul:426,
-	 987, 1046, 2569, 3653, 5904, 6972, 7696, 7736, game-ui.jul:896. entfernen
