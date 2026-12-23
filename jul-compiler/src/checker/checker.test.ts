@@ -273,7 +273,6 @@ f = T => 0`);
 f = (someVar: List(Integer)) =>
 	result = someVar ?
 		(a: List(Integer)) => h(a)
-		() => []
 	result`);
 	});
 	// Gegenstück: gespreadet wird nur mit geschriebenem ..., dann beschreiben die
@@ -283,7 +282,6 @@ f = (someVar: List(Integer)) =>
 f = (pair: [Integer Integer]) =>
 	result = (...pair) ?
 		(a: Integer b: Integer) => g(a)
-		() => 0
 	result`);
 	});
 	// Ein leerer Wert ist kein leeres Argument: value ? schreibt ein Argument, die
@@ -297,8 +295,7 @@ f = (pair: [Integer Integer]) =>
 	// Umgekehrt: ohne geschriebenes Argument ist die Kollektion selbst Empty.
 	it('branch-empty-collection-matches-empty-head', () => {
 		expectCheck(`_ = () ?
-	Empty => 0
-	() => 1`);
+	Empty => 0`);
 	});
 	//#endregion branching: Bindung
 	//#region branching: Verengung
@@ -757,8 +754,7 @@ f = (flag: Boolean) =>
 		(y: Integer) => 0
 		(y: Text) =>
 			narrowed: Integer = d/a
-			narrowed
-		() => 0`, {
+			narrowed`, {
 			errors: [
 				{
 					"code": ErrorCode.definitionTypeMismatch,
@@ -779,7 +775,6 @@ f = (flag: Boolean) =>
 		(y: Any) =>
 			narrowed: Integer = d/a
 			narrowed
-		() => 0
 	result`, {
 			errors: [
 				{
@@ -1055,8 +1050,7 @@ useType(isLegal)`);
 		expectCheck(`f = (a: Integer b: Or(Integer Text)) =>
 	(a b) ?
 		(x: Integer y: Integer) => 1
-		(x: Integer y: Text) => 2
-		() => 3`, {
+		(x: Integer y: Text) => 2`, {
 			errors: [],
 		});
 	});
@@ -1064,7 +1058,6 @@ useType(isLegal)`);
 		expectCheck(`f = (value: Integer) =>
 	result = (value value) ?
 		(a: Integer b: Integer) => 1
-		() => 2
 	result`, {
 			errors: [],
 		});
@@ -1101,6 +1094,86 @@ useType(isLegal)`);
 					startColumnIndex: 2,
 					endRowIndex: 3,
 					endColumnIndex: 16,
+				},
+			],
+		});
+	});
+	it('catch-all-after-exhaustive-branches-is-unreachable', () => {
+		expectCheck(`f = (value: Or(Integer Empty)) =>
+	value ?
+		[Integer] => 1
+		[Empty] => 2
+		() => 3`, {
+			errors: [
+				{
+					code: ErrorCode.unreachableBranch,
+					message: 'Unreachable branch detected.',
+					startRowIndex: 4,
+					startColumnIndex: 2,
+					endRowIndex: 4,
+					endColumnIndex: 9,
+				},
+			],
+		});
+	});
+	it('any-head-after-exhaustive-branches-is-unreachable', () => {
+		expectCheck(`f = (value: Or(Integer Empty)) =>
+	value ?
+		[Integer] => 1
+		[Empty] => 2
+		Any => 3`, {
+			errors: [
+				{
+					code: ErrorCode.unreachableBranch,
+					message: 'Unreachable branch detected.',
+					startRowIndex: 4,
+					startColumnIndex: 2,
+					endRowIndex: 4,
+					endColumnIndex: 10,
+				},
+			],
+		});
+	});
+	// Ob Any von Integer ganz abgedeckt wird, lässt sich nicht entscheiden: Ohne Beweis bleibt der
+	// Catch-all erreichbar.
+	it('catch-all-after-undecidable-coverage-is-reachable', () => {
+		expectCheck(`f = (value: Any) =>
+	value ?
+		[Integer] => 1
+		() => 2`, {
+			errors: [],
+		});
+	});
+	it('catch-all-after-catch-all-is-unreachable', () => {
+		expectCheck(`f = (value: Integer) =>
+	value ?
+		() => 1
+		() => 2`, {
+			errors: [
+				{
+					code: ErrorCode.unreachableBranch,
+					message: 'Unreachable branch detected.',
+					startRowIndex: 3,
+					startColumnIndex: 2,
+					endRowIndex: 3,
+					endColumnIndex: 9,
+				},
+			],
+		});
+	});
+	it('any-head-after-catch-all-is-unreachable', () => {
+		expectCheck(`f = (value: Integer) =>
+	value ?
+		() => 1
+		Any => 2`, {
+			errors: [
+				{
+					code: ErrorCode.unreachableBranch,
+					message: 'Unreachable branch detected.',
+					startRowIndex: 3,
+					startColumnIndex: 2,
+					endRowIndex: 3,
+					endColumnIndex: 10,
 				},
 			],
 		});
@@ -2481,7 +2554,6 @@ f = (values: List(Or(Integer Text))) =>
 		(value) =>
 			result = value ?
 				[Integer] => value
-				() => []
 			result
 	)`);
 	});

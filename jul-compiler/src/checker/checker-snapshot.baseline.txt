@@ -27,8 +27,14 @@ myFunction: (a: Integer) ~> Empty
 myList: [1 2]
 myVal: 6
   warning 5152 at 10:2 Unreachable branch detected.
+  warning 5152 at 12:2 Unreachable branch detected.
   warning 5152 at 16:2 Unreachable branch detected.
+  warning 5152 at 32:2 Unreachable branch detected.
   warning 5152 at 37:2 Unreachable branch detected.
+  warning 5152 at 38:2 Unreachable branch detected.
+  warning 5152 at 43:2 Unreachable branch detected.
+  warning 5152 at 49:2 Unreachable branch detected.
+  warning 5152 at 54:2 Unreachable branch detected.
 === cli/cli.jul ===
 cliArguments: Any
 === console-progress/console-progress.jul ===

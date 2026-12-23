@@ -1883,8 +1883,19 @@ f = (value: Integer) =>
 	2
 ```
 
-Ein geschriebener catchAll (`() =>`, `Any =>`) in einem zugewiesenen Branching wird nicht
-gemeldet, auch wenn die Zweige davor schon alles abdecken.
+Dasselbe gilt für einen Catch-all (`() =>`, `Any =>`) hinter Zweigen, die jeden Wert abdecken.
+
+```jul
+f = (value: Or(Integer Empty)) =>
+	value ?
+		[Integer] => 1
+		[Empty] => 2
+		# wird nie aufgerufen
+		() => 3
+```
+
+Lässt sich nicht entscheiden, ob die Zweige davor jeden Wert abdecken, etwa bei einem Argument vom
+Typ `Any`, wird der Catch-all nicht gemeldet.
 
 ### JUL5153 — Bedingter Typ außerhalb des Rückgabetyps {#jul5153}
 

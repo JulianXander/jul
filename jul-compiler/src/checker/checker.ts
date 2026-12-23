@@ -104,7 +104,6 @@ import {
 	getBranchHead,
 	getBranchHeadOfFunction,
 	isCoverageExhausted,
-	isCoverageProvablyExhausted,
 	mayNarrowAt,
 	narrowArgumentType,
 } from './branch-coverage.js';
@@ -2629,16 +2628,11 @@ function inferType(
 				setInferredType(branch, typeContext, undefined, checkContext);
 				checkIsFunction(checkContext.result, branch, ErrorCode.branchIsNotFunction, 'Expected branch to be a function.', errors);
 				const head = getBranchHeadOfFunction(getTypeInfo(checkContext.result, branch) && resolvePlaceholders(getTypeInfo(checkContext.result, branch)!.type));
-				// Ein geschriebener catchAll gilt als erreichbar (applyBranchHead), er darf defensiv
-				// dastehen. Der Rest eines Rumpfs ist dagegen gewöhnlicher Code: Ist nachweislich nichts
-				// mehr übrig, wird er nie ausgeführt.
+				// Der Rest eines Rumpfs ist ein catchAll ohne Kopf, unerreichbar wie jeder andere.
 				const isRestOfBlock = branch.type === 'functionLiteral' && !!branch.isRestOfBlock;
-				const restIsCovered = isRestOfBlock
-					&& !coverage.afterCatchAll
-					&& isCoverageProvablyExhausted(coverage);
 				const step = applyBranchHead(coverage, head);
 				coverage = step.coverage;
-				if (step.unreachable || restIsCovered) {
+				if (step.unreachable) {
 					errors.push({
 						code: ErrorCode.unreachableBranch,
 						message: isRestOfBlock

@@ -465,6 +465,25 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Enter formatiert sofort** (`onTypeFormatting`), weil VSCode die neue Zeile zwischen zwei Feldern
   nicht tiefer einrückt. Zusammenziehen löst kein getipptes Zeichen aus, nur Format-on-save.
 
+## Unerreichbarer Catch-all wird gemeldet
+
+- **23.12.2026, angenommen** (umgesetzt, `applyBranchHead` in `checker/branch-coverage.ts`).
+- **Idee:** Ein Catch-all (`() =>`, `Any =>`) hinter Zweigen, die beweisbar jeden Wert abdecken,
+  ist unerreichbar und wird als JUL5152 gemeldet, wie der Rest eines Rumpfs an derselben Stelle.
+  Lässt sich die Abdeckung nicht entscheiden (`Any` als Argument), bleibt er erreichbar.
+- **Verworfen: der defensive Rückfall.** Vorher galt ein geschriebener Catch-all immer als
+  erreichbar, er durfte zur Sicherheit dastehen. Er schützt aber vor nichts: Ein Wert unbekannter
+  Herkunft hat den Typ `Any`, dann ist nichts beweisbar abgedeckt und der Catch-all bleibt stehen.
+  Abgewehrt hätte er nur Lücken im Checker. Dafür machte er die Abdeckung blind: Kommt zu einer
+  Union eine Variante dazu, landet sie still im Rückfall, ohne ihn stünde `Error` im Typ und fiele
+  am Rückgabetyp auf. Kein Widerspruch zu „Branching ohne catchAll“ in
+  [design-principles.md](design-principles.md): Vollständigkeit wird weiter nicht erzwungen, gemeldet
+  wird nur ein Rückfall, der nie greift.
+- **Verworfen: der Beweis für jeden Kopf.** Er fände auch andere Köpfe, die nur nachweislich leere
+  Rest-Boxen überlappen, kostete in yugioh aber 10 % mehr `getTypeError` (6,33 auf 6,97 Mio.). Für
+  einen Catch-all allein sind es 0,9 %. Andere Köpfe entscheidet weiter die Überlappung mit dem Rest.
+- **Folgen:** In yugioh 12 neue Warnungen, alle an Catch-alls.
+
 ## Ältere Entscheidungen
 
 Bisher in den Themendokumenten verstreut, hier nur mit Kurzbegründung und Verweis.

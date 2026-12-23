@@ -112,9 +112,9 @@ export interface BranchHead {
 	 */
 	readonly exact: boolean;
 	/**
-	 * () oder Any als Kopf: fängt syntaktisch alles. Ein solcher branch am Ende ist der gewollte
-	 * Rückfall und wird nicht als unerreichbar gemeldet, auch wenn die Köpfe davor schon alles
-	 * fangen. Unerreichbar ist er nur hinter einem anderen catchAll.
+	 * () oder Any als Kopf: fängt syntaktisch alles. Unerreichbar ist ein solcher branch hinter
+	 * einem anderen catchAll oder wenn die Köpfe davor beweisbar alles fangen. Lässt sich das nicht
+	 * entscheiden, bleibt er erreichbar.
 	 */
 	readonly isCatchAll: boolean;
 }
@@ -288,7 +288,10 @@ function getRawCollectionBoxes(rawType: CompileTimeType): CollectionBoxes {
 
 /**
  * Ein branch nach dem anderen, in der Reihenfolge von _branch. Unerreichbarkeit und Abziehen in
- * einem Durchgang, beide fragen je Paar aus Rest und Kopf, ob sie sich überlappen.
+ * einem Durchgang, beide fragen je Paar aus Rest und Kopf, ob sie sich überlappen. Ein catchAll
+ * überlappt jede Box, auch eine, die nur nachweislich leer ist. Für ihn entscheidet deshalb der
+ * Beweis, dass der Rest leer ist. Für andere Köpfe reicht die Überlappung, der Beweis für jeden
+ * Kopf kostete in yugioh 10 % mehr getTypeError.
  */
 export function applyBranchHead(coverage: BranchCoverage, head: BranchHead): BranchStep {
 	const afterCatchAll = coverage.afterCatchAll || head.isCatchAll;
@@ -323,7 +326,7 @@ export function applyBranchHead(coverage: BranchCoverage, head: BranchHead): Bra
 		}
 		if (subtractedRest.length > maxBoxCount) {
 			return {
-				unreachable: false,
+				unreachable: head.isCatchAll && isCoverageProvablyExhausted(coverage),
 				coverage: {
 					...coverage,
 					rest: undefined,
@@ -334,7 +337,7 @@ export function applyBranchHead(coverage: BranchCoverage, head: BranchHead): Bra
 		nextRest = subtractedRest;
 	}
 	return {
-		unreachable: unreachable,
+		unreachable: unreachable || (head.isCatchAll && isCoverageProvablyExhausted(coverage)),
 		coverage: {
 			...coverage,
 			rest: nextRest,

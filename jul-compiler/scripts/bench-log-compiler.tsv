@@ -740,3 +740,9 @@
 2026-12-21 08:46:46	628f62be+	-	ADV-DEV-56627	yugioh	parse+check	5	22993.51	23170.76	23170.76	nach: Emitter für constant folding über initCoreLib
 2026-12-21 08:46:46	628f62be+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1376.01	1438.80	1438.80	nach: Emitter für constant folding über initCoreLib
 2026-12-21 08:46:46	628f62be+	-	ADV-DEV-56627	yugioh	parse	5	111.88	136.52	136.52	nach: Emitter für constant folding über initCoreLib
+2026-12-23 17:46:56	ea96fc96	-	ADV-DEV-56627	yugioh	parse+check	5	25006.37	25284.56	25284.56	vor: catch-all hinter beweisbar vollständigen branches unerreichbar
+2026-12-23 17:46:56	ea96fc96	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1301.12	1341.28	1341.28	vor: catch-all hinter beweisbar vollständigen branches unerreichbar
+2026-12-23 17:46:56	ea96fc96	-	ADV-DEV-56627	yugioh	parse	5	125.63	152.50	152.50	vor: catch-all hinter beweisbar vollständigen branches unerreichbar
+2026-12-23 17:49:19	ea96fc96+	-	ADV-DEV-56627	yugioh	parse+check	5	25215.23	26195.20	26195.20	nach: catch-all unerreichbar, beweis nur für catch-all-köpfe
+2026-12-23 17:49:19	ea96fc96+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1667.02	1758.05	1758.05	nach: catch-all unerreichbar, beweis nur für catch-all-köpfe
+2026-12-23 17:49:19	ea96fc96+	-	ADV-DEV-56627	yugioh	parse	5	125.04	128.86	128.86	nach: catch-all unerreichbar, beweis nur für catch-all-köpfe
