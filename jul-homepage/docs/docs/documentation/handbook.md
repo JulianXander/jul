@@ -697,6 +697,16 @@ erste, rechts der zweite. Passen die Werte zusammen in eine kurze Zeile, stehen 
 verschiedener Länge zählen gleiche Einträge am Anfang und am Ende nicht als Unterschied. Gezeigt werden
 höchstens zehn Unterschiede, lange Texte erst kurz vor der ersten Abweichung.
 
+Bei `exists` und `all` steht der Eintrag dabei, der das Ergebnis entschieden hat: der Treffer, wenn `exists`
+`true` liefert, und der erste unpassende, wenn `all` `false` liefert:
+```text
+✗ Zahlen (zahlen.test.jul:4:1)
+    assert failed: keine 8 (zahlen.test.jul:2:2)
+      zahlen.exists((value) => value.equal(8)).not()  →  false
+        zahlen.exists((value) => value.equal(8))      →  true, entry 2: 8
+          zahlen                                      →  [7 8 9]
+```
+
 Ein Test bricht beim ersten fehlgeschlagenen `assert` ab.
 Wirft ein Test, steht hinter der Meldung die Stelle in der `.jul`-Datei, an der es geworfen hat:
 ```text

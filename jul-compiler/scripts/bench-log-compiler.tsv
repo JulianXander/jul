@@ -767,3 +767,6 @@
 2026-12-24 11:33:09	5cb93a67+	-	ADV-DEV-56627	yugioh	parse+check	5	26028.07	26135.94	26135.94	Unterschiede bei deepEqual in assert
 2026-12-24 11:33:09	5cb93a67+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1503.17	1665.30	1665.30	Unterschiede bei deepEqual in assert
 2026-12-24 11:33:09	5cb93a67+	-	ADV-DEV-56627	yugioh	parse	5	122.91	124.44	124.44	Unterschiede bei deepEqual in assert
+2026-12-24 11:40:57	11212ed9+	-	ADV-DEV-56627	yugioh	parse+check	5	24591.30	25180.84	25180.84	Entscheidender Eintrag bei exists und all in assert
+2026-12-24 11:40:57	11212ed9+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1571.12	1704.92	1704.92	Entscheidender Eintrag bei exists und all in assert
+2026-12-24 11:40:57	11212ed9+	-	ADV-DEV-56627	yugioh	parse	5	121.98	129.15	129.15	Entscheidender Eintrag bei exists und all in assert

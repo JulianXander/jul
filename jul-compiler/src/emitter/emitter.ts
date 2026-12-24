@@ -48,9 +48,9 @@ let sourceFilePath = '';
  */
 let sourceRows: readonly string[] = [];
 /**
- * Die Ausdrücke in der Bedingung des assert, das gerade emittiert wird, deren Wert sie sich für die Meldung merkt.
+ * Was sich die Bedingung des assert, das gerade emittiert wird, für die Meldung merkt.
  */
-let assertValueIds: AssertValues['ids'] | undefined;
+let assertValues: AssertValues | undefined;
 /**
  * Nur beim Emittieren einer ganzen Datei: dann schreibt der Emitter an jeden Statement-Anfang einen
  * Marker mit der Quellposition, aus dem extractSourceMappings die Source Map gewinnt.
@@ -539,10 +539,14 @@ function expressionToJs(
 		const unhoistedJs = expressionToJsUnhoisted(checkResult, expression, indent);
 		// Erst um das fertige JS: Was der Emitter für den Ausdruck erzeugt, bleibt dasselbe wie ohne assert. Die
 		// Bedingung eines assert hat nie einen Sammelpunkt.
-		const assertValueId = assertValueIds?.get(expression);
-		return assertValueId === undefined
+		const valueId = assertValues?.ids.get(expression);
+		const valueJs = valueId === undefined
 			? unhoistedJs
-			: `_v(${assertValueId}, ${unhoistedJs})`;
+			: `_v(${valueId}, ${unhoistedJs})`;
+		const indexId = assertValues?.indexIds.get(expression);
+		return indexId === undefined
+			? valueJs
+			: `_recordIndex(_v, ${indexId}, ${valueJs})`;
 	}
 	const emittedJs = context.emitted.get(expression);
 	if (emittedJs !== undefined) {
@@ -1733,7 +1737,7 @@ function branchDispatchToJs(checkResult: CheckResult, branching: ParseBranching,
 	const argument = (branching.args as { values: ParseListValue[]; }).values[0] as ParseValueExpression;
 	// Ein gemerkter Wert kommt einmal in das Hilfsargument, statt in jedem Test als Name dazustehen.
 	const isReference = argument.type === 'reference'
-		&& !assertValueIds?.has(argument);
+		&& !assertValues?.ids.has(argument);
 	// Argument und Name vor den branches, damit die Namen anonymer Funktionen in Quellreihenfolge zählen.
 	// Das Argument wird außerhalb des umschließenden Arrows ausgewertet, also in dessen Scope.
 	const argumentValueJs = isReference
@@ -2201,7 +2205,7 @@ function junctionStatementsToJs(
  * Textliterale und normale Aufrufe brauchen keine Klammern.
  */
 function operandToJs(operand: ParseExpression, operandJs: string): string {
-	if (assertValueIds?.has(operand)) {
+	if (assertValues?.ids.has(operand)) {
 		// Steht schon in einem Aufruf (_v).
 		return operandJs;
 	}
@@ -2249,7 +2253,7 @@ function equalOrNotCallToJs(checkResult: CheckResult, expression: ParseFunctionC
 	}
 	// In einem assert wird das Ergebnis von equal gemerkt, es muss also entstehen.
 	if (operand.type === 'functionCall'
-		&& !assertValueIds?.has(operand)) {
+		&& !assertValues?.ids.has(operand)) {
 		const negatedOperands = getBuiltinOperands(operand, 'equal', 2);
 		if (negatedOperands) {
 			return equalityToJs(checkResult, negatedOperands, '!==', indent);
@@ -2940,6 +2944,8 @@ function getInlinedListCall(expression: ParseFunctionCall): InlinedListCall | un
 	}
 	const callback = values[values.length - 1]!;
 	if (callback.type !== 'functionLiteral'
+		// In einem assert merkt sich der Aufruf den Index, dafür muss der Callback ein Wert bleiben.
+		|| assertValues?.indexIds.has(callback)
 		|| callback.params.type !== 'parameters'
 		|| callback.params.rest
 		|| callback.params.singleFields.length > inlined.parameters.length
@@ -3274,15 +3280,17 @@ function assertCallToJs(checkResult: CheckResult, call: ParseFunctionCall, inden
 		return 'undefined';
 	}
 	const innerIndent = indent + 1;
-	const { ids, line, tree, comparisons, source } = getAssertValues(checkResult, condition, sourceRows);
-	const conditionJs = withAssertValueIds(ids, () =>
-		expressionArrowJs(ids.size ? '_v' : '', () => expressionToJs(checkResult, condition, innerIndent), innerIndent));
-	const describeJs = withAssertValueIds(undefined, () => expressionArrowJs('', () => {
+	const conditionValues = getAssertValues(checkResult, condition, sourceRows);
+	const { line, tree, comparisons, entries, source } = conditionValues;
+	const conditionJs = withAssertValues(conditionValues, () =>
+		expressionArrowJs(conditionValues.ids.size ? '_v' : '', () => expressionToJs(checkResult, condition, innerIndent), innerIndent));
+	const describeJs = withAssertValues(undefined, () => expressionArrowJs('', () => {
 		const fieldsJs = [
 			`message: ${expressionToJs(checkResult, message, innerIndent)}`,
 			...line ? [`line: [${line.map(part => typeof part === 'string' ? stringToJs(part) : part).join(', ')}]`] : [],
 			...tree ? [`tree: [${tree.map(([text, depth]) => `[${stringToJs(text)}, ${depth}]`).join(', ')}]`] : [],
 			...comparisons ? [`comparisons: [${comparisons.map(comparisonIds => `[${comparisonIds.join(', ')}]`).join(', ')}]`] : [],
+			...entries ? [`entries: [${entries.map(entry => `[${entry.join(', ')}]`).join(', ')}]`] : [],
 			...source !== undefined ? [`source: ${stringToJs(source)}`] : [],
 		];
 		return `({ ${fieldsJs.join(', ')} })`;
@@ -3296,14 +3304,14 @@ function assertCallToJs(checkResult: CheckResult, call: ParseFunctionCall, inden
 	], indent)})`;
 }
 
-function withAssertValueIds<T>(ids: AssertValues['ids'] | undefined, emit: () => T): T {
-	const previous = assertValueIds;
-	assertValueIds = ids;
+function withAssertValues<T>(values: AssertValues | undefined, emit: () => T): T {
+	const previous = assertValues;
+	assertValues = values;
 	try {
 		return emit();
 	}
 	finally {
-		assertValueIds = previous;
+		assertValues = previous;
 	}
 }
 

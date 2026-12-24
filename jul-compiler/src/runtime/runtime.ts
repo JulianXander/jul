@@ -455,6 +455,11 @@ export interface AssertDescription {
 	 */
 	comparisons?: [callId: number, firstId: number, secondId: number][];
 	/**
+	 * Aufrufe von exists und all, deren entscheidenden Eintrag die Meldung nennt: Id des Aufrufs (-1 für die
+	 * Bedingung selbst), das Ergebnis, bei dem es ihn gibt, Id der Liste und Id des zuletzt geprüften Index.
+	 */
+	entries?: [callId: number, decidingResult: boolean, valuesId: number, indexId: number][];
+	/**
 	 * Der Quelltext der Bedingung, für line mit Unterschieden: Dann stehen in der Zeile die Ausdrücke statt der
 	 * langen Werte.
 	 */
@@ -505,20 +510,53 @@ export function _assert(
 	if (condition((id, value) => values[id] = value)) {
 		return;
 	}
-	const { message, line, tree, comparisons = [], source } = describe();
+	const { message, line, tree, comparisons = [], entries = [], source } = describe();
 	const lineDifferences = line
 		? getLineDifferences(comparisons, values)
 		: [];
 	const lineText = line
-		? `: ${lineDifferences.length ? source : assertLineToString(line, values)} returned false`
+		? `: ${lineDifferences.length ? source : assertLineToString(line, values)} returned false${getDecidingEntryText(-1, false, entries, values)}`
 		: '';
 	const headText = `assert failed: ${message}${lineText}`;
 	const detailRows = tree
-		? getAssertTreeRows(tree, comparisons, values)
+		? getAssertTreeRows(tree, comparisons, entries, values)
 		: getDifferenceRows(lineDifferences, 1);
 	const detailText = detailRows.map(row => `\n${row}`).join('');
 	pendingAssertionViolation ??= { kind: 'assert', text: headText + detailText, file: file, row: row, column: column };
 	throw new Error(`${headText} (${file}:${row}:${column})${detailText}`);
+}
+
+/**
+ * Legt sich in der Bedingung eines assert um den Callback von exists und all und merkt sich den Index jedes
+ * Aufrufs. Übrig bleibt der letzte, bei dem die Funktion aufgehört hat.
+ */
+export function _recordIndex(
+	record: (id: number, value: unknown) => unknown,
+	id: number,
+	predicate: (value: unknown, index: number) => unknown,
+): (value: unknown, index: number) => unknown {
+	return (value, index) => {
+		record(id, index);
+		return predicate(value, index);
+	};
+}
+
+/**
+ * `, entry 2: 8` hinter dem Ergebnis eines exists oder all, leer, wenn kein einzelner Eintrag es entschieden hat.
+ */
+function getDecidingEntryText(
+	callId: number,
+	result: unknown,
+	entries: NonNullable<AssertDescription['entries']>,
+	values: unknown[],
+): string {
+	const entry = entries.find(([entryCallId, decidingResult]) => entryCallId === callId && decidingResult === result);
+	if (!entry) {
+		return '';
+	}
+	const [, , valuesId, indexId] = entry;
+	const index = values[indexId] as number;
+	return `, entry ${index}: ${_shortValueToString((values[valuesId] as unknown[])[index - 1])}`;
 }
 
 /**
@@ -529,7 +567,7 @@ const maxInlineComparisonLength = 80;
 /**
  * In einer Zeile steht höchstens die Bedingung selbst als deepEqual.
  */
-function getLineDifferences(comparisons: [callId: number, firstId: number, secondId: number][], values: unknown[]): Difference[] {
+function getLineDifferences(comparisons: NonNullable<AssertDescription['comparisons']>, values: unknown[]): Difference[] {
 	const comparison = comparisons.find(([callId]) => callId === -1);
 	if (!comparison) {
 		return [];
@@ -560,7 +598,8 @@ const maxAssertTreeColumn = 80;
  */
 function getAssertTreeRows(
 	tree: [text: string, depth: number][],
-	comparisons: [callId: number, firstId: number, secondId: number][],
+	comparisons: NonNullable<AssertDescription['comparisons']>,
+	entries: NonNullable<AssertDescription['entries']>,
 	values: unknown[],
 ): string[] {
 	const rows: { text: string; valueText: string; differenceRows: string[]; }[] = [];
@@ -579,8 +618,8 @@ function getAssertTreeRows(
 		rows.push({
 			text: '  '.repeat(depth + 1) + text,
 			valueText: index
-				? assertValueToString(id, values)
-				: 'false',
+				? assertValueToString(id, values) + getDecidingEntryText(id, values[id], entries, values)
+				: 'false' + getDecidingEntryText(id, false, entries, values),
 			differenceRows: comparison
 				? getDifferenceRows(getDifferences(values[comparison[1]], values[comparison[2]]), depth + 2)
 				: [],

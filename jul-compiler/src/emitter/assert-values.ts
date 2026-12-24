@@ -13,12 +13,18 @@ import { forEachChild, ParseExpression, ParseFunctionCall, ParseValueExpression,
 export interface AssertValues {
 	/**
 	 * Die Ausdrücke, deren Wert die Bedingung merkt, mit ihrer Id: erst die gezeigten in Quellreihenfolge, von
-	 * außen nach innen, dann die Operanden von deepEqual, die nur der Vergleich braucht.
+	 * außen nach innen, dann die Operanden von deepEqual und die Listen von exists und all, die nur deren Anzeige
+	 * braucht.
 	 */
 	readonly ids: ReadonlyMap<PositionedExpression, number>;
+	/**
+	 * Die Callbacks von exists und all, mit der Id, unter der die Bedingung den Index ihres letzten Aufrufs merkt.
+	 */
+	readonly indexIds: ReadonlyMap<PositionedExpression, number>;
 	readonly line: AssertDescription['line'];
 	readonly tree: AssertDescription['tree'];
 	readonly comparisons: AssertDescription['comparisons'];
+	readonly entries: AssertDescription['entries'];
 	readonly source: AssertDescription['source'];
 }
 
@@ -33,11 +39,14 @@ export interface AssertValues {
  *
  * Bei deepEqual kommen die Unterschiede dazu (comparisons). Dafür merkt sich die Bedingung beide Operanden, auch
  * Literale.
+ *
+ * Bei exists und all kommt der Eintrag dazu, der das Ergebnis entschieden hat (entries): der Treffer bei true
+ * bzw. der erste unpassende bei false. Beide hören dort auf, es ist also der zuletzt geprüfte.
  */
 export function getAssertValues(checkResult: CheckResult, condition: ParseValueExpression, sourceRows: readonly string[]): AssertValues {
 	const ids = new Map<PositionedExpression, number>();
 	const tree: [string, number][] = [[getSourceText(condition, sourceRows), 0]];
-	const deepEqualCalls: ParseFunctionCall[] = [];
+	const calls: ParseFunctionCall[] = [];
 	const visit = (expression: PositionedExpression, depth: number): undefined => {
 		if (isShown(checkResult, expression)) {
 			ids.set(expression, ids.size);
@@ -49,10 +58,8 @@ export function getAssertValues(checkResult: CheckResult, condition: ParseValueE
 		}
 	};
 	const visitOperands = (expression: PositionedExpression, depth: number): void => {
-		if (expression.type === 'functionCall'
-			&& expression.functionExpression
-			&& isNamedFunction(expression.functionExpression, 'deepEqual')) {
-			deepEqualCalls.push(expression);
+		if (expression.type === 'functionCall') {
+			calls.push(expression);
 		}
 		getOperands(expression).forEach(operand => visit(operand, depth));
 	};
@@ -62,27 +69,48 @@ export function getAssertValues(checkResult: CheckResult, condition: ParseValueE
 		: undefined;
 	const hasTree = !line && ids.size > 0;
 	// Erst hier: Quelltext und Baum zeigen nur die Ausdrücke, die bis jetzt eine Id haben.
-	const comparisons = deepEqualCalls.flatMap((call): [number, number, number][] => {
-		const operands = getArgumentsByParameter(call, ['first', 'second']).filter(operand => operand !== undefined);
-		if (operands.length < 2) {
-			return [];
+	const indexIds = new Map<PositionedExpression, number>();
+	const getOrAddId = (operand: PositionedExpression, operandIds = ids): number => {
+		const id = operandIds.get(operand) ?? ids.size + indexIds.size;
+		operandIds.set(operand, id);
+		return id;
+	};
+	const comparisons: NonNullable<AssertDescription['comparisons']> = [];
+	const entries: NonNullable<AssertDescription['entries']> = [];
+	calls.forEach(call => {
+		const functionExpression = call.functionExpression;
+		if (!functionExpression) {
+			return;
 		}
-		const [firstId, secondId] = operands.map(operand => {
-			const id = ids.get(operand) ?? ids.size;
-			ids.set(operand, id);
-			return id;
-		});
-		return [[ids.get(call) ?? -1, firstId!, secondId!]];
+		const callId = ids.get(call) ?? -1;
+		if (isNamedFunction(functionExpression, 'deepEqual')) {
+			const [first, second] = getArgumentsByParameter(call, ['first', 'second']);
+			if (first && second) {
+				comparisons.push([callId, getOrAddId(first), getOrAddId(second)]);
+			}
+			return;
+		}
+		const isExists = isNamedFunction(functionExpression, 'exists');
+		if (isExists || isNamedFunction(functionExpression, 'all')) {
+			const [values, predicate] = getArgumentsByParameter(call, ['values', 'predicate']);
+			if (values && predicate) {
+				entries.push([callId, isExists, getOrAddId(values), getOrAddId(predicate, indexIds)]);
+			}
+		}
 	});
 	const hasComparisons = comparisons.length > 0;
 	return {
 		ids: ids,
+		indexIds: indexIds,
 		line: line,
 		tree: hasTree
 			? tree
 			: undefined,
 		comparisons: hasComparisons
 			? comparisons
+			: undefined,
+		entries: entries.length
+			? entries
 			: undefined,
 		source: line && hasComparisons
 			? tree[0]![0]

@@ -260,6 +260,67 @@ ${rows.join('\n')}
 	});
 });
 
+describe('Meldung eines assert: der entscheidende Eintrag bei exists und all', () => {
+	it('exists mit Treffer nennt ihn', () => {
+		expectFailure(`f = (xs: List(Integer)) =>
+	assert(§m§ xs.exists((value) => value.equal(8)).not())`, [[7, 8, 9]], `assert failed: m
+  xs.exists((value) => value.equal(8)).not()  →  false
+    xs.exists((value) => value.equal(8))      →  true, entry 2: 8
+      xs                                      →  [7 8 9]`);
+	});
+	it('exists ohne Treffer nennt keinen', () => {
+		expectFailure(`f = (xs: List(Integer)) =>
+	assert(§m§ xs.exists((value) => value.equal(1)))`, [[7, 8]], 'assert failed: m: exists([7 8] (value) => value.equal(1)) returned false');
+	});
+	it('all nennt den ersten Eintrag, der nicht passt', () => {
+		expectFailure(`f = (xs: List(Integer)) =>
+	assert(§m§ xs.all((value) => value.greaterInteger(5)))`, [[7, 3, 2]], 'assert failed: m: all([7 3 2] (value) => value.greaterInteger(5)) returned false, entry 2: 3');
+	});
+	it('all, bei dem alle passen, nennt keinen', () => {
+		expectFailure(`f = (xs: List(Integer)) =>
+	assert(§m§ xs.all((value) => value.greaterInteger(5)).not())`, [[7, 8]], `assert failed: m
+  xs.all((value) => value.greaterInteger(5)).not()  →  false
+    xs.all((value) => value.greaterInteger(5))      →  true
+      xs                                            →  [7 8]`);
+	});
+	it('eine leere Liste hat keinen Eintrag', () => {
+		expectFailure(`f = (xs: Or([] List(Integer))) =>
+	assert(§m§ xs.all((value) => value.greaterInteger(5)).not())`, [undefined], `assert failed: m
+  xs.all((value) => value.greaterInteger(5)).not()  →  false
+    xs.all((value) => value.greaterInteger(5))      →  true
+      xs                                            →  []`);
+	});
+	it('nicht ausgewertet: kein Eintrag', () => {
+		expectFailure(`f = (a: Boolean xs: List(Integer)) =>
+	assert(§m§ and(a xs.exists((value) => value.equal(8))))`, [false, [8]], `assert failed: m
+  and(a xs.exists((value) => value.equal(8)))  →  false
+    a                                          →  false
+    xs.exists((value) => value.equal(8))       →  <not evaluated>`);
+	});
+	it('ein Listenliteral, benannte Argumente und der Index im Callback', () => {
+		expectFailure(`f = (x: Integer) =>
+	assert(§m§ exists(values = [5 x] predicate = (value index) => and(value.equal(x) index.equal(2))).not())`, [4], `assert failed: m
+  exists(values = [5 x] predicate = (value index) => and(value.equal(x) index.equal(2))).not()  →  false
+    exists(values = [5 x] predicate = (value index) => and(value.equal(x) index.equal(2)))  →  true, entry 2: 4
+      x  →  4`);
+	});
+	it('eine Funktion als Wert statt eines Literals', () => {
+		expectFailure(`isEight = (value: Integer) => value.equal(8)
+f = (xs: List(Integer)) =>
+	assert(§m§ xs.exists(isEight).not())`, [[7, 8]], `assert failed: m
+  xs.exists(isEight).not()  →  false
+    xs.exists(isEight)      →  true, entry 2: 8
+      xs                    →  [7 8]`);
+	});
+	it('ein exists im Callback eines exists stört den äußeren Treffer nicht', () => {
+		expectFailure(`f = (xs: List(List(Integer))) =>
+	assert(§m§ xs.exists((value) => value.exists((x = value) => x.equal(8))).not())`, [[[1], [2, 3, 8], [8]]], `assert failed: m
+  xs.exists((value) => value.exists((x = value) => x.equal(8))).not()  →  false
+    xs.exists((value) => value.exists((x = value) => x.equal(8)))      →  true, entry 2: [2 3 8]
+      xs                                                               →  [[1] [2 3 8] [8]]`);
+	});
+});
+
 describe('Meldung eines assert: Ablauf', () => {
 	it('ein bestandenes assert meldet nichts', () => {
 		expect(getFailure(`f = (x: Integer) =>

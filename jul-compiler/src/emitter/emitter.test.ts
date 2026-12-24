@@ -1363,6 +1363,27 @@ describe('Emitter assert', () => {
 		);
 		return a`);
 	});
+	it('exists merkt sich den Index des letzten Aufrufs', () => {
+		expectAssertEmit(`f = (a: List(Integer)) =>
+	assert(§m§ a.exists((value) => value.equal(1)))
+	a`, `
+		_assert(
+			(_v) => {
+				let f$exists1;
+				return exists(
+				_v(0, a),
+				_recordIndex(_v, 1, (f$exists1 = (value) => {
+						return value === 1
+					})),
+			);
+			},
+			() => ({ message: \`m\`, line: ['exists(', 0, ' (value) => value.equal(1))'], entries: [[-1, true, 0, 1]] }),
+			'dummy.jul',
+			2,
+			2,
+		);
+		return a`);
+	});
 	it('and bleibt &&', () => {
 		expectAssertEmit(`f = (a: Boolean b: Boolean) =>
 	assert(§m§ and(a b))
