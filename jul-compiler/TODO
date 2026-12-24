@@ -7,6 +7,9 @@
 	-wirft ein teilausdruck, zeigt die meldung keine werte. der begonnene, nicht beendete teilausdruck ist der, der geworfen hat
 	-kommentare in einer mehrzeiligen bedingung stehen mit im angezeigten ausdruck
 	-mehrzeilige meldung im test explorer von vscode und im playground von hand ansehen
+-stacktrace bei fehlgeschlagenen tests (docs/entscheidungen.md, Stacktrace bei einem fehlgeschlagenen Test), offen:
+	-test explorer: der report enthält ihn (stack), TestMessage.stackTrace gibt es erst ab vscode 1.93, die extension verlangt 1.91
+	-playground: im browser stehen im stack die stellen im bundle, jeder eintrag müsste über die source map umgerechnet werden (getSourceLocationFromStack kann nur den ersten)
 -monorepo (docs/entscheidungen.md, Monorepo), offen:
 	-lsp-snapshot hängt an den ignorierten out-ordnern in jul-examples (die completion für dateipfade listet sie), auf einem frischen klon ohne gebaute beispiele weicht er in einer zeile ab
 	-extension bündeln (client und server mit compiler je zu einer datei): das .vsix enthält heute keine abhängigkeiten (--no-dependencies, copy-modules) und taugt nicht für den marketplace. erst danach wären npm workspaces möglich

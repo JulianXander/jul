@@ -714,11 +714,22 @@ Bei `exists` und `all` steht der Eintrag dabei, der das Ergebnis entschieden hat
 ```
 
 Ein Test bricht beim ersten fehlgeschlagenen `assert` ab.
-Wirft ein Test, steht hinter der Meldung die Stelle in der `.jul`-Datei, an der es geworfen hat:
+Bricht ein Test mit einer Exception ab, steht hinter der Meldung die Stelle in der `.jul`-Datei, an der sie
+entstand, darunter der Stacktrace. Wiederholungen darin sind zusammengefasst (Pfade hier gekürzt):
 ```text
-✗ negativ (fibonacci.test.jul:11:1)
-    threw Maximum call stack size exceeded (fibonacci.jul:16:9)
+✗ negativ (countdown.test.jul:3:1)
+    threw RangeError: Maximum call stack size exceeded (countdown.jul:4:9)
+        at countDown (…/countdown.jul:4:9)
+        … previous row repeated 7825 more times
+        at getTotal (…/countdown.jul:7:2)
+        at Object.$test1 (…/countdown.test.jul:6:3)
+        at Module._runTests (…/test-runtime.ts:137:15)
+        at testProject (…/test-runner.js:172:64)
+        at async …/cli.js:171:13
 ```
+Bei einem verletzten `assert` oder `assume` steht der Stacktrace dabei, wenn es nicht direkt im Test steht,
+sondern in einer Funktion, die er aufruft.
+
 `jul test` prüft jedes `assume`, das der Lauf erreicht, auch in importierten Dateien. Geprüft wird,
 was der Typ des Werts offen lässt: Bei einem Wert vom Typ `Or([] Card)` und `assume(card Card)` nur,
 ob er nicht leer ist, bei einem Wert vom Typ `Any` der ganze Typ. Ist die Behauptung verletzt, schlägt
@@ -808,14 +819,14 @@ weiter auf das ganze Projekt.
 Mit `--report` schreibt `jul test` zusätzlich je Ereignis eine JSON-Zeile in eine Datei, mit
 absoluten Pfaden und 1-basierten Positionen:
 ```text
-{"type":"result","file":"…/fibonacci.test.jul","name":"die ersten Zahlen","location":{"file":"…/fibonacci.test.jul","row":4,"column":1},"failure":"assert failed: die ersten vier: deepEqual([1 1 2 3] [1 1 2 4]) returned false","failureLocation":{"file":"…/fibonacci.test.jul","row":8,"column":3},"durationMs":0.1}
+{"type":"result","file":"…/fibonacci.test.jul","name":"die ersten Zahlen","location":{"file":"…/fibonacci.test.jul","row":4,"column":1},"failure":"assert failed: die ersten vier: deepEqual([1 1 2 3] [1 1 2 4]) returned false","failureLocation":{"file":"…/fibonacci.test.jul","row":8,"column":3},"stack":"    at _assert (…)\n    at Object.$test1 (…)\n…","durationMs":0.1}
 {"type":"compileFailed","errors":[{"file":"…/deck.jul","row":1,"column":17,"message":"JUL3180: Import cycle: deck.jul -> card.jul -> deck.jul"}]}
-{"type":"loadFailed","file":"…/deck.test.jul","failure":"assume violated: [] is not Card","failureLocation":{"file":"…/deck.jul","row":3,"column":7}}
+{"type":"loadFailed","file":"…/deck.test.jul","failure":"assume violated: [] is not Card","failureLocation":{"file":"…/deck.jul","row":3,"column":7},"stack":"    at …"}
 {"type":"coverage","coveredCount":4,"functionCount":4,"files":[{"file":"…/fibonacci.jul","functions":[{"name":"fibonacciHelper","start":{"row":9,"column":19},"end":{"row":16,"column":70},"count":10},{"start":{"row":15,"column":3},"end":{"row":15,"column":18},"count":10},{"start":{"row":16,"column":2},"end":{"row":16,"column":70},"count":48},…],"branchings":[{"start":{"row":14,"column":2},"end":{"row":16,"column":70},"arms":[1,2]}],"lines":[{"row":9,"count":1},{"row":14,"count":10},{"row":15,"count":10},{"row":16,"count":48},…]}]}
 {"type":"finished","testCount":2,"failedCount":1,"skippedCount":0}
 ```
 `failure` fehlt bei einem bestandenen Test, `failureLocation` gibt es nur, wenn ein `assert` oder
-`assume` verletzt ist oder der Test geworfen hat. `compileFailed` steht da, wenn der Lauf gar nicht
+`assume` verletzt ist oder der Test geworfen hat, ebenso `stack`, den Stacktrace. `compileFailed` steht da, wenn der Lauf gar nicht
 beginnt, etwa wegen eines zyklischen Imports. `coverage` gibt es nur mit
 `--coverage`, vor `finished`: je Datei die Funktionsliterale mit Bereich und Anzahl der Aufrufe,
 `name` nur bei einer benannten Funktion, je Verzweigung ihre Arme als Indizes in `functions` und je

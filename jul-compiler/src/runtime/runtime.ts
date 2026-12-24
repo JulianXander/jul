@@ -416,7 +416,12 @@ function isDictionary(value: any): value is RuntimeDictionary {
  * Ein verletztes assume oder assert mit der Stelle des Aufrufs (1-basiert). Bei assume der Wert und
  * der behauptete Typ als Text, bei assert die fertige Meldung samt Zwischenwerten, ohne die Stelle.
  */
-export type AssertionViolation =
+export type AssertionViolation = {
+	/**
+	 * Die geworfene Exception, für ihren Stacktrace.
+	 */
+	error: Error;
+} & (
 	| {
 		kind: 'assume';
 		value: unknown;
@@ -431,7 +436,8 @@ export type AssertionViolation =
 		file: string;
 		row: number;
 		column: number;
-	};
+	}
+);
 
 /**
  * Was der Emitter über ein assert mitgibt. Ausgewertet nur im Fehlerfall. Eine Zahl steht für den Wert,
@@ -522,8 +528,9 @@ export function _assert(
 		? getAssertTreeRows(tree, comparisons, entries, values)
 		: getDifferenceRows(lineDifferences, 1);
 	const detailText = detailRows.map(row => `\n${row}`).join('');
-	pendingAssertionViolation ??= { kind: 'assert', text: headText + detailText, file: file, row: row, column: column };
-	throw new Error(`${headText} (${file}:${row}:${column})${detailText}`);
+	const error = new Error(`${headText} (${file}:${row}:${column})${detailText}`);
+	pendingAssertionViolation ??= { kind: 'assert', text: headText + detailText, file: file, row: row, column: column, error: error };
+	throw error;
 }
 
 /**
@@ -648,8 +655,9 @@ export function _takeAssertionViolation(): AssertionViolation | undefined {
 }
 
 function assumeViolated(value: unknown, file: string, row: number, column: number, typeText: string): never {
-	pendingAssertionViolation ??= { kind: 'assume', value: value, file: file, row: row, column: column, typeText: typeText };
-	throw new Error(`assume violated: value is not ${typeText} (${file}:${row}:${column})`);
+	const error = new Error(`assume violated: value is not ${typeText} (${file}:${row}:${column})`);
+	pendingAssertionViolation ??= { kind: 'assume', value: value, file: file, row: row, column: column, typeText: typeText, error: error };
+	throw error;
 }
 
 //#endregion assume und assert

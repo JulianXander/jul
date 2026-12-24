@@ -287,7 +287,7 @@ describe('_checkAssume', () => {
 	it('wirft bei einem unpassenden Wert und merkt sich Wert und Stelle', () => {
 		expect(() => _checkAssume('x', Integer, 'a.jul', 2, 3, 'Integer'))
 			.to.throw('assume violated: value is not Integer (a.jul:2:3)');
-		expect(_takeAssertionViolation()).to.deep.equal({ kind: 'assume', value: 'x', file: 'a.jul', row: 2, column: 3, typeText: 'Integer' });
+		expect(_takeAssertionViolation()).to.deep.include({ kind: 'assume', value: 'x', file: 'a.jul', row: 2, column: 3, typeText: 'Integer' });
 	});
 	// Nur der erste Bruch zählt, und nach dem Abholen ist keiner mehr da.
 	it('behält den ersten Bruch bis zum Abholen', () => {
@@ -308,7 +308,7 @@ describe('_checkAssumeTest', () => {
 	it('wirft, wenn der Test nicht passt', () => {
 		expect(() => _checkAssumeTest(undefined, value => value !== undefined, 'a.jul', 1, 1, 'Integer'))
 			.to.throw('assume violated: value is not Integer (a.jul:1:1)');
-		expect(_takeAssertionViolation()).to.deep.equal({ kind: 'assume', value: undefined, file: 'a.jul', row: 1, column: 1, typeText: 'Integer' });
+		expect(_takeAssertionViolation()).to.deep.include({ kind: 'assume', value: undefined, file: 'a.jul', row: 1, column: 1, typeText: 'Integer' });
 	});
 });
 
@@ -325,7 +325,18 @@ describe('_assert', () => {
 	it('wirft mit Meldung und Stelle und merkt sich den Bruch', () => {
 		expect(() => _assert(record => record(0, 1) === 2, () => ({ message: 'Werte gleich', line: ['equal(', 0, ' 2)'] }), 'a.jul', 2, 3))
 			.to.throw('assert failed: Werte gleich: equal(1 2) returned false (a.jul:2:3)');
-		expect(_takeAssertionViolation()).to.deep.equal({ kind: 'assert', text: 'assert failed: Werte gleich: equal(1 2) returned false', file: 'a.jul', row: 2, column: 3 });
+		expect(_takeAssertionViolation()).to.deep.include({ kind: 'assert', text: 'assert failed: Werte gleich: equal(1 2) returned false', file: 'a.jul', row: 2, column: 3 });
+	});
+	it('merkt sich beim Bruch die geworfene Exception', () => {
+		let thrown: unknown;
+		try {
+			_assert(() => false, () => ({ message: 'm' }), 'a.jul', 2, 3);
+		}
+		catch (error) {
+			thrown = error;
+		}
+		expect(thrown).to.be.instanceOf(Error);
+		expect(_takeAssertionViolation()!.error).to.equal(thrown);
 	});
 	// Empty ist undefined, aber ein Wert.
 	it('unterscheidet Empty von nicht ausgewertet', () => {

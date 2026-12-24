@@ -776,3 +776,6 @@
 2026-12-24 11:52:04	220e0ccc+	-	ADV-DEV-56627	yugioh	parse+check	5	26058.89	26679.56	26679.56	nach: assert zeigt Unterschiede bei equal
 2026-12-24 11:52:04	220e0ccc+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1531.49	1694.65	1694.65	nach: assert zeigt Unterschiede bei equal
 2026-12-24 11:52:04	220e0ccc+	-	ADV-DEV-56627	yugioh	parse	5	125.27	129.55	129.55	nach: assert zeigt Unterschiede bei equal
+2026-12-24 12:45:17	8266a632+	-	ADV-DEV-56627	yugioh	parse+check	5	25353.39	26535.54	26535.54	nach: Stacktrace bei fehlgeschlagenen Tests
+2026-12-24 12:45:17	8266a632+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1628.47	1652.24	1652.24	nach: Stacktrace bei fehlgeschlagenen Tests
+2026-12-24 12:45:17	8266a632+	-	ADV-DEV-56627	yugioh	parse	5	122.35	144.86	144.86	nach: Stacktrace bei fehlgeschlagenen Tests

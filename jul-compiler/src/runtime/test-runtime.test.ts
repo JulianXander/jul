@@ -51,6 +51,13 @@ const expectFailureLocation = reportAtCaller((
 	expect(results.map(result => result.failureLocation)).to.deep.equal([failureLocation]);
 });
 
+const expectStack = reportAtCaller((callback: () => unknown, stack: string | undefined) => {
+	test('a', callback, location);
+	const results: TestResult[] = [];
+	_runTests(result => results.push(result));
+	expect(results.map(result => result.stack)).to.deep.equal([stack]);
+});
+
 const location = { file: 'a.test.jul', row: 3, column: 1 };
 
 describe('_runTests', () => {
@@ -73,7 +80,7 @@ describe('_runTests', () => {
 				test('a', () => { throw new Error('kaputt'); }, location);
 				test('b', () => undefined, location);
 			},
-			['threw kaputt', undefined],
+			['threw Error: kaputt', undefined],
 			1);
 	});
 	// Mit Source Maps steht die .jul-Stelle im Stack. Frames davor (Runtime) zählen nicht.
@@ -104,7 +111,7 @@ describe('_runTests', () => {
     at fibonacci (${resolve('fibonacci.jul')}:4:3)`;
 		expectTestRun(
 			() => test('a', () => { throw error; }, location),
-			['threw kaputt'],
+			['threw Error: kaputt'],
 			1);
 	});
 	// Eine .jul-Stelle in der Meldung selbst ist kein Frame.
@@ -129,7 +136,30 @@ describe('_runTests', () => {
 		test('a', () => { throw new Error('kaputt'); }, location);
 		const results: TestResult[] = [];
 		_runTests(result => results.push(result));
-		expect(results.map(({ durationMs, ...result }) => result)).to.deep.equal([{ name: 'a', location: location, failure: 'threw kaputt' }]);
+		expect(results.map(({ durationMs, stack, ...result }) => result)).to.deep.equal([{ name: 'a', location: location, failure: 'threw Error: kaputt', failureKind: 'threw' }]);
+	});
+	it('liefert den Stacktrace einer Exception ohne ihre Meldung', () => {
+		const error = new Error('erste Zeile\nzweite Zeile');
+		error.stack = 'Error: erste Zeile\nzweite Zeile\n    at f (b.jul:4:3)\n    at g (a.test.jul:2:1)';
+		expectStack(() => { throw error; }, '    at f (b.jul:4:3)\n    at g (a.test.jul:2:1)');
+	});
+	it('liefert den Stacktrace eines verletzten assert, auch wenn JS-Code die Exception abfängt', () => {
+		test('a', () => {
+			try {
+				_assert(() => false, () => ({ message: 'm' }), 'b.jul', 4, 2);
+			}
+			catch { /* abgefangen */ }
+		}, location);
+		const results: TestResult[] = [];
+		_runTests(result => results.push(result));
+		expect(results[0]!.failureKind).to.equal('assert');
+		expect(results[0]!.stack).to.match(/^    at _assert /);
+	});
+	it('ohne Stacktrace, wenn etwas anderes als ein Error geworfen wurde', () => {
+		expectStack(() => { throw 'kaputt'; }, undefined);
+	});
+	it('ohne Stacktrace bei einem bestandenen Test', () => {
+		expectStack(() => undefined, undefined);
 	});
 	it('reports-duration', () => {
 		test('a', () => undefined, location);
@@ -314,17 +344,18 @@ describe('_getLoadFailure', () => {
 		catch (thrown) {
 			error = thrown;
 		}
-		expect(_getLoadFailure(_catchLoadFailure(error))).to.deep.equal({
+		expect(_getLoadFailure(_catchLoadFailure(error))).to.deep.include({
 			failure: 'assume violated: [] is not GameCard',
+			failureKind: 'assume',
 			failureLocation: { file: 'b.jul', row: 7, column: 2 },
 		});
 	});
 	it('meldet eine andere Exception wie ein Test', () => {
-		expect(_getLoadFailure(_catchLoadFailure(new Error('kaputt')))).to.deep.equal({ failure: 'threw kaputt' });
+		expect(_getLoadFailure(_catchLoadFailure(new Error('kaputt')))).to.deep.include({ failure: 'threw Error: kaputt', failureKind: 'threw' });
 	});
 	it('nimmt die Stelle einer Exception vom übergebenen Locator', () => {
-		expect(_getLoadFailure(_catchLoadFailure(new Error('kaputt')), () => ({ file: 'b.jul', row: 2, column: 5 }))).to.deep.equal({
-			failure: 'threw kaputt',
+		expect(_getLoadFailure(_catchLoadFailure(new Error('kaputt')), () => ({ file: 'b.jul', row: 2, column: 5 }))).to.deep.include({
+			failure: 'threw Error: kaputt',
 			failureLocation: { file: 'b.jul', row: 2, column: 5 },
 		});
 	});

@@ -10,6 +10,24 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Stacktrace bei einem fehlgeschlagenen Test
+
+- **24.12.2026, angenommen** (umgesetzt, `runtime/test-runtime.ts`, `cli/test-runner.ts`,
+  `testing/stack-text.ts`).
+- **Anlass:** `jul test` nannte nur die innerste `.jul`-Stelle. Lag sie in einer Funktion mit mehreren
+  Aufrufern (Helfer, Invariante im Programmcode), war nicht zu sehen, welcher Aufruf im Test es war.
+- **Idee:** Den Stacktrace der Laufzeit ausgeben, unverändert bis auf zusammengefasste Wiederholungen.
+  Ohne das hätte eine Endlosrekursion tausende gleiche Zeilen. Zusammengefasst werden auch Gruppen von
+  Zeilen (Rekursion über einen Callback). Der Testlauf hebt dafür `Error.stackTraceLimit` auf: Mit den
+  üblichen zehn Einträgen stünde bei einer Endlosrekursion der Weg dorthin nicht darin.
+- **Bei `assert` und `assume` nur, wenn weitere `.jul`-Stellen darin stehen.** Direkt im Test sagt er
+  nicht mehr als die Stelle, und eine Änderung, die viele Tests bricht, gäbe hunderte Zeilen ohne Inhalt.
+  Im Report (`--report`) steht er immer.
+- **Verworfen: interne Einträge herausfiltern** (Runtime, Testlauf). Es spart wenige Zeilen, und mit einer
+  falschen Regel fehlte die entscheidende. **Verworfen: nur die Stelle des laufenden `assert` nennen.** Das
+  hülfe nicht bei einer Exception außerhalb eines `assert`.
+- **Offen:** Test Explorer und Playground zeigen den Stacktrace nicht (`TODO`).
+
 ## Zwischenwerte in der Meldung eines `assert`
 
 - **24.12.2026, angenommen** (umgesetzt, `emitter/assert-values.ts`, `_assert` in `runtime.ts`).

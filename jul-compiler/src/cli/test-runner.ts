@@ -5,8 +5,9 @@ import { RawSourceMap } from 'source-map';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { format } from 'util';
 import { bundle, TestBundleExports } from '../emitter/bundler.js';
-import type { TestLocation, TestResult } from '../runtime/test-runtime.js';
+import type { TestFailure, TestLocation, TestResult } from '../runtime/test-runtime.js';
 import { CoverageTotals, FileCoverage, getCoverageTotals, getFileCoverage } from '../testing/coverage.js';
+import { collapseStack } from '../testing/stack-text.js';
 import { ParsedDocuments } from '../checker/checker.js';
 import { CompilerError, ErrorCode, errorInfos, Positioned } from '../compiler-errors.js';
 import { hasBuildBlockingError, loadFile, ProjectHost } from '../project/project-loader.js';
@@ -189,6 +190,10 @@ export async function testProject(
 	// Vor dem import: Node wendet Source Maps nur auf Module an, die danach geladen werden.
 	// Stacktraces aus Tests zeigen dann auf die .jul-Stelle.
 	process.setSourceMapsEnabled(true);
+	// Bei einer Endlosrekursion stünden sonst nur ihre letzten Aufrufe im Stacktrace, nicht der Weg
+	// dorthin. Die Wiederholungen fasst collapseStack zusammen.
+	const originalStackTraceLimit = Error.stackTraceLimit;
+	Error.stackTraceLimit = Infinity;
 	try {
 		// Registriert die Tests beim Laden, ausgeführt werden sie erst danach gemeinsam. Ein Fehler
 		// beim Laden (etwa ein verletztes assume auf oberster Ebene) trifft nur die Testdateien, die
@@ -200,22 +205,21 @@ export async function testProject(
 				return;
 			}
 			loadFailedCount++;
-			const { failure, failureLocation: rawFailureLocation } = testBundle._getLoadFailure(loadFailure);
-			const failureLocation = toCwdRelativeLocation(rawFailureLocation);
-			renderer.log(formatLoadFailure(testFilePath, failure, failureLocation));
+			const failure = toCliFailure(testBundle._getLoadFailure(loadFailure));
+			renderer.log(formatLoadFailure(testFilePath, failure));
 			writeReport({
 				type: 'loadFailed',
 				file: resolve(testFilePath),
-				failure: failure,
-				failureLocation: toAbsoluteLocation(failureLocation),
+				failure: failure.failure,
+				failureLocation: toAbsoluteLocation(failure.failureLocation),
+				stack: failure.stack,
 			});
 		});
 		({ testCount, failedCount, skippedCount } = testBundle._runTests(
 			rawResult => {
-				const result: TestResult = {
-					...rawResult,
-					...rawResult.failureLocation && { failureLocation: toCwdRelativeLocation(rawResult.failureLocation) },
-				};
+				const result: TestResult = rawResult.failure === undefined
+					? rawResult
+					: { ...rawResult, ...toCliFailure(rawResult) };
 				renderer.log(formatTestResult(result));
 				writeReport(toReportResult(result));
 			},
@@ -224,6 +228,7 @@ export async function testProject(
 	}
 	finally {
 		hooks.deregister();
+		Error.stackTraceLimit = originalStackTraceLimit;
 		Object.assign(console, originalConsole);
 	}
 	let coverageTotals: CoverageTotals | undefined;
@@ -311,24 +316,55 @@ export function formatTestResult(result: TestResult): string {
 	if (result.failure === undefined) {
 		return colorize(`✓ ${result.name}`, ConsoleColor.green);
 	}
-	return `${colorize(`✗ ${result.name}${formatTestLocation(result.location)}`, ConsoleColor.lightRed)}\n${formatFailure(result.failure, result.failureLocation)}`;
+	return `${colorize(`✗ ${result.name}${formatTestLocation(result.location)}`, ConsoleColor.lightRed)}\n${formatFailure(result)}`;
 }
 
 /**
  * Eine Testdatei, die sich nicht laden ließ, wie ein fehlgeschlagener Test.
  */
-export function formatLoadFailure(testFilePath: string, failure: string, failureLocation: TestLocation | undefined): string {
-	return `${colorize(`✗ ${testFilePath} failed to load`, ConsoleColor.lightRed)}\n${formatFailure(failure, failureLocation)}`;
+export function formatLoadFailure(testFilePath: string, failure: TestFailure): string {
+	return `${colorize(`✗ ${testFilePath} failed to load`, ConsoleColor.lightRed)}\n${formatFailure(failure)}`;
 }
 
 /**
- * Eingerückt, die Stelle hinter der ersten Zeile: Darunter stehen die Zwischenwerte eines assert.
+ * Eingerückt, die Stelle hinter der ersten Zeile: Darunter stehen die Zwischenwerte eines assert und der
+ * Stacktrace.
  */
-function formatFailure(failure: string, location: TestLocation | undefined): string {
-	const [firstRow, ...otherRows] = failure.split('\n');
-	return [firstRow + formatTestLocation(location), ...otherRows]
+function formatFailure(failure: TestFailure): string {
+	const [firstRow, ...otherRows] = failure.failure.split('\n');
+	return [
+		firstRow + formatTestLocation(failure.failureLocation),
+		...otherRows,
+		...isStackShown(failure)
+			? failure.stack.split('\n')
+			: [],
+	]
 		.map(row => `    ${row}`)
 		.join('\n');
+}
+
+/**
+ * Bei einem assert oder assume direkt im Test sagt der Stacktrace nicht mehr als die Stelle: Er zeigt nur, wenn
+ * weitere .jul-Stellen darin stehen, von wo die Funktion aufgerufen wurde.
+ */
+function isStackShown(failure: TestFailure): failure is TestFailure & { stack: string; } {
+	if (failure.stack === undefined) {
+		return false;
+	}
+	return failure.failureKind === 'threw'
+		|| new Set(failure.stack.match(/[^\s()]+\.jul:\d+:\d+/g)).size > 1;
+}
+
+/**
+ * Wie die CLI einen Fehlschlag zeigt und protokolliert: die Stelle relativ zum Arbeitsverzeichnis, der Stacktrace
+ * ohne Wiederholungen.
+ */
+function toCliFailure({ failureLocation, stack, ...failure }: TestFailure): TestFailure {
+	return {
+		...failure,
+		...failureLocation && { failureLocation: toCwdRelativeLocation(failureLocation) },
+		...stack !== undefined && { stack: collapseStack(stack) },
+	};
 }
 
 function formatTestLocation(location: TestLocation | undefined): string {
@@ -353,6 +389,10 @@ export type TestReportEvent =
 		location: TestLocation | undefined;
 		failure: string | undefined;
 		failureLocation: TestLocation | undefined;
+		/**
+		 * Der Stacktrace, Wiederholungen zusammengefasst.
+		 */
+		stack: string | undefined;
 		durationMs: number;
 	}
 	| {
@@ -368,6 +408,7 @@ export type TestReportEvent =
 		file: string;
 		failure: string;
 		failureLocation: TestLocation | undefined;
+		stack: string | undefined;
 	}
 	| ({
 		/**
@@ -461,6 +502,7 @@ export function toReportResult(result: TestResult): TestReportEvent {
 		location: location,
 		failure: result.failure,
 		failureLocation: toAbsoluteLocation(result.failureLocation),
+		stack: result.stack,
 		durationMs: result.durationMs,
 	};
 }

@@ -69,20 +69,42 @@ export function _takeCoverageCounters(): Map<string, Float64Array> {
 
 //#endregion Coverage
 
-export interface TestResult {
-	name: string;
-	location: TestLocation | undefined;
+/**
+ * Warum ein Test fehlschlug oder eine Testdatei sich nicht laden ließ.
+ */
+export interface TestFailure {
 	/**
-	 * Nur bei einem Fehlschlag: das verletzte assert oder assume oder die Exception, z.B.
+	 * Das verletzte assert oder assume oder die Exception, z.B.
 	 * `assert failed: Summe: equal(1 2) returned false`. Mehrzeilig, wenn ein assert seine Zwischenwerte zeigt.
 	 */
-	failure: string | undefined;
+	failure: string;
 	/**
-	 * Nur bei einer Exception: wo sie im .jul-Quelltext entstand (siehe ErrorLocator).
+	 * threw: eine andere Exception als die eines verletzten assert oder assume.
+	 */
+	failureKind: 'assert' | 'assume' | 'threw';
+	/**
+	 * Das verletzte assert oder assume. Bei threw, wo die Exception im .jul-Quelltext entstand (siehe
+	 * ErrorLocator).
 	 */
 	failureLocation?: TestLocation;
-	durationMs: number;
+	/**
+	 * Der Stacktrace der Exception, wie ihn die Laufzeit liefert, ohne die Meldung davor.
+	 */
+	stack?: string;
 }
+
+interface TestPass {
+	failure: undefined;
+	failureKind?: undefined;
+	failureLocation?: undefined;
+	stack?: undefined;
+}
+
+export type TestResult = {
+	name: string;
+	location: TestLocation | undefined;
+	durationMs: number;
+} & (TestPass | TestFailure);
 
 /**
  * Die Stelle im .jul-Quelltext, an der eine Exception entstand. Ohne Angabe die erste Stelle im
@@ -120,24 +142,18 @@ export function _runTests(
 		const durationMs = performance.now() - startTime;
 		// Auch wenn JS-Code die Exception abgefangen hat und der Test danach durchläuft.
 		const violation = _takeAssertionViolation();
-		const passed = !violation && !thrown;
-		if (!passed) {
+		const failure = violation
+			? getViolationFailure(violation)
+			: thrown
+				? getThrownFailure(thrown.error, getErrorLocation)
+				: undefined;
+		if (failure) {
 			failedCount++;
 		}
-		const failureLocation = violation
-			? getViolationLocation(violation)
-			: thrown?.error instanceof Error
-				? getErrorLocation(thrown.error)
-				: undefined;
 		report({
 			name: registered.name,
 			location: registered.location,
-			failure: passed
-				? undefined
-				: violation
-					? getAssertionViolationText(violation)
-					: getThrownText(thrown!.error),
-			...failureLocation && { failureLocation: failureLocation },
+			...failure ?? { failure: undefined },
 			durationMs: durationMs,
 		});
 	}
@@ -148,8 +164,43 @@ export function _runTests(
 	};
 }
 
-function getThrownText(error: unknown): string {
-	return `threw ${error instanceof Error ? error.message : String(error)}`;
+function getViolationFailure(violation: AssertionViolation): TestFailure {
+	return {
+		failure: getAssertionViolationText(violation),
+		failureKind: violation.kind,
+		failureLocation: { file: violation.file, row: violation.row, column: violation.column },
+		...getStack(violation.error),
+	};
+}
+
+function getThrownFailure(error: unknown, getErrorLocation: ErrorLocator): TestFailure {
+	const failureLocation = error instanceof Error
+		? getErrorLocation(error)
+		: undefined;
+	return {
+		failure: `threw ${String(error)}`,
+		failureKind: 'threw',
+		...failureLocation && { failureLocation: failureLocation },
+		...error instanceof Error && getStack(error),
+	};
+}
+
+function getStack(error: Error): Pick<TestFailure, 'stack'> {
+	const frames = getStackFrames(error);
+	return frames.length
+		? { stack: frames.join('\n') }
+		: {};
+}
+
+/**
+ * Die Zeilen des Stacktrace ohne die Meldung davor, die selbst mehrzeilig sein kann.
+ */
+function getStackFrames(error: Error): string[] {
+	const stack = error.stack ?? '';
+	const head = `${String(error)}\n`;
+	return stack.startsWith(head)
+		? stack.slice(head.length).split('\n')
+		: stack.split('\n').slice(1);
 }
 
 function getAssertionViolationText(violation: AssertionViolation): string {
@@ -157,10 +208,6 @@ function getAssertionViolationText(violation: AssertionViolation): string {
 		return `assume violated: ${_shortValueToString(violation.value)} is not ${violation.typeText}`;
 	}
 	return violation.text;
-}
-
-function getViolationLocation(violation: AssertionViolation): TestLocation {
-	return { file: violation.file, row: violation.row, column: violation.column };
 }
 
 /**
@@ -187,29 +234,20 @@ export function _catchLoadFailure(error: unknown): LoadFailure {
 export function _getLoadFailure(
 	{ error, violation }: LoadFailure,
 	getErrorLocation: ErrorLocator = getJulStackLocation,
-): { failure: string; failureLocation?: TestLocation; } {
-	if (violation) {
-		return { failure: getAssertionViolationText(violation), failureLocation: getViolationLocation(violation) };
-	}
-	const failureLocation = error instanceof Error
-		? getErrorLocation(error)
-		: undefined;
-	return {
-		failure: getThrownText(error),
-		...failureLocation && { failureLocation: failureLocation },
-	};
+): TestFailure {
+	return violation
+		? getViolationFailure(violation)
+		: getThrownFailure(error, getErrorLocation);
 }
 
 /**
  * Die erste Stelle im Stack, die in eine .jul-Datei zeigt. Die gibt es nur mit Source Maps (siehe
- * testProject). Frames in der Runtime und im Compiler fallen so von selbst heraus. Die erste Zeile
- * des Stacks ist die Meldung und wird übergangen. Die Datei steht so da wie im Stack, als Pfad oder
- * file-URL: Die Runtime läuft auch im Browser und kennt kein Arbeitsverzeichnis, relativ macht sie
- * der Aufrufer.
+ * testProject). Frames in der Runtime und im Compiler fallen so von selbst heraus. Die Datei steht so
+ * da wie im Stack, als Pfad oder file-URL: Die Runtime läuft auch im Browser und kennt kein
+ * Arbeitsverzeichnis, relativ macht sie der Aufrufer.
  */
 function getJulStackLocation(error: Error): TestLocation | undefined {
-	const frames = error.stack?.split('\n').slice(1) ?? [];
-	for (const frame of frames) {
+	for (const frame of getStackFrames(error)) {
 		const match = /((?:file:\/\/)?[^\s()]+\.jul):(\d+):(\d+)/.exec(frame);
 		if (match) {
 			const [, pathOrUrl, row, column] = match;
