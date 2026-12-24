@@ -1,0 +1,237 @@
+import { expect } from 'chai';
+// Lädt die core-lib für den Checker
+import '../project/node-host.js';
+import { parseCode } from '../parser/parser.js';
+import { checkTypes } from '../checker/checker.js';
+import { syntaxTreeToJs } from './emitter.js';
+import * as runtime from '../runtime/runtime.js';
+import { _runTests, test } from '../runtime/test-runtime.js';
+import { reportAtCaller, standaloneModule } from '../test-util.js';
+
+/**
+ * Die Meldung eines verletzten assert, vom JUL-Code bis zum Text: Die Tests führen den erzeugten Code aus und
+ * vergleichen, was jul test meldet. Die Form des erzeugten JS prüft emitter.test.ts („Emitter assert“).
+ */
+
+/**
+ * Kompiliert den Code mit checkAssertions und liefert f.
+ */
+function compileF(code: string, sourceCode = code): (...args: unknown[]) => unknown {
+	const parsed = parseCode(code, 'dummy.jul');
+	checkTypes(parsed, {});
+	expect(parsed.checked?.errors, 'Typfehler').to.deep.equal([]);
+	const js = syntaxTreeToJs(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule, 'dummy.jul', { checkAssertions: true, sourceCode: sourceCode });
+	const runtimeNames = Object.keys(runtime);
+	return new Function(...runtimeNames, js + '\nreturn $$m0.f;')(...runtimeNames.map(name => (runtime as { [name: string]: unknown; })[name]));
+}
+
+/** Was jul test für einen Test meldet, der f aufruft. undefined, wenn er besteht. */
+function getFailure(code: string, args: unknown[]): string | undefined {
+	const f = compileF(code);
+	let failure: string | undefined;
+	test('a', () => f(...args));
+	_runTests(result => {
+		failure = result.failure;
+	});
+	return failure;
+}
+
+const expectFailure = reportAtCaller((code: string, args: unknown[], failure: string) => {
+	expect(getFailure(code, args)).to.equal(failure);
+});
+
+describe('Meldung eines assert: eine Zeile', () => {
+	it('Aufruf mit Werten und Literalen', () => {
+		expectFailure(`f = (x: Integer) =>
+	assert(§gleich§ x.equal(4))`, [3], 'assert failed: gleich: equal(3 4) returned false');
+	});
+	it('ein Aufruf mit Literalen als Argument zählt als Wert', () => {
+		expectFailure(`f = (getSum: (a: Integer b: Integer) :> Integer) =>
+	assert(§Summe§ getSum(1 2).equal(4))`, [(a: number, b: number) => a + b], 'assert failed: Summe: equal(3 4) returned false');
+	});
+	it('ein Pfad ist ein Wert', () => {
+		expectFailure(`f = (card: [stats: [atk: Integer]]) =>
+	assert(§atk§ equal(card/stats/atk 4))`, [{ stats: { atk: 3 } }], 'assert failed: atk: equal(3 4) returned false');
+	});
+	it('benannte Argumente', () => {
+		expectFailure(`f = (x: Integer) =>
+	assert(§gleich§ equal(first = x second = 4))`, [3], 'assert failed: gleich: equal(first = 3 second = 4) returned false');
+	});
+	it('ein Callback steht als Quelltext da', () => {
+		expectFailure(`f = (xs: List(Integer)) =>
+	assert(§enthält 9§ xs.exists((value) => value.equal(9)))`, [[1, 2]], 'assert failed: enthält 9: exists([1 2] (value) => value.equal(9)) returned false');
+	});
+	it('not mit einem Namen', () => {
+		expectFailure(`f = (a: Boolean) =>
+	assert(§m§ a.not())`, [true], 'assert failed: m: not(true) returned false');
+	});
+	it('and mit Namen, der zweite nicht ausgewertet', () => {
+		expectFailure(`f = (a: Boolean b: Boolean) =>
+	assert(§m§ and(a b))`, [false, true], 'assert failed: m: and(false <not evaluated>) returned false');
+	});
+	it('Namen in einem Listenliteral', () => {
+		expectFailure(`f = (x: Integer) =>
+	assert(§Liste§ deepEqual([x 2] [3 4]))`, [3], 'assert failed: Liste: deepEqual([3 2] [3 4]) returned false');
+	});
+	it('Bedingung ohne Aufruf: nur die Meldung', () => {
+		expectFailure(`f = (a: Boolean) =>
+	assert(§m§ a)`, [false], 'assert failed: m');
+	});
+	it('kürzt lange Werte', () => {
+		expectFailure(`f = (a: Text) =>
+	assert(§m§ a.equal(§b§))`, ['x'.repeat(300)], `assert failed: m: equal(§${'x'.repeat(199)}… §b§) returned false`);
+	});
+	it('kürzt langen Quelltext', () => {
+		expectFailure(`f = (a: Text) =>
+	assert(§m§ a.equal(§${'b'.repeat(300)}§))`, ['x'], `assert failed: m: equal(§x§ §${'b'.repeat(199)}…) returned false`);
+	});
+});
+
+describe('Meldung eines assert: Baum', () => {
+	it('not zeigt die Werte darunter', () => {
+		expectFailure(`f = (x: Integer) =>
+	assert(§x ist nicht 3§ x.equal(3).not())`, [3], `assert failed: x ist nicht 3
+  x.equal(3).not()  →  false
+    x.equal(3)      →  true
+      x             →  3`);
+	});
+	it('and zeigt, welcher Teil falsch ist', () => {
+		expectFailure(`f = (x: Integer) =>
+	assert(§beides§ and(x.equal(3) x.equal(4)))`, [3], `assert failed: beides
+  and(x.equal(3) x.equal(4))  →  false
+    x.equal(3)                →  true
+      x                       →  3
+    x.equal(4)                →  false
+      x                       →  3`);
+	});
+	it('and bricht früh ab, der Rest ist nicht ausgewertet', () => {
+		const calls: unknown[] = [];
+		const say = (value: unknown) => {
+			calls.push(value);
+			return value;
+		};
+		expectFailure(`f = (say: (value: Integer) :> Integer) =>
+	assert(§beides§ and(say(1).equal(2) say(3).equal(3)))`, [say], `assert failed: beides
+  and(say(1).equal(2) say(3).equal(3))  →  false
+    say(1).equal(2)                     →  false
+      say(1)                            →  1
+    say(3).equal(3)                     →  <not evaluated>`);
+		expect(calls).to.deep.equal([1]);
+	});
+	it('or zeigt alle Teile', () => {
+		expectFailure(`f = (x: Integer) =>
+	assert(§eins davon§ or(x.equal(1) x.equal(2)))`, [3], `assert failed: eins davon
+  or(x.equal(1) x.equal(2))  →  false
+    x.equal(1)               →  false
+      x                      →  3
+    x.equal(2)               →  false
+      x                      →  3`);
+	});
+	it('Verkettung zeigt den Weg zum Wert', () => {
+		expectFailure(`f = (x: Integer) =>
+	assert(§größer§ x.add(1).add(2).greaterInteger(10))`, [3], `assert failed: größer
+  x.add(1).add(2).greaterInteger(10)  →  false
+    x.add(1).add(2)                   →  6
+      x.add(1)                        →  4
+        x                             →  3`);
+	});
+	it('im Callback wird nichts gezeigt', () => {
+		expectFailure(`f = (xs: List(Integer)) =>
+	assert(§enthält 9§ xs.map((value) => value.add(1)).exists((value) => value.equal(9)))`, [[1, 2]], `assert failed: enthält 9
+  xs.map((value) => value.add(1)).exists((value) => value.equal(9))  →  false
+    xs.map((value) => value.add(1))                                  →  [2 3]
+      xs                                                             →  [1 2]`);
+	});
+	it('Teile eines Listenliterals', () => {
+		expectFailure(`f = (x: Integer) =>
+	assert(§Liste§ deepEqual([x x.add(1)] [3 5]))`, [3], `assert failed: Liste
+  deepEqual([x x.add(1)] [3 5])  →  false
+    x                            →  3
+    x.add(1)                     →  4
+      x                          →  3`);
+	});
+	it('Typen werden nicht gezeigt', () => {
+		expectFailure(`f = (x: Any) =>
+	#ignore JUL2509 der Test prüft die Meldung
+	assert(§Typ§ x.assume(Boolean).not())`, [true], `assert failed: Typ
+  x.assume(Boolean).not()  →  false
+    x.assume(Boolean)      →  true
+      x                    →  true`);
+	});
+	it('das Argument einer Verzweigung', () => {
+		expectFailure(`f = (x: Or([] Integer)) =>
+	assert(
+		§vorhanden§
+		x ?
+			[Empty] => false
+			() => true
+	)`, [undefined], `assert failed: vorhanden
+  x ? [Empty] => false () => true  →  false
+    x                              →  []`);
+	});
+	it('lange Ausdrücke rücken die Werte der anderen nicht beliebig weit weg', () => {
+		const long = 'b'.repeat(100);
+		expectFailure(`f = (x: Text) =>
+	assert(§m§ x.equal(§${long}§).not())`, [long], `assert failed: m
+  x.equal(§${long}§).not()  →  false
+    x.equal(§${long}§)  →  true
+      x  →  §${long}§`);
+	});
+});
+
+describe('Meldung eines assert: Ablauf', () => {
+	it('ein bestandenes assert meldet nichts', () => {
+		expect(getFailure(`f = (x: Integer) =>
+	assert(§m§ and(x.equal(3) x.equal(4).not()))`, [3])).to.equal(undefined);
+	});
+	it('jeder Teil wird einmal ausgewertet', () => {
+		const calls: unknown[] = [];
+		const say = (value: unknown) => {
+			calls.push(value);
+			return value;
+		};
+		getFailure(`f = (say: (value: Integer) :> Integer) =>
+	assert(§m§ or(say(1).equal(2) say(3).add(say(4)).equal(8)))`, [say]);
+		expect(calls).to.deep.equal([1, 3, 4]);
+	});
+	it('ein assert in einer aufgerufenen Funktion stört die Werte nicht', () => {
+		expectFailure(`g = (y: Integer) =>
+	assert(§innen§ y.equal(4).not())
+	y.add(1)
+f = (x: Integer) =>
+	assert(§außen§ g(x).equal(4).not())`, [3], `assert failed: außen
+  g(x).equal(4).not()  →  false
+    g(x).equal(4)      →  true
+      g(x)             →  4
+        x              →  3`);
+	});
+	it('ein assert in einem Callback der Bedingung hat eigene Werte', () => {
+		expectFailure(`check = (y: Integer) =>
+	y.equal(1)
+f = (xs: List(Integer)) =>
+	assert(
+		§außen§
+		xs.exists(
+			(value) =>
+				assert(§innen§ check(value).not())
+				value.equal(9)
+		)
+	)`, [[1, 2]], `assert failed: innen
+  check(value).not()  →  false
+    check(value)      →  true
+      value           →  1`);
+	});
+	it('ein geänderter Quelltext stört den Emit nicht', () => {
+		const f = compileF(`f = (x: Integer) =>
+	assert(§m§ x.equal(4))`, '');
+		expect(() => f(3)).to.throw('assert failed: m');
+	});
+	it('ohne jul test stehen die Werte in der Exception', () => {
+		const f = compileF(`f = (x: Integer) =>
+	assert(§x ist nicht 3§ x.equal(3).not())`);
+		expect(() => f(3)).to.throw(`assert failed: x ist nicht 3 (dummy.jul:2:2)
+  x.equal(3).not()  →  false
+    x.equal(3)      →  true
+      x             →  3`);
+	});
+});

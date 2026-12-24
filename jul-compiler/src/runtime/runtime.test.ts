@@ -4,7 +4,7 @@ import { join } from 'path';
 import { reportAtCaller } from '../test-util.js';
 import * as runtime from './runtime.js';
 import {
-	_assertCall, _assertFailed, _branch, _checkAssume, _checkAssumeTest, _combineObject, _createFunction, _takeAssertCall, _takeAssertionViolation, add, addDate, and, combine$, combineTexts, compareOrdinal, complete, splitText, toLowerCase,
+	_assert, _branch, _checkAssume, _checkAssumeTest, _combineObject, _createFunction, _takeAssertionViolation, add, addDate, and, combine$, combineTexts, compareOrdinal, complete, splitText, toLowerCase,
 	completed$, create$, deepEqual, getCurrentValue, delay$, divide, equal, findFirstIndex, findLastIndex, flatten, getElement, GreaterInteger, httpTextRequest$, Integer, LessInteger, multiply, or, parseJson, push, rationalToFloat, removeField, roundUp, floatToInteger, parseInteger, parseFloat,
 	matchRegex, parseRegex, escapeRegex, _createRegex, _tryCreateRegex, setElement, sort, subscribe, subtract, take$, takeUntil$, interval$, toJson, _julTypeSymbol, _optionalField, _Text, Or,
 	_addInteger, _subtractInteger, _multiplyInteger, _toCanonicalInteger, _isInteger, _fromTs, _isOfType, Float, length, range, modulo, KeyOf, hasField,
@@ -312,30 +312,32 @@ describe('_checkAssumeTest', () => {
 	});
 });
 
-describe('_assertCall und _assertFailed', () => {
+describe('_assert', () => {
 	beforeEach(() => {
 		_takeAssertionViolation();
-		_takeAssertCall();
 	});
-	it('_assertCall liefert das Ergebnis und merkt sich den Aufruf', () => {
-		expect(_assertCall('equal', equal, [1, 1])).to.equal(true);
-		expect(_takeAssertCall()).to.deep.equal({ name: 'equal', args: [1, 1] });
-		expect(_takeAssertCall()).to.equal(undefined);
+	it('wertet die Beschreibung nur bei einem Bruch aus', () => {
+		_assert(record => record(0, true), () => {
+			throw new Error('beschrieben');
+		}, 'a.jul', 2, 3);
+		expect(_takeAssertionViolation()).to.equal(undefined);
 	});
-	// Ein assert im Aufgerufenen läuft vor dem Ende des äußeren Aufrufs.
-	it('_assertCall merkt sich den äußeren Aufruf, nicht einen inneren', () => {
-		const outer = () => {
-			_assertCall('equal', equal, [1, 1]);
-			return false;
-		};
-		_assertCall('outer', outer, []);
-		expect(_takeAssertCall()).to.deep.equal({ name: 'outer', args: [] });
+	it('wirft mit Meldung und Stelle und merkt sich den Bruch', () => {
+		expect(() => _assert(record => record(0, 1) === 2, () => ({ message: 'Werte gleich', line: ['equal(', 0, ' 2)'] }), 'a.jul', 2, 3))
+			.to.throw('assert failed: Werte gleich: equal(1 2) returned false (a.jul:2:3)');
+		expect(_takeAssertionViolation()).to.deep.equal({ kind: 'assert', text: 'assert failed: Werte gleich: equal(1 2) returned false', file: 'a.jul', row: 2, column: 3 });
 	});
-	it('_assertFailed wirft mit Meldung und Stelle und merkt sich den Bruch', () => {
-		const call = { name: 'equal', args: [1, 2] };
-		expect(() => _assertFailed(call, 'Werte gleich', 'a.jul', 2, 3))
-			.to.throw('assert failed: Werte gleich (a.jul:2:3)');
-		expect(_takeAssertionViolation()).to.deep.equal({ kind: 'assert', message: 'Werte gleich', call: call, file: 'a.jul', row: 2, column: 3 });
+	// Empty ist undefined, aber ein Wert.
+	it('unterscheidet Empty von nicht ausgewertet', () => {
+		expect(() => _assert(record => record(0, undefined), () => ({ message: 'm', line: ['and(', 0, ' ', 1, ')'] }), 'a.jul', 2, 3))
+			.to.throw('assert failed: m: and([] <not evaluated>) returned false');
+	});
+	it('unter einem nicht ausgewerteten Ausdruck steht nichts, der nächste daneben schon', () => {
+		expect(() => _assert(record => record(2, false), () => ({ message: 'm', tree: [['c', 0], ['f(a)', 1], ['a', 2], ['b', 1]] }), 'a.jul', 2, 3))
+			.to.throw(`assert failed: m (a.jul:2:3)
+  c       →  false
+    f(a)  →  <not evaluated>
+    b     →  false`);
 	});
 });
 

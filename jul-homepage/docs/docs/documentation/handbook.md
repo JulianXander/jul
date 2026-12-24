@@ -659,13 +659,30 @@ Importe (ausgenommen `node_modules`, die Ausgabeordner der Ziele und Ordner, der
 hat. Fehler im Code halten den Lauf nicht auf, was der Code an einer fehlerhaften Stelle tut, ist
 nicht festgelegt. Ausnahme ist ein zyklischer Import ([JUL3180](error-codes#jul3180)). Dabei entsteht
 keine Datei. Für einen fehlgeschlagenen Test werden seine Stelle und die Meldung des `assert`
-ausgegeben, dahinter, wenn die Bedingung ein Aufruf ist, dieser mit seinen Argumenten, und die
-Stelle des `assert`. Lange Werte der Argumente sind gekürzt, `message` nicht:
+ausgegeben, dahinter, wenn die Bedingung ein Aufruf ist, dieser mit seinen Werten, und die
+Stelle des `assert`. Lange Werte und Ausdrücke sind gekürzt, `message` nicht:
 ```text
 ✓ die 12. Zahl ist 144
 ✗ die ersten Zahlen (fibonacci.test.jul:4:1)
     assert failed: die ersten vier: deepEqual([1 1 2 3] [1 1 2 4]) returned false (fibonacci.test.jul:8:3)
 ```
+Haben die Argumente selbst Zwischenwerte, steht darunter die Bedingung mit allen Werten, eingerückt
+nach Verschachtelung. Bei `assert(§beide 1§ and(fibonacci(x).equal(1) fibonacci(y).equal(1)))`:
+```text
+✗ Zahlen (fibonacci.test.jul:11:1)
+    assert failed: beide 1 (fibonacci.test.jul:12:2)
+      and(fibonacci(x).equal(1) fibonacci(y).equal(1))  →  false
+        fibonacci(x).equal(1)                           →  true
+          fibonacci(x)                                  →  1
+            x                                           →  2
+        fibonacci(y).equal(1)                           →  false
+          fibonacci(y)                                  →  2
+            y                                           →  3
+```
+Gezeigt werden Aufrufe, Verzweigungen, Namen und Feldzugriffe, ein Pfad wie `card/stats/atk` als ein
+Wert. Literale, Typen und Funktionen haben keine eigene Zeile, das Innere eines Callbacks auch nicht.
+Was `and` oder `or` nicht mehr auswertet, steht als `<not evaluated>` da.
+
 Ein Test bricht beim ersten fehlgeschlagenen `assert` ab.
 Wirft ein Test, steht hinter der Meldung die Stelle in der `.jul`-Datei, an der es geworfen hat:
 ```text
@@ -704,7 +721,12 @@ abheben = (konto: Integer betrag: PositiveInteger) =>
 Bedingung `false`, schlägt der Test fehl, ausgegeben wie bei einem `assert` im Test:
 ```text
 ✗ abheben (konto.test.jul:3:1)
-    assert failed: Betrag abgezogen: equal(4 5) returned false (konto.jul:3:2)
+    assert failed: Betrag abgezogen (konto.jul:3:2)
+      equal(add(neu betrag) konto)  →  false
+        add(neu betrag)             →  4
+          neu                       →  2
+          betrag                    →  2
+        konto                       →  5
 ```
 `message` wird nur bei einem Bruch ausgewertet. Im normalen Build fällt `assert` samt Argumenten
 weg, Seiteneffekte der Argumente also auch. Eine Definition, die nur in `assert` verwendet wird,
@@ -716,7 +738,7 @@ eine solche Bedingung der Normalfall, wenn sie `true` ist, und ein fehlschlagend
 `false` ist ([JUL5200](error-codes#jul5200)).
 
 Mit `checkAssertions: true` in der `jul-config.yaml` prüft auch der normale Build jedes `assume`
-und `assert`. Ein Bruch wirft dann eine Exception mit Meldung und Stelle:
+und `assert`. Ein Bruch wirft dann eine Exception mit Meldung und Stelle, bei `assert` auch mit den Zwischenwerten:
 ```yaml
 entryFilePath: main.jul
 targets:

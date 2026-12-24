@@ -28,6 +28,7 @@ import { getPathExpression, getPathFromImport as getImportedPath, isImportFuncti
 import { getAssertCallArguments, getCheckedEscapableName, getJunction, getTestCallArguments, julHasDefaultExport } from '../parser/parser-utils.js';
 import { BranchDispatch, BranchTest, getAssumeTest, getBranchDispatch, JsKind, LiteralValue } from '../checker/branch-dispatch.js';
 import { hasArgumentSubstitution, isFunctionType, isParametersType, isSubtypeOf, resolveAlias, resolvePlaceholders, typeToString, readValueAsType } from '../checker/type-algebra.js';
+import { AssertValues, getAssertValues } from './assert-values.js';
 import { classifyCopySource, copyingBuiltinNames } from './copy-sites.js';
 
 const runtimeKeys = Object.keys(runtime);
@@ -43,10 +44,13 @@ let useTypeInfo = false;
  */
 let sourceFilePath = '';
 /**
- * Der äußerste Aufruf in der Bedingung eines assert, der gerade emittiert wird. Er läuft über
- * _assertCall, damit ein Bruch seine ausgewerteten Argumente nennen kann.
+ * Die Zeilen des Quelltexts, siehe EmitOptions.sourceCode.
  */
-let instrumentedAssertCall: ParseExpression | undefined;
+let sourceRows: readonly string[] = [];
+/**
+ * Die Ausdrücke in der Bedingung des assert, das gerade emittiert wird, deren Wert sie sich für die Meldung merkt.
+ */
+let assertValueIds: AssertValues['ids'] | undefined;
 /**
  * Nur beim Emittieren einer ganzen Datei: dann schreibt der Emitter an jeden Statement-Anfang einen
  * Marker mit der Quellposition, aus dem extractSourceMappings die Source Map gewinnt.
@@ -211,6 +215,10 @@ export interface EmitOptions {
 	 */
 	checkAssertions?: boolean;
 	/**
+	 * Der Quelltext der Datei. Pflicht mit checkAssertions: Die Meldung eines assert zeigt Ausdrücke daraus.
+	 */
+	sourceCode?: string;
+	/**
 	 * Für jul test --coverage: Jedes Funktionsliteral zählt seine Aufrufe in
 	 * `_coverageCounts[<Knoten-Id>]`, das Array legt die Test-Runtime unter dem Pfad der Datei an
 	 * (_coverageCounters). Die Ids der gezählten Literale liefert syntaxTreeToJsWithMappings.
@@ -304,11 +312,15 @@ export function syntaxTreeToJsWithMappings(
 	filePath: string = '',
 	options: EmitOptions = {},
 ): { js: string; mappings: SourceMapping[]; runtimeNames: string[]; testRuntimeNames: string[]; coverageIds: number[]; } {
+	if (options.checkAssertions && options.sourceCode === undefined) {
+		throw new Error('checkAssertions needs sourceCode');
+	}
 	const isValueFile = julHasDefaultExport(expressions);
 	useTypeInfo = true;
 	emitSourcePositions = true;
 	sourceFilePath = filePath;
 	checkAssertions = !!options.checkAssertions;
+	sourceRows = options.sourceCode?.split('\n') ?? [];
 	if (!bundleOptions.moduleJs.startsWith('$$')) {
 		throw new Error(`Bundle binding must start with $$: ${bundleOptions.moduleJs}`);
 	}
@@ -359,6 +371,7 @@ export function syntaxTreeToJsWithMappings(
 		useTypeInfo = false;
 		emitSourcePositions = false;
 		sourceFilePath = '';
+		sourceRows = [];
 		checkAssertions = false;
 		bundle = undefined;
 		emitCoverage = false;
@@ -523,7 +536,13 @@ function expressionToJs(
 ): string {
 	const context = hoistContext;
 	if (!context) {
-		return expressionToJsUnhoisted(checkResult, expression, indent);
+		const unhoistedJs = expressionToJsUnhoisted(checkResult, expression, indent);
+		// Erst um das fertige JS: Was der Emitter für den Ausdruck erzeugt, bleibt dasselbe wie ohne assert. Die
+		// Bedingung eines assert hat nie einen Sammelpunkt.
+		const assertValueId = assertValueIds?.get(expression);
+		return assertValueId === undefined
+			? unhoistedJs
+			: `_v(${assertValueId}, ${unhoistedJs})`;
 	}
 	const emittedJs = context.emitted.get(expression);
 	if (emittedJs !== undefined) {
@@ -1712,7 +1731,9 @@ function branchingExpressionToJs(checkResult: CheckResult, branching: ParseBranc
 function branchDispatchToJs(checkResult: CheckResult, branching: ParseBranching, dispatch: BranchDispatch, indent: number): string {
 	// getBranchDispatch liefert nur für x ? mit genau einem Argument ohne Spread ein Ergebnis
 	const argument = (branching.args as { values: ParseListValue[]; }).values[0] as ParseValueExpression;
-	const isReference = argument.type === 'reference';
+	// Ein gemerkter Wert kommt einmal in das Hilfsargument, statt in jedem Test als Name dazustehen.
+	const isReference = argument.type === 'reference'
+		&& !assertValueIds?.has(argument);
 	// Argument und Name vor den branches, damit die Namen anonymer Funktionen in Quellreihenfolge zählen.
 	// Das Argument wird außerhalb des umschließenden Arrows ausgewertet, also in dessen Scope.
 	const argumentValueJs = isReference
@@ -1988,11 +2009,8 @@ function functionCallToJs(checkResult: CheckResult, expression: ParseFunctionCal
 		// TODO dynamic import/parser error?
 		throw new Error('import at unexpected location.');
 	}
-	// Vor dem Präfix-Argument: not(equal(…)) emittiert die Operanden von equal selbst. Der äußerste
-	// Aufruf in assert bleibt ein Aufruf, seine Instrumentierung zeigt die Argumente im Fehlerfall.
-	const equalOrNotJs = expression === instrumentedAssertCall
-		? undefined
-		: equalOrNotCallToJs(checkResult, expression, indent);
+	// Vor dem Präfix-Argument: not(equal(…)) emittiert die Operanden von equal selbst.
+	const equalOrNotJs = equalOrNotCallToJs(checkResult, expression, indent);
 	if (equalOrNotJs !== undefined) {
 		return equalOrNotJs;
 	}
@@ -2033,14 +2051,6 @@ function functionCallToJs(checkResult: CheckResult, expression: ParseFunctionCal
 		return integerArithmeticJs;
 	}
 	const functionJs = expressionToJs(checkResult, functionExpression, indent);
-	const assertCallName = expression === instrumentedAssertCall
-		&& functionExpression.type === 'reference'
-		? functionExpression.name.name
-		: undefined;
-	if (assertCallName !== undefined
-		&& (args?.type === 'list' || args?.type === 'empty' || !args)) {
-		return assertCallToInstrumentedJs(checkResult, assertCallName, functionJs, expression, indent);
-	}
 	// Mit Sammelpunkt steht die Schleife davor, ihr Ergebnis in einer Hilfsvariable (siehe HoistContext).
 	const context = hoistContext;
 	if (context) {
@@ -2191,6 +2201,10 @@ function junctionStatementsToJs(
  * Textliterale und normale Aufrufe brauchen keine Klammern.
  */
 function operandToJs(operand: ParseExpression, operandJs: string): string {
+	if (assertValueIds?.has(operand)) {
+		// Steht schon in einem Aufruf (_v).
+		return operandJs;
+	}
 	switch (operand.type) {
 		case 'reference':
 		case 'nestedReference':
@@ -2233,7 +2247,9 @@ function equalOrNotCallToJs(checkResult: CheckResult, expression: ParseFunctionC
 	if (!operand) {
 		return '!undefined';
 	}
-	if (operand.type === 'functionCall') {
+	// In einem assert wird das Ergebnis von equal gemerkt, es muss also entstehen.
+	if (operand.type === 'functionCall'
+		&& !assertValueIds?.has(operand)) {
 		const negatedOperands = getBuiltinOperands(operand, 'equal', 2);
 		if (negatedOperands) {
 			return equalityToJs(checkResult, negatedOperands, '!==', indent);
@@ -2804,9 +2820,6 @@ function inlinedListDefinitionToJs(checkResult: CheckResult, expression: ParseEx
  * undefined, wenn der Aufruf nicht inline erzeugt wird.
  */
 function inlinedListToExitJs(checkResult: CheckResult, call: ParseFunctionCall, indent: number, exit: Exit): string | undefined {
-	if (call === instrumentedAssertCall) {
-		return undefined;
-	}
 	if (exit.kind !== 'step') {
 		return inlinedListStatementsToJs(checkResult, call, () => prefixArgumentToJs(checkResult, call, indent), indent, exit)
 			?.join(getRowDelimiterJs(indent));
@@ -2911,8 +2924,7 @@ interface InlinedListCall {
 function getInlinedListCall(expression: ParseFunctionCall): InlinedListCall | undefined {
 	const functionExpression = expression.functionExpression;
 	const args = expression.arguments;
-	if (expression === instrumentedAssertCall
-		|| functionExpression?.type !== 'reference'
+	if (functionExpression?.type !== 'reference'
 		|| args?.type !== 'list'
 		|| args.values.some(value => value.type === 'spread')) {
 		return undefined;
@@ -3240,48 +3252,57 @@ function assumeCallToJs(
 /**
  * Ohne checkAssertions fällt assert samt Argumenten weg: Als eigene Zeile emittiert der Rumpf es
  * gar nicht (isRemovedAssert), an jeder anderen Stelle steht undefined, sein Wert Empty. Mit
- * checkAssertions wird die Meldung nur im Fehlerzweig ausgewertet, und ein Aufruf als Bedingung
- * läuft über _assertCall, damit der Bruch seine ausgewerteten Argumente nennt.
+ * checkAssertions prüft _assert die Bedingung:
+ * ```js
+ * _assert(
+ * 	(_v) => !_v(0, _v(1, x) === 3),
+ * 	() => ({ message: `m`, tree: [['x.equal(3).not()', 0], ['x.equal(3)', 1], ['x', 2]] }),
+ * 	'datei.jul',
+ * 	2,
+ * 	2,
+ * )
+ * ```
+ * _v merkt sich die Zwischenwerte (getAssertValues) und gibt sie unverändert zurück. Meldung und Quelltexte
+ * entstehen nur im Fehlerfall.
  */
 function assertCallToJs(checkResult: CheckResult, call: ParseFunctionCall, indent: number): string {
 	if (!checkAssertions) {
 		return 'undefined';
 	}
-	// Die Meldung wird nur im Fehlerfall ausgewertet, und die Instrumentierung erkennt den Aufruf der Bedingung an
-	// ihrem JS: kein Sammelpunkt (siehe HoistContext). Asserts laufen nur unter jul test.
-	return withHoistContext(undefined, () => assertCallWithoutHoistingToJs(checkResult, call, indent));
-}
-
-function assertCallWithoutHoistingToJs(checkResult: CheckResult, call: ParseFunctionCall, indent: number): string {
 	const { message, condition } = getAssertCallArguments(call);
 	if (!message || !condition) {
 		return 'undefined';
 	}
 	const innerIndent = indent + 1;
-	const previousInstrumentedCall = instrumentedAssertCall;
-	instrumentedAssertCall = condition;
-	let conditionJs: string;
-	try {
-		conditionJs = expressionToJs(checkResult, condition, indent);
-	}
-	finally {
-		instrumentedAssertCall = previousInstrumentedCall;
-	}
-	// Nicht jeder Aufruf wird instrumentiert (etwa and, Arithmetik, ein Aufruf mit benannten
-	// Argumenten). Wurde er es, beginnt das JS der Bedingung mit dem Helfer.
-	const isInstrumented = conditionJs.startsWith('_assertCall(');
-	const failedJs = `_assertFailed(${listValuesToJs([
-		isInstrumented ? '_takeAssertCall()' : 'undefined',
-		expressionToJs(checkResult, message, innerIndent),
+	const { ids, line, tree } = getAssertValues(checkResult, condition, sourceRows);
+	const conditionJs = withAssertValueIds(ids, () =>
+		expressionArrowJs(ids.size ? '_v' : '', () => expressionToJs(checkResult, condition, innerIndent), innerIndent));
+	const describeJs = withAssertValueIds(undefined, () => expressionArrowJs('', () => {
+		const fieldsJs = [
+			`message: ${expressionToJs(checkResult, message, innerIndent)}`,
+			...line ? [`line: [${line.map(part => typeof part === 'string' ? stringToJs(part) : part).join(', ')}]`] : [],
+			...tree ? [`tree: [${tree.map(([text, depth]) => `[${stringToJs(text)}, ${depth}]`).join(', ')}]`] : [],
+		];
+		return `({ ${fieldsJs.join(', ')} })`;
+	}, innerIndent));
+	return `_assert(${listValuesToJs([
+		conditionJs,
+		describeJs,
 		stringToJs(sourceFilePath),
 		String(call.startRowIndex + 1),
 		String(call.startColumnIndex + 1),
 	], indent)})`;
-	// Sonst geklammert: Das JS der Bedingung kann ?? oder ?: enthalten, die schwächer binden als ||
-	// oder sich ohne Klammern nicht mit || mischen lassen.
-	return isInstrumented
-		? `void (${conditionJs} || ${failedJs})`
-		: `void ((${conditionJs}) || ${failedJs})`;
+}
+
+function withAssertValueIds<T>(ids: AssertValues['ids'] | undefined, emit: () => T): T {
+	const previous = assertValueIds;
+	assertValueIds = ids;
+	try {
+		return emit();
+	}
+	finally {
+		assertValueIds = previous;
+	}
 }
 
 /**
@@ -3317,26 +3338,6 @@ function testCallToJs(checkResult: CheckResult, call: ParseFunctionCall, functio
 }
 
 //#endregion test
-
-//#region assert
-
-/**
- * Der äußerste Aufruf in der Bedingung eines assert, mit Listenargumenten. Die Argumente stehen als
- * Array eine Ebene tiefer als bei einem direkten Aufruf.
- */
-function assertCallToInstrumentedJs(checkResult: CheckResult, name: string, functionJs: string, call: ParseFunctionCall, indent: number): string {
-	const valuesIndent = indent + 1;
-	const jsValues = call.arguments?.type === 'list'
-		? parseListValuesToJs(checkResult, call.arguments.values, valuesIndent)
-		: [];
-	if (call.prefixArgument) {
-		jsValues.unshift(expressionToJs(checkResult, call.prefixArgument, valuesIndent + 1));
-	}
-	const argsJs = `[${listValuesToJs(jsValues, valuesIndent)}]`;
-	return `_assertCall(${listValuesToJs([stringToJs(name), functionJs, argsJs], indent)})`;
-}
-
-//#endregion assert
 
 function callCreateFunctionJs(functionJs: string, paramsJs: string, indent: number): string {
 	const argsJs = listValuesToJs([functionJs, paramsJs], indent);

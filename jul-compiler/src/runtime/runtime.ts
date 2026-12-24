@@ -414,8 +414,7 @@ function isDictionary(value: any): value is RuntimeDictionary {
 
 /**
  * Ein verletztes assume oder assert mit der Stelle des Aufrufs (1-basiert). Bei assume der Wert und
- * der behauptete Typ als Text, bei assert die Meldung und, wenn die Bedingung ein Aufruf war, dieser
- * mit seinen ausgewerteten Argumenten.
+ * der behauptete Typ als Text, bei assert die fertige Meldung samt Zwischenwerten, ohne die Stelle.
  */
 export type AssertionViolation =
 	| {
@@ -428,19 +427,28 @@ export type AssertionViolation =
 	}
 	| {
 		kind: 'assert';
-		message: string;
-		call: AssertCall | undefined;
+		text: string;
 		file: string;
 		row: number;
 		column: number;
 	};
 
 /**
- * Der Aufruf, der die Bedingung eines assert berechnet hat, samt ausgewerteten Argumenten.
+ * Was der Emitter über ein assert mitgibt. Ausgewertet nur im Fehlerfall. Eine Zahl steht für den Wert,
+ * den die Bedingung unter dieser Id gemerkt hat. Ohne line und tree ist die Bedingung selbst der einzige
+ * Wert, und der ist false.
  */
-export interface AssertCall {
-	name: string;
-	args: unknown[];
+export interface AssertDescription {
+	message: string;
+	/**
+	 * Der Aufruf in einer Zeile, seine Texte und Werte aneinandergehängt: `['equal(', 0, ' 4)']`.
+	 */
+	line?: (string | number)[];
+	/**
+	 * Quelltext und Tiefe je Ausdruck, von außen nach innen. Vorn die Bedingung, dahinter der Ausdruck mit
+	 * Id 0, der mit Id 1 usw.
+	 */
+	tree?: [text: string, depth: number][];
 }
 
 /**
@@ -448,11 +456,6 @@ export interface AssertCall {
  * so nicht verloren.
  */
 let pendingAssertionViolation: AssertionViolation | undefined;
-/**
- * Der zuletzt beendete Aufruf aus _assertCall. Erst nach dem Aufruf gesetzt, damit ein assert im
- * Aufgerufenen ihn nicht überschreibt.
- */
-let lastAssertCall: AssertCall | undefined;
 
 /**
  * assume unter checkAssertions, wenn die Typen keinen billigeren Test hergeben. Die Stelle geht als
@@ -477,32 +480,75 @@ export function _checkAssumeTest(value: unknown, test: (value: unknown) => boole
 }
 
 /**
- * Um den Aufruf gelegt, der die Bedingung eines assert berechnet (siehe Emitter), damit die
- * Meldung eines Bruchs seine ausgewerteten Argumente nennen kann.
+ * assert unter checkAssertions. Die Bedingung merkt sich mit record ihre Zwischenwerte und bekommt sie
+ * unverändert zurück, so wird nichts doppelt ausgewertet. Die Werte gehören zu diesem einen Aufruf, ein
+ * assert in einer aufgerufenen Funktion hat eigene.
  */
-export function _assertCall(name: string, fn: Function, args: unknown[]): unknown {
-	const result = fn(...args);
-	lastAssertCall = { name: name, args: args };
-	return result;
+export function _assert(
+	condition: (record: (id: number, value: unknown) => unknown) => unknown,
+	describe: () => AssertDescription,
+	file: string,
+	row: number,
+	column: number,
+): void {
+	const values: unknown[] = [];
+	if (condition((id, value) => values[id] = value)) {
+		return;
+	}
+	const { message, line, tree } = describe();
+	const headText = `assert failed: ${message}${line ? `: ${assertLineToString(line, values)} returned false` : ''}`;
+	const treeText = tree
+		? `\n${assertTreeToString(tree, values)}`
+		: '';
+	pendingAssertionViolation ??= { kind: 'assert', text: headText + treeText, file: file, row: row, column: column };
+	throw new Error(`${headText} (${file}:${row}:${column})${treeText}`);
+}
+
+function assertLineToString(line: (string | number)[], values: unknown[]): string {
+	return line.map(part => typeof part === 'string'
+		? part
+		: assertValueToString(part, values)).join('');
 }
 
 /**
- * Der Aufruf aus dem letzten _assertCall. Der Emitter übergibt ihn als erstes Argument an
- * _assertFailed, also vor der Meldung, deren Auswertung ihn sonst überschreiben könnte.
+ * Bis zu dieser Breite stehen die Werte im Baum untereinander. Ein längerer Ausdruck rückt nur seinen
+ * eigenen Wert weiter nach rechts.
  */
-export function _takeAssertCall(): AssertCall | undefined {
-	const call = lastAssertCall;
-	lastAssertCall = undefined;
-	return call;
+const maxAssertTreeColumn = 80;
+
+/**
+ * Die Bedingung und ihre Zwischenwerte, je Zeile `ausdruck  →  wert`, eingerückt nach Tiefe. Was unter
+ * einem nicht ausgewerteten Ausdruck steht, fehlt.
+ */
+function assertTreeToString(tree: [text: string, depth: number][], values: unknown[]): string {
+	const rows: { text: string; valueText: string; }[] = [];
+	let skippedDepth = Infinity;
+	tree.forEach(([text, depth], index) => {
+		if (depth > skippedDepth) {
+			return;
+		}
+		const id = index - 1;
+		skippedDepth = index && !(id in values)
+			? depth
+			: Infinity;
+		rows.push({
+			text: '  '.repeat(depth + 1) + text,
+			valueText: index
+				? assertValueToString(id, values)
+				: 'false',
+		});
+	});
+	const width = Math.max(...rows.map(row => row.text.length).filter(length => length <= maxAssertTreeColumn), 0);
+	return rows.map(row => `${row.text.padEnd(width)}  →  ${row.valueText}`).join('\n');
 }
 
 /**
- * Ein assert, dessen Bedingung false war. Der Emitter ruft es nur im Fehlerzweig auf, die Meldung
- * wird also nur dann ausgewertet.
+ * and und or brechen früh ab, ein Teil der Bedingung kann also ohne Wert sein. Empty ist dagegen ein Wert.
  */
-export function _assertFailed(call: AssertCall | undefined, message: string, file: string, row: number, column: number): never {
-	pendingAssertionViolation ??= { kind: 'assert', message: message, call: call, file: file, row: row, column: column };
-	throw new Error(`assert failed: ${message} (${file}:${row}:${column})`);
+function assertValueToString(id: number, values: unknown[]): string {
+	return id in values
+		? _shortValueToString(values[id])
+		: '<not evaluated>';
 }
 
 /**
@@ -520,6 +566,221 @@ function assumeViolated(value: unknown, file: string, row: number, column: numbe
 }
 
 //#endregion assume und assert
+
+//#region Laufzeitwerte als Text
+
+/**
+ * Höchstlänge eines Werts oder Quelltexts in der Meldung eines verletzten assume oder assert: Behauptet
+ * und geprüft werden oft ganze Spielzustände.
+ */
+const maxViolationTextLength = 200;
+
+export function _shortenViolationText(text: string): string {
+	return text.length > maxViolationTextLength
+		? text.slice(0, maxViolationTextLength) + '…'
+		: text;
+}
+
+export function _shortValueToString(value: unknown): string {
+	return _shortenViolationText(valueToString(value));
+}
+
+/**
+ * Laufzeitwert in JUL-Schreibweise, einzeilig. Für Skalare genügt typeToString, weil Literale in
+ * JUL auch Typen sind. Kollektionen, Funktionen und Objekte wie Date würde typeToString dagegen
+ * als Typ lesen.
+ */
+function valueToString(value: unknown): string {
+	if (typeof value === 'function') {
+		return 'Function';
+	}
+	if (value instanceof Error) {
+		return `Error(${valueToString(value.message)})`;
+	}
+	if (value instanceof Date) {
+		return value.toISOString();
+	}
+	if (value instanceof RegExp) {
+		return `regex§${value.source.replaceAll('§', '§§')}§`;
+	}
+	if (value instanceof StreamClass) {
+		return 'Stream';
+	}
+	if (Array.isArray(value)) {
+		return `[${value.map(valueToString).join(' ')}]`;
+	}
+	if (typeof value === 'object'
+		&& value !== null
+		&& !(_julTypeSymbol in value)) {
+		return `[${Object.entries(value).map(([key, fieldValue]) => `${key} = ${valueToString(fieldValue)}`).join(' ')}]`;
+	}
+	return typeToString(value as RuntimeType, 0);
+}
+
+//#region Typen und Skalare als Text
+
+function typeToString(type: RuntimeType, indent: number): string {
+	switch (typeof type) {
+		case 'bigint':
+		case 'boolean':
+			return type.toString();
+		case 'function':
+			return 'CustomType: ' + type;
+		case 'number':
+			// Kleine Integer und Float sind beide number. Ganzzahlig gilt sie wie zur Laufzeit als
+			// Integer (docs/integer-darstellung.md), nur ein gebrochener Wert ist sicher ein Float.
+			return Number.isInteger(type)
+				? type.toString()
+				: type.toString() + 'f';
+		case 'object': {
+			if (type === null) {
+				// TODO throw error?
+				return '[]';
+			}
+			if (Array.isArray(type)) {
+				return arrayTypeToString(type, indent);
+			}
+			if (_julTypeSymbol in type) {
+				switch (type[_julTypeSymbol]) {
+					case 'and':
+						return `And${arrayTypeToString(type.ChoiceTypes, indent, 'round')}`;
+					case 'any':
+						return 'Any';
+					case 'blob':
+						return 'Blob';
+					case 'boolean':
+						return 'Boolean';
+					case 'date':
+						return 'Date';
+					case 'dictionary':
+						return `Dictionary(${typeToString(type.ElementType, indent)})`;
+					case 'dictionaryLiteral':
+						return dictionaryTypeToString(type.Fields, ': ', indent);
+					case 'optionalField':
+						return typeToString(type.Type, indent);
+					case 'empty':
+						return 'Empty';
+					case 'error':
+						return 'Error';
+					case 'regex':
+						return 'Regex';
+					case 'float':
+						return 'Float';
+					case 'function':
+						return 'Function';
+					case 'bound':
+						return `${type.Relation === 'greater' ? 'Greater' : 'Less'}${type.Family === 'integer' ? 'Integer' : 'Float'}(${typeToString(type.Value, indent)})`;
+					case 'integer':
+						return 'Integer';
+					case 'list':
+						return `List(${typeToString(type.ElementType, indent)})`;
+					case 'not':
+						return `Not(${typeToString(type.SourceType, indent)})`;
+					case 'or':
+						return `Or${arrayTypeToString(type.ChoiceTypes, indent, 'round')}`;
+					case 'stream':
+						return 'Stream';
+					case 'text':
+						return 'Text';
+					case 'tuple':
+						return arrayTypeToString(type.ElementTypes, indent);
+					case 'type':
+						return 'Type';
+					case 'typeOf':
+						return `TypeOf(${typeToString(type.value, indent)})`;
+					// Die Schlüssel ausgeschrieben wären bei card-data.json zehntausende.
+					case 'keyOf':
+						return 'KeyOf(…)';
+					case 'lazy':
+						// Der Name statt des Typs: ausgeschrieben endete die Rekursion nicht.
+						return type.name;
+					default: {
+						const assertNever: never = type;
+						throw new Error(`Unexpected BuiltInType ${(assertNever as BuiltInType)[_julTypeSymbol]}`);
+					}
+				}
+			}
+			// Dictionary
+			return dictionaryTypeToString(type, ' = ', indent);
+		}
+		case 'string':
+			return `§${type.replaceAll('§', '§§')}§`;
+		case 'undefined':
+			return '[]';
+		default: {
+			const assertNever: never = type;
+			throw new Error(`Unexpected type ${typeof assertNever}`);
+		}
+	}
+}
+
+const maxElementsPerLine = 5;
+function arrayTypeToString(
+	array: RuntimeType[],
+	indent: number,
+	kind: 'round' | 'square' = 'square',
+): string {
+	const multiline = array.length > maxElementsPerLine;
+	const newIndent = multiline
+		? indent + 1
+		: indent;
+	return bracketedExpressionToString(
+		array.map(element =>
+			typeToString(element, newIndent)),
+		multiline,
+		indent,
+		kind);
+}
+
+function dictionaryTypeToString(
+	dictionary: RuntimeDictionary,
+	nameSeparator: string,
+	indent: number,
+): string {
+	const multiline = Object.keys(dictionary).length > 1;
+	const newIndent = multiline
+		? indent + 1
+		: indent;
+	return bracketedExpressionToString(
+		Object.entries(dictionary).map(([key, element]) => {
+			const optional = typeof element === 'object'
+				&& element !== null
+				&& (element as { [_julTypeSymbol]?: string; })[_julTypeSymbol] === 'optionalField';
+			return `${key}${optional ? '?' : ''}${nameSeparator}${typeToString(element, newIndent)}`;
+		}),
+		multiline,
+		indent);
+}
+
+/**
+ * @param kind Daten werden eckig geschrieben, die Argumentliste eines Typaufrufs
+ * wie Or/And rund.
+ */
+function bracketedExpressionToString(
+	elements: string[],
+	multiline: boolean,
+	indent: number,
+	kind: 'round' | 'square' = 'square',
+): string {
+	const indentString = '\t'.repeat(indent + 1);
+	const openingBracketSeparator = multiline
+		? '\n' + indentString
+		: '';
+	const elementSeparator = multiline
+		? '\n' + indentString
+		: ' ';
+	const closingBracketSeparator = multiline
+		? '\n' + '\t'.repeat(indent)
+		: '';
+	const [opening, closing] = kind === 'round'
+		? ['(', ')']
+		: ['[', ']'];
+	return `${opening}${openingBracketSeparator}${elements.join(elementSeparator)}${closingBracketSeparator}${closing}`;
+}
+
+//#endregion Typen und Skalare als Text
+
+//#endregion Laufzeitwerte als Text
 
 /**
  * Mit type check. Liefert die zugewiesenen Werte, oder undefined, wenn die Argumente nicht passen.
@@ -3526,7 +3787,6 @@ class StreamClass<T> {
 /**
  * Für die Ausgabe von Werten in test-runtime.ts.
  */
-export { StreamClass as _StreamClass };
 
 //#region create
 

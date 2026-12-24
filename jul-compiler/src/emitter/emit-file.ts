@@ -34,7 +34,7 @@ export function emitToJs(
 	sourceCode: string,
 	documents: ParsedDocuments,
 	bundle: BundleFileOptions,
-	options: EmitOptions = {},
+	options: Omit<EmitOptions, 'sourceCode'> = {},
 ): { compiled: string; mappings?: SourceMapping[]; runtimeNames: string[]; testRuntimeNames: string[]; coverageIds: number[]; } {
 	const sourceFilePath = parsed.filePath;
 	const extension = parsed.extension;
@@ -57,7 +57,7 @@ export function emitToJs(
 				expressions,
 				getBundleEmitOptions(bundle, parsed, documents),
 				sourceFilePath,
-				options,
+				{ ...options, sourceCode: sourceCode },
 			);
 			return {
 				compiled: emitted.js,

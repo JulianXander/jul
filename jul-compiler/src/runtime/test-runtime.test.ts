@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import { resolve } from 'path';
 import { pathToFileURL } from 'url';
-import { _assertCall, _assertFailed, _checkAssumeTest, _takeAssertCall, deepEqual, equal } from './runtime.js';
+import { _assert, _checkAssumeTest } from './runtime.js';
 import { _catchLoadFailure, _getLoadFailure, _runTests, test, TestLocation, TestResult } from './test-runtime.js';
 import { reportAtCaller } from '../test-util.js';
 
@@ -245,17 +245,18 @@ describe('_runTests mit assume', () => {
 });
 
 describe('_runTests mit assert', () => {
-	const failingCall = () => _assertCall('equal', equal, [1n, 2n])
-		|| _assertFailed(_takeAssertCall(), 'Werte gleich', 'b.jul', 4, 2);
-	it('meldet die Meldung und den ausgewerteten Aufruf', () => {
+	const failingCall = () => _assert(record => record(0, 1n) === 2n, () => ({ message: 'Werte gleich', line: ['equal(', 0, ' 2)'] }), 'b.jul', 4, 2);
+	/** Ein Bruch, dessen Meldung den Wert zeigt */
+	const failWith = (value: unknown) => _assert(record => record(0, value) === record, () => ({ message: 'm', line: ['f(', 0, ')'] }), 'b.jul', 1, 1);
+	it('meldet die Meldung und die Zwischenwerte', () => {
 		expectTestRun(
 			() => test('a', () => { failingCall(); }, location),
 			['assert failed: Werte gleich: equal(1 2) returned false'],
 			1);
 	});
-	it('ohne Aufruf als Bedingung nur die Meldung', () => {
+	it('ohne Zwischenwerte nur die Meldung', () => {
 		expectTestRun(
-			() => test('a', () => _assertFailed(undefined, 'kaputt', 'b.jul', 4, 2), location),
+			() => test('a', () => _assert(() => false, () => ({ message: 'kaputt' }), 'b.jul', 4, 2), location),
 			['assert failed: kaputt'],
 			1);
 	});
@@ -279,27 +280,27 @@ describe('_runTests mit assert', () => {
 	it('kürzt lange Argumente', () => {
 		const value = { text: 'x'.repeat(300) };
 		expectTestRun(
-			() => test('a', () => { _assertCall('equal', equal, [value, 1n]) || _assertFailed(_takeAssertCall(), 'm', 'b.jul', 1, 1); }, location),
-			[`assert failed: m: equal([text = §${'x'.repeat(191)}… 1) returned false`],
+			() => test('a', () => { failWith(value); }, location),
+			[`assert failed: m: f([text = §${'x'.repeat(191)}…) returned false`],
 			1);
 	});
 	// Kleine Integer sind zur Laufzeit number, wie Floats.
 	it('zeigt eine ganzzahlige number als Integer', () => {
 		expectTestRun(
-			() => test('a', () => { _assertCall('equal', equal, [4, 5]) || _assertFailed(_takeAssertCall(), 'm', 'b.jul', 1, 1); }, location),
-			['assert failed: m: equal(4 5) returned false'],
+			() => test('a', () => { failWith(4); }, location),
+			['assert failed: m: f(4) returned false'],
 			1);
 	});
 	it('zeigt eine gebrochene number als Float', () => {
 		expectTestRun(
-			() => test('a', () => { _assertCall('equal', equal, [1.5, 2]) || _assertFailed(_takeAssertCall(), 'm', 'b.jul', 1, 1); }, location),
-			['assert failed: m: equal(1.5f 2) returned false'],
+			() => test('a', () => { failWith(1.5); }, location),
+			['assert failed: m: f(1.5f) returned false'],
 			1);
 	});
 	it('zeigt Kollektionen in JUL-Schreibweise', () => {
 		expectTestRun(
-			() => test('a', () => { _assertCall('deepEqual', deepEqual, [[1n, 'x'], { b: 2n }]) || _assertFailed(_takeAssertCall(), 'm', 'b.jul', 1, 1); }, location),
-			['assert failed: m: deepEqual([1 §x§] [b = 2]) returned false'],
+			() => test('a', () => { failWith([1n, 'x', { b: 2n }]); }, location),
+			['assert failed: m: f([1 §x§ [b = 2]]) returned false'],
 			1);
 	});
 });

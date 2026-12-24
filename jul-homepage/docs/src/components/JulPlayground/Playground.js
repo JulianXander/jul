@@ -310,7 +310,7 @@ export default function Playground({ files }) {
 								glyphMarginClassName: result.failure === undefined
 									? styles.glyphPassed
 									: styles.glyphFailed,
-								glyphMarginHoverMessage: { value: result.failure === undefined ? 'bestanden' : result.failure },
+								glyphMarginHoverMessage: { value: result.failure === undefined ? 'bestanden' : `\`\`\`text\n${result.failure}\n\`\`\`` },
 							},
 						}];
 					}));

@@ -10,6 +10,31 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Zwischenwerte in der Meldung eines `assert`
+
+- **24.12.2026, angenommen** (umgesetzt, `emitter/assert-values.ts`, `_assert` in `runtime.ts`).
+- **Anlass:** Jul-Finding 87 in yugioh. Die Meldung nannte nur den äußersten Aufruf mit seinen
+  Argumenten: `not(true) returned false` bei `x.equal(3).not()`, bei `and` und `or` gar keine Werte.
+  In einem Build mit `checkAssertions` (Fuzz) enthielt die Exception nie Werte.
+- **Idee:** Werte mitschreiben statt Aufrufe umschreiben, wie Power Assertions in Groovy und Kotlin
+  oder `#expect` in Swift Testing. Der Emitter legt um das fertige JS eines Teilausdrucks
+  `_v(id, …)`, das den Wert merkt und unverändert zurückgibt. Es wird nichts doppelt ausgewertet, und
+  `and` und `or` brechen weiter früh ab. Meldung und Quelltexte entstehen nur im Fehlerfall, die
+  Werte gehören zu dem einen `assert`. An Funktionsliteralen (Callback, Arm einer Verzweigung) hört es
+  auf, sie laufen mehrfach oder gar nicht.
+- **Für jedes `assert`**, nicht nur in `*.test.jul`: Der größte Nutzen liegt bei Nachbedingungen im
+  Programmcode, die ein Fuzz-Lauf bricht. Deshalb baut `runtime.ts` den Text, nicht die Test-Runtime.
+- **Eine Zeile, solange der Baum nicht mehr sagt:** Hat kein gezeigter Wert selbst Zwischenwerte,
+  bleibt es bei `equal(3 4) returned false`.
+- **Verworfen: `not`, `and` und `or` einzeln behandeln.** Das wären Sonderfälle für drei Funktionen,
+  jede andere Verschachtelung bliebe ohne Werte.
+- **Verworfen: Säulendiagramm wie power-assert (JS).** Es zerfällt bei mehrzeiligen Bedingungen und
+  langen Werten.
+- **Verworfen: Teilausdrücke nach dem Bruch erneut auswerten.** Falsch bei Effekten (`log`, Streams).
+- **Messung** (yugioh, abwechselnd je drei Läufe): `jul test` neu 6,2, 6,0 und 5,8 s, alt 6,2, 5,8 und
+  6,2 s. 500 Fuzz-Spiele mit `checkAssertions` neu 2,9, 3,1 und 3,1 s, alt dreimal 3,1 s. Ohne
+  `checkAssertions` fällt `assert` wie bisher weg.
+
 ## Type Guards nur für aufgelöste Typen
 
 - **24.12.2026, angenommen** (umgesetzt, `checker/type-algebra.ts`, Language Server `util.ts`).

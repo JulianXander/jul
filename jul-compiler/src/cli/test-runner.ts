@@ -311,14 +311,24 @@ export function formatTestResult(result: TestResult): string {
 	if (result.failure === undefined) {
 		return colorize(`✓ ${result.name}`, ConsoleColor.green);
 	}
-	return `${colorize(`✗ ${result.name}${formatTestLocation(result.location)}`, ConsoleColor.lightRed)}\n    ${result.failure}${formatTestLocation(result.failureLocation)}`;
+	return `${colorize(`✗ ${result.name}${formatTestLocation(result.location)}`, ConsoleColor.lightRed)}\n${formatFailure(result.failure, result.failureLocation)}`;
 }
 
 /**
  * Eine Testdatei, die sich nicht laden ließ, wie ein fehlgeschlagener Test.
  */
 export function formatLoadFailure(testFilePath: string, failure: string, failureLocation: TestLocation | undefined): string {
-	return `${colorize(`✗ ${testFilePath} failed to load`, ConsoleColor.lightRed)}\n    ${failure}${formatTestLocation(failureLocation)}`;
+	return `${colorize(`✗ ${testFilePath} failed to load`, ConsoleColor.lightRed)}\n${formatFailure(failure, failureLocation)}`;
+}
+
+/**
+ * Eingerückt, die Stelle hinter der ersten Zeile: Darunter stehen die Zwischenwerte eines assert.
+ */
+function formatFailure(failure: string, location: TestLocation | undefined): string {
+	const [firstRow, ...otherRows] = failure.split('\n');
+	return [firstRow + formatTestLocation(location), ...otherRows]
+		.map(row => `    ${row}`)
+		.join('\n');
 }
 
 function formatTestLocation(location: TestLocation | undefined): string {

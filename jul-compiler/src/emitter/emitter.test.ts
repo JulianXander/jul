@@ -195,7 +195,7 @@ function emitCheckedFunctionBody(code: string, options: EmitOptions = {}): strin
 	const checked = parsed.checked!;
 	const errors = checked.errors.filter(error => errorInfos[error.code].severity === 'error');
 	expect(errors.map(error => error.message)).to.deep.equal([]);
-	const compiled = syntaxTreeToJs(parsed.checkResult!, checked.expressions!, standaloneModule, 'dummy.jul', options);
+	const compiled = syntaxTreeToJs(parsed.checkResult!, checked.expressions!, standaloneModule, 'dummy.jul', { ...options, sourceCode: code });
 	const functionStart = compiled.indexOf('const f = (');
 	const bodyStart = compiled.indexOf(' => {', functionStart) + ' => {'.length;
 	// Mit Parametertypen folgt ein _createFunction, sonst endet f nach dem Arrow.
@@ -1276,9 +1276,10 @@ describe('Emitter assume', () => {
 	});
 	// Auch außerhalb von *.test.jul: geprüft wird jede Datei, die ein Test lädt.
 	it('der Helfer kommt in die Runtime-Namen einer Nicht-Testdatei', () => {
-		const parsed = parseCode('f = (a: Any) => assume(a Integer)', 'dummy.jul');
+		const code = 'f = (a: Any) => assume(a Integer)';
+		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		const { runtimeNames } = syntaxTreeToJsWithMappings(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule, 'dummy.jul', { checkAssertions: true });
+		const { runtimeNames } = syntaxTreeToJsWithMappings(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule, 'dummy.jul', { checkAssertions: true, sourceCode: code });
 		expect(runtimeNames).to.include('_checkAssume');
 	});
 });
@@ -1306,90 +1307,92 @@ describe('Emitter assert', () => {
 	assert(§positiv§ greaterInteger(a 0))`, `
 		return undefined`);
 	});
-	it('ein Aufruf als Bedingung läuft über _assertCall', () => {
+	it('die Bedingung merkt sich ihre Werte, die Meldung entsteht nur bei einem Bruch', () => {
 		expectAssertEmit(`f = (a: Integer) =>
 	assert(§positiv§ greaterInteger(a 0))
 	a`, `
-		void (_assertCall(
-			'greaterInteger',
-			greaterInteger,
-			[
-				a,
+		_assert(
+			(_v) => greaterInteger(
+				_v(0, a),
 				0,
-			],
-		) || _assertFailed(
-			_takeAssertCall(),
-			\`positiv\`,
+			),
+			() => ({ message: \`positiv\`, line: ['greaterInteger(', 0, ' 0)'] }),
 			'dummy.jul',
 			2,
 			2,
-		));
+		);
 		return a`);
 	});
-	// Die Meldung steht im Fehlerzweig und wird nur bei einem Bruch ausgewertet.
 	it('als letzte Zeile liefert es undefined', () => {
 		expectAssertEmit(`f = (a: Integer) =>
-	assert(§a ist §(a)§ greaterInteger(a 0))`, `
-		return void (_assertCall(
-			'greaterInteger',
-			greaterInteger,
-			[
-				a,
-				0,
-			],
-		) || _assertFailed(
-			_takeAssertCall(),
-			\`a ist \${a}\`,
+	assert(§a ist §(a)§ equal(a 0))`, `
+		return _assert(
+			(_v) => _v(0, a) === 0,
+			() => ({ message: \`a ist \${a}\`, line: ['equal(', 0, ' 0)'] }),
 			'dummy.jul',
 			2,
 			2,
-		))`);
+		)`);
 	});
-	it('eine andere Bedingung wird geklammert und ohne Aufruf gemeldet', () => {
+	it('mit Zwischenwerten unter den Argumenten ein Baum', () => {
+		expectAssertEmit(`f = (a: Integer) =>
+	assert(§m§ a.equal(3).not())
+	a`, `
+		_assert(
+			(_v) => !_v(0, _v(1, a) === 3),
+			() => ({ message: \`m\`, tree: [['a.equal(3).not()', 0], ['a.equal(3)', 1], ['a', 2]] }),
+			'dummy.jul',
+			2,
+			2,
+		);
+		return a`);
+	});
+	it('and bleibt &&', () => {
 		expectAssertEmit(`f = (a: Boolean b: Boolean) =>
 	assert(§m§ and(a b))
 	a`, `
-		void ((a && b) || _assertFailed(
-			undefined,
-			\`m\`,
+		_assert(
+			(_v) => _v(0, a) && _v(1, b),
+			() => ({ message: \`m\`, line: ['and(', 0, ' ', 1, ')'] }),
 			'dummy.jul',
 			2,
 			2,
-		));
+		);
 		return a`);
 	});
 	it('Präfixform wie Listenform', () => {
 		expectAssertEmit(`f = (a: Boolean) =>
 	§m§.assert(a)
 	a`, `
-		void ((a) || _assertFailed(
-			undefined,
-			\`m\`,
+		_assert(
+			() => a,
+			() => ({ message: \`m\` }),
 			'dummy.jul',
 			2,
 			2,
-		));
+		);
 		return a`);
 	});
 	it('benannte Argumente wie Listenform', () => {
 		expectAssertEmit(`f = (a: Boolean) =>
 	assert(message = §m§ condition = a)
 	a`, `
-		void ((a) || _assertFailed(
-			undefined,
-			\`m\`,
+		_assert(
+			() => a,
+			() => ({ message: \`m\` }),
 			'dummy.jul',
 			2,
 			2,
-		));
+		);
 		return a`);
 	});
 	// Auch außerhalb von *.test.jul: geprüft wird jede Datei, die ein Test lädt.
-	it('die Helfer kommen in die Runtime-Namen einer Nicht-Testdatei', () => {
-		const parsed = parseCode('f = (a: Integer) =>\n\tassert(§m§ greaterInteger(a 0))\n\ta', 'dummy.jul');
+	it('der Helfer kommt in die Runtime-Namen einer Nicht-Testdatei', () => {
+		const code = 'f = (a: Integer) =>\n\tassert(§m§ greaterInteger(a 0))\n\ta';
+		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		const { runtimeNames } = syntaxTreeToJsWithMappings(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule, 'dummy.jul', { checkAssertions: true });
-		expect(runtimeNames).to.include.members(['_assertCall', '_assertFailed', '_takeAssertCall']);
+		const { runtimeNames } = syntaxTreeToJsWithMappings(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule, 'dummy.jul', { checkAssertions: true, sourceCode: code });
+		expect(runtimeNames).to.include('_assert');
 	});
 	it('ohne checkAssertions fällt es auf oberster Ebene weg', () => {
 		const parsed = parseCode('a = 1\nassert(§m§ greaterInteger(a 0))\nb = 2', 'dummy.jul');

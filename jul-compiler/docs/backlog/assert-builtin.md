@@ -43,8 +43,8 @@ ein Bruch dort gemeldet wird, wo er entsteht.
   obwohl das `assert` wegfällt. Der Checker warnt deshalb bei einer Definition, deren einzige
   Verwendungen in `assert`-Bedingungen liegen, mit dem Hinweis, die Rechnung in eine
   Hilfsfunktion zu verschieben (wie die `get…Error`-Funktionen in yugiohs `invariants.jul`).
-- **Die Meldung nennt den äußersten Aufruf der Bedingung.** Der Emitter legt `_assertCall` um
-  ihn, ein Bruch nennt dann die ausgewerteten Argumente (`equal(1 2) returned false`).
+- **Die Meldung zeigt die Zwischenwerte der Bedingung**, siehe „Zwischenwerte in der Meldung eines
+  `assert`“ in [entscheidungen.md](../entscheidungen.md).
 - **Tests prüfen nur mit `assert`.** Der Callback von `test` liefert `[]`, ein Test ist bestanden,
   wenn kein `assert` oder `assume` verletzt ist und nichts wirft. Zuvor war die letzte Zeile ein
   `Boolean` und die übrigen Prüfungen `assert`s: zwei Schreibweisen für dieselbe Prüfung, die letzte

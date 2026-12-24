@@ -1,0 +1,212 @@
+import { CheckResult, getTypeInfo } from '../checker/check-result.js';
+import { isFunctionType, resolveAlias } from '../checker/type-algebra.js';
+import { Positioned } from '../compiler-errors.js';
+import { _shortenViolationText, AssertDescription } from '../runtime/runtime.js';
+import { forEachChild, ParseExpression, ParseFunctionCall, ParseValueExpression, PositionedExpression } from '../syntax-tree.js';
+
+/**
+ * Welche Zwischenwerte ein verletztes assert zeigt und wie. Entschieden wird vorab am Baum der Bedingung, der
+ * Emitter legt danach nur um das JS der ausgewählten Ausdrücke einen Aufruf, der den Wert merkt (expressionToJs).
+ */
+export interface AssertValues {
+	/** Die Ausdrücke, deren Wert die Bedingung merkt, mit ihrer Id in Quellreihenfolge, von außen nach innen */
+	readonly ids: ReadonlyMap<PositionedExpression, number>;
+	readonly line: AssertDescription['line'];
+	readonly tree: AssertDescription['tree'];
+}
+
+/**
+ * Gezeigt werden Aufrufe, Verzweigungen, Namen und Pfade (`card/stats/atk` als ein Wert, sonst stünde bei
+ * `gameState/turn` der ganze Zustand da). Literale stehen schon im Quelltext, von einem Listenliteral werden nur
+ * die Teile gezeigt. Typen und Funktionen haben keinen lesbaren Wert. Funktionsliterale (Callbacks, Arme einer
+ * Verzweigung) laufen mehrfach oder gar nicht, ihr Inneres hat nicht den einen Wert.
+ *
+ * Hat kein gezeigter Wert selbst Zwischenwerte, sagt ein Baum nicht mehr als der Aufruf mit eingesetzten Werten:
+ * Dann eine Zeile (line), sonst ein Baum (tree).
+ */
+export function getAssertValues(checkResult: CheckResult, condition: ParseValueExpression, sourceRows: readonly string[]): AssertValues {
+	const ids = new Map<PositionedExpression, number>();
+	const tree: [string, number][] = [[getSourceText(condition, sourceRows), 0]];
+	const visit = (expression: PositionedExpression, depth: number): undefined => {
+		if (isShown(checkResult, expression)) {
+			ids.set(expression, ids.size);
+			tree.push([getSourceText(expression, sourceRows), depth]);
+			visitOperands(expression, depth + 1);
+		}
+		else {
+			visitOperands(expression, depth);
+		}
+	};
+	const visitOperands = (expression: PositionedExpression, depth: number): void => {
+		getOperands(expression).forEach(operand => visit(operand, depth));
+	};
+	visitOperands(condition, 1);
+	const isFlat = tree.every(([, depth]) => depth <= 1);
+	if (condition.type === 'functionCall' && isFlat) {
+		return { ids: ids, line: getCallLine(condition, ids, sourceRows), tree: undefined };
+	}
+	return {
+		ids: ids,
+		line: undefined,
+		tree: ids.size
+			? tree
+			: undefined,
+	};
+}
+
+function isShown(checkResult: CheckResult, expression: PositionedExpression): boolean {
+	switch (expression.type) {
+		case 'reference':
+			return expression.name.name !== 'true'
+				&& expression.name.name !== 'false'
+				&& hasReadableValue(checkResult, expression);
+		case 'branching':
+		case 'functionCall':
+		case 'nestedReference':
+			return hasReadableValue(checkResult, expression);
+		default:
+			return false;
+	}
+}
+
+function hasReadableValue(checkResult: CheckResult, expression: ParseExpression): boolean {
+	const type = getTypeInfo(checkResult, expression)?.type;
+	if (!type) {
+		return true;
+	}
+	const resolvedType = resolveAlias(type);
+	return resolvedType.julType !== 'typeOf'
+		&& resolvedType.julType !== 'type'
+		&& !isFunctionType(resolvedType);
+}
+
+/**
+ * Die Teile, deren Werte in den Ausdruck eingehen und die genau dann laufen, wenn er läuft (bei and und or
+ * höchstens dann). Die aufgerufene Funktion gehört nicht dazu.
+ */
+function getOperands(expression: PositionedExpression): PositionedExpression[] {
+	switch (expression.type) {
+		case 'functionLiteral':
+		case 'functionTypeLiteral':
+		case 'dictionaryType':
+			return [];
+		case 'branching':
+			return expression.args
+				? [expression.args]
+				: [];
+		case 'functionCall':
+			return [expression.prefixArgument, expression.arguments].filter(operand => operand !== undefined);
+		case 'nestedReference': {
+			// Nur der ganze Pfad ist ein Wert. Beginnt er mit einem Namen, hat er keine Zwischenwerte.
+			let source: PositionedExpression = expression.source;
+			while (source.type === 'nestedReference') {
+				source = source.source;
+			}
+			return source.type === 'reference'
+				? []
+				: [source];
+		}
+		default: {
+			const children: PositionedExpression[] = [];
+			forEachChild(expression, child => {
+				children.push(child);
+				return undefined;
+			});
+			return children;
+		}
+	}
+}
+
+//#region Quelltext
+
+/**
+ * `f(a 1)`, auch für `a.f(1)`: der Name und die Argumente, gemerkte Werte als Id.
+ */
+function getCallLine(call: ParseFunctionCall, ids: ReadonlyMap<PositionedExpression, number>, sourceRows: readonly string[]): (string | number)[] {
+	const args = call.arguments;
+	const values: PositionedExpression[] = [
+		...call.prefixArgument ? [call.prefixArgument] : [],
+		...args?.type === 'list' || args?.type === 'object' ? args.values : [],
+		...args?.type === 'dictionary' ? args.fields : [],
+	];
+	const functionText = call.functionExpression
+		? getSourceText(call.functionExpression, sourceRows)
+		: '';
+	const parts: (string | number)[] = [`${functionText}(`];
+	values.forEach((value, index) => {
+		if (index) {
+			parts.push(' ');
+		}
+		parts.push(...getSourceParts(value, ids, sourceRows));
+	});
+	parts.push(')');
+	return joinTexts(parts);
+}
+
+/**
+ * Der Quelltext eines Ausdrucks, gemerkte Werte darin als Id.
+ */
+function getSourceParts(expression: PositionedExpression, ids: ReadonlyMap<PositionedExpression, number>, sourceRows: readonly string[]): (string | number)[] {
+	const parts: (string | number)[] = [];
+	let rowIndex = expression.startRowIndex;
+	let columnIndex = expression.startColumnIndex;
+	const addText = (endRowIndex: number, endColumnIndex: number): void => {
+		const text = getSourceText({ startRowIndex: rowIndex, startColumnIndex: columnIndex, endRowIndex: endRowIndex, endColumnIndex: endColumnIndex }, sourceRows);
+		if (text) {
+			parts.push(text);
+		}
+	};
+	const visit = (current: PositionedExpression): void => {
+		const id = ids.get(current);
+		if (id === undefined) {
+			getOperands(current).forEach(visit);
+			return;
+		}
+		addText(current.startRowIndex, current.startColumnIndex);
+		parts.push(id);
+		rowIndex = current.endRowIndex;
+		columnIndex = current.endColumnIndex;
+	};
+	visit(expression);
+	addText(expression.endRowIndex, expression.endColumnIndex);
+	return parts;
+}
+
+function joinTexts(parts: (string | number)[]): (string | number)[] {
+	const joined: (string | number)[] = [];
+	parts.forEach(part => {
+		const previous = joined.at(-1);
+		if (typeof part === 'string' && typeof previous === 'string') {
+			joined[joined.length - 1] = previous + part;
+			return;
+		}
+		joined.push(part);
+	});
+	return joined;
+}
+
+/**
+ * Der Ausschnitt in einer Zeile und gekürzt: Umbrüche samt Einrückung werden zu einem Leerzeichen.
+ */
+function getSourceText(position: Positioned, sourceRows: readonly string[]): string {
+	const rows = sourceRows.slice(position.startRowIndex, position.endRowIndex + 1);
+	if (!rows.length) {
+		// Der Quelltext ist kürzer als beim Parsen: Die Datei hat sich seit dem Laden geändert.
+		return '';
+	}
+	// Das Ende zuerst: Anfang und Ende können in derselben Zeile liegen.
+	rows[rows.length - 1] = rows.at(-1)?.slice(0, position.endColumnIndex) ?? '';
+	rows[0] = rows[0]!.slice(position.startColumnIndex);
+	const text = rows.reduce((previous, row) => {
+		const start = previous.trimEnd();
+		const end = row.trimStart();
+		// An einer Klammer kein Leerzeichen: Aus f( a b ) über mehrere Zeilen wird f(a b).
+		const separator = /[([]$/.test(start) || /^[)\]]/.test(end)
+			? ''
+			: ' ';
+		return start + separator + end;
+	});
+	return _shortenViolationText(text);
+}
+
+//#endregion Quelltext

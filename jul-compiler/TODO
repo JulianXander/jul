@@ -2,6 +2,11 @@
 	-der parameterverweis (parameterReference, nestedReference) ist eine zweite hülle mit derselben falle: jede stelle muss selbst resolvePlaceholders bzw. getParameterUpperBound aufrufen. nach demselben muster absichern (guards nehmen einen typ ohne platzhalter), wenn dort ein fehler auftaucht
 	-vervollständigung von textliteralen (completion.ts): eine union als alias in einer union (Or(§§ Player) mit Player = Or(§x§ §o§)) wird nur gefunden, wenn die normalisierung sie abgeflacht hat, sonst fehlen ihre texte
 	-setCalledFunctionType setzt bei einem parameter als aufgerufenem (callback(x)) keinen funktionstyp, obwohl getCalledFunctionType die schranke kennt. prüfen, ob hover, emitter oder purity davon profitieren
+-zwischenwerte in assert (docs/entscheidungen.md, Zwischenwerte in der Meldung eines assert), offen:
+	-JUL5200 (statisch falsche bedingung) zeigt weiter nur den äußersten aufruf, die gefalteten typen der teilausdrücke gäben denselben baum her
+	-wirft ein teilausdruck, zeigt die meldung keine werte. der begonnene, nicht beendete teilausdruck ist der, der geworfen hat
+	-kommentare in einer mehrzeiligen bedingung stehen mit im angezeigten ausdruck
+	-mehrzeilige meldung im test explorer von vscode und im playground von hand ansehen
 -monorepo (docs/entscheidungen.md, Monorepo), offen:
 	-lsp-snapshot hängt an den ignorierten out-ordnern in jul-examples (die completion für dateipfade listet sie), auf einem frischen klon ohne gebaute beispiele weicht er in einer zeile ab
 	-extension bündeln (client und server mit compiler je zu einer datei): das .vsix enthält heute keine abhängigkeiten (--no-dependencies, copy-modules) und taugt nicht für den marketplace. erst danach wären npm workspaces möglich

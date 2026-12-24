@@ -36,6 +36,15 @@ describe('formatTestResult', () => {
 			durationMs: 1,
 		}))).to.equal('✗ a (a.test.jul:3:1)\n    threw kaputt (b.jul:4:2)');
 	});
+	it('eine mehrzeilige Meldung: die Stelle hinter der ersten Zeile, der Rest eingerückt', () => {
+		expect(stripAnsi(formatTestResult({
+			name: 'a',
+			location: location,
+			failure: 'assert failed: m\n  a.not()  →  false',
+			failureLocation: { file: 'b.jul', row: 4, column: 2 },
+			durationMs: 1,
+		}))).to.equal('✗ a (a.test.jul:3:1)\n    assert failed: m (b.jul:4:2)\n      a.not()  →  false');
+	});
 });
 
 describe('formatTestSummary', () => {
