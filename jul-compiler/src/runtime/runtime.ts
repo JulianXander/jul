@@ -450,7 +450,7 @@ export interface AssertDescription {
 	 */
 	tree?: [text: string, depth: number][];
 	/**
-	 * Aufrufe von deepEqual, deren Unterschiede die Meldung zeigt, wenn sie false ergaben: Id des Aufrufs (-1 für
+	 * Aufrufe von equal und deepEqual, deren Unterschiede die Meldung zeigt, wenn sie false ergaben: Id des Aufrufs (-1 für
 	 * die Bedingung selbst) und seiner beiden Operanden.
 	 */
 	comparisons?: [callId: number, firstId: number, secondId: number][];
@@ -565,7 +565,7 @@ function getDecidingEntryText(
 const maxInlineComparisonLength = 80;
 
 /**
- * In einer Zeile steht höchstens die Bedingung selbst als deepEqual.
+ * In einer Zeile steht höchstens die Bedingung selbst als equal oder deepEqual.
  */
 function getLineDifferences(comparisons: NonNullable<AssertDescription['comparisons']>, values: unknown[]): Difference[] {
 	const comparison = comparisons.find(([callId]) => callId === -1);
@@ -723,20 +723,21 @@ function getDifferenceRows(differences: Difference[], indent: number): string[] 
 	const shown = differences.slice(0, maxDifferenceRows);
 	const width = Math.max(...shown.map(({ path }) => path.length + 1).filter(length => length <= maxAssertTreeColumn), 0);
 	const rows = shown.map(({ path, firstText, secondText }) =>
-		`${indentText}${`${path}:`.padEnd(width)}  ${firstText ?? '<missing>'}  ≠  ${secondText ?? '<missing>'}`);
+		`${indentText}${path && `${path}:`.padEnd(width) + '  '}${firstText ?? '<missing>'}  ≠  ${secondText ?? '<missing>'}`);
 	return differences.length > shown.length
 		? [...rows, `${indentText}… and ${differences.length - shown.length} more`]
 		: rows;
 }
 
 /**
- * Wo sich zwei Werte nach deepEqual unterscheiden, mit Pfad in JUL-Schreibweise (`2/to`). Leer, wenn schon die
+ * Wo sich zwei Werte nach deepEqual unterscheiden, mit Pfad in JUL-Schreibweise (`2/to`). Zwei Texte haben keinen
+ * Pfad, bei ihnen zählt die Stelle im Text, wenn sie nicht ohnehin am Anfang liegt. Sonst leer, wenn schon die
  * Werte selbst verschiedener Art oder keine Kollektionen sind: Dann gibt es keine Stelle darin zu nennen.
  */
 function getDifferences(first: unknown, second: unknown): Difference[] {
 	const differences: Difference[] = [];
 	addDifferences(first, second, '', differences);
-	return differences.filter(({ path }) => path);
+	return differences.filter(({ path }) => path || getSkippedTextLength(first, second));
 }
 
 function addDifferences(first: any, second: any, path: string, differences: Difference[]): void {
@@ -804,25 +805,34 @@ function addEntryDifferences(first: any, second: any, key: string | number, path
 /**
  * So viele Zeichen vor der ersten Abweichung zeigt ein langer Text noch.
  */
-const differenceContextLength = 20;
+export const _differenceContextLength = 20;
 
 /**
- * Zwei lange Texte beginnen kurz vor der ersten Abweichung, sonst läge sie womöglich hinter der Kürzung.
+ * Zwei lange Texte beginnen kurz vor der ersten Abweichung, sonst müsste man sie suchen, oder sie läge hinter der
+ * Kürzung.
  */
 function differingValuesToString(first: unknown, second: unknown): [string, string] {
+	const skippedLength = getSkippedTextLength(first, second);
+	const toText = (value: unknown): string => _shortValueToString(skippedLength
+		? '…' + (value as string).slice(skippedLength)
+		: value);
+	return [toText(first), toText(second)];
+}
+
+/**
+ * Wie viele Zeichen am Anfang zweier verschiedener Texte wegfallen, weil sie gleich sind. 0 bei anderen Werten und
+ * bei Texten, die zusammen kurz sind.
+ */
+function getSkippedTextLength(first: unknown, second: unknown): number {
 	if (typeof first !== 'string' || typeof second !== 'string'
-		|| Math.max(first.length, second.length) <= maxViolationTextLength) {
-		return [_shortValueToString(first), _shortValueToString(second)];
+		|| first.length + second.length <= maxInlineComparisonLength) {
+		return 0;
 	}
 	let differenceIndex = 0;
-	while (first[differenceIndex] === second[differenceIndex]) {
+	while (differenceIndex < first.length && first[differenceIndex] === second[differenceIndex]) {
 		differenceIndex++;
 	}
-	const start = differenceIndex - differenceContextLength;
-	const toText = (text: string): string => _shortValueToString(start > 0
-		? '…' + text.slice(start)
-		: text);
-	return [toText(first), toText(second)];
+	return Math.max(differenceIndex - _differenceContextLength, 0);
 }
 
 function fieldNameToString(name: string): string {

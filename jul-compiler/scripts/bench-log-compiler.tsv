@@ -770,3 +770,9 @@
 2026-12-24 11:40:57	11212ed9+	-	ADV-DEV-56627	yugioh	parse+check	5	24591.30	25180.84	25180.84	Entscheidender Eintrag bei exists und all in assert
 2026-12-24 11:40:57	11212ed9+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1571.12	1704.92	1704.92	Entscheidender Eintrag bei exists und all in assert
 2026-12-24 11:40:57	11212ed9+	-	ADV-DEV-56627	yugioh	parse	5	121.98	129.15	129.15	Entscheidender Eintrag bei exists und all in assert
+2026-12-24 11:49:44	220e0ccc+	-	ADV-DEV-56627	yugioh	parse+check	5	26263.57	27107.47	27107.47	vor: assert zeigt Unterschiede bei equal
+2026-12-24 11:49:44	220e0ccc+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1509.14	1646.19	1646.19	vor: assert zeigt Unterschiede bei equal
+2026-12-24 11:49:44	220e0ccc+	-	ADV-DEV-56627	yugioh	parse	5	124.60	139.07	139.07	vor: assert zeigt Unterschiede bei equal
+2026-12-24 11:52:04	220e0ccc+	-	ADV-DEV-56627	yugioh	parse+check	5	26058.89	26679.56	26679.56	nach: assert zeigt Unterschiede bei equal
+2026-12-24 11:52:04	220e0ccc+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1531.49	1694.65	1694.65	nach: assert zeigt Unterschiede bei equal
+2026-12-24 11:52:04	220e0ccc+	-	ADV-DEV-56627	yugioh	parse	5	125.27	129.55	129.55	nach: assert zeigt Unterschiede bei equal

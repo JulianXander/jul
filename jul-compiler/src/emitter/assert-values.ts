@@ -1,10 +1,10 @@
 import { CheckResult, getTypeInfo } from '../checker/check-result.js';
 import { isFunctionType, resolveAlias } from '../checker/type-algebra.js';
 import { Positioned } from '../compiler-errors.js';
-import { _shortenViolationText, AssertDescription } from '../runtime/runtime.js';
+import { _differenceContextLength, _shortenViolationText, AssertDescription } from '../runtime/runtime.js';
 import { isNamedFunction } from '../parser/parser.js';
 import { getArgumentsByParameter } from '../parser/parser-utils.js';
-import { forEachChild, ParseExpression, ParseFunctionCall, ParseValueExpression, PositionedExpression } from '../syntax-tree.js';
+import { CompileTimeType, forEachChild, ParseExpression, ParseFunctionCall, ParseValueExpression, PositionedExpression } from '../syntax-tree.js';
 
 /**
  * Welche Zwischenwerte ein verletztes assert zeigt und wie. Entschieden wird vorab am Baum der Bedingung, der
@@ -13,7 +13,7 @@ import { forEachChild, ParseExpression, ParseFunctionCall, ParseValueExpression,
 export interface AssertValues {
 	/**
 	 * Die Ausdrücke, deren Wert die Bedingung merkt, mit ihrer Id: erst die gezeigten in Quellreihenfolge, von
-	 * außen nach innen, dann die Operanden von deepEqual und die Listen von exists und all, die nur deren Anzeige
+	 * außen nach innen, dann die Operanden von equal und deepEqual und die Listen von exists und all, die nur deren Anzeige
 	 * braucht.
 	 */
 	readonly ids: ReadonlyMap<PositionedExpression, number>;
@@ -37,8 +37,9 @@ export interface AssertValues {
  * Hat kein gezeigter Wert selbst Zwischenwerte, sagt ein Baum nicht mehr als der Aufruf mit eingesetzten Werten:
  * Dann eine Zeile (line), sonst ein Baum (tree).
  *
- * Bei deepEqual kommen die Unterschiede dazu (comparisons). Dafür merkt sich die Bedingung beide Operanden, auch
- * Literale.
+ * Bei equal und deepEqual kommen die Unterschiede dazu (comparisons). Dafür merkt sich die Bedingung beide
+ * Operanden, auch Literale. Ein equal, dessen Operanden laut Typ keine Stelle zum Zeigen haben (`x.equal(4)`),
+ * bleibt ohne.
  *
  * Bei exists und all kommt der Eintrag dazu, der das Ergebnis entschieden hat (entries): der Treffer bei true
  * bzw. der erste unpassende bei false. Beide hören dort auf, es ist also der zuletzt geprüfte.
@@ -83,9 +84,11 @@ export function getAssertValues(checkResult: CheckResult, condition: ParseValueE
 			return;
 		}
 		const callId = ids.get(call) ?? -1;
-		if (isNamedFunction(functionExpression, 'deepEqual')) {
+		const isEqual = isNamedFunction(functionExpression, 'equal');
+		if (isEqual || isNamedFunction(functionExpression, 'deepEqual')) {
 			const [first, second] = getArgumentsByParameter(call, ['first', 'second']);
-			if (first && second) {
+			if (first && second
+				&& (!isEqual || canDifferInside(checkResult, first) && canDifferInside(checkResult, second))) {
 				comparisons.push([callId, getOrAddId(first), getOrAddId(second)]);
 			}
 			return;
@@ -142,6 +145,35 @@ function hasReadableValue(checkResult: CheckResult, expression: ParseExpression)
 	return resolvedType.julType !== 'typeOf'
 		&& resolvedType.julType !== 'type'
 		&& !isFunctionType(resolvedType);
+}
+
+/**
+ * Ob der Wert eine Kollektion oder ein Text sein kann, in dem sich eine abweichende Stelle zeigen lässt. Im Zweifel
+ * ja, die Laufzeit entscheidet dann am Wert.
+ */
+function canDifferInside(checkResult: CheckResult, expression: ParseExpression): boolean {
+	const type = getTypeInfo(checkResult, expression)?.type;
+	return !type || canTypeDifferInside(resolveAlias(type));
+}
+
+function canTypeDifferInside(type: CompileTimeType): boolean {
+	switch (type.julType) {
+		case 'never':
+		case 'empty':
+		case 'boolean':
+		case 'booleanLiteral':
+		case 'integer':
+		case 'integerLiteral':
+		case 'float':
+		case 'floatLiteral':
+			return false;
+		case 'textLiteral':
+			return type.value.length > _differenceContextLength;
+		case 'or':
+			return type.ChoiceTypes.some(canTypeDifferInside);
+		default:
+			return true;
+	}
 }
 
 /**

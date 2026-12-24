@@ -683,7 +683,7 @@ Gezeigt werden Aufrufe, Verzweigungen, Namen und Feldzugriffe, ein Pfad wie `car
 Wert. Literale, Typen und Funktionen haben keine eigene Zeile, das Innere eines Callbacks auch nicht.
 Was `and` oder `or` nicht mehr auswertet, steht als `<not evaluated>` da.
 
-Bei `deepEqual` stehen darunter die Stellen, an denen sich die beiden Werte unterscheiden, links der
+Bei `equal` und `deepEqual` stehen darunter die Stellen, an denen sich die beiden Werte unterscheiden, links der
 erste, rechts der zweite. Passen die Werte zusammen in eine kurze Zeile, stehen sie stattdessen selbst da:
 ```text
 ✗ Zug (events.test.jul:3:1)
@@ -695,7 +695,13 @@ erste, rechts der zweite. Passen die Werte zusammen in eine kurze Zeile, stehen 
 ```
 `<missing>` steht für ein fehlendes Feld oder einen fehlenden Eintrag, `[]` für den Wert Empty. Bei Listen
 verschiedener Länge zählen gleiche Einträge am Anfang und am Ende nicht als Unterschied. Gezeigt werden
-höchstens zehn Unterschiede, lange Texte erst kurz vor der ersten Abweichung.
+höchstens zehn Unterschiede, lange Texte erst kurz vor der ersten Abweichung. So auch, wenn die beiden Werte
+selbst lange Texte mit gleichem Anfang sind:
+```text
+✗ Bericht (bericht.test.jul:3:1)
+    assert failed: Bericht: bericht(3).equal(expected) returned false (bericht.test.jul:4:2)
+      §…em Spielfeld liegen 3 Monster§  ≠  §…em Spielfeld liegen 4 Monster§
+```
 
 Bei `exists` und `all` steht der Eintrag dabei, der das Ergebnis entschieden hat: der Treffer, wenn `exists`
 `true` liefert, und der erste unpassende, wenn `all` `false` liefert:

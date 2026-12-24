@@ -1363,6 +1363,32 @@ describe('Emitter assert', () => {
 		);
 		return a`);
 	});
+	it('equal mit zwei Texten merkt sich beide Operanden', () => {
+		expectAssertEmit(`f = (a: Text b: Or([] Text)) =>
+	assert(§m§ a.equal(b))
+	a`, `
+		_assert(
+			(_v) => _v(0, a) === _v(1, b),
+			() => ({ message: \`m\`, line: ['equal(', 0, ' ', 1, ')'], comparisons: [[-1, 0, 1]], source: 'a.equal(b)' }),
+			'dummy.jul',
+			2,
+			2,
+		);
+		return a`);
+	});
+	it('equal mit einem kurzen Text-Literal hat keine Unterschiede zu zeigen', () => {
+		expectAssertEmit(`f = (a: Text) =>
+	assert(§m§ a.equal(§b§))
+	a`, `
+		_assert(
+			(_v) => _v(0, a) === \`b\`,
+			() => ({ message: \`m\`, line: ['equal(', 0, ' §b§)'] }),
+			'dummy.jul',
+			2,
+			2,
+		);
+		return a`);
+	});
 	it('exists merkt sich den Index des letzten Aufrufs', () => {
 		expectAssertEmit(`f = (a: List(Integer)) =>
 	assert(§m§ a.exists((value) => value.equal(1)))

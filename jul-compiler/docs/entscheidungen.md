@@ -30,6 +30,10 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   nichts. Ergab ein `deepEqual` der Bedingung `false`, nennt die Meldung die abweichenden Stellen mit Pfad.
   Dafür merkt sich die Bedingung auch Operanden, die Literale sind. Bis 80 Zeichen für beide Werte
   zusammen bleibt es bei der Zeile mit den Werten.
+- **Auch bei `equal`:** Zwei lange Texte beginnen kurz vor der ersten Abweichung. Haben sie keinen längeren
+  gemeinsamen Anfang, sagt die Zeile schon alles. Ein `equal`, dessen Operanden laut Typ Zahlen, Booleans,
+  Empty oder kurze Text-Literale sind, bekommt dafür kein JS. Bei Kollektionen vergleicht `equal` die
+  Referenz, gezeigt werden die Unterschiede im Inhalt. Gibt es keine, stehen beide Werte in der Zeile.
 - **Entscheidender Eintrag bei `exists` und `all`:** Der Treffer bzw. der erste unpassende Eintrag steht
   hinter dem Ergebnis (`true, entry 2: 8`). Beide Funktionen hören dort auf, es genügt also, den Index des
   letzten Aufrufs zu merken (`_recordIndex` um den Callback). Ohne einzelnen Verursacher (`exists` ergab

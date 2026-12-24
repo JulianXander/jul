@@ -260,6 +260,64 @@ ${rows.join('\n')}
 	});
 });
 
+const equalTextCode = `f = (a: Text b: Text) =>
+	assert(§m§ a.equal(b))`;
+
+describe('Meldung eines assert: Unterschiede bei Texten und equal', () => {
+	const start = 'x'.repeat(60);
+	const shownStart = '…' + 'x'.repeat(20);
+
+	it('lange Texte ab der ersten Abweichung', () => {
+		expectFailure(equalTextCode, [start + 'a', start + 'b'], `assert failed: m: a.equal(b) returned false
+  §${shownStart}a§  ≠  §${shownStart}b§`);
+	});
+	it('auch bei deepEqual mit zwei Texten', () => {
+		expectFailure(deepEqualCode, [start + 'a', start + 'b'], `assert failed: m: deepEqual(a b) returned false
+  §${shownStart}a§  ≠  §${shownStart}b§`);
+	});
+	it('ein Text ist der Anfang des anderen', () => {
+		expectFailure(equalTextCode, [start, start + 'b'], `assert failed: m: a.equal(b) returned false
+  §${shownStart}§  ≠  §${shownStart}b§`);
+	});
+	it('ein langes Literal', () => {
+		expectFailure(`f = (a: Text) =>
+	assert(§m§ a.equal(§${start}b§))`, [start + 'a'], `assert failed: m: a.equal(§${start}b§) returned false
+  §${shownStart}a§  ≠  §${shownStart}b§`);
+	});
+	it('kurze Texte bleiben in einer Zeile', () => {
+		expectFailure(equalTextCode, ['a', 'b'], 'assert failed: m: equal(§a§ §b§) returned false');
+	});
+	it('ohne langen gemeinsamen Anfang bleibt es bei der Zeile', () => {
+		expectFailure(equalTextCode, ['a' + start, 'b' + start], `assert failed: m: equal(§a${start}§ §b${start}§) returned false`);
+	});
+	it('ein leerer Text', () => {
+		expectFailure(`f = (a: Text) =>
+	assert(§m§ a.equal(§§))`, [start + start], `assert failed: m: equal(§${start}${start}§ §§) returned false`);
+	});
+	it('im Baum unter dem Aufruf', () => {
+		expectFailure(`f = (a: Text b: Text) =>
+	assert(§m§ and(a.equal(b) true))`, [start + 'a', start + 'b'], `assert failed: m
+  and(a.equal(b) true)  →  false
+    a.equal(b)          →  false
+      §${shownStart}a§  ≠  §${shownStart}b§
+      a                 →  §${start}a§
+      b                 →  §${start}b§`);
+	});
+	it('ein Feld mit langem Text', () => {
+		expectFailure(deepEqualCode, [{ a: start + 'a' }, { a: start + 'b' }], `assert failed: m: deepEqual(a b) returned false
+  a:  §${shownStart}a§  ≠  §${shownStart}b§`);
+	});
+	it('equal mit Kollektionen nennt die abweichenden Stellen', () => {
+		expectFailure(`f = (a: Any b: Any) =>
+	assert(§m§ a.equal(b))`, [createEvent(1), createEvent(2)], `assert failed: m: a.equal(b) returned false
+  gameCardId:  1  ≠  2`);
+	});
+	it('equal mit inhaltsgleichen Kollektionen hat keine', () => {
+		expectFailure(`f = (a: Any b: Any) =>
+	assert(§m§ a.equal(b))`, [[start, start], [start, start]], `assert failed: m: equal([§${start}§ §${start}§] [§${start}§ §${start}§]) returned false`);
+	});
+});
+
 describe('Meldung eines assert: der entscheidende Eintrag bei exists und all', () => {
 	it('exists mit Treffer nennt ihn', () => {
 		expectFailure(`f = (xs: List(Integer)) =>
