@@ -1098,6 +1098,51 @@ useType(isLegal)`);
 			],
 		});
 	});
+	// Not(Integer) überlappt Or([] Integer) und ist nicht Teilmenge von Empty. Erst gegen den Rest,
+	// der nach [Empty] bleibt, zeigt sich, dass der Kopf nichts mehr trifft.
+	it('Not eines Typs, dessen übrige Choices schon abgefangen sind, ist unerreichbar', () => {
+		expectErrorCodes(`f = (value: Or([] Integer)) =>
+	value ?
+		[Empty] => 1
+		[Not(Integer)] => 2
+	3`, [ErrorCode.unreachableBranch]);
+	});
+	it('Not eines Or von Literalen, dessen übrige Choices schon abgefangen sind, ist unerreichbar', () => {
+		expectErrorCodes(`f = (value: Or([] §a§ §b§)) =>
+	value ?
+		[Empty] => 1
+		[Not(Or(§a§ §b§))] => 2
+	3`, [ErrorCode.unreachableBranch]);
+	});
+	it('der Basistyp hinter allen Literalen ist unerreichbar', () => {
+		expectErrorCodes(`f = (value: Or(§a§ §b§)) =>
+	value ?
+		[§a§] => 1
+		[§b§] => 2
+		[Text] => 3`, [ErrorCode.unreachableBranch]);
+	});
+	it('Not eines Typs ist erreichbar, solange ein anderer Choice übrig ist', () => {
+		expectErrorCodes(`f = (value: Or([] Integer Text)) =>
+	value ?
+		[Empty] => 1
+		[Not(Integer)] => 2
+	3`, []);
+	});
+	it('der Basistyp ist erreichbar, solange ein Literal übrig ist', () => {
+		expectErrorCodes(`f = (value: Or(§a§ §b§)) =>
+	value ?
+		[§a§] => 1
+		[Text] => 2`, []);
+	});
+	// Das Prädikat fängt nur vielleicht: Der Integer-Choice ist nicht sicher abgefangen.
+	it('ein Prädikat davor macht den Kopf nicht unerreichbar', () => {
+		expectErrorCodes(`isEven = (value: Integer) => value.modulo(2).equal(0)
+f = (value: Or([] Integer)) =>
+	value ?
+		[isEven] => 1
+		[Empty] => 2
+		[Integer] => 3`, []);
+	});
 	it('catch-all-after-exhaustive-branches-is-unreachable', () => {
 		expectCheck(`f = (value: Or(Integer Empty)) =>
 	value ?

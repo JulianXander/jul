@@ -746,3 +746,9 @@
 2026-12-23 17:49:19	ea96fc96+	-	ADV-DEV-56627	yugioh	parse+check	5	25215.23	26195.20	26195.20	nach: catch-all unerreichbar, beweis nur für catch-all-köpfe
 2026-12-23 17:49:19	ea96fc96+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1667.02	1758.05	1758.05	nach: catch-all unerreichbar, beweis nur für catch-all-köpfe
 2026-12-23 17:49:19	ea96fc96+	-	ADV-DEV-56627	yugioh	parse	5	125.04	128.86	128.86	nach: catch-all unerreichbar, beweis nur für catch-all-köpfe
+2026-12-24 08:39:51	6196298e	-	ADV-DEV-56627	yugioh	parse+check	5	25616.47	25928.79	25928.79	vor: tote Zweige gegen den Rest je Choice
+2026-12-24 08:39:51	6196298e	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1573.31	1639.19	1639.19	vor: tote Zweige gegen den Rest je Choice
+2026-12-24 08:39:51	6196298e	-	ADV-DEV-56627	yugioh	parse	5	124.71	143.75	143.75	vor: tote Zweige gegen den Rest je Choice
+2026-12-24 08:43:11	6196298e+	-	ADV-DEV-56627	yugioh	parse+check	5	25323.66	26716.61	26716.61	nach: tote Zweige gegen den Rest je Choice
+2026-12-24 08:43:11	6196298e+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1483.53	1604.09	1604.09	nach: tote Zweige gegen den Rest je Choice
+2026-12-24 08:43:11	6196298e+	-	ADV-DEV-56627	yugioh	parse	5	117.88	149.05	149.05	nach: tote Zweige gegen den Rest je Choice

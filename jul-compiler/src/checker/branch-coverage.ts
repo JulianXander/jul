@@ -14,6 +14,7 @@ import {
 	isFunctionType,
 	isParametersType,
 	isSubtypeOf,
+	isUnionType,
 	resolveAlias,
 	typeEquals,
 	typesOverlap,
@@ -515,8 +516,9 @@ function getNormalizedType(restType: RestType): CompileTimeType {
 /**
  * Beweisbar kein gemeinsamer Wert: Der Kopf überlappt die Quelle nicht, auch nicht mit allem, was
  * ein Prädikat im Kopf vielleicht fängt, oder die vorherigen Köpfe fangen schon alles davon ab
- * (derselbe Kopf über die Identität). Bei einem Prädikat entscheidet erst der Schnitt
- * (isEven ∩ Not(isEven) ist leer).
+ * (derselbe Kopf über die Identität). Bei einem Or als Quelle kann beides je Choice verschieden
+ * zutreffen, deshalb zählt danach jeder Choice für sich. Bei einem Prädikat entscheidet erst der
+ * Schnitt (isEven ∩ Not(isEven) ist leer).
  */
 function areTypesDisjoint(restType: RestType, headType: CompileTimeType): boolean {
 	if (isAnyType(headType)) {
@@ -531,10 +533,30 @@ function areTypesDisjoint(restType: RestType, headType: CompileTimeType): boolea
 			|| isSubtypeOf(upperHeadType, getLowerBoundType(getSubtractedType(restType))) === true)) {
 		return true;
 	}
+	if (missesRemainingChoices(restType, upperHeadType)) {
+		return true;
+	}
 	if (upperHeadType === headType) {
 		return false;
 	}
 	return isNeverType(createNormalizedIntersectionType([getNormalizedType(restType), headType]));
+}
+
+/**
+ * Ob der Kopf keinen Choice der Quelle trifft, den die vorherigen Köpfe übrig gelassen haben.
+ * Nach [Empty] überlappt Not(Integer) zwar noch Or([] Integer), aber nur im Empty, das schon
+ * abgefangen ist.
+ */
+function missesRemainingChoices(restType: RestType, upperHeadType: CompileTimeType): boolean {
+	const source = resolveAlias(restType.source);
+	if (!restType.subtracted.length
+		|| !isUnionType(source)) {
+		return false;
+	}
+	const caughtType = getLowerBoundType(getSubtractedType(restType));
+	return source.ChoiceTypes.every(choice =>
+		typesOverlap(choice, upperHeadType) === false
+		|| isSubtypeOf(choice, caughtType) === true);
 }
 
 /** Was der Kopf an dieser Stelle nicht sicher fängt. undefined: nichts. */
