@@ -539,3 +539,15 @@
 2026-12-02 10:20:28	d97d78e+	jul-compiler 1b907f1+	ADV-DEV-56627	yugioh	signatureHelp	594	0.06	0.11	0.35	nach Branching-Postfix
 2026-12-02 10:20:28	d97d78e+	jul-compiler 1b907f1+	ADV-DEV-56627	yugioh	documentSymbol	3	9.46	9.47	9.47	nach Branching-Postfix
 2026-12-02 10:20:28	d97d78e+	jul-compiler 1b907f1+	ADV-DEV-56627	yugioh	semanticTokens	3	10.82	12.27	12.27	nach Branching-Postfix
+2026-12-24 09:37:11	1d61e0d5+	jul-compiler 1d61e0d5+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	53	14.41	275.70	2529.04	nach type guards resolved
+2026-12-24 09:37:11	1d61e0d5+	jul-compiler 1d61e0d5+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	364.58	391.94	391.94	nach type guards resolved
+2026-12-24 09:37:11	1d61e0d5+	jul-compiler 1d61e0d5+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	301.44	375.88	375.88	nach type guards resolved
+2026-12-24 09:37:11	1d61e0d5+	jul-compiler 1d61e0d5+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	958.46	1027.04	1027.04	nach type guards resolved
+2026-12-24 09:37:11	1d61e0d5+	jul-compiler 1d61e0d5+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	489.23	516.07	516.07	nach type guards resolved
+2026-12-24 09:37:11	1d61e0d5+	jul-compiler 1d61e0d5+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	807.31	808.48	808.48	nach type guards resolved
+2026-12-24 09:37:11	1d61e0d5+	jul-compiler 1d61e0d5+	ADV-DEV-56627	yugioh	hover	591	0.08	0.18	0.74	nach type guards resolved
+2026-12-24 09:37:11	1d61e0d5+	jul-compiler 1d61e0d5+	ADV-DEV-56627	yugioh	definition	591	0.06	0.13	4.41	nach type guards resolved
+2026-12-24 09:37:11	1d61e0d5+	jul-compiler 1d61e0d5+	ADV-DEV-56627	yugioh	completion	591	2.01	2.83	5.89	nach type guards resolved
+2026-12-24 09:37:11	1d61e0d5+	jul-compiler 1d61e0d5+	ADV-DEV-56627	yugioh	signatureHelp	591	0.06	0.10	3.10	nach type guards resolved
+2026-12-24 09:37:11	1d61e0d5+	jul-compiler 1d61e0d5+	ADV-DEV-56627	yugioh	documentSymbol	3	8.49	8.87	8.87	nach type guards resolved
+2026-12-24 09:37:11	1d61e0d5+	jul-compiler 1d61e0d5+	ADV-DEV-56627	yugioh	semanticTokens	3	12.26	12.52	12.52	nach type guards resolved

@@ -514,6 +514,22 @@ describe('getCompletionItems', () => {
 		expect(mapItem?.insertText).to.equal('.map($0)');
 	});
 
+	it('bietet hinter einem Wert auch eine Funktion an, deren Typ ein Alias ist', () => {
+		const items = completionItems(`Increment = (a: Integer) :> Integer
+increment: Increment = (a: Integer) => a
+x = 1|
+`);
+		expect(items.find(item => item.label === 'increment')?.insertText).to.equal('.increment()$0');
+	});
+
+	it('schlägt die Felder eines Werts vor, dessen Typ ein Alias ist', () => {
+		const items = completionItems(`Point = [x: Integer y: Integer]
+point: Point = [x = 1 y = 2]
+z = point/|
+`);
+		expect(items.map(item => item.label)).to.include.members(['x', 'y']);
+	});
+
 	it('bietet hinter einem Wert nur Funktionen an', () => {
 		const items = completionItems('a = 1\nx = []|\n');
 		expect(items.some(item => item.label === 'a')).to.equal(false);

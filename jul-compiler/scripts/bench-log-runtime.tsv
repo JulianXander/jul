@@ -2468,3 +2468,46 @@
 2026-12-20 15:40:51	9afc838+	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	23.67	26.20	26.20	Schritt 9 eigener Bundler: Emitter nur Bundle-Modus
 2026-12-20 15:40:51	9afc838+	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	102.72	109.12	109.12	Schritt 9 eigener Bundler: Emitter nur Bundle-Modus
 2026-12-20 15:40:51	9afc838+	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	57.35	63.37	63.37	Schritt 9 eigener Bundler: Emitter nur Bundle-Modus
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	deep-equal/lists	15	68.17	71.03	71.03	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	deep-equal/dictionaries	15	100.14	114.38	114.38	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	deep-equal/nested	15	350.66	358.82	358.82	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	recursion/sumTo	15	6032.75	8182.20	8182.20	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrComplex	15	6.71	8.76	8.76	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	branching/textListOrDictionary	15	6.68	7.25	7.25	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	branching/tagField	15	6.67	6.99	6.99	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	branching/literalUnion	15	6.87	7.25	7.25	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrIntegerUnion	15	6.73	6.99	6.99	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	branching/errorOrBoundState	15	6.43	13.49	13.49	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	branching/notGuard	15	6.27	6.98	6.98	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	branching/notRecordGuard	15	6.03	6.26	6.26	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrBoundState	15	6.06	6.29	6.29	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	branching/boundStateHead	15	6.03	6.66	6.66	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	branching/boundHead	15	6.11	6.39	6.39	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	branching/textOrBoundHead	15	6.30	7.58	7.58	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	branching/greaterCall	15	6.59	12.03	12.03	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	named-arguments/positional	15	5.58	6.62	6.62	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	named-arguments/namedInOrder	15	5.47	6.71	6.71	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	callbacks/countAbove	15	284.30	318.32	318.32	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	comparison/countEqual	15	86.34	108.35	108.35	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	comparison/countDifferent	15	257.94	281.43	281.43	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	callbacks/countSmall	15	28.91	30.41	30.41	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithIndex	15	140.01	154.46	154.46	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithoutIndex	15	106.22	129.96	129.96	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	list-search/containsBoth	15	11.91	16.30	16.30	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	list-search/hasAnyOf	15	203.88	217.19	217.19	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	board-update/removeCards	15	242.97	260.34	260.34	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	list-search/removeIfPresent	15	173.00	182.31	182.31	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	list-concat/flattenShort	15	25.69	30.65	30.65	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	list-concat/concatLists	15	21.96	26.56	26.56	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	list-concat/mergeDictionaries	15	34.73	42.06	42.06	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	record-update/nextTurn	15	21.60	23.13	23.13	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	record-update/nextTwice	15	37.72	42.21	42.21	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	field-access/unitScore	15	7.45	8.41	8.41	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	object-shapes/sumAtk	15	78.80	87.65	87.65	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	object-shapes/attackRound	15	1191.27	1211.40	1211.40	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	json/small	15	4158.37	4416.63	4416.63	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	json/large	15	4147672.00	4290002.00	4290002.00	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	json/texts	15	492565.00	507756.50	507756.50	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	25.70	27.33	27.33	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	115.42	120.14	120.14	nach type guards resolved
+2026-12-24 09:31:54	1d61e0d5+	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	56.75	59.47	59.47	nach type guards resolved

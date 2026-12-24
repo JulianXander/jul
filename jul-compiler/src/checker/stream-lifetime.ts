@@ -7,9 +7,10 @@ import {
 	ParseFunctionCall,
 	ParseValueExpression,
 	PositionedExpression,
+	ResolvedType,
 } from '../syntax-tree.js';
 import { last } from '../util.js';
-import { resolvePlaceholders } from './type-algebra.js';
+import { resolveAlias, resolvePlaceholders } from './type-algebra.js';
 
 /**
  * Lebensdauer von Streams, siehe docs/stream-lifetimes.md: Ein Stream aus einer Quelle, die nicht
@@ -202,12 +203,14 @@ function getArgumentValues(args: ParseFunctionCall['arguments']): ParseValueExpr
  * Aufgelöst wird nur, was noch auf etwas anderes verweist. Ein konkreter Typ wie eine Funktion
  * oder ein Text wird nie zum Stream, der Durchgang läuft über jeden Aufruf der Datei.
  */
-function resolveIfPlaceholder(type: CompileTimeType): CompileTimeType {
+function resolveIfPlaceholder(type: CompileTimeType): ResolvedType {
 	switch (type.julType) {
 		case 'parameterReference':
 		case 'nestedReference':
 		case 'alias':
-			return resolvePlaceholders(type);
+			// resolvePlaceholders hält vor dem Ziel eines Alias an, ein Stream-Alias als Rückgabetyp
+			// wäre sonst kein Stream.
+			return resolveAlias(resolvePlaceholders(type));
 		default:
 			return type;
 	}

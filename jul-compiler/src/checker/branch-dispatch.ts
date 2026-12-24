@@ -3,6 +3,7 @@ import {
 	CompileTimeDictionaryLiteralType,
 	CompileTimeType,
 	ParseBranching,
+	ResolvedType,
 	ParseValueExpression,
 	getOwnField,
 } from '../syntax-tree.js';
@@ -91,7 +92,7 @@ export type BranchFallback =
 /** Was ein branch vom Argument verlangt */
 type BranchRequirement =
 	| { kind: 'catchAll'; }
-	| { kind: 'type'; type: CompileTimeType; }
+	| { kind: 'type'; type: ResolvedType; }
 	;
 
 //#endregion Typen
@@ -235,7 +236,7 @@ function getBranchRequirement(checkResult: CheckResult, branch: ParseValueExpres
 	return getRequirementForType(resolveAlias(paramsType.ElementTypes[0]!));
 }
 
-function getRequirementForType(type: CompileTimeType | undefined): BranchRequirement | undefined {
+function getRequirementForType(type: ResolvedType | undefined): BranchRequirement | undefined {
 	if (!type
 		|| type.julType === 'any') {
 		return { kind: 'catchAll' };
@@ -263,7 +264,7 @@ type BranchStep = { test: BranchTest; remaining: CompileTimeType[]; partial?: bo
  */
 function getBranchStep(
 	remaining: CompileTimeType[],
-	required: CompileTimeType,
+	required: ResolvedType,
 ): BranchStep | undefined {
 	if (required.julType === 'not') {
 		return getNotStep(remaining, required.SourceType);
@@ -325,7 +326,7 @@ function negateBranchTest(test: BranchTest): BranchTest {
  */
 function getBoundStep(
 	remaining: CompileTimeType[],
-	required: CompileTimeType,
+	required: ResolvedType,
 ): BranchStep | undefined {
 	if (required.julType !== 'bound') {
 		return undefined;
@@ -451,7 +452,7 @@ function getLiteralJsKind(value: LiteralValue | undefined): JsKind {
 
 function getKindStep(
 	remaining: CompileTimeType[],
-	required: CompileTimeType,
+	required: ResolvedType,
 ): BranchStep | undefined {
 	const literal = getLiteralValue(required);
 	if (literal !== undefined) {
@@ -973,7 +974,7 @@ function getSingletonValues(type: CompileTimeType): Array<LiteralValue | undefin
 	return values;
 }
 
-function getLiteralValue(type: CompileTimeType): LiteralValue | undefined {
+function getLiteralValue(type: ResolvedType): LiteralValue | undefined {
 	switch (type.julType) {
 		case 'booleanLiteral':
 		case 'integerLiteral':

@@ -7,12 +7,13 @@ import {
 	forEachChild,
 	ParsedFile,
 	PositionedExpression,
+	ResolvedType,
 	SymbolDefinition,
 	SymbolTable,
 	TypeInfo,
 } from 'jul-compiler/out/syntax-tree.js';
 import { findSymbolInScopesWithBuiltIns, getScopeSymbolTypeInfo } from 'jul-compiler/out/checker/checker.js';
-import { isFunctionType, isTypeOfType } from 'jul-compiler/out/checker/type-algebra.js';
+import { isFunctionType, isTypeOfType, resolveAlias } from 'jul-compiler/out/checker/type-algebra.js';
 import { pushScope } from './symbol-lookup.js';
 
 // Die Grammatik rät den Bezeichnertyp an der Schreibweise. Der checker weiß ihn - Werte und Typen
@@ -111,7 +112,7 @@ function addSemanticToken(
 			// true/false bekommen keinen Semantic Token: sie sollen wie Literale gefärbt werden
 			// (Grammatik-Scope constant.language.boolean.jul), nicht wie eine eingebaute Variable
 			// oder ein Typ-Pattern (z.B. [true] => ...  löst als TypeOf(booleanLiteral) auf).
-			const referencedType = getTypeInfo(checkResult, expression)?.type;
+			const referencedType = getResolvedTypeOf(getTypeInfo(checkResult, expression));
 			if (referencedType?.julType === 'booleanLiteral'
 				|| (isTypeOfType(referencedType) && referencedType.value.julType === 'booleanLiteral')) {
 				return;
@@ -137,7 +138,7 @@ function addSemanticToken(
 			if (keywordFunctionNames.includes(expression.name.name)) {
 				return;
 			}
-			const definedType = getTypeInfo(checkResult, expression)?.type;
+			const definedType = getResolvedTypeOf(getTypeInfo(checkResult, expression));
 			if (definedType?.julType === 'booleanLiteral'
 				|| (isTypeOfType(definedType) && definedType.value.julType === 'booleanLiteral')) {
 				return;
@@ -163,7 +164,7 @@ function addSemanticToken(
 			pushSemanticToken(
 				tokens,
 				expression.name,
-				isTypeValue(getTypeInfo(checkResult, expression)?.type) ? 'type' : 'parameter',
+				isTypeValue(getResolvedTypeOf(getTypeInfo(checkResult, expression))) ? 'type' : 'parameter',
 				['declaration']);
 			return;
 		case 'destructuringField': {
@@ -213,19 +214,17 @@ function getSemanticTokenType(
 	// Mit Alias (enabled = value) ist der Name nur eine lokale Konstante, kein Parameter.
 	if (symbol?.definition?.type === 'parameter' && !symbol.definition.source) {
 		// Ein Parameter vom Typ Type (T: Type) steht für einen Typ und wird wie einer gefärbt.
-		return isTypeValue(getTypeInfo(checkResult, symbol.definition)?.type)
+		return isTypeValue(getResolvedTypeOf(getTypeInfo(checkResult, symbol.definition)))
 			? 'type'
 			: 'parameter';
 	}
-	// Der unaufgelöste Typ genügt: gefragt ist die Art des Bezeichners, nicht sein Inhalt.
-	// resolvePlaceholders pro Referenz kostet mehr als der ganze restliche Durchlauf.
-	const type = getFunctionValueType(typeInfo) ?? typeInfo?.type;
+	const type = getFunctionValueType(typeInfo) ?? getResolvedTypeOf(typeInfo);
 	if (isTypeValue(type)) {
 		return 'type';
 	}
 	if (isFunctionType(type)) {
 		// Wie List oder Or: eine Funktion, die sicher einen Typ liefert. Bei Any bleibt es function.
-		return isTypeValue(type.ReturnType)
+		return isTypeValue(resolveAlias(type.ReturnType))
 			? 'typeConstructor'
 			: 'function';
 	}
@@ -236,9 +235,9 @@ function getSemanticTokenType(
  * Der Wert ist selbst ein Typ, kein Wert dieses Typs. Ein Tuple-Literal, dessen Elemente alle
  * Typen sind (auch verschachtelt, z.B. [[Cell Cell] [Cell Cell]]), ist ein Tuple-Typ.
  */
-function isTypeValue(type: CompileTimeType | undefined): boolean {
+function isTypeValue(type: ResolvedType | undefined): boolean {
 	if (type?.julType === 'tuple') {
-		return type.ElementTypes.length > 0 && type.ElementTypes.every(isTypeValue);
+		return type.ElementTypes.length > 0 && type.ElementTypes.every(elementType => isTypeValue(resolveAlias(elementType)));
 	}
 	return isTypeOfType(type) || type?.julType === 'type';
 }
@@ -269,14 +268,23 @@ function getSemanticTokenModifiers(
  * Funktionsliteral kann als TypeOf(Funktion) ankommen - das ist der Funktionswert selbst, kein Typ.
  */
 function getFunctionValueType(typeInfo: TypeInfo | undefined): CompileTimeFunctionType | undefined {
-	const type = typeInfo?.type;
+	const type = getResolvedTypeOf(typeInfo);
 	if (isFunctionType(type)) {
 		return type;
 	}
-	if (isTypeOfType(type) && isFunctionType(type.value)) {
+	// TypeOf(Alias) ist der Typname selbst, nicht der Funktionswert: hier nicht auflösen.
+	if (isTypeOfType(type) && type.value.julType !== 'alias' && isFunctionType(type.value)) {
 		return type.value;
 	}
 	return undefined;
+}
+
+/**
+ * Der Typ ohne Alias, aber mit Platzhaltern: gefragt ist die Art des Bezeichners, nicht sein Inhalt.
+ * resolvePlaceholders pro Referenz kostet mehr als der ganze restliche Durchlauf.
+ */
+function getResolvedTypeOf(typeInfo: TypeInfo | undefined): ResolvedType | undefined {
+	return typeInfo && resolveAlias(typeInfo.type);
 }
 
 function pushSemanticToken(

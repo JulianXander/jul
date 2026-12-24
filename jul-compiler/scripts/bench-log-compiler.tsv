@@ -752,3 +752,9 @@
 2026-12-24 08:43:11	6196298e+	-	ADV-DEV-56627	yugioh	parse+check	5	25323.66	26716.61	26716.61	nach: tote Zweige gegen den Rest je Choice
 2026-12-24 08:43:11	6196298e+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1483.53	1604.09	1604.09	nach: tote Zweige gegen den Rest je Choice
 2026-12-24 08:43:11	6196298e+	-	ADV-DEV-56627	yugioh	parse	5	117.88	149.05	149.05	nach: tote Zweige gegen den Rest je Choice
+2026-12-24 08:52:17	1d61e0d5+	-	ADV-DEV-56627	yugioh	parse+check	5	23868.10	26094.51	26094.51	vor type guards resolved
+2026-12-24 08:52:17	1d61e0d5+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1543.18	1754.30	1754.30	vor type guards resolved
+2026-12-24 08:52:17	1d61e0d5+	-	ADV-DEV-56627	yugioh	parse	5	124.23	162.51	162.51	vor type guards resolved
+2026-12-24 09:21:34	1d61e0d5+	-	ADV-DEV-56627	yugioh	parse+check	5	25877.34	26792.90	26792.90	nach type guards resolved
+2026-12-24 09:21:34	1d61e0d5+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1687.05	1733.04	1733.04	nach type guards resolved
+2026-12-24 09:21:34	1d61e0d5+	-	ADV-DEV-56627	yugioh	parse	5	119.91	127.34	127.34	nach type guards resolved

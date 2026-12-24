@@ -4593,7 +4593,7 @@ semanticTokens
   44:3 signatureHelp: kein
   58:8 hover: ```jul Or(§§ Player) ```
   58:8 definition: kein
-  58:8 completion: n=145 allEqual,applyDelta,checkWinner
+  58:8 completion: n=3 ,x,o
   58:8 signatureHelp: kein
   72:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
   72:3 definition: jul-core-lib:/core-lib.jul:1758:1
@@ -4605,7 +4605,7 @@ semanticTokens
   85:3 signatureHelp: ( gameState: GameState rowIndex: Or(1 2 3) columnIndex: Or(1 2 3) ) -> GameStateChange param=0
   99:10 hover: ```jul Or(§§ Player) ```
   99:10 definition: kein
-  99:10 completion: n=40 List,And,Or
+  99:10 completion: n=3 ,x,o
   99:10 signatureHelp: kein
   113:4 hover: ```jul () ```
   113:4 definition: kein
@@ -4633,7 +4633,7 @@ semanticTokens
   180:31 signatureHelp: kein
   194:8 hover: ```jul Or(§§ Player) ```
   194:8 definition: kein
-  194:8 completion: n=40 List,And,Or
+  194:8 completion: n=3 ,x,o
   194:8 signatureHelp: kein
   208:9 hover: ```jul [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] ```
   208:9 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:11:2
@@ -4669,7 +4669,7 @@ semanticTokens
   303:9 signatureHelp: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean param=0
   317:8 hover: ```jul Or(§§ Player) ```
   317:8 definition: kein
-  317:8 completion: n=40 List,And,Or
+  317:8 completion: n=3 ,x,o
   317:8 signatureHelp: kein
 
 === ui/tic-tac-toe/tic-tac-toe.jul
@@ -4829,7 +4829,7 @@ semanticTokens
   33:16 signatureHelp: kein
   37:7 hover: ```jul Or(§§ Player) ```
   37:7 definition: kein
-  37:7 completion: n=156 elementById,setEnabled,setText
+  37:7 completion: n=3 ,x,o
   37:7 signatureHelp: kein
   41:1 hover: ```jul [ gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] currentPlayer: Player statu...
   41:1 definition: kein

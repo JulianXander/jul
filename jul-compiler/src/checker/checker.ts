@@ -9,6 +9,7 @@ import {
 	CompileTimeFunctionType,
 	CompileTimeLengthOfType,
 	CompileTimeType,
+	ResolvedType,
 	createCompileTimeConcatType,
 	createCompileTimeComplementType,
 	createCompileTimeDictionaryLiteralType,
@@ -132,6 +133,10 @@ import {
 	getNamedAccess,
 	hasKnownFields,
 	hasKnownLength,
+	asDictionaryLiteralType,
+	asFunctionType,
+	asParametersType,
+	getWrittenParameters,
 	isDictionaryLiteralType,
 	isDictionaryType,
 	isFunctionType,
@@ -466,8 +471,8 @@ export function getNativeFieldsType(
 		&& value.arguments
 		? getArgValueExpressions(value.arguments)[2]
 		: undefined;
-	const fieldsType = fieldsArgument && valueOf(getTypeInfo(coreLibResult, fieldsArgument)?.type);
-	if (!isDictionaryLiteralType(fieldsType)
+	const fieldsType = asDictionaryLiteralType(fieldsArgument && valueOf(getTypeInfo(coreLibResult, fieldsArgument)?.type));
+	if (!fieldsType
 		|| !fieldsType.declaration) {
 		throw new Error(`${name} in der core-lib braucht ein Record-Typ-Literal als Fields von native.`);
 	}
@@ -727,15 +732,16 @@ function findParameterSymbol(
  * Unverändert kommt derselbe Funktionstyp zurück.
  */
 function instantiateCallbackSignature(
-	calledFunction: CompileTimeType,
+	calledFunction: CompileTimeFunctionType,
 	argsType: CompileTimeType,
 	callbackType: CompileTimeFunctionType,
 ): CompileTimeFunctionType {
 	const callbackParamsType = callbackType.ParamsType;
+	const callbackParameters = asParametersType(callbackParamsType);
 	let changed = false;
-	const instantiatedParamsType = isParametersType(callbackParamsType)
+	const instantiatedParamsType = callbackParameters
 		? createParametersType(
-			callbackParamsType.singleNames.map(callbackParameter => {
+			callbackParameters.singleNames.map(callbackParameter => {
 				const callbackParameterType = callbackParameter.type;
 				if (!callbackParameterType) {
 					return callbackParameter;
@@ -747,7 +753,7 @@ function instantiateCallbackSignature(
 				changed = true;
 				return { name: callbackParameter.name, type: instantiated };
 			}),
-			callbackParamsType.rest)
+			callbackParameters.rest)
 		: callbackParamsType;
 	const instantiatedReturnType = dereferenceArgumentTypesNested(calledFunction, argsType, callbackType.ReturnType);
 	if (instantiatedReturnType !== callbackType.ReturnType) {
@@ -775,10 +781,10 @@ function instantiateCallbackSignature(
  * nachzurüsten zerstört die Auflösung generischer Rückgabetypen (`TypeOf(callback)/ReturnType`).
  */
 function dereferenceCallbackParams(
-	calledFunction: CompileTimeType,
+	calledFunction: CompileTimeFunctionType,
 	argsType: CompileTimeType,
-	paramsType: CompileTimeType,
-): CompileTimeType {
+	paramsType: ResolvedType,
+): ResolvedType {
 	if (!isParametersType(paramsType)) {
 		return paramsType;
 	}
@@ -788,7 +794,8 @@ function dereferenceCallbackParams(
 		if (!parameterType) {
 			return parameter;
 		}
-		if (!isFunctionType(parameterType)) {
+		const callbackType = asFunctionType(parameterType);
+		if (!callbackType) {
 			// Ein Parametertyp wie `TypeOf(stream$)/ValueType` verweist auf ein anderes Argument und
 			// wird erst mit dessen Typ prüfbar.
 			const dereferenced = dereferenceArgumentTypesNested(calledFunction, argsType, parameterType);
@@ -798,8 +805,9 @@ function dereferenceCallbackParams(
 			changed = true;
 			return { name: parameter.name, type: dereferenced };
 		}
-		const instantiatedCallbackType = instantiateCallbackSignature(calledFunction, argsType, parameterType);
-		if (instantiatedCallbackType === parameterType) {
+		const instantiatedCallbackType = instantiateCallbackSignature(calledFunction, argsType, callbackType);
+		// Unverändert bleibt der Parameter, wie er geschrieben ist (mit Aliasnamen für die Anzeige).
+		if (instantiatedCallbackType === callbackType) {
 			return parameter;
 		}
 		changed = true;
@@ -893,15 +901,14 @@ function getParameterProjection(
  * deklariert.
  */
 function substituteParameterProjections(
-	resolvedFunctionType: CompileTimeFunctionType,
-	calledFunction: CompileTimeType,
+	calledFunction: CompileTimeFunctionType,
 	argsType: CompileTimeType,
-	paramsType: CompileTimeType,
+	paramsType: ResolvedType,
 ): CompileTimeType {
 	if (!isParametersType(paramsType)) {
 		return paramsType;
 	}
-	const projections = getParameterProjections(resolvedFunctionType);
+	const projections = getParameterProjections(calledFunction);
 	if (!projections.length) {
 		return paramsType;
 	}
@@ -917,12 +924,13 @@ function substituteParameterProjections(
 					return currentType;
 				}
 				const projected = dereferenceArgumentTypesNested(calledFunction, argsType, projection.reference);
+				const resolvedProjected = resolveAlias(projected);
 				// Empty und Never sagen nichts über die Form: aus einem leeren Argument würde sonst
 				// List(Empty).
-				if (projected.isDeferred
-					|| projected.julType === 'any'
-					|| projected.julType === 'empty'
-					|| projected.julType === 'never') {
+				if (resolvedProjected.isDeferred
+					|| resolvedProjected.julType === 'any'
+					|| resolvedProjected.julType === 'empty'
+					|| resolvedProjected.julType === 'never') {
 					return currentType;
 				}
 				return substituteProjection(currentType, projection.path, projected);
@@ -1259,7 +1267,7 @@ function withCompletedStream(typeInfo: TypeInfo, scope: SymbolTable, name: strin
 		return typeInfo;
 	}
 	const rawType = typeInfo.type;
-	const resolved = resolvePlaceholders(rawType);
+	const resolved = resolveAlias(resolvePlaceholders(rawType));
 	if (resolved.julType !== 'stream' || resolved.finite) {
 		return typeInfo;
 	}
@@ -1705,7 +1713,7 @@ function getWrittenArguments(args: ParseValueExpression | undefined): ParseValue
  * undefined = der branch sagt nichts über dieses Argument aus, es wird also nicht verengt.
  */
 function getBranchArgumentType(
-	paramsType: CompileTimeType,
+	paramsType: ResolvedType,
 	argumentIndex: number,
 ): CompileTimeType | undefined {
 	const rawArgumentType = getRawBranchArgumentType(paramsType, argumentIndex);
@@ -1726,7 +1734,7 @@ function getHeadParamsType(checkResult: CheckResult, params: ParseFunctionLitera
 }
 
 function getRawBranchArgumentType(
-	paramsType: CompileTimeType,
+	paramsType: ResolvedType,
 	argumentIndex: number,
 ): CompileTimeType | undefined {
 	if (!isParametersType(paramsType)) {
@@ -1756,7 +1764,7 @@ function getRawBranchArgumentType(
  * Teilbäumen unter Any-Parametern.
  */
 function toExpectedType(type: CompileTimeType | undefined): CompileTimeType | undefined {
-	return type && type.julType !== 'any'
+	return type && resolveAlias(type).julType !== 'any'
 		? type
 		: undefined;
 }
@@ -1991,7 +1999,7 @@ function narrowExpectedTypeByFields(
  * wird zu value: Integer).
  */
 function instantiateExpectedArgument(
-	calledFunction: CompileTimeType,
+	calledFunction: CompileTimeFunctionType,
 	argsType: CompileTimeType,
 	expectedType: CompileTimeType | undefined,
 	argument: ParseValueExpression,
@@ -2046,7 +2054,7 @@ function mergeExpectedArgumentTypes(
  * nicht instanziieren lässt, bleibt roh.
  */
 function instantiateExpectedCallback(
-	calledFunction: CompileTimeType,
+	calledFunction: CompileTimeFunctionType,
 	argsType: CompileTimeType,
 	expectedType: CompileTimeType | undefined,
 ): CompileTimeType | undefined {
@@ -2108,7 +2116,7 @@ function getPredicateFacts(
 	const caughtTypes: CompileTimeType[] = [];
 	let caughtUnknown = false;
 	for (const branch of branching.branches) {
-		const branchReturnType = getReturnTypeFromFunctionType(getTypeInfo(checkResult, branch));
+		const branchReturnType = resolveAlias(getReturnTypeFromFunctionType(getTypeInfo(checkResult, branch)));
 		const isLiteral = branchReturnType.julType === 'booleanLiteral';
 		const isAlwaysFalse = isLiteral && !branchReturnType.value;
 		const branchValueType = getBranchArgumentType(
@@ -2284,7 +2292,7 @@ function getPredicateCall(checkResult: CheckResult, call: ParseFunctionCall): Pr
 	const hasOnlySingletonOthers = args.every((otherArgument, index) =>
 		index === parameterIndex
 		|| (getTypeInfo(checkResult, otherArgument) !== undefined
-			&& isSingletonValue(resolvePlaceholders(getTypeInfo(checkResult, otherArgument)!.type))));
+			&& isSingletonValue(resolveAlias(resolvePlaceholders(getTypeInfo(checkResult, otherArgument)!.type)))));
 	if (!hasOnlySingletonOthers) {
 		return undefined;
 	}
@@ -2343,7 +2351,7 @@ function getConditionCall(
  * ein Dictionary mit Term: Seine Schlüssel stehen fest (hasField), auch wenn
  * es leer sein kann (dann hat es keine).
  */
-function isSingletonValue(type: CompileTimeType): boolean {
+function isSingletonValue(type: ResolvedType): boolean {
 	switch (type.julType) {
 		case 'booleanLiteral':
 		case 'integerLiteral':
@@ -2353,7 +2361,7 @@ function isSingletonValue(type: CompileTimeType): boolean {
 		case 'dictionary':
 			return type.Keys !== undefined;
 		case 'or': {
-			const dictionaries = type.ChoiceTypes.filter(choice => choice.julType !== 'empty');
+			const dictionaries = type.ChoiceTypes.map(resolveAlias).filter(choice => choice.julType !== 'empty');
 			const first = dictionaries[0];
 			return first?.julType === 'dictionary'
 				&& first.Keys !== undefined
@@ -2367,8 +2375,9 @@ function isSingletonValue(type: CompileTimeType): boolean {
 }
 
 function isLengthTermOf(type: CompileTimeLengthOfType): boolean {
-	return type.Source.julType === 'list'
-		&& type.Source.Length !== undefined;
+	const source = resolveAlias(type.Source);
+	return source.julType === 'list'
+		&& source.Length !== undefined;
 }
 
 /**
@@ -2698,19 +2707,20 @@ function inferType(
 					return;
 				}
 				const paramsType = branchType.ParamsType;
+				const writtenParameters = getWrittenParameters(paramsType);
 				let head: CompileTimeType;
-				if (isParametersType(paramsType) && isUnnamedParameters(paramsType)) {
+				if (writtenParameters && isUnnamedParameters(writtenParameters)) {
 					// Ein Kopf ohne Namen bindet nichts: [Integer] => Integer. Er bleibt eine Parameterliste
 					// und lässt weitere Operanden zu, wie ein Branch-Kopf (createConditionalType).
-					head = paramsType;
+					head = writtenParameters;
 				}
-				else if (isParametersType(paramsType)) {
+				else if (writtenParameters) {
 					// () ist der catchAll. Eine Bindung im Kopf bleibt für ihre Bedeutung auf
 					// Typebene frei. Als Kopf gelten dann die Typen der Parameter, damit auf den
 					// Fehler keine Folgefehler kommen.
-					if (paramsType.singleNames.length || paramsType.rest) {
-						head = paramsType.singleNames.length && !paramsType.rest
-							? createCompileTimeTupleType(paramsType.singleNames.map(parameter => parameter.type ?? builtinAny))
+					if (writtenParameters.singleNames.length || writtenParameters.rest) {
+						head = writtenParameters.singleNames.length && !writtenParameters.rest
+							? createCompileTimeTupleType(writtenParameters.singleNames.map(parameter => parameter.type ?? builtinAny))
 							: builtinAny;
 						errors.push({
 							code: ErrorCode.typeBranchHeadBinding,
@@ -3138,7 +3148,7 @@ function inferType(
 			// Wie typeNotProven nur mit warnUnknown. Ein rekursiver Aufruf sieht den eigenen Typ erst nach
 			// dem Rumpf: bis dahin ist er Any, aber nicht unsicher.
 			if (checkContext.warnUnknown
-				&& resolvePlaceholders(getTypeInfo(checkContext.result, functionExpression)!.type).julType === 'any'
+				&& resolveAlias(resolvePlaceholders(getTypeInfo(checkContext.result, functionExpression)!.type)).julType === 'any'
 				&& !(functionExpression.type === 'reference'
 					&& isSelfReference(functionExpression, functionExpression.name.name))) {
 				errors.push({
@@ -3151,6 +3161,9 @@ function inferType(
 				});
 			}
 			const functionType = getTypeInfo(checkContext.result, functionExpression)!.type;
+			// Die Platzhalter in Parametern und Rückgabetyp gehören zu diesem Funktionstyp, nicht zu
+			// einem Alias oder Parameter, der für ihn steht.
+			const calledFunctionType = getCalledFunctionType(functionType);
 			const paramsType = getParamsType(functionType);
 			if (prefixArgument) {
 				setInferredType(prefixArgument, typeContext, getExpectedElementType(paramsType, 0), checkContext);
@@ -3179,11 +3192,11 @@ function inferType(
 				getProvisionalArgsType: () => CompileTimeType,
 				value: ParseValueExpression,
 			): CompileTimeType | undefined => {
-				const expectedTypes = (unionFunctionChoices ?? [functionType]).map(calledFunction => {
+				const expectedTypes = (unionFunctionChoices ?? [calledFunctionType]).map(calledFunction => {
 					const rawType = getRawType(unionFunctionChoices
 						? getParamsType(calledFunction)
 						: paramsType);
-					return value.type === 'functionLiteral' || rawType?.isDeferred
+					return calledFunction && (value.type === 'functionLiteral' || rawType?.isDeferred)
 						? instantiateExpectedArgument(
 							calledFunction, bindReceiver(prefixArgumentTypeForArgs, getProvisionalArgsType()), rawType, value)
 						: rawType;
@@ -3268,7 +3281,9 @@ function inferType(
 			// Auflösung des Rückgabetyps (TypeOf(callback)/ReturnType) zerstört.
 			// Ab hier ist der Empfänger das erste Argument (wie bei Uniform Function Call Syntax).
 			const boundArgsType = bindReceiver(prefixArgumentType, argsType);
-			const dereferencedParamsType = dereferenceCallbackParams(functionType, boundArgsType, paramsType);
+			const dereferencedParamsType = calledFunctionType
+				? dereferenceCallbackParams(calledFunctionType, boundArgsType, paramsType)
+				: paramsType;
 			const argsAssignability = getArgumentsAssignability(boundArgsType, dereferencedParamsType);
 			const hasArgsError = argsAssignability.assignable === false;
 			if (argsAssignability.assignable === false) {
@@ -3335,7 +3350,9 @@ function inferType(
 				&& functionExpression.name.name === 'native'
 				&& outermostFunctionTypeArg?.type === 'functionTypeLiteral'
 				&& outermostFunctionTypeArg.arrow === 'unknown';
-			const unadjustedReturnType = dereferenceArgumentTypesNested(functionType, bindReceiver(returnPrefixArgumentType, argsType), returnType);
+			const unadjustedReturnType = calledFunctionType
+				? dereferenceArgumentTypesNested(calledFunctionType, bindReceiver(returnPrefixArgumentType, argsType), returnType)
+				: returnType;
 			const resolvedUnadjustedReturnType = resolveAlias(unadjustedReturnType);
 			const dereferencedReturnType = isConditionallyPureSignature && isFunctionType(resolvedUnadjustedReturnType)
 				? copyFunctionType(resolvedUnadjustedReturnType, { purity: 'pureIfArgsPure' })
@@ -3346,7 +3363,7 @@ function inferType(
 			const resolvedFunctionType = resolveAlias(functionType);
 			if (isFunctionType(resolvedFunctionType)) {
 				const callSiteParamsType = substituteParameterProjections(
-					resolvedFunctionType, functionType, boundArgsType, dereferencedParamsType);
+					resolvedFunctionType, boundArgsType, dereferencedParamsType);
 				setCalledFunctionType(checkContext.result, expression, copyFunctionType(resolvedFunctionType, {
 					ParamsType: callSiteParamsType,
 					ReturnType: dereferencedReturnType,
@@ -4506,7 +4523,7 @@ function getImportTypeArgument(boundArgsType: CompileTimeType): CompileTimeType 
 	const typeArgument = getAllArgTypes(boundArgsType)?.[1]
 		?? getNamedImportArgument(boundArgsType, 'ValueType');
 	if (!typeArgument
-		|| typeArgument.julType === 'empty') {
+		|| resolveAlias(typeArgument).julType === 'empty') {
 		return undefined;
 	}
 	return valueOf(typeArgument);
@@ -4812,8 +4829,9 @@ function isTypeScriptFile(filePath: string): boolean {
  * (getArgumentPurity): was sich nicht als funktionsfrei erweisen lässt, etwa Any oder eine
  * Liste, zählt als möglicher Callback.
  */
-function canNotHoldFunction(paramsType: CompileTimeType): boolean {
-	if (paramsType.julType !== 'parameters') {
+function canNotHoldFunction(rawParamsType: CompileTimeType): boolean {
+	const paramsType = asParametersType(rawParamsType);
+	if (!paramsType) {
 		return false;
 	}
 	const parameters = paramsType.rest
@@ -5045,7 +5063,7 @@ function tryFoldCall(
 	}
 	checkerStats.foldableCall++;
 	try {
-		const result = callWithConstantArguments(callable, resolvedFunctionType.ParamsType, prefixValue?.value, argsValue.value);
+		const result = callWithConstantArguments(callable, resolveAlias(resolvedFunctionType.ParamsType), prefixValue?.value, argsValue.value);
 		const declaredReturnType = dereferenceArgumentTypesNested(resolvedFunctionType, boundArgsType, resolvedFunctionType.ReturnType);
 		return constantValueToType(result, typeMayContainFloat(declaredReturnType));
 	}
@@ -5108,7 +5126,7 @@ function typeMayContainFloat(rawType: CompileTimeType, visited: Set<CompileTimeT
  */
 function callWithConstantArguments(
 	callable: Function,
-	paramsType: CompileTimeType,
+	paramsType: ResolvedType,
 	prefixValue: unknown,
 	args: unknown,
 ): unknown {
@@ -5258,8 +5276,9 @@ function checkAssume(
 			break;
 	}
 	// `assume(x Any)` mit einem genaueren x vergisst den Typ absichtlich, das ist kein Leerlauf.
-	if (targetType.julType === 'any'
-		&& valueType.julType !== 'any') {
+	// Aufgelöst wird nur für diese Frage, die Meldung nennt den Typ so, wie er geschrieben ist.
+	if (resolveAlias(targetType).julType === 'any'
+		&& resolveAlias(valueType).julType !== 'any') {
 		return;
 	}
 	errors.push({
@@ -5294,7 +5313,7 @@ function checkConstantAssert(
 	if (argTypes?.length !== 2) {
 		return;
 	}
-	const conditionType = resolvePlaceholders(argTypes[1]!);
+	const conditionType = resolveAlias(resolvePlaceholders(argTypes[1]!));
 	if (conditionType.julType !== 'booleanLiteral') {
 		return;
 	}
@@ -5466,7 +5485,7 @@ function getFoldedCallText(checkResult: CheckResult, call: ParseFunctionCall): s
  */
 function checkDiscardedArguments(
 	writtenArgs: BracketedExpression,
-	paramsType: CompileTimeType,
+	paramsType: ResolvedType,
 	hasReceiver: boolean,
 	errors: CompilerError[],
 ): void {
@@ -5499,7 +5518,7 @@ function checkDiscardedArguments(
 
 function checkDiscardedElements(
 	writtenList: ParseListLiteral,
-	paramsType: CompileTimeType,
+	paramsType: ResolvedType,
 	prefixArgumentCount: number,
 	errors: CompilerError[],
 ): void {
@@ -5607,7 +5626,7 @@ function checkDiscardedDestructuringFields(
  * undefined heißt "nicht entscheidbar" - ein rest nimmt beliebig viele, und bei List, Any, Or
  * oder einem Platzhalter ist die Stelligkeit unbekannt.
  */
-function getKnownArity(paramsType: CompileTimeType): number | undefined {
+function getKnownArity(paramsType: ResolvedType): number | undefined {
 	if (isParametersType(paramsType)) {
 		return paramsType.rest
 			? undefined
@@ -5624,7 +5643,7 @@ function getKnownArity(paramsType: CompileTimeType): number | undefined {
  * undefined heißt "nicht entscheidbar" - ein rest nimmt beliebige, und bei Dictionary, Any oder
  * einem Platzhalter ist die Feldmenge unbekannt.
  */
-function getKnownFieldNames(paramsType: CompileTimeType): string[] | undefined {
+function getKnownFieldNames(paramsType: ResolvedType): string[] | undefined {
 	if (isParametersType(paramsType)) {
 		return paramsType.rest
 			? undefined
@@ -5949,45 +5968,54 @@ function hasExpectedTypeError(checkResult: CheckResult, expression: ParseValueEx
 		|| isSubtypeOf(resolvePlaceholders(ownType), resolvePlaceholders(expectedType)) === false;
 }
 
-function getParamsType(possibleFunctionType: CompileTimeType | undefined): CompileTimeType {
+/**
+ * Der Funktionstyp, mit dem ein Wert dieses Typs aufgerufen wird: durch Alias-Hüllen hindurch, bei
+ * einem Parameterverweis dessen deklarierter Typ. Parameter und Rückgabetyp eines Aufrufs kommen
+ * beide von hier, damit sie nicht auseinanderlaufen.
+ * Bei einem Parameterverweis roh, nicht aufgelöst: Sonst stünde für einen Parametertyp wie TypeOf(x)
+ * schon die Schranke von x, und der Rumpf würde nur für irgendeinen Aufruf geprüft statt für jeden.
+ * Den Rückgabetyp rechnet der Aufruf danach mit den Argumenten weiter (dereferenceArgumentTypesNested).
+ */
+function getCalledFunctionType(possibleFunctionType: CompileTimeType | undefined): CompileTimeFunctionType | undefined {
 	const functionType = possibleFunctionType && resolveAlias(possibleFunctionType);
 	if (isFunctionType(functionType)) {
-		return resolveAlias(functionType.ParamsType);
+		return functionType;
 	}
-	// Eine übergebene Funktion ist im Rumpf ein Parameterverweis und wird gegen ihren deklarierten Typ
-	// aufgerufen. Roh, nicht aufgelöst: Sonst stünde für einen Parametertyp wie TypeOf(x) schon die
-	// Schranke von x, und der Rumpf würde nur für irgendeinen Aufruf geprüft statt für jeden.
 	if (functionType?.julType === 'parameterReference') {
 		const declaredType = getParameterUpperBound(functionType);
 		const declaredFunctionType = declaredType && resolveAlias(declaredType);
-		if (isFunctionType(declaredFunctionType)) {
-			return resolveAlias(declaredFunctionType.ParamsType);
-		}
+		return isFunctionType(declaredFunctionType)
+			? declaredFunctionType
+			: undefined;
+	}
+	// Ein anderer offener Verweis (ein Feld eines Parameters, TypeOf(callback)) steht für seine Schranke.
+	if (functionType && isDeferredType(functionType)) {
+		const declaredFunctionType = resolveAlias(resolvePlaceholders(functionType));
+		return isFunctionType(declaredFunctionType)
+			? declaredFunctionType
+			: undefined;
+	}
+	return undefined;
+}
+
+function getParamsType(possibleFunctionType: CompileTimeType | undefined): ResolvedType {
+	const functionType = getCalledFunctionType(possibleFunctionType);
+	if (functionType) {
+		return resolveAlias(functionType.ParamsType);
 	}
 	// Ein Aufruf von etwas Ungültigem prüft seine Argumente gegen nichts Erfundenes.
-	if (functionType?.julType === 'invalid') {
+	if (possibleFunctionType && resolveAlias(possibleFunctionType).julType === 'invalid') {
 		return builtinInvalid;
 	}
 	return builtinAny;
 }
 
 function getReturnTypeFromFunctionType(possibleFunctionType: TypeInfo | undefined): CompileTimeType {
-	if (!possibleFunctionType) {
-		return builtinAny;
+	const functionType = getCalledFunctionType(possibleFunctionType?.type);
+	if (functionType) {
+		return functionType.ReturnType;
 	}
-	const rawType = possibleFunctionType.type;
-	if (isFunctionType(rawType)) {
-		return rawType.ReturnType;
-	}
-	// Ein Funktions-Parameter ist im Rumpf ein offener Verweis. Zugesichert ist sein deklarierter
-	// Funktionstyp, also auch dessen Rückgabetyp.
-	if (isDeferredType(rawType)) {
-		const declaredType = resolvePlaceholders(rawType);
-		if (isFunctionType(declaredType)) {
-			return declaredType.ReturnType;
-		}
-	}
-	if (resolveAlias(rawType).julType === 'invalid') {
+	if (possibleFunctionType && resolveAlias(possibleFunctionType.type).julType === 'invalid') {
 		return builtinInvalid;
 	}
 	return builtinAny;

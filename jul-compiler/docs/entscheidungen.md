@@ -10,6 +10,48 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Type Guards nur für aufgelöste Typen
+
+- **24.12.2026, angenommen** (umgesetzt, `checker/type-algebra.ts`, Language Server `util.ts`).
+- **Anlass:** Jul-Finding 51 in yugioh. Ein Aufruf über einen Wert, dessen Typ ein Alias auf einen
+  Funktionstyp ist (`search: Search`), war `Any`, weil `getReturnTypeFromFunctionType` den Alias
+  nicht auflöste. Ein Alias ist ein Knoten im Typgraphen (`julType: 'alias'`). Jede Stelle, die nach
+  der Art eines Typs fragt, musste selbst an `resolveAlias` denken, und wer es vergaß, landete still
+  im Rückfall-Zweig. Bei der Umstellung zeigten sich weitere solche Stellen: Rest-Parameter über einen
+  Alias, `JUL5011` und `assume` bei einem Alias auf `Any`, Streams über einen Alias-Rückgabetyp
+  (`JUL2800`, `complete`), generische Rückgabetypen über einen Alias oder Parameter, Färbung und
+  Vervollständigung im Language Server.
+- **Idee:** Zwei Arten von Abfragen, wie `isa`/`getAs` in Clang und Swift (Sugar-Knoten neben dem
+  kanonischen Typ). Die Type Guards (`isFunctionType` usw.) und die Funktionen, die über `julType`
+  verzweigen, nehmen nur `ResolvedType` (`Exclude<CompileTimeType, CompileTimeAliasType>`).
+  TypeScript meldet damit jede Stelle, die einen möglicherweise unaufgelösten Typ prüft. Für rohe
+  Typen gibt es auflösende Zugriffe (`asFunctionType`, `asParametersType`, `asListType`,
+  `asDictionaryLiteralType`). Fragt eine Stelle nach dem Knoten, nicht nach dem Typ (nur ein
+  geschriebener Parameterlisten-Kopf ist offen: `getWrittenParameters`; das Abflachen von Unions und
+  Streams in der Normalisierung behält Aliasnamen), prüft sie `julType !== 'alias'` ausdrücklich.
+  Kein Cast. Der Funktionstyp eines Aufrufs kommt aus einer Quelle (`getCalledFunctionType`, löst
+  Alias und Parameterverweis auf), auch für das Einsetzen der Platzhalter im Rückgabetyp.
+- **Verworfen: Aliase in der Normalisierung auflösen und den Namen nur zur Anzeige mitführen** (wie bei
+  Unions seit Finding 22 und `aliasName` an Dictionary-Typen). Der Alias-Knoten trägt mehr als den
+  Namen. **Rekursion:** `Node = [left: Or([] Node)]` und `Tree(T)` sind unendliche Typen, der Knoten
+  hält den Graphen endlich, und ein Alias, dessen Definition gerade geprüft wird, steht für den
+  späteren Typ (auch TypeScript behält dafür eine verzögerte Typreferenz). **Anzeige:** Der Name müsste
+  an jede Typart und in deren Schlüssel beim Internieren. **Bedeutung über den Namen:** Der Emitter
+  erkennt `CanonicalInteger` am Alias. Gleichheit spricht nicht für das Auflösen, Typen sind je
+  Prüflauf ohnehin interniert (`internType`). Die Absicherung über `ResolvedType` bleibt auch dann
+  nötig, weil rekursive und noch nicht fertig geprüfte Aliase Knoten bleiben. Das Auflösen wäre also
+  höchstens eine Fortsetzung für nicht rekursive Aliase, kein Ersatz.
+- **Messung** (yugioh, A/B abwechselnd je zwei Runden): parse+check geteilt neu 1527 und 1541 ms, alt
+  1542 und 1524 ms. Ungeteilt neu 25,9 und 25,8 s, alt 25,7 und 24,3 s, im Rauschen dieser Messung.
+  Die Zähler bleiben gleich (`inferType`, `resolvePlaceholders`, `getTypeError` je etwa −0,01 %), im
+  Test-Korpus `resolvePlaceholders` +0,1 %. Das erzeugte JS ist für die Runtime-Fixtures und
+  yugioh byte-identisch, mit `search: Search` statt des ausgeschriebenen Typs unterscheidet es sich nur
+  in Parameter-Metadaten. Language Server (completion, semanticTokens) ohne messbaren Unterschied. Ein
+  Cache des aufgelösten Typs am Alias ist damit nicht nötig.
+- **Folgen:** In yugioh stehen die sechs `search`-Parameter wieder als `search: Search`, `check` und
+  879 Tests grün. Im LSP-Snapshot schlägt die Vervollständigung in Textliteralen vom Alias-Typ `Cell`
+  (tic-tac-toe) jetzt die drei passenden Texte vor statt aller Symbole.
+
 ## Ordner in `src` nach Zuständigkeit
 
 - **21.12.2026, angenommen** (umgesetzt).

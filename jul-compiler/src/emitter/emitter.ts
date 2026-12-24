@@ -3213,7 +3213,7 @@ function assumeCallToJs(
 		return valueJs;
 	}
 	const targetType = readValueAsType(rawTargetType);
-	if (targetType.julType === 'any'
+	if (resolveAlias(targetType).julType === 'any'
 		|| hasArgumentSubstitution(targetType)) {
 		return valueJs;
 	}

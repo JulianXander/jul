@@ -46,6 +46,12 @@ describe('semantic tokens', () => {
 x = f(1)`, 'f: function()');
 	});
 
+	it('ein Wert, dessen Typ ein Alias auf einen Funktionstyp ist, ist function', () => {
+		expectToken(`Search = (a: Integer) :> Integer
+search: Search = (a: Integer) => a
+x = search(1)`, 'search: function()');
+	});
+
 	it('ein JSON-Import ist eine Konstante und damit variable', () => {
 		expect(tokensOf(`data = import(§./data.json§)`, { [join(folder, 'data.json')]: '{"a": 1}' }))
 			.to.include('data: variable(declaration)');

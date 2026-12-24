@@ -581,9 +581,10 @@ export function dereferenceNestedKeyFromObject(
 			// "Genau dieser Quelle" heißt: derselbe Längen-Term (typeEquals vergleicht ihn mit).
 			// Ohne Term gälte die Länge jeder Liste gleichen Typs als Beweis
 			// (docs/backlog/laengen-terme.md).
-			// Mit Abstand (Länge - 1) fehlt die Untergrenze, siehe isIndexWithinLength.
-			if (isIndexWithinLength(nestedKey, source)) {
-				return (source as CompileTimeListType).ElementType;
+			// Mit Abstand (Länge - 1) fehlt die Untergrenze, siehe getElementTypeWithinLength.
+			const elementType = getElementTypeWithinLength(nestedKey, source);
+			if (elementType) {
+				return elementType;
 			}
 			return dereferenceUnknownKeyFromObject(nestedKey, source);
 		}
@@ -597,8 +598,9 @@ export function dereferenceNestedKeyFromObject(
 				return createNestedReference(source, nestedKey);
 			}
 			// Länge minus Konstante mit Untergrenze aus einer Verengung (count - 1 bei count > 1).
-			if (isIndexWithinLength(nestedKey, source)) {
-				return (source as CompileTimeListType).ElementType;
+			const elementType = getElementTypeWithinLength(nestedKey, source);
+			if (elementType) {
+				return elementType;
 			}
 			// Liegt er zwischen zwei Grenzen, stehen zumindest die möglichen Positionen fest.
 			const range = getIntegerRange(nestedKey);
@@ -1335,7 +1337,7 @@ export function dereferenceIndexFromObject(
 }
 
 export function dereferenceArgumentTypesNested(
-	calledFunction: CompileTimeType,
+	calledFunction: CompileTimeFunctionType,
 	argsType: CompileTimeType,
 	typeToDereference: CompileTimeType,
 ): CompileTimeType {
@@ -1393,19 +1395,19 @@ export function getAllArgTypes(
 }
 
 function dereferenceParameterFromArgumentType(
-	calledFunction: CompileTimeType,
+	calledFunction: CompileTimeFunctionType,
 	rawBoundArgsType: CompileTimeType,
 	parameterReference: ParameterReference,
 ): CompileTimeType {
 	const { receiverType: prefixArgumentType, argsType: rawArgsType } = splitReceiver(rawBoundArgsType);
 	const argsType = resolveAlias(rawArgsType);
-	if (calledFunction?.julType !== 'function' || parameterReference.functionRef !== calledFunction.identity) {
+	if (parameterReference.functionRef !== calledFunction.identity) {
 		return parameterReference;
 	}
 	// TODO Param index nicht in ParameterReference, stattdessen mithilfe von parameterReference.functionRef.paramsType ermitteln?
 	const paramIndex = parameterReference.index;
-	const paramsType = calledFunction.ParamsType;
-	const isRest = isParametersType(paramsType)
+	const paramsType = asParametersType(calledFunction.ParamsType);
+	const isRest = paramsType
 		? paramsType.singleNames.length === paramIndex
 		// TODO?
 		: false;
@@ -1537,7 +1539,7 @@ export function hasArgumentSubstitution(type: CompileTimeType): boolean {
 
 /** Die Argumente eines Aufrufs, über die ein parameterReference aufgelöst wird. */
 interface ArgumentContext {
-	calledFunction: CompileTimeType;
+	calledFunction: CompileTimeFunctionType;
 	/** Mit dem Empfänger, siehe bindReceiver. */
 	argsType: CompileTimeType;
 }
@@ -2083,8 +2085,8 @@ export function getParameterUpperBound(parameterReference: ParameterReference): 
 		resultContext.dependence++;
 	}
 	if (functionType) {
-		const paramsType = functionType.ParamsType;
-		if (isParametersType(paramsType)) {
+		const paramsType = asParametersType(functionType.ParamsType);
+		if (paramsType) {
 			// Nach Index, nicht Name: ParamsType speichert bei einem aliasierten Parameter
 			// (name = source) den Quellnamen, parameterReference.name aber den lokalen Namen
 			// aus dem Rumpf - bei einem Alias laufen beide auseinander. Der Rest-Parameter steht
@@ -2101,27 +2103,27 @@ export function getParameterUpperBound(parameterReference: ParameterReference): 
 
 //#region CompileTimeType guards
 
-function isComplementType(type: CompileTimeType | undefined): type is CompileTimeComplementType {
+function isComplementType(type: ResolvedType | undefined): type is CompileTimeComplementType {
 	return !!type && type.julType === 'not';
 }
 
-export function isDictionaryType(type: CompileTimeType | undefined): type is CompileTimeDictionaryType {
+export function isDictionaryType(type: ResolvedType | undefined): type is CompileTimeDictionaryType {
 	return !!type && type.julType === 'dictionary';
 }
 
-export function isDictionaryLiteralType(type: CompileTimeType | undefined): type is CompileTimeDictionaryLiteralType {
+export function isDictionaryLiteralType(type: ResolvedType | undefined): type is CompileTimeDictionaryLiteralType {
 	return !!type && type.julType === 'dictionaryLiteral';
 }
 
-export function isFunctionType(type: CompileTimeType | undefined): type is CompileTimeFunctionType {
+export function isFunctionType(type: ResolvedType | undefined): type is CompileTimeFunctionType {
 	return !!type && type.julType === 'function';
 }
 
-export function isListType(type: CompileTimeType | undefined): type is CompileTimeListType {
+export function isListType(type: ResolvedType | undefined): type is CompileTimeListType {
 	return !!type && type.julType === 'list';
 }
 
-export function isParametersType(type: CompileTimeType | undefined): type is ParametersType {
+export function isParametersType(type: ResolvedType | undefined): type is ParametersType {
 	return !!type && type.julType === 'parameters';
 }
 
@@ -2149,27 +2151,73 @@ export function isParameterReference(type: CompileTimeType | undefined): type is
 	return !!type && type.julType === 'parameterReference';
 }
 
-function isStreamType(type: CompileTimeType | undefined): type is CompileTimeStreamType {
+function isStreamType(type: ResolvedType | undefined): type is CompileTimeStreamType {
 	return !!type && type.julType === 'stream';
 }
 
-export function isTextLiteralType(type: CompileTimeType | undefined): type is TextLiteralType {
+export function isTextLiteralType(type: ResolvedType | undefined): type is TextLiteralType {
 	return !!type && type.julType === 'textLiteral';
 }
 
-export function isTupleType(type: CompileTimeType | undefined): type is CompileTimeTupleType {
+export function isTupleType(type: ResolvedType | undefined): type is CompileTimeTupleType {
 	return !!type && type.julType === 'tuple';
 }
 
-export function isTypeOfType(type: CompileTimeType | undefined): type is CompileTimeTypeOfType {
+export function isTypeOfType(type: ResolvedType | undefined): type is CompileTimeTypeOfType {
 	return !!type && type.julType === 'typeOf';
 }
 
-export function isUnionType(type: CompileTimeType | undefined): type is CompileTimeUnionType {
+export function isUnionType(type: ResolvedType | undefined): type is CompileTimeUnionType {
 	return !!type && type.julType === 'or';
 }
 
 //#endregion CompileTimeType guards
+//#region auflösende Zugriffe
+
+// Die Guards oben nehmen nur aufgelöste Typen: Ein Alias auf einen Funktionstyp ist selbst kein
+// Funktionstyp, isFunctionType wäre für ihn still false. Wer einen Typ hat, der ein Alias sein kann
+// (ParamsType einer Funktion, Typ eines Parameters, Feldtyp), fragt über diese Zugriffe.
+
+export function asDictionaryLiteralType(type: CompileTimeType | undefined): CompileTimeDictionaryLiteralType | undefined {
+	const resolved = type && resolveAlias(type);
+	return isDictionaryLiteralType(resolved)
+		? resolved
+		: undefined;
+}
+
+export function asFunctionType(type: CompileTimeType | undefined): CompileTimeFunctionType | undefined {
+	const resolved = type && resolveAlias(type);
+	return isFunctionType(resolved)
+		? resolved
+		: undefined;
+}
+
+export function asListType(type: CompileTimeType | undefined): CompileTimeListType | undefined {
+	const resolved = type && resolveAlias(type);
+	return isListType(resolved)
+		? resolved
+		: undefined;
+}
+
+export function asParametersType(type: CompileTimeType | undefined): ParametersType | undefined {
+	const resolved = type && resolveAlias(type);
+	return isParametersType(resolved)
+		? resolved
+		: undefined;
+}
+
+/**
+ * Der Kopf als geschriebene Parameterliste (`[Integer] => …`, `(a: Integer) => …`). Ein Kopf über einen
+ * Typ beschreibt die ganze Argumentkollektion, auch wenn er ein Alias auf eine Parameterliste ist
+ * (`TypeOf(f)/ParamsType`): Gefragt ist hier der Knoten, nicht der Typ dahinter.
+ */
+export function getWrittenParameters(head: CompileTimeType): ParametersType | undefined {
+	return head.julType !== 'alias' && isParametersType(head)
+		? head
+		: undefined;
+}
+
+//#endregion auflösende Zugriffe
 
 //#region branch narrowing
 
@@ -2221,8 +2269,8 @@ function dereferenceIndexRangeFromObject(
 		|| source.julType === 'and') {
 		return distributeOverChoices(source, choice => dereferenceIndexRangeFromObject(range, choice));
 	}
-	const start = resolvePlaceholders(range.Start);
-	const end = resolvePlaceholders(range.End);
+	const start = resolveAlias(resolvePlaceholders(range.Start));
+	const end = resolveAlias(resolvePlaceholders(range.End));
 	switch (source.julType) {
 		case 'empty':
 			return builtinEmpty;
@@ -2323,7 +2371,7 @@ export function mapElementsFromTypes(
 function mapElementsOfSource(
 	rawSourceType: CompileTimeType,
 	rawCallbackType: CompileTimeType,
-	callbackType: CompileTimeType,
+	callbackType: ResolvedType,
 ): CompileTimeType | undefined {
 	const sourceType = resolveAlias(rawSourceType);
 	switch (sourceType.julType) {
@@ -2398,7 +2446,7 @@ const positionIndexType = createCompileTimeBoundType('greater', 'integer', creat
  * der Verweis auf index ins Leere greifen und zu Empty.
  */
 function mapElementType(
-	callbackType: CompileTimeType,
+	callbackType: ResolvedType,
 	elementType: CompileTimeType,
 	indexType: CompileTimeType,
 ): CompileTimeType {
@@ -2685,7 +2733,7 @@ function getIntegerMaximum(rawType: CompileTimeType): bigint | undefined {
 		case 'integerLiteral':
 			return type.value;
 		case 'bound': {
-			const value = type.Value;
+			const value = resolveAlias(type.Value);
 			return type.Relation === 'less'
 				&& type.Family === 'integer'
 				&& value.julType === 'integerLiteral'
@@ -2731,7 +2779,7 @@ function getIntegerMinimum(rawType: CompileTimeType): bigint | undefined {
 		case 'integerLiteral':
 			return type.value;
 		case 'bound': {
-			const value = type.Value;
+			const value = resolveAlias(type.Value);
 			return type.Relation === 'greater'
 				&& type.Family === 'integer'
 				&& value.julType === 'integerLiteral'
@@ -2941,16 +2989,18 @@ function hasValueTerm(type: CompileTimeType): boolean {
  * Ohne Längen-Term an der Liste gälte die Länge jeder Liste gleichen Typs als Beweis
  * (docs/backlog/laengen-terme.md).
  */
-function isIndexWithinLength(key: CompileTimeType, source: CompileTimeType): boolean {
+function getElementTypeWithinLength(key: CompileTimeType, source: ResolvedType): CompileTimeType | undefined {
 	if (source.julType !== 'list'
 		|| source.Length === undefined) {
-		return false;
+		return undefined;
 	}
 	if (!isAtMostLength(key, source)) {
-		return false;
+		return undefined;
 	}
 	const minimum = getIntegerMinimum(key);
-	return minimum !== undefined && minimum >= 1n;
+	return minimum !== undefined && minimum >= 1n
+		? source.ElementType
+		: undefined;
 }
 
 /** Ist jeder Wert von type höchstens die Länge von source (derselbe Längen-Term)? */
@@ -3158,7 +3208,7 @@ export function withElementAtFromTypes(
 /** withElementAtFromTypes für eine Quelle ohne Or und And, undefined bei unbekannter Quelle. */
 function withElementAtOfSource(
 	rawSourceType: CompileTimeType,
-	indexType: CompileTimeType,
+	indexType: ResolvedType,
 	valueType: CompileTimeType,
 ): CompileTimeType | undefined {
 	const sourceType = resolveAlias(rawSourceType);
@@ -3209,23 +3259,25 @@ function withElementAtOfSource(
  * werden: Ein Platzhalter darin wird wie in jedem anderen Kopf am Aufruf konkret.
  */
 function traverseConditionalHead(head: CompileTimeType, argumentContext: ArgumentContext | undefined): CompileTimeType {
-	if (!isParametersType(head)
-		|| !isUnnamedParameters(head)) {
+	const parameters = getWrittenParameters(head);
+	if (!parameters
+		|| !isUnnamedParameters(parameters)) {
 		return traversePlaceholders(head, argumentContext);
 	}
-	const singleNames = head.singleNames.map(parameter => ({
+	const singleNames = parameters.singleNames.map(parameter => ({
 		name: parameter.name,
 		type: parameter.type && traversePlaceholders(parameter.type, argumentContext),
 	}));
-	return singleNames.every((parameter, index) => parameter.type === head.singleNames[index]!.type)
+	return singleNames.every((parameter, index) => parameter.type === parameters.singleNames[index]!.type)
 		? head
 		: createParametersType(singleNames);
 }
 
 /** Wartet der Kopf noch auf einen Parameter? Bei einer Parameterliste zählen ihre Typen. */
 function isOpenHead(head: CompileTimeType): boolean {
-	return isParametersType(head)
-		? head.singleNames.some(parameter => parameter.type !== undefined && hasArgumentSubstitution(parameter.type))
+	const parameters = getWrittenParameters(head);
+	return parameters
+		? parameters.singleNames.some(parameter => parameter.type !== undefined && hasArgumentSubstitution(parameter.type))
 		: hasArgumentSubstitution(head);
 }
 
@@ -3425,7 +3477,8 @@ function createNormalizedUnionTypeUncached(choiceTypes: CompileTimeType[]): Comp
 	const origin: CompileTimeType[] = [];
 	let hasOrigin = false;
 	choiceTypes.forEach(choiceType => {
-		if (isUnionType(choiceType)) {
+		if (choiceType.julType !== 'alias'
+			&& isUnionType(choiceType)) {
 			flatChoices.push(...choiceType.ChoiceTypes);
 			if (choiceType.origin) {
 				hasOrigin = true;
@@ -3541,7 +3594,8 @@ function createNormalizedUnionTypeUncached(choiceTypes: CompileTimeType[]): Comp
 	// Or(Stream(1) Stream(2)) => Stream(Or(1 2))
 	// TODO? diese Zusammenfassung ist eigentlich inhaltlich falsch, denn der Typ ist ungenauer
 	// Or([1 1] [2 2]) != [Or(1 2) Or(1 2)] wegen Mischungen wie [1 2], [2 1] obwohl nur [1 1] oder [2 2] erlaubt sein sollten
-	const streamChoices = reducedChoices.filter(isStreamType);
+	// Wie beim Abflachen verschachtelter Unions nur geschriebene Streams: ein Alias behält seinen Namen.
+	const streamChoices = reducedChoices.filter(choiceType => choiceType.julType !== 'alias' && isStreamType(choiceType));
 	let collapsedStreamChoices: CompileTimeType[];
 	if (streamChoices.length > 1) {
 		collapsedStreamChoices = [];
@@ -3551,7 +3605,7 @@ function createNormalizedUnionTypeUncached(choiceTypes: CompileTimeType[]): Comp
 			// Endlich nur, wenn jeder Choice endlich ist, sonst verspräche die Union mehr als ihre Teile.
 			createCompileTimeStreamType(collapsedValueType, streamChoices.every(stream => stream.finite)),
 			...reducedChoices.filter(choiceType =>
-				!isStreamType(choiceType)),
+				choiceType.julType === 'alias' || !isStreamType(choiceType)),
 		);
 		if (collapsedStreamChoices.length === 1) {
 			return collapsedStreamChoices[0]!;
@@ -3887,8 +3941,9 @@ function intersectDictionaryWithRecord(
 }
 
 /** Das andere Literal, wenn type Boolean ist und other eines der beiden Literale ausschließt. */
-function getBooleanWithoutLiteral(type: CompileTimeType, other: CompileTimeType): CompileTimeType | undefined {
-	if (type.julType !== 'boolean'
+function getBooleanWithoutLiteral(rawType: CompileTimeType, rawOther: CompileTimeType): CompileTimeType | undefined {
+	const other = resolveAlias(rawOther);
+	if (resolveAlias(rawType).julType !== 'boolean'
 		|| !isComplementType(other)) {
 		return undefined;
 	}
@@ -4816,7 +4871,7 @@ function dereferenceAliasApplication(
 	if (!isFunctionType(functionType)) {
 		return builtinAny;
 	}
-	const returnType = dereferenceArgumentTypesNested(symbolType, args, functionType.ReturnType);
+	const returnType = dereferenceArgumentTypesNested(functionType, args, functionType.ReturnType);
 	// Wie bei einer Typdefinition steht der Typ als TypeOf, der Alias steht für den Typ selbst.
 	const dereferenced = returnType.julType === 'typeOf'
 		? returnType.value
@@ -4861,8 +4916,9 @@ function createPredicateFromFunctionType(functionType: CompileTimeFunctionType):
  * Was ein einzelnes Argument erfüllen muss, um an die erste Stelle gebunden zu werden.
  * Ohne Parameter wird ein einzelnes Argument schlicht nicht gebunden, jeder Wert passt.
  */
-function getFirstParameterType(paramsType: CompileTimeType): CompileTimeType {
-	if (isParametersType(paramsType)) {
+function getFirstParameterType(rawParamsType: CompileTimeType): CompileTimeType {
+	const paramsType = asParametersType(rawParamsType);
+	if (paramsType) {
 		const firstParameter = paramsType.singleNames[0];
 		if (firstParameter) {
 			return firstParameter.type ?? builtinAny;
@@ -4872,7 +4928,7 @@ function getFirstParameterType(paramsType: CompileTimeType): CompileTimeType {
 			? getElementTypeAtIndex(restType, 0) ?? builtinAny
 			: builtinAny;
 	}
-	return getElementTypeAtIndex(paramsType, 0) ?? builtinAny;
+	return getElementTypeAtIndex(rawParamsType, 0) ?? builtinAny;
 }
 
 export function valueOf(type: CompileTimeType | undefined): CompileTimeType {
@@ -6326,9 +6382,7 @@ function isTypeAssignableForParametersWithLeading(
 			const valueRest = argumentsType.rest;
 			const valueRestType = valueRest?.type;
 			const valueRestItemType: CompileTimeType | undefined = valueRest
-				? isListType(valueRestType)
-					? valueRestType.ElementType
-					: builtinAny
+				? asListType(valueRestType)?.ElementType ?? builtinAny
 				: undefined;
 			for (; index < targetSingleNames.length; index++) {
 				const targetParameter = targetSingleNames[index]!;
@@ -6363,9 +6417,7 @@ function isTypeAssignableForParametersWithLeading(
 				// Gegen den Elementtyp prüfen, nicht gegen den Listentyp selbst: ein Rest-Parameter
 				// `...args: List(Any)` nimmt je übrigem Parameter einen Wert vom Elementtyp
 				// entgegen, nicht die ganze Liste.
-				const targetRestItemType = isListType(targetRestType)
-					? targetRestType.ElementType
-					: builtinAny;
+				const targetRestItemType = asListType(targetRestType)?.ElementType ?? builtinAny;
 				const remainingValueParameters = valueSingleNames.slice(index);
 				for (const valueParameter of remainingValueParameters) {
 					const valueParameterType = valueParameter.type ?? valueRestItemType ?? builtinAny;

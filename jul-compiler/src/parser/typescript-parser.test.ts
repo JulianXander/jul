@@ -4,7 +4,7 @@ import { join, resolve } from 'path';
 import { parseTsCode } from './typescript-parser.js';
 import { parseCode } from './parser.js';
 import { checkTypes, ParsedDocuments } from '../checker/checker.js';
-import { isFunctionType, typeToString } from '../checker/type-algebra.js';
+import { asFunctionType, asParametersType, typeToString } from '../checker/type-algebra.js';
 import { ErrorCode } from '../compiler-errors.js';
 import { createInMemoryHost, loadFile } from '../project/project-loader.js';
 import { ParsedFile, ParseSingleDefinition, TypePurity } from '../syntax-tree.js';
@@ -299,7 +299,7 @@ ${julCode}`,
 		const definition = file.checked?.expressions?.find((expression): expression is ParseSingleDefinition =>
 			expression.type === 'definition' && expression.name.name === name);
 		const type = getTypeInfo(file.checkResult!, definition?.value)?.type;
-		return type && isFunctionType(type) ? type.purity : undefined;
+		return asFunctionType(type)?.purity;
 	}
 
 	function checkTs(code: string): ParsedFile {
@@ -340,9 +340,9 @@ ${julCode}`,
 			const definition = parsed.checked?.expressions?.find((expression): expression is ParseSingleDefinition =>
 				expression.type === 'definition' && expression.name.name === 'f');
 			const type = getTypeInfo(parsed.checkResult!, definition?.value)?.type;
-			const paramsType = type && isFunctionType(type) ? type.ParamsType : undefined;
-			const callbackType = paramsType?.julType === 'parameters' ? paramsType.singleNames[0]?.type : undefined;
-			expect(callbackType && isFunctionType(callbackType) ? callbackType.purity : undefined).to.equal('unknown');
+			const paramsType = asParametersType(asFunctionType(type)?.ParamsType);
+			const callbackType = paramsType?.singleNames[0]?.type;
+			expect(asFunctionType(callbackType)?.purity).to.equal('unknown');
 		});
 		it('Anzeige mit @pure', () => expectTypeOfF('/** @pure */\nexport function f(a: bigint): bigint { return a; }', '(a: Integer) -> Integer'));
 		it('@pure erscheint nicht in der Beschreibung', () => {

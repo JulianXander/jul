@@ -1,6 +1,6 @@
 import { CheckResult, getTypeInfo } from 'jul-compiler/out/checker/check-result.js';
 import { CompletionItem, CompletionItemKind, InsertTextFormat } from 'vscode-languageserver-types';
-import { dereferenceNameFromObject, getErrorFieldsType, isDictionaryLiteralType, isFunctionType, isListType, isParameterReference, isParametersType, isSubtypeOf, isTextLiteralType, isTupleType, isTypeOfType, resolveAlias, resolvePlaceholders, typeToString } from 'jul-compiler/out/checker/type-algebra.js';
+import { asFunctionType, asParametersType, dereferenceNameFromObject, getErrorFieldsType, isDictionaryLiteralType, isFunctionType, isListType, isParameterReference, isParametersType, isSubtypeOf, isTextLiteralType, isTupleType, isTypeOfType, resolveAlias, resolvePlaceholders, typeToString } from 'jul-compiler/out/checker/type-algebra.js';
 import {
 	CompileTimeDictionary,
 	CompileTimeType,
@@ -8,6 +8,7 @@ import {
 	ParseDestructuringFields,
 	ParseFunctionCall,
 	PositionedExpression,
+	ResolvedType,
 	SymbolDefinition,
 	SymbolTable,
 	TextLiteralType,
@@ -56,14 +57,14 @@ export function getFirstArgumentSymbolFilter(
 		}
 		const symbolType = getResolvedType(getScopeSymbolTypeInfo(checkResult, symbol));
 		if (isFunctionType(symbolType)) {
-			const paramsType = symbolType.ParamsType;
-			if (isParametersType(paramsType)) {
+			const paramsType = asParametersType(symbolType.ParamsType);
+			if (paramsType) {
 				let firstParameterType: CompileTimeType | undefined;
 				if (paramsType.singleNames.length) {
 					firstParameterType = paramsType.singleNames[0]?.type;
 				}
 				else if (paramsType.rest) {
-					const restType = paramsType.rest?.type;
+					const restType = paramsType.rest.type && resolveAlias(paramsType.rest.type);
 					if (isListType(restType)) {
 						firstParameterType = restType.ElementType;
 					}
@@ -138,8 +139,8 @@ export function getExpectedArgumentType(
 	if (!functionType || !isFunctionType(functionType)) {
 		return undefined;
 	}
-	const paramsType = functionType.ParamsType;
-	if (!isParametersType(paramsType)) {
+	const paramsType = asParametersType(functionType.ParamsType);
+	if (!paramsType) {
 		return undefined;
 	}
 	const parameterCount = paramsType.singleNames.length + (paramsType.rest ? 1 : 0);
@@ -147,7 +148,7 @@ export function getExpectedArgumentType(
 	if (parameterIndex < paramsType.singleNames.length) {
 		return paramsType.singleNames[parameterIndex]?.type;
 	}
-	const restType = paramsType.rest?.type;
+	const restType = paramsType.rest?.type && resolveAlias(paramsType.rest.type);
 	if (isListType(restType)) {
 		return restType.ElementType;
 	}
@@ -193,12 +194,12 @@ export function getLambdaCompletionItem(
 		return undefined;
 	}
 	const rawExpectedType = getExpectedArgumentType(checkResult, functionCall, rowIndex, columnIndex);
-	const expectedType = rawExpectedType && resolvePlaceholders(rawExpectedType);
-	if (!isFunctionType(expectedType)
-		|| !isParametersType(expectedType.ParamsType)) {
+	const expectedType = rawExpectedType && asFunctionType(resolvePlaceholders(rawExpectedType));
+	const expectedParameters = expectedType && asParametersType(expectedType.ParamsType);
+	if (!expectedParameters) {
 		return undefined;
 	}
-	const parameterNames = expectedType.ParamsType.singleNames.map(parameter => parameter.name);
+	const parameterNames = expectedParameters.singleNames.map(parameter => parameter.name);
 	const usedNames = new Set(parameterNames);
 	const isDefinedInScope = (name: string) => scopes.some(symbols => name in symbols);
 	const escapeSnippet = (text: string) => text.replaceAll('$', '\\$');
@@ -246,7 +247,8 @@ export function getPositionKindForExpectedType(
 	if (!expectedType) {
 		return undefined;
 	}
-	return (expectedType.julType === 'type' || isTypeOfType(expectedType))
+	const resolvedExpectedType = resolveAlias(expectedType);
+	return (resolvedExpectedType.julType === 'type' || isTypeOfType(resolvedExpectedType))
 		? 'type'
 		: 'value';
 }
@@ -284,12 +286,12 @@ export function getArgumentPositionKind(
  * Ob ein Symbol zur Typ-Seite gehört: entweder ist sein Wert selbst ein Typ (`Integer`, `MyType`),
  * oder es ist ein Typkonstruktor, also eine Funktion die einen Typ liefert (`And`, `Or`, `List`).
  */
-export function isTypeSymbol(symbolType: CompileTimeType | undefined): boolean {
+export function isTypeSymbol(symbolType: ResolvedType | undefined): boolean {
 	if (isTypeOfType(symbolType)) {
 		return true;
 	}
 	if (isFunctionType(symbolType)) {
-		const returnType = symbolType.ReturnType;
+		const returnType = resolveAlias(symbolType.ReturnType);
 		return returnType.julType === 'type' || isTypeOfType(returnType);
 	}
 	return false;
@@ -389,14 +391,14 @@ export function getValueBeforeCursor(
  */
 export function getInfixCallInsertText(
 	name: string,
-	symbolType: CompileTimeType | undefined,
+	symbolType: ResolvedType | undefined,
 	existingCall: ParseFunctionCall | 'afterValue',
 ): string | undefined {
 	if (existingCall !== 'afterValue' && existingCall.arguments || !isFunctionType(symbolType)) {
 		return undefined;
 	}
-	const paramsType = symbolType.ParamsType;
-	const hasFurtherParameters = isParametersType(paramsType)
+	const paramsType = asParametersType(symbolType.ParamsType);
+	const hasFurtherParameters = !!paramsType
 		&& (paramsType.singleNames.length > 1 || !!paramsType.rest);
 	return (existingCall === 'afterValue' ? '.' : '')
 		+ name.replaceAll('$', '\\$')
@@ -639,7 +641,10 @@ function symbolsToCompletionItems(
 				if (!showSymbol) {
 					return undefined;
 				}
-				const symbolType = getResolvedType(getScopeSymbolTypeInfo(checkResult, symbol));
+				const symbolTypeInfo = getScopeSymbolTypeInfo(checkResult, symbol);
+				// Angezeigt wird der Typ mit Aliasnamen, gefragt wird der aufgelöste.
+				const displayedType = symbolTypeInfo && resolvePlaceholders(symbolTypeInfo.type);
+				const symbolType = displayedType && resolveAlias(displayedType);
 				const isFunction = isFunctionType(symbolType);
 				const sortText = getCompletionSortText(name, isTypeSymbol(symbolType), positionKind);
 				const completionItem: CompletionItem = {
@@ -647,7 +652,7 @@ function symbolsToCompletionItems(
 					kind: isFunction
 						? CompletionItemKind.Function
 						: CompletionItemKind.Constant,
-					detail: symbolType && typeToString(symbolType, 0, 0),
+					detail: displayedType && typeToString(displayedType, 0, 0),
 					documentation: symbol.description,
 					sortText: sortText,
 				};
@@ -687,6 +692,7 @@ export function getCompletionItems(
 				return [textLiteralTypeToCompletionItem(declaredType)];
 			case 'or':
 				return declaredType.ChoiceTypes
+					.map(resolveAlias)
 					.filter(isTextLiteralType)
 					.map(textLiteralTypeToCompletionItem);
 			default:

@@ -24,7 +24,7 @@ import { parseCode } from '../parser/parser.js';
 import { coreLibPath, parseFile } from '../project/node-host.js';
 import { checkTypes } from './checker.js';
 import { bindReceiver, builtInSymbols, coreLibCheckResult, getCallPurity, getCallPurityInfo, getNativeFieldsType, inferBodyPurity } from './checker.js';
-import { isFunctionType, resolvePlaceholders, typeToString } from './type-algebra.js';
+import { asFunctionType, resolvePlaceholders, typeToString } from './type-algebra.js';
 
 const expectCheck = reportAtCaller((code: string, { result, errors, filePath }: {
 	result?: ParseExpression[];
@@ -61,9 +61,9 @@ const expectResolvedReturnType = reportAtCaller((code: string, typeString: strin
 	const parserResult = parseCode(code, 'dummy.jul');
 	checkTypes(parserResult, {});
 	expect(parserResult.checked?.errors).to.deep.equal([]);
-	const functionType = getTypeInfo(parserResult.checkResult!, parserResult.checked?.expressions?.[0])?.type;
-	expect(functionType && isFunctionType(functionType), 'die erste Definition ist keine Funktion').to.equal(true);
-	if (functionType && isFunctionType(functionType)) {
+	const functionType = asFunctionType(getTypeInfo(parserResult.checkResult!, parserResult.checked?.expressions?.[0])?.type);
+	expect(!!functionType, 'die erste Definition ist keine Funktion').to.equal(true);
+	if (functionType) {
 		expect(typeToString(resolvePlaceholders(functionType.ReturnType), 0, 1)).to.equal(typeString);
 	}
 });
@@ -94,9 +94,10 @@ const expectParamsJulType = reportAtCaller((code: string, julType: string, branc
 		const branching = body[body.length - 1] as ParseExpression & { branches?: ParseExpression[]; };
 		literal = branching.branches?.[branchIndex];
 	}
-	const functionType = getTypeInfo(parserResult.checkResult!, literal)?.type;
-	expect(functionType && isFunctionType(functionType), 'kein Funktionstyp: ' + functionType?.julType).to.equal(true);
-	if (functionType && isFunctionType(functionType)) {
+	const rawType = getTypeInfo(parserResult.checkResult!, literal)?.type;
+	const functionType = asFunctionType(rawType);
+	expect(!!functionType, 'kein Funktionstyp: ' + rawType?.julType).to.equal(true);
+	if (functionType) {
 		expect(functionType.ParamsType.julType).to.equal(julType);
 	}
 });
@@ -3368,6 +3369,13 @@ f = () =>
 			errors: [streamNeverCompleted('seconds$', 2, 12, 25)],
 		});
 	});
+	it('stream-from-alias-return-type-warns', () => {
+		expectCheck(`Seconds = Stream(Integer)
+make = () :> Seconds => interval$(1f)
+make().subscribe((value) => [])`, {
+			errors: [streamNeverCompleted(undefined, 2, 0, 6)],
+		});
+	});
 	it('stream-without-name-warns', () => {
 		expectCheck('interval$(1f).subscribe((value) => [])', {
 			errors: [streamNeverCompleted(undefined, 0, 0, 13)],
@@ -3900,6 +3908,15 @@ g = (x$: Stream(Text)) =>
 				},
 			],
 		});
+	});
+	it('completed-stream-with-alias-type-is-finite', () => {
+		expectCheck(`Seconds = Stream(Integer)
+make = () :> Seconds => interval$(1f)
+f = () =>
+	s$ = make()
+	s$.complete()
+	r: FiniteStream(Integer) = s$
+	r`);
 	});
 	// Ein fehlendes Feld sah bisher identisch aus wie ein vorhandenes Feld vom Typ
 	// Empty ("Can not assign Empty to Text."), weil ein fehlendes Feld intern durch
@@ -5221,6 +5238,10 @@ f = (a: Any) => assume(a Integer)`);
 	// Gegenprobe: ein genauerer Wert wird absichtlich auf Any verbreitert.
 	it('assume-widening-to-any-is-not-redundant', () => {
 		expectCheck(`f = (a: Integer) => assume(a Any)`);
+	});
+	it('assume-widening-to-any-alias-is-not-redundant', () => {
+		expectCheck(`Unknown = Any
+f = (a: Integer) => assume(a Unknown)`);
 	});
 	// Gegenprobe: ein hingeschriebenes Literal wird verbreitert, um es undurchsichtig zu machen.
 	it('assume-of-written-literal-is-not-redundant', () => {
@@ -7722,7 +7743,7 @@ getEffect = (values: List(Any) trigger: PendingTrigger) =>
 	// Migration kommt die Purity aus dem geschriebenen Pfeil.
 	function purityOf(name: string): TypePurity | undefined {
 		const type = getSymbolTypeInfo(coreLibCheckResult, builtInSymbols[name])?.type;
-		return type && isFunctionType(type) ? type.purity : undefined;
+		return asFunctionType(type)?.purity;
 	}
 
 	it('core-lib: log und currentDate sind nicht pure', () => {
@@ -7739,7 +7760,7 @@ getEffect = (values: List(Any) trigger: PendingTrigger) =>
 			?.find((expression): expression is ParseSingleDefinition =>
 				expression.type === 'definition' && expression.name.name === name)
 			?.value)?.type;
-		return type && isFunctionType(type) ? type.purity : undefined;
+		return asFunctionType(type)?.purity;
 	}
 	// Für die beiden "Rumpf unbekannt"-Fälle der Tabelle: nur über eine Closure erreichbar
 	// (E2, "outer"s Parameter ist für die zurückgegebene innere Funktion fremd), da eine
@@ -7753,7 +7774,7 @@ getEffect = (values: List(Any) trigger: PendingTrigger) =>
 			?.value;
 		const inner = outer?.type === 'functionLiteral' ? outer.body[outer.body.length - 1] : undefined;
 		const type = getTypeInfo(parsed.checkResult!, inner)?.type;
-		return type && isFunctionType(type) ? type.purity : undefined;
+		return asFunctionType(type)?.purity;
 	}
 
 	// E3-Tabelle, Zeile "-> ": beweisbar rein bleibt stumm pure, beweisbar unrein wird zu impure
@@ -7814,7 +7835,7 @@ getEffect = (values: List(Any) trigger: PendingTrigger) =>
 			?.find((expression): expression is ParseSingleDefinition =>
 				expression.type === 'definition' && expression.name.name === 'imported')
 			?.value)?.type;
-		expect(type && isFunctionType(type) ? type.purity : undefined).to.equal('pure');
+		expect(asFunctionType(type)?.purity).to.equal('pure');
 		expect(parsed.checked?.errors).to.deep.equal([]);
 	});
 	// Schritt 4 (docs/pure-inference-umsetzung.md): JUL5101, gemeldet nur gegen einen echten
@@ -7858,10 +7879,10 @@ getEffect = (values: List(Any) trigger: PendingTrigger) =>
 		parsed.checked?.expressions?.forEach(expression => {
 			lastCall = findLastCall(expression) ?? lastCall;
 		});
-		const functionType = getTypeInfo(parsed.checkResult!, lastCall?.functionExpression)?.type;
+		const functionType = asFunctionType(getTypeInfo(parsed.checkResult!, lastCall?.functionExpression)?.type);
 		const prefixArgumentType = getTypeInfo(parsed.checkResult!, lastCall?.prefixArgument)?.type;
 		const argsType = getTypeInfo(parsed.checkResult!, lastCall?.arguments)?.type;
-		if (!functionType || !isFunctionType(functionType) || !argsType) {
+		if (!functionType || !argsType) {
 			return undefined;
 		}
 		return getCallPurity(functionType, bindReceiver(prefixArgumentType, argsType));
@@ -7999,8 +8020,8 @@ f(map)`)).to.equal('impure');
 		if (value?.type !== 'functionLiteral') {
 			return undefined;
 		}
-		const functionType = getTypeInfo(parsed.checkResult!, value)?.type;
-		if (!functionType || !isFunctionType(functionType)) {
+		const functionType = asFunctionType(getTypeInfo(parsed.checkResult!, value)?.type);
+		if (!functionType) {
 			return undefined;
 		}
 		return inferBodyPurity(parsed.checkResult!, value.body, functionType.identity).purity;
@@ -8022,8 +8043,8 @@ f(map)`)).to.equal('impure');
 		if (inner?.type !== 'functionLiteral') {
 			return undefined;
 		}
-		const functionType = getTypeInfo(parsed.checkResult!, inner)?.type;
-		if (!functionType || !isFunctionType(functionType)) {
+		const functionType = asFunctionType(getTypeInfo(parsed.checkResult!, inner)?.type);
+		if (!functionType) {
 			return undefined;
 		}
 		return inferBodyPurity(parsed.checkResult!, inner.body, functionType.identity).purity;
@@ -8851,8 +8872,8 @@ describe('bedingte Typen', () => {
 		const definitions = expressions.filter((expression): expression is ParseSingleDefinition =>
 			expression.type === 'definition');
 		for (let index = definitions.length - 1; index >= 0; index--) {
-			const type = getTypeInfo(checkResult, definitions[index]!.value)?.type;
-			if (isFunctionType(type)) {
+			const type = asFunctionType(getTypeInfo(checkResult, definitions[index]!.value)?.type);
+			if (type) {
 				return typeToString(resolvePlaceholders(type.ReturnType), 0, 5);
 			}
 		}
@@ -8912,8 +8933,8 @@ describe('bedingte Typen', () => {
 	it('M9 Kopf im bedingten Typ wird als Liste ausgegeben', () => {
 		const parsed = check(conditionalHeadShorterThanOperands);
 		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
-		const functionType = getTypeInfo(parsed.checkResult!, definition.value)?.type;
-		expect(isFunctionType(functionType) && typeToString(functionType.ReturnType, 0, 5))
+		const functionType = asFunctionType(getTypeInfo(parsed.checkResult!, definition.value)?.type);
+		expect(functionType && typeToString(functionType.ReturnType, 0, 5))
 			.to.equal('(TypeOf(a) TypeOf(b) TypeOf(c)) :? [[Integer Integer] => Text, Any => Boolean]');
 	});
 	it('M8 Kopf mit weniger Positionen, ein Operand überlappt', () => expectConditional(`${conditionalHeadShorterThanOperands}\nh = (x: Rational y: Integer z: Integer) => d(x y z)`, { returnType: 'Or(Text Boolean)' }));
@@ -9771,6 +9792,10 @@ g = (numbers: List(Integer)) :> Or([] List(Integer)) => tail(numbers)`)).to.deep
 	it('call-of-any-is-not-reported-when-disabled', () => {
 		expect(callOfAnyPositions('g = (f: Any) => f(1)', { enabled: false })).to.deep.equal([]);
 	});
+	it('call-of-any-alias-is-reported', () => {
+		expect(callOfAnyPositions(`Unknown = Any
+g = (f: Unknown) => f(1)`)).to.deep.equal([20]);
+	});
 	it('call-of-typed-function-is-not-reported', () => {
 		expect(callOfAnyPositions('g = (f: (a: Integer) -> Integer) => f(1)')).to.deep.equal([]);
 	});
@@ -10346,3 +10371,59 @@ describe('Warnung ineffectiveNot', () => {
 });
 
 //#endregion Warnung ineffectiveNot
+
+//#region Aufruf über einen Alias auf einen Funktionstyp
+
+describe('Aufruf über einen Alias auf einen Funktionstyp', () => {
+	// Mit warnUnknown wie die CLI: ein Any als Ergebnis zeigt sich nur als typeNotProven.
+	const errorCodesWithUnknown = (code: string): ErrorCode[] => {
+		const parsed = parseCode(code, 'dummy.jul');
+		checkTypes(parsed, {}, { warnUnknown: () => true });
+		return parsed.checked!.errors.map(error => error.code);
+	};
+	it('Parameter: der Aufruf hat den Rückgabetyp des Alias', () => {
+		expectErrorCodes(`Search = (nodeState: Integer) :> Integer
+f = (search: Search) :> Text => search(1)`, [ErrorCode.returnTypeMismatch]);
+	});
+	it('Parameter: Feldzugriff auf das Ergebnis wird geprüft', () => {
+		expectErrorCodes(`Search = (nodeState: Integer) :> Integer
+f = (search: Search) => search(1)/winner`, [ErrorCode.dereferenceFailed]);
+	});
+	it('Parameter: das Ergebnis als Argument ist bewiesen', () => {
+		expect(errorCodesWithUnknown(`Mapper = (value: Integer) :> Integer
+applyTwice = (mapper: Mapper x: Integer) :> Integer => mapper(mapper(x))`)).to.deep.equal([]);
+	});
+	it('Name mit Typguard: der Aufruf hat den Rückgabetyp des Alias', () => {
+		expectErrorCodes(`Search = (nodeState: Integer) :> Integer
+search: Search = (nodeState: Integer) => nodeState
+f = () :> Text => search(1)`, [ErrorCode.returnTypeMismatch]);
+	});
+	it('Name mit Typguard: ein generischer Rückgabetyp wird am Aufruf konkret', () => {
+		expectErrorCodes(`Pick = (values: List(Any)) :> TypeOf(values)/ElementType
+p: Pick = (values: List(Any)) => values.lastElement()
+x: Text = p([1 2])`, [ErrorCode.definitionTypeMismatch]);
+	});
+	it('Parameter: ein generischer Rückgabetyp wird am Aufruf konkret', () => {
+		expectErrorCodes(`Pick = (values: List(Any)) :> TypeOf(values)/ElementType
+f = (p: Pick) =>
+	x: Text = p([1 2])
+	x`, [ErrorCode.definitionTypeMismatch]);
+	});
+	// Derselbe Weg ohne Alias: Auch ein Parameter ist nicht selbst der Funktionstyp, dessen
+	// Platzhalter im Rückgabetyp stehen, sondern steht für seine Schranke.
+	it('Parameter mit ausgeschriebenem Typ: ein generischer Rückgabetyp wird am Aufruf konkret', () => {
+		expectErrorCodes(`f = (p: (values: List(Any)) :> TypeOf(values)/ElementType) =>
+	x: Text = p([1 2])
+	x`, [ErrorCode.definitionTypeMismatch]);
+	});
+	it('Rest-Parameter über einen Alias in der Signatur des Ziels', () => {
+		expectErrorCodes(`Numbers = List(Integer)
+g: (...args: Numbers) :> Integer = (a: Text) => 1`, [ErrorCode.definitionTypeMismatch]);
+	});
+	it('Rest-Parameter über einen Alias in der zugewiesenen Funktion', () => {
+		expectErrorCodes(`Numbers = List(Integer)
+g: (a: Text) :> Integer = (...args: Numbers) => 1`, [ErrorCode.definitionTypeMismatch]);
+	});
+});
+
+//#endregion Aufruf über einen Alias auf einen Funktionstyp

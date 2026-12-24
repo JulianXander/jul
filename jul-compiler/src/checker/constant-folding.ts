@@ -30,6 +30,7 @@ import {
 	ParseFunctionLiteral,
 	ParseReference,
 	PositionedExpression,
+	ResolvedType,
 } from '../syntax-tree.js';
 
 /** Alle Runtime-Exporte, namentlich gebunden. Der Modul-Import im Emitter bindet dagegen nur die benutzten. */
@@ -111,10 +112,13 @@ export function typeToConstantValue(type: CompileTimeType): { value: unknown; } 
  * `undefined` und damit ungefaltet. Eine Typfunktion wie `Pair(Integer)` braucht das nicht: sie
  * wird selbst gefaltet und ergibt direkt den Typ.
  */
-function dereferencePlainAlias(type: CompileTimeType): CompileTimeType | undefined {
+function dereferencePlainAlias(type: CompileTimeType): ResolvedType | undefined {
 	let current = type;
-	for (let depth = 0; current.julType === 'alias'; depth++) {
-		if (depth >= maxAliasDepth || current.args) {
+	for (let depth = 0; depth < maxAliasDepth; depth++) {
+		if (current.julType !== 'alias') {
+			return current;
+		}
+		if (current.args) {
 			return undefined;
 		}
 		const symbolType = getAliasSymbolType(current);
@@ -125,7 +129,7 @@ function dereferencePlainAlias(type: CompileTimeType): CompileTimeType | undefin
 			? symbolType.value
 			: symbolType;
 	}
-	return current;
+	return undefined;
 }
 
 /** Notbremse gegen zyklische Aliase, wie maxAliasDepth in type-algebra.ts. */

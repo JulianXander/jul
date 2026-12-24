@@ -1,11 +1,12 @@
 import { CheckResult, getExpectedType, getTypeInfo } from 'jul-compiler/out/checker/check-result.js';
-import { dereferenceIndexFromObject, dereferenceNameFromObject, isFunctionType, isParametersType, resolvePlaceholders } from 'jul-compiler/out/checker/type-algebra.js';
+import { asParametersType, dereferenceIndexFromObject, dereferenceNameFromObject, isFunctionType, resolveAlias, resolvePlaceholders } from 'jul-compiler/out/checker/type-algebra.js';
 import { Positioned } from 'jul-compiler/out/compiler-errors.js';
 import { getCheckedEscapableName } from 'jul-compiler/out/parser/parser-utils.js';
 import {
 	CompileTimeType,
 	ParseFunctionCall,
 	PositionedExpression,
+	ResolvedType,
 	TypeInfo,
 } from 'jul-compiler/out/syntax-tree.js';
 import { Range } from 'vscode-languageserver-types';
@@ -29,11 +30,11 @@ export function pathToUri(path: string): string {
 }
 
 /**
- * Der Server zeigt und prüft Typen, verarbeitet sie aber nicht weiter - hier ist die aufgelöste
- * Form also durchgängig die richtige.
+ * Für Fragen an den Typ (Felder, Parameter, ist es eine Funktion). Auch der Alias ist aufgelöst,
+ * zur Anzeige mit Aliasnamen also resolvePlaceholders allein.
  */
-export function getResolvedType(typeInfo: TypeInfo | undefined): CompileTimeType | undefined {
-	return typeInfo && resolvePlaceholders(typeInfo.type);
+export function getResolvedType(typeInfo: TypeInfo | undefined): ResolvedType | undefined {
+	return typeInfo && resolveAlias(resolvePlaceholders(typeInfo.type));
 }
 
 /**
@@ -49,8 +50,8 @@ export function getPrefixArgumentDeclaredType(checkResult: CheckResult, function
 	if (!functionType || !isFunctionType(functionType)) {
 		return undefined;
 	}
-	const paramsType = functionType.ParamsType;
-	if (!isParametersType(paramsType)) {
+	const paramsType = asParametersType(functionType.ParamsType);
+	if (!paramsType) {
 		return undefined;
 	}
 	return paramsType.singleNames[0]?.type ?? paramsType.rest?.type;
@@ -86,7 +87,7 @@ export function getParameterIndex(
 	return parameterIndex;
 }
 
-export function getDeclaredResolvedType(checkResult: CheckResult, expression: PositionedExpression): CompileTimeType | undefined {
+export function getDeclaredResolvedType(checkResult: CheckResult, expression: PositionedExpression): ResolvedType | undefined {
 	return getResolvedType(getDeclaredType(checkResult, expression));
 }
 

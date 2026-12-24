@@ -1034,6 +1034,10 @@ describe('Emitter Integer-Arithmetik mit Typinformation', () => {
 	it('Rückfall: Spread bleibt beim Runtime-Aufruf', () => {
 		expect(emitCheckedFunctionBody(`f = (a: List(Integer)) => add(...a)`)).to.contain('add(');
 	});
+	it('Ergebnis eines Aufrufs über einen Alias auf einen Funktionstyp', () => {
+		expect(emitCheckedFunctionBody(`Search = (nodeState: Integer) :> Integer
+f = (search: Search) => search(1).add(1)`)).to.contain('_addInteger(');
+	});
 });
 
 describe('Emitter Integer-Arithmetik mit bekanntem Bereich', () => {
