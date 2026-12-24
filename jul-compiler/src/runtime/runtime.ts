@@ -449,6 +449,16 @@ export interface AssertDescription {
 	 * Id 0, der mit Id 1 usw.
 	 */
 	tree?: [text: string, depth: number][];
+	/**
+	 * Aufrufe von deepEqual, deren Unterschiede die Meldung zeigt, wenn sie false ergaben: Id des Aufrufs (-1 für
+	 * die Bedingung selbst) und seiner beiden Operanden.
+	 */
+	comparisons?: [callId: number, firstId: number, secondId: number][];
+	/**
+	 * Der Quelltext der Bedingung, für line mit Unterschieden: Dann stehen in der Zeile die Ausdrücke statt der
+	 * langen Werte.
+	 */
+	source?: string;
 }
 
 /**
@@ -495,13 +505,41 @@ export function _assert(
 	if (condition((id, value) => values[id] = value)) {
 		return;
 	}
-	const { message, line, tree } = describe();
-	const headText = `assert failed: ${message}${line ? `: ${assertLineToString(line, values)} returned false` : ''}`;
-	const treeText = tree
-		? `\n${assertTreeToString(tree, values)}`
+	const { message, line, tree, comparisons = [], source } = describe();
+	const lineDifferences = line
+		? getLineDifferences(comparisons, values)
+		: [];
+	const lineText = line
+		? `: ${lineDifferences.length ? source : assertLineToString(line, values)} returned false`
 		: '';
-	pendingAssertionViolation ??= { kind: 'assert', text: headText + treeText, file: file, row: row, column: column };
-	throw new Error(`${headText} (${file}:${row}:${column})${treeText}`);
+	const headText = `assert failed: ${message}${lineText}`;
+	const detailRows = tree
+		? getAssertTreeRows(tree, comparisons, values)
+		: getDifferenceRows(lineDifferences, 1);
+	const detailText = detailRows.map(row => `\n${row}`).join('');
+	pendingAssertionViolation ??= { kind: 'assert', text: headText + detailText, file: file, row: row, column: column };
+	throw new Error(`${headText} (${file}:${row}:${column})${detailText}`);
+}
+
+/**
+ * Bis zu dieser Länge beider Werte zusammen sieht man den Unterschied in der Zeile selbst.
+ */
+const maxInlineComparisonLength = 80;
+
+/**
+ * In einer Zeile steht höchstens die Bedingung selbst als deepEqual.
+ */
+function getLineDifferences(comparisons: [callId: number, firstId: number, secondId: number][], values: unknown[]): Difference[] {
+	const comparison = comparisons.find(([callId]) => callId === -1);
+	if (!comparison) {
+		return [];
+	}
+	const [, firstId, secondId] = comparison;
+	const first = values[firstId];
+	const second = values[secondId];
+	return valueToString(first).length + valueToString(second).length > maxInlineComparisonLength
+		? getDifferences(first, second)
+		: [];
 }
 
 function assertLineToString(line: (string | number)[], values: unknown[]): string {
@@ -518,10 +556,14 @@ const maxAssertTreeColumn = 80;
 
 /**
  * Die Bedingung und ihre Zwischenwerte, je Zeile `ausdruck  →  wert`, eingerückt nach Tiefe. Was unter
- * einem nicht ausgewerteten Ausdruck steht, fehlt.
+ * einem nicht ausgewerteten Ausdruck steht, fehlt. Direkt unter einem deepEqual stehen seine Unterschiede.
  */
-function assertTreeToString(tree: [text: string, depth: number][], values: unknown[]): string {
-	const rows: { text: string; valueText: string; }[] = [];
+function getAssertTreeRows(
+	tree: [text: string, depth: number][],
+	comparisons: [callId: number, firstId: number, secondId: number][],
+	values: unknown[],
+): string[] {
+	const rows: { text: string; valueText: string; differenceRows: string[]; }[] = [];
 	let skippedDepth = Infinity;
 	tree.forEach(([text, depth], index) => {
 		if (depth > skippedDepth) {
@@ -531,15 +573,21 @@ function assertTreeToString(tree: [text: string, depth: number][], values: unkno
 		skippedDepth = index && !(id in values)
 			? depth
 			: Infinity;
+		const comparison = !index || values[id] === false
+			? comparisons.find(([callId]) => callId === id)
+			: undefined;
 		rows.push({
 			text: '  '.repeat(depth + 1) + text,
 			valueText: index
 				? assertValueToString(id, values)
 				: 'false',
+			differenceRows: comparison
+				? getDifferenceRows(getDifferences(values[comparison[1]], values[comparison[2]]), depth + 2)
+				: [],
 		});
 	});
 	const width = Math.max(...rows.map(row => row.text.length).filter(length => length <= maxAssertTreeColumn), 0);
-	return rows.map(row => `${row.text.padEnd(width)}  →  ${row.valueText}`).join('\n');
+	return rows.flatMap(row => [`${row.text.padEnd(width)}  →  ${row.valueText}`, ...row.differenceRows]);
 }
 
 /**
@@ -616,6 +664,135 @@ function valueToString(value: unknown): string {
 	}
 	return typeToString(value as RuntimeType, 0);
 }
+
+//#region Unterschiede zweier Werte
+
+/**
+ * Eine Stelle, an der sich zwei Werte unterscheiden. Ein Text ist undefined, wenn es die Stelle auf dieser Seite
+ * nicht gibt (Empty ist dagegen ein Wert).
+ */
+interface Difference {
+	path: string;
+	firstText: string | undefined;
+	secondText: string | undefined;
+}
+
+const maxDifferenceRows = 10;
+
+function getDifferenceRows(differences: Difference[], indent: number): string[] {
+	const indentText = '  '.repeat(indent);
+	const shown = differences.slice(0, maxDifferenceRows);
+	const width = Math.max(...shown.map(({ path }) => path.length + 1).filter(length => length <= maxAssertTreeColumn), 0);
+	const rows = shown.map(({ path, firstText, secondText }) =>
+		`${indentText}${`${path}:`.padEnd(width)}  ${firstText ?? '<missing>'}  ≠  ${secondText ?? '<missing>'}`);
+	return differences.length > shown.length
+		? [...rows, `${indentText}… and ${differences.length - shown.length} more`]
+		: rows;
+}
+
+/**
+ * Wo sich zwei Werte nach deepEqual unterscheiden, mit Pfad in JUL-Schreibweise (`2/to`). Leer, wenn schon die
+ * Werte selbst verschiedener Art oder keine Kollektionen sind: Dann gibt es keine Stelle darin zu nennen.
+ */
+function getDifferences(first: unknown, second: unknown): Difference[] {
+	const differences: Difference[] = [];
+	addDifferences(first, second, '', differences);
+	return differences.filter(({ path }) => path);
+}
+
+function addDifferences(first: any, second: any, path: string, differences: Difference[]): void {
+	if (first === second) {
+		return;
+	}
+	const pathPrefix = path && `${path}/`;
+	if (Array.isArray(first) && Array.isArray(second)) {
+		addListDifferences(first, second, pathPrefix, differences);
+		return;
+	}
+	if (isDictionary(first) && isDictionary(second)) {
+		const keys = new Set([...Object.keys(first), ...Object.keys(second)]);
+		keys.forEach(key => {
+			addEntryDifferences(first, second, key, pathPrefix + fieldNameToString(key), differences);
+		});
+		return;
+	}
+	if (!isDeepEqual(first, second)) {
+		const [firstText, secondText] = differingValuesToString(first, second);
+		differences.push({ path: path, firstText: firstText, secondText: secondText });
+	}
+}
+
+/**
+ * Bei verschiedener Länge zählen gleiche Einträge am Anfang und am Ende nicht mit, sonst wichen nach einem
+ * eingefügten Eintrag alle folgenden ab. Der Rest dazwischen wird der Reihe nach verglichen.
+ */
+function addListDifferences(first: unknown[], second: unknown[], pathPrefix: string, differences: Difference[]): void {
+	const minLength = Math.min(first.length, second.length);
+	let start = 0;
+	let equalEndCount = 0;
+	if (first.length !== second.length) {
+		differences.push({ path: `${pathPrefix}<length>`, firstText: String(first.length), secondText: String(second.length) });
+		while (start < minLength
+			&& isDeepEqual(first[start], second[start])) {
+			start++;
+		}
+		while (equalEndCount < minLength - start
+			&& isDeepEqual(first[first.length - 1 - equalEndCount], second[second.length - 1 - equalEndCount])) {
+			equalEndCount++;
+		}
+	}
+	const firstEntries = first.slice(0, first.length - equalEndCount);
+	const secondEntries = second.slice(0, second.length - equalEndCount);
+	for (let index = start; index < Math.max(firstEntries.length, secondEntries.length); index++) {
+		addEntryDifferences(firstEntries, secondEntries, index, `${pathPrefix}${index + 1}`, differences);
+	}
+}
+
+function addEntryDifferences(first: any, second: any, key: string | number, path: string, differences: Difference[]): void {
+	const isInFirst = Object.hasOwn(first, key);
+	const isInSecond = Object.hasOwn(second, key);
+	if (isInFirst && isInSecond) {
+		addDifferences(first[key], second[key], path, differences);
+		return;
+	}
+	differences.push({
+		path: path,
+		firstText: isInFirst ? _shortValueToString(first[key]) : undefined,
+		secondText: isInSecond ? _shortValueToString(second[key]) : undefined,
+	});
+}
+
+/**
+ * So viele Zeichen vor der ersten Abweichung zeigt ein langer Text noch.
+ */
+const differenceContextLength = 20;
+
+/**
+ * Zwei lange Texte beginnen kurz vor der ersten Abweichung, sonst läge sie womöglich hinter der Kürzung.
+ */
+function differingValuesToString(first: unknown, second: unknown): [string, string] {
+	if (typeof first !== 'string' || typeof second !== 'string'
+		|| Math.max(first.length, second.length) <= maxViolationTextLength) {
+		return [_shortValueToString(first), _shortValueToString(second)];
+	}
+	let differenceIndex = 0;
+	while (first[differenceIndex] === second[differenceIndex]) {
+		differenceIndex++;
+	}
+	const start = differenceIndex - differenceContextLength;
+	const toText = (text: string): string => _shortValueToString(start > 0
+		? '…' + text.slice(start)
+		: text);
+	return [toText(first), toText(second)];
+}
+
+function fieldNameToString(name: string): string {
+	return /^[\p{L}_][\p{L}\p{N}_$]*$/u.test(name)
+		? name
+		: valueToString(name);
+}
+
+//#endregion Unterschiede zweier Werte
 
 //#region Typen und Skalare als Text
 

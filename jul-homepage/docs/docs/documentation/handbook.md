@@ -683,6 +683,20 @@ Gezeigt werden Aufrufe, Verzweigungen, Namen und Feldzugriffe, ein Pfad wie `car
 Wert. Literale, Typen und Funktionen haben keine eigene Zeile, das Innere eines Callbacks auch nicht.
 Was `and` oder `or` nicht mehr auswertet, steht als `<not evaluated>` da.
 
+Bei `deepEqual` stehen darunter die Stellen, an denen sich die beiden Werte unterscheiden, links der
+erste, rechts der zweite. Passen die Werte zusammen in eine kurze Zeile, stehen sie stattdessen selbst da:
+```text
+✗ Zug (events.test.jul:3:1)
+    assert failed: Events: deepEqual(events expected) returned false (events.test.jul:4:2)
+      <length>:     3  ≠  2
+      2/to:         §banished§  ≠  §graveyard§
+      2/destroyed:  []  ≠  <missing>
+      3:            [type = §draw§ player = 1]  ≠  <missing>
+```
+`<missing>` steht für ein fehlendes Feld oder einen fehlenden Eintrag, `[]` für den Wert Empty. Bei Listen
+verschiedener Länge zählen gleiche Einträge am Anfang und am Ende nicht als Unterschied. Gezeigt werden
+höchstens zehn Unterschiede, lange Texte erst kurz vor der ersten Abweichung.
+
 Ein Test bricht beim ersten fehlgeschlagenen `assert` ab.
 Wirft ein Test, steht hinter der Meldung die Stelle in der `.jul`-Datei, an der es geworfen hat:
 ```text

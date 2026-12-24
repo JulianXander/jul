@@ -2,6 +2,8 @@ import { CheckResult, getTypeInfo } from '../checker/check-result.js';
 import { isFunctionType, resolveAlias } from '../checker/type-algebra.js';
 import { Positioned } from '../compiler-errors.js';
 import { _shortenViolationText, AssertDescription } from '../runtime/runtime.js';
+import { isNamedFunction } from '../parser/parser.js';
+import { getArgumentsByParameter } from '../parser/parser-utils.js';
 import { forEachChild, ParseExpression, ParseFunctionCall, ParseValueExpression, PositionedExpression } from '../syntax-tree.js';
 
 /**
@@ -9,10 +11,15 @@ import { forEachChild, ParseExpression, ParseFunctionCall, ParseValueExpression,
  * Emitter legt danach nur um das JS der ausgewählten Ausdrücke einen Aufruf, der den Wert merkt (expressionToJs).
  */
 export interface AssertValues {
-	/** Die Ausdrücke, deren Wert die Bedingung merkt, mit ihrer Id in Quellreihenfolge, von außen nach innen */
+	/**
+	 * Die Ausdrücke, deren Wert die Bedingung merkt, mit ihrer Id: erst die gezeigten in Quellreihenfolge, von
+	 * außen nach innen, dann die Operanden von deepEqual, die nur der Vergleich braucht.
+	 */
 	readonly ids: ReadonlyMap<PositionedExpression, number>;
 	readonly line: AssertDescription['line'];
 	readonly tree: AssertDescription['tree'];
+	readonly comparisons: AssertDescription['comparisons'];
+	readonly source: AssertDescription['source'];
 }
 
 /**
@@ -23,10 +30,14 @@ export interface AssertValues {
  *
  * Hat kein gezeigter Wert selbst Zwischenwerte, sagt ein Baum nicht mehr als der Aufruf mit eingesetzten Werten:
  * Dann eine Zeile (line), sonst ein Baum (tree).
+ *
+ * Bei deepEqual kommen die Unterschiede dazu (comparisons). Dafür merkt sich die Bedingung beide Operanden, auch
+ * Literale.
  */
 export function getAssertValues(checkResult: CheckResult, condition: ParseValueExpression, sourceRows: readonly string[]): AssertValues {
 	const ids = new Map<PositionedExpression, number>();
 	const tree: [string, number][] = [[getSourceText(condition, sourceRows), 0]];
+	const deepEqualCalls: ParseFunctionCall[] = [];
 	const visit = (expression: PositionedExpression, depth: number): undefined => {
 		if (isShown(checkResult, expression)) {
 			ids.set(expression, ids.size);
@@ -38,18 +49,43 @@ export function getAssertValues(checkResult: CheckResult, condition: ParseValueE
 		}
 	};
 	const visitOperands = (expression: PositionedExpression, depth: number): void => {
+		if (expression.type === 'functionCall'
+			&& expression.functionExpression
+			&& isNamedFunction(expression.functionExpression, 'deepEqual')) {
+			deepEqualCalls.push(expression);
+		}
 		getOperands(expression).forEach(operand => visit(operand, depth));
 	};
 	visitOperands(condition, 1);
-	const isFlat = tree.every(([, depth]) => depth <= 1);
-	if (condition.type === 'functionCall' && isFlat) {
-		return { ids: ids, line: getCallLine(condition, ids, sourceRows), tree: undefined };
-	}
+	const line = condition.type === 'functionCall' && tree.every(([, depth]) => depth <= 1)
+		? getCallLine(condition, ids, sourceRows)
+		: undefined;
+	const hasTree = !line && ids.size > 0;
+	// Erst hier: Quelltext und Baum zeigen nur die Ausdrücke, die bis jetzt eine Id haben.
+	const comparisons = deepEqualCalls.flatMap((call): [number, number, number][] => {
+		const operands = getArgumentsByParameter(call, ['first', 'second']).filter(operand => operand !== undefined);
+		if (operands.length < 2) {
+			return [];
+		}
+		const [firstId, secondId] = operands.map(operand => {
+			const id = ids.get(operand) ?? ids.size;
+			ids.set(operand, id);
+			return id;
+		});
+		return [[ids.get(call) ?? -1, firstId!, secondId!]];
+	});
+	const hasComparisons = comparisons.length > 0;
 	return {
 		ids: ids,
-		line: undefined,
-		tree: ids.size
+		line: line,
+		tree: hasTree
 			? tree
+			: undefined,
+		comparisons: hasComparisons
+			? comparisons
+			: undefined,
+		source: line && hasComparisons
+			? tree[0]![0]
 			: undefined,
 	};
 }

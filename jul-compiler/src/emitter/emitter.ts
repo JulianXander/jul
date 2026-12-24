@@ -3274,7 +3274,7 @@ function assertCallToJs(checkResult: CheckResult, call: ParseFunctionCall, inden
 		return 'undefined';
 	}
 	const innerIndent = indent + 1;
-	const { ids, line, tree } = getAssertValues(checkResult, condition, sourceRows);
+	const { ids, line, tree, comparisons, source } = getAssertValues(checkResult, condition, sourceRows);
 	const conditionJs = withAssertValueIds(ids, () =>
 		expressionArrowJs(ids.size ? '_v' : '', () => expressionToJs(checkResult, condition, innerIndent), innerIndent));
 	const describeJs = withAssertValueIds(undefined, () => expressionArrowJs('', () => {
@@ -3282,6 +3282,8 @@ function assertCallToJs(checkResult: CheckResult, call: ParseFunctionCall, inden
 			`message: ${expressionToJs(checkResult, message, innerIndent)}`,
 			...line ? [`line: [${line.map(part => typeof part === 'string' ? stringToJs(part) : part).join(', ')}]`] : [],
 			...tree ? [`tree: [${tree.map(([text, depth]) => `[${stringToJs(text)}, ${depth}]`).join(', ')}]`] : [],
+			...comparisons ? [`comparisons: [${comparisons.map(comparisonIds => `[${comparisonIds.join(', ')}]`).join(', ')}]`] : [],
+			...source !== undefined ? [`source: ${stringToJs(source)}`] : [],
 		];
 		return `({ ${fieldsJs.join(', ')} })`;
 	}, innerIndent));

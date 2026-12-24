@@ -764,3 +764,6 @@
 2026-12-24 11:15:49	dfb782c5+	-	ADV-DEV-56627	yugioh	parse+check	5	24327.71	26107.17	26107.17	Zwischenwerte in assert
 2026-12-24 11:15:49	dfb782c5+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1517.57	1550.29	1550.29	Zwischenwerte in assert
 2026-12-24 11:15:49	dfb782c5+	-	ADV-DEV-56627	yugioh	parse	5	119.30	142.98	142.98	Zwischenwerte in assert
+2026-12-24 11:33:09	5cb93a67+	-	ADV-DEV-56627	yugioh	parse+check	5	26028.07	26135.94	26135.94	Unterschiede bei deepEqual in assert
+2026-12-24 11:33:09	5cb93a67+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1503.17	1665.30	1665.30	Unterschiede bei deepEqual in assert
+2026-12-24 11:33:09	5cb93a67+	-	ADV-DEV-56627	yugioh	parse	5	122.91	124.44	124.44	Unterschiede bei deepEqual in assert

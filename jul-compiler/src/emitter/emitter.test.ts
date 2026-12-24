@@ -1347,6 +1347,22 @@ describe('Emitter assert', () => {
 		);
 		return a`);
 	});
+	it('deepEqual merkt sich beide Operanden, auch ein Literal', () => {
+		expectAssertEmit(`f = (a: Any) =>
+	assert(§m§ deepEqual(a []))
+	a`, `
+		_assert(
+			(_v) => deepEqual(
+				_v(0, a),
+				_v(1, undefined),
+			),
+			() => ({ message: \`m\`, line: ['deepEqual(', 0, ' [])'], comparisons: [[-1, 0, 1]], source: 'deepEqual(a [])' }),
+			'dummy.jul',
+			2,
+			2,
+		);
+		return a`);
+	});
 	it('and bleibt &&', () => {
 		expectAssertEmit(`f = (a: Boolean b: Boolean) =>
 	assert(§m§ and(a b))

@@ -442,7 +442,7 @@ function setSymbolIds(symbols: SymbolTable, firstId: number): number {
  * Die Argumente eines Aufrufs in der Reihenfolge der Parameter, positionell, mit Präfix-Argument
  * oder benannt. Fehlt eines, ist es undefined. Ein Spread zählt nicht als Argument.
  */
-function getArgumentsByParameter(call: ParseFunctionCall, parameterNames: readonly string[]): (ParseValueExpression | undefined)[] {
+export function getArgumentsByParameter(call: ParseFunctionCall, parameterNames: readonly string[]): (ParseValueExpression | undefined)[] {
 	const args = call.arguments;
 	if (args?.type === 'dictionary') {
 		return parameterNames.map(parameterName => args.fields.find(field =>

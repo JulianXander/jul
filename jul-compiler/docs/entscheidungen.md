@@ -26,6 +26,16 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   Programmcode, die ein Fuzz-Lauf bricht. Deshalb baut `runtime.ts` den Text, nicht die Test-Runtime.
 - **Eine Zeile, solange der Baum nicht mehr sagt:** Hat kein gezeigter Wert selbst Zwischenwerte,
   bleibt es bei `equal(3 4) returned false`.
+- **Unterschiede bei `deepEqual`** (Jul-Findings 5 und 91): Zwei lange, fast gleiche Werte sagen gekürzt
+  nichts. Ergab ein `deepEqual` der Bedingung `false`, nennt die Meldung die abweichenden Stellen mit Pfad.
+  Dafür merkt sich die Bedingung auch Operanden, die Literale sind. Bis 80 Zeichen für beide Werte
+  zusammen bleibt es bei der Zeile mit den Werten.
+- **Verworfen: `expected` und `actual` anzeigen.** `deepEqual` ist symmetrisch und kennt die Rollen nicht,
+  es bleibt bei links und rechts. **Verworfen: ein eigenes `assertEqual`.** Es wäre eine zweite
+  Schreibweise für dieselbe Prüfung.
+- **Verworfen: ein minimaler Listen-Diff (LCS).** Gleiche Einträge am Anfang und am Ende zu überspringen
+  deckt den häufigen Fall ab, einen fehlenden oder zusätzlichen Eintrag. Bei gleicher Länge wird nach
+  Position verglichen.
 - **Verworfen: `not`, `and` und `or` einzeln behandeln.** Das wären Sonderfälle für drei Funktionen,
   jede andere Verschachtelung bliebe ohne Werte.
 - **Verworfen: Säulendiagramm wie power-assert (JS).** Es zerfällt bei mehrzeiligen Bedingungen und
