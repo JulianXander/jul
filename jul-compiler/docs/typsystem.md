@@ -66,16 +66,17 @@ Derselbe Typ existiert zweimal, in verschiedener Form und mit verschiedener Aufg
 | Rolle | Arten | Bemerkung |
 |---|---|---|
 | Grundtypen | `boolean`, `integer`, `float`, `text`, `date`, `blob`, `error`, `regex`, `type` | |
-| Literale | `booleanLiteral`, `integerLiteral`, `floatLiteral`, `textLiteral` | Ganzzahlen als `bigint` |
-| Bereiche | `bound` (`GreaterInteger(0)`), `lengthOf` | `lengthOf` ist die Länge einer bestimmten Quelle, siehe Längen-Terme |
+| Literale | `booleanLiteral`, `integerLiteral`, `floatLiteral`, `textLiteral`, `typeOf` | Ganzzahlen als `bigint`. `typeOf(X)` ist ein Typ als Wert: die Menge nur aus `X`, ausgepackt mit `valueOf` |
+| Bereiche | `bound` (`GreaterInteger(0)`) | |
 | Strukturen | `list`, `tuple`, `dictionary`, `dictionaryLiteral` (Record), `stream`, `function`, `parameters` | |
 | Mengenoperatoren | `or`, `and`, `not`, `predicate` | |
 | Sonderwerte | `any`, `never`, `invalid`, `empty` | siehe Fallen zu `Any` und `Invalid` |
-| Beschriftung | `alias`, `typeOf` | |
-| Platzhalter | `parameterReference`, `nestedReference` | warten auf den Aufrufort |
-| offene Rechnungen | `nestedReference`, `add`, `subtract`, `concat`, `mapElements`, `withElementAt`, `conditional`, `valueAsType`; daneben `keyOf`, `indexRange` | eine Typoperation, die sich noch nicht ausrechnen ließ |
+| Beschriftung | `alias` | |
+| Wertgebundene Typen | `lengthOf`, `keyOf`, `indexRange` | Länge, Schlüssel und Positionen eines bestimmten Werts, siehe Längen und Schlüssel als Werte |
+| Platzhalter | `parameterReference` | wartet auf den Aufrufort |
+| offene Rechnungen | `access`, `add`, `subtract`, `concat`, `mapElements`, `withElementAt`, `conditional`, `valueAsType` | eine Typoperation, die sich noch nicht ausrechnen ließ (`CompileTimeOperationType`) |
 
-Zwei Paare werden leicht verwechselt:
+Drei Paare werden leicht verwechselt:
 
 - **`function` gegen `predicate`:** Der Funktionstyp ist die Menge der Funktionen mit einer Signatur,
   das Prädikat die Menge der Werte, für die eine bestimmte Funktion `true` liefert. Vom Prädikat
@@ -83,6 +84,10 @@ Zwei Paare werden leicht verwechselt:
   nicht `Integer`.
 - **`dictionary` gegen `dictionaryLiteral`:** `Dictionary(Integer)` hat beliebige Schlüssel mit
   gleichem Elementtyp, `[a: Integer]` ist ein Record mit genau diesen Feldern.
+- **`typeOf` gegen `TypeOf(x)` im Quelltext:** `typeOf(Integer)` ist der Typ des Werts `Integer`
+  (der Name `Integer` als Wert gelesen) und enthält nur ihn. `TypeOf(x)` im Quelltext ist dagegen der
+  Typ des Werts `x`: für einen Parameter eine `parameterReference`, für einen bekannten Wert dessen
+  Typ, ein `typeOf` nur, wenn `x` selbst ein Typ ist.
 
 `ResolvedType` ist ein `CompileTimeType` ohne `alias`. Wer über die Art eines Typs verzweigt, nimmt
 `ResolvedType`, damit TypeScript jede Stelle meldet, die einen Alias vergessen könnte
@@ -114,11 +119,12 @@ Zwei Paare werden leicht verwechselt:
 Im Rumpf einer Funktion kennt der Checker die Argumente nicht. Was von ihnen abhängt, bleibt offen,
 bis ein Aufruf sie liefert.
 
-- **Platzhalter:** `parameterReference` ist `TypeOf(x)` für einen Parameter `x`, `nestedReference` ein
-  Zugriff darauf, der sich nicht falten ließ (`TypeOf(values)/ElementType`, `x/name`). Seine Schranke
-  ist der deklarierte Typ des Parameters (`getParameterUpperBound`).
+- **Platzhalter:** `parameterReference` ist `TypeOf(x)` für einen Parameter `x`. Seine Schranke ist der
+  deklarierte Typ des Parameters (`getParameterUpperBound`).
 - **Offene Rechnungen:** Eine Typoperation, deren Operand offen ist, bleibt als Knoten stehen
-  (`Concat(TypeOf(a) TypeOf(b))`, `MapElements(...)`, ein bedingter Typ `:?`). Am Aufruf werden die
+  (`Concat(TypeOf(a) TypeOf(b))`, `MapElements(...)`, ein bedingter Typ `:?`). Auch ein Zugriff auf
+  einen Platzhalter, der sich nicht falten ließ, ist eine solche Rechnung (`access`:
+  `TypeOf(values)/ElementType`, `x/name`). Am Aufruf werden die
   Operanden eingesetzt und die Operation neu ausgerechnet. Die Relationen behandeln alle offenen
   Rechnungen in einem Fall über ihre Operanden (`getOperands`, Tabelle `operations`).
 - **Eine Traversierung, mehrere Modi** (`traversePlaceholders`): Am Aufruf setzt sie die Argumente
@@ -273,7 +279,7 @@ Schnitt (`getLookupType`). Ein Feld zu verengen beweist auch etwas über die Que
 - **Wer aus der Zuweisbarkeit etwas folgert, fragt nur nach „yes".** `isTypeAssignable` liefert no, yes
   oder unknown, `isSubtypeOf` liefert `true`, `false` oder `undefined` und wird immer mit `=== true`
   bzw. `=== false` verglichen: `!isSubtypeOf(…)` hieße „nein oder unbekannt". Für `any`,
-  `nestedReference`, `parameterReference` und `parameters` ist die Prüfung bewusst nachsichtig und
+  `access`, `parameterReference` und `parameters` ist die Prüfung bewusst nachsichtig und
   liefert unknown, das ist nicht „ist zuweisbar". Wer unknown als „passt nicht“ liest, macht etwa aus
   `NonZeroInteger` ein `Never`.
 - **rawType und dereferencedType nicht vermischen.** Wer auf dem einen nachschlägt und anhand des

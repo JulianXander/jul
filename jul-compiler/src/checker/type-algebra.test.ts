@@ -26,7 +26,7 @@ import {
 	createFloatLiteral,
 	createFunctionIdentity,
 	createIntegerLiteral,
-	createNestedReference,
+	createCompileTimeAccessType,
 	createParameterReference,
 	createParametersType,
 	createTextLiteral,
@@ -763,14 +763,14 @@ describe('Interning und Caches', () => {
 		expect(impure).to.not.equal(pure);
 	});
 	it('wert-als-typ-umschliesst-die-unveraenderte-quelle', () => {
-		const reference = createNestedReference(createParameterReference('T', 0), 'name');
+		const reference = createCompileTimeAccessType(createParameterReference('T', 0), 'name');
 		const asType = valueOf(reference);
 		expect(asType.julType).to.equal('valueAsType');
 		expect(asType.julType === 'valueAsType' && asType.Source).to.equal(reference);
 		expect(valueOf(reference)).to.equal(asType);
 	});
 	it('wert-als-typ-zweimal-gelesen-bleibt-derselbe', () => {
-		const asType = valueOf(createNestedReference(createParameterReference('T', 0), 'name'));
+		const asType = valueOf(createCompileTimeAccessType(createParameterReference('T', 0), 'name'));
 		expect(valueOf(asType)).to.equal(asType);
 	});
 	// Die Funktion bekommt der Verweis erst nach dem Erzeugen: Sie muss auch über den Wert als Typ

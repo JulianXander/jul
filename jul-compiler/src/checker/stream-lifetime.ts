@@ -206,7 +206,7 @@ function getArgumentValues(args: ParseFunctionCall['arguments']): ParseValueExpr
 function resolveIfPlaceholder(type: CompileTimeType): ResolvedType {
 	switch (type.julType) {
 		case 'parameterReference':
-		case 'nestedReference':
+		case 'access':
 		case 'alias':
 			// resolvePlaceholders hält vor dem Ziel eines Alias an, ein Stream-Alias als Rückgabetyp
 			// wäre sonst kein Stream.

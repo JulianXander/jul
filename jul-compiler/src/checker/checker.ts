@@ -23,7 +23,7 @@ import {
 	createCompileTimeTupleType,
 	createCompileTimeTypeOfType,
 	createCompileTimeValueAsType,
-	createNestedReference,
+	createCompileTimeAccessType,
 	ConditionalTypeBranch,
 	createParameterReference,
 	createParametersType,
@@ -62,7 +62,7 @@ import {
 	createCompileTimeAliasType,
 	forEachChild,
 	forEachChildType,
-	NestedReferenceType,
+	CompileTimeAccessType,
 	builtinAny,
 	builtinInvalid,
 	discardName,
@@ -743,7 +743,7 @@ function getParameterProjections(functionType: CompileTimeFunctionType): Paramet
 		const reference = type.julType === 'valueAsType'
 			? type.Source
 			: type;
-		if (reference.julType === 'nestedReference') {
+		if (reference.julType === 'access') {
 			const projection = getParameterProjection(reference, functionType, binders);
 			if (projection) {
 				projections.push({ ...projection, reference: type });
@@ -762,13 +762,13 @@ function getParameterProjections(functionType: CompileTimeFunctionType): Paramet
 }
 
 function getParameterProjection(
-	reference: NestedReferenceType,
+	reference: CompileTimeAccessType,
 	functionType: CompileTimeFunctionType,
 	binders: number,
 ): ParameterProjection | undefined {
 	const path: ProjectionStep[] = [];
 	let source: CompileTimeType = reference;
-	while (source.julType === 'nestedReference') {
+	while (source.julType === 'access') {
 		if (typeof source.nestedKey !== 'string') {
 			return undefined;
 		}
@@ -1167,8 +1167,8 @@ function withCompletedStream(typeInfo: TypeInfo, scope: SymbolTable, name: strin
 	}
 	// Ist der Stream selbst ein Platzhalter (ein Parameter), bleibt auch sein Wertetyp einer
 	// (TypeOf(x)/ValueType) und wird erst am Aufruf konkret. Aufgelöst wäre er hier der deklarierte.
-	const valueType = rawType.julType === 'parameterReference' || rawType.julType === 'nestedReference'
-		? valueOf(createNestedReference(createCompileTimeTypeOfType(rawType), 'ValueType'))
+	const valueType = rawType.julType === 'parameterReference' || rawType.julType === 'access'
+		? valueOf(createCompileTimeAccessType(createCompileTimeTypeOfType(rawType), 'ValueType'))
 		: resolved.ValueType;
 	return {
 		...typeInfo,
@@ -3178,7 +3178,7 @@ function inferType(
 			// Parameter und bleibt sonst eine abstrakte parameterReference statt des konkreten
 			// deklarierten Typs - unaufgelöst in generischen Rückgabetypen der aufgerufenen
 			// Funktion (TypeOf(values)/ElementType), als unknown verschluckt von der
-			// nestedReference-Rückfallregel in isTypeAssignable. resolvePlaceholders löst über
+			// access-Rückfallregel in isTypeAssignable. resolvePlaceholders löst über
 			// functionRef+Index auf.
 			// Nur das Präfix, nicht argsType: args kann selbst generische Typwerte enthalten
 			// (z.B. die Signatur eines native-Aufrufs) - die dürfen nicht vorschnell
@@ -3684,7 +3684,7 @@ function inferType(
 					if (!dereferencedType
 						|| (isDeferredType(dereferencedType) && !resolvedDereferencedType)) {
 						// Ein Zugriff über einen unaufgelösten Verweis (parameterReference/
-						// nestedReference) liefert selbst IMMER einen aufgeschobenen Knoten, nie
+						// access) liefert selbst IMMER einen aufgeschobenen Knoten, nie
 						// undefined - richtig fürs echte Generic-Warten, würde ein konkret
 						// fehlendes Feld sonst aber für immer verschleiern (die Quelle ist z.B.
 						// ein Funktionsparameter mit bereits vollständig bekanntem Typ). Deshalb
@@ -6105,7 +6105,7 @@ function classifyTypenessOnPath(
 		case 'mapElements':
 		case 'concat':
 		case 'withElementAt':
-		case 'nestedReference':
+		case 'access':
 		case 'parameters':
 			return 'unknown';
 		default: {

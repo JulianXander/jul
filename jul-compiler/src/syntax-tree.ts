@@ -738,7 +738,7 @@ function forEachOf<T>(
 
 export interface TypeInfo {
 	/**
-	 * Der Typ mit intakten Platzhaltern (parameterReference, nestedReference).
+	 * Der Typ mit intakten Platzhaltern (parameterReference, access).
 	 * Für Prüfung und Anzeige stattdessen resolvePlaceholders() aufrufen - das löst die Platzhalter
 	 * auf, wirft dabei aber Nicht-Auflösbares auf Any.
 	 */
@@ -874,10 +874,10 @@ const dictionaryLiterals = new Map<number, DictionaryLiteralEntry[]>();
 const tupleTypes = new Map<number, CompileTimeTupleType[]>();
 const functionTypes = new Map<number, CompileTimeFunctionType[]>();
 /** Je Quelle die Zugriffe nach Name, Position und Typ-Schlüssel, ohne Schlüssel-String. */
-const nestedReferences = new Map<number, {
-	byName: Map<string, NestedReferenceType>;
-	byIndex: Map<number, NestedReferenceType>;
-	byType: Map<number, NestedReferenceType>;
+const accessTypes = new Map<number, {
+	byName: Map<string, CompileTimeAccessType>;
+	byIndex: Map<number, CompileTimeAccessType>;
+	byType: Map<number, CompileTimeAccessType>;
 }>();
 /** Kleine Nummern für Feld- und Aliasnamen, damit der Hash keine Strings durchlaufen muss. */
 const nameIds = new Map<string, number>();
@@ -921,7 +921,7 @@ export function clearInternedTypes(): void {
 	tupleTypes.clear();
 	functionTypes.clear();
 	clearReferenceTables();
-	nestedReferences.clear();
+	accessTypes.clear();
 	nameIds.clear();
 	integerLiterals.clear();
 	textLiterals.clear();
@@ -994,7 +994,7 @@ export type CompileTimeType =
 	| CompileTimeComplementType
 	| CompileTimePredicateType
 	| CompileTimeTypeOfType
-	| NestedReferenceType
+	| CompileTimeAccessType
 	| ParameterReference
 	| CompileTimeValueAsType
 	| CompileTimeAliasType
@@ -1017,7 +1017,7 @@ export type ResolvedType = Exclude<CompileTimeType, CompileTimeAliasType>;
  * siehe „Offene Typen“ in docs/typsystem.md.
  */
 export type CompileTimeOperationType =
-	| NestedReferenceType
+	| CompileTimeAccessType
 	| CompileTimeAddType
 	| CompileTimeSubtractType
 	| CompileTimeConcatType
@@ -1029,7 +1029,7 @@ export type CompileTimeOperationType =
 
 export function isOperationType(type: CompileTimeType): type is CompileTimeOperationType {
 	switch (type.julType) {
-		case 'nestedReference':
+		case 'access':
 		case 'add':
 		case 'subtract':
 		case 'concat':
@@ -1049,7 +1049,7 @@ export function isOperationType(type: CompileTimeType): type is CompileTimeOpera
  */
 export function getOperands(type: CompileTimeOperationType): CompileTimeType[] {
 	switch (type.julType) {
-		case 'nestedReference':
+		case 'access':
 			return typeof type.nestedKey === 'object'
 				? [type.source, type.nestedKey]
 				: [type.source];
@@ -2078,8 +2078,14 @@ export function createCompileTimeUnionType(
 	}));
 }
 
-export interface NestedReferenceType extends CompileTimeTypeBase {
-	readonly julType: 'nestedReference';
+/**
+ * Ein Feld- oder Indexzugriff (source/nestedKey) auf einen offenen Typ, der sich noch nicht ausrechnen
+ * ließ: TypeOf(values)/ElementType, x/name, xs/1. Eine offene Rechnung, kein Platzhalter: Am Aufruf
+ * wird source eingesetzt und der Zugriff nachgeholt (operations.access). Im Syntaxbaum heißt der
+ * Zugriff ParseNestedReference.
+ */
+export interface CompileTimeAccessType extends CompileTimeTypeBase {
+	readonly julType: 'access';
 	source: CompileTimeType;
 	/**
 	 * Literal, solange der Schlüssel geschrieben steht (a/2, a/name). Ein Typ, wenn er erst aus
@@ -2088,16 +2094,16 @@ export interface NestedReferenceType extends CompileTimeTypeBase {
 	nestedKey: string | number | CompileTimeType;
 }
 
-export function createNestedReference(source: CompileTimeType, nestedKey: string | number | CompileTimeType): NestedReferenceType {
+export function createCompileTimeAccessType(source: CompileTimeType, nestedKey: string | number | CompileTimeType): CompileTimeAccessType {
 	// Verschachtelte Maps statt eines Schlüssel-Strings: Der Knoten entsteht bei jedem Feldzugriff auf
 	// einen Platzhalter, der String kostete Bau, Hash und Speicher.
-	let bySource = nestedReferences.get(source.id);
+	let bySource = accessTypes.get(source.id);
 	if (!bySource) {
-		if (nestedReferences.size >= maxInternedTypes) {
-			nestedReferences.clear();
+		if (accessTypes.size >= maxInternedTypes) {
+			accessTypes.clear();
 		}
 		bySource = { byName: new Map(), byIndex: new Map(), byType: new Map() };
-		nestedReferences.set(source.id, bySource);
+		accessTypes.set(source.id, bySource);
 	}
 	const existing = typeof nestedKey === 'object'
 		? bySource.byType.get(nestedKey.id)
@@ -2107,8 +2113,8 @@ export function createNestedReference(source: CompileTimeType, nestedKey: string
 	if (existing) {
 		return existing;
 	}
-	const type: NestedReferenceType = {
-		julType: 'nestedReference',
+	const type: CompileTimeAccessType = {
+		julType: 'access',
 		source: source,
 		nestedKey: nestedKey,
 		// Der Knoten entsteht nur, wenn der Zugriff nicht gefaltet werden konnte - er wartet also
@@ -2552,10 +2558,10 @@ export function mapChildTypes(
 			const value = plain(type.value);
 			return value === type.value ? type : createCompileTimeTypeOfType(value);
 		}
-		case 'nestedReference': {
+		case 'access': {
 			const source = plain(type.source);
 			const key = typeof type.nestedKey === 'object' ? plain(type.nestedKey) : type.nestedKey;
-			return source === type.source && key === type.nestedKey ? type : createNestedReference(source, key);
+			return source === type.source && key === type.nestedKey ? type : createCompileTimeAccessType(source, key);
 		}
 		case 'add': {
 			const args = plain(type.ArgsType);

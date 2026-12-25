@@ -64,6 +64,11 @@ richtig, als Ziel oder als gespeicherter Typ falsch.
      Ziel passt (`(x: Integer y: TypeOf(x)) :> TypeOf(x) => y` ja, mit `y: Integer` nein).
    - Parameter gegen bedingten Typ über ihn selbst: Je Zweig mit dem verengten Parameter prüfen
      (`=> a` gegen `TypeOf(a) :? [Integer] => Integer () => Fraction` passt, `=> 1` nicht).
+   - Parameter gegen eine Struktur aus Zugriffen auf ihn selbst: `values` mit
+     `values: Or([] List(Any))` passt auf `Or([] List(TypeOf(values)/ElementType))`, denn die Elemente
+     von `values` sind per Definition `TypeOf(values)/ElementType`. Die Schranke wird dafür mit ihren
+     Teilen als Zugriffe auf den Parameter gelesen. Fund aus yugioh (`removeElements` in
+     `game-logic.jul`, der Zweig `[false] => values`).
 4. **Meldungen:** Die rohen Typen zeigen, aber ohne Längen-Terme (`And(n 1)` gehört nicht in eine
    Meldung). Kein unknown für einen Typ gegen sich selbst (`Or(Empty List(Any))`).
 
@@ -120,3 +125,11 @@ mehr exportiert werden muss. Die Umwandlungen aus Schritt 1 zeigen, welche das s
 - Rote Tests für Schritt 3 geschrieben (im Arbeitsbaum, nicht committet).
 - Probelauf des bloßen Roh-Vergleichs ohne Marke: 31 Tests rot, aufgeteilt wie in Schritt 5 und 6.
   Patch dazu nicht im Repo.
+- Schritt 1 erledigt (2026-12-26):
+  - Bench vorher: parse+check 24.718 ms, `getTypeError` 6,40 Mio (Eintrag „vor Schranken-Sicht“).
+  - Probelauf auf yugioh: kein neuer Fehler, eine neue Warnung (JUL5010, unknown) in
+    `removeElements`, siehe Rechenregel „Parameter gegen eine Struktur aus Zugriffen auf ihn
+    selbst“. 911 Tests grün. Die Meldung zeigt beide Seiten aufgelöst
+    (`Or(Empty List(Any))` gegen sich selbst) und ist so unverständlich, siehe Lösung, Punkt 4.
+  - Beispiele (`cli`, `console-progress`, `fibonacci`, `fizz-buzz`): unverändert.
+  - Die Migration in Schritt 7 betrifft damit vor allem die Test-Fixtures, kaum echten Code.

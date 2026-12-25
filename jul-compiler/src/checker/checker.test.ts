@@ -2523,7 +2523,7 @@ f = (state: State) :> Integer =>
 	// eigenen Parameter nur als abstrakte parameterReference (zeigt auf f), nicht als
 	// deren konkreten deklarierten Typ List(Text). Die unaufgelöste Referenz floss in
 	// firsts generische Rückgabetyp-Auflösung (TypeOf(values)/ElementType) und blieb
-	// dort hängen - getTypeErrors laxe nestedReference-Rückfallregel verschluckte den
+	// dort hängen - getTypeErrors laxe access-Rückfallregel verschluckte den
 	// Fehler lautlos. Fix: resolvePlaceholders auf prefixArgumentType vor der Verwendung.
 	// Wie core-lib (slice, filter, ...) via native deklariert - eine reine
 	// Signatur ohne Rumpf (case 'functionTypeLiteral'), damit der generische
@@ -6379,7 +6379,7 @@ f = (x: Fraction y: Integer) :> Fraction =>
 	// Bug: kommt die List nicht als Parameter selbst, sondern über einen Feldzugriff
 	// (history/gameStates), bricht die Identitätserkennung weg. getLengthFromType kennt
 	// nur 'list', 'tuple', 'empty', 'or' und 'parameterReference' - ein Feldzugriff hat an
-	// dieser Stelle den Typ 'nestedReference' und fällt auf den default-Zweig zurück, der ein
+	// dieser Stelle den Typ 'access' und fällt auf den default-Zweig zurück, der ein
 	// anonymes Integer statt eines an die Quelle gebundenen lengthOf liefert. Damit erkennt
 	// dereferenceNestedKeyFromObject den Index nicht mehr als "Länge genau dieser Quelle" und
 	// hängt fälschlich Empty an (siehe yugioh: game-logic.jul, getCurrentGameState).
@@ -7733,7 +7733,7 @@ result = [x = §a§].getX()`;
 	// Fund aus yugioh/game-logic.jul:136 (10.09.2026): cardEffect/mandatoryTriggers.getElement(
 	// effectIndex), effectIndex kommt aus einem Feld, das als Integer deklariert ist, nicht als
 	// PositiveInteger. Vorher lautlos verschluckt: der Feldzugriff auf einen Parameter bleibt
-	// bis zur Auflösung ein nestedReference, und getTypeError war dafür permissiv (kein Fehler
+	// bis zur Auflösung ein access, und getTypeError war dafür permissiv (kein Fehler
 	// bedeutete dort nicht "zuweisbar"). Jetzt wird vor der Prüfung aufgelöst (wie bei concat/
 	// withElementAt), der Fehler wird sichtbar.
 	it('field-access-on-parameter-reports-mismatch-after-resolving', () => {

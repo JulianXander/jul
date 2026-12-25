@@ -791,3 +791,6 @@
 2026-12-25 14:08:37	8595928f+	-	ADV-DEV-56627	yugioh	parse+check	5	23931.13	24400.30	24400.30	gebundene Parameter Schritt 4-7 (geöffneter Abstieg, Funktionstypen interniert)
 2026-12-25 14:08:37	8595928f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1239.16	1272.73	1272.73	gebundene Parameter Schritt 4-7 (geöffneter Abstieg, Funktionstypen interniert)
 2026-12-25 14:08:37	8595928f+	-	ADV-DEV-56627	yugioh	parse	5	118.07	136.40	136.40	gebundene Parameter Schritt 4-7 (geöffneter Abstieg, Funktionstypen interniert)
+2026-12-25 23:16:42	4678aaaf+	-	ADV-DEV-56627	yugioh	parse+check	5	24717.98	25786.88	25786.88	vor Schranken-Sicht
+2026-12-25 23:16:42	4678aaaf+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1649.71	1688.71	1688.71	vor Schranken-Sicht
+2026-12-25 23:16:42	4678aaaf+	-	ADV-DEV-56627	yugioh	parse	5	120.85	125.97	125.97	vor Schranken-Sicht

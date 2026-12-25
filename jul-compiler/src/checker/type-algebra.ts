@@ -70,7 +70,7 @@ import {
 	createCompileTimeValueAsType,
 	createCompileTimeWithElementAtType,
 	createIntegerLiteral,
-	createNestedReference,
+	createCompileTimeAccessType,
 	createParametersType,
 	createTextLiteral,
 	discardName,
@@ -597,7 +597,7 @@ export function dereferenceNestedKeyFromObject(
 			// stehen. Nur ein aufgelöster, aber unbestimmter Schlüssel (PositiveInteger, Any)
 			// heißt wirklich "die Position steht nicht fest".
 			if (isDeferredType(nestedKey)) {
-				return createNestedReference(source, nestedKey);
+				return createCompileTimeAccessType(source, nestedKey);
 			}
 			// Länge minus Konstante mit Untergrenze aus einer Verengung (count - 1 bei count > 1).
 			const elementType = getElementTypeWithinLength(nestedKey, source);
@@ -672,7 +672,7 @@ function dereferenceUnknownKeyFromObject(
 ): CompileTimeType | undefined {
 	const source = resolveAlias(rawSource);
 	if (waitsWithOperation(source, true)) {
-		return createNestedReference(source, nestedKey);
+		return createCompileTimeAccessType(source, nestedKey);
 	}
 	switch (source.julType) {
 		case 'empty':
@@ -690,7 +690,7 @@ function dereferenceUnknownKeyFromObject(
 		// Mit Platzhalter wartet der Schnitt als Ganzes (wie in dereferenceFromIntersection).
 		case 'and':
 			return isDeferredType(source)
-				? createNestedReference(source, nestedKey)
+				? createCompileTimeAccessType(source, nestedKey)
 				: distributeOverChoices(source, choice => dereferenceUnknownKeyFromObject(nestedKey, choice));
 		case 'concat': {
 			const dereferencedSources = source.Sources
@@ -698,9 +698,9 @@ function dereferenceUnknownKeyFromObject(
 				.filter((type): type is CompileTimeType => !!type);
 			return createNormalizedUnionType(dereferencedSources);
 		}
-		case 'nestedReference':
+		case 'access':
 		case 'parameterReference':
-			return createNestedReference(source, nestedKey);
+			return createCompileTimeAccessType(source, nestedKey);
 		case 'typeOf':
 			return dereferenceUnknownKeyFromObject(nestedKey, source.value);
 		// Ein Wert, der das Prädikat erfüllt, liegt in dessen Obermenge und hat deren Gestalt.
@@ -837,7 +837,7 @@ function hasKnownTypeProperties(rawType: CompileTimeType): boolean {
 		case 'lengthOf':
 		case 'keyOf':
 		case 'mapElements':
-		case 'nestedReference':
+		case 'access':
 		case 'never':
 		case 'not':
 		case 'parameterReference':
@@ -910,7 +910,7 @@ export function dereferenceNameFromObject(
 ): CompileTimeType | undefined {
 	const sourceObjectType = resolveAlias(rawSourceObjectType);
 	if (waitsWithOperation(sourceObjectType, false)) {
-		return createNestedReference(sourceObjectType, name);
+		return createCompileTimeAccessType(sourceObjectType, name);
 	}
 	switch (sourceObjectType.julType) {
 		case 'empty':
@@ -937,9 +937,9 @@ export function dereferenceNameFromObject(
 		case 'tuple':
 			// List/Tuple/Concat tragen keine benannten Felder; gemeldet wird an der Aufrufstelle.
 			return undefined;
-		case 'nestedReference':
+		case 'access':
 		case 'parameterReference':
-			return createNestedReference(sourceObjectType, name);
+			return createCompileTimeAccessType(sourceObjectType, name);
 		case 'or': {
 			const dereferencedChoices: CompileTimeType[] = [];
 			// Hat ein Choice das Feld wirklich? Empty liefert für jeden Namen vakuos Empty und zählt nicht,
@@ -1097,7 +1097,7 @@ function dereferenceFromIntersection(
 	intersect: (properties: CompileTimeType[]) => CompileTimeType = createNormalizedIntersectionType,
 ): CompileTimeType | undefined {
 	if (isDeferredType(intersection)) {
-		return createNestedReference(deferredSource, key);
+		return createCompileTimeAccessType(deferredSource, key);
 	}
 	const properties = intersection.ChoiceTypes
 		.map(dereference)
@@ -1119,7 +1119,7 @@ function dereferenceNameFromObjectType(
 ): CompileTimeType | undefined {
 	const innerType = resolveAlias(rawInnerType);
 	if (waitsWithOperation(innerType, true)) {
-		return createNestedReference(sourceObjectType, name);
+		return createCompileTimeAccessType(sourceObjectType, name);
 	}
 	switch (innerType.julType) {
 		case 'dictionary':
@@ -1136,9 +1136,9 @@ function dereferenceNameFromObjectType(
 			return property && createCompileTimeTypeOfType(property);
 		}
 		case 'mapElements':
-		case 'nestedReference':
+		case 'access':
 		case 'parameterReference':
-			return createNestedReference(sourceObjectType, name);
+			return createCompileTimeAccessType(sourceObjectType, name);
 		case 'or': {
 			// Ein leerer Choice steuert nichts bei (siehe case 'empty'). Weglassen statt TypeOf(Never)
 			// vereinigen: Die Union aus Typwerten vereinfacht TypeOf(Never) nicht weg.
@@ -1159,7 +1159,7 @@ function dereferenceNameFromObjectType(
 			// Hülle, aus demselben Grund wie dort) und die Ergebnisse zur Union zusammenfassen.
 			// Eine noch unaufgelöste Quelle (z.B. ein generischer Funktionsparameter hinter einem
 			// Spread) liefert über den 'parameterReference'-Fall bereits eine offene
-			// nestedReference zurück - die Generizität bleibt so erhalten, statt hier auf Any
+			// access zurück - die Generizität bleibt so erhalten, statt hier auf Any
 			// zu kollabieren.
 			const dereferencedSources = innerType.Sources.filter(sourceType => resolveAlias(sourceType).julType !== 'empty').map(sourceType => {
 				return dereferenceNameFromObjectType(name, sourceType, createCompileTimeTypeOfType(sourceType));
@@ -1230,7 +1230,7 @@ export function dereferenceIndexFromObject(
 	}
 	const sourceObjectType = resolveAlias(rawSourceObjectType);
 	if (waitsWithOperation(sourceObjectType, true)) {
-		return createNestedReference(sourceObjectType, index);
+		return createCompileTimeAccessType(sourceObjectType, index);
 	}
 	switch (sourceObjectType.julType) {
 		case 'empty':
@@ -1261,9 +1261,9 @@ export function dereferenceIndexFromObject(
 				operand => dereferenceIndexFromObject(index, operand));
 		// Ein offenes MapElements wartet auf seine Quelle, der Zugriff darauf ebenso.
 		case 'mapElements':
-		case 'nestedReference':
+		case 'access':
 		case 'parameterReference':
-			return createNestedReference(sourceObjectType, index);
+			return createCompileTimeAccessType(sourceObjectType, index);
 		case 'tuple':
 			return sourceObjectType.ElementTypes[index - 1];
 		case 'concat': {
@@ -1272,7 +1272,7 @@ export function dereferenceIndexFromObject(
 			// dahinter, hängt sie vom Argument ab, und der Zugriff wartet auf die aufgelösten
 			// Quellen, statt verloren zu gehen.
 			const deferred = sourceObjectType.Sources.some(isDeferredType)
-				? createNestedReference(sourceObjectType, index)
+				? createCompileTimeAccessType(sourceObjectType, index)
 				: undefined;
 			let remainingIndex = index;
 			for (const rawSource of sourceObjectType.Sources) {
@@ -1555,7 +1555,7 @@ function getReferenceSummary(type: CompileTimeType): ReferenceSummary {
 	if (known) {
 		return known;
 	}
-	let substitution = type.julType === 'nestedReference';
+	let substitution = type.julType === 'access';
 	let free = false;
 	let loose = 0;
 	const shift = type.julType === 'function' ? 1 : 0;
@@ -1737,7 +1737,7 @@ function dereferenceParameterFromArgumentType(
 }
 
 /**
- * Löst parameterReference und nestedReference über ihre Deklaration rekursiv soweit wie möglich auf.
+ * Löst parameterReference und access über ihre Deklaration rekursiv soweit wie möglich auf.
  * Nicht Auflösbares wird zu Any: der Typ ist danach konkret, hat aber seine Generizität verloren
  * (aus dem Elementtyp `TypeOf(a)/ElementType` eines Parameters `a: List(Any)` wird Any).
  *
@@ -2175,7 +2175,7 @@ type OperationTable = { [K in CompileTimeOperationType['julType']]: Operation<Ex
 const alwaysSameShape = () => true;
 
 const operations: OperationTable = {
-	nestedReference: {
+	access: {
 		evaluate: (type, [source, key]) => {
 			// Das Argument kann eine Verengung sein (And über dem noch offenen Parameter des
 			// Aufrufers): erst der aufgelöste Typ kennt seine Felder, wie bei jedem Nachschlagen.
@@ -2266,7 +2266,7 @@ function traverseOperation(
 		return rawType;
 	}
 	const evaluated = operation.evaluate(rawType, operands, context);
-	if (rawType.julType !== 'nestedReference'
+	if (rawType.julType !== 'access'
 		|| !hasTermChoice(evaluated)) {
 		return evaluated;
 	}
@@ -2318,7 +2318,7 @@ function getParameterAccessPath(type: CompileTimeType): {
 			return type.functionRef
 				? { functionRef: type.functionRef, index: type.index, keys: [] }
 				: undefined;
-		case 'nestedReference': {
+		case 'access': {
 			if (typeof type.nestedKey === 'object') {
 				return undefined;
 			}
@@ -2581,7 +2581,7 @@ function dereferenceIndexRangeFromObject(
 ): CompileTimeType | undefined {
 	const source = resolveAlias(rawSource);
 	if (isDeferredType(source)) {
-		return createNestedReference(source, range);
+		return createCompileTimeAccessType(source, range);
 	}
 	// Steht die Quelle fest, müssen die Grenzen jetzt entschieden werden. Ein weggelassenes
 	// optionales Argument bleibt sonst für immer parameterReference, der Knoten bliebe stehen -
@@ -3161,7 +3161,7 @@ function getLengthOfSource(rawArgType: CompileTimeType): CompileTimeType | undef
 			return createCompileTimeLengthOfType(argType);
 		default:
 			// Quelle wartet noch auf weitere Auflösung (z.B. ein Feldzugriff wie history/gameStates
-			// als nestedReference): Länge an die Quelle binden, statt sie auf ein anonymes Integer
+			// als access): Länge an die Quelle binden, statt sie auf ein anonymes Integer
 			// abzuflachen - sonst erkennt ElementAt später nicht mehr, dass ein Index exakt diese
 			// Länge ist (siehe dereferenceNestedKeyFromObject, case 'lengthOf').
 			return isDeferredType(argType)
@@ -3902,7 +3902,7 @@ function createNormalizedUnionTypeUncached(choiceTypes: CompileTimeType[]): Comp
 	// keine zusätzliche Information mehr. Nur bis zu einer
 	// Größenschwelle, sonst O(n²) mit isTypeAssignable - einem der teuersten Checker-Aufrufe (wie
 	// TypeScript es bei getUnionType(..., UnionReduction.Subtype) macht). Choices, die nicht
-	// sicher aufgelöst sind (parameterReference/nestedReference), werden nie verworfen und
+	// sicher aufgelöst sind (parameterReference/access), werden nie verworfen und
 	// verwerfen auch nichts - im Zweifel nicht kollabieren (Prinzip Freiheit).
 	const reducedChoices = uniqueChoices.length <= subtypeReductionLimit
 		? removeSubtypes(uniqueChoices)
@@ -5275,7 +5275,7 @@ export function valueOf(type: CompileTimeType | undefined): CompileTimeType {
 			return type;
 		// Der Wert steht erst am Aufruf fest, ausgepackt wird dann (valueAsType).
 		case 'mapElements':
-		case 'nestedReference':
+		case 'access':
 		case 'parameterReference':
 			return createCompileTimeValueAsType(type);
 		// Schon als Typ gelesen: ein zweites Lesen ändert nichts.
@@ -5390,7 +5390,7 @@ export function readValueAsType(type: CompileTimeType | undefined): CompileTimeT
 		case 'function':
 		case 'predicate':
 		case 'mapElements':
-		case 'nestedReference':
+		case 'access':
 		case 'parameterReference':
 		case 'valueAsType':
 		case 'parameters':
@@ -7001,7 +7001,7 @@ export function typeToString(type: CompileTimeType, indent: number, depth: numbe
 		}
 		case 'list':
 			return `List(${typeToString(type.ElementType, indent, depth + 1, suppressAlias)})`;
-		case 'nestedReference':
+		case 'access':
 			return `${typeToString(type.source, indent, depth + 1, suppressAlias)}/${typeof type.nestedKey === 'object'
 				? typeToString(type.nestedKey, indent, depth + 1, suppressAlias)
 				: type.nestedKey}`;
