@@ -1,4 +1,4 @@
-import { CheckResult, getCalledFunctionType, getFileCheckResult, getSymbolTypeInfo, getTypeInfo } from './check-result.js';
+import { CheckResult, getCalledFunctionType, getFileCheckResult, getFunctionRef, getSymbolTypeInfo, getTypeInfo } from './check-result.js';
 import { expect } from 'chai';
 
 import {
@@ -8,7 +8,9 @@ import {
 	createCompileTimeFunctionType,
 	createCompileTimeListType,
 	createCompileTimeTupleType,
+	createFunctionIdentity,
 	createParameterReference,
+	type FunctionIdentity,
 	forEachChild,
 	ParseExpression,
 	ParseFunctionCall,
@@ -24,7 +26,7 @@ import { parseCode } from '../parser/parser.js';
 import { coreLibPath, parseFile } from '../project/node-host.js';
 import { checkTypes } from './checker.js';
 import { bindReceiver, builtInSymbols, coreLibCheckResult, getCallPurity, getCallPurityInfo, getNativeFieldsType, inferBodyPurity } from './checker.js';
-import { asFunctionType, eraseToBounds, resolvePlaceholders, typeToString } from './type-algebra.js';
+import { asFunctionType, eraseToBounds, openWithBounds, resolvePlaceholders, typeToString } from './type-algebra.js';
 
 const expectCheck = reportAtCaller((code: string, { result, errors, filePath }: {
 	result?: ParseExpression[];
@@ -64,7 +66,7 @@ const expectResolvedReturnType = reportAtCaller((code: string, typeString: strin
 	const functionType = asFunctionType(getTypeInfo(parserResult.checkResult!, parserResult.checked?.expressions?.[0])?.type);
 	expect(!!functionType, 'die erste Definition ist keine Funktion').to.equal(true);
 	if (functionType) {
-		expect(typeToString(resolvePlaceholders(functionType.ReturnType), 0, 1)).to.equal(typeString);
+		expect(typeToString(openWithBounds(functionType, functionType.ReturnType), 0, 1)).to.equal(typeString);
 	}
 });
 
@@ -7011,7 +7013,7 @@ f(source)`;
 		// Ohne Annotation bleibt der Rückgabetyp ein aufschiebbarer Concat-Knoten (für die
 		// präzise Auflösung am Aufrufort) - resolvePlaceholders liefert die deklarationsseitige,
 		// verbreiterte Anzeige, wie beim Hover über die Funktion selbst.
-		const returnType = rawReturnType && resolvePlaceholders(rawReturnType);
+		const returnType = rawReturnType && functionType?.julType === 'function' ? openWithBounds(functionType, rawReturnType) : undefined;
 
 		// Erwartet: List(Union(Integer, Text))
 		expect(returnType?.julType).to.equal('list',
@@ -7040,7 +7042,7 @@ f(source)`;
 		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
 		const functionType = getTypeInfo(parsed.checkResult!, definition.value)?.type;
 		const rawReturnType = functionType && functionType.julType === 'function' ? functionType.ReturnType : undefined;
-		const returnType = rawReturnType && resolvePlaceholders(rawReturnType);
+		const returnType = rawReturnType && functionType?.julType === 'function' ? openWithBounds(functionType, rawReturnType) : undefined;
 
 		expect(returnType?.julType).to.equal('list',
 			'Or([] List)-Spread sollte zu einer List werden, tatsächlich: ' + returnType?.julType);
@@ -7469,7 +7471,7 @@ newGameState: GameState = [
 		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
 		const functionType = getTypeInfo(parsed.checkResult!, definition.value)?.type;
 		const rawReturnType = functionType && functionType.julType === 'function' ? functionType.ReturnType : undefined;
-		const returnType = rawReturnType && resolvePlaceholders(rawReturnType);
+		const returnType = rawReturnType && functionType?.julType === 'function' ? openWithBounds(functionType, rawReturnType) : undefined;
 
 		// Erwartet: [Integer, Text, [a: Integer]]
 		if (!returnType || returnType.julType !== 'tuple') {
@@ -7982,25 +7984,22 @@ imp.apply()`)).to.equal('impure');
 	});
 	it('getCallPurityInfo: Weitergabe des eigenen Parameters ist pure', () => {
 		const ownFunctionType = createCompileTimeFunctionType(builtinEmpty, builtinEmpty, 'pureIfArgsPure');
-		const ownParameter = createParameterReference('cb', 0);
-		ownParameter.functionRef = ownFunctionType.identity;
+		const ownIdentity = createFunctionIdentity(builtinEmpty);
+		const ownParameter = createParameterReference('cb', 0, ownIdentity);
 		const argsType = createCompileTimeTupleType([ownParameter]);
-		expect(getCallPurityInfo(ownFunctionType, argsType, ownFunctionType.identity)).to.equal('pure');
+		expect(getCallPurityInfo(ownFunctionType, argsType, ownIdentity)).to.equal('pure');
 	});
 	it('getCallPurityInfo: Weitergabe eines Parameters ohne Eigentümer-Kontext ist unknown', () => {
 		const ownFunctionType = createCompileTimeFunctionType(builtinEmpty, builtinEmpty, 'pureIfArgsPure');
-		const someParameter = createParameterReference('cb', 0);
-		someParameter.functionRef = ownFunctionType.identity;
+		const someParameter = createParameterReference('cb', 0, createFunctionIdentity(builtinEmpty));
 		const argsType = createCompileTimeTupleType([someParameter]);
 		expect(getCallPurityInfo(ownFunctionType, argsType)).to.equal('unknown');
 	});
 	it('getCallPurityInfo: Weitergabe eines fremden Parameters ist unknown', () => {
 		const ownFunctionType = createCompileTimeFunctionType(builtinEmpty, builtinEmpty, 'pureIfArgsPure');
-		const otherFunctionType = createCompileTimeFunctionType(builtinEmpty, builtinEmpty, 'pureIfArgsPure');
-		const foreignParameter = createParameterReference('cb', 0);
-		foreignParameter.functionRef = otherFunctionType.identity;
+		const foreignParameter = createParameterReference('cb', 0, createFunctionIdentity(builtinEmpty));
 		const argsType = createCompileTimeTupleType([foreignParameter]);
-		expect(getCallPurityInfo(ownFunctionType, argsType, ownFunctionType.identity)).to.equal('unknown');
+		expect(getCallPurityInfo(ownFunctionType, argsType, createFunctionIdentity(builtinEmpty))).to.equal('unknown');
 	});
 
 	// Vierter Purity-Zustand pureIfArgsPure: rein, sofern die übergebenen Funktionsargumente
@@ -8056,11 +8055,7 @@ f(map)`)).to.equal('impure');
 		if (value?.type !== 'functionLiteral') {
 			return undefined;
 		}
-		const functionType = asFunctionType(getTypeInfo(parsed.checkResult!, value)?.type);
-		if (!functionType) {
-			return undefined;
-		}
-		return inferBodyPurity(parsed.checkResult!, value.body, functionType.identity).purity;
+		return inferBodyPurity(parsed.checkResult!, value.body, getOwnIdentity(parsed.checkResult!, value)).purity;
 	}
 
 	// Für die Closure-Fälle (E2): der Rumpf, dessen Purity geprüft wird, ist die ZURÜCKGEGEBENE
@@ -8079,11 +8074,15 @@ f(map)`)).to.equal('impure');
 		if (inner?.type !== 'functionLiteral') {
 			return undefined;
 		}
-		const functionType = asFunctionType(getTypeInfo(parsed.checkResult!, inner)?.type);
-		if (!functionType) {
-			return undefined;
-		}
-		return inferBodyPurity(parsed.checkResult!, inner.body, functionType.identity).purity;
+		return inferBodyPurity(parsed.checkResult!, inner.body, getOwnIdentity(parsed.checkResult!, inner)).purity;
+	}
+
+	/** Die Identität, auf die die Parameter im Rumpf des Literals zeigen. Ohne Parameter zeigt nichts darauf. */
+	function getOwnIdentity(checkResult: CheckResult, functionLiteral: ParseFunctionLiteral): FunctionIdentity {
+		const params = functionLiteral.params;
+		const firstParameter = params.type === 'parameters' ? params.singleFields[0] : undefined;
+		const symbol = firstParameter && functionLiteral.symbols[firstParameter.name.name];
+		return (symbol && getFunctionRef(checkResult, symbol)) ?? createFunctionIdentity(builtinEmpty);
 	}
 
 	it('konstanter Rumpf ist pure', () => {
@@ -8911,7 +8910,7 @@ describe('bedingte Typen', () => {
 		for (let index = definitions.length - 1; index >= 0; index--) {
 			const type = asFunctionType(getTypeInfo(checkResult, definitions[index]!.value)?.type);
 			if (type) {
-				return typeToString(resolvePlaceholders(type.ReturnType), 0, 5);
+				return typeToString(openWithBounds(type, type.ReturnType), 0, 5);
 			}
 		}
 		return undefined;
@@ -10534,7 +10533,7 @@ describe('Signatur am Aufruf', () => {
 		checkTypes(parsed, {});
 		const call = parsed.checked?.expressions?.at(-1) as ParseFunctionCall;
 		const functionType = getCalledFunctionType(parsed.checkResult!, call);
-		expect(functionType && typeToString(resolvePlaceholders(functionType.ParamsType), 0, 0)).to.equal(parameters);
+		expect(functionType && typeToString(openWithBounds(functionType, functionType.ParamsType), 0, 0)).to.equal(parameters);
 	});
 	it('ein Parameter, auf dessen ValueType ein Callback-Typ verweist, bekommt den Stream-Typ des Arguments', () => {
 		expectCallSiteParameters(`s$ = create$(Integer 1)

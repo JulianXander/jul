@@ -551,3 +551,15 @@
 2026-12-24 09:37:11	1d61e0d5+	jul-compiler 1d61e0d5+	ADV-DEV-56627	yugioh	signatureHelp	591	0.06	0.10	3.10	nach type guards resolved
 2026-12-24 09:37:11	1d61e0d5+	jul-compiler 1d61e0d5+	ADV-DEV-56627	yugioh	documentSymbol	3	8.49	8.87	8.87	nach type guards resolved
 2026-12-24 09:37:11	1d61e0d5+	jul-compiler 1d61e0d5+	ADV-DEV-56627	yugioh	semanticTokens	3	12.26	12.52	12.52	nach type guards resolved
+2026-12-25 14:43:37	8595928f+	jul-compiler 8595928f+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	53	12.75	288.59	2587.99	gebundene Parameter Schritt 4-7 (Funktionstypen interniert)
+2026-12-25 14:43:37	8595928f+	jul-compiler 8595928f+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	361.29	389.74	389.74	gebundene Parameter Schritt 4-7 (Funktionstypen interniert)
+2026-12-25 14:43:37	8595928f+	jul-compiler 8595928f+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	324.22	371.07	371.07	gebundene Parameter Schritt 4-7 (Funktionstypen interniert)
+2026-12-25 14:43:37	8595928f+	jul-compiler 8595928f+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	971.90	1029.76	1029.76	gebundene Parameter Schritt 4-7 (Funktionstypen interniert)
+2026-12-25 14:43:37	8595928f+	jul-compiler 8595928f+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	436.78	440.85	440.85	gebundene Parameter Schritt 4-7 (Funktionstypen interniert)
+2026-12-25 14:43:37	8595928f+	jul-compiler 8595928f+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	763.13	771.38	771.38	gebundene Parameter Schritt 4-7 (Funktionstypen interniert)
+2026-12-25 14:43:37	8595928f+	jul-compiler 8595928f+	ADV-DEV-56627	yugioh	hover	597	0.08	0.20	16.14	gebundene Parameter Schritt 4-7 (Funktionstypen interniert)
+2026-12-25 14:43:37	8595928f+	jul-compiler 8595928f+	ADV-DEV-56627	yugioh	definition	597	0.06	0.12	8.43	gebundene Parameter Schritt 4-7 (Funktionstypen interniert)
+2026-12-25 14:43:37	8595928f+	jul-compiler 8595928f+	ADV-DEV-56627	yugioh	completion	597	2.12	3.14	6.52	gebundene Parameter Schritt 4-7 (Funktionstypen interniert)
+2026-12-25 14:43:37	8595928f+	jul-compiler 8595928f+	ADV-DEV-56627	yugioh	signatureHelp	597	0.06	0.13	0.31	gebundene Parameter Schritt 4-7 (Funktionstypen interniert)
+2026-12-25 14:43:37	8595928f+	jul-compiler 8595928f+	ADV-DEV-56627	yugioh	documentSymbol	3	8.99	9.04	9.04	gebundene Parameter Schritt 4-7 (Funktionstypen interniert)
+2026-12-25 14:43:37	8595928f+	jul-compiler 8595928f+	ADV-DEV-56627	yugioh	semanticTokens	3	13.21	13.34	13.34	gebundene Parameter Schritt 4-7 (Funktionstypen interniert)

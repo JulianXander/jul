@@ -752,11 +752,15 @@ describe('Interning und Caches', () => {
 		const second = createCompileTimeDictionaryLiteralType(toRequiredFields({ a: builtinInteger }), true);
 		expect(second).to.equal(first);
 	});
-	it('funktionstypen-werden-nicht-interniert', () => {
+	it('gleiche-funktionstypen-sind-dasselbe', () => {
 		const first = createCompileTimeFunctionType(createParametersType([]), builtinInteger, 'pure');
 		const second = createCompileTimeFunctionType(createParametersType([]), builtinInteger, 'pure');
-		expect(first).to.not.equal(second);
-		expect(first.id).to.not.equal(second.id);
+		expect(second).to.equal(first);
+	});
+	it('funktionstypen-mit-anderer-purity-sind-verschieden', () => {
+		const pure = createCompileTimeFunctionType(createParametersType([]), builtinInteger, 'pure');
+		const impure = createCompileTimeFunctionType(createParametersType([]), builtinInteger, 'impure');
+		expect(impure).to.not.equal(pure);
 	});
 	it('wert-als-typ-umschliesst-die-unveraenderte-quelle', () => {
 		const reference = createNestedReference(createParameterReference('T', 0), 'name');
@@ -802,17 +806,21 @@ describe('Interning und Caches', () => {
 	});
 	it('aufloesung-eines-parameters-vor-dem-siegel-wird-nicht-gemerkt', () => {
 		const identity = createFunctionIdentity(builtinEmpty, false);
-		const reference = createParameterReference('a', 0);
-		reference.functionRef = identity;
+		const reference = createParameterReference('a', 0, identity);
 		expect(resolvePlaceholders(reference).julType).to.equal('any');
 		identity.ParamsType = createParametersType([{ name: 'a', type: builtinInteger }]);
 		identity.sealed = true;
 		expect(resolvePlaceholders(reference)).to.equal(builtinInteger);
 	});
+	it('verweise-auf-gleichnamige-parameter-verschiedener-funktionen-sind-verschieden', () => {
+		const paramsType = createParametersType([{ name: 'x', type: builtinInteger }]);
+		const first = createParameterReference('x', 0, createFunctionIdentity(paramsType));
+		const second = createParameterReference('x', 0, createFunctionIdentity(paramsType));
+		expect(typeEquals(first, second)).to.equal(false);
+	});
 	it('aufloesung-eines-versiegelten-parameters-ist-stabil', () => {
 		const identity = createFunctionIdentity(createParametersType([{ name: 'a', type: builtinInteger }]));
-		const reference = createParameterReference('a', 0);
-		reference.functionRef = identity;
+		const reference = createParameterReference('a', 0, identity);
 		expect(resolvePlaceholders(reference)).to.equal(builtinInteger);
 		expect(resolvePlaceholders(reference)).to.equal(builtinInteger);
 	});

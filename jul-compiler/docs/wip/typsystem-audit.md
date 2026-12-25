@@ -29,11 +29,6 @@ liefert.
   `assignable: false` mit der Meldung „Type comparison is excessively deep“. Das verletzt „nicht
   entscheidbar darf nie zu passt nicht werden“. `typeEquals` macht es an derselben Stelle richtig.
   Richtig wäre `undefined`.
-- **`typeEquals` übersieht, zu welcher Funktion ein Parameterverweis gehört.** Verglichen werden nur
-  Name und Index, nicht `functionRef`. Gleichnamige Parameter verschiedener Funktionen gelten als
-  gleich. Seit den rigiden Zielen wiegt das schwerer: `isRigidType` lässt einen gleichen offenen Typ
-  durch, ein Verweis auf den Parameter `x` einer anderen Funktion zählt dann als derselbe. Nicht
-  reproduziert.
 - **Eine Rechenregel fehlt zwischen offenen Typen.** `xs/1` gegen `TypeOf(xs)/ElementType` ist für
   eine List dasselbe Element, gilt aber nur als unbekannt. Solange das so bleibt, bleibt auch die
   Prüfung im Rumpf an solchen Stellen stumm.

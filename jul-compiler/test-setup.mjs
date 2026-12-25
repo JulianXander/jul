@@ -13,5 +13,9 @@ Error.stackTraceLimit = 10;
 // checker/check-result.ts). Vor dem ersten Import des Checkers, der das Flag beim Laden liest.
 process.env.JUL_VERIFY_NODE_OWNERSHIP = '1';
 
+// Eine lose gebundene Referenz wirft (siehe checker/type-algebra.ts), statt still für ihre Schranke
+// zu stehen.
+process.env.JUL_VERIFY_BOUND_REFERENCES = '1';
+
 // Prüft die core-lib und setzt TypeScript, für alle Tests, die Code über createInMemoryHost laden.
 await import('./src/project/node-host.ts');

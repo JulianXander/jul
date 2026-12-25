@@ -1,3 +1,8 @@
+-gebundene und freie parameter-referenzen (docs/entscheidungen.md, Gebundene und freie Parameter-Referenzen), offen:
+	-typfunktionen mit einem funktionstyp als wert (MapElements, bedingte rückgabetypen) rufen den callback beim auswerten auf, statt ihn zu traversieren. prüfen, ob dort immer geöffnet wird (die prüfung auf lose referenzen schlägt in suite und yugioh nicht an)
+	-baut die traversierung einen funktionstyp neu, übernimmt sie prädikat-fakten und contract unverändert: freie referenzen auf eine umgebende funktion darin werden nicht eingesetzt (war vorher genauso)
+	-getReturnTypeFromFunctionType gibt den rückgabetyp ungeöffnet zurück. die aufrufer setzen ein (aufruf) oder fragen nur nach der typart (prädikat-fakten aus branches), eine neue verwendung muss öffnen
+	-dictionary-literale und tupel internieren über einen hash aus Math.imul, der außerhalb des smi-bereichs liegen kann (bei funktionstypen auf 30 bit begrenzt). messen, ob das begrenzen dort etwas bringt
 -type guards nehmen nur ResolvedType (docs/entscheidungen.md, Type Guards nur für aufgelöste Typen), offen:
 	-der parameterverweis (parameterReference, nestedReference) ist eine zweite hülle mit derselben falle: jede stelle muss selbst resolvePlaceholders bzw. getParameterUpperBound aufrufen. nach demselben muster absichern (guards nehmen einen typ ohne platzhalter), wenn dort ein fehler auftaucht
 	-vervollständigung von textliteralen (completion.ts): eine union als alias in einer union (Or(§§ Player) mit Player = Or(§x§ §o§)) wird nur gefunden, wenn die normalisierung sie abgeflacht hat, sonst fehlen ihre texte

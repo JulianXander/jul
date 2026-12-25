@@ -82,9 +82,11 @@ import {
 	createFloatLiteral,
 	createTextLiteral,
 	FunctionIdentity,
+	type Parameter,
+	type ParameterReference,
+	type TypePurity,
 	createFunctionIdentity,
 	getFunctionTypeFacts,
-	copyFunctionType,
 	getOwnField,
 	getOwnLiteralField,
 	toRequiredFields,
@@ -118,6 +120,7 @@ import {
 	createNormalizedIntersectionType,
 	createNormalizedUnionType,
 	dereferenceArgumentTypesNested,
+	hasArgumentSubstitution,
 	dereferenceIndexFromObject,
 	dereferenceNameFromObject,
 	dereferenceNestedKeyFromObject,
@@ -165,8 +168,8 @@ import {
 	valueOf,
 	withElementAtFromTypes,
 	type TypeAssignability,
-	closeFunctionType,
-	closeSignature,
+	createClosedFunctionType,
+	openWithVariables,
 } from './type-algebra.js';
 
 export type ParsedDocuments = { [filePath: string]: ParsedFile; };
@@ -311,17 +314,23 @@ const directCallOnlyBuiltins = new Map<string, ErrorCode>([
  * unterscheidet sie.
  */
 function createStreamTypeFunction(finite: boolean): CompileTimeFunctionType {
-	const parameterReference = createParameterReference('ValueType', 0);
-	const functionType = createCompileTimeFunctionType(
-		createParametersType([{
-			name: 'ValueType',
-			type: builtinType,
-		}]),
-		createCompileTimeTypeOfType(createCompileTimeStreamType(createCompileTimeValueAsType(parameterReference), finite)),
-		'pure',
-	);
-	parameterReference.functionRef = functionType.identity;
-	return closeFunctionType(functionType);
+	return createTypeFunction([{ name: 'ValueType', type: builtinType }], 'pure', valueType =>
+		createCompileTimeTypeOfType(createCompileTimeStreamType(createCompileTimeValueAsType(valueType), finite)));
+}
+
+/**
+ * Eine Typfunktion der core-lib: getReturnType bekommt die Referenz auf den ersten Parameter, die
+ * Signatur wird danach geschlossen.
+ */
+function createTypeFunction(
+	parameters: Parameter[],
+	purity: TypePurity,
+	getReturnType: (firstParameter: ParameterReference) => CompileTimeType,
+): CompileTimeFunctionType {
+	const paramsType = createParametersType(parameters);
+	const identity = createFunctionIdentity(paramsType);
+	const firstParameter = createParameterReference(parameters[0]!.name, 0, identity);
+	return createClosedFunctionType(identity, paramsType, getReturnType(firstParameter), purity);
 }
 
 const coreBuiltInSymbolTypes: { [key: string]: CompileTimeType; } = Object.assign(Object.create(null), {
@@ -338,59 +347,30 @@ const coreBuiltInSymbolTypes: { [key: string]: CompileTimeType; } = Object.assig
 	Blob: createCompileTimeTypeOfType(builtinBlob),
 	Error: createCompileTimeTypeOfType(builtinError),
 	Regex: createCompileTimeTypeOfType(builtinRegex),
-	List: (() => {
-		const parameterReference = createParameterReference('ElementType', 0);
-		const functionType = createCompileTimeFunctionType(
-			createParametersType([{
-				name: 'ElementType',
-				type: builtinType,
-			}]),
-			// Das Argument ist ein Typwert, gemeint ist der Typ, den er beschreibt.
-			createCompileTimeTypeOfType(createCompileTimeListType(createCompileTimeValueAsType(parameterReference))),
-			'pure',
-		);
-		parameterReference.functionRef = functionType.identity;
-		return closeFunctionType(functionType);
-	})(),
-	Dictionary: (() => {
-		const parameterReference = createParameterReference('ElementType', 0);
-		const functionType = createCompileTimeFunctionType(
-			createParametersType([{
-				name: 'ElementType',
-				type: builtinType,
-			}]),
-			// Das Argument ist ein Typwert, gemeint ist der Typ, den er beschreibt.
-			createCompileTimeTypeOfType(createCompileTimeDictionaryType(createCompileTimeValueAsType(parameterReference))),
-			'pure',
-		);
-		parameterReference.functionRef = functionType.identity;
-		return closeFunctionType(functionType);
-	})(),
+	// Das Argument ist ein Typwert, gemeint ist der Typ, den er beschreibt.
+	List: createTypeFunction([{ name: 'ElementType', type: builtinType }], 'pure', elementType =>
+		createCompileTimeTypeOfType(createCompileTimeListType(createCompileTimeValueAsType(elementType)))),
+	Dictionary: createTypeFunction([{ name: 'ElementType', type: builtinType }], 'pure', elementType =>
+		createCompileTimeTypeOfType(createCompileTimeDictionaryType(createCompileTimeValueAsType(elementType)))),
 	Stream: createStreamTypeFunction(false),
 	FiniteStream: createStreamTypeFunction(true),
-	native: (() => {
-		const parameterReference = createParameterReference('ValueType', 0);
-		const functionType = createCompileTimeFunctionType(
-			createParametersType([
-				{
-					name: 'ValueType',
-					type: builtinType,
-				},
-				{
-					name: 'js',
-					type: builtinText,
-				},
-				{
-					name: 'Fields',
-					type: createNormalizedUnionType([builtinEmpty, builtinType]),
-				},
-			]),
-			createCompileTimeValueAsType(parameterReference),
-			'impure',
-		);
-		parameterReference.functionRef = functionType.identity;
-		return closeFunctionType(functionType);
-	})(),
+	native: createTypeFunction(
+		[
+			{
+				name: 'ValueType',
+				type: builtinType,
+			},
+			{
+				name: 'js',
+				type: builtinText,
+			},
+			{
+				name: 'Fields',
+				type: createNormalizedUnionType([builtinEmpty, builtinType]),
+			},
+		],
+		'impure',
+		createCompileTimeValueAsType),
 });
 
 /**
@@ -598,8 +578,7 @@ function dereferenceType(checkResult: CheckResult, reference: ParseReference, sc
 	if (foundSymbol.functionParameterIndex !== undefined) {
 		// TODO ParameterReference nur liefern, wenn Symbol im untersten Scope gefunden,
 		// da ParameterReference auf höhere Funktionen problematisch ist?
-		const parameterReference = createParameterReference(reference.name.name, foundSymbol.functionParameterIndex);
-		parameterReference.functionRef = getFunctionRef(symbolResult, foundSymbol);
+		const parameterReference = createParameterReference(reference.name.name, foundSymbol.functionParameterIndex, getFunctionRef(symbolResult, foundSymbol));
 		return {
 			type: parameterReference,
 			found: true,
@@ -802,11 +781,7 @@ function getParameterProjection(
 	if (source.julType !== 'parameterReference') {
 		return undefined;
 	}
-	// Gebunden über die Tiefe, frei über die Identität (eine Signatur, die noch nicht geschlossen ist).
-	const isOwnParameter = source.depth === undefined
-		? source.functionRef === functionType.identity
-		: source.depth === binders;
-	if (!isOwnParameter) {
+	if (source.depth !== binders) {
 		return undefined;
 	}
 	return { index: source.index, binders: binders, path: path, reference: reference };
@@ -2201,9 +2176,22 @@ function getPredicateCall(checkResult: CheckResult, call: ParseFunctionCall): Pr
 		return undefined;
 	}
 	if (!contract) {
-		return calleeType.predicate && {
+		const predicate = calleeType.predicate;
+		if (!predicate) {
+			return undefined;
+		}
+		// Fakten, die auf die eigenen Parameter verweisen, bekommen die Argumente dieses Aufrufs.
+		if (!hasArgumentSubstitution(predicate.ifTrue)
+			&& (!predicate.excludedIfFalse || !hasArgumentSubstitution(predicate.excludedIfFalse))) {
+			return { subject: subject, facts: predicate };
+		}
+		const predicateArgsType = bindReceiver(getTypeInfo(checkResult, call.prefixArgument)?.type, getTypeInfo(checkResult, call.arguments)?.type ?? builtinAny);
+		return {
 			subject: subject,
-			facts: calleeType.predicate,
+			facts: {
+				ifTrue: dereferenceArgumentTypesNested(calleeType, predicateArgsType, predicate.ifTrue),
+				excludedIfFalse: predicate.excludedIfFalse && dereferenceArgumentTypesNested(calleeType, predicateArgsType, predicate.excludedIfFalse),
+			},
 		};
 	}
 	// Die Zusicherung ist exakt (true und false sagen beide etwas), solange die übrigen Argumente
@@ -2576,8 +2564,15 @@ function inferType(
 			if (checkContext.reportBranchingFallback) {
 				checkBranchingFallback(checkContext.result, expression, errors);
 			}
+			// Jeder branch wird mit args aufgerufen: Sein Rückgabetyp bekommt sie wie bei einem Aufruf,
+			// ein Verweis auf seine Parameter (`(a: Integer) => a`) wird so zum Typ des Arguments.
+			const branchArgsType = getTypeInfo(checkContext.result, args)?.type ?? builtinAny;
 			const branchReturnTypes = expression.branches.map(branch => {
-				return getReturnTypeFromFunctionType(getTypeInfo(checkContext.result, branch));
+				const branchType = getTypeInfo(checkContext.result, branch);
+				const functionType = getCalledFunctionType(branchType?.type);
+				return functionType
+					? dereferenceArgumentTypesNested(functionType, branchArgsType, functionType.ReturnType)
+					: getReturnTypeFromFunctionType(branchType);
 			});
 			// _branch (runtime.ts) gibt Error zurück, wenn kein branch matcht. Das gehört nur
 			// dann nicht in den Typ, wenn beweisbar kein Wert von args durchrutschen kann.
@@ -3259,9 +3254,7 @@ function inferType(
 			const outermostFunctionTypeArg = getArgValueExpressions(args)[0];
 			// :> an der äußersten Signatur eines native-Aufrufs ist eine bedingte
 			// Zusicherung (Purity folgt den übergebenen Funktionsargumenten), keine unbestimmte -
-			// verschachtelte :> an Callback-Parametern derselben Signatur bleiben unknown. Der
-			// Klon teilt die Identität des Originals, die parameterReference-Knoten in ParamsType und
-			// ReturnType lösen sich also weiter auf.
+			// verschachtelte :> an Callback-Parametern derselben Signatur bleiben unknown.
 			const isConditionallyPureSignature = functionExpression.type === 'reference'
 				&& functionExpression.name.name === 'native'
 				&& outermostFunctionTypeArg?.type === 'functionTypeLiteral'
@@ -3271,22 +3264,25 @@ function inferType(
 				: returnType;
 			const resolvedUnadjustedReturnType = resolveAlias(unadjustedReturnType);
 			const dereferencedReturnType = isConditionallyPureSignature && isFunctionType(resolvedUnadjustedReturnType)
-				? copyFunctionType(resolvedUnadjustedReturnType, { purity: 'pureIfArgsPure' })
+				? createCompileTimeFunctionType(
+					resolvedUnadjustedReturnType.ParamsType,
+					resolvedUnadjustedReturnType.ReturnType,
+					'pureIfArgsPure',
+					resolvedUnadjustedReturnType.aliasName,
+					getFunctionTypeFacts(resolvedUnadjustedReturnType))
 				: unadjustedReturnType;
-			// Für Hover und Co.: die Signatur, gegen die dieser Aufruf geprüft wurde. Eine Kopie,
-			// denn die Platzhalter in Parameter- und Rückgabetyp zeigen auf das Original.
-			// Der Aliasname entfällt, er stünde sonst in der Anzeige statt der verengten Typen.
+			// Für Hover und Co.: die Signatur, gegen die dieser Aufruf geprüft wurde. Der Aliasname
+			// entfällt, er stünde sonst in der Anzeige statt der verengten Typen.
 			const resolvedFunctionType = resolveAlias(functionType);
 			if (isFunctionType(resolvedFunctionType)) {
 				const callSiteParamsType = substituteParameterProjections(
 					resolvedFunctionType, boundArgsType, dereferencedParamsType);
-				setCalledFunctionType(checkContext.result, expression, copyFunctionType(resolvedFunctionType, {
-					ParamsType: callSiteParamsType,
-					ReturnType: dereferencedReturnType,
-					aliasName: undefined,
-					isDeferred: callSiteParamsType.isDeferred
-						|| dereferencedReturnType.isDeferred,
-				}));
+				setCalledFunctionType(checkContext.result, expression, createCompileTimeFunctionType(
+					callSiteParamsType,
+					dereferencedReturnType,
+					resolvedFunctionType.purity,
+					undefined,
+					getFunctionTypeFacts(resolvedFunctionType)));
 			}
 			// Nur der Emitter-Pfad für benannte Argumente liest sie.
 			if (expression.arguments?.type === 'dictionary') {
@@ -3517,9 +3513,7 @@ function inferType(
 				// Auch bei einem Fehler: Er gehört an die Rückgabe, nicht zusätzlich an jeden Aufrufer.
 				returnType = rawDeclaredReturnType;
 			}
-			const closedSignature = closeSignature(identity, paramsTypeValue, returnType);
-			const functionType = createCompileTimeFunctionType(closedSignature.paramsType, closedSignature.returnType, purity, undefined, {
-				identity: identity,
+			const functionType = createClosedFunctionType(identity, paramsTypeValue, returnType, purity, {
 				literal: expression,
 				literalResult: checkContext.result,
 				foldable: foldable,
@@ -3546,13 +3540,12 @@ function inferType(
 			// TODO check returnType muss pure sein
 			setInferredType(expression.returnType, functionTypeContext, undefined, checkContext);
 			const inferredReturnType = getTypeInfo(checkContext.result, expression.returnType)!.type;
-			const closedSignature = closeSignature(identity, paramsType, valueOf(inferredReturnType));
-			const functionType = createCompileTimeFunctionType(
-				closedSignature.paramsType,
-				closedSignature.returnType,
+			const functionType = createClosedFunctionType(
+				identity,
+				paramsType,
+				valueOf(inferredReturnType),
 				expression.arrow ?? 'unknown',
-				undefined,
-				{ identity: identity, contract: getPredicateContract(checkContext.result, expression) },
+				{ contract: getPredicateContract(checkContext.result, expression) },
 			);
 			const rawType = createCompileTimeTypeOfType(functionType);
 			return { type: rawType };
@@ -5585,9 +5578,8 @@ function getKnownFieldNames(paramsType: ResolvedType): string[] | undefined {
  * Steht das Funktionsliteral direkt als Wert einer Definition und hat einen deklarierten
  * Rückgabetyp, gilt im eigenen Rumpf die deklarierte Signatur: Ein rekursiver Aufruf liefert den
  * deklarierten Rückgabetyp statt Any. Das ist sicher, weil der Rumpf gegen ihn geprüft wird. Der
- * Rückgabetyp bleibt roh, damit ein Verweis auf eigene Parameter je Aufruf aufgelöst wird: Er zeigt
- * über die gemeinsame Identität auf diese Parameter. Die Purity ist unbekannt, der rekursive Aufruf
- * zählt in inferBodyPurity ohnehin als rein.
+ * Rückgabetyp bleibt roh, damit ein Verweis auf eigene Parameter je Aufruf eingesetzt wird. Die
+ * Purity ist unbekannt, der rekursive Aufruf zählt in inferBodyPurity ohnehin als rein.
  */
 function setDeclaredSignatureOfDefinition(
 	functionLiteral: ParseFunctionLiteral,
@@ -5607,9 +5599,7 @@ function setDeclaredSignatureOfDefinition(
 		return;
 	}
 	const returnType = valueOf(getTypeInfo(checkResult, functionLiteral.returnType)!.type);
-	setDeclaredSignature(checkResult, ownSymbol, createCompileTimeFunctionType(paramsType, returnType, 'unknown', undefined, {
-		identity: identity,
-	}));
+	setDeclaredSignature(checkResult, ownSymbol, createClosedFunctionType(identity, paramsType, returnType, 'unknown'));
 }
 
 function getSelfReferenceParameterNames(functionExpression: SimpleExpression): string[] | undefined {
@@ -6091,7 +6081,7 @@ function classifyTypenessOnPath(
 		// Wie jede Funktion nach ihrem Rückgabetyp: ein Prädikat liefert einen Boolean und wird
 		// klein geschrieben wie or und equal, auch wenn es in Typ-Position stehen kann.
 		case 'function':
-			return classifyTypenessOnPath(resolved.ReturnType, depth + 1, aliasesOnPath);
+			return classifyTypenessOnPath(openWithVariables(resolved, resolved.ReturnType), depth + 1, aliasesOnPath);
 		// Ein Wert, der das Prädikat erfüllt, ist einer aus der Obermenge.
 		case 'predicate':
 			return classifyTypenessOnPath(resolved.UpperBound, depth + 1, aliasesOnPath);
@@ -6277,6 +6267,9 @@ function getBranchHeadPosition(branch: ParseValueExpression): Positioned {
 		: branch;
 }
 
+/** Jede Funktion, das Ziel von checkIsFunction. */
+const anyFunctionType = createCompileTimeFunctionType(builtinAny, builtinAny, 'unknown');
+
 /**
  * Meldet, wenn der Ausdruck sicher keine Funktion ist. Genutzt für branches und für den
  * aufgerufenen Ausdruck eines functionCalls — beide unterscheiden sich nur in code und message.
@@ -6292,7 +6285,6 @@ function checkIsFunction(
 	message: string,
 	errors: CompilerError[],
 ): boolean {
-	const anyFunctionType = createCompileTimeFunctionType(builtinAny, builtinAny, 'unknown');
 	const functionAssignability = isTypeAssignable(resolvePlaceholders(getTypeInfo(checkResult, expression)!.type), anyFunctionType);
 	if (functionAssignability.assignable === false) {
 		errors.push({

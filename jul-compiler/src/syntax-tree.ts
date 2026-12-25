@@ -862,8 +862,8 @@ export interface TypeDeclaration {
  * ohne den Typbaum zu durchlaufen, und die Nummer (id) taugt als Schlüssel für Caches.
  * Zum Bestandteil zählt alles, was den Typ von einem anderen unterscheidet, auch Aliasname und
  * Herkunft (declaration): zwei Typen, die sich in der Anzeige unterscheiden, bleiben zwei Objekte.
- * Nicht interniert werden Typen mit eigener Identität: Funktionstypen (FunctionIdentity) und
- * ParameterReference, die nach dem Erzeugen ihre Funktion bekommt.
+ * Auch Funktionstypen: Ihre Signatur ist geschlossen, die Referenzen auf die eigenen Parameter hängen
+ * an ihrer Lage, nicht an einem Objekt (siehe ParameterReference).
  * Korrektheit hängt nirgends an der Identität. Die Tabelle wird bei zu vielen Einträgen geleert
  * (ein Language Server läuft lange), danach entstehen gleiche Typen als neue Objekte, und
  * typeEquals entscheidet weiter strukturell.
@@ -872,6 +872,7 @@ const maxInternedTypes = 500_000;
 const internedTypes = new Map<string, CompileTimeType>();
 const dictionaryLiterals = new Map<number, DictionaryLiteralEntry[]>();
 const tupleTypes = new Map<number, CompileTimeTupleType[]>();
+const functionTypes = new Map<number, CompileTimeFunctionType[]>();
 /** Je Quelle die Zugriffe nach Name, Position und Typ-Schlüssel, ohne Schlüssel-String. */
 const nestedReferences = new Map<number, {
 	byName: Map<string, NestedReferenceType>;
@@ -918,6 +919,8 @@ export function clearInternedTypes(): void {
 	internedTypes.clear();
 	dictionaryLiterals.clear();
 	tupleTypes.clear();
+	functionTypes.clear();
+	clearReferenceTables();
 	nestedReferences.clear();
 	nameIds.clear();
 	integerLiterals.clear();
@@ -1626,9 +1629,11 @@ export function createCompileTimeKeyOfType(Source: CompileTimeType, Keys?: Lengt
 }
 
 /**
- * Identität einer Funktion, die vor dem Funktionstyp existiert: parameterReference und Parameter-Symbole
- * zeigen darauf statt auf den Funktionstyp, der erst nach dem Rumpf angelegt wird. Trägt nur, was der
- * Rumpf über die Funktion lesen darf.
+ * Identität einer Funktion, deren Rumpf gerade geprüft wird oder deren Signatur gerade entsteht:
+ * Freie parameterReference und Parameter-Symbole zeigen darauf. Trägt nur, was der Rumpf über die
+ * Funktion lesen darf. Der fertige Funktionstyp kennt sie nicht mehr, seine Signatur ist geschlossen.
+ * Die Traversierung öffnet Funktionstypen ebenfalls mit einer solchen Identität (siehe
+ * getOpeningIdentity in type-algebra.ts).
  */
 export interface FunctionIdentity {
 	/** Marke, damit ein Funktionstyp nicht versehentlich als Identität durchgeht. */
@@ -1648,7 +1653,6 @@ export function createFunctionIdentity(ParamsType: CompileTimeType, sealed = tru
 
 export interface CompileTimeFunctionType extends CompileTimeTypeBase {
 	readonly julType: 'function';
-	readonly identity: FunctionIdentity;
 	readonly ParamsType: CompileTimeType;
 	readonly ReturnType: CompileTimeType;
 	readonly purity: TypePurity;
@@ -1717,11 +1721,6 @@ export interface PredicateContract {
 /** Was ein Funktionstyp über seinen Wert festhält, nicht über seine Signatur. */
 export type FunctionTypeFacts = Pick<CompileTimeFunctionType, 'predicate' | 'contract' | 'literal' | 'literalResult' | 'foldable' | 'boundArguments'>;
 
-export interface FunctionTypeExtras extends FunctionTypeFacts {
-	/** Ohne Angabe bekommt der Funktionstyp eine neue Identität. */
-	identity?: FunctionIdentity;
-}
-
 /** Die Fakten von functionType für einen Neubau, bei dem sich die Signatur ändert. */
 export function getFunctionTypeFacts(functionType: CompileTimeFunctionType): FunctionTypeFacts {
 	return {
@@ -1735,25 +1734,120 @@ export function getFunctionTypeFacts(functionType: CompileTimeFunctionType): Fun
 }
 
 /**
- * Alles, was den Funktionstyp ausmacht, wird hier gesetzt: er ist danach unveränderlich. Nur gesetzte
- * Fakten werden übernommen, damit die Objekte ohne sie nicht um leere Eigenschaften wachsen.
+ * Alles, was den Funktionstyp ausmacht, wird hier gesetzt: er ist danach unveränderlich und wie jeder
+ * andere Typ interniert. Das geht, weil seine Signatur geschlossen ist: Die Referenzen auf die eigenen
+ * Parameter hängen an ihrer Lage (depth), nicht an einem Objekt. Ein Literal und seine Datei gehören
+ * zum Schlüssel, denn an ihnen hängt die Faltung. Nur gesetzte Fakten werden übernommen, damit die
+ * Objekte ohne sie nicht um leere Eigenschaften wachsen.
  */
 export function createCompileTimeFunctionType(
 	ParamsType: CompileTimeType,
 	ReturnType: CompileTimeType,
 	purity: TypePurity,
 	aliasName?: string,
-	extras?: FunctionTypeExtras,
+	extras?: FunctionTypeFacts,
+): CompileTimeFunctionType {
+	// Ein Hash aus den Ids statt eines Schlüssel-Strings, wie bei den Dictionary-Literalen: Funktionstypen
+	// entstehen an jedem Aufruf neu (die Signatur am Aufruf).
+	const predicate = extras?.predicate;
+	const contract = extras?.contract;
+	let hash = Math.imul(ParamsType.id, 0x9e3779b1) ^ ReturnType.id;
+	hash = Math.imul(hash ^ purityHashes[purity], 0x85ebca6b);
+	if (aliasName !== undefined) {
+		hash = Math.imul(hash ^ getNameId(aliasName), 0x85ebca6b);
+	}
+	if (predicate) {
+		hash = Math.imul(hash ^ predicate.ifTrue.id ^ (predicate.excludedIfFalse?.id ?? 0) << 7, 0xc2b2ae35);
+	}
+	if (contract) {
+		hash = Math.imul(hash ^ contract.type.id ^ contract.parameterIndex << 7, 0xc2b2ae35);
+	}
+	if (extras?.literal) {
+		hash = Math.imul(hash ^ (extras.literal.id ?? 0), 0xc2b2ae35);
+	}
+	// Auf 30 Bit, damit der Schlüssel ein Smi bleibt: Ein int32 außerhalb davon würde bei jedem Zugriff
+	// als HeapNumber angelegt.
+	hash = (hash ^ hash >>> 15) & 0x3fffffff;
+	const candidates = functionTypes.get(hash);
+	if (candidates) {
+		for (const candidate of candidates) {
+			if (isSameFunctionType(candidate, ParamsType, ReturnType, purity, aliasName, extras)) {
+				return candidate;
+			}
+		}
+	}
+	if (functionTypes.size >= maxInternedTypes) {
+		functionTypes.clear();
+	}
+	const type = createFunctionTypeObject(ParamsType, ReturnType, purity, aliasName, extras, nextTypeId++);
+	if (candidates) {
+		candidates.push(type);
+	}
+	else {
+		functionTypes.set(hash, [type]);
+	}
+	return type;
+}
+
+const purityHashes: { [purity in TypePurity]: number } = {
+	unknown: 1,
+	pure: 2,
+	impure: 3,
+	pureIfArgsPure: 4,
+};
+
+function isSameFunctionType(
+	candidate: CompileTimeFunctionType,
+	ParamsType: CompileTimeType,
+	ReturnType: CompileTimeType,
+	purity: TypePurity,
+	aliasName: string | undefined,
+	extras: FunctionTypeFacts | undefined,
+): boolean {
+	if (candidate.ParamsType !== ParamsType
+		|| candidate.ReturnType !== ReturnType
+		|| candidate.purity !== purity
+		|| candidate.aliasName !== aliasName
+		|| candidate.literal !== extras?.literal
+		|| candidate.literalResult !== extras?.literalResult
+		|| candidate.foldable !== extras?.foldable
+		|| candidate.boundArguments !== extras?.boundArguments) {
+		return false;
+	}
+	const predicate = extras?.predicate;
+	const candidatePredicate = candidate.predicate;
+	if (predicate
+		? !candidatePredicate
+		|| candidatePredicate.ifTrue !== predicate.ifTrue
+		|| candidatePredicate.excludedIfFalse !== predicate.excludedIfFalse
+		: candidatePredicate) {
+		return false;
+	}
+	const contract = extras?.contract;
+	const candidateContract = candidate.contract;
+	return contract
+		? !!candidateContract
+		&& candidateContract.type === contract.type
+		&& candidateContract.parameterIndex === contract.parameterIndex
+		: !candidateContract;
+}
+
+function createFunctionTypeObject(
+	ParamsType: CompileTimeType,
+	ReturnType: CompileTimeType,
+	purity: TypePurity,
+	aliasName: string | undefined,
+	extras: FunctionTypeFacts | undefined,
+	id: number,
 ): CompileTimeFunctionType {
 	const functionType: Mutable<CompileTimeFunctionType> = {
 		julType: 'function',
-		identity: extras?.identity ?? createFunctionIdentity(ParamsType),
 		ParamsType: ParamsType,
 		ReturnType: ReturnType,
 		purity: purity,
 		aliasName: aliasName,
 		isDeferred: ParamsType.isDeferred || ReturnType.isDeferred,
-		id: nextTypeId++,
+		id: id,
 	};
 	if (extras?.predicate) {
 		functionType.predicate = extras.predicate;
@@ -2045,28 +2139,29 @@ export function createNestedReference(source: CompileTimeType, nestedKey: string
  * wird beim Aufruf von getter2 eingesetzt.
  * - Frei (functionRef gesetzt): Verweis über die Identität einer Funktion, solange deren Rumpf geprüft
  *   wird oder ihre Signatur noch entsteht.
- * - Gebunden (depth gesetzt): in einer fertigen Signatur. Am Ende eines Funktionsliterals oder
- *   Funktionstyp-Literals werden die Referenzen auf die eigenen Parameter gebunden (closeSignature
- *   in type-algebra.ts). Ihre Bedeutung hängt danach an der Lage im Typ, nicht an einem Objekt: Ein
- *   Neubau des Funktionstyps lässt sie gültig, und das Einsetzen einer äußeren Funktion lässt sie
- *   unberührt. Stichwort: locally nameless.
+ * - Gebunden (depth gesetzt): in einer fertigen Signatur. Ein Funktionstyp entsteht geschlossen, die
+ *   Referenzen auf die eigenen Parameter sind darin gebunden (createClosedFunctionType in
+ *   type-algebra.ts). Ihre Bedeutung hängt danach an der Lage im Typ, nicht an einem Objekt: Ein
+ *   Neubau des Funktionstyps lässt sie gültig, das Einsetzen einer äußeren Funktion lässt sie
+ *   unberührt, und Funktionstypen lassen sich internieren. Stichwort: locally nameless.
+ *   Wer einen Teil einer Signatur ohne ihren Funktionstyp weiterverwendet, öffnet ihn (openWithBounds,
+ *   openWithVariables), sonst trägt er lose Referenzen außerhalb ihres Binders.
  */
 export interface ParameterReference extends CompileTimeTypeBase {
 	readonly julType: 'parameterReference';
-	name: string;
-	index: number;
+	readonly name: string;
+	readonly index: number;
 	/**
-	 * Nur bei einer freien Referenz. Muss nach dem Erzeugen gesetzt werden.
+	 * Nur bei einer freien Referenz: die Funktion, zu der der Parameter gehört. Ohne Angabe ist sie
+	 * unbekannt, der Parameter steht dann für Any.
 	 */
-	functionRef?: FunctionIdentity;
+	readonly functionRef?: FunctionIdentity;
 	/**
 	 * Nur bei einer gebundenen Referenz: Zahl der Funktionstypen zwischen der Referenz und ihrem
 	 * Binder, 0 ist der innerste umgebende Funktionstyp. In `(a: Integer) :> (b: Integer) :> TypeOf(a)`
-	 * hat `TypeOf(a)` die Tiefe 1.
+	 * hat `TypeOf(a)` die Tiefe 1. Der Typ des Parameters steht in der Parameterliste des Binders.
 	 */
-	depth?: number;
-	/** Nur bei einer gebundenen Referenz: der deklarierte Typ des Parameters, relativ zu seinem Binder. */
-	upperBound?: CompileTimeType;
+	readonly depth?: number;
 }
 
 /**
@@ -2087,32 +2182,75 @@ export function createCompileTimeValueAsType(Source: CompileTimeType): CompileTi
 	}));
 }
 
-/** Eine gebundene Referenz, siehe ParameterReference. Nur closeSignature erzeugt sie. */
-export function createBoundParameterReference(
-	name: string,
-	index: number,
-	depth: number,
-	upperBound: CompileTimeType | undefined,
-): ParameterReference {
-	return {
-		julType: 'parameterReference',
-		name: name,
-		index: index,
-		depth: depth,
-		upperBound: upperBound,
-		isDeferred: true,
-		id: nextTypeId++,
-	};
+/**
+ * Eine gebundene Referenz, siehe ParameterReference. Nur das Schließen und Öffnen erzeugt sie, beides
+ * sehr oft: interniert über Maps statt über einen Schlüssel-String.
+ */
+export function createBoundParameterReference(name: string, index: number, depth: number): ParameterReference {
+	const byIndex = getReferenceTable(boundReferences, depth, name);
+	let reference = byIndex.get(index);
+	if (!reference) {
+		reference = {
+			julType: 'parameterReference',
+			name: name,
+			index: index,
+			depth: depth,
+			isDeferred: true,
+			id: nextTypeId++,
+		};
+		byIndex.set(index, reference);
+	}
+	return reference;
 }
 
-export function createParameterReference(name: string, index: number): ParameterReference {
-	return {
-		julType: 'parameterReference',
-		name: name,
-		index: index,
-		isDeferred: true,
-		id: nextTypeId++,
-	};
+/** Eine freie Referenz, siehe ParameterReference. Interniert wie die gebundenen. */
+export function createParameterReference(name: string, index: number, functionRef?: FunctionIdentity): ParameterReference {
+	const byIndex = getReferenceTable(freeReferences, functionRef, name);
+	let reference = byIndex.get(index);
+	if (!reference) {
+		reference = {
+			julType: 'parameterReference',
+			name: name,
+			index: index,
+			functionRef: functionRef,
+			isDeferred: true,
+			id: nextTypeId++,
+		};
+		byIndex.set(index, reference);
+	}
+	return reference;
+}
+
+type ReferenceTable<Owner> = Map<Owner, Map<string, Map<number, ParameterReference>>>;
+
+/** Gebundene Referenzen nach Tiefe, Name und Index. */
+const boundReferences: ReferenceTable<number> = new Map();
+/** Freie Referenzen nach Funktion, Name und Index. */
+const freeReferences: ReferenceTable<FunctionIdentity | undefined> = new Map();
+let referenceTableSize = 0;
+
+function getReferenceTable<Owner>(table: ReferenceTable<Owner>, owner: Owner, name: string): Map<number, ParameterReference> {
+	let byName = table.get(owner);
+	if (!byName) {
+		if (referenceTableSize >= maxInternedTypes) {
+			clearReferenceTables();
+		}
+		referenceTableSize++;
+		byName = new Map();
+		table.set(owner, byName);
+	}
+	let byIndex = byName.get(name);
+	if (!byIndex) {
+		byIndex = new Map();
+		byName.set(name, byIndex);
+	}
+	return byIndex;
+}
+
+function clearReferenceTables(): void {
+	boundReferences.clear();
+	freeReferences.clear();
+	referenceTableSize = 0;
 }
 
 /**
@@ -2282,6 +2420,196 @@ export function forEachChildType(type: CompileTimeType, callback: (child: Compil
 	}
 }
 
+/**
+ * Derselbe Typ mit anderen Kindern, rein strukturell: gebaut mit den rohen Konstruktoren, ohne zu
+ * normalisieren oder zu falten. Für Umbenennungen (Schließen, Öffnen mit Variablen), die die Bedeutung
+ * nicht ändern und deshalb keine semantische Frage an die Kinder stellen dürfen.
+ * map bekommt mit binder = true die Teile einer Signatur (ParamsType, ReturnType), die unter dem Binder
+ * des Funktionstyps stehen.
+ */
+export function mapChildTypes(
+	type: CompileTimeType,
+	map: (child: CompileTimeType, binder: boolean) => CompileTimeType,
+): CompileTimeType {
+	const plain = (child: CompileTimeType) => map(child, false);
+	const mapAll = (children: CompileTimeType[]) => {
+		const mapped = children.map(plain);
+		return mapped.every((child, index) => child === children[index]) ? children : mapped;
+	};
+	switch (type.julType) {
+		case 'any':
+		case 'invalid':
+		case 'blob':
+		case 'boolean':
+		case 'booleanLiteral':
+		case 'date':
+		case 'empty':
+		case 'error':
+		case 'float':
+		case 'floatLiteral':
+		case 'integer':
+		case 'integerLiteral':
+		case 'never':
+		case 'regex':
+		case 'text':
+		case 'textLiteral':
+		case 'type':
+		case 'parameterReference':
+			return type;
+		case 'alias': {
+			if (!type.args) {
+				return type;
+			}
+			const args = plain(type.args);
+			return args === type.args ? type : createCompileTimeAliasType(type.name, type.symbol, type.symbolResult, args);
+		}
+		case 'and': {
+			const choices = mapAll(type.ChoiceTypes);
+			return choices === type.ChoiceTypes ? type : createCompileTimeIntersectionType(choices);
+		}
+		case 'or': {
+			const choices = mapAll(type.ChoiceTypes);
+			return choices === type.ChoiceTypes ? type : createCompileTimeUnionType(choices, type.origin && mapAll(type.origin));
+		}
+		case 'dictionary': {
+			const element = plain(type.ElementType);
+			return element === type.ElementType ? type : createCompileTimeDictionaryType(element, type.aliasName, type.Keys);
+		}
+		case 'list': {
+			const element = plain(type.ElementType);
+			return element === type.ElementType ? type : createCompileTimeListType(element, type.Length);
+		}
+		case 'dictionaryLiteral': {
+			let changed = false;
+			const fields = mapFieldTypes(type.Fields, fieldType => {
+				const mapped = plain(fieldType);
+				changed ||= mapped !== fieldType;
+				return mapped;
+			});
+			return changed ? createCompileTimeDictionaryLiteralType(fields, type.complete, type.declaration, type.aliasName) : type;
+		}
+		case 'function': {
+			const paramsType = map(type.ParamsType, true);
+			const returnType = map(type.ReturnType, true);
+			return paramsType === type.ParamsType && returnType === type.ReturnType
+				? type
+				: createCompileTimeFunctionType(paramsType, returnType, type.purity, type.aliasName, getFunctionTypeFacts(type));
+		}
+		case 'bound': {
+			const value = plain(type.Value);
+			return value === type.Value ? type : createCompileTimeBoundType(type.Relation, type.Family, value);
+		}
+		case 'lengthOf': {
+			const source = plain(type.Source);
+			return source === type.Source ? type : createCompileTimeLengthOfType(source, type.Offset);
+		}
+		case 'keyOf': {
+			const source = plain(type.Source);
+			return source === type.Source ? type : createCompileTimeKeyOfType(source, type.Keys);
+		}
+		case 'not': {
+			const source = plain(type.SourceType);
+			return source === type.SourceType ? type : createCompileTimeComplementType(source);
+		}
+		case 'parameters': {
+			let changed = false;
+			const mapParameter = (parameter: Parameter): Parameter => {
+				if (!parameter.type) {
+					return parameter;
+				}
+				const mapped = plain(parameter.type);
+				if (mapped === parameter.type) {
+					return parameter;
+				}
+				changed = true;
+				return { ...parameter, type: mapped };
+			};
+			const singleNames = type.singleNames.map(mapParameter);
+			const rest = type.rest && mapParameter(type.rest);
+			return changed ? createParametersType(singleNames, rest) : type;
+		}
+		case 'predicate': {
+			const upper = plain(type.UpperBound);
+			const lower = plain(type.LowerBound);
+			return upper === type.UpperBound && lower === type.LowerBound
+				? type
+				: createCompileTimePredicateType(type.FunctionType, upper, lower, type.name);
+		}
+		case 'indexRange': {
+			const start = plain(type.Start);
+			const end = plain(type.End);
+			return start === type.Start && end === type.End ? type : createCompileTimeIndexRangeType(start, end);
+		}
+		case 'stream': {
+			const value = plain(type.ValueType);
+			return value === type.ValueType ? type : createCompileTimeStreamType(value, type.finite);
+		}
+		case 'tuple': {
+			const elements = mapAll(type.ElementTypes);
+			return elements === type.ElementTypes ? type : createCompileTimeTupleType(elements);
+		}
+		case 'typeOf': {
+			const value = plain(type.value);
+			return value === type.value ? type : createCompileTimeTypeOfType(value);
+		}
+		case 'nestedReference': {
+			const source = plain(type.source);
+			const key = typeof type.nestedKey === 'object' ? plain(type.nestedKey) : type.nestedKey;
+			return source === type.source && key === type.nestedKey ? type : createNestedReference(source, key);
+		}
+		case 'add': {
+			const args = plain(type.ArgsType);
+			return args === type.ArgsType ? type : createCompileTimeAddType(args);
+		}
+		case 'subtract': {
+			const minuend = plain(type.MinuendType);
+			const subtrahend = plain(type.SubtrahendType);
+			return minuend === type.MinuendType && subtrahend === type.SubtrahendType
+				? type
+				: createCompileTimeSubtractType(minuend, subtrahend);
+		}
+		case 'concat': {
+			const sources = mapAll(type.Sources);
+			return sources === type.Sources ? type : createCompileTimeConcatType(sources);
+		}
+		case 'mapElements': {
+			const source = plain(type.Source);
+			const callback = plain(type.Callback);
+			return source === type.Source && callback === type.Callback ? type : createCompileTimeMapElementsType(source, callback);
+		}
+		case 'withElementAt': {
+			const source = plain(type.Source);
+			const index = plain(type.Index);
+			const value = plain(type.Value);
+			return source === type.Source && index === type.Index && value === type.Value
+				? type
+				: createCompileTimeWithElementAtType(source, index, value);
+		}
+		case 'conditional': {
+			const operands = mapAll(type.Operands);
+			let changed = operands !== type.Operands;
+			const branches = type.Branches.map(branch => {
+				const head = plain(branch.Head);
+				const result = plain(branch.Result);
+				if (head === branch.Head && result === branch.Result) {
+					return branch;
+				}
+				changed = true;
+				return { Head: head, Result: result };
+			});
+			return changed ? createCompileTimeConditionalType(operands, branches) : type;
+		}
+		case 'valueAsType': {
+			const source = plain(type.Source);
+			return source === type.Source ? type : createCompileTimeValueAsType(source);
+		}
+		default: {
+			const assertNever: never = type;
+			throw new Error('Unexpected julType: ' + (assertNever as CompileTimeType).julType);
+		}
+	}
+}
+
 //#endregion CompileTimeType
 
 //#region Blatt-Typ Factories - für O(1) Zugriff ohne Rekursion
@@ -2348,17 +2676,3 @@ export function createTextLiteral(value: string): TextLiteralType {
 }
 
 //#endregion Blatt-Typ Factories
-//#region Kopien
-
-/**
- * Eine Kopie des Funktionstyps mit geänderten Eigenschaften, die Identität (FunctionIdentity) bleibt.
- * Eigene Nummer, denn Funktionstypen werden nicht interniert.
- */
-export function copyFunctionType(
-	functionType: CompileTimeFunctionType,
-	changes: Partial<Pick<CompileTimeFunctionType, 'ParamsType' | 'ReturnType' | 'purity' | 'aliasName' | 'isDeferred'>>,
-): CompileTimeFunctionType {
-	return { ...functionType, ...changes, id: nextTypeId++ };
-}
-
-//#endregion Kopien

@@ -67,7 +67,6 @@ import {
 	createCompileTimeTypeOfType,
 	createCompileTimeUnionType,
 	clearInternedTypes,
-	copyFunctionType,
 	createCompileTimeValueAsType,
 	createCompileTimeWithElementAtType,
 	createIntegerLiteral,
@@ -79,16 +78,20 @@ import {
 	getFunctionTypeFacts,
 	getOwnField,
 	createBoundParameterReference,
+	createFunctionIdentity,
+	createParameterReference,
+	mapChildTypes,
 	type FunctionIdentity,
+	type FunctionTypeFacts,
 } from '../syntax-tree.js';
 import { elementsEqual, fieldsEqual, isDefined, isNonEmpty, map, mapDictionary } from '../util.js';
 import { checkerStats, resultContext } from './checker-stats.js';
 import { getNameFromValue, isInsideFunctionLiteral } from '../parser/parser-utils.js';
 
 /**
- * Ergebnis von hasArgumentSubstitution je Typobjekt.
+ * Was ein Typ an Verweisen enthält, je Typobjekt einmal berechnet (getReferenceSummary).
  */
-const argumentSubstitutionCache = new WeakMap<CompileTimeType, boolean>();
+const referenceSummaries = new WeakMap<CompileTimeType, ReferenceSummary>();
 
 /**
  * Der aufgelöste Typ je Anwendungsknoten (Alias mit args), siehe dereferenceAlias.
@@ -134,12 +137,7 @@ function withReturnOrParamsType(
 		return undefined;
 	}
 	// Der Aliasname beschriebe die geänderte Signatur nicht mehr.
-	return copyFunctionType(functionType, {
-		ParamsType: paramsType,
-		ReturnType: returnType,
-		aliasName: undefined,
-		isDeferred: paramsType.isDeferred || returnType.isDeferred,
-	});
+	return createCompileTimeFunctionType(paramsType, returnType, functionType.purity, undefined, getFunctionTypeFacts(functionType));
 }
 
 function withDictionaryLiteralField(
@@ -197,14 +195,16 @@ export const valueFieldAccess: NamedAccessTable = {
 		get: (type, name) => {
 			switch (name) {
 				case 'ParamsType':
-					return openWithBounds(type.ParamsType);
+					return openWithBounds(type, type.ParamsType);
 				case 'ReturnType':
-					return openWithBounds(type.ReturnType);
+					return openWithBounds(type, type.ReturnType);
 				case 'PredicateIfTrue':
 					// Any als neutrales Element von And: ohne erkannte Prädikat-Form (kein
 					// .predicate) soll die Projektion den ElementType unverändert lassen,
 					// statt ihn fälschlich einzuschränken.
-					return type.predicate?.ifTrue ?? builtinAny;
+					return type.predicate
+						? openWithBounds(type, type.predicate.ifTrue)
+						: builtinAny;
 				default:
 					return undefined;
 			}
@@ -1349,71 +1349,96 @@ export function dereferenceArgumentTypesNested(
 	typeToDereference: CompileTimeType,
 	binders = 0,
 ): CompileTimeType {
-	return traversePlaceholders(typeToDereference, {
+	const atRoot = binders
+		? renameParameterReferences(
+			typeToDereference,
+			(summary, innerBinders) => summary.loose > binders + innerBinders,
+			(reference, innerBinders) =>
+				reference.depth === binders + innerBinders
+					? createBoundParameterReference(reference.name, reference.index, innerBinders)
+					: undefined)
+		: typeToDereference;
+	return traversePlaceholders(atRoot, {
 		argument: {
 			calledFunction: calledFunction,
 			argsType: argsType,
 		},
-		close: undefined,
-		binders: binders,
+		locals: undefined,
 	});
 }
 
 /**
- * Schließt eine fertige Signatur: Jede Referenz auf einen eigenen Parameter (functionRef ist
- * identity) wird gebunden, sie trägt danach ihren Abstand zu diesem Binder (depth) und den
- * geschlossenen Typ ihres Parameters als Schranke. Referenzen auf Parameter umgebender Funktionen
- * bleiben frei. Gerufen am Ende eines Funktionsliterals, eines Funktionstyp-Literals und bei den
- * Typfunktionen der core-lib, danach hängt die Bedeutung der Signatur nicht mehr an identity.
- * Ein Parametertyp darf frühere Parameter nennen, die Schranken entstehen deshalb bei Bedarf und je
- * Index nur einmal.
+ * Benennt die Parameter-Referenzen um, rein strukturell (mapChildTypes): Die Bedeutung ändert sich
+ * nicht, gefragt wird nichts. rename bekommt die Zahl der Funktionstypen zwischen der Wurzel und der
+ * Referenz, undefined lässt sie stehen. affects sagt anhand der Zusammenfassung eines Teilbaums, ob
+ * rename darin etwas finden kann, sonst bleibt er unberührt.
  */
-export function closeSignature(
+function renameParameterReferences(
+	type: CompileTimeType,
+	affects: (summary: ReferenceSummary, binders: number) => boolean,
+	rename: (reference: ParameterReference, binders: number) => CompileTimeType | undefined,
+	binders = 0,
+): CompileTimeType {
+	if (type.julType === 'parameterReference') {
+		return rename(type, binders) ?? type;
+	}
+	if (!affects(getReferenceSummary(type), binders)) {
+		return type;
+	}
+	return mapChildTypes(type, (child, binder) => renameParameterReferences(child, affects, rename, binder ? binders + 1 : binders));
+}
+
+/**
+ * Schließt einen Teil einer Signatur: Jede freie Referenz auf identity wird gebunden und trägt danach
+ * ihren Abstand zum Binder (depth). Gebundene Referenzen, die über die Wurzel hinaus zeigen, rücken
+ * um diesen Binder weiter. Gegenstück zu openWithIdentity.
+ */
+function abstractIdentity(type: CompileTimeType, identity: FunctionIdentity): CompileTimeType {
+	return renameParameterReferences(type, (summary, binders) => summary.free || summary.loose > binders, (reference, binders) => {
+		if (reference.depth === undefined) {
+			return reference.functionRef === identity
+				? createBoundParameterReference(reference.name, reference.index, binders)
+				: undefined;
+		}
+		return reference.depth >= binders
+			? createBoundParameterReference(reference.name, reference.index, reference.depth + 1)
+			: undefined;
+	});
+}
+
+/**
+ * Der Funktionstyp zu einer fertigen Signatur, deren Referenzen auf die eigenen Parameter noch frei
+ * über identity zeigen: Signatur, Prädikat-Fakten und Contract werden geschlossen, jede dieser
+ * Referenzen wird gebunden. Referenzen auf Parameter umgebender Funktionen bleiben frei. Gerufen am
+ * Ende eines Funktionsliterals, eines Funktionstyp-Literals, für die deklarierte Signatur im eigenen
+ * Rumpf und bei den Typfunktionen der core-lib. Danach hängt die Bedeutung des Funktionstyps nicht
+ * mehr an identity.
+ */
+export function createClosedFunctionType(
 	identity: FunctionIdentity,
 	paramsType: CompileTimeType,
 	returnType: CompileTimeType,
-): { paramsType: CompileTimeType; returnType: CompileTimeType; } {
-	const parameters = paramsType.julType === 'parameters' ? paramsType : undefined;
-	const closedParameterTypes = new Map<number, CompileTimeType | undefined>();
-	const context: TraversalContext = {
-		argument: undefined,
-		close: {
-			identity: identity,
-			getClosedParameterType: index => {
-				if (closedParameterTypes.has(index)) {
-					return closedParameterTypes.get(index);
-				}
-				const parameter = parameters
-					? (index === parameters.singleNames.length ? parameters.rest : parameters.singleNames[index])
-					: undefined;
-				// Vor dem Rekursionsschritt eintragen: ein Parameter, der sich selbst nennt, bekommt keine Schranke.
-				closedParameterTypes.set(index, undefined);
-				const closed = parameter?.type && traversePlaceholders(parameter.type, context);
-				closedParameterTypes.set(index, closed);
-				return closed;
-			},
-		},
-		binders: 0,
-	};
-	return {
-		paramsType: traversePlaceholders(paramsType, context),
-		returnType: traversePlaceholders(returnType, context),
-	};
-}
-
-/** Derselbe Funktionstyp mit geschlossener Signatur (closeSignature). */
-export function closeFunctionType(functionType: CompileTimeFunctionType): CompileTimeFunctionType {
-	const closed = closeSignature(functionType.identity, functionType.ParamsType, functionType.ReturnType);
-	if (closed.paramsType === functionType.ParamsType
-		&& closed.returnType === functionType.ReturnType) {
-		return functionType;
-	}
+	purity: TypePurity,
+	facts?: FunctionTypeFacts,
+): CompileTimeFunctionType {
+	const predicate = facts?.predicate;
+	const contract = facts?.contract;
 	return createCompileTimeFunctionType(
-		closed.paramsType,
-		closed.returnType,
-		functionType.purity,
-		functionType.aliasName,
-		{ ...getFunctionTypeFacts(functionType), identity: functionType.identity });
+		abstractIdentity(paramsType, identity),
+		abstractIdentity(returnType, identity),
+		purity,
+		undefined,
+		{
+			...facts,
+			predicate: predicate && {
+				ifTrue: abstractIdentity(predicate.ifTrue, identity),
+				excludedIfFalse: predicate.excludedIfFalse && abstractIdentity(predicate.excludedIfFalse, identity),
+			},
+			contract: contract && {
+				parameterIndex: contract.parameterIndex,
+				type: abstractIdentity(contract.type, identity),
+			},
+		});
 }
 
 /**
@@ -1427,20 +1452,169 @@ export function eraseToBounds(rawType: CompileTimeType): CompileTimeType {
 		return type;
 	}
 	return createCompileTimeFunctionType(
-		resolvePlaceholders(openWithBounds(type.ParamsType)),
-		resolvePlaceholders(openWithBounds(type.ReturnType)),
+		openWithBounds(type, type.ParamsType),
+		openWithBounds(type, type.ReturnType),
 		type.purity,
 		type.aliasName,
-		{ ...getFunctionTypeFacts(type), identity: type.identity });
+		getFunctionTypeFacts(type));
 }
 
 /**
- * Öffnet einen Teil einer Signatur (Parameter- oder Rückgabetyp), der ohne seinen Funktionstyp
- * weiterverwendet wird: Die Referenzen auf dessen Parameter stehen danach für ihre Schranke. Ohne das
- * Öffnen trüge der Teil gebundene Referenzen außerhalb ihres Binders.
+ * Öffnet einen Teil der Signatur von functionType (Parameter- oder Rückgabetyp), der ohne seinen
+ * Funktionstyp weiterverwendet wird: Die Referenzen auf dessen Parameter stehen danach für ihre
+ * Schranke. Ohne das Öffnen trüge der Teil gebundene Referenzen außerhalb ihres Binders.
  */
-export function openWithBounds(type: CompileTimeType): CompileTimeType {
-	return traversePlaceholders(type, { argument: undefined, close: undefined, openWithBounds: true, binders: 0 });
+export function openWithBounds(functionType: CompileTimeFunctionType, type: CompileTimeType): CompileTimeType {
+	if (!hasArgumentSubstitution(type)) {
+		return type;
+	}
+	return resolvePlaceholders(openWithIdentity(type, getOpeningIdentity(functionType)));
+}
+
+/**
+ * Öffnet einen Teil einer Signatur mit Variablen: Die Referenzen auf ihren Binder werden zu freien
+ * Referenzen auf identity, deren Schranken in identity.ParamsType stehen. Zwei Signaturen, die mit
+ * derselben identity geöffnet sind, sprechen danach von denselben Parametern und lassen sich Teil für
+ * Teil vergleichen, ohne dass die Beziehung zum Argument verloren geht. Rein strukturell
+ * (renameParameterReferences), Gegenstück zu abstractIdentity.
+ */
+function openWithIdentity(type: CompileTimeType, identity: FunctionIdentity): CompileTimeType {
+	return renameParameterReferences(type, (summary, binders) => summary.loose > binders, (reference, binders) => {
+		if (reference.depth === undefined) {
+			return undefined;
+		}
+		if (reference.depth === binders) {
+			return createParameterReference(reference.name, reference.index, identity);
+		}
+		return reference.depth > binders
+			? createBoundParameterReference(reference.name, reference.index, reference.depth - 1)
+			: undefined;
+	});
+}
+
+/**
+ * Öffnet einen Teil der Signatur von functionType mit dessen Variablen (getOpeningIdentity): Die
+ * Referenzen bleiben Referenzen, frei, mit dem Parametertyp als Schranke. Für Fragen an den Verweis
+ * selbst, nicht an seine Schranke.
+ */
+export function openWithVariables(functionType: CompileTimeFunctionType, type: CompileTimeType): CompileTimeType {
+	return openWithIdentity(type, getOpeningIdentity(functionType));
+}
+
+/**
+ * Die Verweise in einem Typ, je Typ einmal berechnet: ob die Traversierung beim Einsetzen etwas darin
+ * ersetzen würde (substitution, siehe hasArgumentSubstitution), ob er freie Referenzen enthält und wie
+ * viele Binder über ihm seine gebundenen erreichen (loose, 0: keine, wie looseBVarRange in Lean).
+ */
+interface ReferenceSummary {
+	readonly substitution: boolean;
+	readonly free: boolean;
+	readonly loose: number;
+}
+
+const noReferences: ReferenceSummary = { substitution: false, free: false, loose: 0 };
+const freeReferenceSummary: ReferenceSummary = { substitution: true, free: true, loose: 0 };
+/** Je Tiefe einer gebundenen Referenz. */
+const boundReferenceSummaries: ReferenceSummary[] = [];
+
+function getReferenceSummary(type: CompileTimeType): ReferenceSummary {
+	switch (type.julType) {
+		case 'parameterReference': {
+			const depth = type.depth;
+			if (depth === undefined) {
+				return freeReferenceSummary;
+			}
+			return boundReferenceSummaries[depth] ??= { substitution: true, free: false, loose: depth + 1 };
+		}
+		// Ohne Kinder, und ein Alias steigt nicht in sein Ziel ab, nur in seine Argumente: ohne Cache,
+		// diese Fälle sind die häufigsten.
+		case 'alias':
+			return type.args ? getReferenceSummary(type.args) : noReferences;
+		case 'any':
+		case 'invalid':
+		case 'blob':
+		case 'boolean':
+		case 'booleanLiteral':
+		case 'date':
+		case 'empty':
+		case 'error':
+		case 'float':
+		case 'floatLiteral':
+		case 'integer':
+		case 'integerLiteral':
+		case 'never':
+		case 'regex':
+		case 'text':
+		case 'textLiteral':
+		case 'type':
+			return noReferences;
+		default:
+			break;
+	}
+	const known = referenceSummaries.get(type);
+	if (known) {
+		return known;
+	}
+	let substitution = type.julType === 'nestedReference';
+	let free = false;
+	let loose = 0;
+	const shift = type.julType === 'function' ? 1 : 0;
+	forEachChildType(type, child => {
+		const summary = getReferenceSummary(child);
+		substitution ||= summary.substitution;
+		free ||= summary.free;
+		loose = Math.max(loose, summary.loose - shift);
+	});
+	const summary = substitution || free || loose
+		? { substitution: substitution, free: free, loose: loose }
+		: noReferences;
+	referenceSummaries.set(type, summary);
+	return summary;
+}
+
+/** Verweist die Signatur auf die eigenen Parameter (gebunden mit Tiefe 0 an ihrer Wurzel)? */
+function hasOwnReferences(functionType: CompileTimeFunctionType): boolean {
+	return getReferenceSummary(functionType.ParamsType).loose > 0
+		|| getReferenceSummary(functionType.ReturnType).loose > 0;
+}
+
+function isClosedType(type: CompileTimeType): boolean {
+	const summary = getReferenceSummary(type);
+	return !summary.free && summary.loose === 0;
+}
+
+const openedReturnTypes = new WeakMap<CompileTimeFunctionType, CompileTimeType>();
+
+/** Der Rückgabetyp, geöffnet mit getOpeningIdentity, je Funktionstyp einmal. */
+function getOpenedReturnType(functionType: CompileTimeFunctionType): CompileTimeType {
+	const known = openedReturnTypes.get(functionType);
+	if (known) {
+		return known;
+	}
+	const opened = openWithIdentity(functionType.ReturnType, getOpeningIdentity(functionType));
+	openedReturnTypes.set(functionType, opened);
+	return opened;
+}
+
+const openingIdentities = new WeakMap<CompileTimeType, FunctionIdentity>();
+
+/**
+ * Die Variablen, mit denen ein Funktionstyp als Ziel einer Zuweisung geöffnet wird, je Parameter eine
+ * mit dessen Parametertyp als Schranke: Die Werte, die eine Funktion an dieser Stelle bekommt, stammen
+ * aus der Parameterliste des Ziels. Je Parameterliste einmal, damit gleiche Vergleiche gleiche Typen
+ * sehen. Auch die Traversierung steigt mit ihnen in einen Funktionstyp ab.
+ */
+function getOpeningIdentity(functionType: CompileTimeFunctionType): FunctionIdentity {
+	const paramsType = functionType.ParamsType;
+	const known = openingIdentities.get(paramsType);
+	if (known) {
+		return known;
+	}
+	const identity = createFunctionIdentity(paramsType, false);
+	identity.ParamsType = openWithIdentity(paramsType, identity);
+	identity.sealed = true;
+	openingIdentities.set(paramsType, identity);
+	return identity;
 }
 
 /**
@@ -1497,10 +1671,6 @@ function dereferenceParameterFromArgumentType(
 ): CompileTimeType {
 	const { receiverType: prefixArgumentType, argsType: rawArgsType } = splitReceiver(rawBoundArgsType);
 	const argsType = resolveAlias(rawArgsType);
-	if (parameterReference.depth === undefined
-		&& parameterReference.functionRef !== calledFunction.identity) {
-		return parameterReference;
-	}
 	// TODO Param index nicht in ParameterReference, stattdessen mithilfe von parameterReference.functionRef.paramsType ermitteln?
 	const paramIndex = parameterReference.index;
 	const paramsType = asParametersType(calledFunction.ParamsType);
@@ -1609,25 +1779,7 @@ export function getLookupType(rawType: CompileTimeType): CompileTimeType {
  * zur Laufzeit kein verlässlicher Typwert.
  */
 export function hasArgumentSubstitution(type: CompileTimeType): boolean {
-	switch (type.julType) {
-		case 'parameterReference':
-		case 'nestedReference':
-			return true;
-		case 'alias':
-			return !!type.args && hasArgumentSubstitution(type.args);
-		default:
-			break;
-	}
-	const cached = argumentSubstitutionCache.get(type);
-	if (cached !== undefined) {
-		return cached;
-	}
-	let contains = false;
-	forEachChildType(type, child => {
-		contains ||= hasArgumentSubstitution(child);
-	});
-	argumentSubstitutionCache.set(type, contains);
-	return contains;
+	return getReferenceSummary(type).substitution;
 }
 
 /** Die Argumente eines Aufrufs, über die ein parameterReference aufgelöst wird. */
@@ -1638,61 +1790,59 @@ interface ArgumentContext {
 }
 
 /**
- * Was eine Traversierung mit den Parameter-Referenzen tut. Höchstens einer der drei Modi ist gesetzt,
- * ohne Modus löst sie gegen die Schranken auf (resolvePlaceholders).
+ * Was eine Traversierung mit den Parameter-Referenzen tut: mit argument einsetzen, sonst gegen die
+ * Schranken auflösen (resolvePlaceholders).
  */
 interface TraversalContext {
 	/** Einsetzen: Die Referenzen auf die Parameter des Aufgerufenen bekommen die Argumente. */
 	argument: ArgumentContext | undefined;
-	/** Schließen: Die freien Referenzen auf diese Identität werden gebunden (closeSignature). */
-	close: CloseContext | undefined;
-	/** Öffnen: Die Referenzen auf den Binder der Wurzel stehen für ihre Schranke (openWithBounds). */
-	openWithBounds?: boolean;
 	/**
-	 * Zahl der Funktionstypen zwischen der Wurzel und der aktuellen Stelle. Eine gebundene Referenz mit
-	 * depth < binders gehört zu einem dieser Funktionstypen und bleibt stehen, eine mit
-	 * depth === binders gehört zum Binder der Wurzel.
+	 * Die Variablen der Funktionstypen, in die die Traversierung abgestiegen ist (geöffnet mit
+	 * getOpeningIdentity). Sie bleiben stehen, die Funktionstypen werden danach mit ihnen wieder
+	 * geschlossen.
 	 */
-	binders: number;
+	locals: FunctionIdentity[] | undefined;
 }
 
-interface CloseContext {
-	identity: FunctionIdentity;
-	/** Der geschlossene Typ des Parameters an diesem Index, relativ zu seinem Binder. */
-	getClosedParameterType: (index: number) => CompileTimeType | undefined;
+/**
+ * Für die Tests: Eine lose gebundene Referenz wirft, statt still für ihre Schranke zu stehen. Nur mit
+ * JUL_VERIFY_BOUND_REFERENCES=1 (test-setup.mjs), CLI und Language Server bleiben robust.
+ */
+const verifyBoundReferences = typeof process !== 'undefined'
+	&& process.env.JUL_VERIFY_BOUND_REFERENCES === '1';
+
+function throwLooseReference(reference: ParameterReference): void {
+	if (verifyBoundReferences) {
+		throw new Error(`Lose gebundene Referenz ${reference.name} (depth ${reference.depth}): Ein Teil der Signatur wurde ohne openWithBounds herausgenommen.`);
+	}
 }
 
-function isSubstituting(context: TraversalContext | undefined): boolean {
-	return !!(context?.argument || context?.close || context?.openWithBounds);
-}
-
-function enterBinder(context: TraversalContext | undefined): TraversalContext {
+function enterFunctionType(context: TraversalContext | undefined, identity: FunctionIdentity): TraversalContext {
 	return {
 		argument: context?.argument,
-		close: context?.close,
-		openWithBounds: context?.openWithBounds,
-		binders: (context?.binders ?? 0) + 1,
+		locals: context?.locals ? [...context.locals, identity] : [identity],
 	};
 }
 
 /**
- * Die einzige Traversierung über einen Typbaum. Der Kontext entscheidet, was aus einer
- * parameterReference wird (TraversalContext): eingesetzt aus den Argumenten eines Aufrufs
- * (dereferenceArgumentTypesNested), gebunden (closeSignature), geöffnet (openWithBounds) oder ohne
- * Modus gegen ihre Schranke aufgelöst (resolvePlaceholders). Sie steigt auch in Funktionstypen ab und
- * zählt dabei die Binder, sodass die eigenen Parameter eines inneren Funktionstyps unberührt bleiben.
- * Gefaltet wird ausschließlich in den *FromTypes-Funktionen.
+ * Die einzige Traversierung über einen Typbaum, die etwas ausrechnet. Der Kontext entscheidet, was aus
+ * einer parameterReference wird (TraversalContext): eingesetzt aus den Argumenten eines Aufrufs
+ * (dereferenceArgumentTypesNested) oder gegen ihre Schranke aufgelöst (resolvePlaceholders). Schließen
+ * und Öffnen benennen nur um (renameParameterReferences). In Funktionstypen steigt sie geöffnet ab,
+ * sodass die eigenen Parameter eines inneren Funktionstyps als Variablen stehen bleiben und keine
+ * Frage unterwegs eine gebundene Referenz sieht. Gefaltet wird ausschließlich in den
+ * *FromTypes-Funktionen.
  */
 function traversePlaceholders(
 	rawType: CompileTimeType,
 	context: TraversalContext | undefined,
 ): CompileTimeType {
-	if (isSubstituting(context)) {
+	if (context?.argument) {
 		return traversePlaceholdersUncached(rawType, context);
 	}
-	// Auflösen innerhalb eines Funktionstyps: Das Ergebnis hängt an der Binderzahl und gehört nicht in
-	// den Cache, der für die Wurzel gilt.
-	if (context?.binders) {
+	// Auflösen innerhalb eines Funktionstyps: Das Ergebnis hängt an den Variablen, die stehen bleiben,
+	// und gehört nicht in den Cache, der für die Wurzel gilt.
+	if (context?.locals) {
 		if (!hasArgumentSubstitution(rawType)) {
 			return rawType;
 		}
@@ -1754,13 +1904,13 @@ function traversePlaceholdersUncached(
 			}
 			return createCompileTimeDictionaryType(
 				dereferencedElement,
-				isSubstituting(context) ? undefined : rawType.aliasName,
+				!!context?.argument ? undefined : rawType.aliasName,
 				rawType.Keys);
 		}
 		case 'dictionaryLiteral': {
 			// Auch mit context: ein Typparameter in einem Feld (`[value: T]`) wird erst am
 			// Aufruf der Typfunktion konkret.
-			if (isSubstituting(context) && !hasArgumentSubstitution(rawType)) {
+			if (!!context?.argument && !hasArgumentSubstitution(rawType)) {
 				return rawType;
 			}
 			const rawFields = rawType.FieldTypes;
@@ -1771,30 +1921,46 @@ function traversePlaceholdersUncached(
 			return createCompileTimeDictionaryLiteralType(mapFieldTypes(rawType.Fields, (_type, name) => dereferencedFieldTypes[name]!), rawType.complete, rawType.declaration, rawType.aliasName);
 		}
 		case 'function': {
-			// Der Aufgerufene selbst, etwa als Typ eines Arguments: Eine Signatur, die noch frei über
-			// die Identität auf ihre Parameter verweist (die deklarierte Signatur im eigenen Rumpf),
-			// meint damit sich selbst, nicht die Argumente dieses Aufrufs.
-			if (context?.argument?.calledFunction.identity === rawType.identity) {
+			// Ohne freie Referenzen und ohne gebundene, die über ihn hinaus zeigen, ändert keine
+			// Traversierung etwas an ihm.
+			if (isClosedType(rawType)) {
 				return rawType;
 			}
-			// Ein Binder mehr: Die eigenen Parameter dieses Funktionstyps bleiben unberührt, die freien
-			// Referenzen darin werden wie überall behandelt.
-			const innerContext = enterBinder(context);
-			const dereferencedParamsType = traversePlaceholders(rawType.ParamsType, innerContext);
-			const dereferencedReturnType = traversePlaceholders(rawType.ReturnType, innerContext);
-			if (dereferencedParamsType === rawType.ParamsType
-				&& dereferencedReturnType === rawType.ReturnType) {
+			// Verweist die Signatur nicht auf die eigenen Parameter, ist nichts zu öffnen.
+			if (!hasOwnReferences(rawType)) {
+				const plainParamsType = traversePlaceholders(rawType.ParamsType, context);
+				const plainReturnType = traversePlaceholders(rawType.ReturnType, context);
+				if (plainParamsType === rawType.ParamsType
+					&& plainReturnType === rawType.ReturnType) {
+					return rawType;
+				}
+				return createCompileTimeFunctionType(
+					plainParamsType,
+					plainReturnType,
+					rawType.purity,
+					rawType.aliasName,
+					getFunctionTypeFacts(rawType));
+			}
+			// Geöffnet absteigen: Die eigenen Parameter werden zu Variablen, die stehen bleiben, danach
+			// wird mit ihnen wieder geschlossen. So sieht keine Frage darin eine gebundene Referenz.
+			const identity = getOpeningIdentity(rawType);
+			const openedParamsType = identity.ParamsType;
+			const openedReturnType = getOpenedReturnType(rawType);
+			const innerContext = enterFunctionType(context, identity);
+			const dereferencedParamsType = traversePlaceholders(openedParamsType, innerContext);
+			const dereferencedReturnType = traversePlaceholders(openedReturnType, innerContext);
+			if (dereferencedParamsType === openedParamsType
+				&& dereferencedReturnType === openedReturnType) {
 				return rawType;
 			}
 			// Die Prädikat-Fakten und das Literal beschreiben den Wert, nicht die Platzhalter darin -
-			// sie gehen beim Neubau sonst still verloren. Am Literal hängt die Faltung, an der
-			// Identität, was noch frei auf die Parameter verweist.
+			// sie gehen beim Neubau sonst still verloren. Am Literal hängt die Faltung.
 			return createCompileTimeFunctionType(
-				dereferencedParamsType,
-				dereferencedReturnType,
+				abstractIdentity(dereferencedParamsType, identity),
+				abstractIdentity(dereferencedReturnType, identity),
 				rawType.purity,
 				rawType.aliasName,
-				{ ...getFunctionTypeFacts(rawType), identity: rawType.identity });
+				getFunctionTypeFacts(rawType));
 		}
 		case 'bound': {
 			const rawValue = rawType.Value;
@@ -1852,51 +2018,30 @@ function traversePlaceholdersUncached(
 			return createNormalizedUnionType(dereferencedChoices);
 		}
 		case 'parameterReference': {
-			const binders = context?.binders ?? 0;
 			if (rawType.depth !== undefined) {
-				// Gebunden. Mit depth < binders gehört die Referenz zu einem Funktionstyp innerhalb der
-				// Wurzel und wartet auf dessen Aufruf, sie bleibt stehen.
-				if (rawType.depth < binders) {
-					return rawType;
-				}
-				// Mit depth === binders gehört sie zum Binder der Wurzel: Beim Einsetzen ist das der
-				// Aufgerufene.
+				// Gebunden: Die Wurzel ist ein Teil der Signatur des Aufgerufenen, depth 0 ist ein
+				// Parameter des Aufgerufenen. In innere Funktionstypen steigt die Traversierung geöffnet
+				// ab, dort gibt es keine gebundenen Referenzen.
 				const argument = context?.argument;
-				if (argument && rawType.depth === binders) {
+				if (argument && rawType.depth === 0) {
 					return dereferenceParameterFromArgumentType(argument.calledFunction, argument.argsType, rawType);
 				}
-				if (context?.openWithBounds && rawType.depth === binders) {
-					return rawType.upperBound ? resolvePlaceholders(rawType.upperBound) : builtinAny;
-				}
-				// Beim Schließen ist sie schon gebunden, das Schließen eines äußeren Literals lässt sie
-				// stehen.
-				if (context?.close) {
-					return rawType;
-				}
-				// Lose: außerhalb ihres Binders, weil jemand einen Teil der Signatur herausgenommen hat,
-				// ohne ihn zu öffnen (openWithBounds). Das ist ein Fehler des Aufrufers. Sie steht dann
-				// für ihre Schranke, also für dasselbe, was das Öffnen ergeben hätte.
-				return rawType.upperBound ? resolvePlaceholders(rawType.upperBound) : builtinAny;
+				// Sonst ist sie lose: außerhalb ihres Binders, weil jemand einen Teil der Signatur
+				// herausgenommen hat, ohne ihn zu öffnen (openWithBounds). Das ist ein Fehler des
+				// Aufrufers.
+				throwLooseReference(rawType);
+				return builtinAny;
 			}
-			// Frei: verweist über die Identität auf eine Funktion, deren Rumpf gerade geprüft wird oder
-			// deren Signatur noch nicht geschlossen ist.
-			if (context?.close) {
-				const close = context.close;
-				if (rawType.functionRef !== close.identity) {
-					return rawType;
-				}
-				return createBoundParameterReference(rawType.name, rawType.index, binders, close.getClosedParameterType(rawType.index));
+			// Frei: verweist über die Identität auf eine Funktion, deren Rumpf gerade geprüft wird, auf
+			// eine Signatur, die noch nicht geschlossen ist, oder auf die Variablen eines Funktionstyps,
+			// in den die Traversierung geöffnet abgestiegen ist.
+			if (rawType.functionRef && context?.locals?.includes(rawType.functionRef)) {
+				return rawType;
 			}
+			// Beim Einsetzen bleibt sie stehen: Die Signatur des Aufgerufenen ist geschlossen, eine freie
+			// Referenz gehört also zu einer umgebenden Funktion.
 			if (context?.argument) {
-				const argument = context.argument;
-				const dereferencedParameter = dereferenceParameterFromArgumentType(
-					argument.calledFunction,
-					argument.argsType,
-					rawType);
-				const dereferencedNested = dereferencedParameter === rawType
-					? dereferencedParameter
-					: traversePlaceholders(dereferencedParameter, context);
-				return dereferencedNested;
+				return rawType;
 			}
 			const dereferenced1 = getParameterUpperBound(rawType);
 			if (!dereferenced1) {
@@ -1939,7 +2084,7 @@ function traversePlaceholdersUncached(
 		case 'tuple': {
 			// Auch mit context: ein Typparameter in einem Tupel (`[T T]`) wird erst am
 			// Aufruf der Typfunktion konkret.
-			if (isSubstituting(context) && !hasArgumentSubstitution(rawType)) {
+			if (!!context?.argument && !hasArgumentSubstitution(rawType)) {
 				return rawType;
 			}
 			const rawElements = rawType.ElementTypes;
@@ -2133,9 +2278,6 @@ function traverseOperation(
 		return evaluated;
 	}
 	const name = path.keys.join('/');
-	if (context?.close) {
-		return evaluated;
-	}
 	const term = context?.argument
 		? getArgumentLengthTerm(context.argument, path.index, path.keys, name)
 		: getPathLengthTerm(path.functionRef, ['parameter', path.index, ...path.keys], name);
@@ -2254,7 +2396,9 @@ function dereferenceNestedParameter(parameter: Parameter, context: TraversalCont
  */
 export function getParameterUpperBound(parameterReference: ParameterReference): CompileTimeType | undefined {
 	if (parameterReference.depth !== undefined) {
-		return parameterReference.upperBound;
+		// Gebunden: Der Typ steht in der Parameterliste des Binders, außerhalb davon ist sie lose.
+		throwLooseReference(parameterReference);
+		return undefined;
 	}
 	const functionType = parameterReference.functionRef;
 	// Die Identität bekommt ihre ParamsType erst nach den Parametern: wer vorher liest, ist nicht geschlossen.
@@ -4895,10 +5039,13 @@ function typeEqualsAtDepth(first: CompileTimeType, second: CompileTimeType): boo
 						&& typeEquals(field.type, otherField.type);
 				});
 		case 'parameterReference':
+			// Frei verweist sie über die Funktion, gebunden über die Tiefe: Gleichnamige Parameter
+			// verschiedener Funktionen sind verschiedene Werte.
 			return second.julType === 'parameterReference'
 				&& first.name === second.name
 				&& first.index === second.index
-				&& first.depth === second.depth;
+				&& first.depth === second.depth
+				&& first.functionRef === second.functionRef;
 		case 'parameters':
 			return second.julType === 'parameters'
 				&& first.singleNames.length === second.singleNames.length
@@ -5083,11 +5230,14 @@ function createPredicateFromFunctionType(functionType: CompileTimeFunctionType):
 	const parameterType = getFirstParameterType(functionType.ParamsType);
 	const facts = functionType.predicate;
 	const upperBound = facts
-		? createNormalizedIntersectionType([parameterType, facts.ifTrue])
+		? createNormalizedIntersectionType([parameterType, openWithBounds(functionType, facts.ifTrue)])
 		: parameterType;
+	const lowerBound = facts?.excludedIfFalse
+		? openWithBounds(functionType, facts.excludedIfFalse)
+		: builtinNever;
 	const name = functionType.boundArguments?.display
 		?? (functionType.literal && getNameFromValue(functionType.literal));
-	return createCompileTimePredicateType(functionType, upperBound, facts?.excludedIfFalse ?? builtinNever, name);
+	return createCompileTimePredicateType(functionType, upperBound, lowerBound, name);
 }
 
 /**
@@ -5870,11 +6020,23 @@ function isTypeAssignableByStructure(
 			// - Return-Type: Normale Richtung (Kovarianz).
 			//   argumentsType.ReturnType muss Teilmenge von targetType.ReturnType sein,
 			//   weil der Rückgabewert das erfüllen muss, was die Zielposition erwartet.
-			const paramsAssignability = isTypeAssignable(targetType.ParamsType, argumentsType.ParamsType);
+			// Beide Signaturen werden mit denselben Variablen geöffnet, eine je Parameter mit dem
+			// Parametertyp des Ziels als Schranke. So bleibt erhalten, dass ein Rückgabetyp vom
+			// Argument abhängt: (x: Integer) :> TypeOf(x) passt auf (x: Integer) :> Integer, aber
+			// nicht umgekehrt.
+			const needsOpening = hasOwnReferences(targetType) || hasOwnReferences(argumentsType);
+			const identity = needsOpening ? getOpeningIdentity(targetType) : undefined;
+			const paramsAssignability = isTypeAssignable(
+				identity ? identity.ParamsType : targetType.ParamsType,
+				identity ? openWithIdentity(argumentsType.ParamsType, identity) : argumentsType.ParamsType);
 			if (paramsAssignability.assignable === false) {
 				return paramsAssignability;
 			}
-			const returnAssignability = isTypeAssignable(argumentsType.ReturnType, targetType.ReturnType);
+			const returnAssignability = identity
+				? isTypeAssignable(
+					openWithIdentity(argumentsType.ReturnType, identity),
+					openWithIdentity(targetType.ReturnType, identity))
+				: isTypeAssignable(argumentsType.ReturnType, targetType.ReturnType);
 			if (returnAssignability.assignable === false) {
 				// Ohne Beschriftung liesse sich nicht erkennen, dass die Meldung den Rückgabewert
 				// betrifft, statt z.B. einen weiteren Parameter (siehe getParameterError).

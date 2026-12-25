@@ -10,6 +10,48 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Gebundene und freie Parameter-Referenzen
+
+- **25.12.2026, angenommen** (umgesetzt, `checker/type-algebra.ts`, `syntax-tree.ts`,
+  `checker/checker.ts`). Das Konzept steht in [typsystem.md](typsystem.md), Abschnitt
+  „Funktionstypen“.
+- **Anlass:** Jeder Verweis auf einen Parameter zeigte über die Identität eines Objekts auf seine
+  Funktion. Ein Funktionstyp im Rückgabetyp unterschied deshalb seine eigenen Parameter nicht von
+  denen der umgebenden Funktion: `getter2 = (value: Integer) :> (other: TypeOf(value)) :> TypeOf(other)`
+  meldete für `getter2(5)(5)` fälschlich `Can not assign 5 to TypeOf(value)`, `MapElements` mit
+  Callback-Typ ließ `z: List(Integer) = f([§a§])` durch. Ein Neubau des Funktionstyps konnte Verweise
+  brechen, Funktionstypen ließen sich nicht internieren, und drei Umgehungen hielten das zusammen.
+- **Was gilt:** Wie in Lean und Coq (locally nameless). Ein freier Verweis zeigt auf eine Identität,
+  solange der Rumpf geprüft wird, ein gebundener trägt seinen Abstand zum Binder. Der Funktionstyp
+  entsteht geschlossen und kennt die Identität nicht mehr, auch Prädikat-Fakten, Contract und die
+  deklarierte Signatur im eigenen Rumpf sind geschlossen. Ein Teil einer Signatur wird nur geöffnet
+  herausgenommen. Die Traversierung steigt geöffnet in Funktionstypen ab, Öffnen und Schließen benennen
+  nur um. Funktionstypen und Parameter-Verweise sind interniert. In den Tests wirft eine lose
+  Referenz (`JUL_VERIFY_BOUND_REFERENCES`).
+- **Verworfen: Binder zählen statt öffnen.** Die Traversierung zählte die Funktionstypen über der
+  aktuellen Stelle und ließ gebundene Verweise darunter stehen. Die normalisierenden Konstruktoren und
+  Faltungen, die sie unterwegs aufruft (ein Schnitt fragt `isSubtypeOf`, `MapElements`, Zugriffe auf
+  Bereiche), stellen ihre Fragen aber in neuen Traversierungen ohne diese Zahl, dort kam ein gebundener
+  Verweis lose an, schon beim Prüfen der core-lib. Der geöffnete Abstieg zeigt keiner Frage einen
+  gebundenen Verweis.
+- **Verworfen: ein loser Verweis steht für seine Schranke.** Das hätte die Lücken still vergröbert:
+  Beim Einsetzen mit zufällig passender Tiefe wäre das falsche Argument eingesetzt worden, ohne dass
+  ein Test es bemerkt. Stattdessen wirft er in den Tests. Die Prüfung fand drei Stellen, die einen
+  Teil ungeöffnet nahmen: `classifyTypenessOnPath`, die Rückgabetypen der Branches eines `?` (jetzt
+  mit den Argumenten eingesetzt) und Prüf-Helfer der Tests.
+- **Verworfen: die Schranke am gebundenen Verweis** (`upperBound`). Sie doppelte die Parameterliste
+  und musste beim Schließen je Parameter berechnet werden, beim Öffnen steht sie ohnehin dort.
+- **Meldungen zeigen den Funktionstyp generisch, der Hover mit Schranken.** Eine Meldung zeigt den
+  Typ, mit dem der Checker rechnet: Mit Schranken sähe `(x: Integer) -> TypeOf(x)` aus wie
+  `(x: Integer) -> Integer`, und eine Meldung, deren Unterschied in dieser Beziehung liegt, zeigte
+  zwei gleich aussehende Seiten. Der Hover beantwortet „was kommt ungefähr heraus“ (`eraseToBounds`).
+- **Messung** (yugioh, parse+check, Basis und neuer Stand abwechselnd im selben Lauf): der geöffnete
+  Abstieg allein +16 % (23,9 s gegen 27,8 s), vor allem GC, Neubauten nicht internierter Funktionstypen
+  und Schlüssel-Strings. Mit internierten Funktionstypen und Verweisen (Hash statt Schlüssel-String),
+  einer Zusammenfassung der Verweise je Typ und `(Any) => Any` als Konstante gleich schnell (fünf
+  Runden, 24,12 s gegen 24,09 s). Bench gegenüber dem letzten Eintrag −6 %, geteilt −9 %, die
+  Zuweisbarkeitsprüfungen auf den Beispielen −9 %.
+
 ## Stacktrace bei einem fehlgeschlagenen Test
 
 - **24.12.2026, angenommen** (umgesetzt, `runtime/test-runtime.ts`, `cli/test-runner.ts`,

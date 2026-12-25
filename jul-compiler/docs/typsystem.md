@@ -96,8 +96,10 @@ Zwei Paare werden leicht verwechselt:
   meist `===`, und die `id` taugt als Schlüssel für Caches. Korrektheit hängt nicht daran: Die
   Tabelle wird bei Überlauf und zu Beginn jeder Prüfung geleert, `typeEquals` entscheidet dann
   strukturell. Zum Schlüssel gehört auch, was nur die Anzeige betrifft (`aliasName`, `declaration`,
-  `origin`). Nicht interniert sind Typen mit eigener Identität: Funktionstypen und
-  `parameterReference`.
+  `origin`). Auch Funktionstypen und `parameterReference` sind interniert: Eine Signatur ist
+  geschlossen, ihre Verweise auf die eigenen Parameter hängen an der Lage, nicht an einem Objekt
+  (siehe Funktionstypen). Beim Funktionstyp gehören Literal und Datei zum Schlüssel, an ihnen hängt
+  das Constant Folding.
 - **Unions werden normalisiert** (`createNormalizedUnionType`): Aliase auf Unions werden aufgeklappt
   (der geschriebene Name steht nur noch in `origin`), Duplikate und Teilmengen fallen weg
   (`Or(Boolean true)` ist `Boolean`), oberhalb einer gemessenen Grenze nur die Duplikate. Ein Choice,
@@ -153,14 +155,41 @@ Argument umgeschrieben, in einem Rückgabetyp bleibt nur ein Term einer Top-Leve
 - **Die Parameterliste ist offen, Tupel und Record sind geschlossen.** Ein Kopf prüft die
   Positionen, die er nennt, und lässt weitere Argumente zu. An der Parameterposition kehrt sich die
   Richtung um: `[Text] :> Boolean` ist Teilmenge von `[Text Text] :> Boolean`.
-- **Identität:** Ein Funktionstyp trägt eine `FunctionIdentity`. Parameter-Referenzen in Signatur und
-  Rumpf zeigen darauf (`functionRef`), und darüber erkennt das Einsetzen am Aufruf, welche Referenzen
-  zum Aufgerufenen gehören. Die Identität entsteht vor den Parametern und bekommt deren Typen, bevor
-  der Rumpf geprüft wird. Der Funktionstyp selbst entsteht erst nach dem Rumpf, vollständig.
-- **Bekannte Lücke:** Freie Referenzen (Parameter einer umgebenden Funktion) und gebundene (die
-  eigenen Parameter eines Funktionstyps) sind nicht unterschieden, siehe
-  [wip/gebundene-parameter.md](wip/gebundene-parameter.md). Nach dem Umbau ersetzt das dortige Modell
-  diesen Abschnitt.
+- **Frei und gebunden.** Ein Verweis auf einen Parameter (`parameterReference`) ist frei oder gebunden,
+  wie in Lean und Coq (Stichwort: locally nameless). In
+  `getter2 = (value: Integer) :> (other: TypeOf(value)) :> TypeOf(other)` ist im inneren Funktionstyp
+  `TypeOf(other)` gebunden, er wird erst beim Aufruf dieses Funktionstyps eingesetzt. `TypeOf(value)`
+  ist dort frei, er gehört zur umgebenden Funktion und wird beim Aufruf von `getter2` eingesetzt.
+  - *Frei* (`functionRef`): Verweis über eine `FunctionIdentity`, solange der Rumpf der Funktion
+    geprüft wird oder ihre Signatur entsteht. Die Identität entsteht vor den Parametern und bekommt
+    deren Typen (`ParamsType`, `sealed`), die Schranke einer freien Referenz steht dort.
+  - *Gebunden* (`depth`): in einer fertigen Signatur, gezählt als Abstand zum Funktionstyp, der den
+    Parameter einführt (0 ist der innerste). Der Typ des Parameters steht in dessen Parameterliste.
+- **Schließen:** Der Funktionstyp entsteht erst nach dem Rumpf, vollständig und geschlossen
+  (`createClosedFunctionType`): Jede freie Referenz auf die eigene Identität in Signatur,
+  Prädikat-Fakten und Contract wird gebunden. Das gilt für Funktionsliterale,
+  Funktionstyp-Literale, die deklarierte Signatur im eigenen Rumpf (Rekursion) und die Typfunktionen
+  der core-lib. Danach kennt der Funktionstyp die Identität nicht mehr.
+- **Kein Teil einer Signatur ohne Öffnen.** Wer `ParamsType`, `ReturnType` oder die Fakten ohne den
+  Funktionstyp weiterverwendet, öffnet sie: mit den Schranken (`openWithBounds`, etwa `/ReturnType`
+  und der Hover über `eraseToBounds`), mit Variablen (`openWithVariables`, wenn es um den Verweis
+  selbst geht) oder durch Einsetzen der Argumente (`dereferenceArgumentTypesNested`, am Aufruf und
+  bei den Branches eines `?`). Ungeöffnet trüge der Teil *lose* gebundene Referenzen, außerhalb
+  ihres Binders. Mit `JUL_VERIFY_BOUND_REFERENCES=1` (in den Tests gesetzt) wirft eine lose Referenz.
+- **Die Traversierung steigt geöffnet ab.** In einen Funktionstyp, der auf seine eigenen Parameter
+  verweist, steigt sie mit Variablen ab (`getOpeningIdentity`, je Parameterliste einmal), die
+  stehen bleiben, und schließt danach wieder. Öffnen und Schließen benennen nur um
+  (`mapChildTypes`), sie normalisieren nicht. So bekommt keine Frage, die unterwegs gestellt wird
+  (Normalisieren, Falten), eine gebundene Referenz zu sehen. Eine gebundene Referenz in der
+  Traversierung hat deshalb immer die Tiefe 0 und steht für ein Argument des Aufgerufenen.
+- **Zuweisbarkeit zweier Funktionstypen:** Beide Signaturen werden mit denselben Variablen geöffnet,
+  denen des Ziels. So bleibt erhalten, dass ein Rückgabetyp vom Argument abhängt: `(x: Integer) :>
+  TypeOf(x)` passt auf `(x: Integer) :> Integer`, aber nicht umgekehrt.
+- **Was daraus folgt:** Ein Neubau des Funktionstyps lässt seine Verweise gültig, das Einsetzen einer
+  äußeren Funktion lässt seine eigenen Parameter unberührt, und Funktionstypen lassen sich
+  strukturell vergleichen, internieren und in den Ergebnis-Caches nach `id` merken. Wie weit
+  Verweise reichen, merkt sich je Typ `getReferenceSummary` (frei, Zahl der Binder darüber, wie
+  `looseBVarRange` in Lean), Umbenennen und Abstieg überspringen damit unbetroffene Teilbäume.
 
 ## Zuweisbarkeit
 
@@ -193,8 +222,8 @@ Schnitt (`getLookupType`). Ein Feld zu verengen beweist auch etwas über die Que
   Herkunft mit (`TypeDeclaration.result`, `literalResult`, `symbolResult`).
 - **Ergebnis-Caches** für Zuweisbarkeit, Gleichheit, Überlappung, Unions, Schnitte und das Auflösen
   sind nach den `id`s der Typen geschlüsselt und gelten je Prüflauf. Gemerkt wird nur ein
-  geschlossenes Ergebnis: Hat die Berechnung eine koinduktive Annahme, eine Notbremse oder einen noch
-  nicht fertigen Funktionstyp gebraucht, erhöht sie `resultContext.dependence`, und das Ergebnis wird
+  geschlossenes Ergebnis: Hat die Berechnung eine koinduktive Annahme, eine Notbremse oder einen
+  Parameter gebraucht, dessen Parameterliste noch entsteht (`sealed`), erhöht sie `resultContext.dependence`, und das Ergebnis wird
   nicht gemerkt.
 - **Notbremsen** (Vergleichstiefe, Alias-Tiefe, Grenzen für große Unions und Tupel) halten den Checker
   bei pathologischen Typen am Laufen. Sie geben ein ungenaueres Ergebnis, nie ein falsches. `Any`
@@ -213,7 +242,9 @@ Schnitt (`getLookupType`). Ein Feld zu verengen beweist auch etwas über die Que
   Platzhalter, auf dem `dereferenceNameFromObject` nur einen aufgeschobenen Zugriff liefert, während
   der aufgelöste Typ ein `dictionaryLiteral` mit dem gesuchten Feld ist.
 - **Ein aufgelöster Typ hat seine Generizität verloren.** `resolvePlaceholders` macht aus einem
-  Platzhalter wie `TypeOf(a)/ElementType` den deklarierten Typ, aus Nicht-Auflösbarem `Any`. Das
+  Platzhalter wie `TypeOf(a)/ElementType` den deklarierten Typ, aus Nicht-Auflösbarem `Any`. Nur die
+  eigenen Parameter eines Funktionstyps darin bleiben gebunden: `(x: Integer) :> TypeOf(x)` übersteht
+  das Auflösen, `TypeOf(a)` als freier Verweis auf einen Parameter des Rumpfs nicht. Das
   Ergebnis wird trotzdem gespeichert, wo ein Platzhalter sonst nicht erkannt würde (Spread in
   Listen, Tupeln und Dictionaries, Nachschlagen nach einer Verengung, erwarteter Callback-Typ am
   Aufruf). Nur der Rückgabetyp einer aufgerufenen Funktion behält einen bloßen
