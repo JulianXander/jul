@@ -5,8 +5,8 @@ Stand 2026-10-25. Grundlage: `syntax-tree.ts` (Typdarstellung) und `checker/type
 Was [kritische-bewertung.md](../backlog/kritische-bewertung.md) und [CHECKER-AUDIT.md](CHECKER-AUDIT.md)
 schon festhalten, steht hier nicht noch einmal. Jedes Repro ist gegen den Stand dieses Datums geprüft.
 
-Aus dem Audit bereits umgesetzt: rigide offene
-Typen als Ziel (`TypeOf(x)` im Rumpf ist nicht seine Schranke), Prüfung der Argumente beim Aufruf
+Aus dem Audit bereits umgesetzt: offene Typen als
+Ziel rigid (`TypeOf(x)` im Rumpf ist nicht seine Schranke), Prüfung der Argumente beim Aufruf
 einer übergebenen Funktion, einheitliches Aufschieben von Zugriffen auf offene Rechnungen,
 `valueAsType` statt `deferValueOf`. `And` mit mehr als zwei Operanden wird inzwischen normalisiert.
 
@@ -20,8 +20,8 @@ liefert.
 | 1 | `f = (g: (x: Integer) -> Integer) => g(1)` und `f((x: Integer) => [currentDate() x]/2)`: keine Meldung | Die Reinheit (`->`, `~>`, `:>`) zählt in der Zuweisbarkeit von Funktionen nicht (`isTypeAssignableByStructure`, Fall `function`), nur in `typeEquals`. Eine unreine Funktion passt auf einen reinen Parameter. Ungeprüft: ob das Constant Folding sie dann zur Compilezeit auswertet. |
 | 2 | `first = (a: Integer ...rest: Any) :> TypeOf(a) => a`, `pick = (xs: [Integer Text]) => first(...xs)`: Rückgabetyp `Concat(TypeOf(xs))`, also die ganze Kollektion statt ihres ersten Elements | `dereferenceParameterFromArgumentType` gibt im `default`-Zweig die ganze Argumentkollektion als Typ des Parameters zurück, etwa wenn sie ein `concat` aus einem Spread ist. Mit konstanten Argumenten verdeckt das Constant Folding den Fehler (`pick([1 2])` ergibt `1`). Derselbe Zweig behandelt auch `or` falsch: Eine Union von Kollektionen müsste sich über ihre Choices verteilen. |
 | 3 | `(d: Dictionary(Integer)) => d/b` ergibt am Aufruf mit einem `Dictionary(Integer)` den Typ `Integer` | `valueFieldAccess.dictionary.get` liefert den Elementtyp ohne `Empty` (TODO dort). Widerspricht der Regel „Abwesenheit schreiben“. Vorher messen, die Union mit `Empty` erreicht viele Stellen. |
-| 4 | `Or(Stream(1) Stream(2))` wird zu `Stream(Or(1 2))` | Das Zusammenfassen in `createNormalizedUnionTypeUncached` ist laut eigenem Kommentar inhaltlich falsch. Wer liest, bekommt eine Obermenge, das ist harmlos. Zusammen mit Punkt 5 ist es nur deshalb harmlos, weil ein offener Werttyp als Ziel jetzt rigide ist. |
-| 5 | `Stream` wird kovariant geprüft (Fall `stream` in `isTypeAssignableByStructure`), obwohl `push` in ihn schreibt | Seit den rigiden Zielen geschlossen, soweit gemessen: `push(s$ §a§)` mit `s$: Stream(Or(Integer Text))` meldet jetzt, dass `§a§` nicht zu `TypeOf(s$)/ValueType` passt. Folge: In einen Stream-Parameter lässt sich nur ein Wert vom Typ `TypeOf(s$)/ValueType` schieben, nicht einer seiner Schranke. Offen ist, ob eine andere schreibende Stelle die Kovarianz noch ausnutzt. |
+| 4 | `Or(Stream(1) Stream(2))` wird zu `Stream(Or(1 2))` | Das Zusammenfassen in `createNormalizedUnionTypeUncached` ist laut eigenem Kommentar inhaltlich falsch. Wer liest, bekommt eine Obermenge, das ist harmlos. Zusammen mit Punkt 5 ist es nur deshalb harmlos, weil ein offener Werttyp als Ziel jetzt rigid ist. |
+| 5 | `Stream` wird kovariant geprüft (Fall `stream` in `isTypeAssignableByStructure`), obwohl `push` in ihn schreibt | Geschlossen, seit offene Ziele rigid sind, soweit gemessen: `push(s$ §a§)` mit `s$: Stream(Or(Integer Text))` meldet jetzt, dass `§a§` nicht zu `TypeOf(s$)/ValueType` passt. Folge: In einen Stream-Parameter lässt sich nur ein Wert vom Typ `TypeOf(s$)/ValueType` schieben, nicht einer seiner Schranke. Offen ist, ob eine andere schreibende Stelle die Kovarianz noch ausnutzt. |
 
 ## Inkonsistenzen
 

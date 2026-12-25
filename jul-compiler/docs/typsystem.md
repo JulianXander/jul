@@ -128,13 +128,52 @@ bis ein Aufruf sie liefert.
   wartet und deshalb nicht verglichen, normalisiert oder übersetzt werden darf. `hasArgumentSubstitution`
   fragt, ob das Einsetzen irgendwo darin etwas ändern würde. Ein Record mit einem offenen Feld ist als
   Ganzes verwendbar (`isDeferred` false) und hat trotzdem etwas einzusetzen.
-- **Offene Typen als Ziel sind rigide** (`isRigidType`): `TypeOf(x)` ist nicht seine Schranke. Auf
-  ein offenes Ziel passt nur derselbe offene Typ, ein Wert der Schranke nicht: In
-  `(s$: Stream(Or(Integer Text))) ~> push(s$ §a§)` passt `§a§` nicht auf `TypeOf(s$)/ValueType`, denn
-  der Stream des Aufrufers kann ein `Stream(Integer)` sein.
 - **Der deklarierte Rückgabetyp gilt immer:** Er ist der Typ jedes Aufrufs, der Rumpf wird nur dagegen
   geprüft. Wer einen genaueren Typ will, schreibt ihn mit Platzhaltern oder bedingt (`:?`) in die
   Signatur.
+
+### Rigid
+
+Ein offener Typ als **Ziel** ist rigid (starr, `isRigidType`): Er steht für einen festen, aber unbekannten
+Typ, nämlich den, den ein beliebiger Aufrufer einsetzt. Der Checker ersetzt ihn weder durch seine
+Schranke noch passt er ihn an den Wert an. Die Frage lautet „passt das für **jeden** Aufrufer?“, nicht
+„passt das für irgendeinen?“. Der Begriff kommt aus Haskell („rigid type variable“), TypeScript,
+Rust und Scala prüfen Typparameter und Singleton-Typen im Rumpf genauso.
+
+```jul
+f = (x: Integer) :> TypeOf(x) => x        # passt: derselbe offene Typ
+g = (x: Integer) :> TypeOf(x) => 5        # passt nicht: g(7) hat den Typ 7, liefert aber 5
+```
+
+Mit der Schranke als Ziel ginge `g` durch, denn 5 ist ein Integer. Der Aufrufer liest aber die
+Signatur: `g(7)` wäre als `7` typisiert und hätte den Wert 5.
+
+Dasselbe gilt für jeden offenen Typ, der am Aufruf eingesetzt wird, auch für Zugriffe und
+Rechnungen darauf:
+
+```jul
+h = (s$: Stream(Or(Integer Text))) ~> push(s$ §a§)
+```
+
+`§a§` passt nicht auf `TypeOf(s$)/ValueType`, obwohl es in der Schranke `Or(Integer Text)` liegt:
+Der Aufrufer darf einen `Stream(Integer)` übergeben.
+
+Die Regel in `isTypeAssignable`:
+
+- Derselbe offene Typ passt (`typeEquals`).
+- Ein Typ ohne Platzhalter passt nicht: Er trifft nicht das Argument jedes Aufrufers.
+- Dazwischen, eine offene Quelle gegen ein anderes offenes Ziel (`xs/1` gegen
+  `TypeOf(xs)/ElementType`), fehlt meist eine Rechenregel: unknown. Die Quelle gegen ihre Schranke
+  aufzulösen hilft nicht, die Schranke sagt über das offene Ziel nichts. Nur `And` und `Or` werden
+  weiter zerlegt, jeder Teil trifft dann selbst auf die Regel.
+
+**Nur das Ziel ist rigid.** Als Quelle wird ein offener Typ weiter gegen seine Schranke gelesen: In
+`(x: Integer) :> Integer => x` passt `x`, und im Rumpf darf man auf alles zugreifen, was die Schranke
+zusagt (Felder, Elemente, Parameter eines Funktionstyps). Die Schranke sagt, was ein Wert
+*mindestens* hat, nicht, welcher Typ er *ist*.
+
+Die Regel greift nur, wenn die Relation das offene Ziel zu sehen bekommt. Wer das Ziel vorher mit
+`resolvePlaceholders` auflöst, vergleicht gegen die Schranke, und falscher Code geht still durch.
 
 ## Längen und Schlüssel als Werte
 
@@ -244,8 +283,8 @@ Schnitt (`getLookupType`). Ein Feld zu verengen beweist auch etwas über die Que
 - **Ein aufgelöster Typ hat seine Generizität verloren.** `resolvePlaceholders` macht aus einem
   Platzhalter wie `TypeOf(a)/ElementType` den deklarierten Typ, aus Nicht-Auflösbarem `Any`. Nur die
   eigenen Parameter eines Funktionstyps darin bleiben gebunden: `(x: Integer) :> TypeOf(x)` übersteht
-  das Auflösen, `TypeOf(a)` als freier Verweis auf einen Parameter des Rumpfs nicht. Das
-  Ergebnis wird trotzdem gespeichert, wo ein Platzhalter sonst nicht erkannt würde (Spread in
+  das Auflösen, `TypeOf(a)` als freier Verweis auf einen Parameter des Rumpfs nicht. Als Ziel einer
+  Relation taugt das Ergebnis deshalb nie (siehe Rigid). Das Ergebnis wird trotzdem gespeichert, wo ein Platzhalter sonst nicht erkannt würde (Spread in
   Listen, Tupeln und Dictionaries, Nachschlagen nach einer Verengung, erwarteter Callback-Typ am
   Aufruf). Nur der Rückgabetyp einer aufgerufenen Funktion behält einen bloßen
   Platzhalter-Empfänger roh (`returnPrefixArgumentType`). Neue Stellen, die einen Typ speichern,
