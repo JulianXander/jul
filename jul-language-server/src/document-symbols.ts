@@ -114,7 +114,7 @@ function getDocumentSymbolsFromExpression(expression: PositionedExpression): Doc
 		case 'index':
 		case 'integer':
 		case 'name':
-		case 'nestedReference':
+		case 'access':
 		case 'object':
 		case 'reference':
 		case 'spread':

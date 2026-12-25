@@ -43,7 +43,7 @@ export function getHover(
 		const typeInfo = calledFunctionType
 			? { type: calledFunctionType }
 			: getTypeInfo(checkResult, expression)
-			|| (parent?.type === 'nestedReference' && getDeclaredType(checkResult, expression))
+			|| (parent?.type === 'access' && getDeclaredType(checkResult, expression))
 			|| getSymbolInfoTypeInfo(foundSymbol, checkResult, parsedDocuments);
 		return getTypeMarkdown(typeInfo, symbol.description);
 	}

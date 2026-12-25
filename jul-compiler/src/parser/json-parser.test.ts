@@ -2,7 +2,7 @@
 
 import { expect } from 'chai';
 
-import { ParseDictionaryLiteral, ParseDictionaryTypeLiteral, ParseExpression, ParseFunctionLiteral, ParseListLiteral, ParseNestedReference, ParseSingleDictionaryField, ParseSingleDictionaryTypeField } from '../syntax-tree.js';
+import { ParseDictionaryLiteral, ParseDictionaryTypeLiteral, ParseExpression, ParseFunctionLiteral, ParseListLiteral, ParseAccess, ParseSingleDictionaryField, ParseSingleDictionaryTypeField } from '../syntax-tree.js';
 import { CompilerError } from '../compiler-errors.js';
 import { parseCode } from './parser.js';
 import { reportAtCaller } from '../test-util.js';

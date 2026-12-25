@@ -1,4 +1,4 @@
-import { ForeignImport, ImportKind, Name, ParseDictionaryTypeLiteral, ParseExpression, ParseFunctionCall, ParseNestedReference, ParseParameterField, ParseParameterFields, ParseReference, ParseSingleDictionaryTypeField, ParseValueExpression, ParsedExpressions, Purity, SymbolTable, createSymbolTable } from '../syntax-tree.js';
+import { ForeignImport, ImportKind, Name, ParseDictionaryTypeLiteral, ParseExpression, ParseFunctionCall, ParseAccess, ParseParameterField, ParseParameterFields, ParseReference, ParseSingleDictionaryTypeField, ParseValueExpression, ParsedExpressions, Purity, SymbolTable, createSymbolTable } from '../syntax-tree.js';
 import { isDefined, NonEmptyArray } from '../util.js';
 import { CompilerError, ErrorCode, Positioned } from '../compiler-errors.js';
 import type { ArrowFunction, BindingName, CallExpression, StringLiteralLike, FunctionDeclaration, FunctionTypeNode, IndexSignatureDeclaration, LiteralTypeNode, Node, NodeArray, NumericLiteral, ParameterDeclaration, ParenthesizedTypeNode, PropertySignature, SourceFile, StringLiteral, TypeLiteralNode, TypeNode, TypeOperatorNode, TypeReferenceNode, UnionTypeNode, VariableStatement, ArrayTypeNode, TypeParameterDeclaration, TypeAliasDeclaration } from 'typescript';
@@ -454,13 +454,13 @@ function getReturnTypeParameters(
 				replacements.set(typeParameterName, position => {
 					let expression: ParseValueExpression = createCall('TypeOf', [createReference(parameterName, position)], position);
 					path.forEach(key => {
-						const nestedReference: ParseNestedReference = {
-							type: 'nestedReference',
+						const access: ParseAccess = {
+							type: 'access',
 							source: expression,
-							nestedKey: { type: 'name', name: key, ...position },
+							key: { type: 'name', name: key, ...position },
 							...position,
 						};
-						expression = nestedReference;
+						expression = access;
 					});
 					return expression;
 				});

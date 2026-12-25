@@ -99,7 +99,7 @@ export function getFieldAccessTypeFields(
 	referenceIndex: ReferenceIndex,
 ): SymbolLocation[] | undefined {
 	if (expression.type !== 'name'
-		|| expression.parent?.type !== 'nestedReference') {
+		|| expression.parent?.type !== 'access') {
 		return undefined;
 	}
 	const typeFields = referenceIndex.getRelatedTypeFields(found.symbol, found.filePath);

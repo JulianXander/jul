@@ -2180,16 +2180,16 @@ const operations: OperationTable = {
 			// Das Argument kann eine Verengung sein (And über dem noch offenen Parameter des
 			// Aufrufers): erst der aufgelöste Typ kennt seine Felder, wie bei jedem Nachschlagen.
 			const dereferencedNested = dereferenceNestedKeyFromObject(
-				typeof type.nestedKey === 'object' ? key! : type.nestedKey,
+				typeof type.key === 'object' ? key! : type.key,
 				getLookupType(source!));
 			return dereferencedNested ?? builtinAny;
 		},
 		// getLookupType kann eine Quelle auflösen, die selbst unverändert geblieben ist.
 		evaluateUnchanged: true,
 		isSameShape: (first, second) =>
-			typeof first.nestedKey === 'object'
-				? typeof second.nestedKey === 'object'
-				: first.nestedKey === second.nestedKey,
+			typeof first.key === 'object'
+				? typeof second.key === 'object'
+				: first.key === second.key,
 	},
 	add: {
 		evaluate: (_type, [args]) => addFromTypes(args!),
@@ -2319,11 +2319,11 @@ function getParameterAccessPath(type: CompileTimeType): {
 				? { functionRef: type.functionRef, index: type.index, keys: [] }
 				: undefined;
 		case 'access': {
-			if (typeof type.nestedKey === 'object') {
+			if (typeof type.key === 'object') {
 				return undefined;
 			}
 			const sourcePath = getParameterAccessPath(type.source);
-			return sourcePath && { ...sourcePath, keys: [...sourcePath.keys, type.nestedKey] };
+			return sourcePath && { ...sourcePath, keys: [...sourcePath.keys, type.key] };
 		}
 		default:
 			return undefined;
@@ -7002,9 +7002,9 @@ export function typeToString(type: CompileTimeType, indent: number, depth: numbe
 		case 'list':
 			return `List(${typeToString(type.ElementType, indent, depth + 1, suppressAlias)})`;
 		case 'access':
-			return `${typeToString(type.source, indent, depth + 1, suppressAlias)}/${typeof type.nestedKey === 'object'
-				? typeToString(type.nestedKey, indent, depth + 1, suppressAlias)
-				: type.nestedKey}`;
+			return `${typeToString(type.source, indent, depth + 1, suppressAlias)}/${typeof type.key === 'object'
+				? typeToString(type.key, indent, depth + 1, suppressAlias)
+				: type.key}`;
 		case 'never':
 			return 'Never';
 		case 'not':

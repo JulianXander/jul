@@ -86,7 +86,7 @@ eigener Befund. Abhilfe wäre Recovery: nach dem ersten Fehler bis zum Ende des 
 
 - `[..a]` (zwei Punkte statt `...`) meldet `1050`, ein Hinweis auf `...` wäre näher an der Absicht.
 - `a ?\n` und `a = ?` melden weiter `1102` (bzw. `2100` plus `1102`).
-- `a/§x` (Text als verschachtelter Schlüssel) läuft über `nestedReferenceKeyParser` und toleriert
+- `a/§x` (Text als verschachtelter Schlüssel) läuft über `accessKeyParser` und toleriert
   einen offenen Text nicht.
 
 ## Keine Lücke: stille Akzeptanz

@@ -62,7 +62,7 @@ describe('forEachChild', () => {
 		expectTypes('(a b) = [1 2]', 'destructuring destructuringFields destructuringField name destructuringField name list integer integer');
 	});
 	it('a/b', () => {
-		expectTypes('a/b', 'nestedReference reference name');
+		expectTypes('a/b', 'access reference name');
 	});
 
 	it('bricht beim ersten Treffer ab', () => {

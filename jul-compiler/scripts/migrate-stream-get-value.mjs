@@ -51,9 +51,9 @@ function collectJulFiles(path) {
 }
 
 function isGetValueReference(expression) {
-	return expression?.type === 'nestedReference'
-		&& expression.nestedKey?.type === 'name'
-		&& expression.nestedKey.name === 'getValue';
+	return expression?.type === 'access'
+		&& expression.key?.type === 'name'
+		&& expression.key.name === 'getValue';
 }
 
 /**
@@ -71,7 +71,7 @@ function collect(expression, calls, uncalled, isCalledFunction) {
 		});
 	}
 	else if (isGetValueReference(expression) && !isCalledFunction) {
-		uncalled.push(expression.nestedKey);
+		uncalled.push(expression.key);
 	}
 	forEachChild(expression, child => {
 		collect(

@@ -20,7 +20,7 @@ import {
 	ParseFunctionCall,
 	ParseListLiteral,
 	ParseListValue,
-	ParseNestedReference,
+	ParseAccess,
 	ParseParameterField,
 	ParseParameterFields,
 	ParseSingleDefinition,
@@ -1060,14 +1060,14 @@ function referenceParser(
 	};
 }
 
-function nestedReferenceKeyParser(
+function accessKeyParser(
 	rows: string[],
 	startRowIndex: number,
 	startColumnIndex: number,
 	indent: number,
 ): ParserResult<{
-	type: 'nestedReference';
-	nestedKey?: Name | ParseTextLiteral | Index;
+	type: 'access';
+	key?: Name | ParseTextLiteral | Index;
 }> {
 	// Hinter dem / steht ein Name, ein Text, ein Index oder nichts (beim Tippen).
 	const keyColumnIndex = startColumnIndex + 1;
@@ -1106,8 +1106,8 @@ function nestedReferenceKeyParser(
 	return {
 		...result,
 		parsed: {
-			type: 'nestedReference',
-			nestedKey: result.parsed,
+			type: 'access',
+			key: result.parsed,
 		},
 		errors: errors,
 	};
@@ -1126,7 +1126,7 @@ function indexParser(
 ): ParserResult<Index> {
 	// Ein Index ist eine positive Ganzzahl ohne führende Nullen. Die 0 wird trotzdem geparst,
 	// weil sie getippt wird: nur wenn sie konsumiert ist, kann die Meldung auf ihr sitzen —
-	// sonst fällt die Auswahl in nestedReferenceKeyParser durch und meldet generisch
+	// sonst fällt die Auswahl in accessKeyParser durch und meldet generisch
 	// "Expected a nested key" auf dem vorangehenden /.
 	const row = rows[startRowIndex];
 	let match: RegExpExecArray | null = null;
@@ -1727,7 +1727,7 @@ function simpleExpressionStartParser(
 }
 
 type SimpleExpressionChainLink =
-	| NonNullable<ReturnType<typeof nestedReferenceKeyParser>['parsed']>
+	| NonNullable<ReturnType<typeof accessKeyParser>['parsed']>
 	| BracketedExpression
 	| NonNullable<ReturnType<typeof infixFunctionArgumentsParser>['parsed']>;
 
@@ -1785,7 +1785,7 @@ function simpleExpressionBaseParser(
 		const character = row[endColumnIndex];
 		const linkIndent = linkRowIndent ?? indent;
 		const linkResult: ParserResult<SimpleExpressionChainLink> | undefined = character === '/'
-			? nestedReferenceKeyParser(rows, endRowIndex, endColumnIndex, linkIndent)
+			? accessKeyParser(rows, endRowIndex, endColumnIndex, linkIndent)
 			: character === '('
 				? functionArgumentsParser(rows, endRowIndex, endColumnIndex, linkIndent)
 				: character === '.'
@@ -1861,15 +1861,15 @@ function simpleExpressionBaseParser(
 						};
 						return functionCall;
 					}
-					case 'nestedReference': {
-						const nestedKey = currentValue.nestedKey;
+					case 'access': {
+						const nestedKey = currentValue.key;
 						if (nestedKey?.type === 'text') {
 							errors.push(...getEscapableNameErrors(nestedKey));
 						}
-						const nestedReference: ParseNestedReference = {
-							type: 'nestedReference',
+						const access: ParseAccess = {
+							type: 'access',
 							source: accumulator,
-							nestedKey: nestedKey,
+							key: nestedKey,
 							startColumnIndex: accumulator.startColumnIndex,
 							startRowIndex: accumulator.startRowIndex,
 							endColumnIndex: nestedKey
@@ -1880,7 +1880,7 @@ function simpleExpressionBaseParser(
 								? nestedKey.endRowIndex
 								: accumulator.endRowIndex,
 						};
-						return nestedReference;
+						return access;
 					}
 					default: {
 						const functionCall: ParseFunctionCall = {
@@ -2447,7 +2447,7 @@ function branchingArguments(expression: SimpleExpression, errors: CompilerError[
 function endsWithMultilineChain(expression: SimpleExpression): boolean {
 	let current: ParseValueExpression | undefined = expression;
 	while (current) {
-		if (current.type === 'nestedReference') {
+		if (current.type === 'access') {
 			current = current.source;
 			continue;
 		}

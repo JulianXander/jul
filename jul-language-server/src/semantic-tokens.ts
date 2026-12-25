@@ -186,9 +186,9 @@ function addSemanticToken(
 				pushSemanticToken(tokens, expression.name, 'property', ['declaration']);
 			}
 			return;
-		case 'nestedReference':
-			if (expression.nestedKey?.type === 'name') {
-				pushSemanticToken(tokens, expression.nestedKey, 'property', []);
+		case 'access':
+			if (expression.key?.type === 'name') {
+				pushSemanticToken(tokens, expression.key, 'property', []);
 			}
 			return;
 		default:

@@ -129,7 +129,7 @@ function isShown(checkResult: CheckResult, expression: PositionedExpression): bo
 				&& hasReadableValue(checkResult, expression);
 		case 'branching':
 		case 'functionCall':
-		case 'nestedReference':
+		case 'access':
 			return hasReadableValue(checkResult, expression);
 		default:
 			return false;
@@ -192,10 +192,10 @@ function getOperands(expression: PositionedExpression): PositionedExpression[] {
 				: [];
 		case 'functionCall':
 			return [expression.prefixArgument, expression.arguments].filter(operand => operand !== undefined);
-		case 'nestedReference': {
+		case 'access': {
 			// Nur der ganze Pfad ist ein Wert. Beginnt er mit einem Namen, hat er keine Zwischenwerte.
 			let source: PositionedExpression = expression.source;
-			while (source.type === 'nestedReference') {
+			while (source.type === 'access') {
 				source = source.source;
 			}
 			return source.type === 'reference'

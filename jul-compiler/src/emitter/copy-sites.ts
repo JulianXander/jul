@@ -57,7 +57,7 @@ export function classifyCopySource(source: ParseExpression, copyExpression: Posi
 	switch (source.type) {
 		case 'reference':
 			return classifyReference(source, copyExpression);
-		case 'nestedReference':
+		case 'access':
 			return 'path';
 		default:
 			return isFreshExpression(source)
@@ -159,7 +159,7 @@ function isOnlyReadBefore(
 			&& expression.name.name === name
 			&& resolveSymbol(expression, name)?.scope === scope) {
 			const parent = expression.parent;
-			const isFieldRead = parent?.type === 'nestedReference'
+			const isFieldRead = parent?.type === 'access'
 				&& parent.source === expression;
 			const isBefore = isDescendantOf(expression, copyExpression)
 				|| expression.endRowIndex < copyExpression.startRowIndex

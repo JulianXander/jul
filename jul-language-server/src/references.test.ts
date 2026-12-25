@@ -58,10 +58,10 @@ function getDefinitionValue(documents: ParsedDocuments, name: string): Positione
 /** Das Feld-Token eines Feldzugriffs wie a/name. */
 function getFieldAccessKey(documents: ParsedDocuments, definitionName: string): PositionedExpression {
 	const value = getDefinitionValue(documents, definitionName);
-	if (value.type !== 'nestedReference' || !value.nestedKey) {
+	if (value.type !== 'access' || !value.key) {
 		throw new Error(`${definitionName} is not a field access`);
 	}
-	return value.nestedKey;
+	return value.key;
 }
 
 /** Zeile:Spalte (1-basiert) und neuer Text, sortiert - so lesen sich die Erwartungen wie der Code. */

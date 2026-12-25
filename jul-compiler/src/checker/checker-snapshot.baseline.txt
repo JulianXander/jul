@@ -284,8 +284,8 @@ paramterFn: (   blobNames: List(Text)   nextMarker: Or(Empty Text) ) -> Empty
 typeFnLong: (_: BlubType) -> Empty
 typeFnShort: BlubType -> Empty
   error 2105 at 7:31 data literal must use square brackets [ ]
-  error 2400 at 19:9 nestedReference is not a valid expression for parameter source.
-  error 2400 at 32:7 nestedReference is not a valid expression for parameter source.
+  error 2400 at 19:9 access is not a valid expression for parameter source.
+  error 2400 at 32:7 access is not a valid expression for parameter source.
   error 2101 at 35:1 spread not allowed for valueExpression
   error 3002 at 30:1 A branching can not be a top-level statement. Write '_ = … ?' for a conditional side effect.
   error 3002 at 35:4 A branching can not be a top-level statement. Write '_ = … ?' for a conditional side effect.

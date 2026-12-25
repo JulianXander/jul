@@ -182,7 +182,7 @@ export type SimpleExpression =
 	| ParseFunctionCall
 	| ParseTextLiteral
 	| ParseReference
-	| ParseNestedReference
+	| ParseAccess
 	;
 
 export type DefinitionExpression =
@@ -578,14 +578,14 @@ export interface ParseReference extends ParseExpressionBase {
 	readonly name: Name;
 }
 
-export interface ParseNestedReference extends ParseExpressionBase {
-	readonly type: 'nestedReference';
+export interface ParseAccess extends ParseExpressionBase {
+	readonly type: 'access';
 	readonly source: ParseValueExpression;
 	/**
 	 * undefined, bei unvollständiger expression
 	 * escapable, bei field reference
 	 */
-	readonly nestedKey?: Name | ParseTextLiteral | Index;
+	readonly key?: Name | ParseTextLiteral | Index;
 }
 
 export interface Name extends PositionedExpressionBase {
@@ -681,9 +681,9 @@ export function forEachChild<T>(
 		case 'list':
 		case 'object':
 			return forEachOf(expression.values, callback);
-		case 'nestedReference':
+		case 'access':
 			return visit(expression.source, callback)
-				?? visit(expression.nestedKey, callback);
+				?? visit(expression.key, callback);
 		case 'parameter':
 			return visit(expression.name, callback)
 				?? visit(expression.typeGuard, callback);
@@ -1050,8 +1050,8 @@ export function isOperationType(type: CompileTimeType): type is CompileTimeOpera
 export function getOperands(type: CompileTimeOperationType): CompileTimeType[] {
 	switch (type.julType) {
 		case 'access':
-			return typeof type.nestedKey === 'object'
-				? [type.source, type.nestedKey]
+			return typeof type.key === 'object'
+				? [type.source, type.key]
 				: [type.source];
 		case 'add':
 			return [type.ArgsType];
@@ -2079,10 +2079,10 @@ export function createCompileTimeUnionType(
 }
 
 /**
- * Ein Feld- oder Indexzugriff (source/nestedKey) auf einen offenen Typ, der sich noch nicht ausrechnen
+ * Ein Feld- oder Indexzugriff (source/key) auf einen offenen Typ, der sich noch nicht ausrechnen
  * ließ: TypeOf(values)/ElementType, x/name, xs/1. Eine offene Rechnung, kein Platzhalter: Am Aufruf
  * wird source eingesetzt und der Zugriff nachgeholt (operations.access). Im Syntaxbaum heißt der
- * Zugriff ParseNestedReference.
+ * Zugriff ParseAccess.
  */
 export interface CompileTimeAccessType extends CompileTimeTypeBase {
 	readonly julType: 'access';
@@ -2091,10 +2091,10 @@ export interface CompileTimeAccessType extends CompileTimeTypeBase {
 	 * Literal, solange der Schlüssel geschrieben steht (a/2, a/name). Ein Typ, wenn er erst aus
 	 * einem Argument folgt (ElementAt) und daher noch aufgelöst werden muss.
 	 */
-	nestedKey: string | number | CompileTimeType;
+	key: string | number | CompileTimeType;
 }
 
-export function createCompileTimeAccessType(source: CompileTimeType, nestedKey: string | number | CompileTimeType): CompileTimeAccessType {
+export function createCompileTimeAccessType(source: CompileTimeType, key: string | number | CompileTimeType): CompileTimeAccessType {
 	// Verschachtelte Maps statt eines Schlüssel-Strings: Der Knoten entsteht bei jedem Feldzugriff auf
 	// einen Platzhalter, der String kostete Bau, Hash und Speicher.
 	let bySource = accessTypes.get(source.id);
@@ -2105,31 +2105,31 @@ export function createCompileTimeAccessType(source: CompileTimeType, nestedKey: 
 		bySource = { byName: new Map(), byIndex: new Map(), byType: new Map() };
 		accessTypes.set(source.id, bySource);
 	}
-	const existing = typeof nestedKey === 'object'
-		? bySource.byType.get(nestedKey.id)
-		: typeof nestedKey === 'number'
-			? bySource.byIndex.get(nestedKey)
-			: bySource.byName.get(nestedKey);
+	const existing = typeof key === 'object'
+		? bySource.byType.get(key.id)
+		: typeof key === 'number'
+			? bySource.byIndex.get(key)
+			: bySource.byName.get(key);
 	if (existing) {
 		return existing;
 	}
 	const type: CompileTimeAccessType = {
 		julType: 'access',
 		source: source,
-		nestedKey: nestedKey,
+		key: key,
 		// Der Knoten entsteht nur, wenn der Zugriff nicht gefaltet werden konnte - er wartet also
 		// noch, unabhängig davon, wie aufgelöst Quelle und Schlüssel einzeln aussehen.
 		isDeferred: true,
 		id: nextTypeId++,
 	};
-	if (typeof nestedKey === 'object') {
-		bySource.byType.set(nestedKey.id, type);
+	if (typeof key === 'object') {
+		bySource.byType.set(key.id, type);
 	}
-	else if (typeof nestedKey === 'number') {
-		bySource.byIndex.set(nestedKey, type);
+	else if (typeof key === 'number') {
+		bySource.byIndex.set(key, type);
 	}
 	else {
-		bySource.byName.set(nestedKey, type);
+		bySource.byName.set(key, type);
 	}
 	return type;
 }
@@ -2560,8 +2560,8 @@ export function mapChildTypes(
 		}
 		case 'access': {
 			const source = plain(type.source);
-			const key = typeof type.nestedKey === 'object' ? plain(type.nestedKey) : type.nestedKey;
-			return source === type.source && key === type.nestedKey ? type : createCompileTimeAccessType(source, key);
+			const key = typeof type.key === 'object' ? plain(type.key) : type.key;
+			return source === type.source && key === type.key ? type : createCompileTimeAccessType(source, key);
 		}
 		case 'add': {
 			const args = plain(type.ArgsType);

@@ -739,7 +739,7 @@ export function getCompletionItems(
 	//#endregion infix function call hinter einem Wert
 
 	//#region / field reference
-	if (expression?.type === 'nestedReference') {
+	if (expression?.type === 'access') {
 		const dereferencedType = getResolvedType(getTypeInfo(checkResult, expression.source));
 		return dereferencedType && getFieldReferenceCompletionItems(dereferencedType);
 	}

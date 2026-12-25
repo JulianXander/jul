@@ -818,8 +818,8 @@ function expressionToJsUnhoisted(
 			const jsValues = parseListValuesToJs(checkResult, expression.values, indent, expression);
 			return listToJs(jsValues, indent);
 		}
-		case 'nestedReference': {
-			const nestedKey = expression.nestedKey;
+		case 'access': {
+			const nestedKey = expression.key;
 			if (!nestedKey) {
 				return 'undefined';
 			}
@@ -1285,7 +1285,7 @@ function needsRuntimeParams(literal: ParseFunctionLiteral): boolean {
  */
 function isAccessSource(literal: ParseFunctionLiteral): boolean {
 	const parent = literal.parent;
-	return parent?.type === 'nestedReference' && parent.source === literal;
+	return parent?.type === 'access' && parent.source === literal;
 }
 
 //#region Namen anonymer Funktionen
@@ -2211,7 +2211,7 @@ function operandToJs(operand: ParseExpression, operandJs: string): string {
 	}
 	switch (operand.type) {
 		case 'reference':
-		case 'nestedReference':
+		case 'access':
 		case 'integer':
 		case 'float':
 		case 'text':
@@ -2381,7 +2381,7 @@ function integerArithmeticCallToJs(checkResult: CheckResult, expression: ParseFu
 		return {
 			js: js,
 			isPrimary: operand.type === 'reference'
-				|| operand.type === 'nestedReference'
+				|| operand.type === 'access'
 				|| /^-?\d+n?$/.test(js),
 			bounds: getExpressionIntegerBounds(checkResult, operand),
 		};

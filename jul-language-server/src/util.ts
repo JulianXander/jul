@@ -101,13 +101,13 @@ export function getDeclaredType(checkResult: CheckResult, expression: Positioned
 		case 'functionCall':
 			return getTypeInfo(checkResult, expression);
 		case 'name': {
-			if (expression.parent?.type === 'nestedReference') {
+			if (expression.parent?.type === 'access') {
 				return getDeclaredType(checkResult, expression.parent);
 			}
 			break;
 		}
-		case 'nestedReference': {
-			const nestedKey = expression.nestedKey;
+		case 'access': {
+			const nestedKey = expression.key;
 			if (!nestedKey) {
 				return undefined;
 			}

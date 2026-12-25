@@ -769,10 +769,10 @@ function getParameterProjection(
 	const path: ProjectionStep[] = [];
 	let source: CompileTimeType = reference;
 	while (source.julType === 'access') {
-		if (typeof source.nestedKey !== 'string') {
+		if (typeof source.key !== 'string') {
 			return undefined;
 		}
-		path.unshift({ name: source.nestedKey, ofType: source.source.julType === 'typeOf' });
+		path.unshift({ name: source.key, ofType: source.source.julType === 'typeOf' });
 		source = source.source;
 	}
 	if (source.julType === 'typeOf') {
@@ -1263,8 +1263,8 @@ function getAccessPath(
 			const symbol = findSymbolInScopesWithBuiltIns(expression.name.name, scopes)?.symbol;
 			return symbol && getSymbolAccessPath(symbol, scopes);
 		}
-		case 'nestedReference': {
-			const nestedKey = expression.nestedKey;
+		case 'access': {
+			const nestedKey = expression.key;
 			if (!nestedKey) {
 				return undefined;
 			}
@@ -1322,7 +1322,7 @@ function refersToSymbol(
 	const visited = new Set<SymbolDefinition>();
 	let current: ParseValueExpression | undefined = expression;
 	while (current) {
-		if (current.type === 'nestedReference') {
+		if (current.type === 'access') {
 			current = current.source;
 			continue;
 		}
@@ -1375,7 +1375,7 @@ function getNarrowedType(
 		// Die Verengung legt ein And über den noch unaufgelösten Typ der Quelle ab (etwa einen
 		// Parameter), erst der aufgelöste Typ kennt seine Felder.
 		const sourceType = getLookupType(type);
-		// Dieselben Funktionen wie die reguläre Prüfung des Zugriffs (case 'nestedReference'): sie
+		// Dieselben Funktionen wie die reguläre Prüfung des Zugriffs (case 'access'): sie
 		// liefern undefined für ein fehlendes Feld. dereferenceNestedKeyFromObject liefert dafür Empty
 		// bzw. Or(Empty X), und das ginge hier still als verengter Typ durch, ohne dass der Fehler
 		// gemeldet wird. Ohne Treffer entscheidet die reguläre Prüfung.
@@ -1434,9 +1434,9 @@ function withNarrowedPath(
 	let result = withNarrowedType(narrowedTypes, path.symbol, path.keys, getType);
 	let narrowedExpression = followOrigin(expression, path, scopes);
 	let getNarrowedSourceType = getType;
-	while (narrowedExpression.type === 'nestedReference') {
+	while (narrowedExpression.type === 'access') {
 		const source = narrowedExpression.source;
-		const nestedKey = narrowedExpression.nestedKey;
+		const nestedKey = narrowedExpression.key;
 		const key = nestedKey && nestedKey.type !== 'index'
 			? getCheckedEscapableName(nestedKey)
 			: undefined;
@@ -1512,7 +1512,7 @@ function getOriginExpression(symbol: SymbolDefinition): ParseValueExpression | u
 		return undefined;
 	}
 	const value = definition.value;
-	return value?.type === 'nestedReference'
+	return value?.type === 'access'
 		? value
 		: undefined;
 }
@@ -2406,7 +2406,7 @@ function withExpressionValueTerm(
 	let lengthType: CompileTimeType;
 	switch (expression.type) {
 		case 'reference':
-		case 'nestedReference': {
+		case 'access': {
 			const path = getAccessPath(expression, typeContext.scopes);
 			if (!path) {
 				return typeInfo;
@@ -3614,10 +3614,10 @@ function inferType(
 
 			return { type: createSpreadLiteralType(tupleElements, hasListSpread, mayBeEmpty) };
 		}
-		case 'nestedReference': {
+		case 'access': {
 			const source = expression.source;
 			setInferredType(source, typeContext, undefined, checkContext);
-			const nestedKey = expression.nestedKey;
+			const nestedKey = expression.key;
 			if (!nestedKey) {
 				return { type: builtinInvalid };
 			}

@@ -562,7 +562,7 @@ function getChain(expression: PositionedExpression): Chain | undefined {
 			current = current.functionExpression;
 			continue;
 		}
-		if (current.type === 'nestedReference') {
+		if (current.type === 'access') {
 			current = current.source;
 			continue;
 		}

@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 
-import { BracketedExpression, DefinitionExpression, forEachChild, ParseFunctionCall, ParseDictionaryLiteral, ParseDictionaryTypeLiteral, ParseExpression, ParseBranching, ParseFunctionLiteral, ParseFunctionTypeLiteral, ParseListLiteral, ParseNestedReference, ParseParameterFields, ParseReference, ParseSingleDictionaryField, ParseSingleDefinition, ParseSingleDictionaryTypeField, ParseValueExpression, PositionedExpression, SymbolDefinition } from '../syntax-tree.js';
+import { BracketedExpression, DefinitionExpression, forEachChild, ParseFunctionCall, ParseDictionaryLiteral, ParseDictionaryTypeLiteral, ParseExpression, ParseBranching, ParseFunctionLiteral, ParseFunctionTypeLiteral, ParseListLiteral, ParseAccess, ParseParameterFields, ParseReference, ParseSingleDictionaryField, ParseSingleDefinition, ParseSingleDictionaryTypeField, ParseValueExpression, PositionedExpression, SymbolDefinition } from '../syntax-tree.js';
 import { CompilerError, ErrorCode } from '../compiler-errors.js';
 import { isCoreLibPath, parseCode } from './parser.js';
 import { coreLibPath, parseFile } from '../project/node-host.js';
@@ -586,10 +586,10 @@ describe('Parser', () => {
 	it('uncomplete-nested-reference', () => {
 		expectParse('a/', {
 			result: (() => {
-				const nestedReference: ParseNestedReference = {
+				const access: ParseAccess = {
 					"endColumnIndex": 2,
 					"endRowIndex": 0,
-					"nestedKey": undefined,
+					"key": undefined,
 					"source": {
 						"endColumnIndex": 1,
 						"endRowIndex": 0,
@@ -607,11 +607,11 @@ describe('Parser', () => {
 					},
 					"startColumnIndex": 0,
 					"startRowIndex": 0,
-					"type": "nestedReference",
+					"type": "access",
 				};
-				nestedReference.source.parent = nestedReference;
+				access.source.parent = access;
 				return [
-					nestedReference,
+					access,
 				];
 			})(),
 			errors: [

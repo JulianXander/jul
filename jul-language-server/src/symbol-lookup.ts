@@ -213,7 +213,7 @@ export function getRawSymbolDefinition(
 						name: name,
 					};
 				}
-				case 'nestedReference': {
+				case 'access': {
 					const declaredSourceType = getDeclaredType(checkResult, parent.source);
 					const sourceType = getResolvedType(declaredSourceType ?? getTypeInfo(checkResult, parent.source));
 					const foundSymbol = sourceType && getSymbolFromDictionaryType(sourceType, name);
@@ -252,7 +252,7 @@ export function getRawSymbolDefinition(
 		case 'index':
 		case 'integer':
 		case 'list':
-		case 'nestedReference':
+		case 'access':
 		case 'object':
 		case 'parameter':
 		case 'parameters':
