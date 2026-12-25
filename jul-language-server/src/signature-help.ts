@@ -1,7 +1,7 @@
 import { getFileCheckResult, getTypeInfo } from 'jul-compiler/out/checker/check-result.js';
 import { ParameterInformation, SignatureHelp } from 'vscode-languageserver-types';
 import { findSymbolInScopesWithBuiltIns, getScopeSymbolTypeInfo } from 'jul-compiler/out/checker/checker.js';
-import { typeToString } from 'jul-compiler/out/checker/type-algebra.js';
+import { eraseToBounds, typeToString } from 'jul-compiler/out/checker/type-algebra.js';
 import { ParseFunctionCall, ParsedFile, SymbolDefinition, SymbolTable } from 'jul-compiler/out/syntax-tree.js';
 import { getTypeMarkdown } from './hover.js';
 import { findExpressionInParsedFile } from './symbol-lookup.js';
@@ -55,8 +55,9 @@ export function getSignatureHelp(
 	const parameterIndex = getParameterIndex(functionCall, rowIndex, columnIndex, parameterResults.length);
 	return {
 		signatures: [{
+			// Wie im Hover mit den Schranken der Parameter, nicht generisch.
 			label: normalizedFunctionType
-				? typeToString(normalizedFunctionType, 0, 0)
+				? typeToString(eraseToBounds(normalizedFunctionType), 0, 0)
 				: functionSymbol.name,
 			documentation: functionSymbol.symbol.description,
 			parameters: parameterResults,

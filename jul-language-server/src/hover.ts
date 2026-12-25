@@ -1,7 +1,7 @@
 import { getFileCheckResult, getCalledFunctionType, getTypeInfo } from 'jul-compiler/out/checker/check-result.js';
 import { MarkupContent } from 'vscode-languageserver-types';
 import { ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
-import { resolvePlaceholders, typeToString } from 'jul-compiler/out/checker/type-algebra.js';
+import { eraseToBounds, typeToString } from 'jul-compiler/out/checker/type-algebra.js';
 import { ParseBranching, ParsedFile, PositionedExpression, TypeInfo } from 'jul-compiler/out/syntax-tree.js';
 import { findExpressionInParsedFile, getSymbolDefinition, getSymbolInfoTypeInfo } from './symbol-lookup.js';
 import { getDeclaredType } from './util.js';
@@ -75,13 +75,17 @@ function isStatementBranching(expression: PositionedExpression): expression is P
 
 //#endregion Branching als Anweisung
 
+/**
+ * Der Typ für den Hover: Ein Funktionstyp zeigt seine Parameter mit ihren Schranken
+ * (`(x: Integer) -> Integer`), nicht generisch wie in den Meldungen des Checkers.
+ */
 export function getTypeMarkdown(
 	type: TypeInfo | undefined,
 	description: string | undefined,
 ): MarkupContent {
 	const typeString = type
 		? `\`\`\`jul
-${typeToString(resolvePlaceholders(type.type), 0, 0)}
+${typeToString(eraseToBounds(type.type), 0, 0)}
 \`\`\`
 `
 		: '';

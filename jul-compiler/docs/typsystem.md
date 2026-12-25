@@ -1,0 +1,253 @@
+# Typsystem intern
+
+Konzepte und Invarianten der Typalgebra (`checker/type-algebra.ts`) und des Checkers, auf die sich
+viele Stellen verlassen und die keine einzelne Stelle im Code ganz zeigt. Einzelne Funktionen stehen
+hier nur als Einstieg, ihr Verhalten steht im Code. Wo die Typalgebra im Compiler sitzt, beschreibt
+[architektur.md](architektur.md), die Sprachregeln (etwa `Empty`, geschlossene Records) stehen in
+`CLAUDE.md` beim Sprachkern.
+
+## Typen sind Mengen von Werten
+
+Ein Typ ist die Menge der Werte, die ihn erfüllen. Daraus folgt fast alles Weitere:
+
+- **Zuweisbar heißt Teilmenge.** `isTypeAssignable(A, B)` fragt, ob jeder Wert von `A` in `B` liegt.
+  `Or` ist die Vereinigung, `And` der Schnitt, `Not` das Komplement, `Any` die Menge aller Werte,
+  `Never` die leere Menge.
+- **Ein Wert ist sein eigener Typ.** `5`, `§a§` und `[a = 1]` sind Literaltypen mit genau einem Wert.
+  Was der Checker zur Compilezeit ausrechnen kann (Constant Folding, `checker/constant-folding.ts`),
+  wird zum Literaltyp: `add(2 3)` hat den Typ `5`. Ein Literaltyp ist damit kein Sonderfall, sondern
+  der engste Typ.
+- **Werte und Typen teilen den Namensraum.** `Integer` ist ein Wert vom Typ `Type`, `List(Integer)`
+  der Aufruf einer Funktion, die einen Typ liefert. Im Checker steht ein Wert als `CompileTimeType`
+  für sich selbst, ein Typwert als `TypeOf(...)` darum: `TypeOf(Integer)` ist der Typ des Ausdrucks
+  `Integer`, `valueOf` packt ihn wieder aus. Eine Funktion in Typ-Position ist ein Prädikat, die Menge
+  der Werte, für die sie `true` liefert (`predicate`, nicht `function`).
+
+## Compilezeit und Laufzeit
+
+Derselbe Typ existiert zweimal, in verschiedener Form und mit verschiedener Aufgabe.
+
+- **Compilezeit:** `CompileTimeType` (`syntax-tree.ts`), nur im Checker und solange er läuft. Er
+  beschreibt, was der Checker über einen Ausdruck weiß, und kann deshalb mehr ausdrücken als jeder
+  Laufzeitwert: Platzhalter, offene Rechnungen, Längen-Terme, Reinheit, die Signatur einer Funktion.
+- **Laufzeit:** `RuntimeType` (`runtime.ts`), ein gewöhnlicher JS-Wert, denn Typen sind Werte. Ein
+  Literal ist der Wert selbst (`5`, `'a'`, `undefined` für Empty), ein Array ein Tupel, ein Objekt ein
+  Record, ein eingebauter Typ ein Objekt mit `_julTypeSymbol` (`Integer`, das Ergebnis von
+  `List(Integer)`), eine Funktion ein Prädikat. Der Emitter übersetzt Typausdrücke wie jeden anderen
+  Ausdruck: `List(Integer)` ist im erzeugten JS ein Aufruf, der dieses Objekt baut.
+- **Geprüft wird zur Laufzeit** nur an wenigen Stellen: beim Branch-Dispatch gegen die
+  Parametertypen der Branches (`_branch`), bei einem Prädikat in Typ-Position (der Wert wird an seine
+  Parameter gebunden) und bei `assume`, wenn Assertions eingeschaltet sind (immer in `jul test`, sonst über `checkAssertions` in der
+  `jul-config.yaml`). Ein
+  gewöhnlicher Aufruf prüft seine Argumente nicht, das hat der Checker getan. `_isOfType` ist die eine
+  Regel für alle Prüfungen. Der Checker nutzt sie selbst, wenn er ein Prädikat für einen
+  konstanten Wert faltet, damit beide Seiten nicht auseinanderlaufen.
+- **Der statische Typ spart Prüfungen.** Wo der Checker beweist, dass ein Wert passt, entfällt der Test.
+  Beim Branching über einem typisierten Argument leitet der Emitter einen billigen Test ab, der nur
+  die Branches unterscheidet, die für diesen Typ noch in Frage kommen (`emitter/branch-dispatch.ts`).
+  Richtig ist das nur, wenn für jeden Wert des statischen Typs derselbe Branch gewählt wird wie mit
+  dem vollen Test. `branch-dispatch-difference.test.ts` vergleicht beides.
+- **Die Laufzeit sieht weniger.** Was nur zur Compilezeit existiert, muss der Checker garantieren,
+  die Laufzeit prüft es nicht oder nur grob:
+  - eine Funktion nur als `typeof value === 'function'`, ohne Signatur und Reinheit;
+  - einen Stream nur als Stream, ohne Werttyp und ohne `finite`;
+  - `Float` und `Integer` nicht getrennt: Eine ganzzahlige `number` erfüllt auch `Float`;
+  - Platzhalter und offene Rechnungen gar nicht. Ein Typ mit Platzhalter hat keinen verlässlichen
+    Laufzeitwert (`hasArgumentSubstitution` sagt das dem Emitter), und eine reine Typfunktion wie
+    `Concat` hat keine Laufzeit-Implementierung.
+- **Die Folge für den Checker:** Ein Fehler im Checker zeigt sich zur Laufzeit oft nicht als
+  fehlgeschlagene Prüfung, sondern als falscher Wert an einer Stelle, die niemand prüft. Ein falsches
+  Ja bei der Zuweisbarkeit wiegt deshalb schwerer als ein falsches Nein.
+
+## Die Typarten
+
+`CompileTimeType` ist eine Union von etwa 40 Arten, unterschieden an `julType`. Nach ihrer Rolle:
+
+| Rolle | Arten | Bemerkung |
+|---|---|---|
+| Grundtypen | `boolean`, `integer`, `float`, `text`, `date`, `blob`, `error`, `regex`, `type` | |
+| Literale | `booleanLiteral`, `integerLiteral`, `floatLiteral`, `textLiteral` | Ganzzahlen als `bigint` |
+| Bereiche | `bound` (`GreaterInteger(0)`), `lengthOf` | `lengthOf` ist die Länge einer bestimmten Quelle, siehe Längen-Terme |
+| Strukturen | `list`, `tuple`, `dictionary`, `dictionaryLiteral` (Record), `stream`, `function`, `parameters` | |
+| Mengenoperatoren | `or`, `and`, `not`, `predicate` | |
+| Sonderwerte | `any`, `never`, `invalid`, `empty` | siehe Fallen zu `Any` und `Invalid` |
+| Beschriftung | `alias`, `typeOf` | |
+| Platzhalter | `parameterReference`, `nestedReference` | warten auf den Aufrufort |
+| offene Rechnungen | `nestedReference`, `add`, `subtract`, `concat`, `mapElements`, `withElementAt`, `conditional`, `valueAsType`; daneben `keyOf`, `indexRange` | eine Typoperation, die sich noch nicht ausrechnen ließ |
+
+Zwei Paare werden leicht verwechselt:
+
+- **`function` gegen `predicate`:** Der Funktionstyp ist die Menge der Funktionen mit einer Signatur,
+  das Prädikat die Menge der Werte, für die eine bestimmte Funktion `true` liefert. Vom Prädikat
+  kennt der Checker nur zwei Schranken (`UpperBound` ⊇ Prädikat ⊇ `LowerBound`), deshalb ist `isEven`
+  nicht `Integer`.
+- **`dictionary` gegen `dictionaryLiteral`:** `Dictionary(Integer)` hat beliebige Schlüssel mit
+  gleichem Elementtyp, `[a: Integer]` ist ein Record mit genau diesen Feldern.
+
+`ResolvedType` ist ein `CompileTimeType` ohne `alias`. Wer über die Art eines Typs verzweigt, nimmt
+`ResolvedType`, damit TypeScript jede Stelle meldet, die einen Alias vergessen könnte
+(`resolveAlias`, `as…Type`, Entscheidung „Type Guards nur für aufgelöste Typen“).
+
+## Bauen, Internieren, Normalisieren
+
+- **Typen entstehen nur über ihre Konstruktoren** (`create…` in `syntax-tree.ts`) und sind danach
+  unveränderlich. Der Konstruktor berechnet die abgeleiteten Felder (`isDeferred`, `id`) einmal.
+- **Strukturell gleiche Typen sind dasselbe Objekt** (`internType`, je Prüflauf). Damit genügt
+  meist `===`, und die `id` taugt als Schlüssel für Caches. Korrektheit hängt nicht daran: Die
+  Tabelle wird bei Überlauf und zu Beginn jeder Prüfung geleert, `typeEquals` entscheidet dann
+  strukturell. Zum Schlüssel gehört auch, was nur die Anzeige betrifft (`aliasName`, `declaration`,
+  `origin`). Nicht interniert sind Typen mit eigener Identität: Funktionstypen und
+  `parameterReference`.
+- **Unions werden normalisiert** (`createNormalizedUnionType`): Aliase auf Unions werden aufgeklappt
+  (der geschriebene Name steht nur noch in `origin`), Duplikate und Teilmengen fallen weg
+  (`Or(Boolean true)` ist `Boolean`), oberhalb einer gemessenen Grenze nur die Duplikate. Ein Choice,
+  der auf den Aufrufort wartet, wird nie verworfen und verwirft nichts, sonst ginge Information
+  verloren, bevor sie bekannt ist. Schnitte normalisiert `createNormalizedIntersectionType` ebenso.
+- **Ein Alias ist ein Knoten, kein Name am Typ.** Nur so bleiben rekursive Typen endlich
+  (`Node = [left: Or([] Node)]`, `Tree(T)`), und ein Alias, dessen Definition gerade geprüft wird,
+  kann schon verwendet werden: Er hält das Symbol und liest dessen Typ erst beim Zugriff.
+
+## Offene Typen
+
+Im Rumpf einer Funktion kennt der Checker die Argumente nicht. Was von ihnen abhängt, bleibt offen,
+bis ein Aufruf sie liefert.
+
+- **Platzhalter:** `parameterReference` ist `TypeOf(x)` für einen Parameter `x`, `nestedReference` ein
+  Zugriff darauf, der sich nicht falten ließ (`TypeOf(values)/ElementType`, `x/name`). Seine Schranke
+  ist der deklarierte Typ des Parameters (`getParameterUpperBound`).
+- **Offene Rechnungen:** Eine Typoperation, deren Operand offen ist, bleibt als Knoten stehen
+  (`Concat(TypeOf(a) TypeOf(b))`, `MapElements(...)`, ein bedingter Typ `:?`). Am Aufruf werden die
+  Operanden eingesetzt und die Operation neu ausgerechnet. Die Relationen behandeln alle offenen
+  Rechnungen in einem Fall über ihre Operanden (`getOperands`, Tabelle `operations`).
+- **Eine Traversierung, mehrere Modi** (`traversePlaceholders`): Am Aufruf setzt sie die Argumente
+  ein (`dereferenceArgumentTypesNested`), im Rumpf löst sie gegen die Schranken auf
+  (`resolvePlaceholders`). Gefaltet wird dabei nur in den Operationen selbst.
+- **Zwei Fragen nach „offen“:** `isDeferred` fragt, ob der Typ *als Ganzes* noch auf den Aufrufort
+  wartet und deshalb nicht verglichen, normalisiert oder übersetzt werden darf. `hasArgumentSubstitution`
+  fragt, ob das Einsetzen irgendwo darin etwas ändern würde. Ein Record mit einem offenen Feld ist als
+  Ganzes verwendbar (`isDeferred` false) und hat trotzdem etwas einzusetzen.
+- **Offene Typen als Ziel sind rigide** (`isRigidType`): `TypeOf(x)` ist nicht seine Schranke. Auf
+  ein offenes Ziel passt nur derselbe offene Typ, ein Wert der Schranke nicht: In
+  `(s$: Stream(Or(Integer Text))) ~> push(s$ §a§)` passt `§a§` nicht auf `TypeOf(s$)/ValueType`, denn
+  der Stream des Aufrufers kann ein `Stream(Integer)` sein.
+- **Der deklarierte Rückgabetyp gilt immer:** Er ist der Typ jedes Aufrufs, der Rumpf wird nur dagegen
+  geprüft. Wer einen genaueren Typ will, schreibt ihn mit Platzhaltern oder bedingt (`:?`) in die
+  Signatur.
+
+## Längen und Schlüssel als Werte
+
+Eine `list` kann einen `Length`-Term tragen, ein `dictionary` einen `Keys`-Term: Sie bezeichnen die
+Länge bzw. Schlüsselmenge eines *bestimmten* Werts, über den Pfad seiner Bindung (`getPathLengthTerm`)
+oder frisch für einen einzelnen Ausdruck. Zwei Terme sind nur als dasselbe Objekt gleich. Damit
+erkennt der Checker, dass ein Index aus `IndexRange(values)` in genau dieser Liste liegt oder ein
+Schlüssel aus `KeyOf(dict)` in genau diesem Dictionary. Ein Ziel ohne Term ignoriert ihn, damit der
+Cache nicht je Pfad neu rechnet. Ein Term, der an einem Parameter hängt, wird am Aufruf auf das
+Argument umgeschrieben, in einem Rückgabetyp bleibt nur ein Term einer Top-Level-Bindung stehen.
+
+## Funktionstypen
+
+- **Signatur:** `ParamsType` (meist `parameters`), `ReturnType`, `purity` (`->`, `~>`, `:>`). Dazu
+  Fakten, die nicht zur Signatur gehören: `predicate` (was aus `true`/`false` folgt, je Richtung
+  getrennt), `contract` (Zusage eines nativen Builtins), `literal` und `foldable` für das Constant
+  Folding, `boundArguments` (woran die Parameter umgebender Funktionen gebunden waren).
+- **Die Parameterliste ist offen, Tupel und Record sind geschlossen.** Ein Kopf prüft die
+  Positionen, die er nennt, und lässt weitere Argumente zu. An der Parameterposition kehrt sich die
+  Richtung um: `[Text] :> Boolean` ist Teilmenge von `[Text Text] :> Boolean`.
+- **Identität:** Ein Funktionstyp trägt eine `FunctionIdentity`. Parameter-Referenzen in Signatur und
+  Rumpf zeigen darauf (`functionRef`), und darüber erkennt das Einsetzen am Aufruf, welche Referenzen
+  zum Aufgerufenen gehören. Die Identität entsteht vor den Parametern und bekommt deren Typen, bevor
+  der Rumpf geprüft wird. Der Funktionstyp selbst entsteht erst nach dem Rumpf, vollständig.
+- **Bekannte Lücke:** Freie Referenzen (Parameter einer umgebenden Funktion) und gebundene (die
+  eigenen Parameter eines Funktionstyps) sind nicht unterschieden, siehe
+  [wip/gebundene-parameter.md](wip/gebundene-parameter.md). Nach dem Umbau ersetzt das dortige Modell
+  diesen Abschnitt.
+
+## Zuweisbarkeit
+
+- **Drei Werte:** ja, nein, unbekannt (`TypeAssignability`, `isSubtypeOf` mit `true`/`false`/
+  `undefined`). Unbekannt ist kein Ja und kein Nein, siehe Fallen.
+- **Nicht entscheidbar wird nie zu „passt nicht“:** Wo der Checker nichts beweisen kann (`Any`,
+  `Not(X)` als Quelle, Platzhalter gegen ihre Schranke), meldet er höchstens eine Warnung.
+- **Rekursive Typen** werden koinduktiv verglichen: Ein Paar, das schon auf dem Stapel liegt, gilt als
+  zuweisbar. Das endet, weil ein Typ sich nur über eine Struktur selbst enthalten darf, nie direkt
+  über `Or` oder `And`.
+- **Argumente gegen Parameter** werden erst roh geprüft, bei unbekannt noch einmal mit aufgelösten
+  Platzhaltern. Die Wiederholung darf nur beweisen, nie ablehnen (`getArgumentsAssignability`).
+- **Operationen auf einer Quelle verteilen sich** über `Or` (vereinigen) und `And` (schneiden), über
+  `distributeOverChoices`. Die Operation selbst behandelt nur die einfachen Arten.
+
+## Verengung
+
+Ein Branch-Kopf, ein Typ-Guard oder ein Prädikat verengt den Typ eines Ausdrucks im Zweig. Die
+Verengung steht nicht im Typ des Symbols, sondern in einer Umgebung je Zweig (`NarrowedTypes`): je
+Symbol und Feldpfad ein Typ, der als Schnitt mit dem bisherigen entsteht. Ein Zugriff unterhalb eines
+verengten Pfads schlägt vom längsten passenden Präfix aus nach. Ein verengter Parameter steht als
+`And(TypeOf(x) Verengung)`: Der Platzhalter bleibt erhalten, nachgeschlagen wird auf dem aufgelösten
+Schnitt (`getLookupType`). Ein Feld zu verengen beweist auch etwas über die Quelle darüber: Wer
+`step/type` als Text kennt, weiß, dass `step` nicht Empty ist.
+
+## Speicher und Caches
+
+- **Der Typ eines Knotens steht im `CheckResult` der Datei**, nicht im Syntaxbaum (`TypeInfo.type`,
+  mit intakten Platzhaltern). Ein Typ wandert über Dateigrenzen und nimmt dafür das Ergebnis seiner
+  Herkunft mit (`TypeDeclaration.result`, `literalResult`, `symbolResult`).
+- **Ergebnis-Caches** für Zuweisbarkeit, Gleichheit, Überlappung, Unions, Schnitte und das Auflösen
+  sind nach den `id`s der Typen geschlüsselt und gelten je Prüflauf. Gemerkt wird nur ein
+  geschlossenes Ergebnis: Hat die Berechnung eine koinduktive Annahme, eine Notbremse oder einen noch
+  nicht fertigen Funktionstyp gebraucht, erhöht sie `resultContext.dependence`, und das Ergebnis wird
+  nicht gemerkt.
+- **Notbremsen** (Vergleichstiefe, Alias-Tiefe, Grenzen für große Unions und Tupel) halten den Checker
+  bei pathologischen Typen am Laufen. Sie geben ein ungenaueres Ergebnis, nie ein falsches. `Any`
+  ist dabei auch ein Performance-Ventil, siehe Fallen.
+
+## Fallen im Checker
+
+- **Wer aus der Zuweisbarkeit etwas folgert, fragt nur nach „yes".** `isTypeAssignable` liefert no, yes
+  oder unknown, `isSubtypeOf` liefert `true`, `false` oder `undefined` und wird immer mit `=== true`
+  bzw. `=== false` verglichen: `!isSubtypeOf(…)` hieße „nein oder unbekannt". Für `any`,
+  `nestedReference`, `parameterReference` und `parameters` ist die Prüfung bewusst nachsichtig und
+  liefert unknown, das ist nicht „ist zuweisbar". Wer unknown als „passt nicht“ liest, macht etwa aus
+  `NonZeroInteger` ein `Never`.
+- **rawType und dereferencedType nicht vermischen.** Wer auf dem einen nachschlägt und anhand des
+  anderen entscheidet, bekommt Falschfehler: die Verengung erzeugt im rawType ein `and` mit
+  Platzhalter, auf dem `dereferenceNameFromObject` nur einen aufgeschobenen Zugriff liefert, während
+  der aufgelöste Typ ein `dictionaryLiteral` mit dem gesuchten Feld ist.
+- **Ein aufgelöster Typ hat seine Generizität verloren.** `resolvePlaceholders` macht aus einem
+  Platzhalter wie `TypeOf(a)/ElementType` den deklarierten Typ, aus Nicht-Auflösbarem `Any`. Das
+  Ergebnis wird trotzdem gespeichert, wo ein Platzhalter sonst nicht erkannt würde (Spread in
+  Listen, Tupeln und Dictionaries, Nachschlagen nach einer Verengung, erwarteter Callback-Typ am
+  Aufruf). Nur der Rückgabetyp einer aufgerufenen Funktion behält einen bloßen
+  Platzhalter-Empfänger roh (`returnPrefixArgumentType`). Neue Stellen, die einen Typ speichern,
+  müssen sich zwischen beiden entscheiden und nicht beides mischen. Zum Nachschlagen eines Feldes
+  oder Index gibt es `getLookupType`: Es löst ein `and` oder `or` mit Platzhalter auf (die Form, in
+  der eine Verengung den Parameter ablegt), ein bloßer Platzhalter bleibt roh. Wer nachschlägt,
+  ruft nicht selbst `resolvePlaceholders` auf und fragt nicht nur auf `and`. Ein `and` in einer Hülle
+  (`TypeOf(values)/ElementType` mit verengtem Argument) erreicht `getLookupType` nicht. Dafür haben
+  die Dereferenzierungen der Typalgebra selbst einen `and`-Fall (`dereferenceFromIntersection`): Mit
+  Platzhalter wartet der Schnitt als Ganzes, ohne verteilt sich der Zugriff auf die Operanden.
+  Dasselbe gilt für Operationen auf einer Quelle (Abbilden, Spread, Länge, `setElementAt`, Bereichs-
+  und unbekannte Zugriffe, Concat): Sie laufen über `distributeOverChoices`, das `or` vereinigt und
+  `and` schneidet, und behandeln selbst nur einfache Typarten. „Unbekannt“ ist dort `undefined`,
+  nicht ein geratener Typ. Eine neue Operation mit eigenem `switch` über `or` ist ein Fehler.
+- **`Any` heißt „unbekannt“ oder „hier bewusst nachsichtig prüfen“, ein gemeldeter Fehler ist `Invalid`.**
+  Wer an einer Fehlerstelle `builtinAny` zurückgibt, bringt die Folgefehler zurück, denn `Any` wirkt
+  nicht neutral: aus `Not(Any)` wird `Never`, ein Parameter `Any` fängt jeden Branch ab. `Invalid` ist
+  als Quelle und Ziel von `isTypeAssignable` immer yes (keine Warnung bei unknown), macht `Not`, `And`,
+  `Or` und Typfunktionen mit einem Invalid-Operanden selbst ungültig und verengt als Branch-Kopf nichts.
+  Ausgenommen ist das Element eines Containers: `[Invalid 2]` bleibt eine Liste. Es entsteht nur, wo für
+  den Ausdruck schon ein Fehler gemeldet ist (vom Parser oder vom Checker), `findInvalidWithoutError` in
+  `test-util.ts` prüft das über alle Beispiele. Unterschieden vom Laufzeit-`error` (`Error =
+  native(Type §_Error§)`, der Typ von `_branch` ohne Treffer). Die Ausdrücke im Baum tragen keine
+  Fehlermarkierung, die Fehler liegen als flache Liste pro Datei: Der Checker kann nicht fragen „hat
+  dieser Teilausdruck schon Fehler“, deshalb bleibt die Herkunftsregel eine Prüfung über den ganzen
+  Dokumentensatz. `hasKnownFields` und `hasKnownLength` fragen dagegen nicht nach Fehlern, sondern ob
+  ein noch nicht ausgewerteter Typ seine Feld- bzw. Längenmenge kennt.
+- **`Any` ist auch ein Performance-Ventil — ein präziserer Typ kann sehr teuer sein.** Wer statt
+  `Any` die Vereinigung aller Felder eines großen `dictionaryLiteral` liefert, erzeugt Typen, die
+  von dort an durch jede weitere Prüfung getragen werden. Gemessen an einem Zugriff mit
+  unbestimmtem Schlüssel: parse+check von 3,6 s auf 14,4 s, bei praktisch unveränderten
+  Aufrufzahlen — die Zeit steckte fast vollständig in `typeEquals` (1320 ms Selbstzeit gegenüber
+  nicht messbar vorher), aufgerufen aus der Deduplizierung in `createNormalizedUnionType`.
+  Vor jeder Präzisierung deshalb messen, und im Zweifel nur dort präzisieren, wo die Feldmenge
+  klein ist.
+

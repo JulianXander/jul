@@ -10,61 +10,8 @@ Vorgehen: **Schritt für Schritt.** Immer nur eine Sache — zuerst ein roter Te
 `errors`-Objekt, dann der Fix. Die Harness bleibt unverändert. Testkommentare sagen, **was gilt**,
 nicht was einmal kaputt war.
 
-## Fallen im Checker
-
-Der Sprachfakt zu `Empty` steht jetzt in [CLAUDE.md](../../../CLAUDE.md) beim Sprachkern.
-
-- **Wer aus der Zuweisbarkeit etwas folgert, fragt nur nach „yes".** `isTypeAssignable` liefert no, yes
-  oder unknown, `isSubtypeOf` liefert `true`, `false` oder `undefined` und wird immer mit `=== true`
-  bzw. `=== false` verglichen: `!isSubtypeOf(…)` hieße „nein oder unbekannt". Für `any`,
-  `nestedReference`, `parameterReference` und `parameters` ist die Prüfung bewusst nachsichtig und
-  liefert unknown, das ist nicht „ist zuweisbar". Daran ist die erste `typesOverlap`-Fassung
-  gescheitert, die `NonZeroInteger` zu `Never` gemacht hat.
-- **rawType und dereferencedType nicht vermischen.** Wer auf dem einen nachschlägt und anhand des
-  anderen entscheidet, bekommt Falschfehler: die Verengung erzeugt im rawType ein `and` mit
-  Platzhalter, auf dem `dereferenceNameFromObject` nur einen aufgeschobenen Zugriff liefert, während
-  der aufgelöste Typ ein `dictionaryLiteral` mit dem gesuchten Feld ist.
-- **Ein aufgelöster Typ hat seine Generizität verloren.** `resolvePlaceholders` macht aus einem
-  Platzhalter wie `TypeOf(a)/ElementType` den deklarierten Typ, aus Nicht-Auflösbarem `Any`. Das
-  Ergebnis wird trotzdem gespeichert, wo ein Platzhalter sonst nicht erkannt würde (Spread in
-  Listen, Tupeln und Dictionaries, Nachschlagen nach einer Verengung, erwarteter Callback-Typ am
-  Aufruf). Nur der Rückgabetyp einer aufgerufenen Funktion behält einen bloßen
-  Platzhalter-Empfänger roh (`returnPrefixArgumentType`). Neue Stellen, die einen Typ speichern,
-  müssen sich zwischen beiden entscheiden und nicht beides mischen. Zum Nachschlagen eines Feldes
-  oder Index gibt es `getLookupType`: Es löst ein `and` oder `or` mit Platzhalter auf (die Form, in
-  der eine Verengung den Parameter ablegt), ein bloßer Platzhalter bleibt roh. Wer nachschlägt,
-  ruft nicht selbst `resolvePlaceholders` auf und fragt nicht nur auf `and`. Ein `and` in einer Hülle
-  (`TypeOf(values)/ElementType` mit verengtem Argument) erreicht `getLookupType` nicht. Dafür haben
-  die Dereferenzierungen der Typalgebra selbst einen `and`-Fall (`dereferenceFromIntersection`): Mit
-  Platzhalter wartet der Schnitt als Ganzes, ohne verteilt sich der Zugriff auf die Operanden.
-  Dasselbe gilt für Operationen auf einer Quelle (Abbilden, Spread, Länge, `setElementAt`, Bereichs-
-  und unbekannte Zugriffe, Concat): Sie laufen über `distributeOverChoices`, das `or` vereinigt und
-  `and` schneidet, und behandeln selbst nur einfache Typarten. „Unbekannt“ ist dort `undefined`,
-  nicht ein geratener Typ. Eine neue Operation mit eigenem `switch` über `or` ist ein Fehler.
-  Vorher fehlte `and` in den meisten (yugioh jul-findings 64). Offen: `And(TypeOf(values) Or([]
-  List(Any)))` als Rückgabetyp von `map` verlor in yugioh den Elementtyp großer Listen
-  (`List(Any)`), Ursache nicht untersucht.
-- **`Any` heißt „unbekannt“ oder „hier bewusst nachsichtig prüfen“, ein gemeldeter Fehler ist `Invalid`.**
-  Wer an einer Fehlerstelle `builtinAny` zurückgibt, bringt die Folgefehler zurück, denn `Any` wirkt
-  nicht neutral: aus `Not(Any)` wird `Never`, ein Parameter `Any` fängt jeden Branch ab. `Invalid` ist
-  als Quelle und Ziel von `isTypeAssignable` immer yes (keine Warnung bei unknown), macht `Not`, `And`,
-  `Or` und Typfunktionen mit einem Invalid-Operanden selbst ungültig und verengt als Branch-Kopf nichts.
-  Ausgenommen ist das Element eines Containers: `[Invalid 2]` bleibt eine Liste. Es entsteht nur, wo für
-  den Ausdruck schon ein Fehler gemeldet ist (vom Parser oder vom Checker), `findInvalidWithoutError` in
-  `test-util.ts` prüft das über alle Beispiele. Unterschieden vom Laufzeit-`error` (`Error =
-  native(Type §_Error§)`, der Typ von `_branch` ohne Treffer). Die Ausdrücke im Baum tragen keine
-  Fehlermarkierung, die Fehler liegen als flache Liste pro Datei: Der Checker kann nicht fragen „hat
-  dieser Teilausdruck schon Fehler“, deshalb bleibt die Herkunftsregel eine Prüfung über den ganzen
-  Dokumentensatz. `hasKnownFields` und `hasKnownLength` fragen dagegen nicht nach Fehlern, sondern ob
-  ein noch nicht ausgewerteter Typ seine Feld- bzw. Längenmenge kennt.
-- **`Any` ist auch ein Performance-Ventil — ein präziserer Typ kann sehr teuer sein.** Wer statt
-  `Any` die Vereinigung aller Felder eines großen `dictionaryLiteral` liefert, erzeugt Typen, die
-  von dort an durch jede weitere Prüfung getragen werden. Gemessen an einem Zugriff mit
-  unbestimmtem Schlüssel: parse+check von 3,6 s auf 14,4 s, bei praktisch unveränderten
-  Aufrufzahlen — die Zeit steckte fast vollständig in `typeEquals` (1320 ms Selbstzeit gegenüber
-  nicht messbar vorher), aufgerufen aus der Deduplizierung in `createNormalizedUnionType`.
-  Vor jeder Präzisierung deshalb messen, und im Zweifel nur dort präzisieren, wo die Feldmenge
-  klein ist.
+Die Fallen im Checker (Konzepte, die neue Stellen leicht falsch machen) stehen in
+[typsystem.md](../typsystem.md).
 
 ## Was sich als Vorgehen bewährt hat
 
@@ -101,7 +48,9 @@ sortiert.
 | 6 | Auf Typebene verwirft ein Choice ohne die Eigenschaft den Zugriff nicht: `Or(TypeOf(List(Integer)) TypeOf(Integer))/ElementType` ergibt `TypeOf(Integer)`, der `Integer`-Zweig fällt still weg (`dereferenceNameFromObjectType`, Fall `or`, filtert). Bei Werten macht ein nachweislich fehlendes Feld den Zugriff für die ganze Union unsicher, nur ein geschlossener Record trägt Empty bei, wenn ein anderer Choice das Feld hat. Seit Unions auch Aliase auf Unions aufklappen (der Name steht nur noch in `origin`), sieht jede Operation die flachen Choices; verschachtelt bleiben nur die Anwendung einer Typfunktion (`Maybe(T)` als Choice) und ein Alias, dessen Symbol noch geprüft wird. Das Filtern hier lässt sich deshalb vermutlich wie beim Feldzugriff lösen Dasselbe Filtern steht im Fall `concat` und in `dereferenceIndexFromObject`, Fall `or`. Gemeldet wird nur, wenn kein Choice die Eigenschaft hat | ein Zugriff, der zur Laufzeit für einen Zweig nichts liefert, gilt als sicher | klein — die Eigenschaftsmengen je Typart stehen jetzt in `hasKnownTypeProperties` |
 | 7 | Ein Feldzugriff auf einen verengten Parameter verliert seine Generizität: `getLookupType` an den Aufrufstellen löst den Schnitt zur Deklaration auf. `name = (p: Or([] [name: Text])) => p ? [Empty] => §§ () => p/name` liefert für das Argument `[name: §Bob§]` den Typ `Text`, ohne die Verengung `§Bob§`. Ein Versuch, `getLookupType` an allen sieben Stellen durch den `and`-Fall der Typalgebra zu ersetzen, scheiterte auf yugioh: Ohne das Nachschlagen in `nestedReference.evaluate` fallen Verengungen über Callback-Parametern später auf `Any` (13 neue Warnungen), `resolvePlaceholders` stieg auf das 2,8-Fache, und nur einzelne Stellen umzustellen erzeugte echte Fehler (JUL5050) | nur Präzision: Der Typ ist zu weit, nicht falsch | groß — zuerst klären, warum der aufgeschobene Schnitt über einem Callback-Parameter später nicht mehr auflösbar ist |
 | 8 | Werte, die ihren statischen Typ nicht erfüllen: Eine tiefe Laufzeitprüfung (`_isOfType`) jedes `assume` in yugioh fand sieben Stellen, an denen die Behauptung des `assume` stimmt, der Wert aber tief nicht zu seinem statischen Typ passt: `game-logic.jul:160` (`GameCard`, 243-mal) und sechs `GameHistory`-Stellen in `game-logic.test.jul` (Stand 2026-11-03, Zeilen können gewandert sein). Ursache offen: eine Lücke im Checker, eine Abweichung von `_isOfType` oder falsche Daten aus JS-Interop. `jul test` prüft nur, was der statische Typ offen lässt, und sieht das deshalb nicht | unklar, bis die Ursache feststeht | klein bis mittel — tiefe Prüfung an den Stellen nachbauen, ersten abweichenden Pfad im Wert suchen |
-| 9 | Ein Parameter der aufgerufenen Funktion, auf den ein Funktionstyp in ihrem Rückgabetyp verweist, wird am Aufruf nicht eingesetzt: `traversePlaceholders` gibt einen Funktionstyp mit Argumentkontext unverändert zurück. `getter = (value: Integer) :> () :> TypeOf(value)` ergibt für `getter(5)()` den Typ `TypeOf(value)`, im Vergleich gilt die Schranke `Integer` statt `5`. Mit `Any` als Schranke geht falscher Code durch: Ein `MapElements(TypeOf(values) (value: Any) :> TypeOf(values)/ElementType)` als Rückgabetyp ließ `z: List(Integer) = f([§a§])` ohne Meldung zu. Die Referenzen kennen ihre Funktion (`functionRef`), und `getFunctionTypeFacts` erhält beim Neubau die Identität, ein Einsetzen nur der eigenen Referenzen scheint also möglich. Vorsicht beim Funktionstyp, der die aufgerufene Funktion selbst ist | Präzision, bei `Any` als Schranke auch falscher Code | mittel — Messen, der Abstieg in jeden Funktionstyp am Aufruf ist neu |
+| 9 | Ein Funktionstyp im Rückgabetyp unterscheidet freie und gebundene Parameter-Referenzen nicht: `getter2 = (value: Integer) :> (other: TypeOf(value)) :> TypeOf(other)` meldet für `getter2(5)(5)` fälschlich `Can not assign 5 to TypeOf(value)`, `MapElements` mit Callback-Typ ließ `z: List(Integer) = f([§a§])` durch. Plan: [gebundene-parameter.md](gebundene-parameter.md) | Präzision, falsche Fehler, bei `Any` als Schranke auch falscher Code | groß, siehe Plan |
+| 10 | `And(TypeOf(values) Or([] List(Any)))` als Rückgabetyp von `map` verlor in yugioh den Elementtyp großer Listen (`List(Any)`) | nur Präzision | unklar, Ursache nicht untersucht |
+| 11 | Der Rumpf wird gegen einen offenen deklarierten Rückgabetyp nicht rigide geprüft: `(x: Integer) :> TypeOf(x) => 5` und `(x: Integer y: Integer) :> TypeOf(x) => y` melden nichts, ebenso `z: TypeOf(x) = 5` im Rumpf. Am Aufruf gilt der deklarierte Typ (`f(7)` ist `7`), der Wert ist `5`. Mit konstanten Argumenten verdeckt das Constant Folding die Lücke. Beim Aufruf einer anderen Funktion greift die rigide Prüfung (`push(s$ §a§)` meldet) | falscher Code geht durch | vermutlich klein: herausfinden, wo Rumpf und Annotation gegen den aufgelösten statt den rohen Typ prüfen |
 
 ---
 

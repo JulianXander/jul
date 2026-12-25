@@ -722,7 +722,7 @@ semanticTokens
   13:12 definition: kein
   13:12 completion: n=139 aggregateRecursive,testValues,true
   13:12 signatureHelp: kein
-  14:17 hover: ```jul ( values: List(Any) init: Any fn: ( acc: Any val: Any i: Any ) :> Any index: PositiveInteger ...
+  14:17 hover: ```jul ( values: List(Any) init: Any fn: ( acc: Any val: Any i: Any ) :> Rational index: PositiveInt...
   14:17 definition: core-lib/aggregate/aggregate.jul:1:1
   14:17 completion: n=43 aggregateRecursive,List,And
   14:17 signatureHelp: ( values: List(Any) init: Any fn: ( acc: Any val: Any i: Any ) :> Any index: PositiveInteger curr: A... param=1

@@ -134,7 +134,6 @@ import {
 	hasKnownFields,
 	hasKnownLength,
 	asDictionaryLiteralType,
-	asFunctionType,
 	asParametersType,
 	getWrittenParameters,
 	isDictionaryLiteralType,
@@ -166,6 +165,8 @@ import {
 	valueOf,
 	withElementAtFromTypes,
 	type TypeAssignability,
+	closeFunctionType,
+	closeSignature,
 } from './type-algebra.js';
 
 export type ParsedDocuments = { [filePath: string]: ParsedFile; };
@@ -320,7 +321,7 @@ function createStreamTypeFunction(finite: boolean): CompileTimeFunctionType {
 		'pure',
 	);
 	parameterReference.functionRef = functionType.identity;
-	return functionType;
+	return closeFunctionType(functionType);
 }
 
 const coreBuiltInSymbolTypes: { [key: string]: CompileTimeType; } = Object.assign(Object.create(null), {
@@ -349,7 +350,7 @@ const coreBuiltInSymbolTypes: { [key: string]: CompileTimeType; } = Object.assig
 			'pure',
 		);
 		parameterReference.functionRef = functionType.identity;
-		return functionType;
+		return closeFunctionType(functionType);
 	})(),
 	Dictionary: (() => {
 		const parameterReference = createParameterReference('ElementType', 0);
@@ -363,7 +364,7 @@ const coreBuiltInSymbolTypes: { [key: string]: CompileTimeType; } = Object.assig
 			'pure',
 		);
 		parameterReference.functionRef = functionType.identity;
-		return functionType;
+		return closeFunctionType(functionType);
 	})(),
 	Stream: createStreamTypeFunction(false),
 	FiniteStream: createStreamTypeFunction(true),
@@ -388,7 +389,7 @@ const coreBuiltInSymbolTypes: { [key: string]: CompileTimeType; } = Object.assig
 			'impure',
 		);
 		parameterReference.functionRef = functionType.identity;
-		return functionType;
+		return closeFunctionType(functionType);
 	})(),
 });
 
@@ -723,102 +724,6 @@ function findParameterSymbol(
 	return parameterSymbol;
 }
 
-/**
- * Instanziiert die Signatur eines Callbacks gegen die konkreten Argumente des Aufrufs: ein Typ wie
- * `TypeOf(values)/ElementType` in seinen Parametern wird konkret, ebenso der Rückgabetyp (`:> T`).
- * Roh bliebe er ein Platzhalter, den isTypeAssignable permissiv durchwinkt, und der Rückgabewert des
- * Callbacks würde nicht verglichen. Gemeinsam für die Prüfung (dereferenceCallbackParams) und den
- * erwarteten Typ eines Funktionsliterals (instantiateExpectedCallback).
- * Unverändert kommt derselbe Funktionstyp zurück.
- */
-function instantiateCallbackSignature(
-	calledFunction: CompileTimeFunctionType,
-	argsType: CompileTimeType,
-	callbackType: CompileTimeFunctionType,
-): CompileTimeFunctionType {
-	const callbackParamsType = callbackType.ParamsType;
-	const callbackParameters = asParametersType(callbackParamsType);
-	let changed = false;
-	const instantiatedParamsType = callbackParameters
-		? createParametersType(
-			callbackParameters.singleNames.map(callbackParameter => {
-				const callbackParameterType = callbackParameter.type;
-				if (!callbackParameterType) {
-					return callbackParameter;
-				}
-				const instantiated = dereferenceArgumentTypesNested(calledFunction, argsType, callbackParameterType);
-				if (instantiated === callbackParameterType) {
-					return callbackParameter;
-				}
-				changed = true;
-				return { name: callbackParameter.name, type: instantiated };
-			}),
-			callbackParameters.rest)
-		: callbackParamsType;
-	const instantiatedReturnType = dereferenceArgumentTypesNested(calledFunction, argsType, callbackType.ReturnType);
-	if (instantiatedReturnType !== callbackType.ReturnType) {
-		changed = true;
-	}
-	if (!changed) {
-		return callbackType;
-	}
-	return createCompileTimeFunctionType(
-		instantiatedParamsType,
-		instantiatedReturnType,
-		callbackType.purity,
-		callbackType.aliasName,
-		{ predicate: callbackType.predicate },
-	);
-}
-
-/**
- * Instanziiert die Signaturen der Callback-Parameter gegen die konkreten Argumente des Aufrufs.
- * Ein Parametertyp wie `TypeOf(values)/ElementType` in einer Callback-Signatur wird erst hier
- * konkret; ohne das bliebe er ein Platzhalter, den isTypeAssignable permissiv durchwinkt.
- *
- * Bewusst nur diese eine Verschachtelungsebene statt einer Erweiterung von traversePlaceholders:
- * dort steigt der argumentContext-Zweig nicht in Funktions- und Parameterknoten ab, und das
- * nachzurüsten zerstört die Auflösung generischer Rückgabetypen (`TypeOf(callback)/ReturnType`).
- */
-function dereferenceCallbackParams(
-	calledFunction: CompileTimeFunctionType,
-	argsType: CompileTimeType,
-	paramsType: ResolvedType,
-): ResolvedType {
-	if (!isParametersType(paramsType)) {
-		return paramsType;
-	}
-	let changed = false;
-	const dereferencedSingleNames = paramsType.singleNames.map(parameter => {
-		const parameterType = parameter.type;
-		if (!parameterType) {
-			return parameter;
-		}
-		const callbackType = asFunctionType(parameterType);
-		if (!callbackType) {
-			// Ein Parametertyp wie `TypeOf(stream$)/ValueType` verweist auf ein anderes Argument und
-			// wird erst mit dessen Typ prüfbar.
-			const dereferenced = dereferenceArgumentTypesNested(calledFunction, argsType, parameterType);
-			if (dereferenced === parameterType) {
-				return parameter;
-			}
-			changed = true;
-			return { name: parameter.name, type: dereferenced };
-		}
-		const instantiatedCallbackType = instantiateCallbackSignature(calledFunction, argsType, callbackType);
-		// Unverändert bleibt der Parameter, wie er geschrieben ist (mit Aliasnamen für die Anzeige).
-		if (instantiatedCallbackType === callbackType) {
-			return parameter;
-		}
-		changed = true;
-		return { name: parameter.name, type: instantiatedCallbackType };
-	});
-	if (!changed) {
-		return paramsType;
-	}
-	return createParametersType(dereferencedSingleNames, paramsType.rest);
-}
-
 //#region Signatur am Aufruf
 
 /**
@@ -827,6 +732,8 @@ function dereferenceCallbackParams(
  */
 interface ParameterProjection {
 	index: number;
+	/** Die Funktionstypen zwischen der Signatur und dem Verweis, etwa 1 in einem Callback-Typ. */
+	binders: number;
 	/** Von außen nach innen, bei `TypeOf(x)/ElementType/ValueType` also ElementType, ValueType. */
 	path: ProjectionStep[];
 	/**
@@ -851,21 +758,26 @@ function getParameterProjections(functionType: CompileTimeFunctionType): Paramet
 		return cached;
 	}
 	const projections: ParameterProjection[] = [];
-	const visit = (type: CompileTimeType): void => {
+	// binders: die Funktionstypen zwischen der Signatur und der Stelle, etwa ein Callback-Typ. Ein
+	// gebundener Verweis auf einen Parameter von functionType hat genau diese Tiefe.
+	const visit = (type: CompileTimeType, binders: number): void => {
 		const reference = type.julType === 'valueAsType'
 			? type.Source
 			: type;
 		if (reference.julType === 'nestedReference') {
-			const projection = getParameterProjection(reference, functionType);
+			const projection = getParameterProjection(reference, functionType, binders);
 			if (projection) {
 				projections.push({ ...projection, reference: type });
 				return;
 			}
 		}
-		forEachChildType(type, visit);
+		const childBinders = type.julType === 'function'
+			? binders + 1
+			: binders;
+		forEachChildType(type, child => visit(child, childBinders));
 	};
-	visit(functionType.ParamsType);
-	visit(functionType.ReturnType);
+	visit(functionType.ParamsType, 0);
+	visit(functionType.ReturnType, 0);
 	parameterProjectionsCache.set(functionType, projections);
 	return projections;
 }
@@ -873,6 +785,7 @@ function getParameterProjections(functionType: CompileTimeFunctionType): Paramet
 function getParameterProjection(
 	reference: NestedReferenceType,
 	functionType: CompileTimeFunctionType,
+	binders: number,
 ): ParameterProjection | undefined {
 	const path: ProjectionStep[] = [];
 	let source: CompileTimeType = reference;
@@ -886,11 +799,17 @@ function getParameterProjection(
 	if (source.julType === 'typeOf') {
 		source = source.value;
 	}
-	if (source.julType !== 'parameterReference'
-		|| source.functionRef !== functionType.identity) {
+	if (source.julType !== 'parameterReference') {
 		return undefined;
 	}
-	return { index: source.index, path: path, reference: reference };
+	// Gebunden über die Tiefe, frei über die Identität (eine Signatur, die noch nicht geschlossen ist).
+	const isOwnParameter = source.depth === undefined
+		? source.functionRef === functionType.identity
+		: source.depth === binders;
+	if (!isOwnParameter) {
+		return undefined;
+	}
+	return { index: source.index, binders: binders, path: path, reference: reference };
 }
 
 /**
@@ -923,7 +842,7 @@ function substituteParameterProjections(
 				if (projection.index !== index) {
 					return currentType;
 				}
-				const projected = dereferenceArgumentTypesNested(calledFunction, argsType, projection.reference);
+				const projected = dereferenceArgumentTypesNested(calledFunction, argsType, projection.reference, projection.binders);
 				const resolvedProjected = resolveAlias(projected);
 				// Empty und Never sagen nichts über die Form: aus einem leeren Argument würde sonst
 				// List(Empty).
@@ -2048,10 +1967,10 @@ function mergeExpectedArgumentTypes(
 }
 
 /**
- * Instanziiert die Parametertypen eines erwarteten Callbacks mit den Argumenten des Aufrufs, so
- * dass (value: TypeOf(values)/ElementType) zu (value: Integer) wird. Wie bei
- * dereferenceCallbackParams nur diese eine Ebene (beide über instantiateCallbackSignature). Was sich
- * nicht instanziieren lässt, bleibt roh.
+ * Instanziiert die Signatur eines erwarteten Callbacks mit den Argumenten des Aufrufs, so dass
+ * (value: TypeOf(values)/ElementType) zu (value: Integer) wird, ebenso ein Rückgabetyp, der auf den
+ * Aufgerufenen verweist. Die eigenen Parameter des Callbacks sind gebunden und bleiben stehen.
+ * Was sich nicht instanziieren lässt, bleibt roh.
  */
 function instantiateExpectedCallback(
 	calledFunction: CompileTimeFunctionType,
@@ -2062,7 +1981,7 @@ function instantiateExpectedCallback(
 	if (!expectedFunctionType) {
 		return expectedType;
 	}
-	return instantiateCallbackSignature(calledFunction, argsType, expectedFunctionType);
+	return dereferenceArgumentTypesNested(calledFunction, argsType, expectedFunctionType);
 }
 
 //#endregion erwarteter Typ
@@ -3276,13 +3195,10 @@ function inferType(
 			// instanziiert, bevor geprüft wird: ein generischer Parametertyp darin
 			// (TypeOf(values)/ElementType) bliebe sonst ein Platzhalter, und die Prüfung liefe als
 			// unknown durch - die Kontravarianzprüfung des Callbacks liefe ins Leere.
-			// Nur diese eine Ebene, nicht der ganze Baum: traversePlaceholders steigt mit
-			// argumentContext bewusst nicht in Funktions- und Parameterknoten ab, weil das die
-			// Auflösung des Rückgabetyps (TypeOf(callback)/ReturnType) zerstört.
 			// Ab hier ist der Empfänger das erste Argument (wie bei Uniform Function Call Syntax).
 			const boundArgsType = bindReceiver(prefixArgumentType, argsType);
 			const dereferencedParamsType = calledFunctionType
-				? dereferenceCallbackParams(calledFunctionType, boundArgsType, paramsType)
+				? resolveAlias(dereferenceArgumentTypesNested(calledFunctionType, boundArgsType, paramsType))
 				: paramsType;
 			const argsAssignability = getArgumentsAssignability(boundArgsType, dereferencedParamsType);
 			const hasArgsError = argsAssignability.assignable === false;
@@ -3601,7 +3517,8 @@ function inferType(
 				// Auch bei einem Fehler: Er gehört an die Rückgabe, nicht zusätzlich an jeden Aufrufer.
 				returnType = rawDeclaredReturnType;
 			}
-			const functionType = createCompileTimeFunctionType(paramsTypeValue, returnType, purity, undefined, {
+			const closedSignature = closeSignature(identity, paramsTypeValue, returnType);
+			const functionType = createCompileTimeFunctionType(closedSignature.paramsType, closedSignature.returnType, purity, undefined, {
 				identity: identity,
 				literal: expression,
 				literalResult: checkContext.result,
@@ -3629,9 +3546,10 @@ function inferType(
 			// TODO check returnType muss pure sein
 			setInferredType(expression.returnType, functionTypeContext, undefined, checkContext);
 			const inferredReturnType = getTypeInfo(checkContext.result, expression.returnType)!.type;
+			const closedSignature = closeSignature(identity, paramsType, valueOf(inferredReturnType));
 			const functionType = createCompileTimeFunctionType(
-				paramsType,
-				valueOf(inferredReturnType),
+				closedSignature.paramsType,
+				closedSignature.returnType,
 				expression.arrow ?? 'unknown',
 				undefined,
 				{ identity: identity, contract: getPredicateContract(checkContext.result, expression) },

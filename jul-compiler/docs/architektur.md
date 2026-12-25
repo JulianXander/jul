@@ -48,7 +48,7 @@ des Constant Folding, die Typalgebra nutzen zu viele Stellen für einen Pfeil:
   Darstellung als Text. Der Checker rechnet mit ihr, der Emitter entscheidet mit ihr über die
   Emission (etwa ob ein Operand laut Typ sicher ein Integer ist), der Language Server zeigt mit ihr
   Typen in Hover und Completion an. Damit alle drei sie direkt nutzen können, importiert sie nichts aus
-  `checker.ts`.
+  `checker.ts`. Ihre Konzepte und Invarianten stehen in [typsystem.md](typsystem.md).
 - **Constant Folding** (`checker/constant-folding.ts`): Der Checker berechnet Werte schon zur
   Compilezeit, wenn alle Eingaben bekannt sind, und das Ergebnis wird zum Literaltyp. Für
   Nutzerfunktionen führt er sie dazu wirklich aus: Er übersetzt die Funktion mit dem Emitter in JS

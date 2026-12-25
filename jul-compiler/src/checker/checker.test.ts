@@ -1,4 +1,4 @@
-import { CheckResult, getFileCheckResult, getSymbolTypeInfo, getTypeInfo } from './check-result.js';
+import { CheckResult, getCalledFunctionType, getFileCheckResult, getSymbolTypeInfo, getTypeInfo } from './check-result.js';
 import { expect } from 'chai';
 
 import {
@@ -24,7 +24,7 @@ import { parseCode } from '../parser/parser.js';
 import { coreLibPath, parseFile } from '../project/node-host.js';
 import { checkTypes } from './checker.js';
 import { bindReceiver, builtInSymbols, coreLibCheckResult, getCallPurity, getCallPurityInfo, getNativeFieldsType, inferBodyPurity } from './checker.js';
-import { asFunctionType, resolvePlaceholders, typeToString } from './type-algebra.js';
+import { asFunctionType, eraseToBounds, resolvePlaceholders, typeToString } from './type-algebra.js';
 
 const expectCheck = reportAtCaller((code: string, { result, errors, filePath }: {
 	result?: ParseExpression[];
@@ -4525,7 +4525,7 @@ f(Integer (accumulator) => 1)`);
 					"code": ErrorCode.definitionTypeMismatch,
 					"endColumnIndex": 46,
 					"endRowIndex": 0,
-					"message": "Definition type mismatch.\nCan not assign [cb: (x: Integer) -> Integer] to [cb: (x: Integer) :> Text].\n  Invalid value for field 'cb'\n    Invalid return value\n      Can not assign Integer to Text.",
+					"message": "Definition type mismatch.\nCan not assign [cb: (x: Integer) -> TypeOf(x)] to [cb: (x: Integer) :> Text].\n  Invalid value for field 'cb'\n    Invalid return value\n      Can not assign Integer to Text.",
 					"startColumnIndex": 38,
 					"startRowIndex": 0,
 				},
@@ -4570,7 +4570,7 @@ l: List((x: Integer) :> Text) = [...others (x) => x]`, {
 					"code": ErrorCode.definitionTypeMismatch,
 					"endColumnIndex": 51,
 					"endRowIndex": 1,
-					"message": "Definition type mismatch.\nCan not assign List(Or((x: Integer) :> Text (x: Integer) -> Integer)) to List((x: Integer) :> Text).\n  Invalid return value\n    Can not assign Integer to Text.",
+					"message": "Definition type mismatch.\nCan not assign List(Or((x: Integer) :> Text (x: Integer) -> TypeOf(x))) to List((x: Integer) :> Text).\n  Invalid return value\n    Can not assign Integer to Text.",
 					"startColumnIndex": 43,
 					"startRowIndex": 1,
 				},
@@ -4588,7 +4588,7 @@ g(...others (x) => x)`, {
 					"code": ErrorCode.argumentTypeMismatch,
 					"endColumnIndex": 20,
 					"endRowIndex": 2,
-					"message": "Argument type mismatch.\nInvalid value for parameter 'cbs'\n  Can not assign List(Or((x: Integer) :> Text (x: Integer) -> Integer)) to List((x: Integer) :> Text).\n    Invalid return value\n      Can not assign Integer to Text.",
+					"message": "Argument type mismatch.\nInvalid value for parameter 'cbs'\n  Can not assign List(Or((x: Integer) :> Text (x: Integer) -> TypeOf(x))) to List((x: Integer) :> Text).\n    Invalid return value\n      Can not assign Integer to Text.",
 					"startColumnIndex": 12,
 					"startRowIndex": 2,
 				},
@@ -4620,7 +4620,7 @@ x = [cb = (v) => v].g()`, {
 					"code": ErrorCode.argumentTypeMismatch,
 					"endColumnIndex": 18,
 					"endRowIndex": 1,
-					"message": "Argument type mismatch.\nInvalid value for parameter 'o'\n  Can not assign [cb: (v: Integer) -> Integer] to [cb: (v: Integer) :> Text].\n    Invalid value for field 'cb'\n      Invalid return value\n        Can not assign Integer to Text.",
+					"message": "Argument type mismatch.\nInvalid value for parameter 'o'\n  Can not assign [cb: (v: Integer) -> TypeOf(v)] to [cb: (v: Integer) :> Text].\n    Invalid value for field 'cb'\n      Invalid return value\n        Can not assign Integer to Text.",
 					"startColumnIndex": 10,
 					"startRowIndex": 1,
 				},
@@ -4659,7 +4659,7 @@ x = [cb = (v) => v].g()`, {
 					"code": ErrorCode.definitionTypeMismatch,
 					"endColumnIndex": 64,
 					"endRowIndex": 0,
-					"message": "Definition type mismatch.\nCan not assign [outer: [cb: (x: Integer) -> Integer]] to [outer: [cb: (x: Integer) :> Text]].\n  Invalid value for field 'outer'\n    Can not assign [cb: (x: Integer) -> Integer] to [cb: (x: Integer) :> Text].\n      Invalid value for field 'cb'\n        Invalid return value\n          Can not assign Integer to Text.",
+					"message": "Definition type mismatch.\nCan not assign [outer: [cb: (x: Integer) -> TypeOf(x)]] to [outer: [cb: (x: Integer) :> Text]].\n  Invalid value for field 'outer'\n    Can not assign [cb: (x: Integer) -> TypeOf(x)] to [cb: (x: Integer) :> Text].\n      Invalid value for field 'cb'\n        Invalid return value\n          Can not assign Integer to Text.",
 					"startColumnIndex": 56,
 					"startRowIndex": 0,
 				},
@@ -4677,7 +4677,7 @@ x = [cb = (v) => v].g()`, {
 					"code": ErrorCode.definitionTypeMismatch,
 					"endColumnIndex": 66,
 					"endRowIndex": 1,
-					"message": "Definition type mismatch.\nCan not assign [cb: (x: Integer) -> Integer] to [cb: (x: Integer) :> Text].\n  Invalid value for field 'cb'\n    Invalid return value\n      Can not assign Integer to Text.",
+					"message": "Definition type mismatch.\nCan not assign [cb: (x: Integer) -> TypeOf(x)] to [cb: (x: Integer) :> Text].\n  Invalid value for field 'cb'\n    Invalid return value\n      Can not assign Integer to Text.",
 					"startColumnIndex": 58,
 					"startRowIndex": 1,
 				},
@@ -4707,7 +4707,7 @@ g((x) => x)`, {
 					"code": ErrorCode.definitionTypeMismatch,
 					"endColumnIndex": 41,
 					"endRowIndex": 0,
-					"message": "Definition type mismatch.\nCan not assign (x: Integer) -> Integer to Or(Empty (x: Integer) :> Text).\n  Invalid return value\n    Can not assign Integer to Text.",
+					"message": "Definition type mismatch.\nCan not assign (x: Integer) -> TypeOf(x) to Or(Empty (x: Integer) :> Text).\n  Invalid return value\n    Can not assign Integer to Text.",
 					"startColumnIndex": 0,
 					"startRowIndex": 0,
 				},
@@ -8563,7 +8563,8 @@ describe('constant folding', () => {
 		const expressions = parsed.checked?.expressions ?? [];
 		const last = expressions[expressions.length - 1] as ParseSingleDefinition;
 		const type = getTypeInfo(parsed.checkResult!, last.value)?.type;
-		return type && typeToString(resolvePlaceholders(type), 0, 5);
+		// Wie im Hover: Ein Funktionstyp zeigt seine Parameter mit ihren Schranken.
+		return type && typeToString(eraseToBounds(type), 0, 5);
 	}
 
 	//#region 5a Faltung greift
@@ -9083,7 +9084,7 @@ describe('bedingte Typen', () => {
 	// Der Hover zeigt die aufgelöste Union, mit Alias statt ausgeschriebenem Dictionary.
 	it('K12 Hover', () => {
 		const type = getSymbolTypeInfo(coreLibCheckResult, builtInSymbols['add'])?.type;
-		expect(type && typeToString(resolvePlaceholders(type), 0, 0))
+		expect(type && typeToString(eraseToBounds(type), 0, 0))
 			.to.equal('(...args: List(Rational)) -> Rational');
 	});
 });
@@ -10463,3 +10464,85 @@ g: (a: Text) :> Integer = (...args: Numbers) => 1`, [ErrorCode.definitionTypeMis
 });
 
 //#endregion Aufruf über einen Alias auf einen Funktionstyp
+
+//#region Funktionstyp im Rückgabetyp
+
+// Ein Funktionstyp im Rückgabetyp kann Parameter der umgebenden Funktion nennen (frei) und seine
+// eigenen (gebunden). Der Aufruf der umgebenden Funktion setzt die freien ein, die gebundenen erst
+// der Aufruf des zurückgegebenen Funktionstyps.
+describe('Funktionstyp im Rückgabetyp', () => {
+	const getter = `getter = (value: Integer)
+	:>
+		() :> TypeOf(value)
+	=> () => value
+`;
+	const getter2 = `getter2 = (value: Integer)
+	:>
+		(other: TypeOf(value)) :> TypeOf(other)
+	=> (other) => other
+`;
+	// MapElements bekommt einen Funktionstyp als Wert, dessen Rückgabetyp einen Parameter der
+	// umgebenden Funktion nennt.
+	const mySort = `mySort = (
+	values: Or([] List(Any))
+	compare: (first: TypeOf(values)/ElementType second: TypeOf(values)/ElementType) :> Ordering
+) :> MapElements(TypeOf(values) (value: Any) :> TypeOf(values)/ElementType) => assume(values Any)
+`;
+	it('der Aufruf setzt einen Parameter der umgebenden Funktion im Rückgabetyp ein', () => {
+		expectLastTypeString(getter + 'getter(5)()', '5');
+	});
+	it('der Aufruf setzt einen Parameter der umgebenden Funktion im Parametertyp ein', () => {
+		expectLastTypeString(getter2 + 'getter2(5)', '(other: 5) :> TypeOf(other)');
+	});
+	it('ein eigener Parameter wird erst beim Aufruf des zurückgegebenen Funktionstyps eingesetzt', () => {
+		expectLastTypeString(getter2 + 'getter2(5)(5)', '5');
+	});
+	it('das Argument des zurückgegebenen Funktionstyps wird gegen den eingesetzten Parametertyp geprüft', () => {
+		expectCheck(getter2 + 'getter2(5)(6)', {
+			errors: [
+				{
+					"code": ErrorCode.argumentTypeMismatch,
+					"endColumnIndex": 12,
+					"endRowIndex": 4,
+					"message": "Argument type mismatch.\nInvalid value for parameter 'other'\n  Can not assign 6 to 5.",
+					"startColumnIndex": 11,
+					"startRowIndex": 4,
+				},
+			],
+		});
+	});
+	it('MapElements mit Callback-Typ prüft den Elementtyp am Aufruf', () => {
+		expectErrorCodes(mySort + `f = (values: List(Text)) => values.mySort((first second) => §equal§)
+z: List(Integer) = f([§a§])`, [ErrorCode.definitionTypeMismatch]);
+	});
+	it('MapElements mit Callback-Typ behält die Länge eines Tupels', () => {
+		expectLastTypeString(mySort + `h = (values: [Integer Text]) => values.mySort((first second) => §equal§)
+h([1 §a§])`, '[Or(1 §a§) Or(1 §a§)]');
+	});
+});
+
+//#endregion Funktionstyp im Rückgabetyp
+
+//#region Signatur am Aufruf
+
+// Für Hover und Signaturhilfe hält der Checker je Aufruf die Signatur fest, gegen die er geprüft hat.
+// Ein Parameter, auf den ein anderer Parametertyp verweist, zeigt darin den Typ, den das Argument
+// einsetzt.
+describe('Signatur am Aufruf', () => {
+	const expectCallSiteParameters = reportAtCaller((code: string, parameters: string) => {
+		const parsed = parseCode(code, 'dummy.jul');
+		checkTypes(parsed, {});
+		const call = parsed.checked?.expressions?.at(-1) as ParseFunctionCall;
+		const functionType = getCalledFunctionType(parsed.checkResult!, call);
+		expect(functionType && typeToString(resolvePlaceholders(functionType.ParamsType), 0, 0)).to.equal(parameters);
+	});
+	it('ein Parameter, auf dessen ValueType ein Callback-Typ verweist, bekommt den Stream-Typ des Arguments', () => {
+		expectCallSiteParameters(`s$ = create$(Integer 1)
+s$.subscribe((value: Integer) => log(value))`, `(
+  stream$: Stream(Integer)
+  listener: (value: Integer) :> Any
+)`);
+	});
+});
+
+//#endregion Signatur am Aufruf

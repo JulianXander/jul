@@ -827,7 +827,7 @@ interface CompileTimeTypeBase {
 	 * ist er also noch nicht vergleichbar, übersetzbar oder normalisierbar? Das ist NICHT "enthält
 	 * irgendwo einen Platzhalter": dictionaryLiteral, parameters und lengthOf setzen es bewusst auf
 	 * false (als Ganzes verwendbar, auch mit offenen Feldern), ein alias erbt es nur aus seinen
-	 * Argumenten. Ob eine Ersetzung per argumentContext etwas ändern würde, beantwortet
+	 * Argumenten. Ob das Einsetzen von Argumenten etwas ändern würde, beantwortet
 	 * hasArgumentSubstitution in type-algebra.ts, nicht dieses Flag.
 	 * Pflichtfeld, damit der Compiler jede Konstruktionsstelle erzwingt - wer es vergisst, bekäme
 	 * sonst still `undefined` und damit "verwendbar".
@@ -1011,7 +1011,7 @@ export type ResolvedType = Exclude<CompileTimeType, CompileTimeAliasType>;
  * Eine offene Rechnung: die Anwendung einer Typoperation, die sich nicht ausrechnen ließ, meist weil
  * ein Operand noch auf den Aufrufort wartet. Am Aufruf werden die Operanden eingesetzt, und die
  * Operation wird neu ausgerechnet. Die Relationen behandeln alle Varianten in einem einzigen Fall,
- * siehe docs/offene-rechnungen.md.
+ * siehe „Offene Typen“ in docs/typsystem.md.
  */
 export type CompileTimeOperationType =
 	| NestedReferenceType
@@ -2037,15 +2037,36 @@ export function createNestedReference(source: CompileTimeType, nestedKey: string
 /**
  * Der Typ des Arguments, das ein Aufruf an diesen Parameter übergibt: TypeOf(x) im Rumpf. Das
  * Argument selbst als Typ gelesen (ein nacktes T) ist die offene Rechnung valueOf darauf.
+ *
+ * Eine Referenz ist frei oder gebunden. In
+ * `getter2 = (value: Integer) :> (other: TypeOf(value)) :> TypeOf(other)` ist im inneren Funktionstyp
+ * `TypeOf(other)` gebunden: Der Funktionstyp führt den Parameter selbst ein, eingesetzt wird erst beim
+ * Aufruf dieses Funktionstyps. `TypeOf(value)` ist dort frei, es gehört zur umgebenden Funktion und
+ * wird beim Aufruf von getter2 eingesetzt.
+ * - Frei (functionRef gesetzt): Verweis über die Identität einer Funktion, solange deren Rumpf geprüft
+ *   wird oder ihre Signatur noch entsteht.
+ * - Gebunden (depth gesetzt): in einer fertigen Signatur. Am Ende eines Funktionsliterals oder
+ *   Funktionstyp-Literals werden die Referenzen auf die eigenen Parameter gebunden (closeSignature
+ *   in type-algebra.ts). Ihre Bedeutung hängt danach an der Lage im Typ, nicht an einem Objekt: Ein
+ *   Neubau des Funktionstyps lässt sie gültig, und das Einsetzen einer äußeren Funktion lässt sie
+ *   unberührt. Stichwort: locally nameless.
  */
 export interface ParameterReference extends CompileTimeTypeBase {
 	readonly julType: 'parameterReference';
 	name: string;
 	index: number;
 	/**
-	 * Muss nach dem Erzeugen gesetzt werden.
+	 * Nur bei einer freien Referenz. Muss nach dem Erzeugen gesetzt werden.
 	 */
 	functionRef?: FunctionIdentity;
+	/**
+	 * Nur bei einer gebundenen Referenz: Zahl der Funktionstypen zwischen der Referenz und ihrem
+	 * Binder, 0 ist der innerste umgebende Funktionstyp. In `(a: Integer) :> (b: Integer) :> TypeOf(a)`
+	 * hat `TypeOf(a)` die Tiefe 1.
+	 */
+	depth?: number;
+	/** Nur bei einer gebundenen Referenz: der deklarierte Typ des Parameters, relativ zu seinem Binder. */
+	upperBound?: CompileTimeType;
 }
 
 /**
@@ -2064,6 +2085,24 @@ export function createCompileTimeValueAsType(Source: CompileTimeType): CompileTi
 		isDeferred: Source.isDeferred,
 		id: id,
 	}));
+}
+
+/** Eine gebundene Referenz, siehe ParameterReference. Nur closeSignature erzeugt sie. */
+export function createBoundParameterReference(
+	name: string,
+	index: number,
+	depth: number,
+	upperBound: CompileTimeType | undefined,
+): ParameterReference {
+	return {
+		julType: 'parameterReference',
+		name: name,
+		index: index,
+		depth: depth,
+		upperBound: upperBound,
+		isDeferred: true,
+		id: nextTypeId++,
+	};
 }
 
 export function createParameterReference(name: string, index: number): ParameterReference {

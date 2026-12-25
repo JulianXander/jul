@@ -782,3 +782,9 @@
 2026-12-25 01:43:30	b39282dc+	-	ADV-DEV-56627	yugioh	parse+check	5	24676.03	26544.09	26544.09	sort, toList, toDictionary mit bedingtem Rückgabetyp
 2026-12-25 01:43:30	b39282dc+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1490.63	1528.50	1528.50	sort, toList, toDictionary mit bedingtem Rückgabetyp
 2026-12-25 01:43:30	b39282dc+	-	ADV-DEV-56627	yugioh	parse	5	116.24	129.57	129.57	sort, toList, toDictionary mit bedingtem Rückgabetyp
+2026-12-25 09:06:33	2bccb244+	-	ADV-DEV-56627	yugioh	parse+check	5	25867.76	26575.98	26575.98	vor gebundene Parameter
+2026-12-25 09:06:33	2bccb244+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1528.28	1720.22	1720.22	vor gebundene Parameter
+2026-12-25 09:06:33	2bccb244+	-	ADV-DEV-56627	yugioh	parse	5	113.48	146.77	146.77	vor gebundene Parameter
+2026-12-25 09:25:07	2bccb244+	-	ADV-DEV-56627	yugioh	parse+check	5	25420.36	25860.51	25860.51	gebundene Parameter Schritt 2+3
+2026-12-25 09:25:07	2bccb244+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1359.66	1431.52	1431.52	gebundene Parameter Schritt 2+3
+2026-12-25 09:25:07	2bccb244+	-	ADV-DEV-56627	yugioh	parse	5	121.96	125.03	125.03	gebundene Parameter Schritt 2+3
