@@ -779,3 +779,6 @@
 2026-12-24 12:45:17	8266a632+	-	ADV-DEV-56627	yugioh	parse+check	5	25353.39	26535.54	26535.54	nach: Stacktrace bei fehlgeschlagenen Tests
 2026-12-24 12:45:17	8266a632+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1628.47	1652.24	1652.24	nach: Stacktrace bei fehlgeschlagenen Tests
 2026-12-24 12:45:17	8266a632+	-	ADV-DEV-56627	yugioh	parse	5	122.35	144.86	144.86	nach: Stacktrace bei fehlgeschlagenen Tests
+2026-12-25 01:43:30	b39282dc+	-	ADV-DEV-56627	yugioh	parse+check	5	24676.03	26544.09	26544.09	sort, toList, toDictionary mit bedingtem Rückgabetyp
+2026-12-25 01:43:30	b39282dc+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1490.63	1528.50	1528.50	sort, toList, toDictionary mit bedingtem Rückgabetyp
+2026-12-25 01:43:30	b39282dc+	-	ADV-DEV-56627	yugioh	parse	5	116.24	129.57	129.57	sort, toList, toDictionary mit bedingtem Rückgabetyp

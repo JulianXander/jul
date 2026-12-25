@@ -1979,6 +1979,42 @@ g = () => f([1 2 3] (index: Not(GreaterInteger(3))) => [])`);
 		expectCheck(`f = (values: List(Text)) :> Or([] List(Text)) =>
 	values.sort((first second) => compareOrdinal(first second))`);
 	});
+	// sort ordnet nur um: Eine nichtleere Liste bleibt nichtleer, Empty bleibt Empty.
+	it('sort-of-non-empty-list-is-non-empty', () => {
+		expectCheck(`f = (values: List(Text)) :> List(Text) =>
+	values.sort((first second) => compareOrdinal(first second))`);
+	});
+	it('sort-of-narrowed-list-is-non-empty', () => {
+		expectCheck(`f = (values: Or([] List(Text))) :> List(Text) =>
+	values ?
+		[Empty] => [§a§]
+	values.sort((first second) => compareOrdinal(first second))`);
+	});
+	it('sort-of-empty-is-empty', () => {
+		expectCheck(`f = (values: []) :> [] =>
+	values.sort((first second) => compareOrdinal(first second))`);
+	});
+	it('sort-of-tuple-is-non-empty', () => {
+		expectCheck(`f = (values: [Integer Integer]) :> List(Integer) =>
+	values.sort((first second) => §equal§)`);
+	});
+	// toDictionary und toList ändern nur die Form der Kollektion: Was nicht leer ist, bleibt nicht leer.
+	it('to-dictionary-of-non-empty-list-is-non-empty', () => {
+		expectCheck(`f = (values: List(Text)) :> Dictionary(Text) =>
+	values.toDictionary((value) => value (value) => value)`);
+	});
+	it('to-dictionary-of-empty-is-empty', () => {
+		expectCheck(`f = (values: []) :> [] =>
+	values.toDictionary((value) => value (value) => value)`);
+	});
+	it('to-list-of-non-empty-dictionary-is-non-empty', () => {
+		expectCheck(`f = (dictionary: Dictionary(Integer)) :> List(Integer) =>
+	dictionary.toList()`);
+	});
+	it('to-list-of-empty-is-empty', () => {
+		expectCheck(`f = (dictionary: []) :> [] =>
+	dictionary.toList()`);
+	});
 	it('sort-callback-must-return-ordering', () => {
 		expectCheck(`f = (values: List(Integer)) =>
 	values.sort((first second) => §smaller§)`, {

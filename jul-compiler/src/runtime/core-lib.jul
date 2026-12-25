@@ -998,7 +998,11 @@ sort = native(
 			first: TypeOf(values)/ElementType
 			second: TypeOf(values)/ElementType
 		) :> Ordering
-	) :> Or([] List(TypeOf(values)/ElementType))
+	)
+		:>
+			TypeOf(values) :?
+				[Empty] => Empty
+				() => List(TypeOf(values)/ElementType)
 	js§
 		(values, compare) => {
 			if (!values) {
@@ -1246,7 +1250,11 @@ toDictionary = native(
 				Not(GreaterInteger(length(values)))
 			)
 		) :> Any
-	) :> Or([] Dictionary(TypeOf(getValue)/ReturnType))
+	)
+		:>
+			TypeOf(values) :?
+				[Empty] => Empty
+				() => Dictionary(TypeOf(getValue)/ReturnType)
 	js§
 		(values, getKey, getValue) => {
 			if (!values) {
@@ -1382,7 +1390,11 @@ removeField = native(
 toList = native(
 	(
 		dictionary: Or([] Dictionary(Any))
-	) -> Or([] List(TypeOf(dictionary)/ElementType))
+	)
+		->
+			TypeOf(dictionary) :?
+				[Empty] => Empty
+				() => List(TypeOf(dictionary)/ElementType)
 	js§
 		dictionary => {
 			if (!dictionary) {
