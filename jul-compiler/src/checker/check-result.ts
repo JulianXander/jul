@@ -1,6 +1,6 @@
 import type { BranchCoverage } from './branch-coverage.js';
 import { CompilerError } from '../compiler-errors.js';
-import { CompileTimeAliasType, CompileTimeFunctionType, CompileTimeType, forEachChild, FunctionIdentity, getNodeSymbols, ParsedFile, ParseExpressionBase, ParseFunctionCall, PositionedExpression, PositionedExpressionBase, SymbolDefinition, SymbolTable, TypeInfo } from '../syntax-tree.js';
+import { CompileTimeAliasType, CompileTimeFunctionType, CompileTimeType, forEachChild, FunctionIdentity, getNodeSymbols, ParsedFile, ParseExpressionBase, ParseFunctionCall, PositionedExpression, PositionedExpressionBase, SymbolDefinition, SymbolTable, TypeInfo, type NoUpperBoundView } from '../syntax-tree.js';
 
 /**
  * Was ein Prüflauf über eine Datei herausfindet: Typen der Ausdrücke und Symbole, was an Aufrufen
@@ -203,7 +203,7 @@ export function getExpectedType(result: CheckResult, expression: ParseExpression
 	return expression && result.expectedTypes[getId(result, expression)];
 }
 
-export function setExpectedType(result: CheckResult, expression: ParseExpressionBase, expectedType: CompileTimeType): void {
+export function setExpectedType(result: CheckResult, expression: ParseExpressionBase, expectedType: NoUpperBoundView): void {
 	result.expectedTypes[getId(result, expression)] = expectedType;
 }
 

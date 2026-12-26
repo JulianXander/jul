@@ -83,6 +83,9 @@ import {
 	mapChildTypes,
 	type FunctionIdentity,
 	type FunctionTypeFacts,
+	type NoUpperBoundView,
+	type UpperBoundView,
+	type UpperBoundViewOf,
 } from '../syntax-tree.js';
 import { elementsEqual, fieldsEqual, isDefined, isNonEmpty, map, mapDictionary } from '../util.js';
 import { checkerStats, resultContext } from './checker-stats.js';
@@ -1416,8 +1419,8 @@ function abstractIdentity(type: CompileTimeType, identity: FunctionIdentity): Co
  */
 export function createClosedFunctionType(
 	identity: FunctionIdentity,
-	paramsType: CompileTimeType,
-	returnType: CompileTimeType,
+	paramsType: NoUpperBoundView,
+	returnType: NoUpperBoundView,
 	purity: TypePurity,
 	facts?: FunctionTypeFacts,
 ): CompileTimeFunctionType {
@@ -1748,8 +1751,8 @@ function dereferenceParameterFromArgumentType(
  * (returnPrefixArgumentType), denn erst der Aufrufort kennt den konkreten Typ.
  * Zum Nachschlagen eines Feldes oder Index gibt es getLookupType.
  */
-export function resolvePlaceholders(rawType: CompileTimeType): CompileTimeType {
-	return traversePlaceholders(rawType, undefined);
+export function resolvePlaceholders(rawType: CompileTimeType): UpperBoundView {
+	return traversePlaceholders(rawType, undefined) as UpperBoundView;
 }
 
 /**
@@ -1761,6 +1764,8 @@ export function resolvePlaceholders(rawType: CompileTimeType): CompileTimeType {
  * aufgeschobenen Knoten, der für Generizität nötig ist.
  * Nur zum Nachschlagen und Prüfen, nie zum Speichern (siehe resolvePlaceholders).
  */
+export function getLookupType(rawType: UpperBoundView): UpperBoundView;
+export function getLookupType(rawType: CompileTimeType): CompileTimeType;
 export function getLookupType(rawType: CompileTimeType): CompileTimeType {
 	return (rawType.julType === 'and' || rawType.julType === 'or')
 		&& isDeferredType(rawType)
@@ -5210,6 +5215,8 @@ function dereferenceAliasApplication(
  * Die Schleifengrenze ist eine Notbremse: unproduktive Zyklen meldet bereits JUL5170, aber ein
  * hängender Language Server wäre ein schlechterer Ausgang als ein ungenauer Typ.
  */
+export function resolveAlias(type: UpperBoundView): UpperBoundViewOf<ResolvedType>;
+export function resolveAlias(type: CompileTimeType): ResolvedType;
 export function resolveAlias(type: CompileTimeType): ResolvedType {
 	let current = type;
 	for (let depth = 0; current.julType === 'alias'; depth++) {
@@ -5259,6 +5266,8 @@ function getFirstParameterType(rawParamsType: CompileTimeType): CompileTimeType 
 	return getElementTypeAtIndex(rawParamsType, 0) ?? builtinAny;
 }
 
+export function valueOf(type: UpperBoundView): UpperBoundView;
+export function valueOf(type: CompileTimeType | undefined): CompileTimeType;
 export function valueOf(type: CompileTimeType | undefined): CompileTimeType {
 	if (!type) {
 		return builtinAny;
@@ -5365,6 +5374,8 @@ export function valueOf(type: CompileTimeType | undefined): CompileTimeType {
  * gefaltet (tryFoldPredicate): Zwei berechnete Werte mit gleichem Typ können verschieden sein.
  * valueOf bleibt für die Operanden von Typfunktionen: In GreaterInteger(count) ist count ein Wert.
  */
+export function readValueAsType(type: UpperBoundView): UpperBoundView;
+export function readValueAsType(type: CompileTimeType | undefined): CompileTimeType;
 export function readValueAsType(type: CompileTimeType | undefined): CompileTimeType {
 	if (!type) {
 		return builtinAny;
@@ -5452,12 +5463,12 @@ function createUnknownValuePredicate(upperBound: CompileTimeType): CompileTimeTy
  * Die Wiederholung darf nur beweisen, nie ablehnen: Aufgelöst verliert ein Platzhalter seine
  * Bedeutung als Typwert, aus dem Prädikat p in (a: p) würde ein gewöhnlicher Funktionstyp.
  */
-export function getArgumentsAssignability(argsType: CompileTimeType, paramsType: CompileTimeType): TypeAssignability {
+export function getArgumentsAssignability(argsType: CompileTimeType, paramsType: NoUpperBoundView): TypeAssignability {
 	const assignability = isTypeAssignable(argsType, paramsType);
 	if (assignability.assignable !== undefined) {
 		return assignability;
 	}
-	const resolvedAssignability = isTypeAssignable(resolvePlaceholders(argsType), resolvePlaceholders(paramsType));
+	const resolvedAssignability = isTypeAssignable(resolvePlaceholders(argsType), upperBoundAsTarget(resolvePlaceholders(paramsType)));
 	return resolvedAssignability.assignable === true
 		? resolvedAssignability
 		: assignability;
@@ -5467,7 +5478,7 @@ export function getArgumentsAssignability(argsType: CompileTimeType, paramsType:
  * Liegt jeder Wert von type in superType? true bewiesen ja, false bewiesen nein, undefined unbekannt.
  * Immer mit === true bzw. === false vergleichen: !isSubtypeOf(…) hieße "nein oder unbekannt".
  */
-export function isSubtypeOf(type: CompileTimeType, superType: CompileTimeType): boolean | undefined {
+export function isSubtypeOf(type: CompileTimeType, superType: NoUpperBoundView): boolean | undefined {
 	return isTypeAssignable(type, superType).assignable;
 }
 
@@ -5480,14 +5491,24 @@ export function isSubtypeOf(type: CompileTimeType, superType: CompileTimeType): 
  * type wird gelesen, wie es übergeben ist.
  */
 export function isNeverAssignable(type: CompileTimeType, superType: CompileTimeType): boolean {
-	return isTypeAssignable(type, resolvePlaceholders(superType)).assignable === false;
+	return isTypeAssignable(type, upperBoundAsTarget(resolvePlaceholders(superType))).assignable === false;
+}
+
+/**
+ * Die Schranken-Sicht als Ziel einer Relation. Verlässlich ist dann nur ein „passt nicht“, gewollt
+ * ist das allein in isNeverAssignable. Jeder weitere Aufruf ist eine bekannte Lücke: Er übernimmt
+ * ein „passt“, das nur für irgendeinen Aufrufer gilt, oder fragt „passt für jeden Aufrufer?“ und
+ * meldet dann nur einen Teil der Fehler.
+ */
+export function upperBoundAsTarget(view: UpperBoundView): NoUpperBoundView {
+	return view as CompileTimeType;
 }
 
 const assignableResult: TypeAssignability = { assignable: true };
 
 export function isTypeAssignable(
 	argumentsType: CompileTimeType,
-	targetType: CompileTimeType,
+	targetType: NoUpperBoundView,
 ): TypeAssignability {
 	// Jeder Typ passt zu sich selbst, auch Any und Invalid.
 	if (argumentsType === targetType) {

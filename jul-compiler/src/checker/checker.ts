@@ -146,6 +146,7 @@ import {
 	isParametersType,
 	isNeverAssignable,
 	isSubtypeOf,
+	upperBoundAsTarget,
 	isUnnamedParameters,
 	isTupleType,
 	isTypeAssignable,
@@ -2723,7 +2724,7 @@ function inferType(
 			}
 			if (typeGuard) {
 				const typeGuardType = getTypeInfo(checkContext.result, typeGuard);
-				const dereferencedTargetType = typeGuardType && readValueAsType(resolvePlaceholders(typeGuardType.type));
+				const dereferencedTargetType = typeGuardType && upperBoundAsTarget(readValueAsType(resolvePlaceholders(typeGuardType.type)));
 				const assignability = dereferencedTargetType && isTypeAssignable(resolvePlaceholders(typeInfo.type), dereferencedTargetType);
 				if (assignability && assignability.assignable === false) {
 					const assignmentError = typeErrorToString(assignability.error);
@@ -2844,7 +2845,7 @@ function inferType(
 					setInferredType(typeGuard, typeContext, undefined, checkContext);
 					checkTypeGuardIsType(checkContext.result, typeGuard, errors);
 					// TODO check value?
-					const assignability = getTypeInfo(checkContext.result, typeGuard) && isTypeAssignable(fieldType, readValueAsType(resolvePlaceholders(getTypeInfo(checkContext.result, typeGuard)!.type)));
+					const assignability = getTypeInfo(checkContext.result, typeGuard) && isTypeAssignable(fieldType, upperBoundAsTarget(readValueAsType(resolvePlaceholders(getTypeInfo(checkContext.result, typeGuard)!.type))));
 					if (assignability && assignability.assignable === false) {
 						errors.push({
 							code: ErrorCode.destructuringFieldTypeMismatch,
@@ -3484,7 +3485,7 @@ function inferType(
 				// Roh: Ein Platzhalter (z.B. TypeOf(values)/ElementType) wird je Aufruf aufgelöst,
 				// nicht hier mit dem an der Deklaration sichtbaren Parametertyp fest verdrahtet.
 				const rawDeclaredReturnType = valueOf(getTypeInfo(checkContext.result, declaredReturnType)!.type);
-				const dereferencedDeclaredReturnType = resolvePlaceholders(rawDeclaredReturnType);
+				const dereferencedDeclaredReturnType = upperBoundAsTarget(resolvePlaceholders(rawDeclaredReturnType));
 				const returnAssignability = isTypeAssignable(resolvePlaceholders(inferredReturnType), dereferencedDeclaredReturnType);
 				reportUnknown(returnAssignability, checkContext, 'Return', inferredReturnType, dereferencedDeclaredReturnType, last(expression.body) ?? expression);
 				if (returnAssignability.assignable === false) {
@@ -5158,7 +5159,7 @@ function checkAssume(
 	// Ein weggelassenes Argument ist Empty, als Zieltyp also der Typ Empty.
 	const valueType = resolvePlaceholders(argTypes[0] ?? builtinEmpty);
 	const targetType = argTypes[1]
-		? resolvePlaceholders(readValueAsType(argTypes[1]))
+		? upperBoundAsTarget(resolvePlaceholders(readValueAsType(argTypes[1])))
 		: builtinEmpty;
 	if (isTypeAssignable(valueType, targetType).assignable !== true) {
 		if (isTestFilePath(filePath)) {

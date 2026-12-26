@@ -198,3 +198,9 @@ Schranke) als Funktionen der Typalgebra anbieten, die roh nehmen. Dann ist auch 
   (Schritt 4). Der Plan sah vorher die Marke als vollständigen Schutz und jedes Ziel als Fehler vor.
 - Schritt 2 erledigt (2026-12-26): `isNeverAssignable` in `type-algebra.ts`, die vier Stellen
   umgestellt. Suite unverändert (nur die drei roten Tests aus Schritt 6), Zähler im Bench gleich.
+- Schritt 3 erledigt (2026-12-26): Marke `UpperBoundView` mit `NoUpperBoundView` an den Zielen
+  und Speicherstellen, Überladungen der vier Leser. Die ausdrückliche Umwandlung heißt
+  `upperBoundAsTarget`, gewollt nur in `isNeverAssignable`. Die übrigen Aufrufe sind genau die
+  erwarteten: Rückgabe, Annotation, Feld-Annotation (Schritt 6), `getArgumentsAssignability` und
+  `checkAssume` (Schritt 4). Emitter und Language Server brauchten keine Änderung. Suite, Language
+  Server und LSP-Snapshot unverändert, Zähler im Bench gleich.

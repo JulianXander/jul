@@ -742,7 +742,7 @@ export interface TypeInfo {
 	 * Für Prüfung und Anzeige stattdessen resolvePlaceholders() aufrufen - das löst die Platzhalter
 	 * auf, wirft dabei aber Nicht-Auflösbares auf Any.
 	 */
-	type: CompileTimeType;
+	type: NoUpperBoundView;
 }
 
 export interface CompileTimeDictionary { [key: string]: CompileTimeType; }
@@ -954,6 +954,17 @@ function getIds(types: readonly CompileTimeType[]): string {
 }
 
 //#endregion Interning
+
+declare const upperBoundView: unique symbol;
+/**
+ * Ein Typ, gegen die Schranken seiner Platzhalter aufgelöst (resolvePlaceholders). Als Quelle einer
+ * Relation richtig, als Ziel nur zum Ausschließen (isNeverAssignable), gespeichert nie. Die Marke
+ * existiert nur für TypeScript. Sie geht verloren, sobald aus der Sicht ein neuer Typ gebaut wird.
+ */
+export type UpperBoundViewOf<T extends CompileTimeType> = T & { readonly [upperBoundView]: true };
+export type UpperBoundView = UpperBoundViewOf<CompileTimeType>;
+/** Ein Typ, der keine Schranken-Sicht ist: Ziel einer Relation, gespeicherter Typ. */
+export type NoUpperBoundView = CompileTimeType & { readonly [upperBoundView]?: never };
 
 export type CompileTimeType =
 	| NeverType
@@ -1741,8 +1752,8 @@ export function getFunctionTypeFacts(functionType: CompileTimeFunctionType): Fun
  * Objekte ohne sie nicht um leere Eigenschaften wachsen.
  */
 export function createCompileTimeFunctionType(
-	ParamsType: CompileTimeType,
-	ReturnType: CompileTimeType,
+	ParamsType: NoUpperBoundView,
+	ReturnType: NoUpperBoundView,
 	purity: TypePurity,
 	aliasName?: string,
 	extras?: FunctionTypeFacts,
