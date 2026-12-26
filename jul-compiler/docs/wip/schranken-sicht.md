@@ -106,6 +106,36 @@ Die Ursache ist, dass `traversePlaceholders` drei Dinge in einem Durchlauf tut: 
 `LengthOf` zum Längen-Term, `KeyOf`, exakt) und freie Platzhalter durch ihre Schranke ersetzen. Nur
 das Letzte ist eine Näherung, und nur das Letzte hat eine Richtung, die der Durchlauf nicht kennt.
 
+### Die Identität eines Werts entsteht in der Näherung
+
+Ein Parameter im Rumpf hat zwei Darstellungen, die beide genau seinen Wert bezeichnen:
+
+- roh als `parameterReference` (`TypeOf(values)`, `LengthOf(TypeOf(values))`, `KeyOf(TypeOf(d))`)
+- aufgelöst als seine Schranke mit einem Wert-Term ([laengen-terme.md](../backlog/laengen-terme.md)):
+  `List(Integer)` mit `Length = len(values)`, `Dictionary(Integer)` mit `Keys = keys(d)`. Daraus
+  werden `LengthOf` und `KeyOf` zu Knoten, die über den Term vergleichen (`isAtMostLength`,
+  `hasSameKeys`).
+
+Die zweite Darstellung entsteht nur im Blatt der Näherung (`case 'parameterReference'` mit
+`withValueTerm`, ein Feldpfad in `traverseOperation`). Wer vergleicht, ob ein Index höchstens die
+Länge ist oder ein Schlüssel zu einem Dictionary gehört, braucht deshalb beide Seiten nach oben
+genähert. Das ist heute zufällig überall so.
+
+Mit Varianz bricht es. Unter `Not` wird `TypeOf(values)` nach unten genähert, also zu `Never`, und
+der Term geht verloren. Probelauf (Patch `schritt6-varianz.patch` im Scratchpad, nicht im Repo):
+
+- Der Callback-Index `And(PositiveInteger Not(GreaterInteger(length(values))))` und das Typmuster
+  `[GreaterInteger(values.length())]` beweisen nichts mehr: `get-element.jul` meldet
+  `Can not assign Empty to Integer`.
+- `d.hasField(id) ? [false] => 0` und danach `d.getField(id)`: Der Contract legt `KeyOf(d)` mit Term
+  ab, der Kopf von `getField` bleibt beim rohen Entscheiden `KeyOf(TypeOf(d))`. Beide meinen
+  dasselbe, passen aber nicht zueinander (zwei `KeyOf`-Tests rot).
+- Ein roher Contract hilft nicht (in einer Kopie probiert): Die Längen-Tests der Verengung über
+  `greaterInteger(values.length())` werden rot, die `hasField`-Tests bleiben rot.
+
+Ein Wert-Term ist keine Näherung. `LengthOf(TypeOf(values))` ist die Länge genau dieses Werts, in
+jeder Richtung. Gerechnet wird er aber aus der Schranke, und deshalb hängt er heute an der Richtung.
+
 ## Lösung
 
 1. **Zwei Fragen, zwei Funktionen in der Typalgebra:**
@@ -132,7 +162,28 @@ das Letzte ist eine Näherung, und nur das Letzte hat eine Richtung, die der Dur
    - keine: die Bedingung eines bedingten Typs. Oben die Vereinigung der möglichen Zweige, unten ihr
      Schnitt.
 
-   Einsetzen und Ausrechnen bleiben exakt und ohne Richtung. `resolvePlaceholders` ist danach die
+   Einsetzen und Ausrechnen bleiben exakt und ohne Richtung. Zum Ausrechnen gehören die Wert-Terme:
+   - **Eine eigene exakte Operation für die Wert-Terme** (Name etwa `resolveValueTerms`): Sie ersetzt
+     `LengthOf`, `KeyOf` und Feldpfade über einen Parameter durch ihre Term-Form und lässt jeden
+     anderen Platzhalter roh. Keine Näherung, keine Richtung, eigener Cache. Für die Term-Form liest
+     sie die Schranke, mit der Schranke wird aber nichts ersetzt außer im Operanden einer
+     wertgebundenen Rechnung.
+   - **Wertgebundene Operanden in der Näherung:** Der Operand von `LengthOf` und `KeyOf` wird nicht in
+     der Richtung der Stelle genähert, sondern zur Term-Form ausgerechnet, oben wie unten. Gibt es
+     keinen Term (eine Quelle ohne Pfad), ist die Rechnung eine echte Näherung: oben aus der
+     Schranke wie heute, unten `Never`.
+   - **Bedingte Typen** entscheiden ihren Zweig auf den exakten Formen von Operanden und Köpfen:
+     „trifft sicher“ mit dem Kopf als rigidem Ziel, „trifft sicher nicht“ über die oberen Schranken.
+     Genähert werden nur die Ergebnisse, oben als Vereinigung der möglichen Zweige, unten nur der
+     eine, der sicher trifft. Damit trifft ein Operand mit der Schranke `KeyOf(d)` den Kopf
+     `KeyOf(d)` sicher, und ein Kopf `[TypeOf(y)]` beweist kein „trifft sicher“ mehr.
+   - **Der Contract** legt die exakte Form ab statt der Sicht (heute `resolvePlaceholders`, wenn die
+     Grenze eine Länge oder Schlüssel eines Parameters ist). Das ist dieselbe Frage, nur richtig
+     gestellt: Gebraucht wird der Term, nicht die Schranke.
+   - **Wer Identität vergleicht** (`isAtMostLength`, `hasSameKeys`, `getElementTypeWithinLength`),
+     bekommt die exakte Form statt beider Seiten nach oben genähert.
+
+   `resolvePlaceholders` ist danach die
    Näherung nach oben, der Name `UpperBoundView` stimmt, `isNeverAssignable` und jede Quelle, die
    gegen die Sicht liest, sind korrekt. Die gespeicherten Sichten (Spread, Nachschlagen, Tupel zu
    Liste) sind dann nur noch ungenau. Vorbild: `ApproximatingTypeMap` in Scala 3,
@@ -184,13 +235,32 @@ Schranke) als Funktionen der Typalgebra anbieten, die roh nehmen. Dann ist auch 
    Ziel, ist damit nichts über die Quelle bewiesen. Bei der Fehlersuche harmlos (nur eine
    Position), beim erwarteten Typ eines Dictionary-Literals kann ein möglicher Zweig der Union
    wegfallen.
-6. **Näherung mit Varianz** (siehe Lösung, Punkt 3). Zuerst die Aufrufer von `traversePlaceholders`
-   danach trennen, ob sie einsetzen, ausrechnen oder nähern. Rote Tests:
-   - unter `Not`: `unknown-reported-for-false-branch-of-predicate-with-open-head` (steht schon im
-     Arbeitsbaum)
-   - Parameterposition: `z: (a: Integer) :> Any = f` mit `f: (a: TypeOf(y)) :> Any`
-   - Ziel von `isNeverAssignable` unter `Not`: erst einen Fall finden, an dem sich das zeigt
-   Vorher und nachher messen, `resolvePlaceholders` ist heiß.
+6. **Näherung mit Varianz** (siehe Lösung, Punkt 3), in dieser Reihenfolge. 6.1 bis 6.3 ändern das
+   Verhalten nicht und sind je ein eigener Commit, 6.4 und 6.5 gehen nur zusammen mit Schritt 7
+   ins Repo (die Sicht als Ziel der Rumpfprüfung wird mit Varianz größer, ein Fehler im Test
+   `expected-type-placeholder-of-enclosing-function` ginge sonst verloren).
+   1. **`resolveValueTerms`** einführen, exakt, mit eigenem Cache. Tests in `type-algebra.test.ts`:
+      `LengthOf(TypeOf(values))` wird zur Länge mit dem Term von `values`, `KeyOf(TypeOf(d))` zu den
+      Schlüsseln mit dem Term von `d`, `a/past` als Pfad, `TypeOf(x)` bleibt roh.
+   2. **Identitätsvergleiche** auf die exakte Form umstellen. Wo heute beide Seiten nach oben genähert
+      werden, damit `isAtMostLength` oder `hasSameKeys` greift, die exakte Form nehmen. Erst die
+      Stellen auflisten (Rumpfprüfung, Aufruf, `dereferenceNestedKeyFromObject`), dann je Stelle.
+   3. **Contract** mit der exakten Form. Die Längen-Tests der Verengung und die `hasField`-Tests
+      bleiben grün, das ist der Beleg.
+   4. **Varianz und wertgebundene Operanden** (Patch `schritt6-varianz.patch` als Ausgangspunkt).
+      Rote Tests im Arbeitsbaum: `resolved-type-under-not-is-upper-bound`,
+      `resolved-function-type-with-open-parameter-is-upper-bound`. Dazu ein Test, dass der
+      Callback-Index unter `Not` seinen Term behält (heute grün, mit dem Patch rot).
+   5. **Bedingte Typen** auf den exakten Formen entscheiden. Test: Ein Kopf `[TypeOf(y)]` beweist kein
+      „trifft sicher“ (`x ? …` über einen bedingten Rückgabetyp mit diesem Kopf), `KeyOf(d)` gegen
+      `KeyOf(d)` trifft sicher.
+   6. Ziel von `isNeverAssignable` unter `Not`: einen Fall suchen, an dem sich der Fehler zeigt, sonst
+      begründen, warum keiner entsteht.
+
+   Vorher und nachher messen, `resolvePlaceholders` ist heiß. Offen: die Varianz der Argumente
+   einer Typfunktion (`Tree(T)`), die heute gleichläufig traversiert werden, auch wenn `T` im Rumpf
+   des Alias an einer Parameterposition steht. Vor 6.4 prüfen, ob es solche Aliase gibt, und dann
+   entscheiden.
 7. **Rumpf rigid prüfen** an Rückgabe, Annotation und Feld-Annotation. Die roten Tests stehen
    schon in `checker.test.ts`:
    - `return-type-mismatch-constant-against-open-return-type`
@@ -278,3 +348,8 @@ Schranke) als Funktionen der Typalgebra anbieten, die roh nehmen. Dann ist auch 
     `isNeverAssignable`. Nach Schritt 6 sind gespeicherte Sichten nur noch ungenau, die Durchsicht
     beschränkt sich dann auf Ziele und abgezogene Typen.
   - Daraus der Befund „Die Sicht ist nur mit Varianz eine obere Schranke“ und Schritt 6.
+- Schritt 6 erster Anlauf (2026-12-26, zurückgenommen, als Patch `schritt6-varianz.patch` im
+  Scratchpad): Varianz in der Traversierung, bedingte Typen auf rohen Typen entschieden. Die beiden
+  Tests der Sicht wurden grün, rot wurden zwei `KeyOf`-Tests, `get-element.jul` und
+  `expected-type-placeholder-of-enclosing-function`. Daraus der Befund „Die Identität eines Werts
+  entsteht in der Näherung“ und die Unterschritte von Schritt 6.
