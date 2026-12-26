@@ -16,6 +16,9 @@ import {
 	createCompileTimeBoundType,
 	createCompileTimeComplementType,
 	createCompileTimeDictionaryLiteralType,
+	createCompileTimeDictionaryType,
+	createCompileTimeKeyOfType,
+	createCompileTimeLengthOfType,
 	toRequiredFields,
 	createCompileTimeFunctionType,
 	createCompileTimeListType,
@@ -44,6 +47,7 @@ import {
 	dereferenceIndexFromObject,
 	isTypeAssignable,
 	resolvePlaceholders,
+	resolveValueTerms,
 	spreadDictionaryTypes,
 	typeEquals,
 	typeToString,
@@ -823,5 +827,65 @@ describe('Interning und Caches', () => {
 		const reference = createParameterReference('a', 0, identity);
 		expect(resolvePlaceholders(reference)).to.equal(builtinInteger);
 		expect(resolvePlaceholders(reference)).to.equal(builtinInteger);
+	});
+});
+
+describe('Wert-Terme', () => {
+	const identity = createFunctionIdentity(createParametersType([
+		{ name: 'values', type: createCompileTimeListType(builtinInteger) },
+		{ name: 'd', type: createCompileTimeDictionaryType(builtinInteger) },
+		{ name: 'a', type: builtinAny },
+		{ name: 'x', type: builtinInteger },
+	]));
+	const values = createParameterReference('values', 0, identity);
+	const d = createParameterReference('d', 1, identity);
+	const a = createParameterReference('a', 2, identity);
+	const x = createParameterReference('x', 3, identity);
+
+	it('laenge-eines-parameters-wird-zum-term-seines-werts', () => {
+		const lengthOf = createCompileTimeLengthOfType(values);
+		const resolved = resolveValueTerms(lengthOf);
+		expect(resolved.julType).to.equal('lengthOf');
+		expect(resolved).to.not.equal(lengthOf);
+		expect(typeEquals(resolved, resolvePlaceholders(lengthOf))).to.equal(true);
+	});
+	it('laenge-mit-abstand-wird-zum-term-seines-werts', () => {
+		const lengthOf = createCompileTimeLengthOfType(values, 1n);
+		const resolved = resolveValueTerms(lengthOf);
+		expect(resolved).to.not.equal(lengthOf);
+		expect(typeEquals(resolved, resolvePlaceholders(lengthOf))).to.equal(true);
+	});
+	it('schluessel-eines-parameters-werden-zum-term-seines-werts', () => {
+		const keyOf = createCompileTimeKeyOfType(d);
+		const resolved = resolveValueTerms(keyOf);
+		expect(resolved.julType).to.equal('keyOf');
+		expect(resolved).to.not.equal(keyOf);
+		expect(typeEquals(resolved, resolvePlaceholders(keyOf))).to.equal(true);
+	});
+	it('laenge-eines-feldpfads-wird-zum-term-seines-werts', () => {
+		const record = dictionary({ past: createCompileTimeListType(builtinInteger) });
+		const r = createParameterReference('r', 0, createFunctionIdentity(createParametersType([{ name: 'r', type: record }])));
+		const lengthOf = createCompileTimeLengthOfType(createCompileTimeAccessType(r, 'past'));
+		const resolved = resolveValueTerms(lengthOf);
+		expect(resolved).to.not.equal(lengthOf);
+		expect(typeEquals(resolved, resolvePlaceholders(lengthOf))).to.equal(true);
+	});
+	it('parameter-bleibt-bei-den-wert-termen-roh', () => {
+		expect(resolveValueTerms(values)).to.equal(values);
+	});
+	it('laenge-eines-parameters-ohne-term-bleibt-roh', () => {
+		const lengthOf = createCompileTimeLengthOfType(a);
+		expect(resolveValueTerms(lengthOf)).to.equal(lengthOf);
+	});
+	it('wert-term-unter-not-wird-ausgerechnet', () => {
+		const lengthOf = createCompileTimeLengthOfType(values);
+		const resolved = resolveValueTerms(not(createCompileTimeBoundType('greater', 'integer', lengthOf)));
+		const expected = not(createCompileTimeBoundType('greater', 'integer', resolvePlaceholders(lengthOf)));
+		expect(typeEquals(resolved, expected)).to.equal(true);
+	});
+	it('neben-einem-wert-term-bleibt-ein-parameter-roh', () => {
+		const lengthOf = createCompileTimeLengthOfType(values);
+		const resolved = resolveValueTerms(or([x, lengthOf]));
+		expect(typeEquals(resolved, or([x, resolvePlaceholders(lengthOf)]))).to.equal(true);
 	});
 });

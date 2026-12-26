@@ -456,6 +456,8 @@ const unionCache = new Map<string, CompileTimeType>();
 const intersectionCache = new Map<string, CompileTimeType>();
 /** Das Ergebnis von resolvePlaceholders je Typ. Bei einem Typ ohne Platzhalter ist es der Typ selbst. */
 const resolvedTypes = new Map<number, CompileTimeType>();
+/** Das Ergebnis von resolveValueTerms je Typ. */
+const valueTermTypes = new Map<number, CompileTimeType>();
 
 function getListKey(types: readonly CompileTimeType[]): string | undefined {
 	let key = '';
@@ -481,6 +483,7 @@ export function clearTypeCaches(): void {
 	unionCache.clear();
 	intersectionCache.clear();
 	resolvedTypes.clear();
+	valueTermTypes.clear();
 }
 
 function rememberResult<Key, Value>(cache: Map<Key, Value>, key: Key, value: Value): void {
@@ -1367,6 +1370,7 @@ export function dereferenceArgumentTypesNested(
 			argsType: argsType,
 		},
 		locals: undefined,
+		valueTerms: false,
 	});
 }
 
@@ -1756,6 +1760,17 @@ export function resolvePlaceholders(rawType: CompileTimeType): UpperBoundView {
 }
 
 /**
+ * Rechnet die Wert-Terme aus: LengthOf und KeyOf über einen Parameter oder einen Feldpfad darauf
+ * werden zur Länge bzw. zu den Schlüsseln genau dieses Werts (docs/backlog/laengen-terme.md), über die
+ * isAtMostLength und hasSameKeys vergleichen. Jeder andere Platzhalter bleibt roh. Exakt, ohne
+ * Näherung: Die Schranke wird nur gelesen, um den Term zu bilden. Ist das Ergebnis nicht exakt (eine
+ * Quelle ohne Term, etwa ein Parameter vom Typ Any), bleibt die Rechnung roh.
+ */
+export function resolveValueTerms(rawType: CompileTimeType): CompileTimeType {
+	return traversePlaceholders(rawType, valueTermsRootContext);
+}
+
+/**
  * Der Typ, auf dem nachgeschlagen wird (Feld, Index, ElementType): Ein zusammengesetzter Typ mit
  * Platzhalter wird aufgelöst, etwa das And aus der Verengung eines Parameters
  * (And(values List(X))) oder das Or, in das sich ein And bei einer Verengung auf eine Vereinigung
@@ -1807,6 +1822,27 @@ interface TraversalContext {
 	 * geschlossen.
 	 */
 	locals: FunctionIdentity[] | undefined;
+	/**
+	 * Nur die Wert-Terme ausrechnen (resolveValueTerms): Ein freier Platzhalter bleibt roh, nur der
+	 * Operand von LengthOf und KeyOf wird gegen seine Schranke gelesen.
+	 */
+	valueTerms: boolean;
+}
+
+const valueTermsRootContext: TraversalContext = {
+	argument: undefined,
+	locals: undefined,
+	valueTerms: true,
+};
+
+/**
+ * Der Kontext, in dem der Operand einer wertgebundenen Rechnung für ihren Term gelesen wird: gegen die
+ * Schranken aufgelöst, die Variablen eines Funktionstyps bleiben stehen.
+ */
+function getTermSourceContext(context: TraversalContext): TraversalContext | undefined {
+	return context.locals
+		? { argument: undefined, locals: context.locals, valueTerms: false }
+		: undefined;
 }
 
 /**
@@ -1826,6 +1862,7 @@ function enterFunctionType(context: TraversalContext | undefined, identity: Func
 	return {
 		argument: context?.argument,
 		locals: context?.locals ? [...context.locals, identity] : [identity],
+		valueTerms: !!context?.valueTerms,
 	};
 }
 
@@ -1853,15 +1890,20 @@ function traversePlaceholders(
 		}
 		return traversePlaceholdersUncached(rawType, context);
 	}
-	checkerStats.resolvePlaceholders++;
-	const cached = resolvedTypes.get(rawType.id);
+	const cache = context?.valueTerms
+		? valueTermTypes
+		: resolvedTypes;
+	if (!context) {
+		checkerStats.resolvePlaceholders++;
+	}
+	const cached = cache.get(rawType.id);
 	if (cached) {
 		return cached;
 	}
 	const dependenceBefore = resultContext.dependence;
-	const result = traversePlaceholdersUncached(rawType, undefined);
+	const result = traversePlaceholdersUncached(rawType, context);
 	if (resultContext.dependence === dependenceBefore) {
-		rememberResult(resolvedTypes, rawType.id, result);
+		rememberResult(cache, rawType.id, result);
 	}
 	return result;
 }
@@ -1993,6 +2035,12 @@ function traversePlaceholdersUncached(
 		}
 		case 'lengthOf': {
 			const rawSource = rawType.Source;
+			if (context?.valueTerms) {
+				const length = shiftLength(getLengthFromType(traversePlaceholders(rawSource, getTermSourceContext(context))), rawType.Offset);
+				return isExactLength(length)
+					? length
+					: rawType;
+			}
 			const dereferencedSource = traversePlaceholders(rawSource, context);
 			if (dereferencedSource === rawSource) {
 				return rawType;
@@ -2006,6 +2054,14 @@ function traversePlaceholdersUncached(
 		}
 		case 'keyOf': {
 			const rawSource = rawType.Source;
+			if (context?.valueTerms) {
+				const keys = getKeyOfFromType(traversePlaceholders(rawSource, getTermSourceContext(context)));
+				return keys.julType === 'keyOf'
+					&& !keys.Keys
+					&& getKeysTerm(keys)
+					? keys
+					: rawType;
+			}
 			const dereferencedSource = traversePlaceholders(rawSource, context);
 			if (dereferencedSource === rawSource) {
 				return rawType;
@@ -2045,7 +2101,8 @@ function traversePlaceholdersUncached(
 			}
 			// Beim Einsetzen bleibt sie stehen: Die Signatur des Aufgerufenen ist geschlossen, eine freie
 			// Referenz gehört also zu einer umgebenden Funktion.
-			if (context?.argument) {
+			if (context?.argument
+				|| context?.valueTerms) {
 				return rawType;
 			}
 			const dereferenced1 = getParameterUpperBound(rawType);
@@ -3009,6 +3066,26 @@ export function subtractFromTypes(rawMinuendType: CompileTimeType, rawSubtrahend
 	return minuend.julType === 'and'
 		? createNormalizedIntersectionType([shifted, bounds])
 		: shifted;
+}
+
+/**
+ * Bezeichnet length die Länge eines bestimmten Werts? Eine feste Zahl (Tupel, Empty) oder die Länge
+ * einer Liste mit Längen-Term, auch als Or (Or([] List(T)) hat die Länge 0 oder die der Liste).
+ */
+function isExactLength(length: CompileTimeType): boolean {
+	switch (length.julType) {
+		case 'integerLiteral':
+			return true;
+		case 'lengthOf': {
+			const source = resolveAlias(length.Source);
+			return source.julType === 'list'
+				&& source.Length !== undefined;
+		}
+		case 'or':
+			return length.ChoiceTypes.every(isExactLength);
+		default:
+			return false;
+	}
 }
 
 /** Die Länge mit einem weiteren Abstand, siehe CompileTimeLengthOfType.Offset. */

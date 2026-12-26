@@ -806,3 +806,6 @@
 2026-12-26 10:04:01	cd267567+	-	ADV-DEV-56627	yugioh	parse+check	5	24526.22	25892.66	25892.66	Schranken-Sicht Schritt 5: Branch-Köpfe roh
 2026-12-26 10:04:01	cd267567+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1582.41	1646.80	1646.80	Schranken-Sicht Schritt 5: Branch-Köpfe roh
 2026-12-26 10:04:01	cd267567+	-	ADV-DEV-56627	yugioh	parse	5	107.07	164.02	164.02	Schranken-Sicht Schritt 5: Branch-Köpfe roh
+2026-12-26 11:10:59	e926b188+	-	ADV-DEV-56627	yugioh	parse+check	5	24716.78	25370.66	25370.66	Schranken-Sicht 6.1: resolveValueTerms (noch ungenutzt)
+2026-12-26 11:10:59	e926b188+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1569.59	1587.34	1587.34	Schranken-Sicht 6.1: resolveValueTerms (noch ungenutzt)
+2026-12-26 11:10:59	e926b188+	-	ADV-DEV-56627	yugioh	parse	5	121.01	127.38	127.38	Schranken-Sicht 6.1: resolveValueTerms (noch ungenutzt)

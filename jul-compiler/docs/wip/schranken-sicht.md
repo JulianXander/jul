@@ -353,3 +353,8 @@ Schranke) als Funktionen der Typalgebra anbieten, die roh nehmen. Dann ist auch 
   Tests der Sicht wurden grün, rot wurden zwei `KeyOf`-Tests, `get-element.jul` und
   `expected-type-placeholder-of-enclosing-function`. Daraus der Befund „Die Identität eines Werts
   entsteht in der Näherung“ und die Unterschritte von Schritt 6.
+- Schritt 6.1 erledigt (2026-12-26): `resolveValueTerms` in `type-algebra.ts`, eigener Cache,
+  noch ohne Aufrufer. `LengthOf` und `KeyOf` über einen Parameter oder Feldpfad werden zum Term des
+  Werts, gleich dem Ergebnis von `resolvePlaceholders`. Jeder andere Platzhalter bleibt roh, eine
+  Quelle ohne Term (Parameter vom Typ `Any`) auch. Acht Tests unter „Wert-Terme“ in
+  `type-algebra.test.ts`. Suite sonst unverändert, Zähler-Baseline gleich, Bench neutral.
