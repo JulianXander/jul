@@ -181,7 +181,11 @@ jeder Richtung. Gerechnet wird er aber aus der Schranke, und deshalb hängt er h
      Grenze eine Länge oder Schlüssel eines Parameters ist). Das ist dieselbe Frage, nur richtig
      gestellt: Gebraucht wird der Term, nicht die Schranke.
    - **Wer Identität vergleicht** (`isAtMostLength`, `hasSameKeys`, `getElementTypeWithinLength`),
-     bekommt die exakte Form statt beider Seiten nach oben genähert.
+     bekommt die exakte Form statt beider Seiten nach oben genähert. Eigene Stellen braucht das
+     nicht: Die Vergleicher lösen nichts selbst auf, ihre Operanden kommen aus der Traversierung
+     (Zugriff mit Längen-Index, dort durch die wertgebundenen Operanden exakt), aus bedingten Typen
+     und aus der Rumpfprüfung (Punkt 4). Am Aufruf und bei `assume` treffen keine gemischten Formen
+     aufeinander.
 
    `resolvePlaceholders` ist danach die
    Näherung nach oben, der Name `UpperBoundView` stimmt, `isNeverAssignable` und jede Quelle, die
@@ -228,38 +232,41 @@ Schranke) als Funktionen der Typalgebra anbieten, die roh nehmen. Dann ist auch 
    der Contract eines Prädikats (aufgelöst als `ifTrue` und `excludedIfFalse` gespeichert: ein
    ausgeschlossener Typ, der eine Schranke ist, schließt im false-Zweig zu viel aus), Spread in
    Listen, Tupeln und Dictionaries, Nachschlagen nach einer Verengung, erwarteter Callback-Typ am
-   Aufruf. Je Stelle entscheiden und begründen: roh speichern, oder die Sicht ist dort richtig, weil
-   nur „für keinen“ gefragt wird. Eine falsche Stelle als Bugfix mit rotem Test.
+   Aufruf, der Empfänger eines Aufrufs. Je Stelle entscheiden und begründen: roh speichern, oder
+   die Sicht ist dort richtig, weil nur „für keinen“ gefragt wird. Eine falsche Stelle als Bugfix mit rotem Test.
    Dazu die Quellen von `isNeverAssignable`: `narrowExpectedTypeByFields` und `hasExpectedTypeError`
    lösen die Quelle selbst auf. Eine aufgelöste Quelle ist größer als die Quelle, liegt sie nicht im
    Ziel, ist damit nichts über die Quelle bewiesen. Bei der Fehlersuche harmlos (nur eine
    Position), beim erwarteten Typ eines Dictionary-Literals kann ein möglicher Zweig der Union
    wegfallen.
-6. **Näherung mit Varianz** (siehe Lösung, Punkt 3), in dieser Reihenfolge. 6.1 bis 6.3 ändern das
-   Verhalten nicht und sind je ein eigener Commit, 6.4 und 6.5 gehen nur zusammen mit Schritt 7
+   Der Empfänger eines Aufrufs (`prefixArgumentType` in `inferType`) wird aufgelöst gelesen, die
+   übrigen Argumente seit Schritt 4 roh: `f(y)` gegen `(a: TypeOf(x)) :> Any` meldet „unbewiesen“,
+   `y.f()` geht still durch (roter Test). Nur zusammen mit dem erwarteten Callback-Typ umstellen, der
+   den Empfänger ebenso aufgelöst liest: Mit rohem Empfänger allein passen Lambda und Prüfung nicht
+   mehr zueinander (`map-dictionary-over-fields-passes-value-and-key-per-field` meldet
+   „Can not assign KeyOf(TypeOf(d)) to §a§“). Eigener Commit, vor oder nach Schritt 6.
+6. **Näherung mit Varianz** (siehe Lösung, Punkt 3), in dieser Reihenfolge. 6.1 und 6.2 ändern das
+   Verhalten nicht und sind je ein eigener Commit, 6.3 und 6.4 gehen nur zusammen mit Schritt 7
    ins Repo (die Sicht als Ziel der Rumpfprüfung wird mit Varianz größer, ein Fehler im Test
    `expected-type-placeholder-of-enclosing-function` ginge sonst verloren).
    1. **`resolveValueTerms`** einführen, exakt, mit eigenem Cache. Tests in `type-algebra.test.ts`:
       `LengthOf(TypeOf(values))` wird zur Länge mit dem Term von `values`, `KeyOf(TypeOf(d))` zu den
       Schlüsseln mit dem Term von `d`, `a/past` als Pfad, `TypeOf(x)` bleibt roh.
-   2. **Identitätsvergleiche** auf die exakte Form umstellen. Wo heute beide Seiten nach oben genähert
-      werden, damit `isAtMostLength` oder `hasSameKeys` greift, die exakte Form nehmen. Erst die
-      Stellen auflisten (Rumpfprüfung, Aufruf, `dereferenceNestedKeyFromObject`), dann je Stelle.
-   3. **Contract** mit der exakten Form. Die Längen-Tests der Verengung und die `hasField`-Tests
+   2. **Contract** mit der exakten Form. Die Längen-Tests der Verengung und die `hasField`-Tests
       bleiben grün, das ist der Beleg.
-   4. **Varianz und wertgebundene Operanden** (Patch `schritt6-varianz.patch` als Ausgangspunkt).
+   3. **Varianz und wertgebundene Operanden** (Patch `schritt6-varianz.patch` als Ausgangspunkt).
       Rote Tests im Arbeitsbaum: `resolved-type-under-not-is-upper-bound`,
       `resolved-function-type-with-open-parameter-is-upper-bound`. Dazu ein Test, dass der
       Callback-Index unter `Not` seinen Term behält (heute grün, mit dem Patch rot).
-   5. **Bedingte Typen** auf den exakten Formen entscheiden. Test: Ein Kopf `[TypeOf(y)]` beweist kein
+   4. **Bedingte Typen** auf den exakten Formen entscheiden. Test: Ein Kopf `[TypeOf(y)]` beweist kein
       „trifft sicher“ (`x ? …` über einen bedingten Rückgabetyp mit diesem Kopf), `KeyOf(d)` gegen
       `KeyOf(d)` trifft sicher.
-   6. Ziel von `isNeverAssignable` unter `Not`: einen Fall suchen, an dem sich der Fehler zeigt, sonst
+   5. Ziel von `isNeverAssignable` unter `Not`: einen Fall suchen, an dem sich der Fehler zeigt, sonst
       begründen, warum keiner entsteht.
 
    Vorher und nachher messen, `resolvePlaceholders` ist heiß. Offen: die Varianz der Argumente
    einer Typfunktion (`Tree(T)`), die heute gleichläufig traversiert werden, auch wenn `T` im Rumpf
-   des Alias an einer Parameterposition steht. Vor 6.4 prüfen, ob es solche Aliase gibt, und dann
+   des Alias an einer Parameterposition steht. Vor 6.3 prüfen, ob es solche Aliase gibt, und dann
    entscheiden.
 7. **Rumpf rigid prüfen** an Rückgabe, Annotation und Feld-Annotation. Die roten Tests stehen
    schon in `checker.test.ts`:
@@ -344,9 +351,9 @@ Schranke) als Funktionen der Typalgebra anbieten, die roh nehmen. Dann ist auch 
     `getElement` `Integer` statt `Or(Empty Integer)` (LSP-Snapshot). Zähler fast gleich.
   - Contract mit Längen-Term (`greaterInteger(values.length())`): schreibt `LengthOf(List(Integer))`
     in die Signatur, die Typalgebra entscheidet den Term nicht. Nur ungenau.
-  - Offen: Spread, Nachschlagen, Tupel zu Liste, erwarteter Callback-Typ, die Quellen von
-    `isNeverAssignable`. Nach Schritt 6 sind gespeicherte Sichten nur noch ungenau, die Durchsicht
-    beschränkt sich dann auf Ziele und abgezogene Typen.
+  - Offen: Spread, Nachschlagen, Tupel zu Liste, erwarteter Callback-Typ mit dem Empfänger, die
+    Quellen von `isNeverAssignable`. Nach Schritt 6 sind gespeicherte Sichten nur noch ungenau, die
+    Durchsicht beschränkt sich dann auf Ziele und abgezogene Typen.
   - Daraus der Befund „Die Sicht ist nur mit Varianz eine obere Schranke“ und Schritt 6.
 - Schritt 6 erster Anlauf (2026-12-26, zurückgenommen, als Patch `schritt6-varianz.patch` im
   Scratchpad): Varianz in der Traversierung, bedingte Typen auf rohen Typen entschieden. Die beiden
@@ -358,3 +365,10 @@ Schranke) als Funktionen der Typalgebra anbieten, die roh nehmen. Dann ist auch 
   Werts, gleich dem Ergebnis von `resolvePlaceholders`. Jeder andere Platzhalter bleibt roh, eine
   Quelle ohne Term (Parameter vom Typ `Any`) auch. Acht Tests unter „Wert-Terme“ in
   `type-algebra.test.ts`. Suite sonst unverändert, Zähler-Baseline gleich, Bench neutral.
+- Durchsicht der Identitätsvergleiche (2026-12-26, in einer Kopie protokolliert, ohne Caches über die
+  ganze Suite): Jeder Treffer von `isAtMostLength`, `hasSameKeys` und der Identität eines `KeyOf` mit
+  Term bekommt seine Operanden aus der Traversierung (Zugriff mit Längen-Index), aus bedingten Typen
+  (`getField` nach `hasField`) oder aus der Rumpfprüfung. Am Aufruf blieben die Probefälle mit
+  verengtem und annotiertem Schlüssel und mit Längen-Index ohne Meldung. Der eigene Unterschritt
+  „Identitätsvergleiche“ entfällt, die Unterschritte danach rücken auf. Fund dabei: der Empfänger
+  eines Aufrufs, siehe Schritt 5.
