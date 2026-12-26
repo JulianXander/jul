@@ -1083,7 +1083,7 @@ semanticTokens
   33:21 definition: core-lib/get-element/get-element.jul:31:27
   33:21 completion: n=144 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   33:21 signatureHelp: (values: Or(Empty List(Any))) -> Or(0 LengthOf(List(Any))) param=1
-  34:13 hover: ```jul ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Or(Empty Integer) ``` Liefert das E...
+  34:13 hover: ```jul ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Integer ``` Liefert das Element an ...
   34:13 definition: jul-core-lib:/core-lib.jul:858:1
   34:13 completion: n=47 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   34:13 signatureHelp: ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Any param=1

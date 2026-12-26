@@ -2014,8 +2014,10 @@ function getPredicateFacts(
 		const branchReturnType = resolveAlias(getReturnTypeFromFunctionType(getTypeInfo(checkResult, branch)));
 		const isLiteral = branchReturnType.julType === 'booleanLiteral';
 		const isAlwaysFalse = isLiteral && !branchReturnType.value;
+		// Roh: Ein Kopf [TypeOf(b)] fängt nur den Wert von b, nicht seine Schranke. Die Fakten werden
+		// gespeichert und beim Aufrufer abgezogen.
 		const branchValueType = getBranchArgumentType(
-			getParamsType(getTypeInfo(checkResult, branch) && resolvePlaceholders(getTypeInfo(checkResult, branch)!.type)),
+			getParamsType(getTypeInfo(checkResult, branch)?.type),
 			0);
 		if (!branchValueType) {
 			if (!isAlwaysFalse) {
@@ -2544,7 +2546,8 @@ function inferType(
 				checkContext.result.coverageBeforeBranch.set(branch.id!, coverage);
 				setInferredType(branch, typeContext, undefined, checkContext);
 				checkIsFunction(checkContext.result, branch, ErrorCode.branchIsNotFunction, 'Expected branch to be a function.', errors);
-				const head = getBranchHeadOfFunction(getTypeInfo(checkContext.result, branch) && resolvePlaceholders(getTypeInfo(checkContext.result, branch)!.type));
+				// Roh wie in der Verengung des Rumpfs: Die Grenzen eines offenen Kopfs bildet branch-coverage.
+				const head = getBranchHeadOfFunction(getTypeInfo(checkContext.result, branch)?.type);
 				// Der Rest eines Rumpfs ist ein catchAll ohne Kopf, unerreichbar wie jeder andere.
 				const isRestOfBlock = branch.type === 'functionLiteral' && !!branch.isRestOfBlock;
 				const step = applyBranchHead(coverage, head);

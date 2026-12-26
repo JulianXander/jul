@@ -83,6 +83,29 @@ Prädikats (aufgelöst als Fakt der Verengung gespeichert) und die in `typsystem
 absichtlich gespeicherten aufgelösten Typen. Auch zur Laufzeit lässt sich die Sicht nicht erkennen:
 Bei einem geschlossenen Typ sind Sicht und Typ dasselbe internierte Objekt.
 
+### Die Sicht ist nur mit Varianz eine obere Schranke
+
+`resolvePlaceholders` ersetzt einen freien Platzhalter überall durch seine Schranke. Das ergibt nur an
+positiven Stellen eine Obermenge. Unter `Not` und an der Parameterposition eines Funktionstyps kehrt
+sich die Richtung um, die Sicht ist dort eine Untermenge:
+
+- `And(Integer Not(TypeOf(b)))` wird zu `And(Integer Not(Integer))`, also `Never`, und passt als
+  Quelle auf alles. Im false-Zweig eines Prädikats über `[TypeOf(b)]` ging so `z: §never§ = a` still
+  durch.
+- `(a: TypeOf(y)) :> Any` wird zu `(a: Integer) :> Any`, einer Funktion für jedes Integer.
+  `z: (a: Integer) :> Any = f` ging still durch.
+- Als Ziel von `isNeverAssignable` gilt dasselbe: `5` gegen `Not(TypeOf(y))` ergäbe über
+  `Not(Integer)` „passt für keinen“, für `y = 3` passt 5 aber (abgeleitet, nicht ausprobiert).
+
+Keine Umkehr, im Probelauf belegt: `GreaterInteger(n)` über alle möglichen `n` ist „größer als das
+kleinste“ und wächst mit der Menge der möglichen `n`. Die Bedingung eines bedingten Typs löst schon
+heute zur Vereinigung der möglichen Zweige auf, auch unter `Not`.
+
+Die Ursache ist, dass `traversePlaceholders` drei Dinge in einem Durchlauf tut: Argumente einsetzen
+(exakt, mit `context.argument`), Entscheidbares ausrechnen (eigene Parameter eines Funktionstyps,
+`LengthOf` zum Längen-Term, `KeyOf`, exakt) und freie Platzhalter durch ihre Schranke ersetzen. Nur
+das Letzte ist eine Näherung, und nur das Letzte hat eine Richtung, die der Durchlauf nicht kennt.
+
 ## Lösung
 
 1. **Zwei Fragen, zwei Funktionen in der Typalgebra:**
@@ -100,8 +123,22 @@ Bei einem geschlossenen Typ sind Sicht und Typ dasselbe internierte Objekt.
    Überladungen an `resolveAlias`, `valueOf`, `readValueAsType` und `getLookupType` geben sie weiter.
    Abgeleitete Werte verlieren sie, deshalb ergänzt sie die Durchsicht in Schritt 5, ersetzt sie aber
    nicht.
-3. **Rumpf rigid prüfen:** Rückgabe, Annotation und Feld-Annotation prüfen roh gegen roh.
-4. **Rechenregeln für offene Quellen gegen offene Ziele**, wo die Prüfung heute nur „unknown“ liefert:
+3. **Näherung mit Varianz, getrennt von Einsetzen und Ausrechnen:** Die Näherung wird eine eigene
+   Operation, nach oben und nach unten. Ein freier Platzhalter wird oben zu seiner Schranke, unten zu
+   `Never`. Jede Typart gibt die Richtung je Operand weiter:
+   - gleich: List, Dictionary, Record, Tupel, `Or`, `And`, Zugriff, Rückgabetyp eines Funktionstyps,
+     `GreaterInteger`/`LessInteger` über die Menge der möglichen Werte
+   - umgekehrt: `Not`, Parameter eines Funktionstyps
+   - keine: die Bedingung eines bedingten Typs. Oben die Vereinigung der möglichen Zweige, unten ihr
+     Schnitt.
+
+   Einsetzen und Ausrechnen bleiben exakt und ohne Richtung. `resolvePlaceholders` ist danach die
+   Näherung nach oben, der Name `UpperBoundView` stimmt, `isNeverAssignable` und jede Quelle, die
+   gegen die Sicht liest, sind korrekt. Die gespeicherten Sichten (Spread, Nachschlagen, Tupel zu
+   Liste) sind dann nur noch ungenau. Vorbild: `ApproximatingTypeMap` in Scala 3,
+   `TypeApproximator` in Kotlin, beide nähern nur mit Varianz.
+4. **Rumpf rigid prüfen:** Rückgabe, Annotation und Feld-Annotation prüfen roh gegen roh.
+5. **Rechenregeln für offene Quellen gegen offene Ziele**, wo die Prüfung heute nur „unknown“ liefert:
    - Parameter gegen anderen Parameter: Er passt, wenn sein eigener deklarierter Typ rigid auf das
      Ziel passt (`(x: Integer y: TypeOf(x)) :> TypeOf(x) => y` ja, mit `y: Integer` nein).
    - Parameter gegen bedingten Typ über ihn selbst: Je Zweig mit dem verengten Parameter prüfen
@@ -111,10 +148,10 @@ Bei einem geschlossenen Typ sind Sicht und Typ dasselbe internierte Objekt.
      von `values` sind per Definition `TypeOf(values)/ElementType`. Die Schranke wird dafür mit ihren
      Teilen als Zugriffe auf den Parameter gelesen. Fund aus yugioh (`removeElements` in
      `game-logic.jul`, der Zweig `[false] => values`).
-5. **Meldungen:** Die rohen Typen zeigen, aber ohne Längen-Terme (`And(n 1)` gehört nicht in eine
+6. **Meldungen:** Die rohen Typen zeigen, aber ohne Längen-Terme (`And(n 1)` gehört nicht in eine
    Meldung). Kein unknown für einen Typ gegen sich selbst (`Or(Empty List(Any))`).
 
-Später, falls nach Schritt 1 und 5 kaum noch Aufrufer außerhalb der Typalgebra die Sicht brauchen:
+Später, falls nach Schritt 5 und 6 kaum noch Aufrufer außerhalb der Typalgebra die Sicht brauchen:
 `resolvePlaceholders` nicht mehr exportieren, die verbleibenden Zugriffe (Felder, Elemente der
 Schranke) als Funktionen der Typalgebra anbieten, die roh nehmen. Dann ist auch die Marke überflüssig.
 
@@ -128,13 +165,13 @@ Schranke) als Funktionen der Typalgebra anbieten, die roh nehmen. Dann ist auch 
 3. **Marke `UpperBoundView` einführen** (`syntax-tree.ts`, `type-algebra.ts`, `check-result.ts`),
    mit den Überladungen der vier Leser. Nutzer außerhalb des Checkers mitziehen: `emitter.ts`, im
    Language Server `completion.ts`, `semantic-tokens.ts`, `util.ts`. Danach meldet der Compiler noch
-   die Rumpfprüfung (drei Stellen) und die beiden Lücken. Bis Schritt 4 und 6 bleiben sie mit
+   die Rumpfprüfung (drei Stellen) und die beiden Lücken. Bis Schritt 4 und 7 bleiben sie mit
    ausdrücklicher Umwandlung bestehen, keine Verhaltensänderung.
 4. **Lücken beheben,** je als Bugfix mit rotem Test:
    - Rückfall in `getArgumentsAssignability`: Er übernimmt ein `true` aus dem Vergleich der
      aufgelösten Seiten, wenn der rohe Vergleich unknown ergab. Erst einen Aufruf finden, der
      dadurch falsch akzeptiert wird, dann klären, wozu der Rückfall da ist, und ihn durch eine
-     Rechenregel (Schritt 7) ersetzen oder streichen.
+     Rechenregel (Schritt 8) ersetzen oder streichen.
    - `checkAssume`: Der Hinweis entfällt, wenn der Wert nur gegen die Schranke passt. Roh prüfen.
 5. **Speicherstellen durchsehen,** die die Marke nicht findet (Suche nach `resolvePlaceholders`):
    der Contract eines Prädikats (aufgelöst als `ifTrue` und `excludedIfFalse` gespeichert: ein
@@ -147,61 +184,69 @@ Schranke) als Funktionen der Typalgebra anbieten, die roh nehmen. Dann ist auch 
    Ziel, ist damit nichts über die Quelle bewiesen. Bei der Fehlersuche harmlos (nur eine
    Position), beim erwarteten Typ eines Dictionary-Literals kann ein möglicher Zweig der Union
    wegfallen.
-6. **Rumpf rigid prüfen** an Rückgabe, Annotation und Feld-Annotation. Die roten Tests stehen
+6. **Näherung mit Varianz** (siehe Lösung, Punkt 3). Zuerst die Aufrufer von `traversePlaceholders`
+   danach trennen, ob sie einsetzen, ausrechnen oder nähern. Rote Tests:
+   - unter `Not`: `unknown-reported-for-false-branch-of-predicate-with-open-head` (steht schon im
+     Arbeitsbaum)
+   - Parameterposition: `z: (a: Integer) :> Any = f` mit `f: (a: TypeOf(y)) :> Any`
+   - Ziel von `isNeverAssignable` unter `Not`: erst einen Fall finden, an dem sich das zeigt
+   Vorher und nachher messen, `resolvePlaceholders` ist heiß.
+7. **Rumpf rigid prüfen** an Rückgabe, Annotation und Feld-Annotation. Die roten Tests stehen
    schon in `checker.test.ts`:
    - `return-type-mismatch-constant-against-open-return-type`
-   - `return-type-mismatch-other-parameter-against-open-return-type` (braucht Schritt 7)
+   - `return-type-mismatch-other-parameter-against-open-return-type` (braucht Schritt 8)
    - `definition-type-mismatch-constant-against-parameter-type-in-body`
    - Gegenproben `open-return-type-accepts-same-parameter`,
      `parameter-type-in-body-accepts-same-parameter`
-7. **Rechenregeln** für offene Quelle gegen offenes Ziel (siehe Lösung, Punkt 4), je mit rotem Test.
-8. **Fixtures korrigieren,** die der Roh-Vergleich als echte Funde zeigt (Probelauf 2026-12-26):
+8. **Rechenregeln** für offene Quelle gegen offenes Ziel (siehe Lösung, Punkt 5), je mit rotem Test.
+9. **Fixtures korrigieren,** die der Roh-Vergleich als echte Funde zeigt (Probelauf 2026-12-26):
    - bedingte Typen S9, S10, M6–M8, V1–V6: Rümpfe wie `=> 1` oder `=> §x§` erfüllen ihren
      bedingten Rückgabetyp nicht. R3 wird vom „bekannte Großzügigkeit“-Fall zu einem Fehlerfall,
-     R4 meldet nach Schritt 7 wieder.
+     R4 meldet nach Schritt 8 wieder.
    - `callback-return-type-from-type-parameter-*`: `:> T => 0` ist falsch, der Rumpf muss einen
      `T` liefern.
    - `nested-condition-keeps-fraction-precise`, `type-function-keeps-condition-until-arguments-are-known`,
      `flat-condition-keeps-fraction-precise`: `And(Integer TypeOf(a) TypeOf(b))` ist schon bei
      `a = 3`, `b = 1` `Never`, die Signatur ist falsch geschrieben.
-9. **Meldungen** (siehe Lösung, Punkt 5). Betroffen im Probelauf: `range-*`,
+10. **Meldungen** (siehe Lösung, Punkt 6). Betroffen im Probelauf: `range-*`,
    `and-with-placeholder-in-signature-is-not-resolved`, `type-of-*-as-annotation`,
    `completed-stream-keeps-generic-value-type`, `map-over-tuple-of-streams-reads-value-type-per-position`,
    `expected-type-placeholder-of-enclosing-function`,
    `unknown-not-reported-for-element-type-of-narrowed-field-copy-in-own-function`. Je Fall
    entscheiden, ob der rohe Text genauer ist (Annotation gegen `TypeOf(s$)/ValueType`) oder ein Term
    wegmuss.
-10. **yugioh und Beispiele** migrieren: echte Funde beheben, nicht unterdrücken. core-lib prüfen.
-11. **Nachher messen**, Baselines ansehen, Language Server (`build-all`, Tests, Snapshot, Bench).
-12. **Doku:** `typsystem.md` (die Schranken-Sicht als eigene Sorte, die zwei Fragen an ein offenes
-    Ziel, „als Ziel taugt das Ergebnis nie“ wird zu „nur zum Ausschließen“, die Falle „rawType und
+11. **yugioh und Beispiele** migrieren: echte Funde beheben, nicht unterdrücken. core-lib prüfen.
+12. **Nachher messen**, Baselines ansehen, Language Server (`build-all`, Tests, Snapshot, Bench).
+13. **Doku:** `typsystem.md` (die Schranken-Sicht als eigene Sorte und Näherung mit Varianz, die
+    zwei Fragen an ein offenes Ziel, „als Ziel taugt das Ergebnis nie“ wird zu „nur zum Ausschließen“, die Falle „rawType und
     dereferencedType“ wird zur Regel, Rumpfprüfung bedingter Typen), `entscheidungen.md` (verworfen:
     Trennung „roh gegen eingesetzt“, die Großzügigkeit bei bedingten Typen, ein striktes Verbot der
-    Sicht als Ziel, die Marke als vollständiger Schutz), CHECKER-AUDIT Punkt 11 austragen, Plan
+    Sicht als Ziel, die Marke als vollständiger Schutz, ein Richtungs-Flag im gemeinsamen Durchlauf
+    statt einer eigenen Näherung), CHECKER-AUDIT Punkt 11 austragen, Plan
     löschen.
 
 ## Stand
 
-- Rote Tests für Schritt 3 geschrieben (im Arbeitsbaum, nicht committet).
-- Probelauf des bloßen Roh-Vergleichs ohne Marke: 31 Tests rot, aufgeteilt wie in Schritt 5 und 6.
+- Rote Tests für Schritt 7 geschrieben (im Arbeitsbaum, nicht committet).
+- Probelauf des bloßen Roh-Vergleichs ohne Marke: 31 Tests rot, aufgeteilt wie in Schritt 9 und 10.
   Patch dazu nicht im Repo.
 - Schritt 1 erledigt (2026-12-26):
   - Bench vorher: parse+check 24.718 ms, `getTypeError` 6,40 Mio (Eintrag „vor Schranken-Sicht“).
   - Probelauf auf yugioh: kein neuer Fehler, eine neue Warnung (JUL5010, unknown) in
     `removeElements`, siehe Rechenregel „Parameter gegen eine Struktur aus Zugriffen auf ihn
     selbst“. 911 Tests grün. Die Meldung zeigt beide Seiten aufgelöst
-    (`Or(Empty List(Any))` gegen sich selbst) und ist so unverständlich, siehe Lösung, Punkt 4.
+    (`Or(Empty List(Any))` gegen sich selbst) und ist so unverständlich, siehe Lösung, Punkt 6.
   - Beispiele (`cli`, `console-progress`, `fibonacci`, `fizz-buzz`): unverändert.
-  - Die Migration in Schritt 10 betrifft damit vor allem die Test-Fixtures, kaum echten Code.
+  - Die Migration in Schritt 11 betrifft damit vor allem die Test-Fixtures, kaum echten Code.
 - Probelauf der Marke in einer Kopie (2026-12-26): 9 Stellen gemeldet, bewertet unter „Zwei Fragen
   an ein offenes Ziel“. Daraus die Trennung der beiden Fragen (Schritt 2) und die beiden Lücken
   (Schritt 4). Der Plan sah vorher die Marke als vollständigen Schutz und jedes Ziel als Fehler vor.
 - Schritt 2 erledigt (2026-12-26): `isNeverAssignable` in `type-algebra.ts`, die vier Stellen
-  umgestellt. Suite unverändert (nur die drei roten Tests aus Schritt 6), Zähler im Bench gleich.
+  umgestellt. Suite unverändert (nur die drei roten Tests aus Schritt 7), Zähler im Bench gleich.
 - Schritt 3 erledigt (2026-12-26): Marke `UpperBoundView` mit `NoUpperBoundView` an den Zielen
   und Speicherstellen, Überladungen der vier Leser. Die ausdrückliche Umwandlung heißt
   `upperBoundAsTarget`, gewollt nur in `isNeverAssignable`. Die übrigen Aufrufe sind genau die
-  erwarteten: Rückgabe, Annotation, Feld-Annotation (Schritt 6), `getArgumentsAssignability` und
+  erwarteten: Rückgabe, Annotation, Feld-Annotation (Schritt 7), `getArgumentsAssignability` und
   `checkAssume` (Schritt 4). Emitter und Language Server brauchten keine Änderung. Suite, Language
   Server und LSP-Snapshot unverändert, Zähler im Bench gleich.
 - Schritt 4 erledigt (2026-12-26):
@@ -210,10 +255,26 @@ Schranke) als Funktionen der Typalgebra anbieten, die roh nehmen. Dann ist auch 
     aufgelösten Callback-Parameter. Diesen Fall deckt heute der Test mit `row.all((cell = value) => …)`
     ab, er bleibt ohne Rückfall grün. Roter Test: `f(y)` gegen `(a: TypeOf(x)) :> Any` ging still
     durch, jetzt unbewiesen (JUL5010). Zum Fehler wird es mit der Rechenregel „Parameter gegen
-    anderen Parameter“ (Schritt 7).
+    anderen Parameter“ (Schritt 8).
   - `checkAssume` prüft roh. Rote Tests: `assume(b TypeOf(a))` galt als redundant,
     `assume(5 TypeOf(a))` blieb ohne Hinweis. Die Meldungen nennen den Typ jetzt wie geschrieben.
   - Suite sonst unverändert, Checker-Snapshot gleich, Zähler-Baseline sinkt (`getTypeError`
     5831 → 5825). yugioh (Check, 911 Tests) und Beispiele unverändert, Language Server und
     LSP-Snapshot unverändert. Bench: Zähler fast gleich.
   - `typsystem.md`: Argumente gegen Parameter ohne Wiederholung gegen die Schranken.
+- Schritt 5 begonnen (2026-12-26):
+  - Branch-Köpfe mit offenem Typ: Abdeckung und Prädikat-Fakten lasen den Kopf aufgelöst.
+    `x ? [TypeOf(y)] => 1 [Any] => x` meldete den zweiten Zweig als unerreichbar und typisierte die
+    Funktion als `1`, `f(3 2)` liefert 3. Jetzt roh, `branch-coverage.ts` bildet die Grenzen eines
+    offenen Kopfs selbst (oben die Schranke, unten roh und damit rigid). Rote Tests
+    `branch-after-open-head-is-reachable`, `branching-with-only-open-head-is-not-exhaustive`, beide
+    grün. Der dritte, `unknown-reported-for-false-branch-of-predicate-with-open-head`, bleibt rot,
+    bis Schritt 6 die Näherung unter `Not` richtet (im Arbeitsbaum, nicht committet). Gewinn im
+    Beispiel `get-element.jul`: Nach dem Typmuster `[GreaterInteger(values.length())] => 0` liefert
+    `getElement` `Integer` statt `Or(Empty Integer)` (LSP-Snapshot). Zähler fast gleich.
+  - Contract mit Längen-Term (`greaterInteger(values.length())`): schreibt `LengthOf(List(Integer))`
+    in die Signatur, die Typalgebra entscheidet den Term nicht. Nur ungenau.
+  - Offen: Spread, Nachschlagen, Tupel zu Liste, erwarteter Callback-Typ, die Quellen von
+    `isNeverAssignable`. Nach Schritt 6 sind gespeicherte Sichten nur noch ungenau, die Durchsicht
+    beschränkt sich dann auf Ziele und abgezogene Typen.
+  - Daraus der Befund „Die Sicht ist nur mit Varianz eine obere Schranke“ und Schritt 6.

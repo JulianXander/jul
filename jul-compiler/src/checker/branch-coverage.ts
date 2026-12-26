@@ -16,6 +16,7 @@ import {
 	isSubtypeOf,
 	isUnionType,
 	resolveAlias,
+	resolvePlaceholders,
 	typeEquals,
 	typesOverlap,
 } from './type-algebra.js';
@@ -613,7 +614,8 @@ function isNeverType(type: CompileTimeType): boolean {
 
 /**
  * Höchstens diese Werte liegen im Typ: ein Prädikat zählt mit seiner Obermenge, unter Not mit
- * seiner Untermenge. Für die Frage "könnte der Wert hier liegen".
+ * seiner Untermenge, ein Platzhalter mit seiner Schranke. Für die Frage "könnte der Wert hier
+ * liegen".
  */
 function getUpperBoundType(type: CompileTimeType): CompileTimeType {
 	return mapBoundType(type, true);
@@ -621,7 +623,8 @@ function getUpperBoundType(type: CompileTimeType): CompileTimeType {
 
 /**
  * Mindestens diese Werte liegen im Typ: ein Prädikat zählt nur mit dem, wofür es nachweislich
- * true liefert. Für die Frage "fängt dieser Kopf den Wert sicher ab".
+ * true liefert, ein Platzhalter bleibt roh und ist als Ziel rigid. Für die Frage "fängt dieser
+ * Kopf den Wert sicher ab".
  */
 function getLowerBoundType(type: CompileTimeType): CompileTimeType {
 	return mapBoundType(type, false);
@@ -657,7 +660,9 @@ function mapBoundType(rawType: CompileTimeType, upper: boolean): CompileTimeType
 				: createCompileTimeTupleType(elements);
 		}
 		default:
-			return type;
+			return upper
+				? resolvePlaceholders(type)
+				: type;
 	}
 }
 

@@ -1010,6 +1010,20 @@ useType(isLegal)`);
 			],
 		});
 	});
+	// Bug: Der Kopf [TypeOf(y)] fängt nur den Wert von y. Gegen die Schranke aufgelöst fing er ganz
+	// Integer, der folgende Zweig galt als unerreichbar. f(3 2) liefert aber 3.
+	it('branch-after-open-head-is-reachable', () => {
+		expectCheck(`f = (x: Integer y: Integer) =>
+	x ?
+		[TypeOf(y)] => 1
+		[Any] => x`);
+	});
+	// Bug: Ebenso galt das branching als erschöpfend. f(3 2) trifft keinen Zweig.
+	it('branching-with-only-open-head-is-not-exhaustive', () => {
+		expectResolvedReturnType(`f = (x: Integer y: Integer) =>
+	x ?
+		[TypeOf(y)] => 1`, 'Or(1 Error)');
+	});
 	// Auch ohne vorherigen Branch ist ein Kopf unerreichbar, wenn der gebranchte Wert ihn nie
 	// treffen kann.
 	it('branch-disjoint-to-value-is-unreachable', () => {

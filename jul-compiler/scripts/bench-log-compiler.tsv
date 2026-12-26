@@ -803,3 +803,6 @@
 2026-12-26 09:34:03	64b1f77f+	-	ADV-DEV-56627	yugioh	parse+check	5	23802.63	24249.29	24249.29	Schranken-Sicht Schritt 4: Rückfall und assume roh
 2026-12-26 09:34:03	64b1f77f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1251.27	1394.19	1394.19	Schranken-Sicht Schritt 4: Rückfall und assume roh
 2026-12-26 09:34:03	64b1f77f+	-	ADV-DEV-56627	yugioh	parse	5	119.87	124.99	124.99	Schranken-Sicht Schritt 4: Rückfall und assume roh
+2026-12-26 10:04:01	cd267567+	-	ADV-DEV-56627	yugioh	parse+check	5	24526.22	25892.66	25892.66	Schranken-Sicht Schritt 5: Branch-Köpfe roh
+2026-12-26 10:04:01	cd267567+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1582.41	1646.80	1646.80	Schranken-Sicht Schritt 5: Branch-Köpfe roh
+2026-12-26 10:04:01	cd267567+	-	ADV-DEV-56627	yugioh	parse	5	107.07	164.02	164.02	Schranken-Sicht Schritt 5: Branch-Köpfe roh
