@@ -142,6 +142,11 @@ Schranke) als Funktionen der Typalgebra anbieten, die roh nehmen. Dann ist auch 
    Listen, Tupeln und Dictionaries, Nachschlagen nach einer Verengung, erwarteter Callback-Typ am
    Aufruf. Je Stelle entscheiden und begründen: roh speichern, oder die Sicht ist dort richtig, weil
    nur „für keinen“ gefragt wird. Eine falsche Stelle als Bugfix mit rotem Test.
+   Dazu die Quellen von `isNeverAssignable`: `narrowExpectedTypeByFields` und `hasExpectedTypeError`
+   lösen die Quelle selbst auf. Eine aufgelöste Quelle ist größer als die Quelle, liegt sie nicht im
+   Ziel, ist damit nichts über die Quelle bewiesen. Bei der Fehlersuche harmlos (nur eine
+   Position), beim erwarteten Typ eines Dictionary-Literals kann ein möglicher Zweig der Union
+   wegfallen.
 6. **Rumpf rigid prüfen** an Rückgabe, Annotation und Feld-Annotation. Die roten Tests stehen
    schon in `checker.test.ts`:
    - `return-type-mismatch-constant-against-open-return-type`
@@ -191,3 +196,5 @@ Schranke) als Funktionen der Typalgebra anbieten, die roh nehmen. Dann ist auch 
 - Probelauf der Marke in einer Kopie (2026-12-26): 9 Stellen gemeldet, bewertet unter „Zwei Fragen
   an ein offenes Ziel“. Daraus die Trennung der beiden Fragen (Schritt 2) und die beiden Lücken
   (Schritt 4). Der Plan sah vorher die Marke als vollständigen Schutz und jedes Ziel als Fehler vor.
+- Schritt 2 erledigt (2026-12-26): `isNeverAssignable` in `type-algebra.ts`, die vier Stellen
+  umgestellt. Suite unverändert (nur die drei roten Tests aus Schritt 6), Zähler im Bench gleich.

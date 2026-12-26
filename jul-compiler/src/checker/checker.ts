@@ -144,6 +144,7 @@ import {
 	isFunctionType,
 	createUnnamedParametersType,
 	isParametersType,
+	isNeverAssignable,
 	isSubtypeOf,
 	isUnnamedParameters,
 	isTupleType,
@@ -1471,9 +1472,9 @@ function withNarrowedPath(
  * Weitere: Dann wird höchstens zu wenig verengt.
  */
 function getSourceTypeOfFieldType(key: string, fieldType: CompileTimeType): CompileTimeType {
-	// Aufgelöst: Ein Parameter steht hier noch als Platzhalter (TypeOf(pair)/inner), über den die
-	// Typalgebra die Zuweisung nicht entscheidet.
-	const excludesEmpty = isSubtypeOf(builtinEmpty, resolvePlaceholders(fieldType)) === false;
+	// Gegen die Schranke: Ein Parameter steht hier noch als Platzhalter (TypeOf(pair)/inner), über den
+	// die Typalgebra die Zuweisung rigid nicht entscheidet.
+	const excludesEmpty = isNeverAssignable(builtinEmpty, fieldType);
 	// complete: false, denn der branch beweist nur diesen einen Fakt - über andere Felder der Quelle
 	// ist damit nichts gesagt.
 	const dictionaryType = createCompileTimeDictionaryLiteralType({ [key]: { type: fieldType, optional: !excludesEmpty } }, false);
@@ -1852,7 +1853,7 @@ function narrowExpectedTypeByFields(
 		for (const fieldName in fieldTypes) {
 			const choiceFieldType = getOwnField(resolvedChoiceType.FieldTypes, fieldName);
 			if (choiceFieldType
-				&& isSubtypeOf(resolvePlaceholders(fieldTypes[fieldName]!), resolvePlaceholders(choiceFieldType)) === false) {
+				&& isNeverAssignable(resolvePlaceholders(fieldTypes[fieldName]!), choiceFieldType)) {
 				return false;
 			}
 			// Ein geschlossener Zweig nennt alle seine Felder: ein weiteres Feld darf er nur
@@ -5873,7 +5874,7 @@ function hasExpectedTypeError(checkResult: CheckResult, expression: ParseValueEx
 	// Zuerst ungelöst, wie die Prüfung des Aufrufs selbst (isTypeAssignable bekommt argsType
 	// bewusst ungelöst) - sonst findet die Suche den Fehler nicht wieder, den sie erklären soll.
 	return isSubtypeOf(ownType, expectedType) === false
-		|| isSubtypeOf(resolvePlaceholders(ownType), resolvePlaceholders(expectedType)) === false;
+		|| isNeverAssignable(resolvePlaceholders(ownType), expectedType);
 }
 
 /**

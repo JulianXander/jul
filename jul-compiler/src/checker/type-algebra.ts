@@ -5471,6 +5471,18 @@ export function isSubtypeOf(type: CompileTimeType, superType: CompileTimeType): 
 	return isTypeAssignable(type, superType).assignable;
 }
 
+/**
+ * Passt type für keinen Aufrufer zu superType? true bewiesen, false unbekannt oder passt.
+ * Die Platzhalter in superType stehen für die Argumente beliebiger Aufrufer. Liegt type nicht in
+ * ihrer Schranke, liegt es in keinem Argument, deshalb wird gegen die Schranke geprüft. Ein „passt“
+ * gegen die Schranke hieße nur „passt für irgendeinen Aufrufer“, es gibt daher kein Gegenstück, das
+ * true liefert. „Passt für jeden Aufrufer“ beantwortet isSubtypeOf mit dem rohen superType.
+ * type wird gelesen, wie es übergeben ist.
+ */
+export function isNeverAssignable(type: CompileTimeType, superType: CompileTimeType): boolean {
+	return isTypeAssignable(type, resolvePlaceholders(superType)).assignable === false;
+}
+
 const assignableResult: TypeAssignability = { assignable: true };
 
 export function isTypeAssignable(
@@ -6347,7 +6359,7 @@ export function isTypeAssignableForPredicateFunction(functionType: CompileTimeFu
 			error: new TypeError('A predicate used as a type must be pure.'),
 		};
 	}
-	if (isSubtypeOf(createBooleanLiteral(true), resolvePlaceholders(functionType.ReturnType)) === false) {
+	if (isNeverAssignable(createBooleanLiteral(true), functionType.ReturnType)) {
 		return {
 			assignable: false,
 			error: new TypeError('A predicate used as a type must be able to return true.')
