@@ -126,7 +126,6 @@ import {
 	dereferenceNestedKeyFromObject,
 	getParameterUpperBound,
 	getAllArgTypes,
-	getArgumentsAssignability,
 	getElementTypeAtIndex,
 	getLengthFromType,
 	getKeyOfFromType,
@@ -3197,7 +3196,7 @@ function inferType(
 			const dereferencedParamsType = calledFunctionType
 				? resolveAlias(dereferenceArgumentTypesNested(calledFunctionType, boundArgsType, paramsType))
 				: paramsType;
-			const argsAssignability = getArgumentsAssignability(boundArgsType, dereferencedParamsType);
+			const argsAssignability = isTypeAssignable(boundArgsType, dereferencedParamsType);
 			const hasArgsError = argsAssignability.assignable === false;
 			if (argsAssignability.assignable === false) {
 				const position = (prefixArgument && findErrorPositionInChild(checkContext.result, prefixArgument))
@@ -5156,10 +5155,11 @@ function checkAssume(
 	if (!argTypes) {
 		return;
 	}
-	// Ein weggelassenes Argument ist Empty, als Zieltyp also der Typ Empty.
-	const valueType = resolvePlaceholders(argTypes[0] ?? builtinEmpty);
+	// Ein weggelassenes Argument ist Empty, als Zieltyp also der Typ Empty. Roh: Ein Platzhalter im
+	// Zieltyp steht für das Argument eines beliebigen Aufrufers, nicht für seine Schranke.
+	const valueType = argTypes[0] ?? builtinEmpty;
 	const targetType = argTypes[1]
-		? upperBoundAsTarget(resolvePlaceholders(readValueAsType(argTypes[1])))
+		? readValueAsType(argTypes[1])
 		: builtinEmpty;
 	if (isTypeAssignable(valueType, targetType).assignable !== true) {
 		if (isTestFilePath(filePath)) {

@@ -5455,26 +5455,6 @@ function createUnknownValuePredicate(upperBound: CompileTimeType): CompileTimeTy
 //#region TypeAssignability
 
 /**
- * Die Argumente eines Aufrufs gegen seine Parameter. Geprüft wird zuerst ungelöst, denn die
- * Argumente können generische Typwerte enthalten (etwa die Signatur eines native-Aufrufs).
- * Bleibt das unbekannt, wird mit aufgelösten Platzhaltern beider Seiten wiederholt, so wie es die
- * Prüfung des Rückgabewerts tut: Ein Lambda behält für seinen Parameter etwa TypeOf(row)/ElementType,
- * während der Callback-Parameter des Ziels schon zu Cell aufgelöst ist. Beide meinen dasselbe.
- * Die Wiederholung darf nur beweisen, nie ablehnen: Aufgelöst verliert ein Platzhalter seine
- * Bedeutung als Typwert, aus dem Prädikat p in (a: p) würde ein gewöhnlicher Funktionstyp.
- */
-export function getArgumentsAssignability(argsType: CompileTimeType, paramsType: NoUpperBoundView): TypeAssignability {
-	const assignability = isTypeAssignable(argsType, paramsType);
-	if (assignability.assignable !== undefined) {
-		return assignability;
-	}
-	const resolvedAssignability = isTypeAssignable(resolvePlaceholders(argsType), upperBoundAsTarget(resolvePlaceholders(paramsType)));
-	return resolvedAssignability.assignable === true
-		? resolvedAssignability
-		: assignability;
-}
-
-/**
  * Liegt jeder Wert von type in superType? true bewiesen ja, false bewiesen nein, undefined unbekannt.
  * Immer mit === true bzw. === false vergleichen: !isSubtypeOf(…) hieße "nein oder unbekannt".
  */
@@ -5496,9 +5476,8 @@ export function isNeverAssignable(type: CompileTimeType, superType: CompileTimeT
 
 /**
  * Die Schranken-Sicht als Ziel einer Relation. Verlässlich ist dann nur ein „passt nicht“, gewollt
- * ist das allein in isNeverAssignable. Jeder weitere Aufruf ist eine bekannte Lücke: Er übernimmt
- * ein „passt“, das nur für irgendeinen Aufrufer gilt, oder fragt „passt für jeden Aufrufer?“ und
- * meldet dann nur einen Teil der Fehler.
+ * ist das allein in isNeverAssignable. Jeder weitere Aufruf ist eine bekannte Lücke: Er fragt
+ * „passt für jeden Aufrufer?“ und meldet dann nur einen Teil der Fehler.
  */
 export function upperBoundAsTarget(view: UpperBoundView): NoUpperBoundView {
 	return view as CompileTimeType;

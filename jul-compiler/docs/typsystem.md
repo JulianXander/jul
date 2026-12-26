@@ -245,8 +245,8 @@ Argument umgeschrieben, in einem Rückgabetyp bleibt nur ein Term einer Top-Leve
 - **Rekursive Typen** werden koinduktiv verglichen: Ein Paar, das schon auf dem Stapel liegt, gilt als
   zuweisbar. Das endet, weil ein Typ sich nur über eine Struktur selbst enthalten darf, nie direkt
   über `Or` oder `And`.
-- **Argumente gegen Parameter** werden erst roh geprüft, bei unbekannt noch einmal mit aufgelösten
-  Platzhaltern. Die Wiederholung darf nur beweisen, nie ablehnen (`getArgumentsAssignability`).
+- **Argumente gegen Parameter** werden roh geprüft, ein Platzhalter im Parametertyp ist rigid. Eine
+  Wiederholung gegen die Schranken gibt es nicht: Ihr „passt“ gälte nur für irgendeinen Aufrufer.
 - **Operationen auf einer Quelle verteilen sich** über `Or` (vereinigen) und `And` (schneiden), über
   `distributeOverChoices`. Die Operation selbst behandelt nur die einfachen Arten.
 

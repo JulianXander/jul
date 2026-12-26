@@ -5269,6 +5269,53 @@ p = assume([] Point)`, {
 			],
 		});
 	});
+	// Bug: Gegen die Schranken aufgelöst passt b (Integer) auf TypeOf(a) (Integer), assume galt als
+	// redundant. b ist aber nicht a.
+	it('assume-of-other-parameter-against-open-type-is-unchecked', () => {
+		expectCheck(`f = (a: Integer b: Integer) => assume(b TypeOf(a))`, {
+			errors: [
+				{
+					code: ErrorCode.uncheckedAssume,
+					message: 'Unchecked assume: outside of tests nothing checks that the value is TypeOf(a). Explain why it always holds with #ignore JUL2509.',
+					startRowIndex: 0,
+					startColumnIndex: 31,
+					endRowIndex: 0,
+					endColumnIndex: 50,
+				},
+			],
+		});
+	});
+	// Bug: Gegen die Schranken aufgelöst passt 5 auf TypeOf(a) (Integer), die Behauptung blieb ohne
+	// Hinweis.
+	it('assume-of-literal-against-open-type-is-unchecked', () => {
+		expectCheck(`f = (a: Integer) => assume(5 TypeOf(a))`, {
+			errors: [
+				{
+					code: ErrorCode.uncheckedAssume,
+					message: 'Unchecked assume: outside of tests nothing checks that the value is TypeOf(a). Explain why it always holds with #ignore JUL2509.',
+					startRowIndex: 0,
+					startColumnIndex: 20,
+					endRowIndex: 0,
+					endColumnIndex: 39,
+				},
+			],
+		});
+	});
+	// Gegenprobe: derselbe Parameter ist bewiesen. Die Meldung nennt den Typ, wie er geschrieben ist.
+	it('assume-of-same-parameter-against-open-type-is-redundant', () => {
+		expectCheck(`f = (a: Integer) => assume(a TypeOf(a))`, {
+			errors: [
+				{
+					code: ErrorCode.redundantAssume,
+					message: 'Redundant assume: the value is already known to be TypeOf(a).',
+					startRowIndex: 0,
+					startColumnIndex: 20,
+					endRowIndex: 0,
+					endColumnIndex: 39,
+				},
+			],
+		});
+	});
 	it('unchecked-assume-justified-with-ignore-comment', () => {
 		expectCheck(`#ignore JUL2509 Aufrufer übergeben nur Integer
 f = (a: Any) => assume(a Integer)`);
@@ -9632,6 +9679,15 @@ describe('Warnung bei unknown', () => {
 			.filter(error => error.code === ErrorCode.typeNotProven)
 			.map(error => error.message);
 	};
+	// Bug: Gegen die Schranken aufgelöst passt y (Integer) auf TypeOf(x) (Integer), der Aufruf ging
+	// still durch. g(1 2 (a: 1) => a) übergibt dem Callback aber 2. Bewiesen ist er nicht.
+	it('unknown-reported-for-other-parameter-against-open-parameter-type', () => {
+		expect(unknownMessages(`g = (x: Integer y: Integer f: (a: TypeOf(x)) :> Any) => f(y)`)).to.have.lengthOf(1);
+	});
+	// Gegenprobe: derselbe Parameter ist bewiesen.
+	it('unknown-not-reported-for-same-parameter-against-open-parameter-type', () => {
+		expect(unknownMessages(`g = (x: Integer y: Integer f: (a: TypeOf(x)) :> Any) => f(x)`)).to.deep.equal([]);
+	});
 	// Bug: Die Verengung von record/flag landete als Typ von holder/state statt von
 	// holder/state/flag. Damit war holder leer geschnitten und holder/level danach Any.
 	it('unknown-not-reported-for-other-field-of-origin-after-early-exit-over-field-of-alias', () => {

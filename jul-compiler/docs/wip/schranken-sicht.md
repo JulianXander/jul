@@ -204,3 +204,16 @@ Schranke) als Funktionen der Typalgebra anbieten, die roh nehmen. Dann ist auch 
   erwarteten: Rückgabe, Annotation, Feld-Annotation (Schritt 6), `getArgumentsAssignability` und
   `checkAssume` (Schritt 4). Emitter und Language Server brauchten keine Änderung. Suite, Language
   Server und LSP-Snapshot unverändert, Zähler im Bench gleich.
+- Schritt 4 erledigt (2026-12-26):
+  - Der Rückfall in `getArgumentsAssignability` ist gestrichen, die Funktion mit ihm. Er stammte
+    aus `cae84fc1` (2026-10-03, ohne Test) für Lambdas mit `TypeOf(row)/ElementType` gegen einen
+    aufgelösten Callback-Parameter. Diesen Fall deckt heute der Test mit `row.all((cell = value) => …)`
+    ab, er bleibt ohne Rückfall grün. Roter Test: `f(y)` gegen `(a: TypeOf(x)) :> Any` ging still
+    durch, jetzt unbewiesen (JUL5010). Zum Fehler wird es mit der Rechenregel „Parameter gegen
+    anderen Parameter“ (Schritt 7).
+  - `checkAssume` prüft roh. Rote Tests: `assume(b TypeOf(a))` galt als redundant,
+    `assume(5 TypeOf(a))` blieb ohne Hinweis. Die Meldungen nennen den Typ jetzt wie geschrieben.
+  - Suite sonst unverändert, Checker-Snapshot gleich, Zähler-Baseline sinkt (`getTypeError`
+    5831 → 5825). yugioh (Check, 911 Tests) und Beispiele unverändert, Language Server und
+    LSP-Snapshot unverändert. Bench: Zähler fast gleich.
+  - `typsystem.md`: Argumente gegen Parameter ohne Wiederholung gegen die Schranken.
