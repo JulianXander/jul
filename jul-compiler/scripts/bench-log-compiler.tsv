@@ -809,3 +809,6 @@
 2026-12-26 11:10:59	e926b188+	-	ADV-DEV-56627	yugioh	parse+check	5	24716.78	25370.66	25370.66	Schranken-Sicht 6.1: resolveValueTerms (noch ungenutzt)
 2026-12-26 11:10:59	e926b188+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1569.59	1587.34	1587.34	Schranken-Sicht 6.1: resolveValueTerms (noch ungenutzt)
 2026-12-26 11:10:59	e926b188+	-	ADV-DEV-56627	yugioh	parse	5	121.01	127.38	127.38	Schranken-Sicht 6.1: resolveValueTerms (noch ungenutzt)
+2026-12-26 11:43:54	42625ab0+	-	ADV-DEV-56627	yugioh	parse+check	5	24820.31	25880.60	25880.60	Schranken-Sicht 6.2: Contract mit resolveValueTerms
+2026-12-26 11:43:54	42625ab0+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1586.48	1668.90	1668.90	Schranken-Sicht 6.2: Contract mit resolveValueTerms
+2026-12-26 11:43:54	42625ab0+	-	ADV-DEV-56627	yugioh	parse	5	120.84	134.50	134.50	Schranken-Sicht 6.2: Contract mit resolveValueTerms

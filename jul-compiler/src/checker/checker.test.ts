@@ -2335,6 +2335,13 @@ f = (value: Integer) :> Or([] GreaterInteger(1)) =>
 		[true] => value
 		[false] => []`, 'Or(Integer Empty)');
 	});
+	// Ein Parameter mit Literaltyp hat genau diesen Wert, die Grenze steht also fest.
+	it('branching-over-predicate-call-with-literal-parameter-bound-narrows-subject', () => {
+		expectResolvedReturnType(`f = (value: Integer count: 5) =>
+	value.greaterInteger(count) ?
+		[false] => 0
+	value`, 'Or(0 GreaterInteger(5))');
+	});
 	//#region Verengung über not/and/or
 	it('branching-over-not-narrows-subject-in-true-branch', () => {
 		expectCheck(`f = (value: Or([] Integer)) :> Integer =>

@@ -1760,11 +1760,13 @@ export function resolvePlaceholders(rawType: CompileTimeType): UpperBoundView {
 }
 
 /**
- * Rechnet die Wert-Terme aus: LengthOf und KeyOf über einen Parameter oder einen Feldpfad darauf
- * werden zur Länge bzw. zu den Schlüsseln genau dieses Werts (docs/backlog/laengen-terme.md), über die
- * isAtMostLength und hasSameKeys vergleichen. Jeder andere Platzhalter bleibt roh. Exakt, ohne
- * Näherung: Die Schranke wird nur gelesen, um den Term zu bilden. Ist das Ergebnis nicht exakt (eine
- * Quelle ohne Term, etwa ein Parameter vom Typ Any), bleibt die Rechnung roh.
+ * Rechnet aus, was über einen Platzhalter exakt feststeht. LengthOf und KeyOf über einen Parameter
+ * oder einen Feldpfad darauf werden zur Länge bzw. zu den Schlüsseln genau dieses Werts
+ * (docs/backlog/laengen-terme.md), über die isAtMostLength und hasSameKeys vergleichen. Ein Parameter
+ * mit Literaltyp wird zu diesem Literal, er hat genau diesen Wert. Jeder andere Platzhalter bleibt
+ * roh. Ohne Näherung: Die Schranke wird nur gelesen, um den Term oder das Literal zu bilden. Ist das
+ * Ergebnis nicht exakt (eine Quelle ohne Term, etwa ein Parameter vom Typ Any), bleibt die Rechnung
+ * roh.
  */
 export function resolveValueTerms(rawType: CompileTimeType): CompileTimeType {
 	return traversePlaceholders(rawType, valueTermsRootContext);
@@ -1823,8 +1825,8 @@ interface TraversalContext {
 	 */
 	locals: FunctionIdentity[] | undefined;
 	/**
-	 * Nur die Wert-Terme ausrechnen (resolveValueTerms): Ein freier Platzhalter bleibt roh, nur der
-	 * Operand von LengthOf und KeyOf wird gegen seine Schranke gelesen.
+	 * Nur exakt ausrechnen (resolveValueTerms): Ein freier Platzhalter bleibt roh, außer seine Schranke
+	 * ist ein Literal. Nur der Operand von LengthOf und KeyOf wird gegen seine Schranke gelesen.
 	 */
 	valueTerms: boolean;
 }
@@ -2101,9 +2103,17 @@ function traversePlaceholdersUncached(
 			}
 			// Beim Einsetzen bleibt sie stehen: Die Signatur des Aufgerufenen ist geschlossen, eine freie
 			// Referenz gehört also zu einer umgebenden Funktion.
-			if (context?.argument
-				|| context?.valueTerms) {
+			if (context?.argument) {
 				return rawType;
+			}
+			// Beim exakten Ausrechnen bleibt sie stehen, außer ihre Schranke ist ein Literal: Dann hat
+			// der Parameter genau diesen Wert, das Ersetzen nähert nichts.
+			if (context?.valueTerms) {
+				const bound = getParameterUpperBound(rawType);
+				const resolvedBound = bound && resolveAlias(bound);
+				return resolvedBound && isLiteralType(resolvedBound)
+					? resolvedBound
+					: rawType;
 			}
 			const dereferenced1 = getParameterUpperBound(rawType);
 			if (!dereferenced1) {

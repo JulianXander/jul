@@ -157,6 +157,7 @@ import {
 	mapElementsFromTypes,
 	resolveAlias,
 	resolvePlaceholders,
+	resolveValueTerms,
 	setErrorFieldsType,
 	splitReceiver,
 	spreadDictionaryTypes,
@@ -2209,11 +2210,13 @@ function getPredicateCall(checkResult: CheckResult, call: ParseFunctionCall): Pr
 	const argsType = joinReceiver(getTypeInfo(checkResult, call.prefixArgument)?.type, getTypeInfo(checkResult, call.arguments)?.type ?? builtinAny);
 	const rawContractType = dereferenceArgumentTypesNested(calleeType, argsType, contract.type);
 	// Die Länge eines Parameters steht im Rumpf noch als Platzhalter (LengthOf(TypeOf(values))) und
-	// bekommt ihren Längen-Term erst beim Auflösen. Ebenso die Schlüssel eines Parameters
-	// (KeyOf(dictionary) bei hasField). Nur dann auflösen, das kostet sonst bei jedem Prädikataufruf.
+	// bekommt ihren Längen-Term erst beim Ausrechnen. Ebenso die Schlüssel eines Parameters
+	// (KeyOf(dictionary) bei hasField). Gebraucht wird der Term, nicht die Schranke: Die Sicht wäre
+	// eine Obermenge und schlösse im false-Zweig zu viel aus. Ein anderer Platzhalter bleibt stehen,
+	// die Zusicherung entfällt dann. Nur dann ausrechnen, das kostet sonst bei jedem Prädikataufruf.
 	const contractType = hasUndecidableBound(rawContractType)
 		|| (rawContractType.julType === 'keyOf' && rawContractType.isDeferred)
-		? resolvePlaceholders(rawContractType)
+		? resolveValueTerms(rawContractType)
 		: rawContractType;
 	if (isDeferredType(contractType)
 		|| hasUndecidableBound(contractType)) {

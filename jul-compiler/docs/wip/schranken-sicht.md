@@ -372,3 +372,11 @@ Schranke) als Funktionen der Typalgebra anbieten, die roh nehmen. Dann ist auch 
   verengtem und annotiertem Schlüssel und mit Längen-Index ohne Meldung. Der eigene Unterschritt
   „Identitätsvergleiche“ entfällt, die Unterschritte danach rücken auf. Fund dabei: der Empfänger
   eines Aufrufs, siehe Schritt 5.
+- Schritt 6.2 erledigt (2026-12-26): Der Contract eines Prädikats rechnet mit `resolveValueTerms`
+  statt mit `resolvePlaceholders`. Dabei fiel auf, dass die Sicht einer Grenze über einen Parameter
+  mit Literaltyp exakt war (`count: 5` in `value.greaterInteger(count)` verengt auf
+  `GreaterInteger(5)`), roh bliebe die Zusicherung weg. `resolveValueTerms` ersetzt deshalb auch einen
+  Parameter, dessen Schranke ein Literal ist: Er hat genau diesen Wert. Test
+  `branching-over-predicate-call-with-literal-parameter-bound-narrows-subject` (mit der Umstellung
+  allein rot). Suite sonst unverändert, Zähler-Baseline: `resolvePlaceholders` 5273 → 5261.
+  yugioh (Check, 911 Tests), Beispiele, Language Server und LSP-Snapshot unverändert, Bench neutral.

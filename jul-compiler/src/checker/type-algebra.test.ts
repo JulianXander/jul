@@ -873,6 +873,10 @@ describe('Wert-Terme', () => {
 	it('parameter-bleibt-bei-den-wert-termen-roh', () => {
 		expect(resolveValueTerms(values)).to.equal(values);
 	});
+	it('parameter-mit-literaltyp-wird-zum-literal', () => {
+		const five = createParameterReference('n', 0, createFunctionIdentity(createParametersType([{ name: 'n', type: integerLiteral(5) }])));
+		expect(resolveValueTerms(five)).to.equal(integerLiteral(5));
+	});
 	it('laenge-eines-parameters-ohne-term-bleibt-roh', () => {
 		const lengthOf = createCompileTimeLengthOfType(a);
 		expect(resolveValueTerms(lengthOf)).to.equal(lengthOf);
