@@ -196,7 +196,7 @@ Argument umgeschrieben, in einem Rückgabetyp bleibt nur ein Term einer Top-Leve
 - **Signatur:** `ParamsType` (meist `parameters`), `ReturnType`, `purity` (`->`, `~>`, `:>`). Dazu
   Fakten, die nicht zur Signatur gehören: `predicate` (was aus `true`/`false` folgt, je Richtung
   getrennt), `contract` (Zusage eines nativen Builtins), `literal` und `foldable` für das Constant
-  Folding, `boundArguments` (woran die Parameter umgebender Funktionen gebunden waren).
+  Folding, `capturedArguments` (woran die Parameter umgebender Funktionen gebunden waren).
 - **Die Parameterliste ist offen, Tupel und Record sind geschlossen.** Ein Kopf prüft die
   Positionen, die er nennt, und lässt weitere Argumente zu. An der Parameterposition kehrt sich die
   Richtung um: `[Text] :> Boolean` ist Teilmenge von `[Text Text] :> Boolean`.

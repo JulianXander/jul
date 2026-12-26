@@ -884,13 +884,13 @@ function substituteProjection(
 //#endregion Signatur am Aufruf
 
 /**
- * Bindet den Empfänger von a.f(b) als erstes Argument in die Argumentkollektion, danach ist er nur
+ * Stellt den Empfänger von a.f(b) als erstes Argument in die Argumentkollektion, danach ist er nur
  * noch ein Argument. Tuple und leere Argumente werden zu einem Tuple mit dem Empfänger vorn, so
  * hängt ihn auch die Laufzeit an. Sonst Concat([Empfänger] args): bei benannten Argumenten ist der
  * Schlüssel des ersten Parameters in Checker und Laufzeit verschieden (name gegen source ?? name),
  * und vor einer List ginge beim Falten verloren, dass der Empfänger an erster Stelle steht.
  */
-export function bindReceiver(
+export function joinReceiver(
 	receiverType: CompileTimeType | undefined,
 	rawArgsType: CompileTimeType,
 ): CompileTimeType {
@@ -2188,7 +2188,7 @@ function getPredicateCall(checkResult: CheckResult, call: ParseFunctionCall): Pr
 			&& (!predicate.excludedIfFalse || !hasArgumentSubstitution(predicate.excludedIfFalse))) {
 			return { subject: subject, facts: predicate };
 		}
-		const predicateArgsType = bindReceiver(getTypeInfo(checkResult, call.prefixArgument)?.type, getTypeInfo(checkResult, call.arguments)?.type ?? builtinAny);
+		const predicateArgsType = joinReceiver(getTypeInfo(checkResult, call.prefixArgument)?.type, getTypeInfo(checkResult, call.arguments)?.type ?? builtinAny);
 		return {
 			subject: subject,
 			facts: {
@@ -2206,7 +2206,7 @@ function getPredicateCall(checkResult: CheckResult, call: ParseFunctionCall): Pr
 	if (!hasOnlySingletonOthers) {
 		return undefined;
 	}
-	const argsType = bindReceiver(getTypeInfo(checkResult, call.prefixArgument)?.type, getTypeInfo(checkResult, call.arguments)?.type ?? builtinAny);
+	const argsType = joinReceiver(getTypeInfo(checkResult, call.prefixArgument)?.type, getTypeInfo(checkResult, call.arguments)?.type ?? builtinAny);
 	const rawContractType = dereferenceArgumentTypesNested(calleeType, argsType, contract.type);
 	// Die Länge eines Parameters steht im Rumpf noch als Platzhalter (LengthOf(TypeOf(values))) und
 	// bekommt ihren Längen-Term erst beim Auflösen. Ebenso die Schlüssel eines Parameters
@@ -3116,7 +3116,7 @@ function inferType(
 						: paramsType);
 					return calledFunction && (value.type === 'functionLiteral' || rawType?.isDeferred)
 						? instantiateExpectedArgument(
-							calledFunction, bindReceiver(prefixArgumentTypeForArgs, getProvisionalArgsType()), rawType, value)
+							calledFunction, joinReceiver(prefixArgumentTypeForArgs, getProvisionalArgsType()), rawType, value)
 						: rawType;
 				});
 				return unionFunctionChoices
@@ -3195,11 +3195,11 @@ function inferType(
 			// (TypeOf(values)/ElementType) bliebe sonst ein Platzhalter, und die Prüfung liefe als
 			// unknown durch - die Kontravarianzprüfung des Callbacks liefe ins Leere.
 			// Ab hier ist der Empfänger das erste Argument (wie bei Uniform Function Call Syntax).
-			const boundArgsType = bindReceiver(prefixArgumentType, argsType);
+			const callArgsType = joinReceiver(prefixArgumentType, argsType);
 			const dereferencedParamsType = calledFunctionType
-				? resolveAlias(dereferenceArgumentTypesNested(calledFunctionType, boundArgsType, paramsType))
+				? resolveAlias(dereferenceArgumentTypesNested(calledFunctionType, callArgsType, paramsType))
 				: paramsType;
-			const argsAssignability = isTypeAssignable(boundArgsType, dereferencedParamsType);
+			const argsAssignability = isTypeAssignable(callArgsType, dereferencedParamsType);
 			const hasArgsError = argsAssignability.assignable === false;
 			if (argsAssignability.assignable === false) {
 				const position = (prefixArgument && findErrorPositionInChild(checkContext.result, prefixArgument))
@@ -3215,7 +3215,7 @@ function inferType(
 				});
 			}
 			else {
-				reportUnknown(argsAssignability, checkContext, 'Argument', boundArgsType, dereferencedParamsType, expression);
+				reportUnknown(argsAssignability, checkContext, 'Argument', callArgsType, dereferencedParamsType, expression);
 			}
 			// Ein Parameter mit Funktionstyp ist eine Referenz, deren Stelligkeit erst aufgelöst
 			// bekannt ist. Aufgelöst wird nur dann, weil es sonst jeden Aufruf verteuert.
@@ -3238,13 +3238,13 @@ function inferType(
 			if (functionExpression.type === 'reference'
 				&& functionExpression.name.name === 'assume'
 				&& !hasArgsError) {
-				checkAssume(expression, prefixArgument ?? getArgValueExpressions(args)[0], boundArgsType, checkContext.filePath, errors);
+				checkAssume(expression, prefixArgument ?? getArgValueExpressions(args)[0], callArgsType, checkContext.filePath, errors);
 			}
 			// Wie `test`: Name statt Symbol.
 			if (functionExpression.type === 'reference'
 				&& functionExpression.name.name === 'assert'
 				&& !hasArgsError) {
-				checkConstantAssert(checkContext.result, expression, boundArgsType, checkContext.filePath, errors);
+				checkConstantAssert(checkContext.result, expression, callArgsType, checkContext.filePath, errors);
 			}
 			const returnType = getReturnTypeFromFunctionCall(expression, functionExpression, checkContext);
 			// Für den Rückgabetyp bleibt ein Platzhalter stehen, statt hier schon auf den
@@ -3264,7 +3264,7 @@ function inferType(
 				&& outermostFunctionTypeArg?.type === 'functionTypeLiteral'
 				&& outermostFunctionTypeArg.arrow === 'unknown';
 			const unadjustedReturnType = calledFunctionType
-				? dereferenceArgumentTypesNested(calledFunctionType, bindReceiver(returnPrefixArgumentType, argsType), returnType)
+				? dereferenceArgumentTypesNested(calledFunctionType, joinReceiver(returnPrefixArgumentType, argsType), returnType)
 				: returnType;
 			const resolvedUnadjustedReturnType = resolveAlias(unadjustedReturnType);
 			const dereferencedReturnType = isConditionallyPureSignature && isFunctionType(resolvedUnadjustedReturnType)
@@ -3280,7 +3280,7 @@ function inferType(
 			const resolvedFunctionType = resolveAlias(functionType);
 			if (isFunctionType(resolvedFunctionType)) {
 				const callSiteParamsType = substituteParameterProjections(
-					resolvedFunctionType, boundArgsType, dereferencedParamsType);
+					resolvedFunctionType, callArgsType, dereferencedParamsType);
 				setCalledFunctionType(checkContext.result, expression, createCompileTimeFunctionType(
 					callSiteParamsType,
 					dereferencedReturnType,
@@ -3293,11 +3293,11 @@ function inferType(
 				setCalledParameterNames(checkContext.result, expression, calledParameterNames);
 			}
 			const foldedType = tryFoldCall(
-				functionExpression, functionType, boundArgsType, hasArgsError);
-			const boundReturnType = !foldedType && !hasArgsError
-				? bindClosureArguments(functionExpression, functionType, boundArgsType, dereferencedReturnType)
+				functionExpression, functionType, callArgsType, hasArgsError);
+			const closureReturnType = !foldedType && !hasArgsError
+				? captureArguments(functionExpression, functionType, callArgsType, dereferencedReturnType)
 				: undefined;
-			return { type: foldedType ?? boundReturnType ?? dereferencedReturnType };
+			return { type: foldedType ?? closureReturnType ?? dereferencedReturnType };
 		}
 		case 'functionLiteral': {
 			const ownSymbols = expression.symbols;
@@ -4166,12 +4166,12 @@ function getReturnTypeFromFunctionCall(
 	const { documents: parsedDocuments, folder } = checkContext;
 	const errors = checkContext.file.errors;
 	const argsType = getTypeInfo(checkContext.result, functionCall.arguments)?.type ?? builtinAny;
-	const boundArgsType = bindReceiver(getTypeInfo(checkContext.result, functionCall.prefixArgument)?.type, argsType);
+	const callArgsType = joinReceiver(getTypeInfo(checkContext.result, functionCall.prefixArgument)?.type, argsType);
 	// TODO statt functionname functionref value/inferred type prüfen?
 	if (functionExpression.type === 'reference') {
 		const functionName = functionExpression.name.name;
 		if (invalidAbsorbingTypeFunctionNames.includes(functionName)) {
-			const argTypes = getAllArgTypes(boundArgsType);
+			const argTypes = getAllArgTypes(callArgsType);
 			// Der Wert von WithElementAt ist ein Element, kein Operand des Containers: ein Fehler dort
 			// macht den Container nicht ungültig.
 			const operandTypes = functionName === 'WithElementAt'
@@ -4198,7 +4198,7 @@ function getReturnTypeFromFunctionCall(
 						: builtinAny;
 				}
 				const importedDocument = parsedDocuments[join(folder, path)];
-				const declaredType = getImportTypeArgument(boundArgsType);
+				const declaredType = getImportTypeArgument(callArgsType);
 				if (!declaredType) {
 					return importedDocument?.untyped
 						? builtinAny
@@ -4208,7 +4208,7 @@ function getReturnTypeFromFunctionCall(
 				return declaredType;
 			}
 			case 'And': {
-				const argTypes = getAllArgTypes(boundArgsType);
+				const argTypes = getAllArgTypes(callArgsType);
 				if (!argTypes) {
 					// TODO unknown?
 					return builtinAny;
@@ -4218,7 +4218,7 @@ function getReturnTypeFromFunctionCall(
 				return createCompileTimeTypeOfType(createNormalizedIntersectionType(choiceTypes));
 			}
 			case 'ElementAt': {
-				const argTypes = getAllArgTypes(boundArgsType);
+				const argTypes = getAllArgTypes(callArgsType);
 				const sourceType = argTypes?.[0];
 				const indexType = argTypes?.[1];
 				if (!sourceType
@@ -4229,7 +4229,7 @@ function getReturnTypeFromFunctionCall(
 				return createCompileTimeTypeOfType(elementType ?? builtinAny);
 			}
 			case 'LengthOf': {
-				const argTypes = getAllArgTypes(boundArgsType);
+				const argTypes = getAllArgTypes(callArgsType);
 				const sourceType = argTypes?.[0];
 				if (!sourceType) {
 					return builtinAny;
@@ -4239,7 +4239,7 @@ function getReturnTypeFromFunctionCall(
 			case 'KeyOf': {
 				// Das Argument ist ein Wert wie bei TypeOf, kein Typ: Sein Typ trägt den Term, über den
 				// KeyOf genau diesen Wert bezeichnet.
-				const argTypes = getAllArgTypes(boundArgsType);
+				const argTypes = getAllArgTypes(callArgsType);
 				const sourceType = argTypes?.[0];
 				if (!sourceType) {
 					return builtinAny;
@@ -4247,7 +4247,7 @@ function getReturnTypeFromFunctionCall(
 				return createCompileTimeTypeOfType(getKeyOfFromType(sourceType));
 			}
 			case 'WithElementAt': {
-				const argTypes = getAllArgTypes(boundArgsType);
+				const argTypes = getAllArgTypes(callArgsType);
 				const sourceType = argTypes?.[0];
 				const indexType = argTypes?.[1];
 				const valueType = argTypes?.[2];
@@ -4260,7 +4260,7 @@ function getReturnTypeFromFunctionCall(
 					withElementAtFromTypes(valueOf(sourceType), valueOf(indexType), valueOf(valueType)));
 			}
 			case 'IndexRange': {
-				const argTypes = getAllArgTypes(boundArgsType);
+				const argTypes = getAllArgTypes(callArgsType);
 				const startType = argTypes?.[0];
 				if (!startType) {
 					return builtinAny;
@@ -4270,7 +4270,7 @@ function getReturnTypeFromFunctionCall(
 					createCompileTimeIndexRangeType(valueOf(startType), valueOf(endType)));
 			}
 			case 'MapElements': {
-				const argTypes = getAllArgTypes(boundArgsType);
+				const argTypes = getAllArgTypes(callArgsType);
 				const sourceType = argTypes?.[0];
 				const callbackType = argTypes?.[1];
 				if (!sourceType
@@ -4281,7 +4281,7 @@ function getReturnTypeFromFunctionCall(
 					mapElementsFromTypes(valueOf(sourceType), valueOf(callbackType)));
 			}
 			case 'Concat': {
-				const argTypes = getAllArgTypes(boundArgsType);
+				const argTypes = getAllArgTypes(callArgsType);
 				if (!argTypes) {
 					return builtinAny;
 				}
@@ -4289,7 +4289,7 @@ function getReturnTypeFromFunctionCall(
 					concatFromTypes(argTypes.map(valueOf)));
 			}
 			case 'Add': {
-				const argTypes = getAllArgTypes(boundArgsType);
+				const argTypes = getAllArgTypes(callArgsType);
 				const argType = argTypes?.[0];
 				if (!argType) {
 					return builtinAny;
@@ -4297,7 +4297,7 @@ function getReturnTypeFromFunctionCall(
 				return createCompileTimeTypeOfType(addFromTypes(valueOf(argType)));
 			}
 			case 'Subtract': {
-				const argTypes = getAllArgTypes(boundArgsType);
+				const argTypes = getAllArgTypes(callArgsType);
 				const minuendType = argTypes?.[0];
 				const subtrahendType = argTypes?.[1];
 				if (!minuendType
@@ -4321,7 +4321,7 @@ function getReturnTypeFromFunctionCall(
 				return createCompileTimeTypeOfType(builtinBoolean);
 			}
 			case 'Not': {
-				const argTypes = getAllArgTypes(boundArgsType);
+				const argTypes = getAllArgTypes(callArgsType);
 				if (!argTypes) {
 					// TODO unknown?
 					return builtinAny;
@@ -4336,7 +4336,7 @@ function getReturnTypeFromFunctionCall(
 					: createCompileTimeComplementType(complementSource));
 			}
 			case 'Or': {
-				const argTypes = getAllArgTypes(boundArgsType);
+				const argTypes = getAllArgTypes(callArgsType);
 				if (!argTypes) {
 					// TODO unknown?
 					return builtinAny;
@@ -4346,7 +4346,7 @@ function getReturnTypeFromFunctionCall(
 				return createCompileTimeTypeOfType(unionType);
 			}
 			case 'TypeOf': {
-				const argTypes = getAllArgTypes(boundArgsType);
+				const argTypes = getAllArgTypes(callArgsType);
 				if (!argTypes) {
 					// TODO unknown?
 					return builtinAny;
@@ -4360,7 +4360,7 @@ function getReturnTypeFromFunctionCall(
 			case 'GreaterInteger':
 			case 'LessInteger':
 			case 'GreaterFloat': {
-				const argTypes = getAllArgTypes(boundArgsType);
+				const argTypes = getAllArgTypes(callArgsType);
 				if (!argTypes) {
 					// TODO unknown?
 					return builtinAny;
@@ -4434,9 +4434,9 @@ function getImportedType(importedDocument: ParsedFile | undefined): CompileTimeT
  * Der angegebene Typ eines Imports (`import(§./data.json§ Dictionary(CardData))`), positionell
  * oder als `ValueType = …`.
  */
-function getImportTypeArgument(boundArgsType: CompileTimeType): CompileTimeType | undefined {
-	const typeArgument = getAllArgTypes(boundArgsType)?.[1]
-		?? getNamedImportArgument(boundArgsType, 'ValueType');
+function getImportTypeArgument(callArgsType: CompileTimeType): CompileTimeType | undefined {
+	const typeArgument = getAllArgTypes(callArgsType)?.[1]
+		?? getNamedImportArgument(callArgsType, 'ValueType');
 	if (!typeArgument
 		|| resolveAlias(typeArgument).julType === 'empty') {
 		return undefined;
@@ -4444,8 +4444,8 @@ function getImportTypeArgument(boundArgsType: CompileTimeType): CompileTimeType 
 	return valueOf(typeArgument);
 }
 
-function getNamedImportArgument(boundArgsType: CompileTimeType, name: string): CompileTimeType | undefined {
-	const argsType = resolveAlias(boundArgsType);
+function getNamedImportArgument(callArgsType: CompileTimeType, name: string): CompileTimeType | undefined {
+	const argsType = resolveAlias(callArgsType);
 	return argsType.julType === 'dictionaryLiteral'
 		? argsType.FieldTypes[name]
 		: undefined;
@@ -4698,10 +4698,10 @@ function getArgumentPurity(rawArgType: CompileTimeType, ownFunctionType: Functio
  */
 export function getCallPurityInfo(
 	functionType: CompileTimeType,
-	boundArgsType: CompileTimeType,
+	callArgsType: CompileTimeType,
 	ownFunctionType?: FunctionIdentity,
 ): Purity {
-	const { receiverType: prefixArgumentType, argsType } = splitReceiver(boundArgsType);
+	const { receiverType: prefixArgumentType, argsType } = splitReceiver(callArgsType);
 	const resolvedFunctionType = resolveAlias(functionType);
 	if (!isFunctionType(resolvedFunctionType)) {
 		return 'unknown';
@@ -4820,7 +4820,7 @@ export function inferBodyPurity(
 						contribute('unknown', expression, isOwnParameter);
 					}
 					else {
-						const argsType = bindReceiver(
+						const argsType = joinReceiver(
 							getTypeInfo(checkResult, expression.prefixArgument)?.type,
 							getTypeInfo(checkResult, expression.arguments)?.type ?? builtinEmpty);
 						contribute(
@@ -4920,11 +4920,11 @@ function containsNativeLiteral(expression: PositionedExpression): boolean {
 function tryFoldCall(
 	functionExpression: SimpleExpression,
 	functionType: CompileTimeType,
-	boundArgsType: CompileTimeType,
+	callArgsType: CompileTimeType,
 	hasArgsError: boolean,
 ): CompileTimeType | undefined {
 	// Die Laufzeit bekommt den Empfänger wieder getrennt, das ist ihre Aufrufkonvention.
-	const { receiverType: prefixArgumentType, argsType } = splitReceiver(boundArgsType);
+	const { receiverType: prefixArgumentType, argsType } = splitReceiver(callArgsType);
 	if (hasArgsError) {
 		return undefined;
 	}
@@ -4932,7 +4932,7 @@ function tryFoldCall(
 		return undefined;
 	}
 	const resolvedFunctionType = resolveAlias(functionType);
-	if (!isFunctionType(resolvedFunctionType) || getCallPurity(resolvedFunctionType, boundArgsType) !== 'pure') {
+	if (!isFunctionType(resolvedFunctionType) || getCallPurity(resolvedFunctionType, callArgsType) !== 'pure') {
 		return undefined;
 	}
 	// Ein Typkonstruktor (List, Or, ...) liefert ein Typobjekt, das sich nicht in einen Typ
@@ -4940,7 +4940,7 @@ function tryFoldCall(
 	// Rückgabetyp dieses Aufrufs: Ein offener Rückgabetyp kann je nach Argument einen Typ liefern
 	// (TypeOf(xs)/ElementType) oder einen Wert (AccumulatorType mit Integer).
 	const declaredReturnJulType = resolveAlias(
-		dereferenceArgumentTypesNested(resolvedFunctionType, boundArgsType, resolvedFunctionType.ReturnType)).julType;
+		dereferenceArgumentTypesNested(resolvedFunctionType, callArgsType, resolvedFunctionType.ReturnType)).julType;
 	if (declaredReturnJulType === 'type'
 		|| declaredReturnJulType === 'typeOf') {
 		return undefined;
@@ -4979,7 +4979,7 @@ function tryFoldCall(
 	checkerStats.foldableCall++;
 	try {
 		const result = callWithConstantArguments(callable, resolveAlias(resolvedFunctionType.ParamsType), prefixValue?.value, argsValue.value);
-		const declaredReturnType = dereferenceArgumentTypesNested(resolvedFunctionType, boundArgsType, resolvedFunctionType.ReturnType);
+		const declaredReturnType = dereferenceArgumentTypesNested(resolvedFunctionType, callArgsType, resolvedFunctionType.ReturnType);
 		return constantValueToType(result, typeMayContainFloat(declaredReturnType));
 	}
 	catch {
@@ -5067,13 +5067,13 @@ function callWithConstantArguments(
  * selbst nichts Ungebundenes aus einer umgebenden Funktion mitbringt. undefined heißt: bleibt
  * beim deklarierten Rückgabetyp.
  */
-function bindClosureArguments(
+function captureArguments(
 	functionExpression: SimpleExpression,
 	functionType: CompileTimeType,
-	boundArgsType: CompileTimeType,
+	callArgsType: CompileTimeType,
 	returnType: CompileTimeType,
 ): CompileTimeFunctionType | undefined {
-	const { receiverType: prefixArgumentType, argsType } = splitReceiver(boundArgsType);
+	const { receiverType: prefixArgumentType, argsType } = splitReceiver(callArgsType);
 	if (functionExpression.type !== 'reference') {
 		return undefined;
 	}
@@ -5092,7 +5092,7 @@ function bindClosureArguments(
 		return undefined;
 	}
 	if (isInsideFunctionLiteral(calleeLiteral)
-		&& !callee.boundArguments) {
+		&& !callee.capturedArguments) {
 		return undefined;
 	}
 	if (!isInside(result.literal, calleeLiteral)) {
@@ -5116,16 +5116,16 @@ function bindClosureArguments(
 	if (positionalValues.length > parameterNames.length) {
 		return undefined;
 	}
-	const values: { [name: string]: unknown; } = { ...callee.boundArguments?.values };
+	const values: { [name: string]: unknown; } = { ...callee.capturedArguments?.values };
 	parameterNames.forEach((parameterName, index) => {
 		values[parameterName] = positionalValues[index];
 	});
-	const argumentsDisplay = getAllArgTypes(boundArgsType)
+	const argumentsDisplay = getAllArgTypes(callArgsType)
 		?.map(argType => typeToString(argType, 0, 1))
 		.join(' ') ?? '';
 	return createCompileTimeFunctionType(result.ParamsType, result.ReturnType, result.purity, result.aliasName, {
 		...getFunctionTypeFacts(result),
-		boundArguments: {
+		capturedArguments: {
 			values: values,
 			display: `${functionExpression.name.name}(${argumentsDisplay})`,
 		},
@@ -5150,11 +5150,11 @@ function bindClosureArguments(
 function checkAssume(
 	call: ParseFunctionCall,
 	valueExpression: ParseValueExpression | undefined,
-	boundArgsType: CompileTimeType,
+	callArgsType: CompileTimeType,
 	filePath: string,
 	errors: CompilerError[],
 ): void {
-	const argTypes = getAllArgTypes(boundArgsType);
+	const argTypes = getAllArgTypes(callArgsType);
 	if (!argTypes) {
 		return;
 	}
@@ -5221,11 +5221,11 @@ function checkAssume(
 function checkConstantAssert(
 	checkResult: CheckResult,
 	call: ParseFunctionCall,
-	boundArgsType: CompileTimeType,
+	callArgsType: CompileTimeType,
 	filePath: string,
 	errors: CompilerError[],
 ): void {
-	const argTypes = getAllArgTypes(boundArgsType);
+	const argTypes = getAllArgTypes(callArgsType);
 	if (argTypes?.length !== 2) {
 		return;
 	}
@@ -5377,7 +5377,7 @@ function getFoldedCallText(checkResult: CheckResult, call: ParseFunctionCall): s
 		|| !argsType) {
 		return undefined;
 	}
-	const argTypes = getAllArgTypes(bindReceiver(getTypeInfo(checkResult, call.prefixArgument)?.type, argsType));
+	const argTypes = getAllArgTypes(joinReceiver(getTypeInfo(checkResult, call.prefixArgument)?.type, argsType));
 	if (!argTypes) {
 		return undefined;
 	}
@@ -5528,10 +5528,10 @@ function checkDiscardedDestructuringFields(
 	if (writtenValue?.type !== 'dictionary') {
 		return;
 	}
-	const boundNames = fields.map(field => field.source?.name ?? field.name.name);
+	const fieldNames = fields.map(field => field.source?.name ?? field.name.name);
 	checkDiscardedFields(
 		writtenValue,
-		boundNames,
+		fieldNames,
 		fieldName => `'${fieldName}' is not destructured.`,
 		errors,
 	);

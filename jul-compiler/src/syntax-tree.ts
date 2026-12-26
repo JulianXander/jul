@@ -1699,10 +1699,10 @@ export interface CompileTimeFunctionType extends CompileTimeTypeBase {
 	 * Funktionen gebunden sind. Ohne das wäre divisibleBy(5) nicht von divisibleBy(3) zu
 	 * unterscheiden und nicht faltbar, denn beide teilen den deklarierten Rückgabetyp.
 	 */
-	readonly boundArguments?: BoundArguments;
+	readonly capturedArguments?: CapturedArguments;
 }
 
-export interface BoundArguments {
+export interface CapturedArguments {
 	/** JS-Werte je Parametername, wie typeToConstantValue sie liefert. */
 	values: { [name: string]: unknown; };
 	/** Der Aufruf für die Anzeige, z.B. divisibleBy(5). */
@@ -1730,7 +1730,7 @@ export interface PredicateContract {
 }
 
 /** Was ein Funktionstyp über seinen Wert festhält, nicht über seine Signatur. */
-export type FunctionTypeFacts = Pick<CompileTimeFunctionType, 'predicate' | 'contract' | 'literal' | 'literalResult' | 'foldable' | 'boundArguments'>;
+export type FunctionTypeFacts = Pick<CompileTimeFunctionType, 'predicate' | 'contract' | 'literal' | 'literalResult' | 'foldable' | 'capturedArguments'>;
 
 /** Die Fakten von functionType für einen Neubau, bei dem sich die Signatur ändert. */
 export function getFunctionTypeFacts(functionType: CompileTimeFunctionType): FunctionTypeFacts {
@@ -1740,7 +1740,7 @@ export function getFunctionTypeFacts(functionType: CompileTimeFunctionType): Fun
 		literal: functionType.literal,
 		literalResult: functionType.literalResult,
 		foldable: functionType.foldable,
-		boundArguments: functionType.boundArguments,
+		capturedArguments: functionType.capturedArguments,
 	};
 }
 
@@ -1822,7 +1822,7 @@ function isSameFunctionType(
 		|| candidate.literal !== extras?.literal
 		|| candidate.literalResult !== extras?.literalResult
 		|| candidate.foldable !== extras?.foldable
-		|| candidate.boundArguments !== extras?.boundArguments) {
+		|| candidate.capturedArguments !== extras?.capturedArguments) {
 		return false;
 	}
 	const predicate = extras?.predicate;
@@ -1873,8 +1873,8 @@ function createFunctionTypeObject(
 	if (extras?.foldable !== undefined) {
 		functionType.foldable = extras.foldable;
 	}
-	if (extras?.boundArguments) {
-		functionType.boundArguments = extras.boundArguments;
+	if (extras?.capturedArguments) {
+		functionType.capturedArguments = extras.capturedArguments;
 	}
 	return functionType;
 }

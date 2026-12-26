@@ -25,7 +25,7 @@ import { reportAtCaller } from '../test-util.js';
 import { parseCode } from '../parser/parser.js';
 import { coreLibPath, parseFile } from '../project/node-host.js';
 import { checkTypes } from './checker.js';
-import { bindReceiver, builtInSymbols, coreLibCheckResult, getCallPurity, getCallPurityInfo, getNativeFieldsType, inferBodyPurity } from './checker.js';
+import { joinReceiver, builtInSymbols, coreLibCheckResult, getCallPurity, getCallPurityInfo, getNativeFieldsType, inferBodyPurity } from './checker.js';
 import { asFunctionType, eraseToBounds, openWithBounds, resolvePlaceholders, typeToString } from './type-algebra.js';
 
 const expectCheck = reportAtCaller((code: string, { result, errors, filePath }: {
@@ -7984,7 +7984,7 @@ getEffect = (values: List(Any) trigger: PendingTrigger) =>
 		if (!functionType || !argsType) {
 			return undefined;
 		}
-		return getCallPurity(functionType, bindReceiver(prefixArgumentType, argsType));
+		return getCallPurity(functionType, joinReceiver(prefixArgumentType, argsType));
 	}
 
 	it('map(add ...) ist pure', () => {

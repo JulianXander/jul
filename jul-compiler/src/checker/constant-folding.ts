@@ -438,7 +438,7 @@ function buildEnvironment(
 	/** Das Prüfergebnis der Datei von literal, siehe CompileTimeFunctionType.literalResult. */
 	checkResult: CheckResult,
 	literal: ParseFunctionLiteral,
-	boundValues: { [name: string]: unknown; } | undefined,
+	capturedValues: { [name: string]: unknown; } | undefined,
 ): { name: string; value: unknown; }[] | undefined {
 	const ownName = literal.parent?.type === 'definition' && literal.parent.value === literal
 		? literal.parent.name.name
@@ -476,8 +476,8 @@ function buildEnvironment(
 		const escapedName = escapeReservedJsVariableName(name);
 		// Ein Parameter der umgebenden Funktion, an den der Aufruf, der diesen Funktionstyp
 		// geliefert hat, einen konstanten Wert gebunden hat.
-		if (boundValues && Object.hasOwn(boundValues, name)) {
-			environment.push({ name: escapedName, value: boundValues[name] });
+		if (capturedValues && Object.hasOwn(capturedValues, name)) {
+			environment.push({ name: escapedName, value: capturedValues[name] });
 			continue;
 		}
 		const type = getTypeInfo(checkResult, reference)?.type;
@@ -526,7 +526,7 @@ export function tryBuildCallable(functionType: CompileTimeFunctionType): Functio
 	if (!functionLiteralToJs) {
 		throw new Error('constant folding ohne Übersetzer: initCoreLib wurde nicht aufgerufen');
 	}
-	const environment = buildEnvironment(literalResult, literal, functionType.boundArguments?.values);
+	const environment = buildEnvironment(literalResult, literal, functionType.capturedArguments?.values);
 	if (!environment) {
 		return undefined;
 	}

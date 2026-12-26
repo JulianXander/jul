@@ -1621,7 +1621,7 @@ function getOpeningIdentity(functionType: CompileTimeFunctionType): FunctionIden
 }
 
 /**
- * Gegenstück zu bindReceiver für die Stellen, die nach Position binden: der Empfänger, falls die
+ * Gegenstück zu joinReceiver für die Stellen, die nach Position binden: der Empfänger, falls die
  * Argumente die Form Concat([Empfänger] Rest) haben, und der Rest. Ein Tuple mit dem Empfänger vorn
  * bindet ohne Empfänger genauso und bleibt ungeteilt.
  */
@@ -1646,9 +1646,9 @@ export function splitReceiver(rawArgsType: CompileTimeType): {
  * Positionen haben (benannt, Spread).
  */
 export function getAllArgTypes(
-	rawBoundArgsType: CompileTimeType,
+	rawCallArgsType: CompileTimeType,
 ): CompileTimeType[] | undefined {
-	const { receiverType: prefixArgumentType, argsType: rawArgsType } = splitReceiver(rawBoundArgsType);
+	const { receiverType: prefixArgumentType, argsType: rawArgsType } = splitReceiver(rawCallArgsType);
 	const argsType = resolveAlias(rawArgsType);
 	const prefixArgTypes = prefixArgumentType
 		? [prefixArgumentType]
@@ -1669,10 +1669,10 @@ export function getAllArgTypes(
 
 function dereferenceParameterFromArgumentType(
 	calledFunction: CompileTimeFunctionType,
-	rawBoundArgsType: CompileTimeType,
+	rawCallArgsType: CompileTimeType,
 	parameterReference: ParameterReference,
 ): CompileTimeType {
-	const { receiverType: prefixArgumentType, argsType: rawArgsType } = splitReceiver(rawBoundArgsType);
+	const { receiverType: prefixArgumentType, argsType: rawArgsType } = splitReceiver(rawCallArgsType);
 	const argsType = resolveAlias(rawArgsType);
 	// TODO Param index nicht in ParameterReference, stattdessen mithilfe von parameterReference.functionRef.paramsType ermitteln?
 	const paramIndex = parameterReference.index;
@@ -1682,7 +1682,7 @@ function dereferenceParameterFromArgumentType(
 		// TODO?
 		: false;
 	if (isRest) {
-		const allArgTypes = getAllArgTypes(rawBoundArgsType);
+		const allArgTypes = getAllArgTypes(rawCallArgsType);
 		if (allArgTypes === undefined) {
 			// Ist der Rest der einzige Parameter, sammelt er die ganze Argumentkollektion, auch
 			// wenn sie keine Tuple ist (f(...ys) mit ys: List(Integer)).
@@ -1790,7 +1790,7 @@ export function hasArgumentSubstitution(type: CompileTimeType): boolean {
 /** Die Argumente eines Aufrufs, über die ein parameterReference aufgelöst wird. */
 interface ArgumentContext {
 	calledFunction: CompileTimeFunctionType;
-	/** Mit dem Empfänger, siehe bindReceiver. */
+	/** Mit dem Empfänger, siehe joinReceiver. */
 	argsType: CompileTimeType;
 }
 
@@ -5102,14 +5102,14 @@ function isSamePredicate(first: CompileTimePredicateType, second: CompileTimePre
 	if (!isInsideFunctionLiteral(literal)) {
 		return true;
 	}
-	const firstBound = firstFunction.boundArguments;
-	const secondBound = secondFunction.boundArguments;
-	return !!firstBound
-		&& !!secondBound
-		&& haveSameBoundValues(firstBound.values, secondBound.values);
+	const firstCaptured = firstFunction.capturedArguments;
+	const secondCaptured = secondFunction.capturedArguments;
+	return !!firstCaptured
+		&& !!secondCaptured
+		&& haveSameCapturedValues(firstCaptured.values, secondCaptured.values);
 }
 
-function haveSameBoundValues(
+function haveSameCapturedValues(
 	first: { [name: string]: unknown; },
 	second: { [name: string]: unknown; },
 ): boolean {
@@ -5242,7 +5242,7 @@ function createPredicateFromFunctionType(functionType: CompileTimeFunctionType):
 	const lowerBound = facts?.excludedIfFalse
 		? openWithBounds(functionType, facts.excludedIfFalse)
 		: builtinNever;
-	const name = functionType.boundArguments?.display
+	const name = functionType.capturedArguments?.display
 		?? (functionType.literal && getNameFromValue(functionType.literal));
 	return createCompileTimePredicateType(functionType, upperBound, lowerBound, name);
 }
@@ -6627,7 +6627,7 @@ function isTypeAssignableForParameter(
 
 /**
  * Die Argumentkollektion eines Aufrufs gegen die Parameterliste. Ein Empfänger (a in a.f(b)) steckt
- * darin, siehe bindReceiver.
+ * darin, siehe joinReceiver.
  */
 function isTypeAssignableForParameters(
 	rawArgumentsType: CompileTimeType,
