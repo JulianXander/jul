@@ -17,6 +17,7 @@ Language Servers zusammen, `typecheck` und `check-runtime-purity` laufen getrenn
 | Differenztest | ein `branching`, das der Emitter vereinfacht und das anders entscheidet als `_branch` | in der Suite |
 | Checker-Snapshot | geänderte Typen und Meldungen auf `jul-examples` | in der Suite |
 | Zähler-Gate | mehr Rechenschritte im Checker, unabhängig von der Uhr | in der Suite |
+| Bench-Fixtures | eine Fixture von `bench-runtime`, die nicht mehr kompiliert oder etwas anderes liefert, ohne Messung | in der Suite |
 | Typprüfung | Typfehler im Compiler, ein `Ternary` als Wahrheitswert | `npm run typecheck` |
 | Browser-Bündel | Node-Builtins in Code, der im Playground läuft | Teil von `build-all` |
 | Runtime-Reinheit | Seiteneffekte beim Laden, die das Tree-Shaking brechen | `npm run check-runtime-purity` |
@@ -32,7 +33,9 @@ Gate.
 |---|---|---|
 | `npm run fuzz` | Werfen oder hängen Parser und Checker bei kaputtem Code, liegen Positionen in der Datei? | nach einem Umbau an Parser oder Checker, mit mehreren Seeds |
 | `npm run mutate` | Merkt die Suite einen Fehler im Compiler? | nach neuen Tests oder einem Umbau mit `--changed`, sonst als Stichprobe |
-| `npm run bench`, `npm run bench-runtime` | Ist es langsamer geworden? | vor und nach einem Umbau |
+| `npm run bench` | Sind Parser und Checker auf yugioh langsamer geworden? | vor und nach einem Umbau daran |
+| `npm run bench-runtime` | Ist der erzeugte Code langsamer geworden? | vor und nach einem Umbau an Emitter oder Runtime |
+| `npm run bench` in `jul-language-server` | Antwortet der Server langsamer? | vor und nach einem Umbau an Server oder Checker, nach `build-all` |
 | `jul-examples`, yugioh | Hält eine Änderung echten Projekten stand? | bei Änderungen an Parser, Checker oder Emitter |
 
 **Fuzzer und Mutationstest ergänzen sich.** Der Fuzzer ändert die Eingabe und lässt den Compiler, wie er
@@ -58,6 +61,11 @@ der Bereiche und nur bei gleicher Stichprobengröße.
 - **`cli/`:** `cli.ts` und `build.ts` haben keine Tests, sie lesen und schreiben Dateien. Belegt sind sie
   nur durch die Aufrufe auf `jul-examples` und yugioh.
 - **`server.ts`:** nur der Snapshot, siehe oben.
+- **Performance:** Ohne Uhr geprüft wird nur der Checker (Zähler-Gate). Werden Parser, Emitter, Runtime oder
+  Server langsamer, zeigt das nur ein Bench, den jemand aufruft.
+- **Bench-Protokoll:** Einzelne Fixtures und der Gesamtlauf von `bench-runtime` stehen im selben Protokoll und
+  werden miteinander verglichen. Manche Fälle sind einzeln deutlich schneller (`float-arithmetic/scale` etwa
+  2 statt 7 ms), der Alarm ist dann falsch. Vor einem Schluss daraus abwechselnd alt gegen neu messen.
 - **Soundness:** Kein Test prüft allgemein, ob der Laufzeitwert eines fehlerfrei geprüften Programms zu
   seinem Typ passt. Property- und Differenztest decken Ausschnitte ab, der Entwurf dafür steht in
   [backlog/fuzz-prototyp.md](backlog/fuzz-prototyp.md).

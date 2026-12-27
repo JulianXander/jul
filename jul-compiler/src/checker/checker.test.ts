@@ -2657,6 +2657,35 @@ f = (state: State) :> Integer =>
 	gameStates.getElement(count.subtract(1))`);
 	});
 	//#endregion Verengung über Längen-Terme
+	it('Destructuring mit passender Typangabe ist fehlerfrei', () => {
+		expectCheck(`(a: Integer) = [1]
+a`);
+	});
+	it('Destructuring mit unpassender Typangabe ist ein Fehler', () => {
+		expectErrorCodes(`(a: Text) = [1]
+a`, [ErrorCode.destructuringFieldTypeMismatch]);
+	});
+	// all und findFirst haben verschiedene Rückgabetypen, die Union bleibt deshalb aus zwei Funktionen.
+	it('Aufruf einer Union von Funktionen gibt dem Callback seinen Parametertyp', () => {
+		expectErrorCodes(`f = (mode: Or(§all§ §first§) values: List(Integer)) =>
+	search = mode ?
+		[§all§] => all
+		[§first§] => findFirst
+	search(values (value) => value.length().equal(1))`, [ErrorCode.argumentTypeMismatch]);
+	});
+	it('setElement mit offenem Index auf einem Tupel kann jede Position treffen', () => {
+		expectResolvedReturnType('f = (index: And(PositiveInteger Not(GreaterInteger(2)))) => [1 2].setElement(index §x§)', '[Or(1 §x§) Or(2 §x§)]');
+	});
+	// native führt beliebiges JS aus. Auch versteckt in einer inneren Funktion, die nie aufgerufen wird, darf
+	// der Checker den Rumpf nicht ausführen.
+	it('Aufruf einer Funktion mit native in einer inneren Funktion wird nicht gefaltet', () => {
+		const createCode = (innerBody: string) => `f = (a: Integer) =>
+	_ = () => ${innerBody}
+	a.modulo(3)
+f(7)`;
+		expectLastTypeString(createCode('5'), '1');
+		expectLastTypeString(createCode('native(() ~> Integer js§() => 1§)'), 'Integer');
+	});
 	it('is-outside-native-signature', () => {
 		expectCheck(`f = (value: Integer) -> Is(value PositiveInteger) => value.greaterInteger(0)`, {
 			errors: [
@@ -2670,6 +2699,10 @@ f = (state: State) :> Integer =>
 				},
 			],
 		});
+	});
+	it('Is in der Signatur eines anderen Aufrufs als native ist ein Fehler', () => {
+		expectErrorCodes(`other = (signature: Any js: Any) => [signature js]
+f = other((x: Any) :> Is(x Integer) §js§)`, [ErrorCode.isOutsideNativeSignature]);
 	});
 	// Ein unbenanntes Klammer-Pattern wie `[Integer] => true` (dieselbe Form wie ein
 	// ?-Branch-Arm) bekommt beim Checken einen 'tuple'-förmigen ParamsType, filter
@@ -5771,6 +5804,20 @@ f(b = 2 a = 1)`, {
 				},
 			],
 		});
+	});
+	// Der doppelte Name ist der Fehler, die Reihenfolge stimmt.
+	it('ein doppelt benanntes Argument steht nicht zusätzlich in falscher Reihenfolge', () => {
+		expectLastTypeStringOfIncompleteCode(`f = (a: Integer b: Or([] Integer)) => a
+f(a = 1 a = 2)`, '2', [
+			{
+				code: ErrorCode.alreadyDefined,
+				message: 'a is already defined',
+				startRowIndex: 1,
+				startColumnIndex: 8,
+				endRowIndex: 1,
+				endColumnIndex: 9,
+			},
+		]);
 	});
 	// Auslassen ist erlaubt, wo der Typ Empty zulässt, die Reihenfolge der übrigen bleibt.
 	it('named-arguments-with-omission-in-order', () => {

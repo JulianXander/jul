@@ -9112,8 +9112,7 @@ export function typeToString(type: CompileTimeType, indent: number, depth: numbe
 		case 'mapElements':
 			return `MapElements(${typeToString(type.Source, indent, depth + 1, suppressAlias)} ${typeToString(type.Callback, indent, depth + 1, suppressAlias)})`;
 		case 'concat':
-			return `Concat(${type.Sources.map((source, i) =>
-				i > 0 ? ' ' + typeToString(source, indent, depth + 1, suppressAlias) : typeToString(source, indent, depth + 1, suppressAlias)).join('')})`;
+			return `Concat(${type.Sources.map(source => typeToString(source, indent, depth + 1, suppressAlias)).join(' ')})`;
 		case 'add':
 			return `Add(${typeToString(type.ArgsType, indent, depth + 1, suppressAlias)})`;
 		case 'floatResult':

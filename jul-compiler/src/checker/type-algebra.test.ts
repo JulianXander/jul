@@ -21,11 +21,13 @@ import {
 	createCompileTimeComplementType,
 	createCompileTimeDictionaryLiteralType,
 	createCompileTimeDictionaryType,
+	createCompileTimeIntersectionType,
 	createCompileTimeKeyOfType,
 	createCompileTimeLengthOfType,
 	toRequiredFields,
 	createCompileTimeFunctionType,
 	createCompileTimeListType,
+	createCompileTimePredicateType,
 	createCompileTimeStreamType,
 	createCompileTimeTupleType,
 	createCompileTimeTypeOfType,
@@ -70,6 +72,7 @@ import {
 	valueFieldAccess,
 	floatResultFromTypes,
 	getFloatSet,
+	getIntegerHull,
 	nextFloat,
 	previousFloat,
 } from './type-algebra.js';
@@ -834,6 +837,43 @@ describe('Interning und Caches', () => {
 		// Andere Namen, weil das Ergebnis für beide Richtungen gemerkt wird.
 		expect(typeEquals(createParametersType([{ name: 'b', type: builtinInteger }]), createParametersType([{ name: 'b' }]))).to.equal(false);
 		expect(typeEquals(typed, createParametersType([{ name: 'a', type: builtinText }]))).to.equal(false);
+	});
+	it('Zugriff auf eine Position im Tupel vor einem offenen Rest', () => {
+		const joined = createCompileTimeConcatType([
+			createCompileTimeTupleType([builtinInteger, builtinText]),
+			createParameterReference('rest', 0),
+		]);
+		expect(dereferenceIndexFromObject(2, joined)).to.equal(builtinText);
+		// Dahinter hängt die Position vom offenen Rest ab, der Zugriff wartet auf ihn.
+		expect(dereferenceIndexFromObject(3, joined)).to.equal(createCompileTimeAccessType(joined, 3));
+	});
+	it('Parameterlisten sind nur mit gleichem Rest-Typ gleich', () => {
+		const integers = createCompileTimeListType(builtinInteger);
+		const untyped = (name: string) => createParametersType([], { name: name });
+		const typed = (name: string, type: CompileTimeType) => createParametersType([], { name: name, type: type });
+		expect(typeEquals(untyped('a'), typed('a', integers))).to.equal(false);
+		// Andere Namen, weil das Ergebnis für beide Richtungen gemerkt wird.
+		expect(typeEquals(typed('b', integers), untyped('b'))).to.equal(false);
+		expect(typeEquals(typed('c', integers), typed('c', createCompileTimeListType(builtinText)))).to.equal(false);
+		// Verschiedene Objekte mit gleichem Inhalt: Gleiche Unions in anderer Reihenfolge sind nicht dasselbe Objekt.
+		const firstUnion = createCompileTimeUnionType([builtinInteger, builtinText]);
+		const secondUnion = createCompileTimeUnionType([builtinText, builtinInteger]);
+		expect(typeEquals(typed('d', firstUnion), typed('d', secondUnion))).to.equal(true);
+	});
+	it('ein unreines Prädikat ist nicht einmal sich selbst gleich', () => {
+		const createPredicate = (purity: 'pure' | 'impure', upperBound: CompileTimeType) => createCompileTimePredicateType(
+			createCompileTimeFunctionType(createParametersType([{ name: 'a', type: builtinInteger }]), builtinBoolean, purity),
+			upperBound, builtinNever, undefined);
+		// Zwei Objekte, sonst entscheidet schon die Identität.
+		expect(typeEquals(createPredicate('pure', builtinInteger), createPredicate('pure', positiveInteger))).to.equal(true);
+		expect(typeEquals(createPredicate('impure', builtinInteger), createPredicate('impure', positiveInteger))).to.equal(false);
+	});
+	// Dieselbe Zahl steht in beiden Grenzen, das ist keine Rekursion.
+	it('die Hülle eines Integer-Typs nutzt eine mehrfach vorkommende Grenze jedes Mal', () => {
+		const ten = integerLiteral(10);
+		const atMostTen = not(createCompileTimeBoundType('greater', 'integer', ten));
+		const atLeastTen = not(createCompileTimeBoundType('less', 'integer', ten));
+		expect(getIntegerHull(createCompileTimeIntersectionType([atMostTen, atLeastTen]), 100n)).to.deep.equal({ min: 10n, max: 10n });
 	});
 	// Der Vergleich nimmt an, dass das umgebende Paar gleich ist, sonst fände er kein Ende.
 	it('zwei gleich gebaute rekursive Typen sind gleich', () => {

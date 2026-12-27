@@ -4489,12 +4489,8 @@ function getImportedType(importedDocument: ParsedFile | undefined): CompileTimeT
 		|| !importedFile.expressions) {
 		return builtinAny;
 	}
-	const lastExpression = last(importedFile.expressions);
-	if (!lastExpression) {
-		return builtinAny;
-	}
 	// Der Ausdruck gehört zur importierten Datei, sein Typ steht in deren Ergebnis.
-	return (importedDocument.checkResult && getTypeInfo(importedDocument.checkResult, lastExpression)?.type)
+	return (importedDocument.checkResult && getTypeInfo(importedDocument.checkResult, last(importedFile.expressions))?.type)
 		?? builtinAny;
 }
 
@@ -5757,7 +5753,8 @@ function checkArgumentOrder(
 		if (parameterIndex < 0) {
 			return;
 		}
-		if (parameterIndex > highestIndex) {
+		// Gleich heißt derselbe Name noch einmal, das meldet schon der Parser.
+		if (parameterIndex >= highestIndex) {
 			highestIndex = parameterIndex;
 			highestName = fieldName;
 			return;
