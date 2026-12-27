@@ -7104,8 +7104,9 @@ function isParameterAssignable(reference: ParameterReference, targetType: Compil
  * `List(Or(TypeOf(x) TypeOf(ws)/ElementType))`. In einer Union behält jeder Zweig zusätzlich seinen
  * Teil (`And(TypeOf(d)/kind §x§)`), sonst lösten sich die Zugriffe zur Union aller Zweige auf, und die
  * Zweige ließen sich nicht mehr unterscheiden. Ein Teil, der in allen Zweigen gleich ist, braucht das
- * nicht, die Schranke seines Zugriffs ist genau dieser Teil. Was keine Kollektion ist, bleibt die
- * Schranke.
+ * nicht, die Schranke seines Zugriffs ist genau dieser Teil. Ein Feld mit `?` behält seinen Typ
+ * ebenfalls: Der Zugriff ergibt auch Empty, wenn es fehlt, das Feld selbst hat dann aber keinen Wert.
+ * Was keine Kollektion ist, bleibt die Schranke.
  */
 export function describeCollectionByAccesses(rawSource: CompileTimeType): CompileTimeType {
 	const choices = getResolvedChoices(upperBoundOf(rawSource));
@@ -7195,11 +7196,16 @@ function describeCollectionChoiceByAccesses(
 	bound: CompileTimeType,
 	differingKeys: ReadonlySet<CollectionPartKey> | 'all',
 ): CompileTimeType {
-	const describePart = (key: CollectionPartKey, partType: CompileTimeType, access: CompileTimeType | undefined) => {
+	const describePart = (
+		key: CollectionPartKey,
+		partType: CompileTimeType,
+		access: CompileTimeType | undefined,
+		optional: boolean = false,
+	) => {
 		if (!access) {
 			return partType;
 		}
-		return differingKeys === 'all' || differingKeys.has(key)
+		return optional || differingKeys === 'all' || differingKeys.has(key)
 			? createNormalizedIntersectionType([access, partType])
 			: access;
 	};
@@ -7209,7 +7215,7 @@ function describeCollectionChoiceByAccesses(
 		case 'dictionaryLiteral':
 			return createCompileTimeDictionaryLiteralType(
 				mapFieldTypes(bound.Fields, (fieldType, name) =>
-					describePart(`field:${name}`, fieldType, dereferenceNameFromObject(name, rawSource))),
+					describePart(`field:${name}`, fieldType, dereferenceNameFromObject(name, rawSource), bound.Fields[name]!.optional)),
 				bound.complete);
 		case 'tuple':
 			return createCompileTimeTupleType(bound.ElementTypes.map((elementType, index) =>
@@ -8573,8 +8579,12 @@ function checkAssignabilityForDictionaryLiteral(
 			// das von einem fehlenden Feld (yugioh Jul-Fund 48). Eine unvollständige Seite nennt nur
 			// einen bewiesenen Fakt, dort ist das Zuviel unbekannt.
 			if (targetComplete && sourceType.complete) {
-				const surplusFieldNames = Object.keys(sourceType.Fields).filter(fieldName =>
-					getOwnLiteralField(targetFields, fieldName) === undefined);
+				// Ein optionales Feld ohne möglichen Wert kann nur fehlen, es ist also nie zu viel.
+				const surplusFieldNames = Object.keys(sourceType.Fields).filter(fieldName => {
+					const field = sourceType.Fields[fieldName]!;
+					return getOwnLiteralField(targetFields, fieldName) === undefined
+						&& !(field.optional && getResolvedUpperBound(field.type).julType === 'never');
+				});
 				if (surplusFieldNames.length) {
 					fieldAssignabilities.unshift({
 						assignable: 'no',

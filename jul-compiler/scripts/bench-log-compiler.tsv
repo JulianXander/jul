@@ -902,3 +902,6 @@
 2026-12-27 19:29:41	2e2ab15a+	-	ADV-DEV-56627	yugioh	parse+check	1	26641.18	26641.18	26641.18	Fold-Schlüssel je Argument eindeutig, slice auf Tupel
 2026-12-27 19:29:41	2e2ab15a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1670.93	1770.48	1770.48	Fold-Schlüssel je Argument eindeutig, slice auf Tupel
 2026-12-27 19:29:41	2e2ab15a+	-	ADV-DEV-56627	yugioh	parse	10	120.12	126.07	126.07	Fold-Schlüssel je Argument eindeutig, slice auf Tupel
+2026-12-27 19:44:20	bf1e5ecc+	-	ADV-DEV-56627	yugioh	parse+check	1	27114.80	27114.80	27114.80	Optionales Feld im Spread eines Parameters
+2026-12-27 19:44:20	bf1e5ecc+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1680.92	1976.16	1976.16	Optionales Feld im Spread eines Parameters
+2026-12-27 19:44:20	bf1e5ecc+	-	ADV-DEV-56627	yugioh	parse	10	125.39	168.81	168.81	Optionales Feld im Spread eines Parameters

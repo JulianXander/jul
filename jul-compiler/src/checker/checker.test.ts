@@ -5347,6 +5347,46 @@ z = f([a = 1 b = §s§])`, {
 	y`);
 	});
 	//#region strenge Prüfung: ein Pflichtfeld muss im Wert stehen, auch wenn sein Typ Empty zulässt
+	// Ein Feld mit ? fehlt entweder oder hat seinen Typ. Gelesen ergibt es Empty, wenn es fehlt, im Spread
+	// steht es dann gar nicht.
+	it('Spread eines Parameters lässt ein optionales Feld optional, nicht Empty', () => {
+		expectCheck(`Card = [
+	id: Integer
+	face?: Text
+]
+f = (card: Card) =>
+	result: Card = [...card id = 2]
+	result`);
+	});
+	it('das Ergebnis eines Spreads passt wieder in den Parameter', () => {
+		expectCheck(`Card = [
+	id: Integer
+	face?: Text
+]
+attack = (card: Card) => [...card id = 2]
+twice = (card: Card) => attack(attack(card))
+attackAll = (cards: List(Card)) => cards.map((value) => attack(value)).map((value) => attack(value))`);
+	});
+	it('ein optionales Feld aus dem Spread eines Parameters passt nicht auf ein Pflichtfeld', () => {
+		expectErrorCodes(`Card = [
+	id: Integer
+	face?: Text
+]
+f = (card: Card) =>
+	result: [id: Integer face: Text] = [...card id = 2]
+	result`, [ErrorCode.definitionTypeMismatch]);
+	});
+	it('ein optionales Feld, das im Argument fehlt, ist im Ergebnis des Spreads kein Feld zu viel', () => {
+		expectCheck(`attack = (card: [id: Integer face?: Text]) => [...card id = 2]
+g = (card: [id: Integer]) =>
+	result: [id: Integer] = attack(card)
+	result`);
+	});
+	it('ein optionales Feld aus einem Spread ist gelesen Empty oder sein Typ', () => {
+		expectResolvedReturnType(`f = (card: [id: Integer face?: Text]) =>
+	result = [...card id = 2]
+	result/face`, 'Or(Empty Text)');
+	});
 	it('required-field-with-empty-type-cannot-be-omitted', () => {
 		expectCheck('x: [a: Integer b: Or([] Text)] = [a = 1]', {
 			errors: [
