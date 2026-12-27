@@ -89,7 +89,8 @@ Stand der Lecks (1):
   Sicht bleibt dort nur für Fehlermeldung und die Prüfung, ob ein Feld nachweislich fehlt.
 - Spread in einem Record-Typ: behoben, `[...TypeOf(x)]` hat die Felder als Zugriffe auf x.
 - `getSubjectNarrowedType`: behoben, verengt wird der rohe Typ.
-- `getCalledFunctionType`: behoben mit Schritt 4 von [aufruf-eines-parameters.md](aufruf-eines-parameters.md).
+- `getCalledFunctionType`: behoben (Entscheidung „Wert- und Typ-Platzhalter, Identität am Wert“ in
+  [entscheidungen.md](../entscheidungen.md)).
   Ein Parameter und ein Feld davon liefern ihren deklarierten Funktionstyp roh
   (`getCalledFunctionTypeOfOpen`), sonst antwortet die Typalgebra über die Schranke. Der Aufruf liefert
   zusätzlich `TypeOf(f)/ReturnType`. Die Prüfung überzähliger Argumente nimmt dieselbe Parameterliste.
@@ -137,7 +138,7 @@ Stand von (3), (2) und (4):
   gleich. Language Server gegen den letzten gespeicherten Lauf: tippen → diagnostics 412 → 395 ms,
   completion 2,37 → 2,30 ms.
 - `getCalledFunctionType` und die Prüfung überzähliger Argumente brauchen `upperBoundOf` nicht mehr
-  (Schritt 4 von aufruf-eines-parameters.md). Außerhalb der Typalgebra ruft keine Produktivdatei
+  (`getCalledFunctionTypeOfOpen`). Außerhalb der Typalgebra ruft keine Produktivdatei
   `upperBoundOf` mehr auf.
 - Offen: die Tests der Funktion selbst in `type-algebra.test.ts`, die Typen vergleichen statt Text.
   `checker.test.ts` und der Checker-Snapshot zeigen über `upperBoundToString` an.

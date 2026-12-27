@@ -10,6 +10,49 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Wert- und Typ-Platzhalter, Identität am Wert
+
+- **27.12.2026, angenommen** (umgesetzt, `isTypePlaceholder`, `canTakeValueTerm`,
+  `getCalledFunctionTypeOfOpen` in `checker/type-algebra.ts`, `withExpressionValueTerm` und
+  `withArgumentReturnType` in `checker/checker.ts`).
+- **Anlass:** Der Aufruf eines Parameters lieferte nur den Rückgabetyp der Schranke, die Verbindung zum
+  übergebenen Argument ging verloren (JUL5010 in `jul-examples/ui/dynamic-form` und
+  `core-lib/aggregate`, ein Falschfehler JUL5050 mit `read: (input: Any) :> Integer`).
+- **Entscheidungen:**
+  1. Ob ein Platzhalter einen Wert oder einen Typ bezeichnet, entscheidet sein Pfad. Ein Parameter und
+     ein Feld-, Index- oder Bereichszugriff darauf bezeichnen einen Wert, ein Pfad über eine
+     Eigenschaft des Typs (`ReturnType`, `ElementType`, `typePropertyNames`) einen Typ mit vielen
+     Werten. Nur ein Wert hat eine Identität (Länge, Schlüssel). Vorbild sind die stabilen Pfade von
+     Scala.
+  2. Ein Platzhalter kann seine ganze Schranke sein: Ein Aufrufer kann ein Argument übergeben, das sie
+     ausschöpft. Passt eine offene Quelle mit den Schranken nachweislich nicht in ein festes Ziel und
+     hat sie dann einen Wert, ist das ein Fehler (die Standardregel für beschränkte Typvariablen,
+     System F<:).
+  3. Die Identität entsteht am Wert, einmal je Ausdruck: eine Bindung über ihren Pfad, ein
+     Aufrufergebnis je Aufrufausdruck, ein Wert vom Typ eines Typ-Platzhalters über
+     `And(Schranke mit Term, Platzhalter)`.
+  4. Der Aufruf eines Parameters oder eines Felds davon liefert
+     `And(Rückgabe der Schranke TypeOf(f)/ReturnType)`, unnormalisiert. Den Funktionstyp liest die
+     Typalgebra für Parameter und Felder roh.
+- **Verworfen:**
+  - Die Einteilung allein, ohne Identität am Ausdruck: Sie behob einen falschen Längenbeweis zwischen
+    zwei Ergebnissen von `findFirst`, nahm aber auch derselben Bindung ihre Länge und Schlüssel und
+    meldete `a.mapDictionary((value key) => key)` als JUL5050.
+  - Ein frischer Term je Auswertung von `KeyOf` für Werte: Erwarteter und erschlossener Schlüssel
+    im selben Aufruf passen nicht zusammen. Das war schon vorher ein Falschfehler bei
+    `make().mapDictionary(…)` über einen Funktionsparameter. Der frische Term bleibt nur für Typen
+    ohne Wert (eine Annotation `KeyOf(Dictionary(Integer))`).
+  - Den Schnitt der Aufrufregel zu normalisieren: Er kürzt sich auf den Platzhalter, dessen Schranke
+    die Rückgabe der Schranke ist, und dem Wert fehlt dann der Teil, an dem sein Term hängt.
+- **Nebenbei behoben:** Ein Aufruf über ein Feld nahm den angenäherten Funktionstyp, an einer
+  Parameterposition `TypeOf(x)` stand dann `Never`. `o/f(x)` mit `o: [f: (a: TypeOf(x)) :> Any]` war
+  ein Falschfehler. Der Checker ruft `upperBoundOf` nicht mehr auf.
+- **Messung** (yugioh, gepaart je dreimal gegen den Stand davor `21705c73`): `upperBoundOf` +1,6 %,
+  `assignabilityChecks` +0,75 %. parse+check 28,2/26,2/26,5 s gegen 27,3/26,9/27,2 s, geteilt
+  1716/1651/1624 ms gegen 1738/1680/1683 ms, also etwa 1 bis 2 %. Language Server gepaart:
+  didChange, tippen, hover, completion gleich, „dauertippen -> diagnostics“ 557/510 ms gegen
+  600/565/570 ms (n = 3 je Lauf, streut in der Historie zwischen 330 und 570 ms).
+
 ## Typ-Pfade statt Typparametern
 
 - **27.12.2026, Typparameter verworfen.**
@@ -28,7 +71,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   Typparameter darüber hinaus böten, ist das Weglassen am Aufruf, und das leisten die Pfade.
 - **Statt dessen:** Pfade für beides. Ein Pfad über Felder eines Parameters steht für einen Wert, ein
   Pfad über Typ-Eigenschaften (`ReturnType`, `ElementType`, `ValueType`) für einen Typ ohne
-  Wert-Identität (Plan `wip/aufruf-eines-parameters.md`). Ist die Schreibweise zu sperrig, bekommt sie
+  Wert-Identität (siehe „Wert- und Typ-Platzhalter, Identität am Wert“). Ist die Schreibweise zu sperrig, bekommt sie
   eine kürzere Form, kein zweites Konzept.
 
 ## Integer und Float überlappen
@@ -143,8 +186,8 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
     auf yugioh, sie entsteht erst beim Lesen (Hover, Signaturhilfe).
   - Ein Aufruf eines Parameters mit `TypeOf(f)/ReturnType`, dazu ein frischer Term für `KeyOf` über
     einen Typ-Platzhalter und „ein disjunkter Choice macht den Schnitt unpassend“. Zurückgenommen,
-    weil die Flicken die Ursache verdecken (Wert- und Typ-Platzhalter ungetrennt), offen in
-    [wip/aufruf-eines-parameters.md](wip/aufruf-eines-parameters.md).
+    weil die Flicken die Ursache verdecken (Wert- und Typ-Platzhalter ungetrennt), gelöst unter
+    „Wert- und Typ-Platzhalter, Identität am Wert“.
   - Den Empfänger eines Aufrufs (`a` in `a.f()`) aufgelöst zu lesen, die übrigen Argumente roh. Das
     meldete `x.f()` gegen `(a: TypeOf(x)) :> Any` als Fehler und ließ `t$.push(v)` mit dem Werttyp
     eines anderen Streams still durch. Der Empfänger ist jetzt ein Argument wie jedes andere, auch für

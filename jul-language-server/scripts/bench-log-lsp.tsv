@@ -611,3 +611,15 @@
 2026-12-27 16:38:05	348288ae+	jul-compiler 348288ae+	ADV-DEV-56627	yugioh	signatureHelp	597	0.07	0.18	0.64	Schritt 5 gespeicherte Sichten (348288ae)
 2026-12-27 16:38:05	348288ae+	jul-compiler 348288ae+	ADV-DEV-56627	yugioh	documentSymbol	3	9.17	9.47	9.47	Schritt 5 gespeicherte Sichten (348288ae)
 2026-12-27 16:38:05	348288ae+	jul-compiler 348288ae+	ADV-DEV-56627	yugioh	semanticTokens	3	12.97	13.01	13.01	Schritt 5 gespeicherte Sichten (348288ae)
+2026-12-27 18:32:46	245ade65	jul-compiler 245ade65	ADV-DEV-56627	yugioh	didOpen -> diagnostics	53	11.66	317.26	2696.58	Aufruf eines Parameters, Schritte 2 bis 4
+2026-12-27 18:32:46	245ade65	jul-compiler 245ade65	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	387.77	411.60	411.60	Aufruf eines Parameters, Schritte 2 bis 4
+2026-12-27 18:32:46	245ade65	jul-compiler 245ade65	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	340.83	360.98	360.98	Aufruf eines Parameters, Schritte 2 bis 4
+2026-12-27 18:32:46	245ade65	jul-compiler 245ade65	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1083.67	1226.69	1226.69	Aufruf eines Parameters, Schritte 2 bis 4
+2026-12-27 18:32:46	245ade65	jul-compiler 245ade65	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	600.03	642.27	642.27	Aufruf eines Parameters, Schritte 2 bis 4
+2026-12-27 18:32:46	245ade65	jul-compiler 245ade65	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	803.06	875.91	875.91	Aufruf eines Parameters, Schritte 2 bis 4
+2026-12-27 18:32:46	245ade65	jul-compiler 245ade65	ADV-DEV-56627	yugioh	hover	597	0.11	0.36	70.36	Aufruf eines Parameters, Schritte 2 bis 4
+2026-12-27 18:32:46	245ade65	jul-compiler 245ade65	ADV-DEV-56627	yugioh	definition	597	0.07	0.14	0.35	Aufruf eines Parameters, Schritte 2 bis 4
+2026-12-27 18:32:46	245ade65	jul-compiler 245ade65	ADV-DEV-56627	yugioh	completion	597	2.17	3.35	5.79	Aufruf eines Parameters, Schritte 2 bis 4
+2026-12-27 18:32:46	245ade65	jul-compiler 245ade65	ADV-DEV-56627	yugioh	signatureHelp	597	0.06	0.15	3.31	Aufruf eines Parameters, Schritte 2 bis 4
+2026-12-27 18:32:46	245ade65	jul-compiler 245ade65	ADV-DEV-56627	yugioh	documentSymbol	3	9.85	10.90	10.90	Aufruf eines Parameters, Schritte 2 bis 4
+2026-12-27 18:32:46	245ade65	jul-compiler 245ade65	ADV-DEV-56627	yugioh	semanticTokens	3	11.17	13.41	13.41	Aufruf eines Parameters, Schritte 2 bis 4
