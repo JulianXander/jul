@@ -4750,6 +4750,18 @@ function joinPurity(first: Purity, second: Purity): Purity {
  * 'unknown'.
  */
 function getArgumentPurity(rawArgType: CompileTimeType, ownFunctionType: FunctionIdentity | undefined): Purity {
+	return getPurityOfPassedType(rawArgType, ownFunctionType, new Set());
+}
+
+/**
+ * visited: die schon betrachteten Typen. Ein rekursiver Record (Tree mit einem Feld Or([] Tree)) enthält sich selbst,
+ * die Wiederholung trägt nichts Neues bei und zählt deshalb als rein.
+ */
+function getPurityOfPassedType(
+	rawArgType: CompileTimeType,
+	ownFunctionType: FunctionIdentity | undefined,
+	visited: Set<CompileTimeType>,
+): Purity {
 	const argType = resolveAlias(rawArgType);
 	if (isFunctionType(argType)) {
 		// Mit welchen Argumenten eine bedingt reine Funktion später gerufen wird, ist an der
@@ -4768,7 +4780,7 @@ function getArgumentPurity(rawArgType: CompileTimeType, ownFunctionType: Functio
 		// nichts.
 		const declaredType = getParameterUpperBound(argType);
 		return declaredType && declaredType !== argType
-			? getArgumentPurity(declaredType, ownFunctionType)
+			? getPurityOfPassedType(declaredType, ownFunctionType, visited)
 			: 'unknown';
 	}
 	// Ein Schnitt ist höchstens so groß wie sein kleinster Teil: kann ein Teil keine Funktion
@@ -4776,25 +4788,35 @@ function getArgumentPurity(rawArgType: CompileTimeType, ownFunctionType: Functio
 	// der Vereinigung unten, wo jeder Teil möglich ist und deshalb jeder rein sein muss.
 	// Ohne diesen Abstieg fällt schon ein verengter Parameter durch (im branch steht statt `a`
 	// der genarrowte Typ `And(a Not(0))`).
+	// Jeder Teil bekommt seine eigene Kopie von visited: Was ein Teil schon gesehen hat, zählt sonst im
+	// nächsten als rein, obwohl das Ergebnis des ersten hier verfallen kann.
 	if (argType.julType === 'and') {
 		return argType.ChoiceTypes.some(choiceType =>
-			getArgumentPurity(choiceType, ownFunctionType) === 'pure')
+			getPurityOfPassedType(choiceType, ownFunctionType, new Set(visited)) === 'pure')
 			? 'pure'
 			: 'unknown';
 	}
 	if (argType.julType === 'or') {
 		return argType.ChoiceTypes.reduce<Purity>(
-			(purity, choiceType) => joinPurity(purity, getArgumentPurity(choiceType, ownFunctionType)),
+			(purity, choiceType) => joinPurity(purity, getPurityOfPassedType(choiceType, ownFunctionType, visited)),
 			'pure');
 	}
 	if (isTupleType(argType)) {
+		if (visited.has(argType)) {
+			return 'pure';
+		}
+		visited.add(argType);
 		return argType.ElementTypes.reduce<Purity>(
-			(purity, elementType) => joinPurity(purity, getArgumentPurity(elementType, ownFunctionType)),
+			(purity, elementType) => joinPurity(purity, getPurityOfPassedType(elementType, ownFunctionType, visited)),
 			'pure');
 	}
 	if (isDictionaryLiteralType(argType)) {
+		if (visited.has(argType)) {
+			return 'pure';
+		}
+		visited.add(argType);
 		return Object.values(argType.FieldTypes).reduce<Purity>(
-			(purity, fieldType) => joinPurity(purity, getArgumentPurity(fieldType, ownFunctionType)),
+			(purity, fieldType) => joinPurity(purity, getPurityOfPassedType(fieldType, ownFunctionType, visited)),
 			'pure');
 	}
 	switch (argType.julType) {

@@ -163,21 +163,20 @@ function checkAndSplitBody(body: ParseExpression[], errors: CompilerError[]): Pa
 /**
  * Auf oberster Dateiebene gibt es keine Funktion, die ein Branching als Anweisung verlassen könnte.
  */
-export function checkTopLevelStatements(expressions: ParseExpression[], errors: CompilerError[]): void {
+export function checkTopLevelStatements(expressions: ParseExpression[], rows: string[], errors: CompilerError[]): void {
 	expressions.forEach(expression => {
 		if (expression.type !== 'branching') {
 			return;
 		}
+		const headEndRowIndex = expression.args?.endRowIndex ?? expression.startRowIndex;
 		errors.push({
 			code: ErrorCode.statementBranchingAtTopLevel,
 			message: `A branching can not be a top-level statement. Write '${discardName} = … ?' for a conditional side effect.`,
 			startRowIndex: expression.startRowIndex,
 			startColumnIndex: expression.startColumnIndex,
-			// bis einschließlich ` ?` hinter den Argumenten
-			endRowIndex: expression.args?.endRowIndex ?? expression.startRowIndex,
-			endColumnIndex: expression.args
-				? expression.args.endColumnIndex + 2
-				: expression.startColumnIndex + 1,
+			// Die Zweige stehen in eigenen Zeilen darunter, der Kopf reicht also bis zum Zeilenende.
+			endRowIndex: headEndRowIndex,
+			endColumnIndex: rows[headEndRowIndex]!.length,
 		});
 	});
 }

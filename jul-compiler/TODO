@@ -91,10 +91,6 @@
 			x.equal(true))
 -formatierer der imports sortiert
 ?transform in corelib map auch in parameter position als function färben
--fuzzer findings fixen
--typalgebra, beim aufbau der property-tests gefunden:
-	-ein record mit pflichtfeld vom typ Never ([a: Never]) hat keinen wert, wird aber nicht zu Never. And mit sich selbst ergibt dann Never. der generator in type-algebra.test.ts (field) umgeht das
-	?1 passt zu Float und zugleich zu Not(Float): isTypeAssignable lässt sichere integer als Float zu, typesOverlap hält die beiden zahlfamilien für disjunkt. zur laufzeit ist 1 ein Float
 -unmögliche typen an der ursache melden (plan in docs/three-valued-assignability.md, abschnitt Never):
 	-warnung an einem parameter vom typ Never: nie aufrufbar
 	-:? ohne passenden zweig am aufrufort: gibt es dafür schon eine meldung?

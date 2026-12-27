@@ -17,7 +17,7 @@ log(file2/someText)
 ) = import(§./file2.jul§)
 alias(someText)
 (x: MyType) =>
-	x/
+	x/hallo
 test1: MyType = [
 	hallo = 1
 ]

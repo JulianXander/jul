@@ -965,7 +965,7 @@ test1 = 4
 ##### Grenzen
 `GreaterInteger(n)` ist der Typ der ganzen Zahlen größer als `n`, `LessInteger(n)` der Typ der
 ganzen Zahlen kleiner als `n`. Beide Grenzen sind strikt, `n` selbst gehört nicht dazu, und beide
-enthalten nur ganze Zahlen, kein `Float`.
+enthalten nur ganze Zahlen.
 ```
 x: GreaterInteger(0) = 1   # ok
 y: GreaterInteger(0) = 0   # Fehler
@@ -1065,10 +1065,13 @@ die Zahl zu groß für einen Float ist.
 
 Ein Integer passt überall, wo ein `Float` erwartet wird, wenn er sicher im Bereich ±(2^53 − 1)
 liegt: ein Literal oder ein Typ mit beiden Grenzen. Ein `Integer` ohne Grenzen passt nicht, er
-könnte größer sein und würde gerundet. Ein `Float` passt umgekehrt nie an `Integer` oder `Rational`.
+könnte größer sein und würde gerundet. Umgekehrt passt ein ganzzahliges Float-Literal in diesem Bereich
+an `Integer`, der Typ `Float` nicht.
 ```
 x: Float = 6                                              # ok
 d = divideFloat(5 2)                                      # ok
+i: Integer = 4f                                           # ok
+j = (a: Float) :> Integer => a                            # Fehler
 f = (a: Integer) => divideFloat(a 2f)                     # Fehler
 g = (a: And(Integer GreaterInteger(0) LessInteger(10))) => divideFloat(a 2f)   # ok
 ```
@@ -1082,8 +1085,8 @@ g: Float = 0.5f                  # ok
 h: Float = 0.5.rationalToFloat() # ok
 ```
 
-Integer und Float unterscheidet der Compiler statisch. Zur Laufzeit sind `2` und `2f` dieselbe
-`number`: Eine Verzweigung über `Or(Integer Float)` schickt einen ganzzahligen Float in den
+`2` und `2f` sind derselbe Wert, ganze Zahlen im Bereich ±(2^53 − 1) sind also Integer und Float
+zugleich. Eine Verzweigung über `Or(Integer Float)` schickt einen ganzzahligen Float in den
 Integer-Zweig.
 
 ### Text

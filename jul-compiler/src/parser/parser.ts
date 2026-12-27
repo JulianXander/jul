@@ -239,7 +239,7 @@ function parseJulCode(code: string): ParsedExpressions {
 	const expressions = parserResult.parsed;
 	errors.push(...(parserResult.errors ?? []));
 	if (expressions) {
-		checkTopLevelStatements(expressions, errors);
+		checkTopLevelStatements(expressions, rows, errors);
 	}
 	// check end of code reached
 	if (parserResult.endRowIndex !== rows.length) {
@@ -320,6 +320,33 @@ function isBracketed(expression: { type: string; }): expression is ParseBindingE
 //#region utility parser
 
 /**
+ * Ergebnis hinter der letzten Zeile. Gemeldet wird am Ende der letzten Zeile, die Zeile dahinter gibt es im Editor nicht.
+ */
+function endOfCodeFailure(
+	rows: string[],
+	startRowIndex: number,
+	startColumnIndex: number,
+	code: ErrorCode,
+	message: string,
+): ParserResult<never> {
+	const lastRowIndex = rows.length - 1;
+	const lastColumnIndex = rows[lastRowIndex]!.length;
+	return {
+		hasParsed: false,
+		endRowIndex: startRowIndex,
+		endColumnIndex: startColumnIndex,
+		errors: [{
+			code: code,
+			message: message,
+			startRowIndex: lastRowIndex,
+			startColumnIndex: lastColumnIndex,
+			endRowIndex: lastRowIndex,
+			endColumnIndex: lastColumnIndex,
+		}],
+	};
+}
+
+/**
  * Ergebnis eines Tokens, das an dieser Stelle nicht steht. Der Aufrufer prüft vorher mit
  * startsWith, ob es passt, und ruft das hier nur im Fehlerfall: Meldung und Position sind
  * dieselben wie bei tokenParser.
@@ -332,19 +359,7 @@ function tokenFailure(
 ): ParserResult<never> {
 	const row = rows[startRowIndex];
 	if (row === undefined) {
-		return {
-			hasParsed: false,
-			endRowIndex: startRowIndex,
-			endColumnIndex: startColumnIndex,
-			errors: [{
-				startRowIndex: startRowIndex,
-				startColumnIndex: startColumnIndex,
-				endRowIndex: startRowIndex,
-				endColumnIndex: startColumnIndex,
-				code: ErrorCode.endOfCode,
-				message: endOfCodeError(token),
-			}],
-		};
+		return endOfCodeFailure(rows, startRowIndex, startColumnIndex, ErrorCode.endOfCode, endOfCodeError(token));
 	}
 	for (let tokenIndex = 0; tokenIndex < token.length; tokenIndex++) {
 		const tokenChar = token[tokenIndex];
@@ -395,19 +410,7 @@ function regexFailure(
 	error: { code: ErrorCode; message: string; },
 ): ParserResult<never> {
 	if (rows[startRowIndex] === undefined) {
-		return {
-			hasParsed: false,
-			endRowIndex: startRowIndex,
-			endColumnIndex: startColumnIndex,
-			errors: [{
-				startRowIndex: startRowIndex,
-				startColumnIndex: startColumnIndex,
-				endRowIndex: startRowIndex,
-				endColumnIndex: startColumnIndex,
-				code: ErrorCode.regexAtEndOfCode,
-				message: 'Can not match regex at end of code',
-			}],
-		};
+		return endOfCodeFailure(rows, startRowIndex, startColumnIndex, ErrorCode.regexAtEndOfCode, 'Can not match regex at end of code');
 	}
 	return {
 		hasParsed: false,
@@ -434,19 +437,7 @@ function checkEndOfCode(
 	searched: string,
 ): ParserResult<never> | undefined {
 	if (startRowIndex >= rows.length) {
-		return {
-			hasParsed: false,
-			endRowIndex: startRowIndex,
-			endColumnIndex: startColumnIndex,
-			errors: [{
-				code: ErrorCode.endOfCode,
-				message: endOfCodeError(searched),
-				startRowIndex: startRowIndex,
-				startColumnIndex: startColumnIndex,
-				endRowIndex: startRowIndex,
-				endColumnIndex: startColumnIndex,
-			}]
-		};
+		return endOfCodeFailure(rows, startRowIndex, startColumnIndex, ErrorCode.endOfCode, endOfCodeError(searched));
 	}
 }
 
@@ -822,11 +813,11 @@ function multilineBlock<T>(
 			continue;
 		}
 	}
-	// Ende des Codes
+	// Ende des Codes: der Anfang der Zeile hinter der letzten
 	return {
 		hasParsed: true,
-		endRowIndex: rowIndex,
-		endColumnIndex: columnIndex,
+		endRowIndex: rows.length,
+		endColumnIndex: 0,
 		parsed: parsed,
 		errors: errors,
 	};

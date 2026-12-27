@@ -95,7 +95,6 @@ test1: [hallo: Integer]
 typescriptImport: [   greeting: §hello ts§   test2: 4f   testfn1: (par1: Text) ~> Any   testfn2: (par1: Text) ~> Any ]
 valueImport: 15
 yamlImport: §hello yaml§
-  error 1151 at 20:3 Expected a nested key
 === core-lib/regex/regex.jul ===
 beforeHash: Or(Empty [Text Text])
 date: Or(   Empty   [     year: Text     month: Text     day: Text   ] )
@@ -247,7 +246,7 @@ testWithout21: false
   error 5000 at 18:1 Definition type mismatch. | Can not assign 5 to 4.
   error 5000 at 20:1 Definition type mismatch. | Can not assign 4 to true.
   error 5000 at 24:1 Definition type mismatch. | Can not assign 6 to Boolean.
-  error 5000 at 28:1 Definition type mismatch. | Can not assign 4f to Integer.
+  error 5000 at 28:1 Definition type mismatch. | Can not assign 4.5f to Integer.
   error 5000 at 32:1 Definition type mismatch. | Can not assign 0 to Not(0).
   error 5000 at 34:1 Definition type mismatch. | Can not assign 3.5 to Integer.
   error 5050 at 40:42 Argument type mismatch. | Invalid value for parameter 'dividend' |   Can not assign Integer to Float.

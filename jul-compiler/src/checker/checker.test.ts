@@ -1456,7 +1456,7 @@ f = (v: Or(isEvenA Empty)) :> Integer =>
 					startRowIndex: 3,
 					startColumnIndex: 1,
 					endRowIndex: 6,
-					endColumnIndex: 2,
+					endColumnIndex: 0,
 					relatedInformation: {
 						message: 'Declared as Integer here.',
 						startRowIndex: 2,
@@ -1745,17 +1745,16 @@ h = (n: And(Integer Not(0))) => g(n)`, {
 			],
 		});
 	});
-	// Die Familie steht im Namen: 1f ist größer als 0, aber keine ganze Zahl.
-	it('greater-integer-rejects-float', () => {
-		expectCheck('x: GreaterInteger(0) = 1f', {
+	it('greater-integer-rejects-float-with-fraction', () => {
+		expectCheck('x: GreaterInteger(0) = 1.5f', {
 			errors: [
 				{
 					code: ErrorCode.definitionTypeMismatch,
-					message: 'Definition type mismatch.\nCan not assign 1f to GreaterInteger(0).',
+					message: 'Definition type mismatch.\nCan not assign 1.5f to GreaterInteger(0).',
 					startRowIndex: 0,
 					startColumnIndex: 0,
 					endRowIndex: 0,
-					endColumnIndex: 25,
+					endColumnIndex: 27,
 				},
 			],
 		});
@@ -8064,6 +8063,15 @@ getEffect = (values: List(Any) trigger: PendingTrigger) =>
 		[0] => 0
 	subtract(a 1)`, 'f')).to.equal('pure');
 	});
+	it('ein rekursiver Record ohne Funktion ist rein weitergebbar', () => {
+		expect(purityOfDefinition(`Tree = [value: Integer left: Or([] Tree)]
+f = (tree: Tree) =>
+	[tree].map((value) => value)`, 'f')).to.equal('pure');
+	});
+	it('ein rekursiver Record mit einer Funktion ist nicht rein weitergebbar', () => {
+		expect(innerPurityOf(`Tree = [left: Or([] Tree) callback: () :> Any]
+outer = (tree: Tree) => () => [tree].map((value) => value)`)).to.equal('unknown');
+	});
 	// Der Dummy-Rumpf (native) importierter TS-Funktionen ist keine Aussage über das JS
 	// dahinter - die Inferenz greift nicht, auch nicht mit @pure, das der Rumpf sonst bestätigen
 	// oder widerlegen müsste.
@@ -10217,12 +10225,28 @@ describe('Integer an Float', () => {
 	it('nur nach unten beschränkter Integer bleibt ein Fehler', () => {
 		expectErrorCodes('f = (a: PositiveInteger) => divideFloat(a 2f)', [ErrorCode.argumentTypeMismatch]);
 	});
+	it('ganzzahliges Float-Literal an Integer', () => {
+		expectCheck('x: Integer = 4f');
+	});
+	it('Integer-Zweig über einem Float ist erreichbar', () => {
+		expectCheck('f = (x: Float) =>\n\tx ?\n\t\t[Integer] => §ganz§\n\t\t[Float] => §Float§');
+	});
+	it('Float-Zweig über einem Integer ist erreichbar', () => {
+		expectCheck('f = (x: Integer) =>\n\tx ?\n\t\t[Float] => §klein§\n\t\t[Integer] => §groß§');
+	});
+	it('nach dem Integer-Zweig bleibt ein Float', () => {
+		expectCheck('f = (x: Or(Integer Float)) =>\n\tx ?\n\t\t[Integer] => 1f\n\t\t(y: Float) => divideFloat(y 2f)');
+	});
+	it('nach Integer und Float bleibt nichts', () => {
+		expectErrorCodes('f = (x: Or(Integer Float)) =>\n\tx ?\n\t\t[Integer] => 1\n\t\t[Float] => 2\n\t\t[Integer] => 3', [ErrorCode.unreachableBranch]);
+	});
 	// Gegenprobe: Die andere Richtung bleibt gesperrt, ein Float ist nicht exakt.
 	it('Float an Rational bleibt ein Fehler', () => {
 		expectErrorCodes('x = divide(0.5f 2)', [ErrorCode.argumentTypeMismatch]);
 	});
 	it('Float an Integer bleibt ein Fehler', () => {
-		expectErrorCodes('x: Integer = 4f', [ErrorCode.definitionTypeMismatch]);
+		expectErrorCodes('f = (x: Float) :> Integer => x', [ErrorCode.returnTypeMismatch]);
+		expectErrorCodes('x: Integer = 4.5f', [ErrorCode.definitionTypeMismatch]);
 	});
 });
 

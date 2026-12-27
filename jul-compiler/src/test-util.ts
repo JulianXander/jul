@@ -2,7 +2,7 @@ import { expect } from 'chai';
 
 import { CheckResult, getTypeInfo } from './checker/check-result.js';
 import type { ParsedDocuments } from './checker/checker.js';
-import { errorInfos } from './compiler-errors.js';
+import { errorInfos, Positioned } from './compiler-errors.js';
 import type { BundleEmitOptions } from './emitter/emitter.js';
 import { forEachChild, ParseExpressionBase, PositionedExpression } from './syntax-tree.js';
 
@@ -43,6 +43,25 @@ export function reportAtCaller<A extends unknown[]>(helper: (...args: A) => void
 		}
 	};
 	return wrapped;
+}
+
+/** Liegt die Position außerhalb der Datei, sagt das Ergebnis, was daran nicht stimmt. */
+export function getPositionProblem(position: Positioned, rows: string[]): string | undefined {
+	const { startRowIndex, startColumnIndex, endRowIndex, endColumnIndex } = position;
+	// Ein Ende darf am Anfang der Zeile hinter der Datei stehen (Ende ist exklusiv, z.B. bei `() ?`)
+	const endsAfterFile = endRowIndex === rows.length && endColumnIndex === 0;
+	if (startRowIndex < 0 || startRowIndex >= rows.length || (endRowIndex >= rows.length && !endsAfterFile)) {
+		return 'Zeile außerhalb der Datei';
+	}
+	if (startColumnIndex < 0 || startColumnIndex > rows[startRowIndex]!.length
+		|| (!endsAfterFile && endColumnIndex > rows[endRowIndex]!.length)) {
+		return 'Spalte außerhalb der Zeile';
+	}
+	if (startRowIndex > endRowIndex
+		|| (startRowIndex === endRowIndex && startColumnIndex > endColumnIndex)) {
+		return 'Ende vor Anfang';
+	}
+	return undefined;
 }
 
 /** mulberry32: Zufall mit festem Seed, damit jeder Lauf dieselben Werte prüft. */

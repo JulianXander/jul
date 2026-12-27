@@ -274,6 +274,7 @@ const cases: Array<[name: string, type: string, branches: string]> = [
 	['Not(Record) mit unterscheidendem Feld', 'Or([kind: §circle§ radius: Float] [kind: §rect§ width: Float])', '[Not([kind: §circle§ radius: Float])] => 1\n2'],
 	['nach Not(Text) bleibt Text', 'Or([] Text)', '[Not(Text)] => 1\n[Text] => 2'],
 	['Float gegen Text', 'Or(Text Float)', '[Float] => 1\n2'],
+	['Integer-Literal gegen Float', 'Or([] Float)', '[1] => 1\n2'],
 	['Boolean gegen Empty', 'Or([] Boolean)', '[Boolean] => 1\n2'],
 	['Boolean-Literal', 'Boolean', '[true] => 1\n2'],
 	['Liste gegen Record', 'Or(List(Text) [a: Text])', '[List(Text)] => 1\n2'],

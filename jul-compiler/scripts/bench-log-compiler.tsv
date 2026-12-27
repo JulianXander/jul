@@ -872,3 +872,9 @@
 2026-12-27 12:43:19	629f1bd3+	-	ADV-DEV-56627	yugioh	parse+check	1	26948.08	26948.08	26948.08	nach Typalgebra-Gesetzen
 2026-12-27 12:43:19	629f1bd3+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1772.46	1838.35	1838.35	nach Typalgebra-Gesetzen
 2026-12-27 12:43:19	629f1bd3+	-	ADV-DEV-56627	yugioh	parse	10	126.56	128.47	128.47	nach Typalgebra-Gesetzen
+2026-12-27 13:50:40	035f9a0d+	-	ADV-DEV-56627	yugioh	parse+check	1	25157.08	25157.08	25157.08	vor Record mit Never-Feld
+2026-12-27 13:50:40	035f9a0d+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1632.57	1694.15	1694.15	vor Record mit Never-Feld
+2026-12-27 13:50:40	035f9a0d+	-	ADV-DEV-56627	yugioh	parse	10	123.34	139.51	139.51	vor Record mit Never-Feld
+2026-12-27 14:01:55	035f9a0d+	-	ADV-DEV-56627	yugioh	parse+check	1	24785.74	24785.74	24785.74	nach Record mit Never-Feld, Integer und Float überlappen
+2026-12-27 14:01:55	035f9a0d+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1622.43	1679.08	1679.08	nach Record mit Never-Feld, Integer und Float überlappen
+2026-12-27 14:01:55	035f9a0d+	-	ADV-DEV-56627	yugioh	parse	10	119.77	126.82	126.82	nach Record mit Never-Feld, Integer und Float überlappen

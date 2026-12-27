@@ -62,6 +62,9 @@ describe('kanonische Integer', () => {
 		expect(_isInteger(2)).to.equal(true);
 		expect(_isInteger(2.5)).to.equal(false);
 		expect(_isInteger(2n ** 60n)).to.equal(true);
+		expect(_isInteger(2 ** 53 - 1)).to.equal(true);
+		// Eine so große number ist nur ein Float, der Integer wäre ein bigint.
+		expect(_isInteger(2 ** 53)).to.equal(false);
 		expect(_isOfType(2, Integer)).to.equal(true);
 		expect(_isOfType(2, Float)).to.equal(true);
 		expect(_isOfType(2.5, Integer)).to.equal(false);

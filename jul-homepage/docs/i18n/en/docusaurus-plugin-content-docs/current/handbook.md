@@ -94,8 +94,8 @@ export function next(value: CanonicalInteger): CanonicalInteger {
 not change. If the type says a calculation stays within the safe range (for example with
 `GreaterInteger` and `LessInteger` bounds), the overflow check is dropped.
 
-The compiler distinguishes Integer and Float statically. At runtime `2` and `2f` are the same
-`number`: a branching over `Or(Integer Float)` sends a whole-number Float into the Integer branch.
+`2` and `2f` are the same value, so whole numbers within ±(2^53 − 1) are both Integer and Float. A
+branching over `Or(Integer Float)` sends a whole-number Float into the Integer branch.
 
 ### Float64
 

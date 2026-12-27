@@ -1140,11 +1140,6 @@ interface FloatLiteralType extends CompileTimeTypeBase {
 	value: number;
 }
 
-interface FloatLiteralType extends CompileTimeTypeBase {
-	julType: 'floatLiteral';
-	value: number;
-}
-
 interface IntegerLiteralType extends CompileTimeTypeBase {
 	julType: 'integerLiteral';
 	value: bigint;
@@ -1553,12 +1548,16 @@ export interface CompileTimeDictionaryLiteralType extends CompileTimeTypeBase {
 	readonly complete: boolean;
 }
 
+/**
+ * Der Typ eines Dictionarys mit diesen Feldern. Hat ein Pflichtfeld keinen möglichen Wert, gibt es auch kein
+ * Dictionary mit diesem Feld: [a: Never] ist Never.
+ */
 export function createCompileTimeDictionaryLiteralType(
 	Fields: CompileTimeFields,
 	complete: boolean,
 	declaration?: TypeDeclaration,
 	aliasName?: string,
-): CompileTimeDictionaryLiteralType {
+): CompileTimeDictionaryLiteralType | NeverType {
 	// Ein Hash aus den Ids statt eines Schlüssel-Strings: Große Dictionaries (Spielzustand, Daten aus
 	// JSON) hätten bei jeder Erzeugung einen langen String gebaut und gehasht.
 	let hash = (complete ? 1 : 2) + Math.imul(getObjectId(declaration), 0x9e3779b1);
@@ -1569,6 +1568,10 @@ export function createCompileTimeDictionaryLiteralType(
 	for (const name in Fields) {
 		hash = Math.imul(hash ^ getNameId(name), 0x85ebca6b);
 		const field = Fields[name]!;
+		if (field.type.julType === 'never'
+			&& !field.optional) {
+			return builtinNever;
+		}
 		hash = Math.imul(hash ^ (field.optional ? ~field.type.id : field.type.id), 0xc2b2ae35);
 		hash ^= hash >>> 15;
 		fieldCount++;

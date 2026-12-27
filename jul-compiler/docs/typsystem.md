@@ -51,7 +51,6 @@ Derselbe Typ existiert zweimal, in verschiedener Form und mit verschiedener Aufg
   die Laufzeit prüft es nicht oder nur grob:
   - eine Funktion nur als `typeof value === 'function'`, ohne Signatur und Reinheit;
   - einen Stream nur als Stream, ohne Werttyp und ohne `finite`;
-  - `Float` und `Integer` nicht getrennt: Eine ganzzahlige `number` erfüllt auch `Float`;
   - Platzhalter und offene Rechnungen gar nicht. Ein Typ mit Platzhalter hat keinen verlässlichen
     Laufzeitwert (`hasArgumentSubstitution` sagt das dem Emitter), und eine reine Typfunktion wie
     `Concat` hat keine Laufzeit-Implementierung.

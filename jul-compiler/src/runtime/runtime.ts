@@ -1246,10 +1246,10 @@ const maxSafeInteger = Number.MAX_SAFE_INTEGER;
 // Tree-Shaking stehen.
 const maxSafeBigInt = 9007199254740991n;
 
-/** Ist value ein Integer-Wert (ganzzahlige number oder bigint)? */
+/** Ist value ein Integer-Wert (bigint oder ganzzahlige number im sicheren Bereich)? */
 export function _isInteger(value: unknown): value is RuntimeInteger {
 	return typeof value === 'bigint'
-		|| (typeof value === 'number' && Number.isInteger(value));
+		|| Number.isSafeInteger(value);
 }
 
 /** Stellt die kanonische Darstellung her: bigint im sicheren Bereich wird number. */

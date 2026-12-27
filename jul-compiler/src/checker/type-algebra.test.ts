@@ -40,11 +40,12 @@ import {
 	SymbolDefinition,
 } from '../syntax-tree.js';
 import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../test-util.js';
-import { _isOfType, And, Float, GreaterFloat, LessFloat, Not, Or, type RuntimeType } from '../runtime/runtime.js';
+import { _isOfType, And, Float, GreaterFloat, GreaterInteger, Integer, LessFloat, LessInteger, Not, Or, type RuntimeType } from '../runtime/runtime.js';
 import { CheckResult, createCheckResult, setSymbolTypeInfo } from './check-result.js';
 import { parseCode } from '../parser/parser.js';
 import { checkerStats, resetCheckerStats } from './checker-stats.js';
 import {
+	asDictionaryLiteralType,
 	clearTypeCaches,
 	concatFromTypes,
 	createNormalizedIntersectionType,
@@ -325,7 +326,7 @@ describe('Typalgebra', () => {
 	it('intersection-merges-fields-of-incomplete-dictionaries', () => {
 		const type = and([dictionary({ a: builtinInteger }, false), dictionary({ b: builtinText }, false)]);
 		expect(type.julType).to.equal('dictionaryLiteral');
-		expect(Object.keys((type as ReturnType<typeof dictionary>).Fields)).to.have.members(['a', 'b']);
+		expect(Object.keys(asDictionaryLiteralType(type)!.Fields)).to.have.members(['a', 'b']);
 	});
 	// Ein weiteres Feld ändert die Bedeutung: der Record mit b ist kein Teil des Records ohne b mehr.
 	it('union-does-not-absorb-record-with-additional-field', () => {
@@ -336,7 +337,7 @@ describe('Typalgebra', () => {
 	});
 	it('intersection-merges-same-dictionary-field', () => {
 		const type = and([dictionary({ a: builtinInteger }), dictionary({ a: integerLiteral(5) })]);
-		expect((type as ReturnType<typeof dictionary>).FieldTypes.a).to.deep.equal(integerLiteral(5));
+		expect(asDictionaryLiteralType(type)!.FieldTypes.a).to.deep.equal(integerLiteral(5));
 	});
 	it('intersection-of-dictionaries-with-conflicting-field-is-never', () => {
 		expect(and([dictionary({ a: builtinInteger }), dictionary({ a: builtinText })])).to.equal(builtinNever);
@@ -344,8 +345,8 @@ describe('Typalgebra', () => {
 	it('intersection-of-dictionaries-is-complete-if-either-side-is', () => {
 		const incompleteBoth = and([dictionary({ a: builtinInteger }, false), dictionary({ b: builtinText }, false)]);
 		const oneComplete = and([dictionary({ a: builtinInteger }, false), dictionary({ a: builtinInteger, b: builtinText }, true)]);
-		expect((incompleteBoth as ReturnType<typeof dictionary>).complete).to.equal(false);
-		expect((oneComplete as ReturnType<typeof dictionary>).complete).to.equal(true);
+		expect(asDictionaryLiteralType(incompleteBoth)?.complete).to.equal(false);
+		expect(asDictionaryLiteralType(oneComplete)?.complete).to.equal(true);
 	});
 	it('intersection-of-dictionary-and-disjoint-type-is-never', () => {
 		expect(and([dictionary({ a: builtinInteger }), builtinText])).to.equal(builtinNever);
@@ -359,14 +360,14 @@ describe('Typalgebra', () => {
 		const result = spread(
 			dictionary({ a: builtinInteger, b: builtinText }),
 			dictionary({ b: builtinBoolean, c: builtinInteger }),
-		) as ReturnType<typeof dictionary>;
-		expect(result.FieldTypes).to.deep.equal({ a: builtinInteger, b: builtinBoolean, c: builtinInteger });
+		);
+		expect(asDictionaryLiteralType(result)?.FieldTypes).to.deep.equal({ a: builtinInteger, b: builtinBoolean, c: builtinInteger });
 	});
 	it('spread-is-complete-only-if-both-sides-are', () => {
-		const incomplete = spread(dictionary({ a: builtinInteger }, false), dictionary({ b: builtinText })) as ReturnType<typeof dictionary>;
-		const complete = spread(dictionary({ a: builtinInteger }), dictionary({ b: builtinText })) as ReturnType<typeof dictionary>;
-		expect(incomplete.complete).to.equal(false);
-		expect(complete.complete).to.equal(true);
+		const incomplete = spread(dictionary({ a: builtinInteger }, false), dictionary({ b: builtinText }));
+		const complete = spread(dictionary({ a: builtinInteger }), dictionary({ b: builtinText }));
+		expect(asDictionaryLiteralType(incomplete)?.complete).to.equal(false);
+		expect(asDictionaryLiteralType(complete)?.complete).to.equal(true);
 	});
 	it('spread-with-empty-returns-other-side', () => {
 		const dict = dictionary({ a: builtinInteger });
@@ -468,9 +469,8 @@ describe('Typalgebra', () => {
 	it('greater-integer-is-strict', () => {
 		expectNotAssignable(integerLiteral(0), greaterInteger(0));
 	});
-	// Die Familie steht im Namen: 1f ist größer als 0, aber keine ganze Zahl.
-	it('greater-integer-rejects-float', () => {
-		expectNotAssignable(createFloatLiteral(1), greaterInteger(0));
+	it('greater-integer-rejects-float-with-fraction', () => {
+		expectNotAssignable(createFloatLiteral(1.5), greaterInteger(0));
 	});
 	it('less-integer-accepts-smaller-integer', () => {
 		expectAssignable(integerLiteral(2), lessInteger(3));
@@ -580,10 +580,48 @@ describe('Typalgebra', () => {
 	it('float-bounds-with-adjacent-limits-are-never', () => {
 		expect(and([greaterFloat(1), lessFloat(1 + Number.EPSILON)])).to.equal(builtinNever);
 	});
-	it('float-bound-and-integer-bound-are-disjoint', () => {
-		expect(typesOverlap(greaterFloat(0), greaterInteger(0))).to.equal('no');
-	});
 	//#endregion Float-Grenzen
+	//#region Integer und Float
+	// Zur Laufzeit ist Float jede endliche number und Integer ein bigint oder eine ganzzahlige number im sicheren
+	// Bereich. Die ganzen Zahlen bis ±(2^53 − 1) sind also beides.
+	it('integer-and-float-overlap', () => {
+		expect(typesOverlap(builtinInteger, builtinFloat)).to.equal('yes');
+		expect(and([builtinInteger, builtinFloat]).julType).to.equal('and');
+	});
+	it('float-bound-and-integer-bound-overlap', () => {
+		expect(typesOverlap(greaterFloat(0), greaterInteger(0))).to.equal('yes');
+		expect(typesOverlap(greaterFloat(0), lessInteger(1))).to.equal('no');
+	});
+	it('integer-beyond-the-safe-range-is-no-float', () => {
+		const big = createIntegerLiteral(2n ** 53n);
+		expectNotAssignable(big, builtinFloat);
+		expectAssignable(big, not(builtinFloat));
+	});
+	it('whole-number-is-not-in-not-float', () => {
+		expectNotAssignable(integerLiteral(1), not(builtinFloat));
+	});
+	it('whole-float-literal-is-an-integer', () => {
+		expectAssignable(createFloatLiteral(1), builtinInteger);
+		expectNotAssignable(createFloatLiteral(1), not(builtinInteger));
+	});
+	it('float-literal-with-fraction-is-no-integer', () => {
+		expectNotAssignable(createFloatLiteral(0.5), builtinInteger);
+		expectAssignable(createFloatLiteral(0.5), not(builtinInteger));
+	});
+	it('float-literal-beyond-the-safe-range-is-no-integer', () => {
+		expectNotAssignable(createFloatLiteral(2 ** 53), builtinInteger);
+	});
+	it('integer-fits-float-bound', () => {
+		expectAssignable(integerLiteral(1), greaterFloat(0));
+		expectNotAssignable(integerLiteral(0), greaterFloat(0));
+	});
+	it('integer-and-float-without-each-other-is-never', () => {
+		expect(and([or([builtinInteger, builtinFloat]), not(builtinInteger), not(builtinFloat)])).to.equal(builtinNever);
+	});
+	it('whole-float-literal-and-integer-literal-are-the-same-value', () => {
+		expect(typeEquals(createFloatLiteral(1), integerLiteral(1))).to.equal(true);
+	});
+	//#endregion Integer und Float
 	//#region Never
 	it('empty-range-is-never', () => {
 		const type = and([greaterInteger(2), lessInteger(2)]);
@@ -773,8 +811,8 @@ describe('Interning und Caches', () => {
 		const first = createCompileTimeDictionaryLiteralType(toRequiredFields({ a: builtinInteger, b: builtinText }), true);
 		const second = createCompileTimeDictionaryLiteralType(toRequiredFields({ b: builtinText, a: builtinInteger }), true);
 		expect(first).to.not.equal(second);
-		expect(Object.keys(first.Fields)).to.deep.equal(['a', 'b']);
-		expect(Object.keys(second.Fields)).to.deep.equal(['b', 'a']);
+		expect(Object.keys(asDictionaryLiteralType(first)!.Fields)).to.deep.equal(['a', 'b']);
+		expect(Object.keys(asDictionaryLiteralType(second)!.Fields)).to.deep.equal(['b', 'a']);
 	});
 	it('dictionary-literale-mit-anderem-feldtyp-oder-feldnamen-bleiben-getrennt', () => {
 		const base = createCompileTimeDictionaryLiteralType(toRequiredFields({ a: builtinInteger }), true);
@@ -1120,12 +1158,6 @@ function createRandomTypes(seed: number) {
 	};
 	const type = (depth: number): CompileTimeType => {
 		const inner = () => type(depth - 1);
-		// Ein Record mit einem Pflichtfeld vom Typ Never hat keinen Wert, wird aber nicht zu Never. Der Schnitt mit
-		// sich selbst ist dann Never, also dieselbe Menge in anderer Schreibweise.
-		const field = () => {
-			const fieldType = inner();
-			return fieldType === builtinNever ? builtinEmpty : fieldType;
-		};
 		switch (depth ? int(9) : 0) {
 			case 0:
 			case 1:
@@ -1137,7 +1169,7 @@ function createRandomTypes(seed: number) {
 			case 4:
 				return createCompileTimeDictionaryType(inner());
 			case 5:
-				return dictionary(pick([() => ({ a: field() }), () => ({ b: field() }), () => ({ a: field(), b: field() })])());
+				return dictionary(pick([() => ({ a: inner() }), () => ({ b: inner() }), () => ({ a: inner(), b: inner() })])());
 			case 6:
 				return or([inner(), inner()]);
 			case 7:
@@ -1155,6 +1187,17 @@ const callback = (parameterType: CompileTimeType, returnType: CompileTimeType) =
 	createCompileTimeFunctionType(createParametersType([{ name: 'x', type: parameterType }]), returnType, 'pure');
 
 const expectForRandomTypes = createPropertyCheck(createRandomTypes);
+
+const expectForRandomNumbers = createPropertyCheck(seed => {
+	const { int, pick, float } = createRandomPrimitives(seed);
+	const kinds: (() => number | bigint)[] = [
+		() => int(20) - 10,
+		() => (int(40) - 20) / 4,
+		float,
+		() => pick([1n, -1n]) * (2n ** 53n + BigInt(int(1000))),
+	];
+	return { number: () => pick(kinds)() };
+});
 
 /**
  * Prüft, dass eine Teilmenge nie abgelehnt wird. 'unknown' ist kein Verstoß, muss aber die Ausnahme bleiben, sonst
@@ -1272,6 +1315,30 @@ describe('Gesetze der Typalgebra', () => {
 		});
 		expect(reversedCount).to.be.greaterThan(200);
 	});
+	it('für Zahlen antwortet die Typalgebra wie die Laufzeit', () => {
+		const numberTypes: [type: CompileTimeType, runtimeType: RuntimeType][] = [
+			[builtinInteger, Integer],
+			[builtinFloat, Float],
+			[not(builtinInteger), Not(Integer)],
+			[not(builtinFloat), Not(Float)],
+			[greaterInteger(0), GreaterInteger(0)],
+			[lessInteger(0), LessInteger(0)],
+			[greaterFloat(0), GreaterFloat(0)],
+			[lessFloat(0.5), LessFloat(0.5)],
+			[and([builtinInteger, builtinFloat]), And(Integer, Float)],
+			[and([builtinFloat, not(builtinInteger)]), And(Float, Not(Integer))],
+			[and([builtinInteger, not(builtinFloat)]), And(Integer, Not(Float))],
+		];
+		expectForRandomNumbers(({ number }) => {
+			const value = number();
+			// Ein bigint ist zur Laufzeit nur ohne sicheren Bereich kanonisch.
+			const literal = typeof value === 'bigint'
+				? createIntegerLiteral(value)
+				: createFloatLiteral(value);
+			return numberTypes.every(([type, runtimeType]) =>
+				isSubtypeOf(literal, type) === (_isOfType(value, runtimeType) ? 'yes' : 'no'));
+		});
+	});
 	//#region Funde als Beispiele
 	it('ein Not ohne Schnittmenge fällt neben einem Record weg, auch an erster Stelle', () => {
 		const record = dictionary({ a: builtinInteger });
@@ -1296,6 +1363,13 @@ describe('Gesetze der Typalgebra', () => {
 	});
 	it('eine ganze Zahl passt über Float in Or(Float LessInteger(0))', () => {
 		expectAssignable(integerLiteral(1), or([builtinFloat, lessInteger(0)]));
+	});
+	it('ein Record mit einem Pflichtfeld vom Typ Never hat keinen Wert', () => {
+		expect(dictionary({ a: builtinNever, b: builtinText })).to.equal(builtinNever);
+	});
+	it('ein optionales Feld vom Typ Never lässt den Record bestehen', () => {
+		const record = createCompileTimeDictionaryLiteralType({ a: { type: builtinNever, optional: true } }, true);
+		expect(record.julType).to.equal('dictionaryLiteral');
 	});
 	//#endregion Funde als Beispiele
 });

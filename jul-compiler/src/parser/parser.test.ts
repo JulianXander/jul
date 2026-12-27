@@ -4,7 +4,7 @@ import { BracketedExpression, DefinitionExpression, forEachChild, ParseFunctionC
 import { CompilerError, ErrorCode } from '../compiler-errors.js';
 import { isCoreLibPath, parseCode } from './parser.js';
 import { coreLibPath, parseFile } from '../project/node-host.js';
-import { reportAtCaller } from '../test-util.js';
+import { getPositionProblem, reportAtCaller } from '../test-util.js';
 import { setFileSymbolIds, setParentsAndIds } from './parser-utils.js';
 
 const expectParse = reportAtCaller((code: string, { result, errors, filePath }: {
@@ -2545,3 +2545,71 @@ describe('Mehrzeilige Aufrufkette', () => {
 });
 
 //#endregion Mehrzeilige Aufrufkette
+
+//#region Positionen in der Datei
+
+/** Alle Fehler und Knoten liegen in der Datei. Der Checker übernimmt seine Positionen von den Knoten. */
+const expectPositionsInFile = reportAtCaller((code: string) => {
+	const rows = code.split('\n');
+	const { errors, expressions } = parseCode(code, 'dummy.jul').syntax;
+	const problems: string[] = [];
+	errors.forEach(error => {
+		const problem = getPositionProblem(error, rows);
+		if (problem) {
+			problems.push(`Fehler ${error.code}: ${problem}`);
+		}
+	});
+	const visit = (expression: PositionedExpression): undefined => {
+		const problem = getPositionProblem(expression, rows);
+		if (problem) {
+			problems.push(`${expression.type}: ${problem}`);
+		}
+		forEachChild(expression, visit);
+		return undefined;
+	};
+	expressions?.forEach(visit);
+	expect(problems).to.deep.equal([]);
+});
+
+describe('Positionen in der Datei', () => {
+	it('offene Klammer, danach nur Einrückung', () => {
+		expectPositionsInFile('(f.s(\n\t');
+	});
+	it('offene Klammer hinter einem Text, danach nur Einrückung', () => {
+		expectPositionsInFile('(§§.k(\n\t');
+	});
+	it('Branching ohne Zweig, danach nur Einrückung', () => {
+		expectPositionsInFile('d=v?\n\t\t');
+	});
+	it('Branching ohne Leerzeichen vor dem Fragezeichen', () => {
+		expectPositionsInFile('o?');
+	});
+	it('Meldung zum Branching auf oberster Ebene reicht bis zum Zeilenende', () => {
+		const code = 'o?\n\t[1] => 2';
+		const error = parseCode(code, 'dummy.jul').syntax.errors.find(({ code }) => code === ErrorCode.statementBranchingAtTopLevel);
+		expect(error?.endColumnIndex).to.equal(2);
+	});
+	it('Branching ohne Zweig, danach eine fehlerhafte Zeile', () => {
+		expectPositionsInFile('_ = ?()\n =');
+	});
+	it('Zweig ohne Rumpf, danach nur Einrückung', () => {
+		expectPositionsInFile('someVar=3\n_=someVar?\n\t(a:Text)=>\n\t\t');
+	});
+	it('Funktion ohne Rumpf, danach nur Einrückung', () => {
+		expectPositionsInFile('b->C=()=>\n\t');
+	});
+	it('offener Text am Ende eines Zweigs', () => {
+		expectPositionsInFile('GameStatus=Or\na=>\n\ts:GameStatus=i?\n\t\t[e]=>§');
+	});
+	it('offene eckige Klammer am Ende eines Zweigs', () => {
+		expectPositionsInFile('GameStatus=Or\nGameStateChange=[]\n()->GameStateChange=>\n\ts:GameStatus=i?\n\t\t[');
+	});
+	it('Funktion in einer offenen Klammer, danach nur Einrückung', () => {
+		expectPositionsInFile('(§\n\t()=>\n\t\t');
+	});
+	it('Zweig in alter Schreibweise unter einem Rückgabetyp', () => {
+		expectPositionsInFile('x = r :> Integer =>\n\t?((()))\n\t\t[f] => 0');
+	});
+});
+
+//#endregion Positionen in der Datei

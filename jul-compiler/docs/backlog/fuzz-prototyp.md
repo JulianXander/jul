@@ -81,6 +81,9 @@ Der erste Lauf (Seed 42, 20 s, ~300 Eingaben/s) fand Positionsfehler (`import()`
 in Zeile 8 einer Ein-Zeilen-Datei, 3000/5154 enden hinter der Datei) und eine Eingabe, die
 1,8 s braucht (`fizz-buzz-functional.jul` mit `dividend.modulo(=>divisor)`).
 
+Die Positionsfehler sind seit 27.12.2026 behoben, dazu eine Endlosrekursion bei rekursiven Records. Läufe mit drei
+Seeds finden nichts mehr.
+
 ### Faltbudget
 
 Der Fuzzer meldet zusätzlich `budget`: mehr Faltungen (`checkerStats.foldableCall`) als

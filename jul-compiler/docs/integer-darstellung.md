@@ -41,10 +41,12 @@ entscheiden je Schritt.
 
 ## Integer und Float
 
-Kleine Integer und Float sind beide `number`, `2` und `2.0` sind zur Laufzeit nicht unterscheidbar. Die Unterscheidung
-ist statisch. Wo sie zur Laufzeit nötig ist (Branching über `Or(Integer Float)`, `_isOfType`, `assume`, `parseJson`),
-heißt `Integer` „`bigint` oder ganzzahlige `number` im sicheren Bereich“ und `Float` „`number`“. Ein ganzzahliger Float
-erfüllt also beide, ein `[Integer]`-Branch vor einem `[Float]`-Branch fängt ihn. Bemerkbar ist das nur, wenn der Zweig
+Kleine Integer und Float sind beide `number`, `2` und `2.0` sind zur Laufzeit nicht unterscheidbar. `Integer` heißt
+„`bigint` oder ganzzahlige `number` im sicheren Bereich“, `Float` „endliche `number`“. Die beiden Typen überlappen also:
+Gemeinsam sind ihnen die ganzen Zahlen bis ±(2^53 − 1). Der Checker rechnet genauso (`getIntegerRange` liest an einem
+Float-Typ dessen ganze Zahlen ab): `1` und `1f` sind derselbe Wert und passen an beide Typen, `And(Integer Float)` ist
+nicht `Never`. Ein Property-Test vergleicht die Antworten der Typalgebra mit `_isOfType`. Ein ganzzahliger Float erfüllt
+beide, ein `[Integer]`-Branch vor einem `[Float]`-Branch fängt ihn. Bemerkbar ist das nur, wenn der Zweig
 danach etwas tut, das sich unterscheidet (Division: Bruch statt Float). Ein Compiler-Fehler für diesen Fall wurde
 erwogen und verworfen, weil er gültigen Code ablehnen würde.
 

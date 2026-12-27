@@ -7,6 +7,7 @@ import { initialFoldBudget } from '../src/checker/constant-folding.js';
 import { createInMemoryHost, loadFile } from '../src/project/project-loader.js';
 import '../src/project/node-host.js';
 import type { CompilerError } from '../src/compiler-errors.js';
+import { getPositionProblem } from '../src/test-util.js';
 
 /**
  * Mutations-Fuzzer für Parser und Checker. Kein Test-Gate, sondern eine Suche nach Eingaben, bei
@@ -88,24 +89,6 @@ function checkInput(files: { [path: string]: string; }, request: WorkerRequest):
 			detail: stack,
 		};
 	}
-}
-
-function getPositionProblem(error: CompilerError, rows: string[]): string | undefined {
-	const { startRowIndex, startColumnIndex, endRowIndex, endColumnIndex } = error;
-	// Ein Ende darf am Anfang der Zeile hinter der Datei stehen (Ende ist exklusiv, z.B. bei `() ?`)
-	const endsAfterFile = endRowIndex === rows.length && endColumnIndex === 0;
-	if (startRowIndex < 0 || startRowIndex >= rows.length || (endRowIndex >= rows.length && !endsAfterFile)) {
-		return 'Zeile außerhalb der Datei';
-	}
-	if (startColumnIndex < 0 || startColumnIndex > rows[startRowIndex]!.length
-		|| (!endsAfterFile && endColumnIndex > rows[endRowIndex]!.length)) {
-		return 'Spalte außerhalb der Zeile';
-	}
-	if (startRowIndex > endRowIndex
-		|| (startRowIndex === endRowIndex && startColumnIndex > endColumnIndex)) {
-		return 'Ende vor Anfang';
-	}
-	return undefined;
 }
 
 if (!isMainThread) {

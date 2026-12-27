@@ -1320,7 +1320,7 @@ semanticTokens
   16: 2+6 type(declaration)
   18: 1+5 function(impure) 7+8 variable(readonly)
   19: 2+1 parameter(declaration,readonly) 5+6 type
-  20: 2+1 parameter(readonly)
+  20: 2+1 parameter(readonly) 4+5 property(readonly)
   21: 1+5 variable(declaration,readonly) 8+6 type
   22: 2+5 property(declaration,readonly)
   27: 1+10 variable(declaration,readonly)
@@ -1377,10 +1377,10 @@ semanticTokens
   19:8 definition: core-lib/import/file2.jul:3:1
   19:8 completion: n=152 valueImport,file2,someText
   19:8 signatureHelp: kein
-  20:2 hover: ```jul [hallo: Integer] ```
-  20:2 definition: core-lib/import/import.jul:19:2
-  20:2 completion: n=152 valueImport,file2,someText
-  20:2 signatureHelp: kein
+  20:5 hover: ```jul Integer ```
+  20:5 definition: core-lib/import/file2.jul:4:2
+  20:5 completion: n=152 valueImport,file2,someText
+  20:5 signatureHelp: kein
   21:9 hover: ```jul TypeOf([hallo: Integer]) ```
   21:9 definition: core-lib/import/file2.jul:3:1
   21:9 completion: n=151 valueImport,file2,someText

@@ -5118,8 +5118,24 @@ function getExactBoundValue(rawValue: CompileTimeType): CompileTimeType {
 }
 
 /**
- * Der Typ als IntegerRange. undefined, wenn er nicht allein aus Integer, Integer-Literalen,
- * GreaterInteger, LessInteger, deren Not mit Integer-Literal, And und Or besteht, oder wenn seine
+ * Die ganzen Zahlen unter den Floats von min bis max. Zur Laufzeit ist eine ganzzahlige number im sicheren Bereich
+ * (±2^53 − 1) Integer und Float zugleich, eine größere nur Float (docs/integer-darstellung.md).
+ */
+function getIntegerRangeOfFloats(interval: FloatInterval): IntegerRange {
+	const min = Math.max(Math.ceil(interval.min), Number.MIN_SAFE_INTEGER);
+	const max = Math.min(Math.floor(interval.max), Number.MAX_SAFE_INTEGER);
+	return {
+		isInteger: interval.min === interval.max && Number.isSafeInteger(interval.min),
+		// Leer heißt min > max. Außerhalb des sicheren Bereichs sind die Enden sonst keine genauen ganzen Zahlen.
+		...min <= max
+			? { min: BigInt(min), max: BigInt(max) }
+			: { min: 1n, max: 0n },
+	};
+}
+
+/**
+ * Der Typ als IntegerRange. undefined, wenn er nicht allein aus Integer, Float, deren Literalen und
+ * Grenzen, dem Not einer Integer-Grenze, And und Or besteht, oder wenn seine
  * ganzen Zahlen eine Lücke haben: Or(1 3) und And(Integer Not(3)) sind kein Bereich.
  */
 function getIntegerRange(rawType: CompileTimeType): IntegerRange | undefined {
@@ -5129,10 +5145,25 @@ function getIntegerRange(rawType: CompileTimeType): IntegerRange | undefined {
 			return { isInteger: true };
 		case 'integerLiteral':
 			return { isInteger: true, min: type.value, max: type.value };
+		case 'float':
+			return integerRangeOfAllFloats;
+		case 'floatLiteral':
+			return Number.isFinite(type.value)
+				? getIntegerRangeOfFloats({ min: type.value, max: type.value })
+				: undefined;
 		case 'bound': {
+			if (type.Family === 'float') {
+				const floats = getFloatSet(type)!;
+				if (!floats.isExact) {
+					return undefined;
+				}
+				const [interval] = floats.intervals;
+				return interval
+					? getIntegerRangeOfFloats(interval)
+					: { isInteger: true, min: 1n, max: 0n };
+			}
 			const value = getExactBoundValue(type.Value);
-			if (type.Family !== 'integer'
-				|| value.julType !== 'integerLiteral') {
+			if (value.julType !== 'integerLiteral') {
 				return undefined;
 			}
 			return type.Relation === 'greater'
@@ -5182,16 +5213,19 @@ function getIntegerRange(rawType: CompileTimeType): IntegerRange | undefined {
 		}
 		case 'or': {
 			const ranges: IntegerRange[] = [];
+			let isInteger = true;
 			for (const choiceType of type.ChoiceTypes) {
 				const choiceRange = getIntegerRange(choiceType);
 				if (!choiceRange) {
 					return undefined;
 				}
+				// Auch ein Choice ohne ganze Zahl kann Werte haben, etwa 0.5f.
+				isInteger &&= choiceRange.isInteger;
 				if (!isEmptyIntegerRange(choiceRange)) {
 					ranges.push(choiceRange);
 				}
 			}
-			return unionOfIntegerRanges(ranges);
+			return unionOfIntegerRanges(ranges, isInteger);
 		}
 		default:
 			return undefined;
@@ -5258,10 +5292,9 @@ function excludeFromIntegerRange(range: IntegerRange, excluded: bigint[]): Integ
  * Die Vereinigung, falls sie wieder lückenlos ist: überlappend oder angrenzend, bei ganzen Zahlen
  * also auch 3 und 4. Leer, wenn es keinen Bereich gibt.
  */
-function unionOfIntegerRanges(ranges: IntegerRange[]): IntegerRange | undefined {
-	const isInteger = ranges.every(range => range.isInteger);
+function unionOfIntegerRanges(ranges: IntegerRange[], isInteger: boolean): IntegerRange | undefined {
 	if (!ranges.length) {
-		return { isInteger: true, min: 1n, max: 0n };
+		return { isInteger, min: 1n, max: 0n };
 	}
 	// Nach unterer Grenze sortiert, offen nach unten zuerst.
 	const sorted = [...ranges].sort((first, second) => {
@@ -5335,6 +5368,8 @@ interface FloatSet {
 }
 
 const allFloats: FloatInterval = { min: -Number.MAX_VALUE, max: Number.MAX_VALUE };
+
+const integerRangeOfAllFloats = getIntegerRangeOfFloats(allFloats);
 
 /** Der nächstgrößere Float, nach dem größten Infinity. */
 export function nextFloat(value: number): number {
@@ -5714,6 +5749,12 @@ export function typeEquals(first: CompileTimeType, second: CompileTimeType): boo
 	return result;
 }
 
+/** Außerhalb des sicheren Bereichs ist ein Integer ein bigint, also ein anderer Wert als der gleich große Float. */
+function isSameWholeNumber(integer: Extract<ResolvedType, { julType: 'integerLiteral'; }>, float: Extract<ResolvedType, { julType: 'floatLiteral'; }>): boolean {
+	return Number.isSafeInteger(float.value)
+		&& BigInt(float.value) === integer.value;
+}
+
 function typeEqualsAtDepth(first: CompileTimeType, second: CompileTimeType): boolean {
 	// Der Alias ist reine Beschriftung: geprüft wird der Typ dahinter. Vor dem switch, weil sonst
 	// jeder Zweig seinen eigenen Alias-Fall auf der Gegenseite bräuchte.
@@ -5778,9 +5819,16 @@ function typeEqualsAtDepth(first: CompileTimeType, second: CompileTimeType): boo
 		case 'regex':
 			return second.julType === 'regex'
 				&& regexGroupsEqual(first.Groups, second.Groups);
-		case 'booleanLiteral':
+		// 1 und 1f sind zur Laufzeit derselbe Wert.
 		case 'integerLiteral':
+			return second.julType === 'integerLiteral'
+				? first.value === second.value
+				: second.julType === 'floatLiteral' && isSameWholeNumber(first, second);
 		case 'floatLiteral':
+			return second.julType === 'floatLiteral'
+				? first.value === second.value
+				: second.julType === 'integerLiteral' && isSameWholeNumber(second, first);
+		case 'booleanLiteral':
 		case 'textLiteral':
 			return first.julType === second.julType
 				&& first.value === second.value;
@@ -6758,10 +6806,6 @@ function isTypeAssignableAtDepth(
 	// Die Zerlegung unten geht über Or(T B) und verlangt dort einen einzelnen passenden Choice, das
 	// scheitert schon an And(Integer Not(GreaterInteger(2))) gegen Not(GreaterInteger(3)).
 	// Passt es nicht, liefert die Zerlegung die genauere Meldung, etwa gegen welchen Teil des targets.
-	if (acceptsEveryFloat(targetType)
-		&& isSafeIntegerRange(argumentsType)) {
-		return { assignable: 'yes' };
-	}
 	const fitsRange = integerRangeFits(argumentsType, targetType);
 	if (fitsRange === 'yes') {
 		return { assignable: 'yes' };
@@ -6776,28 +6820,6 @@ function isTypeAssignableAtDepth(
 		return { assignable: 'yes' };
 	}
 	return isTypeAssignableByStructure(argumentsType, targetType);
-}
-
-/** Float selbst oder eine Union damit: Neben Float zählen die Grenzen der übrigen Choices nicht. */
-function acceptsEveryFloat(type: ResolvedType): boolean {
-	return type.julType === 'float'
-		|| (type.julType === 'or' && type.ChoiceTypes.some(choiceType => resolveAlias(choiceType).julType === 'float'));
-}
-
-const maxSafeIntegerBigInt = 9007199254740991n;
-
-/**
- * Enthält der Typ nur ganze Zahlen im sicheren Bereich (±2^53 − 1)? Dann ist jeder Wert als Float
- * exakt darstellbar und zur Laufzeit dieselbe number (docs/integer-darstellung.md). Ein Integer
- * ohne beide Grenzen könnte darüber liegen und würde gerundet.
- */
-function isSafeIntegerRange(type: CompileTimeType): boolean {
-	const range = getIntegerRange(type);
-	return !!range?.isInteger
-		&& range.min !== undefined
-		&& range.max !== undefined
-		&& range.min >= -maxSafeIntegerBigInt
-		&& range.max <= maxSafeIntegerBigInt;
 }
 
 /**

@@ -10,6 +10,20 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Integer und Float überlappen
+
+- **27.12.2026, angenommen** (umgesetzt, `getIntegerRange` in `type-algebra.ts`, `_isInteger` in `runtime.ts`).
+- **Anlass:** Der Checker hielt die Typen für disjunkt, ließ `1` aber an `Float` zu. `1` passte damit zu `Float` und zu
+  `Not(Float)`, und ein `[Integer]`-Zweig über einem `Float` galt als unerreichbar, obwohl die Laufzeit ihn nimmt.
+- **Regel:** Die Typen beschreiben die Mengen der Laufzeit. Gemeinsam sind ihnen die ganzen Zahlen bis ±(2^53 − 1),
+  darüber ist ein Integer ein `bigint` und eine `number` nur Float. Deshalb passt auch `4f` an `Integer`, der Typ `Float`
+  nicht.
+- **`_isInteger` nahm auch ganzzahlige `number` über 2^53 an.** Ein so großer Float kam in den Integer-Zweig und verletzte
+  dort die Zusage, dass große Integer `bigint` sind.
+- **Verworfen: die Typen disjunkt lassen und `1` nicht an `Float` zuweisen.** Der Checker behauptete dann weiter eine
+  Trennung, die es zur Laufzeit nicht gibt.
+- **Messung:** yugioh parse+check geteilt 1633 auf 1622 ms, Zähler unverändert.
+
 ## Float ist immer endlich
 
 - **27.12.2026, angenommen** (umgesetzt, `getFloatSet` und `floatResultFromTypes` in `type-algebra.ts`, `_checkFloat` in
