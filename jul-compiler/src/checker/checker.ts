@@ -130,6 +130,7 @@ import {
 	dereferenceGivenArgumentTypes,
 	hasArgumentSubstitution,
 	dereferenceIndexFromObject,
+	describeCollectionByAccesses,
 	dereferenceNameFromObject,
 	dereferenceNestedKeyFromObject,
 	getParameterUpperBound,
@@ -1486,6 +1487,33 @@ function refersToSymbol(
 }
 
 /**
+ * Ein Feld oder eine Position auf dem rohen Typ der Quelle. Gespeichert wird so der Zugriff, nicht die
+ * Schranke: Nach einer Verengung ist die Quelle ein And über einen Parameter (And(TypeOf(d) [a: Integer])),
+ * und d/a ist das a des Arguments, nicht irgendein Integer. Ob es den Schlüssel gibt, sagt aber erst der
+ * Nachschlagetyp (lookupSource, sonst getLookupType der Quelle), auf dem And liefert der Zugriff immer
+ * einen aufgeschobenen Knoten.
+ * undefined, wenn der Schlüssel fehlt. lookupType ist der Nachschlagetyp für einen weiteren Schlüssel.
+ */
+function dereferenceKeyFromRawSource(
+	key: string | number,
+	rawSource: CompileTimeType,
+	lookupSource: CompileTimeType = rawSource,
+): { type: CompileTimeType; lookupType: CompileTimeType; } | undefined {
+	const dereference = (source: CompileTimeType): CompileTimeType | undefined => typeof key === 'number'
+		? dereferenceIndexFromObject(key, source)
+		: dereferenceNameFromObject(key, source);
+	const lookupType = getLookupType(lookupSource);
+	const lookupDereferenced = dereference(lookupType);
+	if (!lookupDereferenced) {
+		return undefined;
+	}
+	const type = lookupType === rawSource
+		? lookupDereferenced
+		: dereference(rawSource);
+	return type && { type, lookupType: lookupDereferenced };
+}
+
+/**
  * Der verengte Typ für diesen Pfad, falls einer bekannt ist.
  * Trifft kein Eintrag genau, wird vom längsten passenden Präfix aus dereferenziert - so wirkt ein
  * Eintrag für die Quelle auch auf alle Felder darunter.
@@ -1513,21 +1541,18 @@ function getNarrowedType(
 		return undefined;
 	}
 	let type = longestMatch.getType();
+	let lookupType = type;
 	for (const key of keys.slice(longestMatch.keys.length)) {
-		// Die Verengung legt ein And über den noch unaufgelösten Typ der Quelle ab (etwa einen
-		// Parameter), erst der aufgelöste Typ kennt seine Felder.
-		const sourceType = getLookupType(type);
 		// Dieselben Funktionen wie die reguläre Prüfung des Zugriffs (case 'access'): sie
 		// liefern undefined für ein fehlendes Feld. dereferenceNestedKeyFromObject liefert dafür Empty
 		// bzw. Or(Empty X), und das ginge hier still als verengter Typ durch, ohne dass der Fehler
 		// gemeldet wird. Ohne Treffer entscheidet die reguläre Prüfung.
-		const dereferenced = typeof key === 'number'
-			? dereferenceIndexFromObject(key, sourceType)
-			: dereferenceNameFromObject(key, sourceType);
+		const dereferenced = dereferenceKeyFromRawSource(key, type, lookupType);
 		if (!dereferenced) {
 			return undefined;
 		}
-		type = dereferenced;
+		type = dereferenced.type;
+		lookupType = dereferenced.lookupType;
 	}
 	return type;
 }
@@ -2965,13 +2990,10 @@ function inferType(
 				// Felder aus, ist jedes Argument ein Array, gelesen wird also über die Position.
 				const readsByPosition = isDeferredType(valueType)
 					&& !canHaveFieldsBesideEmpty(resolvePlaceholders(valueType));
-				// Die Verengung legt ein And über den noch offenen Parameter, erst der aufgelöste Typ
-				// kennt seine Felder.
-				const lookupType = getLookupType(valueType);
-				const fieldType = readsByPosition
-					? dereferenceIndexFromObject(index + 1, lookupType)
-					: dereferenceNameFromObject(referenceName, lookupType)
-					?? dereferenceIndexFromObject(index + 1, lookupType);
+				const fieldType = (readsByPosition
+					? dereferenceKeyFromRawSource(index + 1, valueType)
+					: dereferenceKeyFromRawSource(referenceName, valueType)
+					?? dereferenceKeyFromRawSource(index + 1, valueType))?.type;
 				if (!fieldType) {
 					allFieldsResolved = false;
 					errors.push({
@@ -3077,12 +3099,11 @@ function inferType(
 					}
 					case 'spread':
 						// Eine Quelle ohne Platzhalter-Marke (ein Dictionary-Literal, auch mit Platzhaltern in
-						// den Feldern) wird roh gemergt. Eine mit Marke (ein Parameter) wird aufgelöst, sonst
-						// fiele der Literal-Typ still auf Any. Gespeichert ist dann die Schranke, nicht die
-						// Felder genau dieses Werts.
+						// den Feldern) wird roh gemergt. Eine mit Marke (ein Parameter) wird über ihre Felder
+						// als Zugriffe beschrieben, sonst fiele der Literal-Typ still auf Any.
 						const rawValueType = getTypeInfo(checkContext.result, value)?.type;
 						const valueType = rawValueType && (isDeferredType(rawValueType)
-							? resolvePlaceholders(rawValueType)
+							? describeCollectionByAccesses(rawValueType)
 							: rawValueType);
 						mergePendingFields();
 						literalType = literalType
@@ -3761,10 +3782,9 @@ function inferType(
 						return { type: builtinInvalid };
 					}
 					const sourceType = resolvePlaceholders(getTypeInfo(checkContext.result, source)!.type);
-					// Auf dem Nachschlagetyp (ein bloßer Platzhalter bleibt roh, ein zusammengesetzter
-					// wird aufgelöst, z.B. das and aus der Verengung eines branches). Bleibt ein roher
-					// Typ ohne Treffer, auf dem aufgelösten nachsehen, bevor der Index als daneben gilt.
-					const dereferencedType = dereferenceIndexFromObject(nestedKey.name, getLookupType(getTypeInfo(checkContext.result, source)!.type))
+					// Auf dem rohen Typ. Ohne Treffer auf dem aufgelösten nachsehen, bevor der Index als
+					// daneben gilt.
+					const dereferencedType = dereferenceKeyFromRawSource(nestedKey.name, getTypeInfo(checkContext.result, source)!.type)?.type
 						?? dereferenceIndexFromObject(nestedKey.name, sourceType);
 					if (!dereferencedType) {
 						// Zwei verschiedene Aussagen: die Art passt nicht zur Quelle (beweisbar
@@ -3796,9 +3816,9 @@ function inferType(
 						return { type: builtinAny };
 					}
 					const sourceType = resolvePlaceholders(getTypeInfo(checkContext.result, source)!.type);
-					// Wie beim Index: erst auf dem Nachschlagetyp, ohne Treffer auf dem aufgelösten, bevor
-					// das Feld als fehlend gilt.
-					const rawDereferencedType = dereferenceNameFromObject(fieldName, getLookupType(getTypeInfo(checkContext.result, source)!.type));
+					// Wie beim Index: erst auf dem rohen Typ, ohne Treffer auf dem aufgelösten, bevor das
+					// Feld als fehlend gilt.
+					const rawDereferencedType = dereferenceKeyFromRawSource(fieldName, getTypeInfo(checkContext.result, source)!.type)?.type;
 					const resolvedDereferencedType = dereferenceNameFromObject(fieldName, sourceType);
 					const dereferencedType = rawDereferencedType ?? resolvedDereferencedType;
 					if (!dereferencedType

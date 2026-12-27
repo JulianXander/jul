@@ -54,22 +54,56 @@ Jeder Schritt mit rotem Test vorher, Bench vorher und nachher, yugioh und Beispi
     26,5 / 26,2 / 26,5 s, Zähler gleich. yugioh und die Beispiele unverändert.
   - Nicht enthalten: `xs/1` gegen `TypeOf(xs)/ElementType` bei einer List ist dasselbe Element, gilt
     aber weiter als unbekannt (Inkonsistenz in [typsystem-audit.md](typsystem-audit.md)).
-- **Schritt 2 angehalten** (27.12.2026), in einer Kopie probiert, nichts eingebaut:
-  - Die vier Stellen im Checker, die das Ergebnis von `getLookupType` speichern (Feldpfad in
-    `getNarrowedType`, Destructuring, Index- und Namenszugriff), lassen sich auf den rohen Zugriff
-    umstellen. Die Existenz eines Felds muss dann weiter am Nachschlagetyp geprüft werden, in
-    `getNarrowedType` entlang des ganzen Pfads (`l/1/m`): Auf dem offenen And liefert der Zugriff
-    immer einen aufgeschobenen Knoten. Prüft man stattdessen am voll aufgelösten Typ, ist das
-    strenger als bisher (32 rote Tests). Mit dieser Trennung ist die Suite grün.
-  - Das reicht nicht: `q: TypeOf(v) = 5` nach `v = d/a` geht weiter durch, weil beim Einsetzen in
-    die Signatur von `TypeOf` der Zugriff über das And neu ausgerechnet wird.
-    `operations.access.evaluate` schlägt über `getLookupType` nach und rechnet auch bei
-    unveränderten Operanden neu (`evaluateUnchanged`), so wird aus dem Zugriff die Schranke.
-  - yugioh bricht schon mit den vier Checker-Stellen allein: 3 Fehler, 50 statt 0 Warnungen. Der
-    rohe Zugriff über einer Verengung wird an den Verwendungsstellen ungenauer ausgewertet:
-    `gameState/boards.map(…)` verliert, dass das Ergebnis nicht leer ist, `lastElement(gameState/chain)`
-    bekommt `Empty` dazu, `node/turnChanges` wird in `mcts-ai.jul:198` zu `Fraction`. Ohne
-    `evaluateUnchanged` und `getLookupType` in `evaluate` sind es 3 Fehler und 52 Warnungen.
-    Dieselbe Wand wie Punkt 7 in [CHECKER-AUDIT.md](CHECKER-AUDIT.md).
-  - Nächster Schritt: die drei yugioh-Fälle einzeln auf minimale Repros bringen und klären, warum
-    die Auflösung von `access(And(TypeOf(p) X) k)` ungenauer ist als das sofortige Nachschlagen.
+- **Schritt 2 umgesetzt** (27.12.2026). Vier Ursachen, alle nötig:
+  - Die vier Stellen im Checker, die das Ergebnis von `getLookupType` speicherten (Feldpfad in
+    `getNarrowedType`, Destructuring, Index- und Namenszugriff), speichern den Zugriff auf den rohen
+    Typ (`dereferenceKeyFromRawSource`). Ob es den Schlüssel gibt, prüft weiter der Nachschlagetyp, in
+    `getNarrowedType` entlang des ganzen Pfads (`l/1/m`). Am voll aufgelösten Typ zu prüfen war
+    strenger als bisher (32 rote Tests).
+  - `operations.access.evaluate` schlug über `getLookupType` nach und rechnete auch bei unveränderten
+    Operanden neu (`evaluateUnchanged`). Beim Einsetzen in eine Signatur (`TypeOf(v)`) wurde so aus dem
+    Zugriff die Schranke. Jetzt wird nur bei geänderten Operanden neu gerechnet, auf dem eingesetzten
+    Typ.
+  - Ein Feld oder eine Position von `Never` ist `Never`, nicht `undefined` (das zu `Any` wurde). Nach
+    einem frühen Rücksprung ist ein Parameter eine Union aus Schnitten, einer davon `And(Empty
+    TypeOf(n))`. Sein Feld war `Any`, damit die ganze Union (in yugioh 50 Warnungen, 2 Fehler).
+  - `getParameterAccessPath` sieht durch einen Schnitt aus einer Verengung: Er ändert den Wert nicht.
+    Sonst bekam eine Liste hinter `And(TypeOf(s) …)/chain` keinen Längenterm, und `lastElement` danach
+    verlor, dass das letzte Element da ist (ein Fehler in yugioh).
+  - Damit ist auch Punkt 7 aus CHECKER-AUDIT gelöst: `name([name = §Bob§])` hat den Typ `§Bob§`.
+  - Zähler in yugioh: `resolvePlaceholders` 4,99 → 5,12 Mio. (+2,6 %), `getTypeError` 4,91 → 5,05 Mio.
+    (+2,9 %). Laufzeit gepaart messen, wenn alle Schritte fertig sind.
+- **Schritt 3 umgesetzt** (27.12.2026). `describeRecordByAccesses` in `checker/type-algebra.ts`, beim
+  Dictionary-Spread einer Quelle mit Platzhalter. Jedes Feld der Schranke wird zum Zugriff auf die
+  Quelle. In einer Union von Records behält ein Zweig für die Felder, die nicht in allen Zweigen mit
+  demselben Typ stehen, zusätzlich seinen Feldtyp (`And(TypeOf(s)/a Integer)`). Sonst wäre jeder
+  Zugriff die Union aller Zweige, und die Zweige wären nicht mehr zu unterscheiden.
+  - Zähler: core-lib +2 % (`resolvePlaceholders` 3708 → 3786), im Stressmuster `stateMachine`
+    `getTypeError` 651 → 1390 gegenüber HEAD. Die Zugriffe laufen einzeln gegen jeden Zweig von
+    `UiState`. Das And für Felder, die in allen Zweigen gleich sind, wegzulassen, brachte nur 1490 →
+    1390. yugioh, Beispiele und Language-Server-Snapshot unverändert.
+- **Schritt 4 zum Teil umgesetzt** (27.12.2026). Die Teile einer offenen Quelle werden als Zugriffe auf
+  sie gelesen (`describeCollectionByAccesses`), für Record, Tupel, Liste, Dictionary und Stream. Damit
+  liest `isTypeAssignable` eine Aneinanderreihung als Quelle (`describeOperationSource`), ebenso
+  `isTypeAssignableForParameters` und den Spread eines Parameters als Argumentliste.
+  - Die Form einer Quelle entscheidet in `concatFromTypes`, nicht ob sie Platzhalter enthält
+    (`hasOpenShape`): `[x]` mit offenem x hat eine feste Form.
+  - `concatFromTypes` las jede Quelle mit `valueOf`, gemeint war nur, die TypeOf-Hülle zu entfernen. Aus
+    dem Parameter x in `[x]` wurde so der Typwert x, aus einem Funktionstyp ein Prädikat
+    (`resolveConcatSource`).
+  - Älterer Fehler: Ein Platzhalter als Quelle gegen eine offene Union wurde nur über seine Schranke
+    verglichen, `(x: Text) :> Or(TypeOf(x) Integer) => x` meldete einen Fehler. Jetzt zuerst roh gegen
+    jeden Zweig.
+  - `[x ...ws]` gegen `List(TypeOf(x))` ist nur unbekannt: Für `TypeOf(ws)/ElementType` gegen
+    `TypeOf(x)` fehlt eine Regel über disjunkte Schranken (TODO).
+  - Offen: `narrowExpectedTypeByFields` und `hasExpectedTypeError`. Für eine offene Quelle beweist
+    `isNeverAssignable` nichts, weder roh (fragt „für jeden Aufrufer“) noch aufgelöst. Bewiesen ist „für
+    keinen Aufrufer“ erst, wenn sich die Schranken nicht überschneiden. Ein Test, der die Verengung allein
+    trifft, fehlt noch.
+  - Die Gesetze der Typalgebra laufen jetzt auch mit offenen Typen (Parameter verschiedener Schranken
+    und Zugriffe darauf als Blätter des Generators). Gegen HEAD `a14c8d07` schlagen drei davon in Runde 3
+    fehl. Sie fanden einen weiteren Fehler: Ein Schnitt mit Platzhaltern als Quelle gegen eine Union bekam
+    das Nein der aufgelösten Schranke, bevor das Ziel in seine Zweige zerlegt wurde
+    (`And(x Integer)` gegen `Or(Text And(x Integer))`).
+  - Zähler: core-lib gleich wie nach Schritt 3, `stateMachine` `getTypeError` 1390 → 1502. yugioh,
+    Beispiele und Language-Server-Snapshot unverändert.

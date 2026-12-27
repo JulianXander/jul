@@ -3928,7 +3928,7 @@ f = (l: Or([] List(Integer))) =>
 			errors: [
 				{
 					code: ErrorCode.definitionTypeMismatch,
-					message: "Definition type mismatch.\nCan not assign Dictionary(Integer) to Boolean.",
+					message: "Definition type mismatch.\nCan not assign Dictionary(TypeOf(d)/ElementType) to Boolean.",
 					startRowIndex: 1,
 					startColumnIndex: 1,
 					endRowIndex: 1,
@@ -3943,7 +3943,7 @@ f = (l: Or([] List(Integer))) =>
 			errors: [
 				{
 					code: ErrorCode.definitionTypeMismatch,
-					message: "Definition type mismatch.\nCan not assign Dictionary(Or(Integer Text)) to Boolean.",
+					message: "Definition type mismatch.\nCan not assign Dictionary(Or(TypeOf(d)/ElementType TypeOf(e)/ElementType)) to Boolean.",
 					startRowIndex: 1,
 					startColumnIndex: 1,
 					endRowIndex: 1,
@@ -3958,7 +3958,7 @@ f = (l: Or([] List(Integer))) =>
 			errors: [
 				{
 					code: ErrorCode.definitionTypeMismatch,
-					message: "Definition type mismatch.\nCan not assign Dictionary(Integer) to Boolean.",
+					message: "Definition type mismatch.\nCan not assign Dictionary(Or(TypeOf(d)/ElementType 1)) to Boolean.",
 					startRowIndex: 1,
 					startColumnIndex: 1,
 					endRowIndex: 1,
@@ -3998,7 +3998,7 @@ f = (l: Or([] List(Integer))) =>
 			errors: [
 				{
 					code: ErrorCode.definitionTypeMismatch,
-					message: "Definition type mismatch.\nCan not assign Empty to Boolean.\nCan not assign Dictionary(Integer) to Boolean.",
+					message: "Definition type mismatch.\nCan not assign Empty to Boolean.\nCan not assign Dictionary(TypeOf(d)/ElementType) to Boolean.",
 					startRowIndex: 1,
 					startColumnIndex: 1,
 					endRowIndex: 1,
@@ -4988,7 +4988,8 @@ f(...namedArgs)`, {
 		});
 	});
 	// Der Spread einer Union verteilt sich über ihre Choices: jede Choice ergibt ein eigenes
-	// Dictionary mit den zusätzlichen Feldern. Die Zuweisung an Empty macht den Typ sichtbar.
+	// Dictionary mit den zusätzlichen Feldern. Die Zuweisung an Empty macht den Typ sichtbar. Ein
+	// Feld ist das Feld genau dieses Arguments, geschnitten mit dem Feldtyp seiner Choice.
 	it('dictionary-spread-of-union-distributes-over-choices', () => {
 		expectCheck(`f = (s: Or([a: Integer] [b: Text])) =>
 	x: Empty = [...s c = 1]
@@ -4996,7 +4997,7 @@ f(...namedArgs)`, {
 			errors: [
 				{
 					code: ErrorCode.definitionTypeMismatch,
-					message: 'Definition type mismatch.\nCan not assign [\n  a: Integer\n  c: 1\n] to Empty.\nCan not assign [\n  b: Text\n  c: 1\n] to Empty.',
+					message: 'Definition type mismatch.\nCan not assign [\n  a: And(TypeOf(s)/a Integer)\n  c: 1\n] to Empty.\nCan not assign [\n  b: And(TypeOf(s)/b Text)\n  c: 1\n] to Empty.',
 					startRowIndex: 1,
 					startColumnIndex: 1,
 					endRowIndex: 1,
@@ -5015,7 +5016,7 @@ f(...namedArgs)`, {
 			errors: [
 				{
 					code: ErrorCode.definitionTypeMismatch,
-					message: 'Definition type mismatch.\nCan not assign [c: 1] to Empty.\nCan not assign [\n  a: Integer\n  c: 1\n] to Empty.',
+					message: 'Definition type mismatch.\nCan not assign [c: 1] to Empty.\nCan not assign [\n  a: And(TypeOf(s)/a Integer)\n  c: 1\n] to Empty.',
 					startRowIndex: 1,
 					startColumnIndex: 1,
 					endRowIndex: 1,
@@ -7684,8 +7685,9 @@ f = (source: T) => [
 		expect(parsed.checked?.errors).to.deep.equal([]);
 
 		const definition = parsed.checked?.expressions?.[1] as ParseSingleDefinition;
-		const functionType = getTypeInfo(parsed.checkResult!, definition.value)?.type;
-		const returnType = functionType && functionType.julType === 'function' ? functionType.ReturnType : undefined;
+		const type = getTypeInfo(parsed.checkResult!, definition.value)?.type;
+		const functionType = type?.julType === 'function' ? type : undefined;
+		const returnType = functionType?.ReturnType;
 
 		// Erwartet: dictionaryLiteral mit 3 Feldern: [a: Integer, b: Text, c: Boolean]
 		expect(returnType?.julType).to.equal('dictionaryLiteral',
@@ -7693,10 +7695,13 @@ f = (source: T) => [
 		if (returnType && returnType.julType === 'dictionaryLiteral') {
 			expect(Object.keys(returnType.Fields).length).to.equal(3,
 				'Sollte 3 Felder haben (a, b, c)');
-			expect(returnType.FieldTypes['a']?.julType).to.equal('integer',
-				'Feld a sollte integer sein');
-			expect(returnType.FieldTypes['b']?.julType).to.equal('text',
-				'Feld b sollte text sein');
+			// a und b sind die Felder genau dieses Arguments, ihre Schranken die Typen aus T.
+			expect(typeToString(returnType.FieldTypes['a']!, 0, 0)).to.equal('TypeOf(source)/a');
+			expect(resolvePlaceholders(openWithBounds(functionType!, returnType.FieldTypes['a']!)).julType).to.equal('integer',
+				'Feld a sollte zu integer auflösen');
+			expect(typeToString(returnType.FieldTypes['b']!, 0, 0)).to.equal('TypeOf(source)/b');
+			expect(resolvePlaceholders(openWithBounds(functionType!, returnType.FieldTypes['b']!)).julType).to.equal('text',
+				'Feld b sollte zu text auflösen');
 			expect(returnType.FieldTypes['c']?.julType).to.equal('booleanLiteral',
 				'Feld c sollte booleanLiteral sein');
 		}
@@ -9932,6 +9937,120 @@ x: §b§ = f([1 §a§])`)).to.deep.equal([ErrorCode.definitionTypeMismatch]);
 	// ElementType ist eine Eigenschaft des Typs, kein Feld des Werts.
 	it('element-type-of-list-parameter-type-stays-type-property', () => {
 		expect(errorCodes(`f = (p: List(Integer)) :> TypeOf(p)/ElementType => 1`)).to.deep.equal([ErrorCode.returnTypeMismatch]);
+	});
+	// Nach der Verengung ist d/a das a des Arguments, nicht irgendein Integer: Ein Aufrufer kann
+	// [a = 3] übergeben.
+	it('narrowed-field-of-parameter-is-field-of-argument', () => {
+		expect(errorCodes(`f = (d: Or(Integer [a: Integer])) :> Any =>
+	d ?
+		[[a: Integer]] =>
+			v = d/a
+			q: TypeOf(v) = 5
+			q
+		() => 0`)).to.deep.equal([ErrorCode.definitionTypeMismatch]);
+	});
+	it('narrowed-position-of-parameter-is-position-of-argument', () => {
+		expect(errorCodes(`f = (p: Or(Integer [Integer Integer])) :> Any =>
+	p ?
+		[[Integer Integer]] =>
+			v = p/1
+			q: TypeOf(v) = 5
+			q
+		() => 0`)).to.deep.equal([ErrorCode.definitionTypeMismatch]);
+	});
+	it('destructured-field-of-narrowed-parameter-is-field-of-argument', () => {
+		expect(errorCodes(`f = (d: Or(Integer [a: Integer])) :> Any =>
+	d ?
+		[[a: Integer]] =>
+			(a) = d
+			q: TypeOf(a) = 5
+			q
+		() => 0`)).to.deep.equal([ErrorCode.definitionTypeMismatch]);
+	});
+	it('narrowed-field-against-field-of-narrowed-type-is-no-error', () => {
+		expect(errorCodes(`f = (d: Or(Integer [a: Integer])) :> Any =>
+	d ?
+		[[a: Integer]] =>
+			r: TypeOf(d)/a = d/a
+			r
+		() => 0`)).to.deep.equal([]);
+	});
+	// Die Felder aus dem Spread sind die Felder genau dieses Arguments, nicht irgendwelche Integer.
+	it('spread-field-of-parameter-is-field-of-argument', () => {
+		expect(errorCodes(`f = (d: [a: Integer]) :> Any =>
+	e = [...d b = 1]
+	q: TypeOf(e) = [a = 5 b = 1]
+	q`)).to.deep.equal([ErrorCode.definitionTypeMismatch]);
+	});
+	it('spread-of-parameter-against-its-fields-is-no-error', () => {
+		expect(errorCodes(`f = (d: [a: Integer]) :> [a: TypeOf(d)/a b: Integer] => [...d b = 1]`)).to.deep.equal([]);
+	});
+	// Jeder Zweig der Union behält seinen Feldtyp, die Verengung über kind unterscheidet sie weiter.
+	it('spread-of-parameter-with-union-keeps-choices-apart', () => {
+		expect(errorCodes(`f = (d: Or([kind: §x§ a: Integer] [kind: §y§])) :> Integer =>
+	e = [...d]
+	e ?
+		[[kind: §x§ a: Integer]] => e/a
+		() => 0`)).to.deep.equal([]);
+	});
+	// Nach einem frühen Rücksprung ist n eine Union aus Schnitten, einer davon mit Empty. Dessen
+	// Feld ist Never, nicht Any (in yugioh: node/turnChanges in mcts-ai).
+	it('field-after-early-return-narrowing-keeps-field-type', () => {
+		expect(errorCodes(`N = [t: Integer v?: Or([] Integer)]
+f = (n: N) :> Integer =>
+	n/v ?
+		[Integer] => n/v
+	n/t`)).to.deep.equal([]);
+	});
+	// Die Länge von s/chain gehört auch durch zwei Verengungen hindurch zu genau dieser Liste, das
+	// letzte Element ist also da (in yugioh: lastElement(gameState/chain) in legal-inputs).
+	it('last-element-after-two-narrowings-is-no-empty', () => {
+		expect(errorCodes(`L = [id: PositiveInteger]
+S = [chain: Or([] List(L)) step: Or(1 2)]
+g = (s: S id: PositiveInteger) => id
+f = (s: S) :> Any =>
+	s/step ?
+		[1] => []
+	x = s/chain ?
+		[List(Any)] => g(s lastElement(s/chain)/id)
+		() => 0
+	x`)).to.deep.equal([]);
+	});
+	// x liegt im Zweig TypeOf(x), also in der Union.
+	it('parameter-against-union-with-its-type-is-no-error', () => {
+		expect(errorCodes(`f = (x: Text) :> Or(TypeOf(x) Integer) => x`)).to.deep.equal([]);
+	});
+	it('field-of-parameter-against-union-with-its-type-is-no-error', () => {
+		expect(errorCodes(`f = (p: [Integer Integer]) :> Or(TypeOf(p)/1 Text) => p/1`)).to.deep.equal([]);
+	});
+	it('parameter-against-union-with-type-of-other-parameter-is-error', () => {
+		expect(errorCodes(`f = (x: Text y: Text) :> Or(TypeOf(y) Integer) => x`)).to.deep.equal([5100]);
+	});
+	// Kein Zweig allein deckt x ab, die Union als Ganzes schon.
+	it('parameter-against-union-covering-its-bound-is-no-error', () => {
+		expect(errorCodes(`f = (x: Or(Text Integer) y: Boolean) :> Or(Text Integer TypeOf(y)) => x`)).to.deep.equal([]);
+	});
+	// Das erste Element der Liste ist genau x, nicht irgendein Text.
+	it('concat-of-parameter-against-list-of-its-type-is-no-error', () => {
+		expect(errorCodes(`f = (x: Text ws: List(Integer)) :> List(Or(TypeOf(x) Integer)) => [x ...ws]`)).to.deep.equal([]);
+	});
+	// x passt, für TypeOf(ws)/ElementType gegen TypeOf(x) gibt es keine Rechenregel: unbekannt, kein
+	// Fehler über x.
+	it('concat-with-spread-against-list-of-other-type-is-unknown', () => {
+		expect(errorCodes(`f = (x: Text ws: List(Integer)) :> List(TypeOf(x)) => [x ...ws]`)).to.deep.equal([5010]);
+	});
+	// Die ersten beiden Elemente sind genau die von p.
+	it('tuple-spread-of-parameter-against-its-positions-is-no-error', () => {
+		expect(errorCodes(`f = (p: [Integer Integer]) :> [TypeOf(p)/1 TypeOf(p)/2 Integer] => [...p 1]`)).to.deep.equal([]);
+	});
+	it('list-spread-of-parameter-against-its-element-type-is-no-error', () => {
+		expect(errorCodes(`f = (x: Text ws: List(Text)) :> List(Or(TypeOf(x) TypeOf(ws)/ElementType)) => [x ...ws]`)).to.deep.equal([]);
+	});
+	// Das gespreadete Argument ist genau p/1.
+	it('spread-argument-of-parameter-against-its-position-is-no-error', () => {
+		expect(errorCodes(`f = (p: [Text]) =>
+	g = (q: TypeOf(p)/1) => q
+	g(...p)`)).to.deep.equal([]);
 	});
 	// Die Schranke von y ist TypeOf(x): y ist für jeden Aufrufer x.
 	it('unknown-not-reported-for-parameter-bounded-by-open-return-type', () => {

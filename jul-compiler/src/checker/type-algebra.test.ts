@@ -34,6 +34,8 @@ import {
 	createFunctionIdentity,
 	createIntegerLiteral,
 	createCompileTimeAccessType,
+	createCompileTimeConcatType,
+	createCompileTimeValueAsType,
 	createParameterReference,
 	createParametersType,
 	createTextLiteral,
@@ -51,6 +53,7 @@ import {
 	createNormalizedIntersectionType,
 	createNormalizedUnionType,
 	dereferenceIndexFromObject,
+	dereferenceNameFromObject,
 	isSubtypeOf,
 	isTypeAssignable,
 	resolvePlaceholders,
@@ -662,6 +665,14 @@ describe('Typalgebra', () => {
 		const element = dereferenceIndexFromObject(1, createCompileTimeListType(builtinInteger));
 		expect(element).to.equal(builtinInteger);
 	});
+	// Einen Wert vom Typ Never gibt es nicht. Ein Zweig einer Verengung, der nicht vorkommen kann
+	// (And(Empty TypeOf(n))), darf beim Feldzugriff nicht zu Any werden.
+	it('index-of-never-is-never', () => {
+		expect(dereferenceIndexFromObject(1, builtinNever)).to.equal(builtinNever);
+	});
+	it('field-of-never-is-never', () => {
+		expect(dereferenceNameFromObject('a', builtinNever)).to.equal(builtinNever);
+	});
 	//#endregion Index
 
 	//#region Invalid
@@ -1131,13 +1142,20 @@ describe('Eigenschaften der Float-Bereiche', () => {
 
 //#region Gesetze der Typalgebra
 
-function createRandomTypes(seed: number) {
+/**
+ * Zufällige Typen. Mit openLeaves stehen unter den Blättern auch offene Typen (Parameter, Zugriffe darauf),
+ * jedes zweite Blatt ist dann einer davon.
+ */
+function createRandomTypes(seed: number, openLeaves?: readonly CompileTimeType[]) {
 	const { int, pick } = createRandomPrimitives(seed);
 	const primitives = [
 		builtinInteger, builtinFloat, builtinText, builtinBoolean, builtinBlob, builtinDate, builtinError,
 		builtinFraction, builtinDecimal,
 	];
 	const leaf = (): CompileTimeType => {
+		if (openLeaves && int(1)) {
+			return pick(openLeaves);
+		}
 		switch (int(7)) {
 			case 0:
 			case 1:
@@ -1200,14 +1218,46 @@ const expectForRandomNumbers = createPropertyCheck(seed => {
 });
 
 /**
+ * Parameter einer Funktion mit verschiedenen Schranken. Ein Parameter steht für das Argument eines beliebigen
+ * Aufrufers, Gesetze über Teilmengen gelten für ihn genauso wie für einen festen Typ.
+ */
+const openParameters = (() => {
+	const parameters = {
+		p: builtinInteger,
+		q: builtinText,
+		r: or([integerLiteral(1), createTextLiteral('b')]),
+		s: dictionary({ a: builtinInteger, b: builtinText }),
+		t: createCompileTimeListType(builtinInteger),
+		u: createCompileTimeTupleType([builtinInteger, builtinInteger]),
+		w: or([builtinEmpty, createCompileTimeListType(builtinText)]),
+	};
+	const identity = createFunctionIdentity(createParametersType(
+		Object.entries(parameters).map(([name, type]) => ({ name: name, type: type }))));
+	const references = Object.fromEntries(Object.keys(parameters).map((name, index) =>
+		[name, createParameterReference(name, index, identity)])) as Record<keyof typeof parameters, CompileTimeType>;
+	const elementTypeOf = (collection: CompileTimeType) => createCompileTimeValueAsType(
+		createCompileTimeAccessType(createCompileTimeTypeOfType(collection), 'ElementType'));
+	const leaves = [
+		...Object.values(references),
+		createCompileTimeAccessType(references.s, 'a'),
+		createCompileTimeAccessType(references.u, 1),
+		elementTypeOf(references.t),
+	];
+	return { references, leaves, elementTypeOf };
+})();
+
+const expectForRandomOpenTypes = createPropertyCheck(seed => createRandomTypes(seed, openParameters.leaves));
+
+/**
  * Prüft, dass eine Teilmenge nie abgelehnt wird. 'unknown' ist kein Verstoß, muss aber die Ausnahme bleiben, sonst
  * prüfte der Test unbemerkt nichts.
  */
 const expectSubtypeForRandomTypes = reportAtCaller((
 	getPairs: (values: ReturnType<typeof createRandomTypes>) => [type: CompileTimeType, superType: CompileTimeType][],
+	expectForValues: typeof expectForRandomTypes = expectForRandomTypes,
 ) => {
 	const counts = { yes: 0, no: 0, unknown: 0 };
-	expectForRandomTypes(values =>
+	expectForValues(values =>
 		getPairs(values).every(([type, superType]) => {
 			const answer = isSubtypeOf(type, superType);
 			counts[answer]++;
@@ -1370,6 +1420,71 @@ describe('Gesetze der Typalgebra', () => {
 	it('ein optionales Feld vom Typ Never lässt den Record bestehen', () => {
 		const record = createCompileTimeDictionaryLiteralType({ a: { type: builtinNever, optional: true } }, true);
 		expect(record.julType).to.equal('dictionaryLiteral');
+	});
+	//#endregion Funde als Beispiele
+});
+
+describe('Gesetze der Typalgebra mit offenen Typen', () => {
+	it('jeder offene Typ ist Teilmenge von sich selbst', () => {
+		const copies = createRandomTypes(42, openParameters.leaves);
+		expectSubtypeForRandomTypes(values => [[values.type(), copies.type()]], expectForRandomOpenTypes);
+	});
+	it('offene A und B sind Teilmenge von Or(A B)', () => {
+		expectSubtypeForRandomTypes(values => {
+			const first = values.type();
+			const second = values.type();
+			const union = or([first, second]);
+			return [[first, union], [second, union]];
+		}, expectForRandomOpenTypes);
+	});
+	it('And(A B) ist Teilmenge von offenen A und B', () => {
+		expectSubtypeForRandomTypes(values => {
+			const first = values.type();
+			const second = values.type();
+			const intersection = and([first, second]);
+			return [[intersection, first], [intersection, second]];
+		}, expectForRandomOpenTypes);
+	});
+	it('Teilmenge ist transitiv, auch über offene Typen', () => {
+		expectSubtypeForRandomTypes(values => {
+			const first = values.type();
+			const second = values.type();
+			const third = values.type();
+			const chains = [
+				[first, second, third],
+				[and([first, second]), first, or([first, third])],
+				[first, or([first, second]), or([first, second, third])],
+			] as const;
+			return chains
+				.filter(([low, middle, high]) => isSubtypeOf(low, middle) === 'yes' && isSubtypeOf(middle, high) === 'yes')
+				.map(([low, , high]) => [low, high]);
+		}, expectForRandomOpenTypes);
+	});
+	it('[A ...t] ist Teilmenge der Liste aus A und den Elementen von t', () => {
+		const { references, elementTypeOf } = openParameters;
+		expectSubtypeForRandomTypes(values => [references.t, references.w].map(collection => {
+			const first = values.type();
+			return [
+				createCompileTimeConcatType([createCompileTimeTupleType([first]), collection]),
+				createCompileTimeListType(or([first, elementTypeOf(collection)])),
+			];
+		}), expectForRandomOpenTypes);
+	});
+	//#region Funde als Beispiele
+	it('ein Parameter liegt in einer Union, die ihn als Zweig nennt', () => {
+		const { q } = openParameters.references;
+		expectAssignable(q, or([q, builtinInteger]));
+	});
+	it('ein Schnitt mit einem Parameter liegt in einer Union, die ihn als Zweig nennt', () => {
+		const { p, u, w } = openParameters.references;
+		const intersection = and([createCompileTimeAccessType(u, 1), p]);
+		expectAssignable(intersection, or([w, intersection]));
+	});
+	it('[x ...t] liegt in der Liste aus x und den Elementen von t', () => {
+		const { q, t } = openParameters.references;
+		expectAssignable(
+			createCompileTimeConcatType([createCompileTimeTupleType([q]), t]),
+			createCompileTimeListType(or([q, openParameters.elementTypeOf(t)])));
 	});
 	//#endregion Funde als Beispiele
 });

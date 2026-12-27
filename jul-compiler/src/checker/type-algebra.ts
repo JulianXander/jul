@@ -988,6 +988,9 @@ export function dereferenceNameFromObject(
 	switch (sourceObjectType.julType) {
 		case 'empty':
 			return builtinEmpty;
+		// Einen Wert vom Typ Never gibt es nicht, also auch kein Feld und keine Position, die etwas anderes wäre.
+		case 'never':
+			return builtinNever;
 		case 'any':
 			return builtinAny;
 		case 'invalid':
@@ -1089,7 +1092,6 @@ export function dereferenceNameFromObject(
 		case 'floatResult':
 		case 'lengthOf':
 		case 'keyOf':
-		case 'never':
 		case 'not':
 		case 'indexRange':
 		case 'text':
@@ -1391,6 +1393,9 @@ export function dereferenceIndexFromObject(
 	switch (sourceObjectType.julType) {
 		case 'empty':
 			return builtinEmpty;
+		// Einen Wert vom Typ Never gibt es nicht, also auch kein Feld und keine Position, die etwas anderes wäre.
+		case 'never':
+			return builtinNever;
 		// Ein Wert, der das Prädikat erfüllt, liegt in dessen Obermenge und hat deren Gestalt.
 		case 'predicate':
 			return dereferenceIndexFromObject(index, sourceObjectType.UpperBound);
@@ -1480,7 +1485,6 @@ export function dereferenceIndexFromObject(
 		case 'floatResult':
 		case 'lengthOf':
 		case 'keyOf':
-		case 'never':
 		case 'not':
 		case 'parameters':
 		case 'indexRange':
@@ -2624,15 +2628,11 @@ const alwaysSameShape = () => true;
 const operations: OperationTable = {
 	access: {
 		evaluate: (type, [source, key]) => {
-			// Das Argument kann eine Verengung sein (And über dem noch offenen Parameter des
-			// Aufrufers): erst der aufgelöste Typ kennt seine Felder, wie bei jedem Nachschlagen.
 			const dereferencedNested = dereferenceNestedKeyFromObject(
 				typeof type.key === 'object' ? key! : type.key,
-				getLookupType(source!));
+				source!);
 			return dereferencedNested ?? builtinAny;
 		},
-		// getLookupType kann eine Quelle auflösen, die selbst unverändert geblieben ist.
-		evaluateUnchanged: true,
 		isSameShape: (first, second) =>
 			typeof first.key === 'object'
 				? typeof second.key === 'object'
@@ -2777,6 +2777,13 @@ function getParameterAccessPath(type: CompileTimeType): {
 			}
 			const sourcePath = getParameterAccessPath(type.source);
 			return sourcePath && { ...sourcePath, keys: [...sourcePath.keys, type.key] };
+		}
+		// Eine Verengung (And über dem Pfad) ändert den Wert nicht, er bleibt der Wert dieses Pfads.
+		case 'and': {
+			const paths = type.ChoiceTypes.map(getParameterAccessPath).filter(isDefined);
+			return paths.length === 1
+				? paths[0]
+				: undefined;
 		}
 		default:
 			return undefined;
@@ -3279,12 +3286,13 @@ function concatSequenceSourcesLinear(sourceTypes: CompileTimeType[]): CompileTim
 }
 
 /**
- * Die Aneinanderreihung mehrerer Quellen. Sind alle Quellen konkrete Tupel, wird das Ergebnis
- * ihr Tuple; hat eine Quelle eine List, Union der Elementtypen als List; bei unaufgelösten
- * Quellen aufschieben.
+ * Die Aneinanderreihung mehrerer Quellen. Sind alle Quellen Tupel, wird das Ergebnis ihr Tuple; hat
+ * eine Quelle eine List, Union der Elementtypen als List; solange die Form einer Quelle offen ist,
+ * aufschieben. Offene Elemente in einer Quelle fester Form (`[x]` mit einem Parameter x) bleiben
+ * stehen, wie sie sind.
  */
 export function concatFromTypes(sourceTypes: CompileTimeType[]): CompileTimeType {
-	if (sourceTypes.some(isDeferredType)) {
+	if (sourceTypes.some(hasOpenShape)) {
 		return createCompileTimeConcatType(sourceTypes);
 	}
 	// Or-Quelle zuerst verteilen (Fund: Or([] List(X)) ist das Idiom für eine möglicherweise
@@ -3294,7 +3302,7 @@ export function concatFromTypes(sourceTypes: CompileTimeType[]): CompileTimeType
 	// ([...a() ...b() ...c()]) wären es 2^n Blätter mit je eigener Union-Normalisierung.
 	// Darüber wird nicht verteilt, sondern linear zusammengefasst.
 	const leafCount = sourceTypes.reduce((count, source) => {
-		const resolved = resolveAlias(valueOf(source));
+		const resolved = resolveConcatSource(source);
 		return resolved.julType === 'or'
 			? count * resolved.ChoiceTypes.length
 			: count;
@@ -3305,9 +3313,9 @@ export function concatFromTypes(sourceTypes: CompileTimeType[]): CompileTimeType
 			return collapsed;
 		}
 	}
-	const orIndex = sourceTypes.findIndex(source => resolveAlias(valueOf(source)).julType === 'or');
+	const orIndex = sourceTypes.findIndex(source => resolveConcatSource(source).julType === 'or');
 	if (orIndex !== -1) {
-		const orSource = resolveAlias(valueOf(sourceTypes[orIndex]!));
+		const orSource = resolveConcatSource(sourceTypes[orIndex]!);
 		if (orSource.julType === 'or') {
 			const choiceResults = orSource.ChoiceTypes.map(choice => {
 				const substituted = sourceTypes.slice();
@@ -3318,11 +3326,11 @@ export function concatFromTypes(sourceTypes: CompileTimeType[]): CompileTimeType
 		}
 	}
 	// Eine And-Quelle wie bei distributeOverChoices: jeder Operand als eigene Quelle, die Ergebnisse
-	// geschnitten. Platzhalter gibt es hier nicht mehr (siehe oben). Ein Operand, mit dem die
+	// geschnitten. Eine Quelle offener Form gibt es hier nicht mehr (siehe oben). Ein Operand, mit dem die
 	// Aneinanderreihung offen bleibt (ein Concat-Knoten, z.B. für Not(Empty)), fällt weg.
-	const andIndex = sourceTypes.findIndex(source => resolveAlias(valueOf(source)).julType === 'and');
+	const andIndex = sourceTypes.findIndex(source => resolveConcatSource(source).julType === 'and');
 	if (andIndex !== -1) {
-		const andSource = resolveAlias(valueOf(sourceTypes[andIndex]!)) as CompileTimeIntersectionType;
+		const andSource = resolveConcatSource(sourceTypes[andIndex]!) as CompileTimeIntersectionType;
 		const operandResults = andSource.ChoiceTypes
 			.map(operand => {
 				const substituted = sourceTypes.slice();
@@ -3341,7 +3349,7 @@ export function concatFromTypes(sourceTypes: CompileTimeType[]): CompileTimeType
 	}
 	// Ein Literal mit reinen Spreads (f(...a ...b)) kann auch ein Dictionary meinen: Sind alle Quellen
 	// Dictionaries (und Empty), gilt der Spread eines Dictionaries, sonst bleibt es unentschieden.
-	const resolvedSources = sourceTypes.map(rawSource => resolveAlias(valueOf(rawSource)));
+	const resolvedSources = sourceTypes.map(rawSource => resolveConcatSource(rawSource));
 	if (resolvedSources.some(source => isDictionaryType(source) || isDictionaryLiteralType(source))) {
 		let dictionaryType: CompileTimeType | undefined = createCompileTimeDictionaryLiteralType({}, true);
 		for (const source of resolvedSources) {
@@ -3355,8 +3363,7 @@ export function concatFromTypes(sourceTypes: CompileTimeType[]): CompileTimeType
 	const elementTypes: CompileTimeType[] = [];
 	let hasListSource = false;
 	for (const rawSource of sourceTypes) {
-		// TypeOf(X) fällt hier zu X, sonst würde z.B. Concat(TypeOf(a) TypeOf(b)) nie greifen.
-		const source = resolveAlias(valueOf(rawSource));
+		const source = resolveConcatSource(rawSource);
 		if (source.julType === 'empty') {
 			continue;
 		}
@@ -3379,6 +3386,52 @@ export function concatFromTypes(sourceTypes: CompileTimeType[]): CompileTimeType
 	return elementTypes.length
 		? createCompileTimeTupleType(elementTypes)
 		: builtinEmpty;
+}
+
+/**
+ * Eine Quelle der Aneinanderreihung ohne Alias und ohne TypeOf-Hülle, sonst würde z.B.
+ * Concat(TypeOf(a) TypeOf(b)) nie greifen. Nur die Hülle fällt weg: Die Elemente sind schon Typen,
+ * als Werte gelesen (valueOf) würde aus dem Parameter x im Tupel [x] der Typwert x.
+ */
+function resolveConcatSource(source: CompileTimeType): ResolvedType {
+	const resolved = resolveAlias(source);
+	return resolved.julType === 'typeOf'
+		? resolveAlias(resolved.value)
+		: resolved;
+}
+
+/**
+ * Ist die Form einer Quelle noch offen? Fest ist sie bei einem Tupel, einer Liste, Empty und einem
+ * Dictionary, auch mit offenen Elementen, und bei einer Union oder einem Schnitt daraus.
+ */
+function hasOpenShape(source: CompileTimeType): boolean {
+	if (!isDeferredType(source)) {
+		return false;
+	}
+	const resolved = resolveConcatSource(source);
+	switch (resolved.julType) {
+		case 'tuple':
+		case 'list':
+		case 'empty':
+		case 'dictionary':
+		case 'dictionaryLiteral':
+			return false;
+		case 'or':
+		case 'and':
+			return resolved.ChoiceTypes.some(hasOpenShape);
+		default:
+			return true;
+	}
+}
+
+/**
+ * Eine offene Rechnung als Quelle: eine Aneinanderreihung mit ihren Quellen als Zugriffe
+ * (describeCollectionByAccesses), so bleibt `[x ...ws]` an x gebunden. Jede andere Rechnung aufgelöst.
+ */
+function describeOperationSource(source: CompileTimeOperationType): CompileTimeType {
+	return source.julType === 'concat'
+		? concatFromTypes(source.Sources.map(part => hasOpenShape(part) ? describeCollectionByAccesses(part) : part))
+		: resolvePlaceholders(source);
 }
 
 /**
@@ -6501,6 +6554,136 @@ function isParameterAssignable(reference: ParameterReference, targetType: Compil
 }
 
 /**
+ * Die Teile eines Werts mit Platzhalter (ein Parameter, ein Feld davon, eine Verengung darauf) als
+ * Zugriffe auf genau diesen Wert: die Felder eines Records, die Positionen eines Tupels, der Elementtyp
+ * einer Liste oder eines Dictionaries, der Werttyp eines Streams. Für den Spread in ein Literal und für
+ * eine Aneinanderreihung als Quelle: `[...d b = 1]` mit `d: [a: Integer]` ist `[a: TypeOf(d)/a b: 1]`,
+ * nicht `[a: Integer b: 1]`, und `[x ...ws]` mit `ws: List(Integer)` ist
+ * `List(Or(TypeOf(x) TypeOf(ws)/ElementType))`. In einer Union behält jeder Zweig zusätzlich seinen
+ * Teil (`And(TypeOf(d)/kind §x§)`), sonst lösten sich die Zugriffe zur Union aller Zweige auf, und die
+ * Zweige ließen sich nicht mehr unterscheiden. Ein Teil, der in allen Zweigen gleich ist, braucht das
+ * nicht, die Schranke seines Zugriffs ist genau dieser Teil. Was keine Kollektion ist, bleibt die
+ * Schranke.
+ */
+export function describeCollectionByAccesses(rawSource: CompileTimeType): CompileTimeType {
+	const choices = getResolvedChoices(resolvePlaceholders(rawSource));
+	if (choices.length === 1) {
+		return describeCollectionChoiceByAccesses(rawSource, choices[0]!, new Set());
+	}
+	const differingKeys = getDifferingPartKeys(choices);
+	return createNormalizedUnionType(choices.map(choiceType =>
+		describeCollectionChoiceByAccesses(rawSource, choiceType, differingKeys)));
+}
+
+/** Die Zweige einer Union, auch hinter einem Alias auf eine weitere Union, jeder ohne Alias. */
+function getResolvedChoices(type: CompileTimeType): CompileTimeType[] {
+	const resolved = resolveAlias(type);
+	return resolved.julType === 'or'
+		? resolved.ChoiceTypes.flatMap(getResolvedChoices)
+		: [resolved];
+}
+
+/** Ein Teil einer Kollektion: ein Feld, eine Position oder eine Eigenschaft ihres Typs. */
+type CollectionPartKey =
+	| `field:${string}`
+	| `index:${number}`
+	| 'ElementType'
+	| 'ValueType';
+
+/** Die Teile einer Kollektion, undefined für alles andere. Empty hat keine Teile. */
+function getCollectionParts(type: CompileTimeType): Map<CollectionPartKey, CompileTimeType> | undefined {
+	switch (type.julType) {
+		case 'dictionaryLiteral':
+			return new Map(Object.entries(type.FieldTypes).map(([name, fieldType]) =>
+				[`field:${name}`, fieldType]));
+		case 'tuple':
+			return new Map(type.ElementTypes.map((elementType, index) =>
+				[`index:${index + 1}`, elementType]));
+		case 'list':
+		case 'dictionary':
+			return new Map([['ElementType', type.ElementType]]);
+		case 'stream':
+			return new Map([['ValueType', type.ValueType]]);
+		case 'empty':
+			return new Map();
+		default:
+			return undefined;
+	}
+}
+
+/**
+ * Die Teile, die nicht in jedem Zweig gleich sind. Ist ein Zweig keine Kollektion, zählt jeder Teil
+ * dazu, denn dann trägt auch dieser Zweig zur Schranke des Zugriffs bei. Empty trägt zum Elementtyp
+ * und zum Werttyp nichts bei (Never), zu einem Feld oder einer Position dagegen sich selbst.
+ */
+function getDifferingPartKeys(choices: CompileTimeType[]): ReadonlySet<CollectionPartKey> | 'all' {
+	const choiceParts: Map<CollectionPartKey, CompileTimeType>[] = [];
+	let hasEmpty = false;
+	for (const choice of choices) {
+		const parts = getCollectionParts(choice);
+		if (!parts) {
+			return 'all';
+		}
+		if (choice.julType === 'empty') {
+			hasEmpty = true;
+		} else {
+			choiceParts.push(parts);
+		}
+	}
+	const differing = new Set<CollectionPartKey>();
+	const [first, ...rest] = choiceParts;
+	for (const parts of choiceParts) {
+		for (const key of parts.keys()) {
+			const firstType = first!.get(key);
+			if (!firstType
+				|| (hasEmpty && key !== 'ElementType' && key !== 'ValueType')
+				|| rest.some(other => {
+					const otherType = other.get(key);
+					return !otherType || !typeEquals(firstType, otherType);
+				})) {
+				differing.add(key);
+			}
+		}
+	}
+	return differing;
+}
+
+function describeCollectionChoiceByAccesses(
+	rawSource: CompileTimeType,
+	bound: CompileTimeType,
+	differingKeys: ReadonlySet<CollectionPartKey> | 'all',
+): CompileTimeType {
+	const describePart = (key: CollectionPartKey, partType: CompileTimeType, access: CompileTimeType | undefined) => {
+		if (!access) {
+			return partType;
+		}
+		return differingKeys === 'all' || differingKeys.has(key)
+			? createNormalizedIntersectionType([access, partType])
+			: access;
+	};
+	const typeProperty = (key: 'ElementType' | 'ValueType') => createCompileTimeValueAsType(
+		createCompileTimeAccessType(createCompileTimeTypeOfType(rawSource), key));
+	switch (bound.julType) {
+		case 'dictionaryLiteral':
+			return createCompileTimeDictionaryLiteralType(
+				mapFieldTypes(bound.Fields, (fieldType, name) =>
+					describePart(`field:${name}`, fieldType, dereferenceNameFromObject(name, rawSource))),
+				bound.complete);
+		case 'tuple':
+			return createCompileTimeTupleType(bound.ElementTypes.map((elementType, index) =>
+				describePart(`index:${index + 1}`, elementType, dereferenceIndexFromObject(index + 1, rawSource))));
+		case 'list':
+			return createCompileTimeListType(describePart('ElementType', bound.ElementType, typeProperty('ElementType')));
+		case 'dictionary':
+			return createCompileTimeDictionaryType(describePart('ElementType', bound.ElementType, typeProperty('ElementType')));
+		case 'stream':
+			return createCompileTimeStreamType(describePart('ValueType', bound.ValueType, typeProperty('ValueType')), bound.finite);
+		default:
+			return bound;
+	}
+}
+
+/**
  * Die Schranke eines Parameters, ihre Teile als Zugriffe auf ihn: aus `Or([] List(Any))` für `values`
  * wird `Or([] List(TypeOf(values)/ElementType))`. Beschreibt denselben Wert genauer, denn ein Teil
  * des Werts ist genau der Zugriff darauf. Nur die Teile mit einem Zugriff über den Typ (ElementType,
@@ -6938,14 +7121,25 @@ function isTypeAssignableByStructure(
 	argumentsType: Exclude<ResolvedType, { julType: 'any' | 'invalid'; }>,
 	targetType: Exclude<ResolvedType, { julType: 'any' | 'invalid'; }>,
 ): TypeAssignability {
-	// Eine offene Rechnung als Quelle: aufgelöst neu versuchen, denn ihre Operanden können seither
-	// feststehen, sonst unbekannt. Gegen eine Parameterliste ist Concat dagegen die
-	// Argumentkollektion mit Empfänger, siehe isTypeAssignableForParameters.
+	// Ein Platzhalter als Quelle gegen eine offene Union: zuerst roh gegen jeden Zweig, denn x liegt in
+	// Or(TypeOf(x) Integer), seine Schranke Text nicht. Passt kein Zweig allein, entscheidet die
+	// Schranke gegen die ganze Union, sie kann von mehreren Zweigen zusammen abgedeckt sein. Gegen eine
+	// feste Union prüft die Schranke dieselben Zweige ohnehin.
+	if (targetType.julType === 'or'
+		&& isDeferredType(targetType)
+		&& (argumentsType.julType === 'parameterReference' || isOperationType(argumentsType))
+		&& targetType.ChoiceTypes.some(choiceType =>
+			isTypeAssignable(argumentsType, choiceType).assignable === 'yes')) {
+		return { assignable: 'yes' };
+	}
+	// Eine offene Rechnung als Quelle: beschrieben neu versuchen (describeOperationSource), denn ihre
+	// Operanden können seither feststehen, sonst unbekannt. Gegen eine Parameterliste ist Concat
+	// dagegen die Argumentkollektion mit Empfänger, siehe isTypeAssignableForParameters.
 	if (isOperationType(argumentsType)
 		&& !(argumentsType.julType === 'concat' && targetType.julType === 'parameters')) {
-		const resolved = resolvePlaceholders(argumentsType);
-		if (resolved !== argumentsType) {
-			return isTypeAssignable(resolved, targetType);
+		const described = describeOperationSource(argumentsType);
+		if (described !== argumentsType) {
+			return isTypeAssignable(described, targetType);
 		}
 		return { assignable: 'unknown' };
 	}
@@ -7030,9 +7224,11 @@ function isTypeAssignableByStructure(
 			const dereferencedArgumentsType = resolvePlaceholders(argumentsType);
 			if (dereferencedArgumentsType !== argumentsType) {
 				const dereferencedAssignability = isTypeAssignable(dereferencedArgumentsType, targetType);
-				// Ist ein choice unbekannt, beweist nur ein Ja der Schranken etwas.
+				// Ist ein choice unbekannt, beweist nur ein Ja der Schranken etwas. Gegen ein Or ebenso: Die
+				// Schranken haben die Platzhalter verloren, ein Zweig des Or kann den Schnitt selbst nennen
+				// (And(x Integer) in Or(Text And(x Integer))), unten wird das target zerlegt.
 				if (dereferencedAssignability.assignable === 'yes'
-					|| subErrors.every(isDefined)) {
+					|| (subErrors.every(isDefined) && targetType.julType !== 'or')) {
 					return dereferencedAssignability;
 				}
 			}
@@ -7888,13 +8084,14 @@ function isTypeAssignableForParameters(
 	targetType: ParametersType,
 ): TypeAssignability {
 	const { receiverType, argsType } = splitReceiver(rawArgumentsType);
+	const resolvedArgsType = resolveAlias(argsType);
 	if (!receiverType
-		&& resolveAlias(argsType).julType === 'concat') {
-		// Eine andere Aneinanderreihung als [Empfänger] Rest: erst auflösen, sonst unbekannt.
-		const resolved = resolvePlaceholders(argsType);
-		return resolved === argsType
+		&& resolvedArgsType.julType === 'concat') {
+		// Eine andere Aneinanderreihung als [Empfänger] Rest: erst beschreiben, sonst unbekannt.
+		const described = describeOperationSource(resolvedArgsType);
+		return described.julType === 'concat'
 			? { assignable: 'unknown' }
-			: isTypeAssignableForParameters(resolved, targetType);
+			: isTypeAssignableForParameters(described, targetType);
 	}
 	return isTypeAssignableForParametersWithLeading(receiverType, argsType, targetType);
 }
@@ -8038,11 +8235,15 @@ function isTypeAssignableForParametersWithLeading(
 			return { assignable: isProven ? 'yes' : 'unknown' };
 		}
 		default: {
-			// Eine noch offene Kollektion, etwa der Spread eines Parameters (...xs): erst auflösen,
-			// sonst ist nichts entschieden.
-			const resolved = resolvePlaceholders(argumentsType);
-			if (resolved !== argumentsType) {
-				return isTypeAssignableForParametersWithLeading(leadingArgumentType, resolved, targetType);
+			// Eine noch offene Kollektion, etwa der Spread eines Parameters (...xs): ihre Teile als
+			// Zugriffe darauf, sonst ist nichts entschieden.
+			const described = isOperationType(argumentsType)
+				? describeOperationSource(argumentsType)
+				: hasOpenShape(argumentsType)
+					? describeCollectionByAccesses(argumentsType)
+					: argumentsType;
+			if (described !== argumentsType) {
+				return isTypeAssignableForParametersWithLeading(leadingArgumentType, described, targetType);
 			}
 			if (isDeferredType(argumentsType)
 				|| argumentsType.julType === 'concat') {
