@@ -55,10 +55,6 @@ Parser, Server, Emitter oder Runtime messen, mit `--save`: Es gibt keine CI, und
 bleiben unter der Alarmschwelle und summieren sich trotzdem. Das Ziel ist `C:\Projects\privat\yugioh`,
 `jul-examples` ist zu klein und schwankt stärker als die Schwelle.
 
-Die Benches sind kein Test-Gate. In der Suite laufen zwei deterministische Gates: der
-Checker-Snapshot und das Zähler-Gate (`checker-snapshot.test.ts`). Eine neu geschriebene Baseline
-ist anzusehen, nicht blind zu übernehmen.
-
 Nach jeder Änderung an `runtime.ts` oder `test-runtime.ts` `npm run check-runtime-purity` in
 `jul-compiler` aufrufen: Es meldet Seiteneffekte beim Laden (nachgestellte `_createFunction`-Aufrufe,
 Aufrufe ohne `/*#__PURE__*/`), die das Tree-Shaking still kaputt machen, ohne dass ein Test rot wird.
@@ -70,7 +66,7 @@ Aufrufe ohne `/*#__PURE__*/`), die das Tree-Shaking still kaputt machen, ohne da
 außerhalb der Datei melden oder das Faltbudget überziehen. Ob ein Ergebnis **richtig** ist, prüft er
 nicht, dafür sind Tests da. Er ist kein Test-Gate: nach einem Umbau an Parser oder Checker aufrufen, mit
 mehreren Seeds. Funde liegen verkleinert in `scripts/fuzz-findings/` (nicht im Git), ein behobener Fund
-kommt als Test in die Suite (Regel „Bugfix per Test“).
+kommt als Test in die Suite (Regel „Bugfix per Test“ unter „Tests“).
 
 ## Architektur
 
@@ -79,7 +75,8 @@ kommt als Test in die Suite (Regel „Bugfix per Test“).
 Pipeline, Ordner, Datenstrukturen und Grenzen stehen mit Diagramm in
 `jul-compiler/docs/architektur.md`, dort vor einem Umbau nachlesen. Kurz: parse → Abhängigkeiten
 rekursiv laden → check → emit → bundle, Einstieg immer `loadFile` (`project/project-loader.ts`).
-Die Regeln, die beim Schreiben von Code ständig gelten:
+Konzepte und Invarianten der Typalgebra stehen in `jul-compiler/docs/typsystem.md`, vor einer Änderung
+an `checker/` lesen. Die Regeln, die beim Schreiben von Code ständig gelten:
 
 - **Kein Dateisystem in Parser, Checker, Loader und Emitter**, gelesen wird nur über den
   `ProjectHost`. Node-Builtins nur in `cli/` und in Dateien `node-*.ts`, Pfade sonst über
@@ -88,7 +85,7 @@ Die Regeln, die beim Schreiben von Code ständig gelten:
 - **Der Syntaxbaum bleibt nach dem Parsen unverändert.** Der Checker schreibt in ein `CheckResult`
   je Datei und Lauf, gelesen nur über `checker/check-result.ts`. Es gilt nur für Knoten und Symbole
   der eigenen Datei, für eine andere Datei deren Ergebnis nehmen (`JUL_VERIFY_NODE_OWNERSHIP` prüft
-  das in den Tests). Hintergrund: `jul-compiler/docs/backlog/immutable-syntax-tree.md`.
+  das in den Tests).
 - `checker/` importiert nichts aus `emitter/` oder `project/`, `checker/type-algebra.ts` nichts aus
   `checker.ts`. Der Checker gehört in keinen Importzyklus, weil er beim Laden die core-lib prüft.
 - Emittiert wird auch bei Fehlern (`jul`, `jul test`, Playground), nur `jul check`, Projektfehler
@@ -115,31 +112,37 @@ heißen die unaufgelösten Knoten `binding` und `data`. Die Argumentliste wird r
 Inhalt ist aber eine Kollektion und wird zu `list`/`dictionary`/`empty` aufgelöst.
 
 Werte und Typen leben im selben Namensraum (`Integer`, `List(Type)`, `Or`, `And`, `Not`, `TypeOf`).
-Zahlen sind Integer, Float oder Fraction. Integer sind zur Laufzeit `number` im sicheren Bereich (±2^53 − 1), sonst `bigint` (`jul-compiler/docs/integer-darstellung.md`). Text steht zwischen `§`-Zeichen. `?` ist der
-Branching-Operator, dessen Branches Funktionen sind, die per Parametertyp matchen.
+Zahlen sind Integer, Float oder Fraction. Integer sind zur Laufzeit `number` im sicheren Bereich
+(±2^53 − 1), sonst `bigint` (`jul-compiler/docs/integer-darstellung.md`). Text steht zwischen
+`§`-Zeichen. `?` ist der Branching-Operator, dessen Branches Funktionen sind, die per Parametertyp
+matchen.
 
 **`Empty` ist ein eigener Typ, keine leere Kollektion.** `List(X)`, Tuple und Dictionary schließen
 das Leere aus, wer beides will, schreibt `Or([] List(X))`. `Empty` gehört in einen Rückgabetyp nur,
 wenn die Eingabe empty sein kann **oder** die Implementierung selbst empty erzeugt (`slice` ja,
 `map` nein).
 
-**Record und Tupel sind geschlossen, nur die Parameterliste ist offen.** Ein Record-Typ nennt alle
-seine Felder, jedes andere Feld ist Empty: `[a: Integer]` akzeptiert `[a = 1 b = []]`, aber nicht
-`[a = 1 b = 2]`, und Fehlendes ist ein Fehler, auch bei einem Feld, dessen Typ Empty zulässt: `b: Or([] X)`
-muss als Schlüssel dastehen (`b = []`). Nur `b?: X` darf im Wert fehlen, ist es da, muss es zu `X` passen.
-Damit ist ein fehlender Schlüssel (JSON ohne `b`) von Empty (JSON `null`) unterscheidbar, und alle Werte eines
-Typs haben dieselbe Schlüsselmenge (stabile Objektformen).
-`?` gibt es nur im Dictionary-Typ. Ein Teil-Record taugt deshalb nicht als
-Muster, ein Branch-Kopf nennt die ganze Variante. Eine Schreibweise für offene Records gibt es nicht,
-`...Any` im Typ ist ein Fehler und bleibt für später frei. `[Integer Integer]` hat ebenfalls genau
-zwei Elemente, `[1 2 3]` und `List(Integer)` passen nicht. **Eine Parameterliste ist offen**, auch ein Kopf, der als Listenliteral
-geschrieben ist (`[Integer] => …`, ein Branch-Arm): Er prüft die Positionen, die er nennt, und lässt
-weitere Argumente zu. Er hat intern den Typ `parameters` mit Positionen ohne Namen, ein Kopf über
-einen Typ (`Any =>`, ein Alias auf ein Tupel) beschreibt dagegen die ganze Kollektion. An der
-Parameterposition kehrt sich die Richtung um (Kontravarianz): `[Text] :> Boolean` ist **Teilmenge**
-von `[Text Text] :> Boolean`. Darauf beruht, dass ein einstelliger Callback auf den zweistelligen Typ
-von `map` passt. Die Zuweisung schneidet nichts weg, nur der Aufruf verwirft überzählige Argumente,
-und nur dafür warnt `JUL2500`.
+**Record und Tupel sind geschlossen, nur die Parameterliste ist offen.**
+
+- **Record:** Ein Record-Typ nennt alle seine Felder. Ein weiteres Feld ist ein Fehler, auch mit dem Wert
+  Empty: `[a: Integer]` akzeptiert weder `[a = 1 b = 2]` noch `[a = 1 b = []]`.
+- **Fehlende Felder:** Ein Pflichtfeld muss als Schlüssel dastehen, auch wenn sein Typ Empty zulässt
+  (`b: Or([] X)` braucht `b = []`). Nur `b?: X` darf im Wert fehlen, ist es da, muss es zu `X` passen.
+  `?` gibt es nur im Dictionary-Typ. So ist ein fehlender Schlüssel (JSON ohne `b`) von Empty (JSON
+  `null`) unterscheidbar, und alle Werte eines Typs ohne `?` haben dieselbe Schlüsselmenge (stabile
+  Objektformen).
+- **Kein offener Record:** Ein Teil-Record taugt nicht als Muster, ein Branch-Kopf nennt die ganze
+  Variante. `...Any` im Typ ist ein Fehler und bleibt für später frei.
+- **Tupel:** `[Integer Integer]` hat genau zwei Elemente, `[1 2 3]` und `List(Integer)` passen nicht.
+- **Parameterliste:** offen, auch ein Kopf, der als Listenliteral geschrieben ist (`[Integer] => …`, ein
+  Branch-Arm). Er prüft die Positionen, die er nennt, und lässt weitere Argumente zu (intern der Typ
+  `parameters` mit Positionen ohne Namen). Ein Kopf über einen Typ (`Any =>`, ein Alias auf ein Tupel)
+  beschreibt dagegen die ganze Kollektion.
+- **Kontravarianz:** An der Parameterposition kehrt sich die Richtung um, `[Text] :> Boolean` ist
+  **Teilmenge** von `[Text Text] :> Boolean`. Darauf beruht, dass ein einstelliger Callback auf den
+  zweistelligen Typ von `map` passt.
+- **Überzähliges:** Die Zuweisung schneidet nichts weg, nur der Aufruf verwirft überzählige Argumente, und
+  nur dafür warnt `JUL2500`.
 
 ### Language Server (`jul-language-server/src`)
 
@@ -189,11 +192,16 @@ AST-basiertes Migrationswerkzeug (`migrate-*.mjs`), dessen Kopfkommentar das Vor
 - Einrückung mit **Tabs** (in TS und in `.jul`), Zeilenenden `\n`.
 - ESM überall, relative Imports enden auf `.js`, auch aus `.ts` heraus.
 - Positionen sind intern 0-basiert und werden erst bei der Ausgabe auf 1 umgerechnet.
-- Tests: Mocha + Chai, ein `it` pro Fall, keine Tabellen mit `forEach`. Gleichartige Fälle teilen
+
+### Tests
+
+Aufrufe stehen oben unter „Befehle“, der Fuzzer hat dort einen eigenen Abschnitt.
+
+- **Form:** Mocha + Chai, ein `it` pro Fall, keine Tabellen mit `forEach`. Gleichartige Fälle teilen
   einen Prüf-Helfer (`expectCheck`, `expectParse`), erzeugt mit `reportAtCaller` aus
   `src/test-util.ts`, damit ein roter Fall seine eigene Zeile meldet, nicht die im Helfer.
-- Tests bleiben ohne IO: Code über `createInMemoryHost` laden (Ausnahme: `core-lib.jul`). Die Suite
-  läuft in ~0,35 s und wird bei jeder Änderung aufgerufen, ein neuer Test darf sie nicht spürbar
+- **Ohne IO und schnell:** Code über `createInMemoryHost` laden (Ausnahme: `core-lib.jul`). Die Suite
+  läuft in ~2 s und wird bei jeder Änderung aufgerufen, ein neuer Test darf sie nicht spürbar
   verlangsamen. Teure Fälle gehören in den Bench oder in eigene Skripte.
 - **Property-Tests, wo eine Regel für alle Werte gilt**, zusätzlich zu den Beispielen: Hin- und Rückweg
   (`parseJson(toJson(x))`), Rechengesetze, Vergleich mit einer einfachen Referenz, und jede Zusage, auf
@@ -201,11 +209,14 @@ AST-basiertes Migrationswerkzeug (`migrate-*.mjs`), dessen Kopfkommentar das Vor
   ausschließt). Nicht, wenn die Eigenschaft nur die Implementierung nachbaut. Ein `it` je Eigenschaft,
   fester Seed, Randwerte im Generator, keine Library. Vorlage: „Eigenschaften“ in `runtime.test.ts`.
   Ein gefundener Fehler kommt zusätzlich als Beispiel in die Suite.
-- Bugfix per Test: erst den Test schreiben, der mit dem ungefixten Code fehlschlägt, und laufen
+- **Bugfix per Test:** erst den Test schreiben, der mit dem ungefixten Code fehlschlägt, und laufen
   lassen. Er muss aus dem erwarteten Grund rot sein (die Behauptung schlägt fehl, kein Lade- oder
   Tippfehler), erst dann kommt der Fix, ohne Pause dazwischen. Der rote Output gehört in den
   Bericht an den Nutzer. Produktivcode wird nicht vorab zum Ausprobieren geändert, Machbarkeit wird
   über Skripte im Scratchpad belegt.
+- **Gates:** In der Suite laufen zwei deterministische Gates, der Checker-Snapshot und das Zähler-Gate
+  (`checker-snapshot.test.ts`). Eine neu geschriebene Baseline ist anzusehen, nicht blind zu übernehmen.
+  Benches und Fuzzer sind kein Gate.
 
 ### Welches Dokument wofür
 
