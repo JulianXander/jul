@@ -2399,7 +2399,7 @@ export function createParametersType(singleNames: Parameter[], rest?: Parameter)
 		julType: 'parameters',
 		singleNames: singleNames,
 		rest: rest,
-		// Eine Parameterliste steht als Ganzes fest; offene Parametertypen macht getTypeError
+		// Eine Parameterliste steht als Ganzes fest; offene Parametertypen macht checkAssignability
 		// einzeln permissiv (hasReliableTypeError).
 		awaitsCallSite: false,
 		id: id,

@@ -913,7 +913,7 @@ _ = combined/index ?
 			],
 		});
 	});
-	// Ein Prädikat als Typ-Kopf: _branch ruft es über getTypeError auf (runtime.ts, case
+	// Ein Prädikat als Typ-Kopf: _branch ruft es über _isOfType auf (runtime.ts, case
 	// 'function'). Im branch selbst wird mit dem geschnitten, was das Prädikat höchstens
 	// durchlässt: aus isInteger(x) == true folgt x ist Integer.
 	it('branch-narrowing-predicate-head', () => {
@@ -3697,7 +3697,7 @@ page$ = create$(Integer 1)`, 'dummy.jul');
 	//#endregion #ignore
 	//#region dereference
 	// Ein Feld, das der Dictionary-Typ nicht hat, ist ein Fehler und nicht Any.
-	// Der stille Rückfall auf Any schaltet in getTypeError alle Folgeprüfungen ab,
+	// Der stille Rückfall auf Any schaltet in checkAssignability alle Folgeprüfungen ab,
 	// ein einziger blinder Ausdruck macht damit die ganze Kette darunter blind.
 	// Der Fehler sitzt auf dem Schlüssel, wie beim Destructuring.
 	it('unknown-dictionary-field', () => {
@@ -6375,7 +6375,7 @@ y: 2 = f(1)`);
 	// Empty behandelt (getTupleTypeError2, `argumentElementTypes[index] ?? { julType:
 	// 'empty' }`) - bei mehreren fehlenden Elementen mit demselben Zieltyp entsteht so
 	// dieselbe Meldung mehrfach hintereinander, ohne neue Information je Wiederholung.
-	// Deduplikation nach demselben Muster wie beim 'and'-Fall in getTypeError
+	// Deduplikation nach demselben Muster wie beim 'and'-Fall in checkAssignability
 	// (`new Set(subErrors.map(typeErrorToString))`).
 	it('duplicate-tuple-element-errors-are-deduplicated', () => {
 		expectCheck('x: [Integer Integer Integer] = [1]', {
@@ -6392,7 +6392,7 @@ y: 2 = f(1)`);
 		});
 	});
 	// Nachbar-Fall zu 'duplicate-tuple-element-errors-are-deduplicated': Ziel List(X) mit
-	// Tupel-Literal als Wert (case 'list' => case 'tuple' in getTypeError) hatte denselben
+	// Tupel-Literal als Wert (case 'list' => case 'tuple' in checkAssignability) hatte denselben
 	// Dedup-Fehler, nur ohne den getTupleTypeError2-Fix von oben. Fund im selben
 	// yugioh-Beispiel: eine List(GameBoard) mit mehreren strukturell identischen Boards
 	// erzeugte denselben mehrzeiligen Fehler mehrfach hintereinander.
@@ -6922,9 +6922,9 @@ x: [1 5] = se([1 §a§] 2 5)`;
 	// die eigenen Parameter (siehe withElementAtFromTypes: Platzhalter bleibt stehen, bis
 	// Source/Index feststehen). Solange dieser Wert die Funktion nur verlässt und direkt
 	// zurückgegeben wird, fällt das nicht auf. Erst wenn er an einer WEITEREN Stelle erneut als
-	// Argument geprüft wird (hier useRow, in yugioh: reduceLifePoints), schlägt getTypeError zu:
+	// Argument geprüft wird (hier useRow, in yugioh: reduceLifePoints), schlägt checkAssignability zu:
 	// es behandelt ein unaufgelöstes WithElementAt als Argument nicht permissiv - nur als Zieltyp
-	// (getTypeError, case 'withElementAt' im zweiten switch)
+	// (checkAssignability, case 'withElementAt' im zweiten switch)
 	// (siehe yugioh: game-logic.jul:1105, spellTraps = oldBoard2/spellTraps.setElement(...)).
 	it('set-element-with-unresolved-index-assigns-via-nested-call', () => {
 		const code = `useRow = (row: List(Integer)) :> List(Integer) =>
@@ -6942,7 +6942,7 @@ f = (row: List(Integer) index: PositiveInteger value: Integer) :> List(Integer) 
 	// awaitsCallSite-Guard). Solange dieser Wert die Funktion nur verlässt und
 	// direkt zurückgegeben wird, fällt das nicht auf. Erst wenn er an einer WEITEREN Stelle
 	// erneut als Argument geprüft wird (hier useChain, in yugioh: getController), schlägt
-	// getTypeError zu: es behandelt ein unaufgelöstes Concat als Argument nicht permissiv - nur
+	// checkAssignability zu: es behandelt ein unaufgelöstes Concat als Argument nicht permissiv - nur
 	// als Zieltyp (siehe yugioh: game-logic.jul, addChainLink: chain = [...oldChain chainLink],
 	// zugewiesen an chain: Or([] List(ChainLink)), Fehler beim nachfolgenden
 	// getController(newGameState5 ...)).
@@ -6960,7 +6960,7 @@ f = (chain: Or([] List(Integer)) value: Integer) :> List(Integer) =>
 		expect(parsed.checked?.errors).to.deep.equal([]);
 	});
 	// Dasselbe Muster wie bei Concat, diesmal bei MapElements. Solange cards der eigene, offene
-	// Parameter ist, bleibt der Knoten stehen. getTypeError muss ihn deshalb auch auf der
+	// Parameter ist, bleibt der Knoten stehen. checkAssignability muss ihn deshalb auch auf der
 	// Argumentseite permissiv behandeln, nicht nur als Zieltyp - aufgelöst ist das Ergebnis eine
 	// List aus Integern und an List(Integer) zuweisbar.
 	it('map-with-unresolved-source-assigns-to-list', () => {
@@ -7024,7 +7024,7 @@ f(source)`;
 	// nächsten verketteten setElement wird dieses Tuple erneut per Spread kopiert
 	// ([...existingElementTypes]); Spread "verdichtet" Löcher zu echten undefined-Werten, die
 	// keine CompileTimeType-Objekte sind. Erzwingt man hier einen Typfehler (Zuweisung an
-	// Integer), baut getTypeError die Fehlermeldung über typeToString, das jedes Element per
+	// Integer), baut checkAssignability die Fehlermeldung über typeToString, das jedes Element per
 	// .map() direkt anfasst - für ein derartiges undefined-Element crasht das mit
 	// "Cannot read properties of undefined (reading 'julType')" statt eine Fehlermeldung zu
 	// bilden. Trat live als Absturz beim Hovern über eine solche Stelle auf.
@@ -7610,7 +7610,7 @@ newGameState: GameState = [
 	});
 
 	// Fund im echten yugioh-Fehlerbild (Session 2026-09-10): Ziel Or(Empty List(Integer)),
-	// Wert List(Text) - der List-gegen-List-Zweig in getTypeError gibt den Element-Fehler
+	// Wert List(Text) - der List-gegen-List-Zweig in checkAssignability gibt den Element-Fehler
 	// unverändert durch, ohne ihn als "Can not assign List(X) to List(Y)." zu umhüllen (anders
 	// als der dictionaryLiteral-Fall). Im Or-Ziel stehen dadurch zwei Fehler ohne erkennbaren
 	// Zusammenhang nebeneinander: "Can not assign List(Text) to Empty." (Choice Empty) und roh
@@ -7848,7 +7848,7 @@ g = (t: Tree2) => f(t)`;
 	});
 	// Dieselbe Zyklusfalle auf dem zweiten Vergleichspfad: createNormalizedUnionType dedupliziert
 	// über typeEquals, und das steigt bei zwei rekursiven Choices genauso im Kreis ab. Eigener
-	// Test, weil getTypeError und typeEquals getrennte Rekursionen sind - ein Schutz im einen
+	// Test, weil checkAssignability und typeEquals getrennte Rekursionen sind - ein Schutz im einen
 	// deckt den anderen nicht ab.
 	it('deduplicating-recursive-types-in-a-union-terminates', () => {
 		const code = `Tree = [
@@ -7937,7 +7937,7 @@ result = [x = §a§].getX()`;
 	// Fund aus yugioh/game-logic.jul:136 (10.09.2026): cardEffect/mandatoryTriggers.getElement(
 	// effectIndex), effectIndex kommt aus einem Feld, das als Integer deklariert ist, nicht als
 	// PositiveInteger. Vorher lautlos verschluckt: der Feldzugriff auf einen Parameter bleibt
-	// bis zur Auflösung ein access, und getTypeError war dafür permissiv (kein Fehler
+	// bis zur Auflösung ein access, und checkAssignability war dafür permissiv (kein Fehler
 	// bedeutete dort nicht "zuweisbar"). Jetzt wird vor der Prüfung aufgelöst (wie bei concat/
 	// withElementAt), der Fehler wird sichtbar.
 	it('field-access-on-parameter-reports-mismatch-after-resolving', () => {

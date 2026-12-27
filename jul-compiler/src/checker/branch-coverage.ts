@@ -293,7 +293,7 @@ function getRawCollectionBoxes(rawType: CompileTimeType): CollectionBoxes {
  * einem Durchgang, beide fragen je Paar aus Rest und Kopf, ob sie sich überlappen. Ein catchAll
  * überlappt jede Box, auch eine, die nur nachweislich leer ist. Für ihn entscheidet deshalb der
  * Beweis, dass der Rest leer ist. Für andere Köpfe reicht die Überlappung, der Beweis für jeden
- * Kopf kostete in yugioh 10 % mehr getTypeError.
+ * Kopf kostete in yugioh 10 % mehr assignabilityChecks.
  */
 export function applyBranchHead(coverage: BranchCoverage, head: BranchHead): BranchStep {
 	const afterCatchAll = coverage.afterCatchAll || head.isCatchAll;

@@ -71,7 +71,7 @@ Jeder Schritt mit rotem Test vorher, Bench vorher und nachher, yugioh und Beispi
     Sonst bekam eine Liste hinter `And(TypeOf(s) …)/chain` keinen Längenterm, und `lastElement` danach
     verlor, dass das letzte Element da ist (ein Fehler in yugioh).
   - Damit ist auch Punkt 7 aus CHECKER-AUDIT gelöst: `name([name = §Bob§])` hat den Typ `§Bob§`.
-  - Zähler in yugioh: `upperBoundOf` 4,99 → 5,12 Mio. (+2,6 %), `getTypeError` 4,91 → 5,05 Mio.
+  - Zähler in yugioh: `upperBoundOf` 4,99 → 5,12 Mio. (+2,6 %), `assignabilityChecks` 4,91 → 5,05 Mio.
     (+2,9 %). Laufzeit gepaart messen, wenn alle Schritte fertig sind.
 - **Schritt 3 umgesetzt** (27.12.2026). `describeRecordByAccesses` in `checker/type-algebra.ts`, beim
   Dictionary-Spread einer Quelle mit Platzhalter. Jedes Feld der Schranke wird zum Zugriff auf die
@@ -79,7 +79,7 @@ Jeder Schritt mit rotem Test vorher, Bench vorher und nachher, yugioh und Beispi
   demselben Typ stehen, zusätzlich seinen Feldtyp (`And(TypeOf(s)/a Integer)`). Sonst wäre jeder
   Zugriff die Union aller Zweige, und die Zweige wären nicht mehr zu unterscheiden.
   - Zähler: core-lib +2 % (`upperBoundOf` 3708 → 3786), im Stressmuster `stateMachine`
-    `getTypeError` 651 → 1390 gegenüber HEAD. Die Zugriffe laufen einzeln gegen jeden Zweig von
+    `assignabilityChecks` 651 → 1390 gegenüber HEAD. Die Zugriffe laufen einzeln gegen jeden Zweig von
     `UiState`. Das And für Felder, die in allen Zweigen gleich sind, wegzulassen, brachte nur 1490 →
     1390. yugioh, Beispiele und Language-Server-Snapshot unverändert.
 - **Schritt 4 umgesetzt** (27.12.2026). Die Teile einer offenen Quelle werden als Zugriffe auf
@@ -109,5 +109,5 @@ Jeder Schritt mit rotem Test vorher, Bench vorher und nachher, yugioh und Beispi
     fehl. Sie fanden einen weiteren Fehler: Ein Schnitt mit Platzhaltern als Quelle gegen eine Union bekam
     das Nein der aufgelösten Schranke, bevor das Ziel in seine Zweige zerlegt wurde
     (`And(x Integer)` gegen `Or(Text And(x Integer))`).
-  - Zähler: core-lib gleich wie nach Schritt 3, `stateMachine` `getTypeError` 1390 → 1502. yugioh,
+  - Zähler: core-lib gleich wie nach Schritt 3, `stateMachine` `assignabilityChecks` 1390 → 1502. yugioh,
     Beispiele und Language-Server-Snapshot unverändert.

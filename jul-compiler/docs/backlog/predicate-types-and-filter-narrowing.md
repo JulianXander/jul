@@ -42,7 +42,7 @@ liegt.
 ## Die Grenze, die bleibt
 
 Die Gleichung "Typ = Prädikat" stimmt immer; mengentheoretisch *ist* ein Typ die Menge der Werte,
-für die ein Prädikat `true` liefert. JULs Laufzeit lebt das bereits: `getTypeError` in
+für die ein Prädikat `true` liefert. JULs Laufzeit lebt das bereits: `_isOfType` in
 runtime.ts hat einen `case 'function'`, der einen Typ in Typ-Position schlicht **aufruft**, und
 `List`/`And`/`Or` sind in core-lib.jul genau so gebaut.
 
@@ -171,7 +171,7 @@ Funktionstyps genügt (Vorbild: checker.ts:2696) - `dereferenceNameFromObject` u
 
 ### Laufzeit: trivial, sofern die Aufrufstelle bekannt ist
 
-`getTypeError` in runtime.ts behandelt Literale (`typeof`-Vergleich), getaggte Typwerte
+`_isOfType` in runtime.ts behandelt Literale (`typeof`-Vergleich), getaggte Typwerte
 (`_julTypeSymbol`) und Funktionswerte als Prädikat (Aufruf über die Parameterbindung, `=== true`)
 bereits einheitlich, und `_isOfType` macht daraus einen Boolean. Das ist praktisch schon die
 Laufzeit-Hälfte dieses Features, nur bisher nicht von `filter` & Co. genutzt. Pro Aufrufstelle
@@ -217,7 +217,7 @@ der Sprache implizit zu greifen.
   `one?` ein Pattern statt eines Blocks. Etabliertes, produktiv genutztes Idiom, kein Fremdkörper.
 - **Python** ist das Gegenbeispiel: `filter(int, liste)` ruft `int(x)` als **Konstruktor** auf und
   wertet das Ergebnis truthy/falsy - keine echte Typprüfung, sondern eine Coercion-Falle
-  (`int(0)` ist falsy, obwohl `0` ein echter Integer ist). JULs Ansatz über `getTypeError` (reiner
+  (`int(0)` ist falsy, obwohl `0` ein echter Integer ist). JULs Ansatz über `_isOfType` (reiner
   Vergleich, keine Konversion) vermeidet das bewusst.
 - **Kotlin** löst denselben Bedarf über eine eigene, dedizierte Methode (`filterIsInstance<T>()`)
   statt `filter` selbst zu überladen - vermeidet die Kontravarianz-/Symmetrie-Fragen oben komplett,

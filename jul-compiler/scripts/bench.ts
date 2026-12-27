@@ -120,7 +120,7 @@ function benchFolder(folder: string, save: boolean, note: string): void {
 	console.log(`  ${julFiles.length} Dateien, ${lineCount} Zeilen`);
 	results.forEach(({ label, values }) =>
 		console.log(formatResult(label, values, previous?.[label])));
-	console.log(`  inferType ${checkerStats.inferType}, upperBoundOf ${checkerStats.upperBoundOf}, getTypeError ${checkerStats.getTypeError}, foldableCall ${checkerStats.foldableCall}`);
+	console.log(`  inferType ${checkerStats.inferType}, upperBoundOf ${checkerStats.upperBoundOf}, assignabilityChecks ${checkerStats.assignabilityChecks}, foldableCall ${checkerStats.foldableCall}`);
 
 	results.forEach(({ label, values }) => {
 		const drift = getDrift(logPath, target, machine, label, values);

@@ -80,7 +80,7 @@ werden muss.
 - [checker.ts](../../src/checker/checker.ts) hat ~8.900 Zeilen, mutiert den AST, Typen sind nicht
   immutable — Caching ist deshalb riskant.
 - Bekannte Fallen: rawType und dereferencedType vermischen, aus einem ausbleibenden
-  `getTypeError` ohne `hasReliableTypeError` schließen.
+  `checkAssignability` ohne `hasReliableTypeError` schließen.
 - Präzision kostet unvorhersehbar: ein präziserer Typ an einer Stelle ließ parse+check von 3,6 s
   auf 14,4 s steigen (`typeEquals` in der Deduplizierung). `Any` ist damit auch Performance-Ventil,
   und jede Präzisierung ist ein Performance-Risiko.

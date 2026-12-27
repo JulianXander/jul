@@ -6990,7 +6990,7 @@ function checkAssignabilityAtDepth(
 	argumentsType: CompileTimeType,
 	targetType: CompileTimeType,
 ): TypeAssignability {
-	checkerStats.getTypeError++;
+	checkerStats.assignabilityChecks++;
 	// Ein schon gemeldeter Fehler soll nicht noch einmal gemeldet werden, auch nicht als unknown.
 	if (targetType.julType === 'invalid'
 		|| argumentsType.julType === 'invalid') {

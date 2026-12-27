@@ -136,8 +136,8 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
     meint. Es bleibt die Deklaration, wie bei Positionsargumenten.
 - **Messung** (yugioh, parse+check, HEAD und neuer Stand abwechselnd im selben Zeitraum): HEAD 26,2
   und 26,4 s, neu 26,2 und 25,8 s, neutral. Zähler-Baseline: `upperBoundOf` 5261 → 4616,
-  `getTypeError` 5831 → 5916. Roher Empfänger: 26,3 → 25,7 s, neutral, `upperBoundOf`
-  4616 → 3707, `getTypeError` 5916 → 6307.
+  `assignabilityChecks` 5831 → 5916. Roher Empfänger: 26,3 → 25,7 s, neutral, `upperBoundOf`
+  4616 → 3707, `assignabilityChecks` 5916 → 6307.
 
 ## Fallunterscheidung als Formel über `TypeOf` statt bedingtem Typ
 
@@ -298,7 +298,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   höchstens eine Fortsetzung für nicht rekursive Aliase, kein Ersatz.
 - **Messung** (yugioh, A/B abwechselnd je zwei Runden): parse+check geteilt neu 1527 und 1541 ms, alt
   1542 und 1524 ms. Ungeteilt neu 25,9 und 25,8 s, alt 25,7 und 24,3 s, im Rauschen dieser Messung.
-  Die Zähler bleiben gleich (`inferType`, `upperBoundOf`, `getTypeError` je etwa −0,01 %), im
+  Die Zähler bleiben gleich (`inferType`, `upperBoundOf`, `assignabilityChecks` je etwa −0,01 %), im
   Test-Korpus `upperBoundOf` +0,1 %. Das erzeugte JS ist für die Runtime-Fixtures und
   yugioh byte-identisch, mit `search: Search` statt des ausgeschriebenen Typs unterscheidet es sich nur
   in Parameter-Metadaten. Language Server (completion, semanticTokens) ohne messbaren Unterschied. Ein
@@ -733,7 +733,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   Zusagen, die die Signatur nicht gab. In yugioh ging so ein `PendingTrigger` als `EffectIdentifier`
   durch.
 - **Messung** (Versuch vor dem Umbau, Bench yugioh): parse+check geteilt von 934 auf 635 ms,
-  ungeteilt von 12,5 auf 9,9 s. `getTypeError` im Checker-Snapshot von 6048 auf 5998.
+  ungeteilt von 12,5 auf 9,9 s. `assignabilityChecks` im Checker-Snapshot von 6048 auf 5998.
 - **Was stattdessen gilt:** Wer die genauere Aussage will, schreibt sie in die Signatur, mit
   `TypeOf(x)` oder bedingt mit `:?`. Eine grobe Deklaration (`:> Any`) gibt ab jetzt genau das weiter,
   das zeigt sich als `JUL5010` beim Aufrufer. Ein gefalteter Aufruf liefert weiter seinen
@@ -777,7 +777,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   [design-principles.md](design-principles.md): Vollständigkeit wird weiter nicht erzwungen, gemeldet
   wird nur ein Rückfall, der nie greift.
 - **Verworfen: der Beweis für jeden Kopf.** Er fände auch andere Köpfe, die nur nachweislich leere
-  Rest-Boxen überlappen, kostete in yugioh aber 10 % mehr `getTypeError` (6,33 auf 6,97 Mio.). Für
+  Rest-Boxen überlappen, kostete in yugioh aber 10 % mehr `assignabilityChecks` (6,33 auf 6,97 Mio.). Für
   einen Catch-all allein sind es 0,9 %. Andere Köpfe entscheidet weiter die Überlappung mit dem Rest.
 - **Folgen:** In yugioh 12 neue Warnungen, alle an Catch-alls.
 
@@ -798,7 +798,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **`fitsNoCaller` bleibt `boolean`:** Es kennt nur „bewiesen“ und „nicht bewiesen“, sein Name
   sagt, wofür `true` steht.
 - **Messung:** yugioh parse+check 25,8 → 26,0 s (+1 %, im Rauschen), geteilt 1,77 → 1,61 s. Die Zähler
-  (`getTypeError`, `upperBoundOf`) sind unverändert, der Checker entscheidet gleich.
+  (`assignabilityChecks`, `upperBoundOf`) sind unverändert, der Checker entscheidet gleich.
 
 ## Ein Typ ohne Wert ist Never
 
@@ -815,7 +815,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   keinen Aufrufer“ in eine Union, die genau diesen Typ nennt.
 - **Ausgenommen:** `Stream(Never)` ist ein Stream, der nichts liefert, und hat einen Wert. Ein optionales
   Feld vom Typ `Never` darf fehlen, der Record besteht.
-- **Messung:** Zähler der core-lib leicht gesunken (`getTypeError` 6354 → 6341).
+- **Messung:** Zähler der core-lib leicht gesunken (`assignabilityChecks` 6354 → 6341).
 
 ## Ältere Entscheidungen
 

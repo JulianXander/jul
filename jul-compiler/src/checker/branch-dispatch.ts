@@ -21,7 +21,7 @@ import { isFunctionType, isParametersType, subtypeRelation, resolveAlias, upperB
 //#region Typen
 
 /**
- * Laufzeitarten, wie getTypeError in runtime.ts sie unterscheidet. object umfasst alles, was
+ * Laufzeitarten, wie _isOfType in runtime.ts sie unterscheidet. object umfasst alles, was
  * sich nicht billig abgrenzen lässt: Dictionary, Stream, Typwerte.
  */
 export type JsKind =
@@ -322,7 +322,7 @@ function negateBranchTest(test: BranchTest): BranchTest {
 
 /**
  * Der Kopf ist ein Grenztyp mit Literal-Grenze (GreaterInteger(1)): Der Vergleich entscheidet jeden Wert
- * exakt, so wie getTypeError in runtime.ts. Eine Grenze, die erst zur Laufzeit feststeht
+ * exakt, so wie _isOfType in runtime.ts. Eine Grenze, die erst zur Laufzeit feststeht
  * (GreaterInteger(count)), hat keinen Literalwert und bleibt beim vollen Check.
  */
 function getBoundStep(

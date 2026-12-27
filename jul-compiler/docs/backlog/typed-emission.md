@@ -4,7 +4,7 @@
 
 `x ?` wird zu `_branch(args, b1, b2, …)` ([emitter.ts](../src/emitter.ts), `case 'branching'`).
 `_branch` ([runtime.ts](../src/runtime.ts)) probiert jeden Branch mit `tryAssignArgs`, also mit einem
-vollständigen strukturellen Typcheck (`getTypeError`). Bei `x: Or([] MyComplexType)` wird so
+vollständigen strukturellen Typcheck (`_isOfType`). Bei `x: Or([] MyComplexType)` wird so
 `MyComplexType` Feld für Feld geprüft, obwohl nur `x !== undefined` zu entscheiden ist.
 
 Benannte Argumente liefen ursprünglich über `_callFunction` → `assignArgs`: Der Emitter baute ein Dictionary, das die
@@ -84,7 +84,7 @@ Test allein das nicht sagt (letztes Literal einer Literal-Union).
   Glied als Literal festlegt. Gleiches Literal gilt als gefangen, sofern das Glied `P` ganz erfüllt.
 - **Grenz-Test:** wenn `P` ein Grenztyp mit Literal-Grenze ist (`GreaterInteger(1)`, `PositiveInteger`), erst nach
   Art- und Feld-Test (bei `Or([] PositiveInteger)` reicht `x !== undefined`). Der Vergleich ist exakt wie
-  `getTypeError` in der Runtime, der Rest bleibt wie beim Literal-Kopf zu groß. Hat ein Glied eine andere Laufzeitart,
+  `_isOfType` in der Runtime, der Rest bleibt wie beim Literal-Kopf zu groß. Hat ein Glied eine andere Laufzeitart,
   steht der Test der Art davor, denn `'5' > 1n` ist in JS `true`. Eine Grenze, die erst zur Laufzeit feststeht
   (`GreaterInteger(count)`), führt zum Rückfall. Bereiche (`And(GreaterInteger(0) LessInteger(10))`) kennt der
   Dispatch noch nicht.
@@ -101,7 +101,7 @@ Test allein das nicht sagt (letztes Literal einer Literal-Union).
 `[a: Any]` für eine Teilmenge von `[a: Integer]`. Ein Glied, das irgendwo `Any` oder einen unbekannten Typ enthält,
 führt deshalb zum Rückfall.
 
-Laufzeitarten, passend zu `getTypeError` in der Runtime: `empty→undefined`, `boolean(Literal)→boolean`,
+Laufzeitarten, passend zu `_isOfType` in der Runtime: `empty→undefined`, `boolean(Literal)→boolean`,
 `integer→number oder bigint` (ein Literal genau eine von beiden, siehe `docs/integer-darstellung.md`), `float(Literal)→number`, `text(Literal)→string`, `list/tuple→array`, `function→function`,
 `date/blob/error/fraction→instanceof`, `dictionary/dictionaryLiteral/stream→object`. Alles andere ist unbestimmt.
 

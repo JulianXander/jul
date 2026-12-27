@@ -737,7 +737,7 @@ describe('Typalgebra', () => {
 		resetCheckerStats();
 		const result = concatFromTypes(Array.from({ length: 8 }, () => maybeEmptyList));
 		expect(typeEquals(result, maybeEmptyList), typeToString(result, 0, 0)).to.equal(true);
-		expect(checkerStats.getTypeError).to.be.lessThan(5000);
+		expect(checkerStats.assignabilityChecks).to.be.lessThan(5000);
 	});
 	// Über dem Budget fasst Concat linear zusammen. Das Ergebnis ist nur dann auch leer, wenn jede
 	// Quelle leer sein kann.
