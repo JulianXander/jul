@@ -55,6 +55,10 @@
 	-kapitel fortgeschrittene typen: rechnen mit bereichen fehlt, add behält nur die untere grenze
 	-semantische tokens im playground: bräuchte eigene theme-regeln je tokentyp, aus den scopes des shiki-themes abgeleitet
 	-extension erlaubt laut engines noch vscode 1.91 (node 20.9), path-util braucht process.getBuiltinModule (node 20.16 bzw. 22.3), engines anheben
+-fuzzer (docs/entscheidungen.md, Fuzzer als eigenes Skript), offen:
+	-tipp-simulation: eine datei zeichen für zeichen aufbauen und jedes präfix prüfen (wirft nicht, wird fertig), billig und nah am tippen im editor
+	-language server: hover, vervollständigung, definition und umbenennen an zufälligen stellen gültiger und veränderter dateien
+-soundness-test: passt der laufzeitwert zum geprüften typ? (docs/backlog/soundness-test.md)
 -formatter:
 	-roundtrip-test: umbrechen, signal entfernen, zusammenziehen ergibt den ausgangstext
 	-formatter über fuzz und alle dateien in yugioh laufen lassen

@@ -950,6 +950,26 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   Typalgebra mit dem rohen Typ (`upperBoundsOverlap` für „für keinen Aufrufer“, `missesUncaughtChoices` für
   „trifft nur noch abgefangene Zweige“). Kosten in yugioh +0,9 % `assignabilityChecks`.
 
+## Fuzzer als eigenes Skript, ohne Gate
+
+- **04.10.2026, angenommen** (`scripts/fuzz.ts`).
+- **Warum:** Der Language Server prüft beim Tippen ständig kaputten Code. Parser und Checker dürfen dabei nie
+  werfen, müssen fertig werden und Positionen in der Datei melden. Das lässt sich für jede Eingabe prüfen,
+  ohne das richtige Ergebnis zu kennen. Gefunden wurden damit falsche Positionen und eine Endlosrekursion bei
+  rekursiven Records.
+- **Eingaben:** zufällig veränderte Dateien aus `jul-examples`, je Runde ein bis drei Änderungen. Jede Prüfung
+  läuft in einem Worker, sonst hielte eine Endlosschleife den Fuzzer selbst an.
+- **Ende hinter der Datei:** Der Anfang der Zeile nach der letzten gilt als gültiges Ende, der Parser meldet
+  so einen Ausdruck, dem am Dateiende etwas fehlt (`() ?`).
+- **Faltbudget:** Der Fuzzer meldet auch, wenn weit mehr gefaltet wird, als `initialFoldBudget` je Datei
+  erlaubt. Dann stoppt ein leeres Budget die Auswertung nicht. In der Suite steht dafür kein Test, weil schon
+  das Leeren des Budgets etwa 40 ms kostet.
+- **Verworfen:**
+  - Teil der Suite: Er hängt an Zufall und Laufzeit und braucht Sekunden statt Millisekunden. Ein Fund kommt
+    stattdessen als Beispiel in die Suite.
+  - Von der Abdeckung gesteuertes Fuzzing (Jazzer.js): eine Abhängigkeit mehr, veränderte echte Dateien
+    genügten für Funde. Nicht ausprobiert.
+
 ## Mutationstest als eigenes Skript, ohne Gate
 
 - **27.12.2026, angenommen** (`scripts/mutate.ts`, Übersicht in [testnetz.md](testnetz.md)).

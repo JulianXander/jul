@@ -65,7 +65,7 @@ function checkInput(files: { [path: string]: string; }, request: WorkerRequest):
 		}
 		// Das Faltbudget gilt je geprüfter Datei. Ist es leer, darf nichts mehr gefaltet werden: weit
 		// mehr Faltungen heißen, dass ein erschöpftes Budget die Auswertung nicht stoppt (siehe
-		// docs/backlog/fuzz-prototyp.md, Abschnitt "Faltbudget"). Der Faktor 2, weil foldableCall auch
+		// docs/entscheidungen.md, Fuzzer als eigenes Skript). Der Faktor 2, weil foldableCall auch
 		// Builtins wie range zählt, die am Budget vorbeilaufen.
 		const foldLimit = 2 * initialFoldBudget * Object.keys(documents).length;
 		if (checkerStats.foldableCall > foldLimit) {

@@ -103,8 +103,7 @@ stille Lücke war das fehlende `)` am Code-Ende, siehe oben.
 - Korpus ist `jul-examples` und die core-lib. yugioh ist nicht dabei.
 - Anteile sind auf ganze Prozent gerundet und hängen an der Seed.
 - Das Messskript wurde nicht abgelegt. Der Aufbau steht oben, ein Wiederaufbau ist ein kurzes Skript
-  auf `parseCode`. Eine dauerhafte Fassung läge nahe an `scripts/fuzz.ts`
-  (siehe [fuzz-prototyp.md](fuzz-prototyp.md)).
+  auf `parseCode`. Eine dauerhafte Fassung läge nahe an `scripts/fuzz.ts`.
 
 ## Reihenfolge
 

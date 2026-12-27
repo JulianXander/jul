@@ -7,7 +7,7 @@ Invarianten ausführbar machen).
 
 Im Compiler gibt es keine Assertions. Die Invarianten der Pipeline stehen nur in der Doku
 (CLAUDE.md) und werden indirekt von Snapshot und Zähler-Gate abgedeckt, die das **Ergebnis**
-prüfen, nicht den Zustand auf dem Weg dorthin. Der Fuzzer (`fuzz-prototyp.md`) prüft „kein Throw,
+prüfen, nicht den Zustand auf dem Weg dorthin. Der Fuzzer (`scripts/fuzz.ts`) prüft „kein Throw,
 kein Hang, Positionen plausibel“, aber keine fachliche Konsistenz.
 
 ## Idee

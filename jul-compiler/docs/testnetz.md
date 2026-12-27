@@ -68,4 +68,4 @@ der Bereiche und nur bei gleicher Stichprobengröße.
   2 statt 7 ms), der Alarm ist dann falsch. Vor einem Schluss daraus abwechselnd alt gegen neu messen.
 - **Soundness:** Kein Test prüft allgemein, ob der Laufzeitwert eines fehlerfrei geprüften Programms zu
   seinem Typ passt. Property- und Differenztest decken Ausschnitte ab, der Entwurf dafür steht in
-  [backlog/fuzz-prototyp.md](backlog/fuzz-prototyp.md).
+  [backlog/soundness-test.md](backlog/soundness-test.md).
