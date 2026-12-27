@@ -127,16 +127,20 @@ bis ein Aufruf sie liefert.
   `TypeOf(values)/ElementType`, `x/name`). Am Aufruf werden die
   Operanden eingesetzt und die Operation neu ausgerechnet. Die Relationen behandeln alle offenen
   Rechnungen in einem Fall über ihre Operanden (`getOperands`, Tabelle `operations`).
-- **Eine Traversierung, mehrere Modi** (`traversePlaceholders`): Am Aufruf setzt sie die Argumente
-  ein (`dereferenceArgumentTypesNested`), im Rumpf löst sie gegen die Schranken auf
-  (`resolvePlaceholders`). Gefaltet wird dabei nur in den Operationen selbst.
+- **Eine Traversierung, vier Betriebsarten** (`traversePlaceholders`, `TraversalMode`): Einsetzen am
+  Aufruf (`dereferenceArgumentTypesNested`), Ausrechnen (`resolveValueTerms`: `LengthOf`, `KeyOf` und
+  Feldpfade über einen Parameter werden zu ihrem Wert-Term, jeder andere Platzhalter bleibt roh),
+  Nähern (`resolvePlaceholders`, die Schranken-Sicht) und Anzeigen (`toDisplayType`, Hover). Einsetzen
+  und Ausrechnen sind exakt. Gefaltet wird nur in den Operationen selbst. Je Betriebsart verschieden
+  sind nur das Blatt `parameterReference`, `LengthOf`/`KeyOf` und die bedingten Typen.
 - **Zwei Fragen nach „offen“:** `isDeferred` fragt, ob der Typ *als Ganzes* noch auf den Aufrufort
   wartet und deshalb nicht verglichen, normalisiert oder übersetzt werden darf. `hasArgumentSubstitution`
   fragt, ob das Einsetzen irgendwo darin etwas ändern würde. Ein Record mit einem offenen Feld ist als
   Ganzes verwendbar (`isDeferred` false) und hat trotzdem etwas einzusetzen.
 - **Der deklarierte Rückgabetyp gilt immer:** Er ist der Typ jedes Aufrufs, der Rumpf wird nur dagegen
   geprüft. Wer einen genaueren Typ will, schreibt ihn mit Platzhaltern oder bedingt (`:?`) in die
-  Signatur.
+  Signatur. Rückgabe, Annotation und Feld-Annotation im Rumpf werden roh und rigid geprüft (siehe
+  Rigid).
 
 ### Rigid
 
@@ -168,10 +172,28 @@ Die Regel in `isTypeAssignable`:
 
 - Derselbe offene Typ passt (`typeEquals`).
 - Ein Typ ohne Platzhalter passt nicht: Er trifft nicht das Argument jedes Aufrufers.
-- Dazwischen, eine offene Quelle gegen ein anderes offenes Ziel (`xs/1` gegen
-  `TypeOf(xs)/ElementType`), fehlt meist eine Rechenregel: unknown. Die Quelle gegen ihre Schranke
-  aufzulösen hilft nicht, die Schranke sagt über das offene Ziel nichts. Nur `And` und `Or` werden
-  weiter zerlegt, jeder Teil trifft dann selbst auf die Regel.
+- Ein Parameter als Quelle passt, wenn seine Schranke passt, denn ein Aufrufer kann jeden Wert der
+  Schranke übergeben: `y` mit `y: TypeOf(x)` passt auf `TypeOf(x)`, mit `y: Integer` nicht. Zuerst
+  wird die Schranke mit ihren Teilen als Zugriffe auf den Parameter gelesen: `values` mit
+  `values: Or([] List(Any))` passt auf `Or([] List(TypeOf(values)/ElementType))`.
+- Gegen einen bedingten Typ wird je Zweig geprüft, unter der Bedingung, dass er trifft: Die
+  Operanden, die Parameter sind, werden in Quelle und Ergebnis mit dem Kopf verengt und mit den
+  Köpfen davor ausgeschlossen, der Rest ohne Treffer gegen `Never`. `=> a` gegen
+  `TypeOf(a) :? [Integer] => Integer () => Fraction` prüft `And(a Integer)` gegen Integer und
+  `And(a Not(Integer))` gegen Fraction. Steht der bedingte Typ unter einer Bedingung (ein Arm im
+  Rumpf, siehe unten), kommt der Zweig zu ihr hinzu, ein Ausschluss über mehrere Positionen kann
+  einen Zweig dann unmöglich machen. Lässt sich eine Bedingung nicht als Verengung schreiben (ein
+  Operand wie `LengthOf(a)`, ein Ausschluss über mehrere Positionen), wird ein Nein zu unknown.
+- Sonst, eine offene Quelle gegen ein anderes offenes Ziel (`xs/1` gegen `TypeOf(xs)/ElementType`),
+  fehlt eine Rechenregel: unknown. Die Quelle gegen ihre Schranke aufzulösen hilft nicht, die
+  Schranke sagt über das offene Ziel nichts. `And` und `Or` werden weiter zerlegt, jeder Teil trifft
+  dann selbst auf die Regel.
+
+Gibt der Rumpf eine Verzweigung zurück, deren Typ das Subjekt nicht mehr nennt (`Or(§b§ false)` statt
+eines Typs über `x`), wird zusätzlich jeder Arm unter seinem Kopf geprüft, eine unvollständige
+Verzweigung dazu mit `Error` unter dem Rest. Die Arme können nur zusätzlich beweisen: Ihr Ja gilt,
+ihr Nein nur, wenn das Ganze nicht schon Nein ist. Ein bedingter Typ ohne catchAll ist im Rest
+`Never`, der Rumpf darf dort nicht zurückkehren.
 
 **Nur das Ziel ist rigid.** Als Quelle wird ein offener Typ weiter gegen seine Schranke gelesen: In
 `(x: Integer) :> Integer => x` passt `x`, und im Rumpf darf man auf alles zugreifen, was die Schranke
@@ -180,6 +202,51 @@ zusagt (Felder, Elemente, Parameter eines Funktionstyps). Die Schranke sagt, was
 
 Die Regel greift nur, wenn die Relation das offene Ziel zu sehen bekommt. Wer das Ziel vorher mit
 `resolvePlaceholders` auflöst, vergleicht gegen die Schranke, und falscher Code geht still durch.
+Deshalb ist die Schranken-Sicht kein Ziel einer Relation, siehe unten.
+
+### Die Schranken-Sicht
+
+Es gibt drei Sorten von Typen, und sie werden nicht gemischt:
+
+| | entsteht durch | Ziel einer Relation | gespeichert (TypeInfo, Signatur) |
+|---|---|---|---|
+| roh, offen | Inferenz, Deklaration | ja, rigid | ja |
+| mit Argumenten eingesetzt | `dereferenceArgumentTypesNested` | ja, der genaue Typ des Aufrufs | ja |
+| gegen Schranken genähert | `resolvePlaceholders` | nur zum Ausschließen | nein, außer den Stellen unter Fallen |
+
+Die Sicht beantwortet Fragen des Rumpfs: Was hat ein Wert mindestens (Felder, Parameter eines
+Funktionstyps, Elemente)? Als Quelle ist sie richtig. Gegen ein offenes Ziel gibt es zwei Fragen:
+
+- **Passt es für jeden Aufrufer?** `isTypeAssignable` gegen das rohe Ziel, rigid. Das fragen
+  Rumpfprüfung und Aufruf.
+- **Passt es für keinen Aufrufer?** `isNeverAssignable` (nur `true`, wenn der Ausschluss bewiesen
+  ist) gegen die Sicht: Liegt ein Wert nicht in der Schranke, liegt er in keinem Argument. Das fragen
+  Verengung und Analyse, etwa ob ein Feld Empty sein kann. Rigid wäre hier falsch: `Empty` gegen
+  `TypeOf(x)` mit `x: Any` passt rigid nicht, ein Aufrufer darf aber Empty übergeben.
+
+Ein Ja gegen die Sicht heißt nur „passt für irgendeinen Aufrufer“ und ist für keine der beiden Fragen
+die Antwort. `resolvePlaceholders` liefert deshalb eine `UpperBoundView` (eine Marke ohne
+Laufzeitkosten). Ziele von Relationen und Speicherstellen nehmen sie nicht an (`NoUpperBoundView`),
+gewollt umgewandelt wird nur in `isNeverAssignable`. Die Marke findet nur direkte Flüsse, ein
+abgeleiteter Wert verliert sie.
+
+**Die Sicht ist nur mit Varianz eine obere Schranke.** Unter `Not` und an der Parameterposition
+eines Funktionstyps kehrt sich die Richtung um. Die Traversierung trägt die Richtung der Stelle
+(`flipVariance`, ohne Ausnahme): Oben wird ein freier Platzhalter zu seiner Schranke, unten zu
+`Never`. Ohne das wurde `And(Integer Not(TypeOf(b)))` zu `Never` und `(a: TypeOf(y)) :> Any` zu
+einer Funktion für jedes Integer. Zwei Rechnungen hängen nicht an der Richtung:
+
+- Der Operand von `LengthOf` und `KeyOf` wird zur Term-Form ausgerechnet, oben wie unten: Die Länge
+  genau dieses Werts ist keine Näherung. Ohne Term (eine Quelle ohne Pfad) wird genähert.
+- Ein bedingter Typ entscheidet seinen Zweig auf den exakten Formen: „trifft sicher“ rigid gegen den
+  Kopf, „trifft sicher nicht“ über die oberen Schranken. Genähert werden nur die Ergebnisse, oben die
+  Vereinigung der Zweige, die treffen können, unten nur einer, der sicher trifft.
+
+Die Anzeige (`toDisplayType`) setzt die Schranke nur ein, wo sie eine obere Schranke ist, an einer
+Stelle mit umgekehrter Richtung bleibt der Name: `(x: Integer y: TypeOf(x)) => y` zeigt
+`(x: Integer y: TypeOf(x)) -> Integer`, der Parameter eines Callback-Parameters steht doppelt
+umgekehrt und zeigt die Schranke. Eine eingesetzte Schranke trägt den Wert-Term des Parameters.
+Meldungen zeigen dagegen den rohen Typ, mit dem der Checker rechnet.
 
 ## Längen und Schlüssel als Werte
 
@@ -217,7 +284,7 @@ Argument umgeschrieben, in einem Rückgabetyp bleibt nur ein Term einer Top-Leve
   der core-lib. Danach kennt der Funktionstyp die Identität nicht mehr.
 - **Kein Teil einer Signatur ohne Öffnen.** Wer `ParamsType`, `ReturnType` oder die Fakten ohne den
   Funktionstyp weiterverwendet, öffnet sie: mit den Schranken (`openWithBounds`, etwa `/ReturnType`
-  und der Hover über `eraseToBounds`), mit Variablen (`openWithVariables`, wenn es um den Verweis
+  und der Hover über `toDisplayType`), mit Variablen (`openWithVariables`, wenn es um den Verweis
   selbst geht) oder durch Einsetzen der Argumente (`dereferenceArgumentTypesNested`, am Aufruf und
   bei den Branches eines `?`). Ungeöffnet trüge der Teil *lose* gebundene Referenzen, außerhalb
   ihres Binders. Mit `JUL_VERIFY_BOUND_REFERENCES=1` (in den Tests gesetzt) wirft eine lose Referenz.
@@ -282,15 +349,16 @@ Schnitt (`getLookupType`). Ein Feld zu verengen beweist auch etwas über die Que
   `access`, `parameterReference` und `parameters` ist die Prüfung bewusst nachsichtig und
   liefert unknown, das ist nicht „ist zuweisbar". Wer unknown als „passt nicht“ liest, macht etwa aus
   `NonZeroInteger` ein `Never`.
-- **rawType und dereferencedType nicht vermischen.** Wer auf dem einen nachschlägt und anhand des
-  anderen entscheidet, bekommt Falschfehler: die Verengung erzeugt im rawType ein `and` mit
-  Platzhalter, auf dem `dereferenceNameFromObject` nur einen aufgeschobenen Zugriff liefert, während
-  der aufgelöste Typ ein `dictionaryLiteral` mit dem gesuchten Feld ist.
+- **Roh und Sicht nicht vermischen** (die drei Sorten unter „Die Schranken-Sicht“). Wer auf dem einen
+  nachschlägt und anhand des anderen entscheidet, bekommt Falschfehler: die Verengung erzeugt im
+  rohen Typ ein `and` mit Platzhalter, auf dem `dereferenceNameFromObject` nur einen aufgeschobenen
+  Zugriff liefert, während die Sicht ein `dictionaryLiteral` mit dem gesuchten Feld ist.
 - **Ein aufgelöster Typ hat seine Generizität verloren.** `resolvePlaceholders` macht aus einem
   Platzhalter wie `TypeOf(a)/ElementType` den deklarierten Typ, aus Nicht-Auflösbarem `Any`. Nur die
   eigenen Parameter eines Funktionstyps darin bleiben gebunden: `(x: Integer) :> TypeOf(x)` übersteht
   das Auflösen, `TypeOf(a)` als freier Verweis auf einen Parameter des Rumpfs nicht. Als Ziel einer
-  Relation taugt das Ergebnis deshalb nie (siehe Rigid). Das Ergebnis wird trotzdem gespeichert, wo ein Platzhalter sonst nicht erkannt würde (Spread in
+  Relation taugt das Ergebnis deshalb nur zum Ausschließen (`isNeverAssignable`, siehe „Die
+  Schranken-Sicht“). Das Ergebnis wird trotzdem gespeichert, wo ein Platzhalter sonst nicht erkannt würde (Spread in
   Listen, Tupeln und Dictionaries, Nachschlagen nach einer Verengung, erwarteter Callback-Typ am
   Aufruf). Nur der Rückgabetyp einer aufgerufenen Funktion behält einen bloßen
   Platzhalter-Empfänger roh (`returnPrefixArgumentType`). Neue Stellen, die einen Typ speichern,

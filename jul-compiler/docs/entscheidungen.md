@@ -10,6 +10,67 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Schranken-Sicht vom Typ getrennt, Rumpf rigid geprüft
+
+- **27.12.2026, angenommen** (umgesetzt, `checker/type-algebra.ts`, `checker/checker.ts`,
+  `checker/check-result.ts`, Hover und Signaturhilfe im Language Server). Das Konzept steht in
+  [typsystem.md](typsystem.md), Abschnitte „Rigid“ und „Die Schranken-Sicht“.
+- **Anlass:** Rückgabe und Annotation lösten vor dem Vergleich beide Seiten gegen die Schranken auf.
+  `(x: Integer) :> TypeOf(x) => 5`, `(x: Integer y: Integer) :> TypeOf(x) => y` und `z: TypeOf(x) = 5`
+  gingen still durch, ebenso ein Rumpf, der einen bedingten Rückgabetyp nur in der Vereinigung seiner
+  Zweige erfüllte (`=> 0.5` gegen `[Integer Integer] => Integer () => Fraction`). Ob die Regel für
+  offene Ziele galt, entschied jede Aufrufstelle selbst, indem sie das Ziel vorher auflöste oder nicht.
+- **Was gilt:** Drei Sorten von Typen (roh, eingesetzt, Schranken-Sicht), zwei Fragen an ein offenes
+  Ziel (`isTypeAssignable` „für jeden Aufrufer“, `isNeverAssignable` „für keinen“), die Sicht mit der
+  Marke `UpperBoundView` und nur mit Varianz genähert. Eine Traversierung mit vier Betriebsarten wie
+  `TypeMap` in Scala 3. Der Rumpf wird rigid geprüft, mit Rechenregeln für offene Quellen (Parameter
+  über seine Schranke, bedingtes Ziel je Zweig unter einer Bedingung aus Treffern und Ausschlüssen,
+  Rückgabe je Arm einer Verzweigung). Die Argumente einer Typfunktion (`Tree(T)`) werden gleichläufig
+  traversiert: Ein Alias mit Argumenten entsteht nur bei der Selbstanwendung im eigenen Rumpf, jede
+  andere Anwendung wird gefaltet, und in core-lib, Beispielen und yugioh steht kein solches Argument an
+  einer Parameterposition (geprüft 26.12.2026).
+- **Verworfen:**
+  - Die Grenze zwischen rohem und eingesetztem Typ zu ziehen. Beide sind exakt und taugen als Ziel,
+    verlustbehaftet ist nur die Sicht.
+  - Die Großzügigkeit bei bedingten Typen (Rumpf gegen die Vereinigung aller Zweige). Ein Aufruf liest
+    den Zweig, den seine Argumente treffen, also wird je Zweig geprüft.
+  - Die Sicht als Ziel ganz zu verbieten. „Passt für keinen Aufrufer“ ist gegen die Sicht richtig und
+    gegen das rohe Ziel falsch (`Empty` gegen `TypeOf(x)` mit `x: Any`).
+  - Die Marke als vollständigen Schutz. TypeScript typisiert strukturell, ein abgeleiteter Wert
+    verliert die Marke. Die Stellen, die sie nicht findet, wurden einzeln durchgesehen.
+  - Unabhängige Flags im Kontext der Traversierung (`argument`, `valueTerms`, `contravariant`). Sie
+    gelten nur in bestimmten Kombinationen und brauchten Ausnahmen beim Umkehren der Richtung. Die
+    Richtung gehört zur Stelle, die Betriebsart ist ein Wert.
+  - Eine eigene Rekursion für die Näherung wie `TypeApproximator` in Kotlin. Sie verdoppelte den
+    Abstieg (Öffnen der Funktionstypen, Operationen), die Betriebsarten unterscheiden sich nur an drei
+    Typarten.
+  - Die Sicht ohne Varianz (`resolvePlaceholders` ersetzte überall durch die Schranke). Unter `Not`
+    und an Funktionsparametern ist das eine Untermenge, `And(Integer Not(TypeOf(b)))` wurde `Never`.
+  - Die Signatur eines Aufrufs gleich beim Prüfen zu bilden. Das zweite Einsetzen kostete etwa 4 %
+    auf yugioh, sie entsteht erst beim Lesen (Hover, Signaturhilfe).
+  - Ein Aufruf eines Parameters mit `TypeOf(f)/ReturnType`, dazu ein frischer Term für `KeyOf` über
+    einen Typ-Platzhalter und „ein disjunkter Choice macht den Schnitt unpassend“. Zurückgenommen,
+    weil die Flicken die Ursache verdecken (Wert- und Typ-Platzhalter ungetrennt), offen in
+    [backlog/aufruf-eines-parameters.md](backlog/aufruf-eines-parameters.md).
+- **Messung** (yugioh, parse+check, HEAD und neuer Stand abwechselnd im selben Zeitraum): HEAD 26,2
+  und 26,4 s, neu 26,2 und 25,8 s, neutral. Zähler-Baseline: `resolvePlaceholders` 5261 → 4616,
+  `getTypeError` 5831 → 5916.
+
+## Fallunterscheidung als Formel über `TypeOf` statt bedingtem Typ
+
+- **27.12.2026, verworfen.** Die drei Tests dazu sind gestrichen.
+- **Idee:** Ein Rückgabetyp unterscheidet Fälle über `And` und `Or` der Parametertypen, etwa
+  `Or(And(Integer TypeOf(a) TypeOf(b)) And(Fraction Or(TypeOf(a) TypeOf(b))))` für eine Subtraktion,
+  die bei zwei Integern Integer und sonst Fraction liefern soll, auch hinter einer Typfunktion.
+- **Begründung:** Die Formel sagt etwas anderes. `And(TypeOf(a) TypeOf(b))` ist der Schnitt der beiden
+  Werte, nicht „beide sind Integer“, bei `a = 3`, `b = 1` also schon `Never`. `And(Fraction Or(…))` ist
+  eine Fraction, die gleich `a` oder `b` ist. Kein Rumpf erfüllt das, seit der Rumpf gegen den rohen
+  Rückgabetyp geprüft wird, meldet der Checker es. Eine richtige Formel ohne Fallunterscheidung gibt es
+  nicht.
+- **Was gilt:** Der bedingte Typ `(TypeOf(a) TypeOf(b)) :? [Integer Integer] => … () => …`, wie bei
+  `subtract` in der core-lib. Er steht nur im Rückgabetyp (JUL5153 außerhalb). `:?` in einer
+  Typfunktion ist eine offene Ausbaustufe, siehe [backlog/conditional-types.md](backlog/conditional-types.md).
+
 ## Gebundene und freie Parameter-Referenzen
 
 - **25.12.2026, angenommen** (umgesetzt, `checker/type-algebra.ts`, `syntax-tree.ts`,
@@ -41,10 +102,17 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   mit den Argumenten eingesetzt) und Prüf-Helfer der Tests.
 - **Verworfen: die Schranke am gebundenen Verweis** (`upperBound`). Sie doppelte die Parameterliste
   und musste beim Schließen je Parameter berechnet werden, beim Öffnen steht sie ohnehin dort.
-- **Meldungen zeigen den Funktionstyp generisch, der Hover mit Schranken.** Eine Meldung zeigt den
-  Typ, mit dem der Checker rechnet: Mit Schranken sähe `(x: Integer) -> TypeOf(x)` aus wie
-  `(x: Integer) -> Integer`, und eine Meldung, deren Unterschied in dieser Beziehung liegt, zeigte
-  zwei gleich aussehende Seiten. Der Hover beantwortet „was kommt ungefähr heraus“ (`eraseToBounds`).
+- **Meldungen zeigen den Funktionstyp generisch, der Hover mit Schranken, wo sie stimmen.** Eine
+  Meldung zeigt den Typ, mit dem der Checker rechnet: Mit Schranken sähe `(x: Integer) -> TypeOf(x)`
+  aus wie `(x: Integer) -> Integer`, und eine Meldung, deren Unterschied in dieser Beziehung liegt,
+  zeigte zwei gleich aussehende Seiten. Der Hover beantwortet „was kommt ungefähr heraus“
+  (`toDisplayType`): Er setzt die Schranke nur ein, wo sie eine obere Schranke ist, an einer Stelle
+  mit umgekehrter Richtung (Parameter, `Not`) bleibt der Name, `(x: Integer y: TypeOf(x)) => y` zeigt
+  `(x: Integer y: TypeOf(x)) -> Integer`. Die Signaturhilfe setzt die Argumente des Aufrufs ein.
+  Verworfen: die Schranke überall einsetzen (an einem Parameter ist sie keine Schranke, `y: Integer`
+  ließe Argumente zu, die der Aufruf ablehnt), den Hover roh wie TypeScript oder Kotlin (an jedem
+  Ausdruck `TypeOf(index)` statt `GreaterInteger(0)`) und die Sicht des Checkers anzeigen (`Never` an
+  jedem Callback-Parameter, der an einem äußeren Parameter hängt).
 - **Messung** (yugioh, parse+check, Basis und neuer Stand abwechselnd im selben Lauf): der geöffnete
   Abstieg allein +16 % (23,9 s gegen 27,8 s), vor allem GC, Neubauten nicht internierter Funktionstypen
   und Schlüssel-Strings. Mit internierten Funktionstypen und Verweisen (Hash statt Schlüssel-String),
