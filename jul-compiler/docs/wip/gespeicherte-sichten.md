@@ -40,6 +40,65 @@ Jeder Schritt mit rotem Test vorher, Bench vorher und nachher, yugioh und Beispi
    Schranke) als Funktionen der Typalgebra anbieten, die roh nehmen. Dann kann außerhalb der
    Typalgebra niemand eine Sicht erzeugen, und die Marke `UpperBoundView` wird überflüssig.
 
+## Schritt 5: Einteilung
+
+Eine Sicht direkt zu speichern verhindert TypeScript schon (`TypeInfo.type: NoUpperBoundView`). Die
+gespeicherten Sichten entstanden über Ableitungen: Ein Feld, ein Element, ein Alias einer Sicht oder das
+Ergebnis von `dereference…` auf ihr ist ein gewöhnlicher `CompileTimeType` ohne Marke. Gegen solche
+Ableitungen hilft nur, dass außerhalb der Typalgebra keine Sicht entsteht.
+
+**Grundsatz:** Die Typalgebra gibt nach außen nur rohe Typen und Antworten. Wer die Gestalt eines offenen
+Typs braucht, bekommt sie beschrieben: oben die Form der Schranke, darunter Zugriffe auf genau diesen
+Wert (`describeCollectionByAccesses`, erweitert um Funktionen und Streams). So ein Typ ist roh und darf
+gespeichert werden. Wer eine Antwort braucht (ist es eine Funktion, ein Literal, passt es in Boolean),
+fragt die Typalgebra mit dem rohen Typ.
+
+Stand 27.12.2026, 45 Aufrufe außerhalb von `type-algebra.ts` (ohne Tests):
+
+1. **Lecks: Eine Ableitung der Sicht kann gespeichert werden.** Zuerst, mit rotem Test je Stelle.
+   - `checker.ts`, Index- und Namenszugriff: Ohne Treffer auf dem rohen Typ wird auf der Sicht
+     nachgeschlagen (`?? dereferenceIndexFromObject(…, sourceType)`), das Ergebnis wird der Typ des
+     Ausdrucks.
+   - `checker.ts`, Spread in einem Dictionary-Typ (`[...T]`): Die Felder der Schranke werden Felder des
+     Literals.
+   - `checker.ts`, `getSubjectNarrowedType`: Der verengte Typ des Subjekts entsteht aus der Sicht und wird
+     zum Typ des Parameters im Zweig.
+   - `checker.ts`, Funktionstyp eines offenen Verweises (`getCalledFunctionType`, Fall „anderer offener
+     Verweis“): Die Funktion der Schranke wird zurückgegeben, ihr Rückgabetyp wird zum Typ des Aufrufs.
+     Beschrieben wäre er `TypeOf(f)/ReturnType`.
+   - Branch-Abdeckung (`createBranchCoverage` an zwei Stellen in `checker.ts`, `branch-coverage.ts`): Der
+     Rest vor einem Zweig entsteht aus der Sicht der Argumente und verengt die Parameter im Zweig.
+2. **Antworten über die Gestalt.** Ersetzt durch Fragen an die Typalgebra mit rohem Typ:
+   ist eine Funktion (`checker.ts` dreimal, Vervollständigung), ist ein unendlicher Stream (`checker.ts`,
+   `stream-lifetime.ts`), Gruppen einer Regex, kann Felder neben Empty haben, hat Elemente für einen Spread,
+   ist sicher keine Kollektion, ist ein einzelner Wert, ist ein Boolean-Literal, Parameterliste für die
+   Prüfung überzähliger Argumente, Feldsymbole für die Navigation, Laufzeittests des Branchings
+   (`branch-dispatch.ts` dreimal), Feld eines importierten Moduls und Integer-Grenzen im Emitter.
+3. **Quelle gegen ein festes Ziel** (`subtypeRelation(upperBoundOf(r), Boolean)`, Import gegen seinen
+   deklarierten Typ, Typguard gegen Type, Funktion gegen eine beliebige Funktion, Integer und Float im
+   Emitter): Ein Ja der Schranke gilt für jeden Wert, das ist korrekt. Die Typalgebra vergleicht einen
+   offenen Parameter als Quelle ohnehin über seine Schranke, die Stellen übergeben den rohen Typ. Wo eine
+   Rechnung als Quelle dann unbekannt bleibt, bekommt die Typalgebra die Regel, nicht der Aufrufer.
+4. **Anzeige** (Meldungen JUL5010 und Dereferenzierung, Aufruftext für Meldungen, Hover und
+   Vervollständigung im Language Server, Checker-Snapshot): eine Funktion, die den rohen Typ nimmt und den
+   Text der Schranke liefert. Kein Typ verlässt sie.
+
+Stand der Lecks (1):
+- Index- und Namenszugriff: Der Rückfall auf die Sicht ist entfernt. Er griff weder in der Suite noch in
+  yugioh noch in den Beispielen (gezählt in einer Kopie), ein roter Test war deshalb nicht möglich. Die
+  Sicht bleibt dort nur für Fehlermeldung und die Prüfung, ob ein Feld nachweislich fehlt.
+- Spread in einem Record-Typ: behoben, `[...TypeOf(x)]` hat die Felder als Zugriffe auf x.
+- `getSubjectNarrowedType`: behoben, verengt wird der rohe Typ.
+- `getCalledFunctionType`: offen, hängt am Backlog-Thema [aufruf-eines-parameters.md](../backlog/aufruf-eines-parameters.md).
+  Den Rückgabetyp roh zu beschreiben war dort ein zurückgenommener Versuch, es fehlt die Unterscheidung
+  zwischen Platzhaltern für einen Wert und für einen Typ. Auch der Fall `parameterReference` gibt die
+  Funktion der Schranke zurück.
+- Branch-Abdeckung: kein Leck. `narrowArgumentType` schneidet jeden Teil mit dem rohen Typ des Arguments,
+  das Ergebnis bleibt Teilmenge davon. Test `branch-rest-of-parameter-stays-this-parameter` als Wächter.
+
+Reihenfolge: erst die Lecks (1), dann (3), (2) und (4), danach `upperBoundOf` nicht mehr exportieren. Die
+Marke `UpperBoundView` bleibt innerhalb der Typalgebra, solange sie dort Verwechslungen verhindert.
+
 ## Stand
 
 - **Schritt 1 umgesetzt** (27.12.2026). `accessOpenTypeValue` in `checker/type-algebra.ts`, für Namen

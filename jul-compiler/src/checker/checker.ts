@@ -1725,11 +1725,10 @@ function withNarrowedCondition(
 	const subjectPath = getAccessPath(subject, scopes);
 	const facts = predicateCall.facts;
 	const getSubjectNarrowedType = createLazyType(() => {
-		// Aufgelöst: Ein Parameter steht hier noch als Platzhalter, und unter Not entscheidet die
-		// Typalgebra die Zuweisung erst über den aufgelösten Typ.
-		const currentType = upperBoundOf((subjectPath && getNarrowedType(narrowedTypes, subjectPath.symbol, subjectPath.keys))
+		// Roh: Verengt bleibt das Subjekt genau dieser Wert, nur mit dem Wissen aus dem Prädikat.
+		const currentType = (subjectPath && getNarrowedType(narrowedTypes, subjectPath.symbol, subjectPath.keys))
 			?? getTypeInfo(checkResult, subject)?.type
-			?? builtinAny);
+			?? builtinAny;
 		const conditionType = getConditionType();
 		if (subtypeRelation(conditionType, coreBuiltInSymbolTypes.true!) === 'yes') {
 			return createNormalizedIntersectionType([currentType, facts.ifTrue]);
@@ -3148,11 +3147,14 @@ function inferType(
 					}
 					case 'spread': {
 						setInferredType(field.value, typeContext, undefined, checkContext);
-						// upperBoundOf/readAsType nötig: die Quelle steht als Typausdruck
-						// (TypeOf(dictionaryLiteral)) da, nicht als Wert - dieselbe Begründung
-						// wie beim Spread in case 'dictionary'.
-						const spreadType = getTypeInfo(checkContext.result, field.value)
-							&& resolveAlias(readAsType(upperBoundOf(getTypeInfo(checkContext.result, field.value)!.type)));
+						// readAsType nötig: die Quelle steht als Typausdruck (TypeOf(dictionaryLiteral))
+						// da, nicht als Wert. Mit Platzhalter sind ihre Felder Zugriffe auf genau diesen
+						// Wert: [...TypeOf(x)] hat das Feld TypeOf(x)/a, nicht das der Schranke von x.
+						const rawSpreadType = getTypeInfo(checkContext.result, field.value)
+							&& readAsType(getTypeInfo(checkContext.result, field.value)!.type);
+						const spreadType = rawSpreadType && resolveAlias(containsPlaceholder(rawSpreadType)
+							? describeCollectionByAccesses(rawSpreadType)
+							: rawSpreadType);
 						if (isDictionaryLiteralType(spreadType)) {
 							for (const key in spreadType.Fields) {
 								fields[key] = getOwnLiteralField(spreadType.Fields, key)!;
@@ -3781,12 +3783,9 @@ function inferType(
 					if (nestedKey.name < 1) {
 						return { type: builtinInvalid };
 					}
-					const sourceType = upperBoundOf(getTypeInfo(checkContext.result, source)!.type);
-					// Auf dem rohen Typ. Ohne Treffer auf dem aufgelösten nachsehen, bevor der Index als
-					// daneben gilt.
-					const dereferencedType = dereferenceKeyFromRawSource(nestedKey.name, getTypeInfo(checkContext.result, source)!.type)?.type
-						?? dereferenceIndexFromObject(nestedKey.name, sourceType);
+					const dereferencedType = dereferenceKeyFromRawSource(nestedKey.name, getTypeInfo(checkContext.result, source)!.type)?.type;
 					if (!dereferencedType) {
+						const sourceType = upperBoundOf(getTypeInfo(checkContext.result, source)!.type);
 						// Zwei verschiedene Aussagen: die Art passt nicht zur Quelle (beweisbar
 						// falsch, unabhängig von der Länge) oder der Index liegt daneben (nur
 						// beweisbar, wenn die Länge feststeht).
@@ -3816,11 +3815,10 @@ function inferType(
 						return { type: builtinAny };
 					}
 					const sourceType = upperBoundOf(getTypeInfo(checkContext.result, source)!.type);
-					// Wie beim Index: erst auf dem rohen Typ, ohne Treffer auf dem aufgelösten, bevor das
-					// Feld als fehlend gilt.
-					const rawDereferencedType = dereferenceKeyFromRawSource(fieldName, getTypeInfo(checkContext.result, source)!.type)?.type;
+					// Gespeichert wird der Zugriff auf den rohen Typ. Die Schranke sagt nur, ob das Feld
+					// nachweislich fehlt.
+					const dereferencedType = dereferenceKeyFromRawSource(fieldName, getTypeInfo(checkContext.result, source)!.type)?.type;
 					const resolvedDereferencedType = dereferenceNameFromObject(fieldName, sourceType);
-					const dereferencedType = rawDereferencedType ?? resolvedDereferencedType;
 					if (!dereferencedType
 						|| (awaitsCallSite(dereferencedType) && !resolvedDereferencedType)) {
 						// Ein Zugriff über einen unaufgelösten Verweis (parameterReference/

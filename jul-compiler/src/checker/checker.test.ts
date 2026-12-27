@@ -10016,6 +10016,35 @@ f = (s: S) :> Any =>
 		() => 0
 	x`)).to.deep.equal([]);
 	});
+	// Der Rest ist genau dieses x ohne die Integer, nicht irgendein Text.
+	it('branch-rest-of-parameter-stays-this-parameter', () => {
+		expect(errorCodes(`f = (x: Or(Integer Text)) =>
+	x ?
+		[Integer] => []
+		(rest) =>
+			q: TypeOf(rest) = §a§
+			q`)).to.deep.equal([5000]);
+	});
+	// Verengt bleibt value genau dieses value, nur mit dem Wissen > 1: Die 5 ist nicht jedes value.
+	it('predicate-narrowed-parameter-stays-this-parameter', () => {
+		expect(errorCodes(`f = (value: Integer) =>
+	value.greaterInteger(1) ?
+		[true] =>
+			q: TypeOf(value) = 5
+			q
+		[false] => []`)).to.deep.equal([5000]);
+	});
+	// TypeOf(x) ist der Typ genau dieses x, sein Feld a ist x/a, nicht irgendein Integer.
+	it('record-type-spread-of-type-of-parameter-keeps-its-fields', () => {
+		expect(errorCodes(`f = (x: [a: Integer]) =>
+	v: [...TypeOf(x) b: Text] = [a = 5 b = §§]
+	v`)).to.deep.equal([5000]);
+	});
+	it('record-type-spread-of-type-of-parameter-accepts-its-fields', () => {
+		expect(errorCodes(`f = (x: [a: Integer]) =>
+	v: [...TypeOf(x) b: Text] = [a = x/a b = §§]
+	v`)).to.deep.equal([]);
+	});
 	// x liegt im Zweig TypeOf(x), also in der Union.
 	it('parameter-against-union-with-its-type-is-no-error', () => {
 		expect(errorCodes(`f = (x: Text) :> Or(TypeOf(x) Integer) => x`)).to.deep.equal([]);
