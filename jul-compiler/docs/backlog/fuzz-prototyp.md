@@ -65,11 +65,7 @@ unverändert.
 
 ## Ausbaustufen (nur bei Nutzen)
 
-1. **Typalgebra-Gesetze** mit fast-check und einem `Arbitrary<CompileTimeType>`: Reflexivität und
-   Symmetrie von `typeEquals`, Idempotenz und Kommutativität von `createNormalizedUnionType` /
-   `createNormalizedIntersectionType`, Transitivität der Zuweisbarkeit, Kontravarianz an der
-   Parameterposition. Gehört als kleine Property-Tests in die Suite, wenn sie unter ~50 ms
-   bleiben, sonst ins Skript.
+1. **Typalgebra-Gesetze** als Property-Tests in der Suite: steht als Aufgabe in der `TODO`.
 2. **Tipp-Simulation**: Datei Zeichen für Zeichen aufbauen, jedes Präfix prüfen (Throw, Zeit).
    Billige Erweiterung von Schritt 3 oben und sehr nah an der Nutzung im Language Server.
 3. **Language Server**: zufällige Positionen für Hover, Completion, Definition und Rename auf

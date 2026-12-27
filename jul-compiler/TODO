@@ -92,6 +92,13 @@
 -formatierer der imports sortiert
 ?transform in corelib map auch in parameter position als function färben
 -fuzzer findings fixen
+-typalgebra-gesetze als property-tests in type-algebra.test.ts, nach der vorlage "Eigenschaften" in runtime.test.ts:
+	-generator für zufällige typen mit begrenzter tiefe: primitive, literale, grenzen, List, Tuple, Dictionary, Or, And, Not, funktionstypen, dazu Any, Never und Empty
+	-typeEquals: reflexiv, symmetrisch
+	-createNormalizedUnionType und createNormalizedIntersectionType: idempotent, reihenfolge der argumente egal
+	-isSubtypeOf: jeder typ ist teilmenge von sich selbst, A und B sind teilmenge von Or(A B), And(A B) ist teilmenge von A und B, transitiv, kontravariant an der parameterposition
+	-die antwort ist dreiwertig: unknown ist kein verstoß, nur ein falsches ja oder nein. zählen, wie oft unknown kommt, sonst prüft der test unbemerkt nichts
+	-laufzeit: höchstens ~50 ms in der suite, sonst in ein eigenes skript
 -unmögliche typen an der ursache melden (plan in docs/three-valued-assignability.md, abschnitt Never):
 	-warnung an einem parameter vom typ Never: nie aufrufbar
 	-:? ohne passenden zweig am aufrufort: gibt es dafür schon eine meldung?
@@ -117,7 +124,9 @@
 -grenzen in der arithmetik (docs/typberechnung-im-rueckgabetyp.md): Add für add umgesetzt, offen
 	-literal-unions genau statt über die untere grenze: Or(1 2).add(1) = Or(2 3)
 	-Multiply (vorzeichenregeln), Subtract (braucht obere grenzen)
-	-Greater mit Fraction- oder Float-Wert als grenze
+	-Greater mit Fraction-Wert als grenze
+	-bereich im ergebnistyp von float-rechnungen weitertragen: addFloat zweier werte aus 0 bis 1 ergibt 0 bis 2.
+	 heute nur Float, der bereich wirkt also nur für eine rechnung. macht die angezeigten typen länger
 	-ein aufruf im rückgabetyp faltet nicht am aufrufort: -> Greater(add(a 1)) ergibt Greater(Integer),
 	 Greater mit nicht konstantem wert wird zudem still akzeptiert
 	-anzeige: And(Integer Greater(0)) als PositiveInteger wiedererkennen
