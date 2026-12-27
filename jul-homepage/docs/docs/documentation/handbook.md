@@ -508,6 +508,80 @@ Wer einen importierten Wert weitergeben will, bindet ihn mit einer Definition.
 Eine Datei darf sich nicht selbst importieren, auch nicht über andere Dateien
 ([JUL3180](error-codes#jul3180)). Ein zyklischer Import hält Build und Testlauf auf.
 
+Für Funktionen aus `.ts`- und `.js`-Dateien gelten eigene Regeln, siehe [TypeScript und
+JavaScript](#typescript-und-javascript).
+
+Mit einem Typ als zweitem Argument hat der Import diesen Typ. Der Compiler prüft den Wert der Datei
+dagegen (JUL3170):
+```
+cards = import(§./cards.json§ Dictionary([name: Text attack: Integer]))
+```
+Ohne Typ hat ein JSON-Import den Typ seines Literals. Mit Typ lässt sich der Wert wie jeder andere
+benutzen, zum Beispiel `cards.getField(key)` mit einem Schlüssel, der erst zur Laufzeit feststeht.
+
+Eine Datei über 1 MB hat ohne Typ den Typ `Any`. Mit Typ prüft der Build sie trotzdem, der Editor
+lädt sie nicht und übernimmt den Typ ungeprüft.
+
+TODO value, definitions import
+TODO json, yaml
+
+### TypeScript und JavaScript
+Eine Funktion aus einer `.ts`-Datei hat in Jul den Typ ihrer Signatur. Der Compiler übernimmt die
+Signatur, prüft aber weder den Rumpf noch die Werte, die zur Laufzeit zurückkommen. Stimmt die
+Signatur nicht, rechnet Jul mit einem falschen Typ weiter.
+
+In einer `.js`-Datei gibt es keine Signatur: Parameter und Rückgabewert sind `Any`, auch mit Typen im
+JSDoc.
+
+#### Übersetzung der Typen
+| TypeScript | Jul |
+|---|---|
+| `string` | `Text` |
+| `boolean` | `Boolean` |
+| `number` | `Float` |
+| `bigint` | `Integer` |
+| `undefined`, `void` | `Empty` |
+| `T[]`, `Array<T>` | `List(T)` |
+| `Record<string, T>`, `{ [key: string]: T }` | `Dictionary(T)` |
+| `{ a: T; b?: U }` | `[a: T b?: Or([] U)]` |
+| `A \| B` | `Or(A B)` |
+| `'a'`, `true` | `§a§`, `true` |
+| `(x: T) => U` | `(x: T) :> U` |
+| `Error` | `Error` |
+| `any`, `unknown` | `Any` |
+
+Ein `type`-Alias aus derselben Datei steht für seinen Typ. Alles andere wird `Any`, zum Beispiel ein
+Interface, ein Tupel, `Promise<T>` und ein Alias mit Typparametern oder aus einer anderen Datei. Ein
+optionaler Parameter (`b?: T` oder mit Standardwert) hat den Typ `Or([] T)`.
+
+#### Regeln für TS-Funktionen
+Damit der Typ in Jul stimmt, hält sich die TS-Funktion an diese Regeln:
+
+- **Leer ist `undefined`:** Eine List und ein Dictionary haben in Jul mindestens ein Element. Kann das
+  Ergebnis leer sein, liefert die Funktion `undefined` statt `[]` oder `{}`, mit `| undefined` im Typ.
+- **Kein `null`:** Im Typ ist es ein Fehler ([JUL3160](error-codes#jul3160)).
+- **Zahlen sind endlich:** Statt `NaN` oder `Infinity` liefert die Funktion `undefined` oder einen
+  `Error`, mit `| undefined` oder `| Error` im Typ.
+- **Fehler werden zurückgegeben:** Eine geworfene Exception fängt Jul nicht ab, sie bricht das Programm
+  ab. Ein `Error` als Rückgabewert ist dagegen ein gewöhnlicher Wert (siehe [Error](#error)).
+
+```ts
+export function getNames(text: string): string[] | undefined {
+	const names = text.split(',').filter(name => name !== '');
+	return names.length ? names : undefined;
+}
+export function readNumber(text: string): number | Error {
+	const result = Number(text);
+	return Number.isFinite(result) ? result : new Error(`Keine Zahl: ${text}`);
+}
+```
+```
+(getNames readNumber) = import(§./util.ts§)
+# getNames: (text: Text) ~> Or(Empty List(Text))
+# readNumber: (text: Text) ~> Or(Float Error)
+```
+
+#### Reinheit
 Funktionen aus `.ts`- und `.js`-Dateien gelten als unrein (`~>`). Mit `@pure` im JSDoc gelten sie
 als rein (`->`), geprüft wird das nicht. Hat die Funktion einen Parameter, der eine Funktion
 aufnehmen kann (ein Callback, `any` oder ein Parameter ohne Annotation), gilt für sie die
@@ -524,6 +598,7 @@ export function show(text: string): void { console.log(text); }
 # show: (text: Text) ~> Empty
 ```
 
+#### bigint und Integer
 TS-`bigint` wird zu `Integer`. An der Grenze wandelt der Compiler um: Die TS-Funktion bekommt
 `bigint`, Jul bekommt Integer in seiner Laufzeitdarstellung zurück (siehe [Integer zur
 Laufzeit](#zur-laufzeit)), auch in Listen, Records und Callbacks. Das kostet je Aufruf. Für oft
@@ -540,20 +615,6 @@ export function next(value: CanonicalInteger): CanonicalInteger {
 	return result <= maxSafe && result >= -maxSafe ? Number(result) : result;
 }
 ```
-
-Mit einem Typ als zweitem Argument hat der Import diesen Typ. Der Compiler prüft den Wert der Datei
-dagegen (JUL3170):
-```
-cards = import(§./cards.json§ Dictionary([name: Text attack: Integer]))
-```
-Ohne Typ hat ein JSON-Import den Typ seines Literals. Mit Typ lässt sich der Wert wie jeder andere
-benutzen, zum Beispiel `cards.getField(key)` mit einem Schlüssel, der erst zur Laufzeit feststeht.
-
-Eine Datei über 1 MB hat ohne Typ den Typ `Any`. Mit Typ prüft der Build sie trotzdem, der Editor
-lädt sie nicht und übernimmt den Typ ungeprüft.
-
-TODO value, definitions import
-TODO js, ts, json, yaml
 
 ### Kommentare
 ```
@@ -964,11 +1025,32 @@ z = divide(1 3)     # Zähler 1, Nenner 3
 ```
 
 #### Float
+Eine Zahl mit angehängtem `f` ist eine 64-Bit-Fließkommazahl. Sie rechnet schnell, aber gerundet.
+Exakt rechnen `Integer` und `Fraction`.
 ```
-test1 = 4f
-test2 = 0.5f
+a = 4f
+b = 0.5f
+c = add(0.1 0.2)          # exakt 0.3
+d = addFloat(0.1f 0.2f)   # 0.30000000000000004
 ```
-Für Float gibt es eigene Funktionen (`addFloat`, `divideFloat`, …).
+Für Float gibt es eigene Rechenfunktionen. `addFloat`, `subtractFloat` und `multiplyFloat` liefern
+`Or(Float Error)`, einen Error bei Überlauf. `divideFloat` liefert `Float`, der Divisor darf nicht
+`0f` sein.
+
+`GreaterFloat(n)` ist der Typ der Floats größer als `n`, `n` selbst gehört nicht dazu:
+```
+x: GreaterFloat(0f) = 0.5f   # ok
+y: GreaterFloat(0f) = 0f     # Fehler
+```
+
+`floatToInteger` rundet zu einem Integer: `§down§` ab, `§up§` auf, `§towardZero§` schneidet die
+Nachkommastellen ab, `§nearest§` rundet zur nächsten ganzen Zahl, bei `.5` weg von der Null.
+```
+floatToInteger(2.5f §nearest§)    # 3
+floatToInteger(-2.5f §down§)      # -3
+```
+
+`parseFloat` liest einen Text und liefert `Or(Float Error)`, einen Error, wenn er keine Zahl ist.
 
 Ein Integer passt überall, wo ein `Float` erwartet wird, wenn er sicher im Bereich ±(2^53 − 1)
 liegt: ein Literal oder ein Typ mit beiden Grenzen. Ein `Integer` ohne Grenzen passt nicht, er
