@@ -10,6 +10,27 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Typ-Pfade statt Typparametern
+
+- **27.12.2026, Typparameter verworfen.**
+- **Idee:** Typparameter wie in TypeScript (`<R>(read: (input: Any) :> R) :> Stream(R)`) statt Pfaden wie
+  `TypeOf(read)/ReturnType`. Die Signatur liest sich leichter, und ob ein Platzhalter für einen Typ oder
+  für einen Wert steht, wäre Syntax statt einer Regel im Checker.
+- **Warum nicht:** Typparameter ersetzen nur die Typ-Hälfte. Längen-Terme, `KeyOf` und Feldpfade sind
+  Aussagen über einen bestimmten Wert und brauchen dessen Identität, also einen Pfad. Mit Typparametern
+  hätten zwei Ergebnisse vom Typ `R` dieselben Schlüssel, was bei einer offenen Schranke wie
+  `Dictionary(Integer)` falsch ist. JUL hätte dann zwei Mechanismen nebeneinander. Dazu kämen eine
+  Inferenz am Aufruf (Unifikation, Varianz, Verbreiterung von `7` zu `Integer`) und ein zweiter
+  Namensraum nur für Typen, gegen den Grundsatz, dass Werte und Typen im selben Namensraum leben. Pfade
+  brauchen keine Inferenz, der Typ des Arguments wird eingesetzt. Ein ausdrückliches Typargument
+  braucht ebenfalls keine eigene Syntax: Typen sind Werte, es ist ein gewöhnlicher Parameter vom Typ
+  `Type` (wie bei den Typfunktionen der core-lib, `(ElementType: Type) -> Type`). Das Einzige, was
+  Typparameter darüber hinaus böten, ist das Weglassen am Aufruf, und das leisten die Pfade.
+- **Statt dessen:** Pfade für beides. Ein Pfad über Felder eines Parameters steht für einen Wert, ein
+  Pfad über Typ-Eigenschaften (`ReturnType`, `ElementType`, `ValueType`) für einen Typ ohne
+  Wert-Identität (Plan `wip/aufruf-eines-parameters.md`). Ist die Schreibweise zu sperrig, bekommt sie
+  eine kürzere Form, kein zweites Konzept.
+
 ## Integer und Float überlappen
 
 - **27.12.2026, angenommen** (umgesetzt, `getIntegerRange` in `type-algebra.ts`, `_isInteger` in `runtime.ts`).
@@ -123,7 +144,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   - Ein Aufruf eines Parameters mit `TypeOf(f)/ReturnType`, dazu ein frischer Term für `KeyOf` über
     einen Typ-Platzhalter und „ein disjunkter Choice macht den Schnitt unpassend“. Zurückgenommen,
     weil die Flicken die Ursache verdecken (Wert- und Typ-Platzhalter ungetrennt), offen in
-    [backlog/aufruf-eines-parameters.md](backlog/aufruf-eines-parameters.md).
+    [wip/aufruf-eines-parameters.md](wip/aufruf-eines-parameters.md).
   - Den Empfänger eines Aufrufs (`a` in `a.f()`) aufgelöst zu lesen, die übrigen Argumente roh. Das
     meldete `x.f()` gegen `(a: TypeOf(x)) :> Any` als Fehler und ließ `t$.push(v)` mit dem Werttyp
     eines anderen Streams still durch. Der Empfänger ist jetzt ein Argument wie jedes andere, auch für

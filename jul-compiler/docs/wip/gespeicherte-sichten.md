@@ -89,7 +89,7 @@ Stand der Lecks (1):
   Sicht bleibt dort nur für Fehlermeldung und die Prüfung, ob ein Feld nachweislich fehlt.
 - Spread in einem Record-Typ: behoben, `[...TypeOf(x)]` hat die Felder als Zugriffe auf x.
 - `getSubjectNarrowedType`: behoben, verengt wird der rohe Typ.
-- `getCalledFunctionType`: offen, hängt am Backlog-Thema [aufruf-eines-parameters.md](../backlog/aufruf-eines-parameters.md).
+- `getCalledFunctionType`: offen, hängt am Plan [aufruf-eines-parameters.md](aufruf-eines-parameters.md).
   Den Rückgabetyp roh zu beschreiben war dort ein zurückgenommener Versuch, es fehlt die Unterscheidung
   zwischen Platzhaltern für einen Wert und für einen Typ. Auch der Fall `parameterReference` gibt die
   Funktion der Schranke zurück.
