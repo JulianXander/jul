@@ -739,8 +739,9 @@ function forEachOf<T>(
 export interface TypeInfo {
 	/**
 	 * Der Typ mit intakten Platzhaltern (parameterReference, access).
-	 * Für Prüfung und Anzeige stattdessen upperBoundOf() aufrufen - das löst die Platzhalter
-	 * auf, wirft dabei aber Nicht-Auflösbares auf Any.
+	 * Für Prüfung und Anzeige die Antworten der Typalgebra über den rohen Typ nehmen
+	 * (checkAssignability, upperBoundToString, getResolvedUpperBound …). Sie lösen die Platzhalter
+	 * auf, werfen dabei aber Nicht-Auflösbares auf Any.
 	 */
 	type: NoUpperBoundView;
 }

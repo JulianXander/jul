@@ -281,7 +281,7 @@ function getFunctionValueType(typeInfo: TypeInfo | undefined): CompileTimeFuncti
 
 /**
  * Der Typ ohne Alias, aber mit Platzhaltern: gefragt ist die Art des Bezeichners, nicht sein Inhalt.
- * upperBoundOf pro Referenz kostet mehr als der ganze restliche Durchlauf.
+ * Die Schranke pro Referenz aufzulösen kostet mehr als der ganze restliche Durchlauf.
  */
 function getResolvedTypeOf(typeInfo: TypeInfo | undefined): ResolvedType | undefined {
 	return typeInfo && resolveAlias(typeInfo.type);

@@ -1960,7 +1960,7 @@ function dereferenceParameterFromArgumentType(
  * Dictionaries und Nachschlagen in einer Verengung (And).
  * Zum Nachschlagen eines Feldes oder Index gibt es getLookupType.
  */
-export function upperBoundOf(rawType: CompileTimeType): UpperBoundView {
+function upperBoundOf(rawType: CompileTimeType): UpperBoundView {
 	return traversePlaceholders(rawType, undefined) as UpperBoundView;
 }
 

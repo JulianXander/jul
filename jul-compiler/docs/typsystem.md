@@ -245,7 +245,12 @@ Ein Ja gegen die Sicht heißt nur „passt für irgendeinen Aufrufer“ und ist 
 die Antwort. `upperBoundOf` liefert deshalb eine `UpperBoundView` (eine Marke ohne
 Laufzeitkosten). Ziele von Relationen und Speicherstellen nehmen sie nicht an (`NoUpperBoundView`),
 gewollt umgewandelt wird nur in `fitsNoCaller`. Die Marke findet nur direkte Flüsse, ein
-abgeleiteter Wert verliert sie.
+abgeleiteter Wert verliert sie. Deshalb entsteht eine Sicht nur in der Typalgebra, `upperBoundOf` ist
+nicht exportiert. Nach außen gibt sie rohe Typen und Antworten über einen rohen Typ. Wer die Gestalt
+eines offenen Typs braucht, bekommt sie als Zugriffe auf genau diesen Wert beschrieben
+(`describeCollectionByAccesses`), so ein Typ darf gespeichert werden. Nur zum Lesen verlassen Sichten
+die Typalgebra mit der Marke: die Zweige der Schranke (`getUpperBoundChoices`), die Schranke ohne Alias
+(`getResolvedUpperBound`) und der Nachschlagetyp (`getLookupType`).
 
 **Die Sicht ist nur mit Varianz eine obere Schranke.** Unter `Not` und an der Parameterposition
 eines Funktionstyps kehrt sich die Richtung um. Die Traversierung trägt die Richtung der Stelle

@@ -10,6 +10,63 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Gespeicherte Sichten aufgelöst, die Sicht bleibt in der Typalgebra
+
+- **27.12.2026, angenommen** (umgesetzt, `checker/type-algebra.ts`, `checker/checker.ts`,
+  `checker/branch-dispatch.ts`, Vervollständigung im Language Server). Fortsetzung von
+  „Schranken-Sicht vom Typ getrennt“.
+- **Anlass:** Für manche Ausdrücke stand im `CheckResult` die obere Schranke eines Parameters statt des
+  rohen Typs. Als Quelle ist das nur ungenau, über `TypeOf(v)` wird der gespeicherte Typ aber zum Ziel
+  und nimmt zu viel an: `d ? [[a: Integer]] => v = d/a` und danach `q: TypeOf(v) = 5` ging durch, ebenso
+  `e = [...d b = 1]` mit `q: TypeOf(e) = [a = 5 b = 1]`. Eine Sicht direkt zu speichern verhinderte die
+  Marke schon, die Lecks entstanden über Ableitungen (Feld, Element, Alias oder Nachschlagen auf einer
+  Sicht), die die Marke verlieren.
+- **Was gilt:**
+  1. Die Typalgebra gibt nach außen nur rohe Typen und Antworten. Wer die Gestalt eines offenen Typs
+     braucht, bekommt sie beschrieben: oben die Form der Schranke, darunter Zugriffe auf genau diesen
+     Wert (`describeCollectionByAccesses`, `describeRecordByAccesses`). So ein Typ ist roh und darf
+     gespeichert werden. Wer eine Antwort braucht (ist eine Funktion, ein Literal, passt in Boolean),
+     fragt mit dem rohen Typ (Region „Antworten über einen rohen Typ“), die Anzeige über
+     `upperBoundToString`. `upperBoundOf` ist nicht mehr exportiert.
+  2. Ein Feld oder eine Position hat eine Form: `TypeOf(d)/a` ist `TypeOf(access(d a))`, als Typ gelesen
+     derselbe Typ wie `d/a`. Eigenschaften des Typs (`ElementType`, `ValueType`, …, `typePropertyNames`)
+     bleiben Zugriffe auf den Typwert.
+  3. Nach einer Verengung, beim Destructuring und beim Index- und Namenszugriff wird der Zugriff auf den
+     rohen Typ gespeichert. Ob es den Schlüssel gibt, prüft weiter der Nachschlagetyp, entlang des
+     ganzen Pfads.
+  4. Eine offene Quelle (Aneinanderreihung, Spread, erwarteter Typ eines Literals, Branch-Abdeckung) wird
+     roh übergeben. Bewiesen „für keinen Aufrufer“ ist, wenn sich die Schranken nicht überlappen und die
+     Quelle einen Wert hat. Unerreichbar heißt für die Abdeckung „für keinen Aufrufer“.
+  5. Die Marke `UpperBoundView` bleibt. Sichten verlassen die Typalgebra noch an drei Stellen, nur zum
+     Lesen: die Zweige der Schranke für die Laufzeittests des Branchings und die Feldsymbole
+     (`getUpperBoundChoices`), die Schranke ohne Alias im Language Server (`getResolvedUpperBound`) und
+     `getLookupType` für die Prüfung, ob ein Schlüssel nachweislich fehlt. Die Marke hält sie dort vom
+     Speichern ab. Der ursprüngliche Plan, sie mit dem Export von `upperBoundOf` überflüssig zu machen,
+     ging nicht auf: Die Zweige einer Schranke sind keine Ableitung, die sich roh beschreiben lässt.
+- **Verworfen:**
+  - Beim Feldzugriff auf einen Typwert die Schranke lesen und nur bei einem Record vereinheitlichen.
+    `upperBoundOf` ohne den Kontext der laufenden Traversierung wirft bei einem gebundenen Parameter
+    (Callback in der Signatur von `combine$`), am Aufruf fehlt der Kontext des geöffneten Callbacks.
+  - Jede Stelle der Branch-Abdeckung nach den Zweigen ihrer Schranke zerlegen
+    (`Or(And(x []) And(x Integer))`). Richtig, aber in yugioh `assignabilityChecks` +21 %,
+    `upperBoundOf` +75 %, Laufzeit +11 %.
+  - Beim Spread einer Union von Records nur die Zugriffe speichern. Jeder Zugriff wäre die Union aller
+    Zweige, die Zweige wären nicht mehr zu unterscheiden. Ein Zweig behält für Felder, die nicht in allen
+    Zweigen gleich sind, zusätzlich seinen Feldtyp (`And(TypeOf(s)/a Integer)`).
+- **Nebenbei behoben:**
+  - Für eine Position eines Typwerts fehlte der Zugriff: `TypeOf(p)/1` wurde still `invalid` und ließ
+    jeden Wert zu.
+  - Ein Feld oder eine Position von `Never` ist `Never`, nicht `Any`. Nach einem frühen Rücksprung wurde
+    so ein ganzer Parameter `Any` (in yugioh 50 Warnungen, 2 Fehler).
+  - Ein Platzhalter als Quelle gegen eine offene Union wurde nur über seine Schranke verglichen,
+    `(x: Text) :> Or(TypeOf(x) Integer) => x` meldete einen Fehler.
+  - `name([name = §Bob§])` hat den Typ `§Bob§`.
+- **Messung** (yugioh, gepaart je dreimal, vor und nach dem Umbau der Aufrufer von `upperBoundOf`):
+  29,5 / 32,5 / 31,3 s gegen 31,7 / 30,2 / 29,1 s, im Rauschen. `upperBoundOf` 5,15 → 1,84 Mio. (−64 %),
+  `assignabilityChecks` 5,344 → 5,394 Mio. (+0,9 %). Die Zugriffe beim Record-Spread kosten im
+  Stressmuster `stateMachine` mehr `assignabilityChecks` (651 → 1502), sie laufen einzeln gegen jeden
+  Zweig der Union.
+
 ## Wert- und Typ-Platzhalter, Identität am Wert
 
 - **27.12.2026, angenommen** (umgesetzt, `isTypePlaceholder`, `canTakeValueTerm`,

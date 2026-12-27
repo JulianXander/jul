@@ -1,6 +1,6 @@
 -schranken-sicht vom typ getrennt (docs/entscheidungen.md, Schranken-Sicht vom Typ getrennt, Rumpf rigid geprüft), offen:
 	-signatur am aufruf (hover, signaturhilfe): ist das argument ein offener platzhalter des aufrufers, bleibt der parameter deklariert (values.filter(…) mit values: Or([] List(Text)) zeigt values: Or(Empty List(Any))). die projektion roh einzusetzen zeigte TypeOf(values)/ElementType an der parameterstelle, wo values das des aufrufers meint, nicht das des aufgerufenen
-	-gespeicherte sichten auflösen: plan in docs/wip/gespeicherte-sichten.md
+	-marke UpperBoundView (docs/entscheidungen.md, Gespeicherte Sichten aufgelöst): ein feld eines zweigs aus getUpperBoundChoices trägt die marke nicht mehr. branch-dispatch liest daraus nur literalwerte, das bleibt disziplin
 	-starres ziel: TypeOf(ws)/ElementType gegen TypeOf(x) ist unbekannt, auch wenn sich die schranken nicht überschneiden (Integer, Text). bei disjunkten schranken und bewohnter quelle wäre es ein fehler: f = (x: Text ws: List(Integer)) :> List(TypeOf(x)) => [x ...ws] meldet nur JUL5010
 	-describeBoundByAccesses und describeCollectionByAccesses zusammenlegen, sie beschreiben dasselbe
 	-typeToString zeigt die rohe referenz x als TypeOf(x) und valueAsType(x) als x, in meldungen und beim debuggen verwirrend
@@ -9,7 +9,6 @@
 	-eine union als quelle wiederholt gleiche detailzeilen in der meldung („Can not assign 0 to GreaterInteger(0).“ zweimal in and-with-placeholder-in-signature-is-not-resolved, ebenso range-unknown-start-is-no-strict-lower-bound)
 	-ein zugriff auf eine typ-eigenschaft als wert hat den typ Any statt Type: And(Or(1 2) TypeOf(p)/ReturnType) in einer signatur warnt JUL5010 („Can not prove that [TypeOf(Or(1 2)) Any] is assignable to (...ChoiceTypes: List(Type))“)
 	-jul-examples/core-lib/aggregate: der arm => curr hat nichts mit dem rückgabetyp TypeOf(fn)/ReturnType zu tun (echter fund, JUL5010)
-	-später: resolvePlaceholders nicht mehr exportieren, die verbleibenden zugriffe (felder, elemente der schranke) als funktionen der typalgebra anbieten, die roh nehmen. dann ist die marke UpperBoundView überflüssig
 -gebundene und freie parameter-referenzen (docs/entscheidungen.md, Gebundene und freie Parameter-Referenzen), offen:
 	-typfunktionen mit einem funktionstyp als wert (MapElements, bedingte rückgabetypen) rufen den callback beim auswerten auf, statt ihn zu traversieren. prüfen, ob dort immer geöffnet wird (die prüfung auf lose referenzen schlägt in suite und yugioh nicht an)
 	-baut die traversierung einen funktionstyp neu, übernimmt sie prädikat-fakten und contract unverändert: freie referenzen auf eine umgebende funktion darin werden nicht eingesetzt (war vorher genauso)

@@ -57,7 +57,7 @@ import {
 	fitsNoCaller,
 	subtypeRelation,
 	checkAssignability,
-	upperBoundOf,
+	getResolvedUpperBound,
 	resolveValueTerms,
 	spreadDictionaryTypes,
 	typeEquals,
@@ -893,10 +893,10 @@ describe('Interning und Caches', () => {
 	it('aufloesung-eines-parameters-vor-dem-siegel-wird-nicht-gemerkt', () => {
 		const identity = createFunctionIdentity(builtinEmpty, false);
 		const reference = createParameterReference('a', 0, identity);
-		expect(upperBoundOf(reference).julType).to.equal('any');
+		expect(getResolvedUpperBound(reference).julType).to.equal('any');
 		identity.ParamsType = createParametersType([{ name: 'a', type: builtinInteger }]);
 		identity.sealed = true;
-		expect(upperBoundOf(reference)).to.equal(builtinInteger);
+		expect(getResolvedUpperBound(reference)).to.equal(builtinInteger);
 	});
 	it('verweise-auf-gleichnamige-parameter-verschiedener-funktionen-sind-verschieden', () => {
 		const paramsType = createParametersType([{ name: 'x', type: builtinInteger }]);
@@ -907,8 +907,8 @@ describe('Interning und Caches', () => {
 	it('aufloesung-eines-versiegelten-parameters-ist-stabil', () => {
 		const identity = createFunctionIdentity(createParametersType([{ name: 'a', type: builtinInteger }]));
 		const reference = createParameterReference('a', 0, identity);
-		expect(upperBoundOf(reference)).to.equal(builtinInteger);
-		expect(upperBoundOf(reference)).to.equal(builtinInteger);
+		expect(getResolvedUpperBound(reference)).to.equal(builtinInteger);
+		expect(getResolvedUpperBound(reference)).to.equal(builtinInteger);
 	});
 });
 
@@ -929,20 +929,20 @@ describe('Wert-Terme', () => {
 		const resolved = resolveValueTerms(lengthOf);
 		expect(resolved.julType).to.equal('lengthOf');
 		expect(resolved).to.not.equal(lengthOf);
-		expect(typeEquals(resolved, upperBoundOf(lengthOf))).to.equal(true);
+		expect(typeEquals(resolved, getResolvedUpperBound(lengthOf))).to.equal(true);
 	});
 	it('laenge-mit-abstand-wird-zum-term-seines-werts', () => {
 		const lengthOf = createCompileTimeLengthOfType(values, 1n);
 		const resolved = resolveValueTerms(lengthOf);
 		expect(resolved).to.not.equal(lengthOf);
-		expect(typeEquals(resolved, upperBoundOf(lengthOf))).to.equal(true);
+		expect(typeEquals(resolved, getResolvedUpperBound(lengthOf))).to.equal(true);
 	});
 	it('schluessel-eines-parameters-werden-zum-term-seines-werts', () => {
 		const keyOf = createCompileTimeKeyOfType(d);
 		const resolved = resolveValueTerms(keyOf);
 		expect(resolved.julType).to.equal('keyOf');
 		expect(resolved).to.not.equal(keyOf);
-		expect(typeEquals(resolved, upperBoundOf(keyOf))).to.equal(true);
+		expect(typeEquals(resolved, getResolvedUpperBound(keyOf))).to.equal(true);
 	});
 	it('laenge-eines-feldpfads-wird-zum-term-seines-werts', () => {
 		const record = dictionary({ past: createCompileTimeListType(builtinInteger) });
@@ -950,7 +950,7 @@ describe('Wert-Terme', () => {
 		const lengthOf = createCompileTimeLengthOfType(createCompileTimeAccessType(r, 'past'));
 		const resolved = resolveValueTerms(lengthOf);
 		expect(resolved).to.not.equal(lengthOf);
-		expect(typeEquals(resolved, upperBoundOf(lengthOf))).to.equal(true);
+		expect(typeEquals(resolved, getResolvedUpperBound(lengthOf))).to.equal(true);
 	});
 	it('parameter-bleibt-bei-den-wert-termen-roh', () => {
 		expect(resolveValueTerms(values)).to.equal(values);
@@ -966,13 +966,13 @@ describe('Wert-Terme', () => {
 	it('wert-term-unter-not-wird-ausgerechnet', () => {
 		const lengthOf = createCompileTimeLengthOfType(values);
 		const resolved = resolveValueTerms(not(createCompileTimeBoundType('greater', 'integer', lengthOf)));
-		const expected = not(createCompileTimeBoundType('greater', 'integer', upperBoundOf(lengthOf)));
+		const expected = not(createCompileTimeBoundType('greater', 'integer', getResolvedUpperBound(lengthOf)));
 		expect(typeEquals(resolved, expected)).to.equal(true);
 	});
 	it('neben-einem-wert-term-bleibt-ein-parameter-roh', () => {
 		const lengthOf = createCompileTimeLengthOfType(values);
 		const resolved = resolveValueTerms(or([x, lengthOf]));
-		expect(typeEquals(resolved, or([x, upperBoundOf(lengthOf)]))).to.equal(true);
+		expect(typeEquals(resolved, or([x, getResolvedUpperBound(lengthOf)]))).to.equal(true);
 	});
 });
 
