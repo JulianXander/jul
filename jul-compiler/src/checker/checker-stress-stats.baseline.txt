@@ -1,2 +1,2 @@
-stateMachine: inferType: 363, resolvePlaceholders: 397, getTypeError: 651, foldableCall: 0
+stateMachine: inferType: 363, resolvePlaceholders: 396, getTypeError: 651, foldableCall: 0
 sequence: inferType: 167, resolvePlaceholders: 106, getTypeError: 84, foldableCall: 0

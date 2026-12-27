@@ -3063,10 +3063,14 @@ function inferType(
 						return;
 					}
 					case 'spread':
-						// resolvePlaceholders nötig: sonst wird z.B. eine Parameter-Typreferenz
-						// nicht als dictionaryLiteral erkannt und der gesamte Literal-Typ fällt
-						// still auf Any zurück (verschluckt dann jeden Folgefehler).
-						const valueType = getTypeInfo(checkContext.result, value) && resolvePlaceholders(getTypeInfo(checkContext.result, value)!.type);
+						// Eine Quelle ohne Platzhalter-Marke (ein Dictionary-Literal, auch mit Platzhaltern in
+						// den Feldern) wird roh gemergt. Eine mit Marke (ein Parameter) wird aufgelöst, sonst
+						// fiele der Literal-Typ still auf Any. Gespeichert ist dann die Schranke, nicht die
+						// Felder genau dieses Werts.
+						const rawValueType = getTypeInfo(checkContext.result, value)?.type;
+						const valueType = rawValueType && (isDeferredType(rawValueType)
+							? resolvePlaceholders(rawValueType)
+							: rawValueType);
 						mergePendingFields();
 						literalType = literalType
 							&& valueType
@@ -3701,7 +3705,8 @@ function inferType(
 					tupleElements.push(getTypeInfo(checkContext.result, element)!.type);
 					continue;
 				}
-				const sourceType = resolvePlaceholders(getTypeInfo(checkContext.result, element.value)!.type);
+				// Eine Quelle mit Platzhalter-Marke hat oben eine offene Aneinanderreihung ergeben.
+				const sourceType = getTypeInfo(checkContext.result, element.value)!.type;
 				const spreadResult = getSpreadElementTypes(sourceType);
 				if (!spreadResult) {
 					// Nicht auflösbare Quelle (z.B. Any): fallback zu any
@@ -3855,7 +3860,7 @@ function inferType(
 			let mayBeEmpty = true;
 			let isResolvableAsList = true;
 			for (const element of expression.values) {
-				const sourceType = resolvePlaceholders(getTypeInfo(checkContext.result, element.value)!.type);
+				const sourceType = getTypeInfo(checkContext.result, element.value)!.type;
 				const spreadResult = getSpreadElementTypes(sourceType);
 				if (!spreadResult) {
 					isResolvableAsList = false;
@@ -3879,7 +3884,7 @@ function inferType(
 			// sich nicht als Dictionary auflösen lässt, macht den Typ unentscheidbar (Any).
 			let dictionaryType: CompileTimeType | undefined = createCompileTimeDictionaryLiteralType({}, true);
 			for (const element of expression.values) {
-				const sourceType = resolvePlaceholders(getTypeInfo(checkContext.result, element.value)!.type);
+				const sourceType = getTypeInfo(checkContext.result, element.value)!.type;
 				dictionaryType = dictionaryType && spreadDictionaryTypes(
 					dictionaryType,
 					sourceType,
@@ -4690,8 +4695,7 @@ function createSpreadLiteralType(
 		// Alle Spreads sind Tuples (oder keine Spreads) → Tuple mit bekannter Länge
 		return createCompileTimeTupleType(tupleElements);
 	}
-	// Placeholders auf jedem Element auflösen (z.B. parameterReference in List(T))
-	const listType = createCompileTimeListType(createNormalizedUnionType(tupleElements.map(resolvePlaceholders)));
+	const listType = createCompileTimeListType(createNormalizedUnionType(tupleElements));
 	return mayBeEmpty
 		? createNormalizedUnionType([builtinEmpty, listType])
 		: listType;

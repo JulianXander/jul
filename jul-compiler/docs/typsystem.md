@@ -362,8 +362,11 @@ Schnitt (`getLookupType`). Ein Feld zu verengen beweist auch etwas über die Que
   eigenen Parameter eines Funktionstyps darin bleiben gebunden: `(x: Integer) :> TypeOf(x)` übersteht
   das Auflösen, `TypeOf(a)` als freier Verweis auf einen Parameter des Rumpfs nicht. Als Ziel einer
   Relation taugt das Ergebnis deshalb nur zum Ausschließen (`isNeverAssignable`, siehe „Die
-  Schranken-Sicht“). Das Ergebnis wird trotzdem gespeichert, wo ein Platzhalter sonst nicht erkannt würde (Spread in
-  Listen, Tupeln und Dictionaries, Nachschlagen nach einer Verengung). Ein Aufruf nimmt alle
+  Schranken-Sicht“). Das Ergebnis wird trotzdem gespeichert, wo ein Platzhalter sonst nicht erkannt würde (Spread
+  eines Parameters in ein Dictionary-Literal, Nachschlagen nach einer Verengung). Gespeichert ist es
+  nicht nur ungenau: Über `TypeOf(v)` wird der Typ eines Werts zum Ziel, und die Sicht nimmt dort zu
+  viel an. Eine Quelle ohne Platzhalter-Marke (ein Dictionary-Literal mit offenem Feld) wird roh
+  übernommen. Ein Aufruf nimmt alle
   Argumente roh, auch den Empfänger: Geprüft, eingesetzt und für den erwarteten Callback-Typ gelesen
   wird für jeden Aufrufer. Neue Stellen, die einen Typ speichern,
   müssen sich zwischen beiden entscheiden und nicht beides mischen. Zum Nachschlagen eines Feldes

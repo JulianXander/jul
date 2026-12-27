@@ -842,3 +842,9 @@
 2026-12-27 08:36:45	4883f9b6+	-	ADV-DEV-56627	yugioh	parse+check	5	25698.51	26955.97	26955.97	empfänger roh, exakte grenze, wiederholt
 2026-12-27 08:36:45	4883f9b6+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1689.66	1753.04	1753.04	empfänger roh, exakte grenze, wiederholt
 2026-12-27 08:36:45	4883f9b6+	-	ADV-DEV-56627	yugioh	parse	5	127.52	140.36	140.36	empfänger roh, exakte grenze, wiederholt
+2026-12-27 10:28:41	344b7a08+	-	ADV-DEV-56627	yugioh	parse+check	5	27597.30	29600.68	29600.68	spread roh: elemente und quellen ohne platzhalter-marke
+2026-12-27 10:28:41	344b7a08+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1758.15	1789.85	1789.85	spread roh: elemente und quellen ohne platzhalter-marke
+2026-12-27 10:28:41	344b7a08+	-	ADV-DEV-56627	yugioh	parse	5	135.61	139.91	139.91	spread roh: elemente und quellen ohne platzhalter-marke
+2026-12-27 10:31:19	344b7a08+	-	ADV-DEV-56627	yugioh	parse+check	5	27750.79	29104.42	29104.42	spread roh, wiederholt
+2026-12-27 10:31:19	344b7a08+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1712.30	1764.53	1764.53	spread roh, wiederholt
+2026-12-27 10:31:19	344b7a08+	-	ADV-DEV-56627	yugioh	parse	5	127.05	129.05	129.05	spread roh, wiederholt

@@ -7333,6 +7333,11 @@ f([1 2])`, [ErrorCode.argumentTypeMismatch]);
 	// (checker.ts, case 'list') bestimmt den ElementType für das neue Literal über a's Typ, und a
 	// ist als Parameter der noch nicht aufgerufenen Funktion ein unaufgelöster Platzhalter - der
 	// darf dabei nicht auf Any verbreitert werden.
+	// x neben einer Liste ohne Platzhalter bleibt x, nicht seine Schranke Text.
+	it('list-spread-beside-parameter-element-keeps-parameter', () => {
+		expectCheck(`values: List(Integer) = [1 2].map((value) => value)
+f = (x: Text) :> List(Or(TypeOf(x) Integer)) => [x ...values]`);
+	});
 	it('spread-of-generic-list-parameter-keeps-element-type', () => {
 		const code = `myFn = (a: List(Or([] Integer))) =>
 	c = a.filterMap((value) => value)
@@ -7696,6 +7701,17 @@ f = (source: T) => [
 			expect(returnType.FieldTypes['c']?.julType).to.equal('booleanLiteral',
 				'Feld c sollte booleanLiteral sein');
 		}
+	});
+	// Das Feld a des Literals bleibt x, nicht seine Schranke Text.
+	it('dictionary-spread-of-literal-keeps-parameter-field', () => {
+		expectCheck(`f = (x: Text) :> [a: TypeOf(x) b: Integer] =>
+	source = [a = x]
+	[...source b = 1]`);
+	});
+	it('pure-spread-of-literal-keeps-parameter-field', () => {
+		expectCheck(`f = (x: Text) :> [a: TypeOf(x)] =>
+	source = [a = x]
+	[...source]`);
 	});
 	it('dictionary-type-spread-merges-fields', () => {
 		const code = `SourceType = [x: Integer y: Text]
