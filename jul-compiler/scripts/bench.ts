@@ -3,8 +3,9 @@ import { existsSync } from 'fs';
 import { execFileSync } from 'child_process';
 import { basename, join, resolve } from 'path';
 
+import { ParsedDocuments } from '../src/checker/checker.js';
 import { checkerStats, resetCheckerStats } from '../src/checker/checker-stats.js';
-import { loadFile } from '../src/project/project-loader.js';
+import { loadFile, ProjectHost } from '../src/project/project-loader.js';
 import { createFileSystemHost } from '../src/project/node-host.js';
 import { parseCode } from '../src/parser/parser.js';
 import {
@@ -23,16 +24,21 @@ import {
 } from './bench-log.js';
 
 /**
- * Wall-Clock Messung von parse + check, zweimal: je Datei mit frischem Host (jede Wurzel lädt ihre
- * ganze Importkette neu, Label 'parse+check') und mit gemeinsamen Dokumenten über alle Wurzeln
- * (jede Datei wird einmal geparst und gecheckt, wie bei einem CLI-Lauf, Label 'parse+check geteilt').
+ * Wall-Clock Messung von parse + check, zweimal: mit gemeinsamen Dokumenten über alle Wurzeln
+ * (jede Datei wird einmal geparst und gecheckt, wie bei einem CLI-Lauf, Label 'parse+check geteilt')
+ * und je Datei mit frischem Host (jede Wurzel lädt ihre ganze Importkette neu, Label 'parse+check').
  * Dazu 'parse': nur der Parser über alle .jul-Dateien, Quellen vorab gelesen.
+ * 'parse+check' läuft nur einmal und zuletzt: Ein Durchlauf dauert auf yugioh etwa 25 s und lädt jede
+ * Datei schon vielfach, Wiederholungen streuen weniger als zwei Aufrufe des Benchs untereinander.
+ * Aufgewärmt ist der JIT dann durch die Durchläufe davor.
  * Kein Test-Gate, nur Beleg für Umbauten am Checker.
  * Aufruf: npm run bench [--save] [--note "grund"] [ordner...]
  * Mit --save wird die Messung an scripts/bench-log-compiler.tsv angehängt, ohne nur verglichen.
  */
 
-const runCount = 5;
+const runCount = 10;
+/** Durchläufe vor der Messung, die nicht zählen: danach ist der JIT warm */
+const warmupCount = 2;
 const logPath = resolve(import.meta.dirname, 'bench-log-compiler.tsv');
 const chartScript = resolve(import.meta.dirname, 'bench-chart.mjs');
 // jul-examples ist mit 886 Zeilen zu klein: dort schwankt der Median um mehr als die Alarmschwelle
@@ -53,6 +59,26 @@ function findJulFiles(folder: string): string[] {
 	});
 }
 
+function tryLoadFile(filePath: string, documents: ParsedDocuments, host: ProjectHost): void {
+	try {
+		loadFile(filePath, documents, host);
+	}
+	catch {
+		// Fehlerhafte Beispiele sind im Snapshot festgehalten, hier nur Laufzeit relevant
+	}
+}
+
+function measureOnce(action: () => void): number {
+	const start = performance.now();
+	action();
+	return performance.now() - start;
+}
+
+function measureRuns(action: () => void): number[] {
+	const durations = Array.from({ length: warmupCount + runCount }, () => measureOnce(action));
+	return durations.slice(warmupCount);
+}
+
 function benchFolder(folder: string, save: boolean, note: string): void {
 	if (!existsSync(folder)) {
 		console.log(`${folder}: nicht gefunden, übersprungen`);
@@ -61,48 +87,23 @@ function benchFolder(folder: string, save: boolean, note: string): void {
 	const julFiles = findJulFiles(folder);
 	const lineCount = julFiles.reduce((sum, filePath) =>
 		sum + readFileSync(filePath, { encoding: 'utf8' }).split('\n').length, 0);
-	const durations: number[] = [];
-	for (let run = 0; run < runCount; run++) {
-		resetCheckerStats();
-		const start = performance.now();
-		julFiles.forEach(filePath => {
-			try {
-				loadFile(filePath, {}, createFileSystemHost());
-			}
-			catch {
-				// Fehlerhafte Beispiele sind im Snapshot festgehalten, hier nur Laufzeit relevant
-			}
-		});
-		durations.push(performance.now() - start);
-	}
-	const sharedDurations: number[] = [];
-	for (let run = 0; run < runCount; run++) {
+	const sharedDurations = measureRuns(() => {
 		const documents = {};
 		const host = createFileSystemHost();
-		const start = performance.now();
-		julFiles.forEach(filePath => {
-			try {
-				loadFile(filePath, documents, host);
-			}
-			catch {
-				// wie oben: nur die Laufzeit zählt
-			}
-		});
-		sharedDurations.push(performance.now() - start);
-	}
+		julFiles.forEach(filePath => tryLoadFile(filePath, documents, host));
+	});
 	const sources = julFiles.map(filePath => [filePath, readFileSync(filePath, { encoding: 'utf8' })] as const);
-	const parseDurations: number[] = [];
-	for (let run = 0; run < runCount; run++) {
-		const start = performance.now();
-		sources.forEach(([filePath, code]) => parseCode(code, filePath));
-		parseDurations.push(performance.now() - start);
-	}
+	const parseDurations = measureRuns(() =>
+		sources.forEach(([filePath, code]) => parseCode(code, filePath)));
+	resetCheckerStats();
+	const separateDuration = measureOnce(() =>
+		julFiles.forEach(filePath => tryLoadFile(filePath, {}, createFileSystemHost())));
 	const target = basename(folder);
 	const machine = getMachine();
 	const results: BenchResult[] = [
 		{
 			label: 'parse+check',
-			values: stats(durations),
+			values: stats([separateDuration]),
 		},
 		{
 			label: 'parse+check geteilt',
@@ -116,7 +117,7 @@ function benchFolder(folder: string, save: boolean, note: string): void {
 	const previous = readPrevious(logPath, target, machine);
 
 	console.log(folder);
-	console.log(`  ${julFiles.length} Dateien, ${lineCount} Zeilen, ${runCount} Durchläufe`);
+	console.log(`  ${julFiles.length} Dateien, ${lineCount} Zeilen`);
 	results.forEach(({ label, values }) =>
 		console.log(formatResult(label, values, previous?.[label])));
 	console.log(`  inferType ${checkerStats.inferType}, resolvePlaceholders ${checkerStats.resolvePlaceholders}, getTypeError ${checkerStats.getTypeError}, foldableCall ${checkerStats.foldableCall}`);
