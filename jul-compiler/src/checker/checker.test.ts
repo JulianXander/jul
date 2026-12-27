@@ -9872,6 +9872,11 @@ describe('Warnung bei unknown', () => {
 			.filter(error => error.code === ErrorCode.typeNotProven)
 			.map(error => error.message);
 	};
+	const errorCodes = (code: string): ErrorCode[] => {
+		const parsed = parseCode(code, 'dummy.jul');
+		checkTypes(parsed, {}, { warnUnknown: () => true });
+		return parsed.checked!.errors.map(error => error.code);
+	};
 	// Bug: Gegen die Schranken aufgelöst passt y (Integer) auf TypeOf(x) (Integer), der Aufruf ging
 	// still durch. g(1 2 (a: 1) => a) übergibt dem Callback aber 2. Die Schranke von y passt nicht für
 	// jeden Aufrufer auf TypeOf(x), also y selbst auch nicht.
@@ -9910,6 +9915,25 @@ f = (pair: [Integer Integer]) => map(pair (value index) => h(index))`)).to.deep.
 		expect(unknownMessages(`P = Or(1 2)
 h = (p: P) => p
 f = (pair: [Integer Integer]) => pair.map((value index) => h(index))`)).to.deep.equal([]);
+	});
+	// TypeOf(d)/a ist der Typ des Felds a im Argument, also der Typ von d/a.
+	it('field-of-parameter-against-field-of-its-type-is-no-error', () => {
+		expect(errorCodes(`f = (d: [a: Integer]) :> TypeOf(d)/a => d/a`)).to.deep.equal([]);
+	});
+	it('position-of-parameter-against-position-of-its-type-is-no-error', () => {
+		expect(errorCodes(`f = (p: [Integer Text]) :> TypeOf(p)/2 => p/2`)).to.deep.equal([]);
+	});
+	// Bug: TypeOf(p)/1 wurde still zu Invalid und ließ jeden Wert zu.
+	it('text-against-position-of-tuple-parameter-type-is-error', () => {
+		expect(errorCodes(`f = (p: [Integer Integer]) :> TypeOf(p)/1 => §x§`)).to.deep.equal([ErrorCode.returnTypeMismatch]);
+	});
+	it('position-of-tuple-parameter-type-is-argument-position-at-call', () => {
+		expect(errorCodes(`f = (p: [Integer Text]) :> TypeOf(p)/2 => p/2
+x: §b§ = f([1 §a§])`)).to.deep.equal([ErrorCode.definitionTypeMismatch]);
+	});
+	// ElementType ist eine Eigenschaft des Typs, kein Feld des Werts.
+	it('element-type-of-list-parameter-type-stays-type-property', () => {
+		expect(errorCodes(`f = (p: List(Integer)) :> TypeOf(p)/ElementType => 1`)).to.deep.equal([ErrorCode.returnTypeMismatch]);
 	});
 	// Die Schranke von y ist TypeOf(x): y ist für jeden Aufrufer x.
 	it('unknown-not-reported-for-parameter-bounded-by-open-return-type', () => {

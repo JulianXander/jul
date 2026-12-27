@@ -278,6 +278,20 @@ export const valueFieldAccess: NamedAccessTable = {
 /**
  * Eigenschaften eines Typs: `TypeOf(x)/name` (`TypeOf(values)/ElementType`).
  */
+/**
+ * Die Namen, unter denen typePropertyAccess eine Eigenschaft des Typs liefert, die kein Feld seiner Werte
+ * ist. Wer der Tabelle eine solche Eigenschaft hinzufügt, nimmt ihren Namen hier auf.
+ */
+const typePropertyNames: ReadonlySet<string> = new Set([
+	'ElementType',
+	'NamedCaptures',
+	'UnnamedCaptures',
+	'ParamsType',
+	'ReturnType',
+	'PredicateIfTrue',
+	'ValueType',
+]);
+
 export const typePropertyAccess: NamedAccessTable = {
 	dictionary: {
 		get: (type, name) => name === 'ElementType' ? type.ElementType : undefined,
@@ -1184,8 +1198,9 @@ function dereferenceNameFromObjectType(
 	sourceObjectType: CompileTimeType,
 ): CompileTimeType | undefined {
 	const innerType = resolveAlias(rawInnerType);
-	if (waitsWithOperation(innerType, true)) {
-		return createCompileTimeAccessType(sourceObjectType, name);
+	if (waitsWithOperation(innerType, true)
+		|| (innerType.julType === 'and' && isDeferredType(innerType))) {
+		return accessOpenTypeValue(innerType, sourceObjectType, name);
 	}
 	switch (innerType.julType) {
 		case 'dictionary':
@@ -1204,7 +1219,7 @@ function dereferenceNameFromObjectType(
 		case 'mapElements':
 		case 'access':
 		case 'parameterReference':
-			return createCompileTimeAccessType(sourceObjectType, name);
+			return accessOpenTypeValue(innerType, sourceObjectType, name);
 		case 'or': {
 			// Ein leerer Choice steuert nichts bei (siehe case 'empty'). Weglassen statt TypeOf(Never)
 			// vereinigen: Die Union aus Typwerten vereinfacht TypeOf(Never) nicht weg.
@@ -1291,6 +1306,77 @@ function dereferenceNameFromObjectType(
 	}
 }
 
+/**
+ * Ein Zugriff auf einen Typwert, dessen Typ noch offen ist (TypeOf(d)/a, TypeOf(p)/1). Ist der Schlüssel
+ * ein Feld oder eine Position des Werts, ist der Typ darunter der Typ von d/a bzw. p/1, und so wird er
+ * auch dargestellt: als Zugriff auf den offenen Typ, in TypeOf gehüllt. Sonst stünden für denselben Typ
+ * zwei Formen da, zwischen denen keine Regel vermittelt. Eine Eigenschaft des Typs (ElementType,
+ * ValueType) hat der Wert nicht, sie bleibt ein Zugriff auf den Typwert.
+ */
+function accessOpenTypeValue(
+	innerType: CompileTimeType,
+	sourceObjectType: CompileTimeType,
+	key: string | number,
+): CompileTimeType {
+	return isValueKeyOfOpenType(key)
+		? createCompileTimeTypeOfType(createCompileTimeAccessType(innerType, key))
+		: createCompileTimeAccessType(sourceObjectType, key);
+}
+
+/**
+ * Bezeichnet der Schlüssel am offenen Typ ein Feld oder eine Position des Werts? Ein Index immer, ein Name,
+ * wenn er keine Eigenschaft des Typs ist: Außer diesen Namen kennt typePropertyAccess nur die Felder eines
+ * Records und die Parameter einer Parameterliste, und die hat der Wert genauso. Die Schranke wird dafür
+ * nicht gelesen, sie steht bei einem gebundenen Parameter noch gar nicht fest.
+ */
+function isValueKeyOfOpenType(key: string | number): boolean {
+	return typeof key === 'number'
+		|| !typePropertyNames.has(key);
+}
+
+/**
+ * Eine Position eines Typwerts: TypeOf([Integer Text])/1 ist der Typ Integer, als Wert bezeichnet wie
+ * bei dereferenceNameFromObjectType.
+ */
+function dereferenceIndexFromObjectType(
+	index: number,
+	rawInnerType: CompileTimeType,
+	sourceObjectType: CompileTimeType,
+): CompileTimeType | undefined {
+	const innerType = resolveAlias(rawInnerType);
+	if (waitsWithOperation(innerType, true)
+		|| (innerType.julType === 'and' && isDeferredType(innerType))) {
+		return accessOpenTypeValue(innerType, sourceObjectType, index);
+	}
+	switch (innerType.julType) {
+		case 'tuple': {
+			const element = innerType.ElementTypes[index - 1];
+			return element && createCompileTimeTypeOfType(element);
+		}
+		case 'mapElements':
+		case 'access':
+		case 'parameterReference':
+			return accessOpenTypeValue(innerType, sourceObjectType, index);
+		case 'or': {
+			// Wie bei dereferenceNameFromObjectType: jeder Choice mit eigener TypeOf-Hülle.
+			const dereferencedChoices = innerType.ChoiceTypes.map(choiceType =>
+				dereferenceIndexFromObjectType(index, choiceType, createCompileTimeTypeOfType(choiceType)));
+			return dereferencedChoices.every(isDefined)
+				? createNormalizedUnionType(dereferencedChoices)
+				: undefined;
+		}
+		case 'and':
+			return dereferenceFromIntersection(
+				innerType,
+				sourceObjectType,
+				index,
+				operand => dereferenceIndexFromObjectType(index, operand, createCompileTimeTypeOfType(operand)),
+				properties => createCompileTimeTypeOfType(createNormalizedIntersectionType(properties.map(valueOf))));
+		default:
+			return undefined;
+	}
+}
+
 export function dereferenceIndexFromObject(
 	index: number,
 	rawSourceObjectType: CompileTimeType,
@@ -1336,6 +1422,8 @@ export function dereferenceIndexFromObject(
 			return createCompileTimeAccessType(sourceObjectType, index);
 		case 'tuple':
 			return sourceObjectType.ElementTypes[index - 1];
+		case 'typeOf':
+			return dereferenceIndexFromObjectType(index, sourceObjectType.value, sourceObjectType);
 		case 'concat': {
 			// Ein Concat bleibt nur stehen, solange eine Quelle offen ist (siehe concatFromTypes).
 			// Die Quellen werden abgezählt, solange ihre Länge feststeht; liegt die Position
@@ -1400,7 +1488,6 @@ export function dereferenceIndexFromObject(
 		case 'text':
 		case 'textLiteral':
 		case 'type':
-		case 'typeOf':
 		case 'conditional':
 		case 'withElementAt':
 		case 'valueAsType':

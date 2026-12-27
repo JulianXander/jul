@@ -878,3 +878,6 @@
 2026-12-27 14:01:55	035f9a0d+	-	ADV-DEV-56627	yugioh	parse+check	1	24785.74	24785.74	24785.74	nach Record mit Never-Feld, Integer und Float überlappen
 2026-12-27 14:01:55	035f9a0d+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1622.43	1679.08	1679.08	nach Record mit Never-Feld, Integer und Float überlappen
 2026-12-27 14:01:55	035f9a0d+	-	ADV-DEV-56627	yugioh	parse	10	119.77	126.82	126.82	nach Record mit Never-Feld, Integer und Float überlappen
+2026-12-27 14:21:12	a0a79725+	-	ADV-DEV-56627	yugioh	parse+check	1	26001.31	26001.31	26001.31	nach eine Form je Feld und Position
+2026-12-27 14:21:12	a0a79725+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1742.59	1768.19	1768.19	nach eine Form je Feld und Position
+2026-12-27 14:21:12	a0a79725+	-	ADV-DEV-56627	yugioh	parse	10	125.51	159.79	159.79	nach eine Form je Feld und Position
