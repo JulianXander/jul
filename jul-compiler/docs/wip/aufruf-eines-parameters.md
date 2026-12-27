@@ -175,6 +175,8 @@ Schlüssel` und die beiden Pick-Tests unter „Aufruf über einen Alias auf eine
   - Zähler core-lib `upperBoundOf` 2547 → 2618, `assignabilityChecks` 6485 → 6506. yugioh
     `upperBoundOf` +1,5 %, `assignabilityChecks` +0,75 %. Zeit gepaart (je zweimal, Kopie gegen HEAD):
     parse+check 27,7/26,9 s gegen 26,1/26,1 s, geteilt 1851/1669 ms gegen 1647/1641 ms, mit `--save`
-    27,5 s und 1780 ms. Der Zuwachs an Zeit ist größer als an Zählern, vermutlich weil jedes
-    Aufrufergebnis mit Liste oder Dictionary jetzt einen eigenen Typ hat. Offen: Profil, ob sich das
-    senken lässt.
+    27,5 s und 1780 ms.
+  - Profil (`09e3574a` gegen den Stand davor, Kopien nebeneinander): voller Lauf 27,2/27,7 s gegen
+    27,5/27,6 s, geteilter Lauf (je 12 Durchläufe, Median) 1680/1626 ms gegen 1669/1662 ms. Im Profil
+    des geteilten Laufs +0,9 % Gesamtzeit, breit verteilt, ohne Schwerpunkt. Die Abweichung im Bench
+    war Rauschen der Maschine, zu senken gibt es nichts.
