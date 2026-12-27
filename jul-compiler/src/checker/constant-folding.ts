@@ -24,9 +24,11 @@ import {
 	createCompileTimeDictionaryLiteralType,
 	createCompileTimeTupleType,
 	createFloatLiteral,
+	createFractionLiteral,
 	createIntegerLiteral,
 	createTextLiteral,
 	forEachChild,
+	FractionLiteralType,
 	ParseFunctionLiteral,
 	ParseReference,
 	PositionedExpression,
@@ -51,6 +53,8 @@ export function typeToConstantValue(type: CompileTimeType): { value: unknown; } 
 		case 'textLiteral':
 		case 'booleanLiteral':
 			return { value: type.value };
+		case 'fractionLiteral':
+			return { value: fractionLiteralToValue(type) };
 		case 'empty':
 			return { value: undefined };
 		case 'tuple': {
@@ -103,6 +107,10 @@ export function typeToConstantValue(type: CompileTimeType): { value: unknown; } 
 		default:
 			return undefined;
 	}
+}
+
+function fractionLiteralToValue(type: FractionLiteralType): runtime._Fraction {
+	return new runtime._Fraction(runtime._toCanonicalInteger(type.numerator), runtime._toCanonicalInteger(type.denominator));
 }
 
 /**
@@ -167,6 +175,8 @@ function typeToRuntimeType(rawType: CompileTimeType): unknown | undefined {
 		case 'textLiteral':
 		case 'booleanLiteral':
 			return type.value;
+		case 'fractionLiteral':
+			return fractionLiteralToValue(type);
 		case 'tuple':
 			return translateAll(type.ElementTypes);
 		case 'or': {
@@ -216,6 +226,10 @@ function getBuiltinRuntimeType(type: CompileTimeType): unknown | undefined {
 			return runtime.Integer;
 		case 'float':
 			return runtime.Float;
+		case 'fraction':
+			return runtime.Fraction;
+		case 'decimal':
+			return runtime.Decimal;
 		case 'text':
 			return runtime._Text;
 		default:
@@ -257,6 +271,9 @@ export function constantValueToType(
 	}
 	if (value instanceof RegExp) {
 		return createRegexType(analyzeRegex([value.source]).groups);
+	}
+	if (value instanceof runtime._Fraction) {
+		return createFractionLiteral(runtime._toBigInt(value.numerator), runtime._toBigInt(value.denominator));
 	}
 	switch (typeof value) {
 		case 'bigint':

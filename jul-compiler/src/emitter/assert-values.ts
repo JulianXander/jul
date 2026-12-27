@@ -166,6 +166,9 @@ function canTypeDifferInside(type: CompileTimeType): boolean {
 		case 'integerLiteral':
 		case 'float':
 		case 'floatLiteral':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 			return false;
 		case 'textLiteral':
 			return type.value.length > _differenceContextLength;

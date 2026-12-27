@@ -1,4 +1,4 @@
-import { deepEqual, _isOfType } from '../runtime/runtime.js';
+import { deepEqual, _fractionToString, _getDecimalPlaces, _isOfType } from '../runtime/runtime.js';
 import { tryBuildCallable, typeToConstantValue } from './constant-folding.js';
 import { getAliasSymbolType } from './check-result.js';
 import {
@@ -16,6 +16,7 @@ import {
 	mapFieldTypes,
 	CompileTimeConditionalType,
 	CompileTimeDictionaryLiteralType,
+	FractionLiteralType,
 	CompileTimeDictionaryType,
 	CompileTimeFunctionType,
 	CompileTimeIndexRangeType,
@@ -155,19 +156,41 @@ function withDictionaryLiteralField(
 	return createCompileTimeDictionaryLiteralType({ ...type.Fields, [name]: { type: value, optional: false } }, type.complete, type.declaration);
 }
 
+/** Eingebaute Typen, deren Instanzen Felder haben. decimal und fractionLiteral haben die von fraction. */
+type InstanceFieldsOwner = 'error' | 'fraction';
+
 /**
- * Die Felder eines Errors, das Record-Typ-Literal aus `Error = native(Type §_Error§ [...])` in der
- * core-lib. Gesetzt von initCoreLib, davor hat ein Error keine Felder.
+ * Die Felder der Instanzen eingebauter Typen, je das Record-Typ-Literal aus `Error = native(Type §_Error§ [...])` in
+ * der core-lib. Gesetzt von initCoreLib, davor haben die Instanzen keine Felder.
  */
-let errorFieldsType: CompileTimeDictionaryLiteralType | undefined;
+const instanceFieldsTypes = new Map<InstanceFieldsOwner, CompileTimeDictionaryLiteralType>();
 
-export function getErrorFieldsType(): CompileTimeDictionaryLiteralType | undefined {
-	return errorFieldsType;
+/** undefined, wenn der Typ kein eingebauter mit Instanzfeldern ist. */
+export function getInstanceFieldsType(type: CompileTimeType): CompileTimeDictionaryLiteralType | undefined {
+	switch (type.julType) {
+		case 'error':
+			return instanceFieldsTypes.get('error');
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
+			return instanceFieldsTypes.get('fraction');
+		default:
+			return undefined;
+	}
 }
 
-export function setErrorFieldsType(fieldsType: CompileTimeDictionaryLiteralType): void {
-	errorFieldsType = fieldsType;
+export function setInstanceFieldsType(owner: InstanceFieldsOwner, fieldsType: CompileTimeDictionaryLiteralType): void {
+	instanceFieldsTypes.set(owner, fieldsType);
 }
+
+const instanceFieldAccess = {
+	get: (type: CompileTimeType, name: string) => {
+		const fieldsType = getInstanceFieldsType(type);
+		return fieldsType && valueFieldAccess.dictionaryLiteral!.get(fieldsType, name);
+	},
+	// Die Felder stehen in der core-lib fest.
+	set: () => undefined,
+};
 
 /**
  * Felder eines Werts: `x/name`, wobei x einen Wert dieses Typs hat (`point/x`, `e/message`). Die
@@ -190,9 +213,20 @@ export const valueFieldAccess: NamedAccessTable = {
 		get: type => type.ElementType,
 		set: (_type, _name, value) => createCompileTimeDictionaryType(value),
 	},
-	error: {
-		get: (_type, name) => errorFieldsType && valueFieldAccess.dictionaryLiteral!.get(errorFieldsType, name),
-		// Die Felder eines Errors stehen in der core-lib fest.
+	error: instanceFieldAccess,
+	fraction: instanceFieldAccess,
+	decimal: instanceFieldAccess,
+	// Zähler und Nenner stehen fest, der deklarierte Feldtyp wäre nur die Obermenge.
+	fractionLiteral: {
+		get: (type, name) => {
+			switch (name) {
+				case 'numerator':
+				case 'denominator':
+					return createIntegerLiteral(type[name]);
+				default:
+					return undefined;
+			}
+		},
 		set: () => undefined,
 	},
 	function: {
@@ -728,6 +762,9 @@ function dereferenceUnknownKeyFromObject(
 		case 'regex':
 		case 'float':
 		case 'floatLiteral':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 		case 'function':
 		case 'bound':
 		case 'integer':
@@ -775,6 +812,9 @@ export function hasKnownFields(rawType: CompileTimeType): boolean {
 		case 'dictionaryLiteral':
 			return type.complete;
 		case 'error':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 		case 'function':
 		case 'parameters':
 		case 'stream':
@@ -822,6 +862,9 @@ function hasKnownTypeProperties(rawType: CompileTimeType): boolean {
 		case 'regex':
 		case 'float':
 		case 'floatLiteral':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 		case 'function':
 		case 'integer':
 		case 'integerLiteral':
@@ -940,6 +983,9 @@ export function dereferenceNameFromObject(
 		case 'dictionaryLiteral':
 		case 'dictionary':
 		case 'error':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 		case 'parameters':
 			return getNamedAccess(valueFieldAccess, sourceObjectType)!.get(sourceObjectType, name);
 		case 'concat':
@@ -1012,6 +1058,9 @@ export function dereferenceNameFromObject(
 		case 'date':
 		case 'float':
 		case 'floatLiteral':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 		case 'bound':
 		case 'integer':
 		case 'integerLiteral':
@@ -1204,6 +1253,9 @@ function dereferenceNameFromObjectType(
 		case 'error':
 		case 'float':
 		case 'floatLiteral':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 		case 'bound':
 		case 'integer':
 		case 'integerLiteral':
@@ -1320,6 +1372,9 @@ export function dereferenceIndexFromObject(
 		case 'regex':
 		case 'float':
 		case 'floatLiteral':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 		case 'function':
 		case 'bound':
 		case 'integer':
@@ -1595,6 +1650,9 @@ function getReferenceSummary(type: CompileTimeType): ReferenceSummary {
 		case 'error':
 		case 'float':
 		case 'floatLiteral':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 		case 'integer':
 		case 'integerLiteral':
 		case 'never':
@@ -2089,6 +2147,9 @@ function traversePlaceholdersUncached(
 		case 'error':
 		case 'float':
 		case 'floatLiteral':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 		case 'integer':
 		case 'integerLiteral':
 		case 'never':
@@ -4759,6 +4820,10 @@ function getTypeFamily(type: ResolvedType): string | undefined {
 		case 'float':
 		case 'floatLiteral':
 			return 'float';
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
+			return 'fraction';
 		case 'function':
 			return 'function';
 		case 'integer':
@@ -4894,6 +4959,11 @@ function typesOverlapUncached(rawFirst: CompileTimeType, rawSecond: CompileTimeT
 	if (firstIsLiteral
 		&& secondIsLiteral) {
 		return typeEquals(first, second);
+	}
+	if (firstFamily === 'fraction') {
+		// 1/3 ist eine Fraction, aber kein Decimal.
+		return !(first.julType === 'fractionLiteral' && second.julType === 'decimal' && !isDecimalLiteral(first))
+			&& !(second.julType === 'fractionLiteral' && first.julType === 'decimal' && !isDecimalLiteral(second));
 	}
 	if (firstIsLiteral
 		|| secondIsLiteral) {
@@ -5232,10 +5302,15 @@ function invertKnown(value: boolean | undefined): boolean | undefined {
 	return value === undefined ? undefined : !value;
 }
 
+function isDecimalLiteral(type: FractionLiteralType): boolean {
+	return _getDecimalPlaces(type.denominator) !== undefined;
+}
+
 function isLiteralType(type: ResolvedType): boolean {
 	switch (type.julType) {
 		case 'booleanLiteral':
 		case 'floatLiteral':
+		case 'fractionLiteral':
 		case 'integerLiteral':
 		case 'textLiteral':
 			return true;
@@ -5355,10 +5430,16 @@ function typeEqualsAtDepth(first: CompileTimeType, second: CompileTimeType): boo
 		case 'error':
 		case 'integer':
 		case 'float':
+		case 'fraction':
+		case 'decimal':
 		case 'never':
 		case 'text':
 		case 'type':
 			return first.julType === second.julType;
+		case 'fractionLiteral':
+			return second.julType === 'fractionLiteral'
+				&& first.numerator === second.numerator
+				&& first.denominator === second.denominator;
 		case 'regex':
 			return second.julType === 'regex'
 				&& regexGroupsEqual(first.Groups, second.Groups);
@@ -5733,6 +5814,9 @@ export function valueOf(type: CompileTimeType | undefined): CompileTimeType {
 		case 'regex':
 		case 'float':
 		case 'floatLiteral':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 		case 'bound':
 		case 'integer':
 		case 'integerLiteral':
@@ -5777,6 +5861,7 @@ export function readValueAsType(type: CompileTimeType | undefined): CompileTimeT
 		case 'booleanLiteral':
 		case 'integerLiteral':
 		case 'floatLiteral':
+		case 'fractionLiteral':
 		case 'textLiteral':
 		case 'empty':
 			return type;
@@ -5817,6 +5902,8 @@ export function readValueAsType(type: CompileTimeType | undefined): CompileTimeT
 		case 'error':
 		case 'regex':
 		case 'float':
+		case 'fraction':
+		case 'decimal':
 		case 'bound':
 		case 'integer':
 		case 'lengthOf':
@@ -6714,6 +6801,27 @@ function isTypeAssignableByStructure(
 				return { assignable: true };
 			}
 			break;
+		case 'fraction':
+			switch (argumentsType.julType) {
+				case 'fraction':
+				case 'decimal':
+				case 'fractionLiteral':
+					return { assignable: true };
+				default:
+					break;
+			}
+			break;
+		case 'decimal':
+			if (argumentsType.julType === 'decimal'
+				|| (argumentsType.julType === 'fractionLiteral' && isDecimalLiteral(argumentsType))) {
+				return { assignable: true };
+			}
+			break;
+		case 'fractionLiteral':
+			if (typeEquals(argumentsType, targetType)) {
+				return { assignable: true };
+			}
+			break;
 		case 'function': {
 			// TODO types als function interpretieren?
 			if (!isFunctionType(argumentsType)) {
@@ -6957,6 +7065,9 @@ function isTypeAssignableByStructure(
 				case 'empty':
 				case 'float':
 				case 'floatLiteral':
+				case 'fraction':
+				case 'decimal':
+				case 'fractionLiteral':
 				case 'integer':
 				case 'integerLiteral':
 				case 'text':
@@ -7677,6 +7788,12 @@ export function typeToString(type: CompileTimeType, indent: number, depth: numbe
 			return 'Float';
 		case 'floatLiteral':
 			return type.value.toString() + 'f';
+		case 'fraction':
+			return 'Fraction';
+		case 'decimal':
+			return 'Decimal';
+		case 'fractionLiteral':
+			return _fractionToString(type);
 		case 'function': {
 			const paramsString = typeToString(type.ParamsType, indent, depth + 1, suppressAlias);
 			const returnString = typeToString(type.ReturnType, indent, depth + 1, suppressAlias);

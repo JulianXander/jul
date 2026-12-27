@@ -52,8 +52,8 @@ Verworfen: Float anders darstellen (Box oder Brand). Das verschiebt die Kosten a
 
 ## Fraction
 
-Zähler und Nenner sind selbst kanonische Integer, denn ein Bruch ist ein Jul-Wert mit Integer-Feldern und muss mit
-`deepEqual` vergleichbar sein. Die Bruchrechnung wandelt über `getRationalParts` nach `bigint` und das Ergebnis zurück
+Ein Bruch ist eine Instanz der Klasse `_Fraction`, immer gekürzt, mit Nenner größer als 1. Zähler und Nenner sind selbst
+kanonische Integer, denn sie sind als Felder lesbar, und `deepEqual` vergleicht sie. Die Bruchrechnung wandelt über `getRationalParts` nach `bigint` und das Ergebnis zurück
 (`normalizeRational`). Bei Nenner 1 entsteht ein kanonischer Integer.
 
 ## TypeScript-Grenze

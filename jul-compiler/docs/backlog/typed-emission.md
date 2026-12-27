@@ -103,8 +103,7 @@ führt deshalb zum Rückfall.
 
 Laufzeitarten, passend zu `getTypeError` in der Runtime: `empty→undefined`, `boolean(Literal)→boolean`,
 `integer→number oder bigint` (ein Literal genau eine von beiden, siehe `docs/integer-darstellung.md`), `float(Literal)→number`, `text(Literal)→string`, `list/tuple→array`, `function→function`,
-`date/blob/error→instanceof`, `dictionary/dictionaryLiteral/stream→object`. Alles andere ist unbestimmt. Fraction ist
-zur Laufzeit ein einfaches Objekt und fällt mit Dictionary unter `object`.
+`date/blob/error/fraction→instanceof`, `dictionary/dictionaryLiteral/stream→object`. Alles andere ist unbestimmt.
 
 ### Emitter
 

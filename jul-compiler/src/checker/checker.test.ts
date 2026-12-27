@@ -3288,7 +3288,7 @@ complete(a$)`, {
 			errors: [
 				{
 					code: ErrorCode.argumentTypeMismatch,
-					message: "Argument type mismatch.\nInvalid value for parameter 'args'\n  Can not assign Text to Integer.\n  Can not assign Text to [\n    numerator: Integer\n    denominator: NonZeroInteger\n  ].",
+					message: "Argument type mismatch.\nInvalid value for parameter 'args'\n  Can not assign Text to Integer.\n  Can not assign Text to Fraction.",
 					startRowIndex: 0,
 					startColumnIndex: 48,
 					endRowIndex: 0,
@@ -9292,6 +9292,19 @@ describe('bedingte Typen', () => {
 	});
 	//#endregion K: core-lib
 
+	//#region D: Decimal
+	it('D1 add mit Dezimalzahlen', () => expectConditional('h = (x: Decimal y: Decimal) => add(x y)', { returnType: 'Or(Integer Decimal)' }));
+	it('D2 add mit Integer und Dezimalzahl', () => expectConditional('h = (x: Integer y: Decimal) => add(x y)', { returnType: 'Or(Integer Decimal)' }));
+	it('D3 multiply mit Dezimalzahlen', () => expectConditional('h = (x: Decimal y: Decimal) => multiply(x y)', { returnType: 'Or(Integer Decimal)' }));
+	// Ein gekürzter Bruch minus eine ganze Zahl ist nie ganzzahlig.
+	it('D4 Integer minus Decimal', () => expectConditional('h = (x: Integer y: Decimal) => subtract(x y)', { returnType: 'Decimal' }));
+	it('D5 Decimal minus Integer', () => expectConditional('h = (x: Decimal y: Integer) => subtract(x y)', { returnType: 'Decimal' }));
+	it('D6 Decimal minus Decimal', () => expectConditional('h = (x: Decimal y: Decimal) => subtract(x y)', { returnType: 'Or(Integer Decimal)' }));
+	// 1/3 + 0.5 ist nicht dezimal.
+	it('D7 add mit Fraction bleibt Rational', () => expectConditional('h = (x: Fraction y: Decimal) => add(x y)', { returnType: 'Rational' }));
+	it('D8 divide bleibt Rational', () => expectConditional('h = (x: Decimal y: Decimal) => divide(x y)', { returnType: 'Rational' }));
+	//#endregion D: Decimal
+
 	// Beim Tippen: Ein Typ-Branching ohne Zweige wirft nicht und meldet dasselbe wie ein Branching ohne Zweige.
 	it('E4 unvollständig', () => {
 		const errorCodes = (code: string) => check(code).checked?.errors?.map(error => error.code);
@@ -10666,7 +10679,7 @@ describe('Warnung ineffectiveNot', () => {
 	it('Meldung und Position am Not', () => {
 		const warnings = getWarnings('T = And(Float Not(0.5))');
 		expect(warnings.map(warning => [warning.message, warning.startRowIndex, warning.startColumnIndex, warning.endRowIndex, warning.endColumnIndex]))
-			.to.deep.equal([['Not excludes nothing: [\n  numerator: 1\n  denominator: 2\n] has no value in common with the other types of And.', 0, 14, 0, 22]]);
+			.to.deep.equal([['Not excludes nothing: 0.5 has no value in common with the other types of And.', 0, 14, 0, 22]]);
 	});
 });
 
@@ -10809,3 +10822,63 @@ s$.subscribe((value: Integer) => log(value))`, `(
 });
 
 //#endregion Signatur am Aufruf
+
+//#region Fraction
+
+// Ein Bruch ist immer gekürzt. Das gilt nur, weil kein Record einer ist, auch kein gekürzter.
+describe('Fraction', () => {
+	it('ungekürzter Record ist keine Fraction', () => {
+		expectErrorCodes('x: Fraction = [numerator = 4 denominator = 2]', [ErrorCode.definitionTypeMismatch]);
+	});
+	it('gekürzter Record ist keine Fraction', () => {
+		expectErrorCodes('x: Fraction = [numerator = 1 denominator = 2]', [ErrorCode.definitionTypeMismatch]);
+	});
+	// divide(1 x) hätte sonst den Nenner 0
+	it('Record mit Zähler 0 ist kein NonZeroRational', () => {
+		expectErrorCodes('x: NonZeroRational = [numerator = 0 denominator = 5]', [ErrorCode.definitionTypeMismatch]);
+	});
+	it('Bruch ist kein Record', () => {
+		expectErrorCodes('x: [numerator: Integer denominator: Integer] = 0.5', [ErrorCode.definitionTypeMismatch]);
+	});
+	it('Bruch ist kein Dictionary', () => {
+		expectErrorCodes('f = (x: Fraction) -> Dictionary(Integer) => x', [ErrorCode.returnTypeMismatch]);
+	});
+	it('Literal ist eine Fraction und ein Decimal', () => {
+		expectErrorCodes('x: Fraction = 0.5\ny: Decimal = 0.5', []);
+	});
+	it('Decimal ist eine Fraction', () => {
+		expectErrorCodes('f = (x: Decimal) -> Fraction => x', []);
+	});
+	it('Fraction ist kein Decimal', () => {
+		expectErrorCodes('f = (x: Fraction) -> Decimal => x', [ErrorCode.returnTypeMismatch]);
+	});
+	it('1/3 ist kein Decimal', () => {
+		expectErrorCodes('x: Decimal = divide(1 3)', [ErrorCode.definitionTypeMismatch]);
+	});
+	it('Zähler und Nenner sind lesbar', () => {
+		expectErrorCodes('f = (x: Fraction) -> NonZeroInteger => x/numerator\ng = (x: Decimal) -> GreaterInteger(1) => x/denominator', []);
+	});
+	it('unbekanntes Feld ist ein Fehler', () => {
+		expectErrorCodes('f = (x: Fraction) => x/foo', [ErrorCode.dereferenceFailed]);
+	});
+	it('Verzweigung verengt auf den Rest', () => {
+		expectErrorCodes('f = (x: Rational) -> Integer =>\n\tx ?\n\t\t[Fraction] => 0\n\t\t(rest) => rest', []);
+	});
+	it('Verzweigung auf Decimal', () => {
+		expectErrorCodes('f = (x: Rational) =>\n\tx ?\n\t\t[Decimal] => toJson(x)\n\t\t() => §§', []);
+	});
+	it('toJson nimmt eine Dezimalzahl an', () => {
+		expectErrorCodes('f = (x: Decimal) => toJson([a = x])', []);
+	});
+	it('toJson lehnt Fraction ab', () => {
+		expectErrorCodes('f = (x: Fraction) => toJson(x)', [ErrorCode.argumentTypeMismatch]);
+	});
+	it('toJson lehnt 1/3 ab', () => {
+		expectErrorCodes('x = toJson(divide(1 3))', [ErrorCode.argumentTypeMismatch]);
+	});
+	it('toJson nimmt an, was parseJson liefert', () => {
+		expectErrorCodes('f = (x: Text) =>\n\tparsed = parseJson(x)\n\tparsed ?\n\t\t[Error] => §§\n\t\t(value) => toJson(value)', []);
+	});
+});
+
+//#endregion Fraction

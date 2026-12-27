@@ -177,6 +177,17 @@ export function _isOfType(value: any, type: RuntimeType): boolean {
 							return true;
 						}
 						break;
+					case 'fraction':
+						if (value instanceof _Fraction) {
+							return true;
+						}
+						break;
+					case 'decimal':
+						if (value instanceof _Fraction
+							&& _getDecimalPlaces(_toBigInt(value.denominator)) !== undefined) {
+							return true;
+						}
+						break;
 					case 'dictionary': {
 						if (!isDictionary(value)) {
 							return false;
@@ -239,7 +250,8 @@ export function _isOfType(value: any, type: RuntimeType): boolean {
 							case 'undefined':
 								return true;
 							case 'object':
-								if (_julTypeSymbol in value) {
+								if (_julTypeSymbol in value
+									|| value instanceof _Fraction) {
 									return true;
 								}
 								break;
@@ -295,6 +307,9 @@ export function _isOfType(value: any, type: RuntimeType): boolean {
 					}
 				}
 				break;
+			}
+			if (type instanceof _Fraction) {
+				return isDeepEqual(value, type);
 			}
 			// Dictionary
 			return isDictionaryLiteralOfType(value, type);
@@ -405,6 +420,7 @@ function isDictionary(value: any): value is RuntimeDictionary {
 	return isRealObject(value)
 		&& !(_julTypeSymbol in value)
 		&& !(value instanceof Error)
+		&& !(value instanceof _Fraction)
 		&& !Array.isArray(value);
 }
 
@@ -701,6 +717,9 @@ function valueToString(value: unknown): string {
 	if (value instanceof StreamClass) {
 		return 'Stream';
 	}
+	if (value instanceof _Fraction) {
+		return _fractionToString(value);
+	}
 	if (Array.isArray(value)) {
 		return `[${value.map(valueToString).join(' ')}]`;
 	}
@@ -898,6 +917,10 @@ function typeToString(type: RuntimeType, indent: number): string {
 						return 'Error';
 					case 'regex':
 						return 'Regex';
+					case 'fraction':
+						return 'Fraction';
+					case 'decimal':
+						return 'Decimal';
 					case 'float':
 						return 'Float';
 					case 'function':
@@ -933,6 +956,9 @@ function typeToString(type: RuntimeType, indent: number): string {
 						throw new Error(`Unexpected BuiltInType ${(assertNever as BuiltInType)[_julTypeSymbol]}`);
 					}
 				}
+			}
+			if (type instanceof _Fraction) {
+				return _fractionToString(type);
 			}
 			// Dictionary
 			return dictionaryTypeToString(type, ' = ', indent);
@@ -1155,7 +1181,10 @@ function isDeepEqual(value1: any, value2: any): boolean {
 						return false;
 					}
 				}
-				return true;
+				// Ein Bruch ist gekürzt, gleiche Zahlen haben also gleiche Felder. Ein Record mit denselben zwei Feldern
+				// ist aber kein Bruch. Geprüft erst hier und nur bei zwei Feldern: Das hier ist ein heißer Pfad.
+				return length !== 2
+					|| value1 instanceof _Fraction === value2 instanceof _Fraction;
 			}
 		default: {
 			const assertNever: never = type1;
@@ -1189,11 +1218,15 @@ export type RuntimeType =
 	;
 
 /**
- * numerator / denominator
+ * Ein Bruch, immer gekürzt: Zähler und Nenner teilerfremd, Nenner größer als 1, Vorzeichen im Zähler. Darauf beruhen
+ * deepEqual und der Typ Decimal. Erzeugt wird er nur von normalizeRational und aus einem Literal, das der Parser
+ * gekürzt hat. Eine eigene Klasse, damit ein Record mit denselben Feldern keiner ist.
  */
-interface RuntimeFraction {
-	numerator: RuntimeInteger;
-	denominator: RuntimeInteger;
+export class _Fraction {
+	constructor(
+		readonly numerator: RuntimeInteger,
+		readonly denominator: RuntimeInteger,
+	) { }
 }
 
 /**
@@ -1203,7 +1236,7 @@ interface RuntimeFraction {
  */
 export type RuntimeInteger = number | bigint;
 
-type RuntimeRational = RuntimeInteger | RuntimeFraction;
+type RuntimeRational = RuntimeInteger | _Fraction;
 
 //#region kanonische Integer
 
@@ -1309,6 +1342,7 @@ function isPlainRecord(value: unknown): value is { [field: string]: unknown; } {
 		&& !(value instanceof Error)
 		&& !(value instanceof Date)
 		&& !(value instanceof RegExp)
+		&& !(value instanceof _Fraction)
 		&& !(_julTypeSymbol in value);
 }
 
@@ -1418,6 +1452,8 @@ export type BuiltInType =
 	| BlobType
 	| ErrorType
 	| RegexType
+	| FractionType
+	| DecimalType
 	| ListType
 	| TupleType
 	| DictionaryType
@@ -1485,6 +1521,14 @@ interface ErrorType {
 
 interface RegexType {
 	readonly [_julTypeSymbol]: 'regex';
+}
+
+interface FractionType {
+	readonly [_julTypeSymbol]: 'fraction';
+}
+
+interface DecimalType {
+	readonly [_julTypeSymbol]: 'decimal';
 }
 
 interface ListType {
@@ -1924,6 +1968,14 @@ function _toJson(value: RuntimeType): string | Error {
 			if (value instanceof RegExp) {
 				return JSON.stringify(value.source);
 			}
+			if (value instanceof _Fraction) {
+				const decimalText = toDecimalText(_toBigInt(value.numerator), _toBigInt(value.denominator));
+				if (decimalText === undefined) {
+					// Kein JsonValue, der Checker lehnt ihn ab. Hierher kommt er nur über Any.
+					throw new Error(`Can not convert ${value.numerator}/${value.denominator} to JSON, it is not a Decimal`);
+				}
+				return decimalText;
+			}
 			return `{${Object.entries(value).map(([key, innerValue]) => {
 				return `${_toJson(key)}:${_toJson(innerValue)}`;
 			}).join()}}`;
@@ -2309,13 +2361,8 @@ export const Is = /*#__PURE__*/ _createFunction(
 		]
 	}
 );
-export const Fraction: DictionaryLiteralType = {
-	[_julTypeSymbol]: 'dictionaryLiteral',
-	Fields: {
-		numerator: Integer,
-		denominator: NonZeroInteger
-	},
-};
+export const Fraction: FractionType = { [_julTypeSymbol]: 'fraction' };
+export const Decimal: DecimalType = { [_julTypeSymbol]: 'decimal' };
 export const Rational = /*#__PURE__*/ Or(Integer, Fraction);
 export const NonZeroRational = /*#__PURE__*/ And(Rational, /*#__PURE__*/ Not(0));
 //#endregion Number
@@ -2343,7 +2390,7 @@ export const Dictionary = /*#__PURE__*/ _createFunction(
 //#region JSON
 // Wie in core-lib.jul. Ohne diese Exporte wäre JsonValue zur Laufzeit nicht definiert, z.B. in der Prüfung
 // von assume(x JsonValue) unter jul test.
-export const JsonPrimitive = /*#__PURE__*/ Or(Empty, _Boolean, Rational, _Text);
+export const JsonPrimitive = /*#__PURE__*/ Or(Empty, _Boolean, Integer, Decimal, _Text);
 // Die Selbstreferenz ist lazy, sonst würde JsonValue ausgewertet, bevor die Konstante fertig ist.
 export const JsonValue: RuntimeType = /*#__PURE__*/ Or(
 	JsonPrimitive,
@@ -2553,9 +2600,9 @@ function gcdBigInt(a: bigint, b: bigint): bigint {
 }
 
 /**
- * Bringt einen Bruch auf die kleinste Darstellung (Vorzeichen im Zaehler, mit ggT gekuerzt).
+ * Bringt einen Bruch auf die kleinste Darstellung (Vorzeichen im Zähler, mit ggT gekürzt).
  * Nenner 1 wird zum Integer, denn Rational = Or(Integer Fraction) sieht keine eigene
- * Darstellung fuer ganzzahlige Brueche vor.
+ * Darstellung für ganzzahlige Brüche vor.
  */
 export function normalizeRational(numerator: bigint, denominator: bigint): RuntimeRational {
 	const sign = denominator < 0n ? -1n : 1n;
@@ -2566,15 +2613,51 @@ export function normalizeRational(numerator: bigint, denominator: bigint): Runti
 	const reducedDenominator = divisor ? signedDenominator / divisor : signedDenominator;
 	return reducedDenominator === 1n
 		? _toCanonicalInteger(reducedNumerator)
-		: {
-			numerator: _toCanonicalInteger(reducedNumerator),
-			denominator: _toCanonicalInteger(reducedDenominator),
-		};
+		: new _Fraction(_toCanonicalInteger(reducedNumerator), _toCanonicalInteger(reducedDenominator));
 }
 
 /**
- * Zähler und Nenner als bigint, für die Rechnung mit Brüchen. Ein Bruch aus einem Literal hat bigint-Felder, einer aus
- * einem Jul-Record oder dem Constant Folding kanonische Integer.
+ * Wie viele Stellen hinter dem Punkt ein gekürzter Bruch mit diesem Nenner hat. undefined, wenn der Nenner einen anderen
+ * Primfaktor als 2 und 5 hat: Dann ist der Bruch nicht als Dezimalzahl darstellbar.
+ */
+export function _getDecimalPlaces(denominator: bigint): number | undefined {
+	let rest = denominator;
+	let twoCount = 0;
+	while (rest % 2n === 0n) {
+		rest /= 2n;
+		twoCount++;
+	}
+	let fiveCount = 0;
+	while (rest % 5n === 0n) {
+		rest /= 5n;
+		fiveCount++;
+	}
+	return rest === 1n
+		? Math.max(twoCount, fiveCount)
+		: undefined;
+}
+
+/** Ein gekürzter Bruch als Dezimalzahl, zugleich JUL- und JSON-Schreibweise. undefined, wenn er keine ist. */
+function toDecimalText(numerator: bigint, denominator: bigint): string | undefined {
+	const decimalPlaces = _getDecimalPlaces(denominator);
+	if (decimalPlaces === undefined) {
+		return undefined;
+	}
+	const isNegative = numerator < 0n;
+	const digits = ((isNegative ? -numerator : numerator) * 10n ** BigInt(decimalPlaces) / denominator)
+		.toString()
+		.padStart(decimalPlaces + 1, '0');
+	return `${isNegative ? '-' : ''}${digits.slice(0, -decimalPlaces)}.${digits.slice(-decimalPlaces)}`;
+}
+
+/** Ein Bruch in JUL-Schreibweise. Für 1/3 gibt es kein Literal, dort steht der Aufruf, der ihn liefert. */
+export function _fractionToString(value: { readonly numerator: RuntimeInteger; readonly denominator: RuntimeInteger; }): string {
+	return toDecimalText(_toBigInt(value.numerator), _toBigInt(value.denominator))
+		?? `divide(${value.numerator} ${value.denominator})`;
+}
+
+/**
+ * Zähler und Nenner als bigint, für die Rechnung mit Brüchen.
  */
 function getRationalParts(value: RuntimeRational): [bigint, bigint] {
 	return typeof value === 'object'

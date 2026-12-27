@@ -10,6 +10,34 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Fraction als eigener Typ, Decimal für JSON
+
+- **27.12.2026, angenommen** (umgesetzt, Klasse `_Fraction` in `runtime.ts`, `Fraction` und `Decimal` in der core-lib).
+- **Anlass:** `Fraction` war ein Record aus Zähler und Nenner, jeder passende Record also ein Bruch, auch ein
+  ungekürzter. `subtract` versprach für `4/2 - 2` eine `Fraction` und lieferte den Integer 0, `0/5` ging als
+  `NonZeroRational` durch und ergab in `divide` den Nenner 0, und `2/4` war für `deepEqual` ungleich `0.5`. Als
+  Record-Typ lässt sich „gekürzt“ nicht ausdrücken, das ist eine Beziehung zwischen zwei Feldern. Außerdem schrieb
+  `toJson` einen Bruch als Objekt, las eine Dezimalzahl aber als Bruch.
+- **Was gilt:** Ein Bruch ist immer gekürzt, entsteht nur aus Literal, Rechnung oder JSON-Zahl und ist kein Dictionary.
+  Zur Laufzeit ist er eine eigene Klasse. `Decimal` ist die Teilmenge mit exakter Dezimaldarstellung, `JsonValue` enthält
+  `Decimal` statt `Rational`. Damit gilt `parseJson(toJson(x)) = x` mit demselben Typ, geprüft über zufällige Werte in
+  `runtime.test.ts`. `add`, `subtract` und `multiply` führen aus den Dezimalzahlen nicht hinaus und sagen das im
+  Rückgabetyp, sonst bräuchte jeder gerechnete Wert vor `toJson` eine Verzweigung.
+- **Anzeige:** `0.5`, und für einen Bruch ohne Dezimaldarstellung `divide(1 3)`, der Ausdruck, der ihn liefert.
+- **Verworfen:**
+  - Beim Record bleiben, mit engeren Feldern (`NonZeroInteger`, `GreaterInteger(1)`) und `Rational` in `subtract`:
+    kleiner, aber `2/4` bliebe ein Bruch, und die JSON-Form hinge vom Wert ab.
+  - Im Typguard auf gekürzt prüfen statt einer Klasse: Der ggT liefe bei jeder Prüfung, und ein zufällig gekürzter Record
+    wäre zur Laufzeit ein Bruch, im Checker nicht.
+  - `Decimal` als eigener Datentyp neben `Fraction`: 0.5 gäbe es zweimal, für `deepEqual` verschieden, und alle
+    Rechenfunktionen müssten beide kennen.
+  - `toJson` für 1/3: ein `Error` (jeder Aufrufer müsste ihn behandeln, auch ohne Brüche), Runden (ändert den Wert still)
+    oder ein Objekt (kommt als Dictionary zurück. Erkennt `parseJson` es als Bruch, wird umgekehrt ein Dictionary mit
+    denselben Feldern zum Bruch).
+  - Brüche in `toJson` ganz ablehnen: Was `parseJson` liefert, ließe sich nicht wieder schreiben.
+- **Messung:** `deepEqual` prüft die Klasse erst am Ende und nur bei zwei Feldern. Zwei `instanceof` vor dem
+  Feldvergleich kosteten bei Dictionaries 28 % (88 auf 113 ms), so ist es kein Unterschied.
+
 ## Schranken-Sicht vom Typ getrennt, Rumpf rigid geprüft
 
 - **27.12.2026, angenommen** (umgesetzt, `checker/type-algebra.ts`, `checker/checker.ts`,

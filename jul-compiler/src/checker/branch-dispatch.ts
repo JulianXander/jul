@@ -22,7 +22,7 @@ import { isFunctionType, isParametersType, isSubtypeOf, resolveAlias, resolvePla
 
 /**
  * Laufzeitarten, wie getTypeError in runtime.ts sie unterscheidet. object umfasst alles, was
- * sich nicht billig abgrenzen lässt: Dictionary, Fraction, Stream, Typwerte.
+ * sich nicht billig abgrenzen lässt: Dictionary, Stream, Typwerte.
  */
 export type JsKind =
 	| 'undefined'
@@ -36,6 +36,7 @@ export type JsKind =
 	| 'blob'
 	| 'error'
 	| 'regex'
+	| 'fraction'
 	| 'object'
 	;
 
@@ -561,6 +562,7 @@ function getKindsCost(kinds: Set<JsKind>): number | undefined {
 			case 'blob':
 			case 'error':
 			case 'regex':
+			case 'fraction':
 				cost += 2;
 				break;
 			case 'object':
@@ -822,6 +824,9 @@ function findUncheckableType(type: CompileTimeType, visitedAliases: Set<CompileT
 		case 'date':
 		case 'blob':
 		case 'error':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 			return undefined;
 		// Ein Schlüssel bzw. eine Länge: Die Quelle bestimmt nur, welcher Wert es ist, nicht seine
 		// Laufzeitart. Kein Test schaut in sie hinein.
@@ -912,6 +917,10 @@ function getJsKinds(type: CompileTimeType): Set<JsKind> | undefined {
 			return new Set(['error']);
 		case 'regex':
 			return new Set(['regex']);
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
+			return new Set(['fraction']);
 		case 'dictionary':
 		case 'dictionaryLiteral':
 		case 'stream':

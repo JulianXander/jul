@@ -293,7 +293,7 @@
 -1/2 wird still zu Any
 	-parst als index zugriff 2 auf die ganzzahl 1, kein fehler, kein hinweis
 	-sieht wie eine zahl aus und ist damit eine plausible eingabe. 1.5 liefert dagegen
-	 einen bruch, allerdings ungekürzt als [numerator: 15 denominator: 10]
+	 einen bruch
 	-gehört zum Any fallback: dereferenceIndexFromObject kennt integerLiteral nicht,
 	 hasKnownLength ist false, also wird nichts gemeldet
 	?soll 1/2 ein bruch sein oder ein fehler?
@@ -302,9 +302,6 @@
 	?deutsch vs englisch
 	-title navbar
 		-home, roadmap, documentation
-?FractionValueType
-	-für custom typeToString
-	-alternativ custom typeToString für Fraction structured values
 ?typeToString mit custom types, custom toString?
 ?function as type
 	-1. check args assignable
@@ -382,9 +379,6 @@
 -json-import verliert \r: emitter schreibt texte als template-literal mit echtem zeilenumbruch, js
 	normalisiert crlf darin zu lf. import von card-data.json (yugioh, karte 295517) liefert dadurch
 	andere texte als _parseJson auf dieselbe datei
--json-import: jsonValueToJulAst (parser/json-parser.ts) behandelt eine fraction als dictionary
-	[numerator denominator], sie landet im case 'object'. dezimalzahlen in importiertem json werden
-	dadurch falsch typisiert
 -json-import: fehler ohne position (TODO position? in parser.ts). _parseJson nennt in der meldung
 	die zeichenposition, daraus zeile/spalte berechnen (besser: position als feld am error statt aus
 	dem text lesen)

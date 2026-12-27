@@ -49,6 +49,7 @@ function getScalarValues(code: string): unknown[] {
 		9007199254740991, 2n ** 53n, -(2n ** 53n), 2n ** 64n,
 		...texts,
 		new Error('e'), new Date(0), /a/, () => 1,
+		runtime.divide(1, 2), runtime.divide(-3, 4), runtime.divide(1, 3),
 	];
 }
 
@@ -238,6 +239,11 @@ const cases: Array<[name: string, type: string, branches: string]> = [
 	['Empty gegen Record', 'Or([] [a: Integer b: Text])', '[[a: Integer b: Text]] => 1\n2'],
 	['Laufzeitarten', 'Or(Text List(Integer) [name: Text])', '[Text] => 1\n[List(Integer)] => 2\n3'],
 	['Literal', 'Integer', '[1] => 1\n2'],
+	['Fraction', 'Rational', '[Fraction] => 1\n2'],
+	['Integer vor Fraction', 'Rational', '[Integer] => 1\n[Fraction] => 2'],
+	['Fraction gegen Record mit denselben Feldern', 'Or(Fraction [numerator: Integer denominator: Integer])', '[Fraction] => 1\n2'],
+	['Decimal gegen Text', 'Or(Text Decimal)', '[Decimal] => 1\n2'],
+	['Kopf Fraction auf Decimal', 'Or(Integer Decimal)', '[Fraction] => 1\n2'],
 	['Parameter-Kopf', 'Or([] Text)', '(t: Text) => t\n§leer§'],
 	['erster branch deckt alles ab', 'Text', '[Text] => 1'],
 	['nicht erschöpfend', 'Or(Text Integer)', '[Text] => 1'],

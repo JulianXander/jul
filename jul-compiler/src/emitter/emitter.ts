@@ -262,14 +262,17 @@ export interface ImportedModule {
 
 /**
  * Das JS einer untypisierten .json-Datei, ohne Umweg über einen Syntaxbaum. Dieselben Werte wie
- * der Baum aus jsonValueToParsedExpressions: Integer als bigint, Brüche und Dictionaries als
- * Objekte, null und leere Kollektionen als undefined.
+ * der Baum aus jsonValueToParsedExpressions: Integer kanonisch, Brüche als _Fraction, Dictionaries als
+ * Objekte, null und leere Kollektionen als undefined. Die Runtime-Namen entstehen beim Erzeugen, das
+ * JS danach zu durchsuchen wäre bei großen Dateien teuer.
  */
-export function jsonValueToJs(value: JsonValue, moduleJs: string): string {
-	return `var ${moduleJs} = ${jsonValueToJsExpression(value)};`;
+export function jsonValueToJs(value: JsonValue, moduleJs: string): { js: string; runtimeNames: string[]; } {
+	const runtimeNames = new Set<string>();
+	const js = `var ${moduleJs} = ${jsonValueToJsExpression(value, runtimeNames)};`;
+	return { js: js, runtimeNames: [...runtimeNames] };
 }
 
-function jsonValueToJsExpression(value: JsonValue | null): string {
+function jsonValueToJsExpression(value: JsonValue | null, runtimeNames: Set<string>): string {
 	switch (typeof value) {
 		case 'bigint':
 			return integerToJs(value);
@@ -286,10 +289,14 @@ function jsonValueToJsExpression(value: JsonValue | null): string {
 				return 'undefined';
 			}
 			if (Array.isArray(value)) {
-				return `[${value.map(jsonValueToJsExpression).join(',')}]`;
+				return `[${value.map(element => jsonValueToJsExpression(element, runtimeNames)).join(',')}]`;
+			}
+			if (value instanceof runtime._Fraction) {
+				runtimeNames.add('_Fraction');
+				return fractionToJs(value.numerator, value.denominator);
 			}
 			const fieldsJs = Object.entries(value).map(([key, fieldValue]) => {
-				return `${JSON.stringify(key)}:${jsonValueToJsExpression(fieldValue)}`;
+				return `${JSON.stringify(key)}:${jsonValueToJsExpression(fieldValue, runtimeNames)}`;
 			});
 			return `{${fieldsJs.join(',')}}`;
 		}
@@ -298,6 +305,10 @@ function jsonValueToJsExpression(value: JsonValue | null): string {
 		default:
 			throw new Error(`Unexpected jsonValue type: ${typeof value}`);
 	}
+}
+
+function fractionToJs(numerator: runtime.RuntimeInteger, denominator: runtime.RuntimeInteger): string {
+	return `/*#__PURE__*/ new _Fraction(${integerToJs(runtime._toBigInt(numerator))}, ${integerToJs(runtime._toBigInt(denominator))})`;
 }
 
 /**
@@ -772,7 +783,7 @@ function expressionToJsUnhoisted(
 		case 'float':
 			return '' + expression.value;
 		case 'fraction':
-			return `{numerator:${integerToJs(expression.numerator)},denominator:${integerToJs(expression.denominator)}}`;
+			return fractionToJs(expression.numerator, expression.denominator);
 		case 'functionCall': {
 			// Der Checker hat den Aufruf einer Typfunktion im eigenen Rumpf als Anwendung markiert. Sofort
 			// ausgewertet riefe jeder Aufruf von Tree den nächsten auf. Entschieden wird am geprüften
@@ -1845,6 +1856,7 @@ const jsKindClasses = {
 	blob: 'Blob',
 	error: 'Error',
 	regex: 'RegExp',
+	fraction: '_Fraction',
 };
 
 function jsKindTestToJs(kind: JsKind, argumentJs: string, negated: boolean): string {
@@ -1862,7 +1874,8 @@ function jsKindTestToJs(kind: JsKind, argumentJs: string, negated: boolean): str
 		case 'date':
 		case 'blob':
 		case 'error':
-		case 'regex': {
+		case 'regex':
+		case 'fraction': {
 			const instanceTestJs = `${argumentJs} instanceof ${jsKindClasses[kind]}`;
 			return negated
 				? `!(${instanceTestJs})`

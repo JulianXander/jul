@@ -111,10 +111,20 @@ GreaterFloat = native(
 	§
 )
 PositiveInteger = GreaterInteger(0)
-Fraction = [
-	numerator: Integer
-	denominator: NonZeroInteger
-]
+# Ein Bruch, der keine ganze Zahl ist, immer gekürzt. Entsteht aus einem Literal (0.5) oder durch Rechnen (divide(1 3)).
+Fraction = native(
+	Type
+	§Fraction§
+	[
+		# Der Zähler, er trägt das Vorzeichen.
+		numerator: NonZeroInteger
+		# Der Nenner, mindestens 2.
+		denominator: GreaterInteger(1)
+	]
+)
+# Ein Bruch, der sich exakt als Dezimalzahl schreiben lässt: Sein Nenner hat nur die Primfaktoren 2 und 5.
+# Jeder Decimal ist eine Fraction.
+Decimal = native(Type §Decimal§)
 Rational = Or(Integer Fraction)
 NonZeroRational = Rational.Without(0)
 #endregion Number
@@ -381,6 +391,7 @@ add = native(
 		->
 			TypeOf(args) :?
 				[List(Integer)] => Add(TypeOf(args))
+				[List(Or(Integer Decimal))] => Or(Integer Decimal)
 				() => Rational
 	js§
 		(...args) => args.reduce(
@@ -389,16 +400,14 @@ add = native(
 					if (typeof current === 'bigint') {
 						return accumulator + current;
 					}
-					return {
-						numerator: accumulator * current.denominator + current.numerator,
-						denominator: current.denominator,
-					};
+					return new _Fraction(
+						accumulator * current.denominator + current.numerator,
+						current.denominator);
 				}
 				if (typeof current === 'bigint') {
-					return {
-						numerator: accumulator.numerator + current * accumulator.denominator,
-						denominator: accumulator.denominator,
-					};
+					return new _Fraction(
+						accumulator.numerator + current * accumulator.denominator,
+						accumulator.denominator);
 				}
 				// Zwei Fractions können einen Integer ergeben (1/2 + 1/2), deshalb normalisieren.
 				return normalizeRational(
@@ -430,6 +439,9 @@ subtract = native(
 		->
 			(TypeOf(minuend) TypeOf(subtrahend)) :?
 				[Integer Integer] => Subtract(TypeOf(minuend) TypeOf(subtrahend))
+				[Integer Decimal] => Decimal
+				[Decimal Integer] => Decimal
+				[Decimal Decimal] => Or(Integer Decimal)
 				[Integer Fraction] => Fraction
 				[Fraction Integer] => Fraction
 				() => Rational
@@ -439,16 +451,14 @@ subtract = native(
 				if (typeof subtrahend === 'bigint') {
 					return minuend - subtrahend;
 				}
-				return {
-					numerator: minuend * subtrahend.denominator - subtrahend.numerator,
-					denominator: subtrahend.denominator,
-				};
+				return new _Fraction(
+					minuend * subtrahend.denominator - subtrahend.numerator,
+					subtrahend.denominator);
 			}
 			if (typeof subtrahend === 'bigint') {
-				return {
-					numerator: minuend.numerator - subtrahend * minuend.denominator,
-					denominator: minuend.denominator,
-				};
+				return new _Fraction(
+					minuend.numerator - subtrahend * minuend.denominator,
+					minuend.denominator);
 			}
 			return normalizeRational(
 				minuend.numerator * subtrahend.denominator - subtrahend.numerator * minuend.denominator,
@@ -475,6 +485,7 @@ multiply = native(
 		->
 			TypeOf(args) :?
 				[List(Integer)] => Integer
+				[List(Or(Integer Decimal))] => Or(Integer Decimal)
 				() => Rational
 	js§
 		(...args) => args.reduce(
@@ -707,15 +718,17 @@ toLowerCase = native(
 	§
 )
 #region JSON
-JsonPrimitive = Or([] Boolean Rational Text)
+JsonPrimitive = Or([] Boolean Integer Decimal Text)
 JsonValue = Or(JsonPrimitive List(JsonValue) Dictionary(JsonValue))
-# Liefert Error, wenn das gegebene json kein valides JSON ist.
+# Liefert Error, wenn das gegebene json kein valides JSON ist. Eine Zahl mit Nachkommastellen wird exakt gelesen, als Decimal.
 parseJson = native(
 	(json: Text) -> Or(JsonValue Error)
 	js§
 		_parseJson
 	§
 )
+# Umkehrung von parseJson: parseJson(toJson(value)) ist wieder value. Ein Bruch wie 1/3 ist kein JsonValue, weil JSON
+# ihn nicht exakt schreiben kann.
 toJson = native(
 	(value: JsonValue) -> Text
 	js§
@@ -733,6 +746,9 @@ toJson = native(
 					}
 					if (Array.isArray(value)) {
 						return `[${value.map(toJson).join()}]`;
+					}
+					if (value instanceof _Fraction) {
+						return toDecimalText(value.numerator, value.denominator);
 					}
 					return `{${Object.entries(value).map(([key, innerValue]) => {
 						return `${toJson(key)}:${toJson(innerValue)}`;

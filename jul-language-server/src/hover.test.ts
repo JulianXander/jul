@@ -148,6 +148,11 @@ f = i¦d`;
 	values.get¦Element(index)`;
 		expect(hoverAt(code)).to.match(/\) -> Integer\n/);
 	});
+	it('numerator an einem Bruch zeigt Typ und Beschreibung aus der core-lib', () => {
+		const code = `x = 0.5
+m = x/nume¦rator`;
+		expect(hoverAt(code)).to.equal(`${typeMarkdown('1')} Der Zähler, er trägt das Vorzeichen.`);
+	});
 	it('message an einem Error zeigt Typ und Beschreibung aus der core-lib', () => {
 		const code = `e = error(§kaputt§)
 m = e/mes¦sage`;

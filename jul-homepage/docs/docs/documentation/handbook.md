@@ -222,6 +222,9 @@ subtract = native(
 		->
 			(TypeOf(minuend) TypeOf(subtrahend)) :?
 				[Integer Integer] => Integer
+				[Integer Decimal] => Decimal
+				[Decimal Integer] => Decimal
+				[Decimal Decimal] => Or(Integer Decimal)
 				[Integer Fraction] => Fraction
 				[Fraction Integer] => Fraction
 				() => Rational
@@ -243,6 +246,7 @@ Der Rückgabetyp ist die Vereinigung aller geltenden Ergebnisse:
 |---|---|
 | `subtract(3 1)` mit Integern | `Integer` |
 | mit `minuend: Fraction`, `subtrahend: Integer` | `Fraction` |
+| mit zwei Decimals | `Or(Integer Decimal)` |
 | mit zwei Fractions | `Rational` |
 | mit `minuend: Rational`, `subtrahend: Integer` | `Rational` |
 
@@ -930,20 +934,26 @@ g = (a: And(Integer GreaterInteger(0) LessInteger(10))) => divideFloat(a 2f)   #
 Eine Zahl mit Dezimalpunkt und ohne `f` ist ein exakter Bruch, kein Float. Der Compiler kürzt ihn,
 ein Bruch mit Nenner 1 ist ein Integer.
 ```
-a = 0.5    # Fraction [numerator: 1 denominator: 2]
+a = 0.5    # Fraction, Zähler 1, Nenner 2
 b = 0.50   # dasselbe wie 0.5
 c = 2.0    # Integer 2
-d = -0.5   # [numerator: -1 denominator: 2]
+d = -0.5   # Zähler -1, Nenner 2
 e = 0.5f   # Float
 ```
-`Fraction` ist ein Record aus `numerator: Integer` und `denominator: NonZeroInteger`, auch zur
-Laufzeit. `Rational` ist `Or(Integer Fraction)`. Die Rechenfunktionen `add`, `subtract`, `multiply`
+`Fraction` ist ein eigener Typ, kein Record. Zähler und Nenner liest man mit `x/numerator`
+(`NonZeroInteger`, trägt das Vorzeichen) und `x/denominator` (`GreaterInteger(1)`). Ein Bruch entsteht
+aus einem Literal oder durch Rechnen, ein Record mit denselben Feldern ist keiner:
+```
+half: Fraction = divide(2 4)                       # 0.5
+wrong: Fraction = [numerator = 1 denominator = 2]  # Fehler
+```
+`Rational` ist `Or(Integer Fraction)`. Die Rechenfunktionen `add`, `subtract`, `multiply`
 und `divide` rechnen exakt mit `Rational` und liefern einen Integer, wo das Ergebnis ganzzahlig ist.
 Für Float gibt es eigene Funktionen (`addFloat`, `divideFloat`, …).
 ```
-x = add(0.5 1)      # [numerator: 3 denominator: 2]
+x = add(0.5 1)      # 1.5
 y = add(0.5 0.5)    # Integer 1
-z = divide(1 3)     # [numerator: 1 denominator: 3]
+z = divide(1 3)     # Zähler 1, Nenner 3
 ```
 Fraction und Float sind disjunkt: `0.5` passt nicht an `Float`, `0.5f` nicht an `Fraction` oder
 `Rational`. Umwandeln mit `rationalToFloat`.
@@ -951,6 +961,34 @@ Fraction und Float sind disjunkt: `0.5` passt nicht an `Float`, `0.5f` nicht an 
 f: Float = 0.5                   # Fehler
 g: Float = 0.5f                  # ok
 h: Float = 0.5.rationalToFloat() # ok
+```
+
+#### Decimal
+`Decimal` ist jede `Fraction`, die sich exakt als Dezimalzahl schreiben lässt: Ihr Nenner hat nur die
+Primfaktoren 2 und 5. Jedes Bruchliteral ist ein `Decimal`, `divide(1 3)` nicht.
+```
+a: Decimal = 0.5            # ok
+b: Decimal = divide(1 3)    # Fehler
+```
+`add`, `subtract` und `multiply` liefern für Integer und Decimals wieder einen Integer oder einen
+Decimal. `divide` liefert `Rational`.
+
+### JSON
+`parseJson` liest einen Text, `toJson` schreibt einen Wert. Eine JSON-Zahl mit Nachkommastellen wird
+exakt gelesen, als `Decimal`, und als Zahl geschrieben. `parseJson(toJson(x))` ist wieder `x`.
+```
+parseJson(§[0.5,1]§)    # [0.5 1]
+toJson([a = 0.5])        # §{"a":0.5}§
+```
+Ein Bruch, der kein `Decimal` ist, hat in JSON keine exakte Zahl. `toJson` nimmt ihn nicht an, er wird
+vorher umgewandelt oder ausgeschlossen:
+```
+f = (x: Rational) => toJson(x)    # Fehler
+g = (x: Rational) =>
+	x ?
+		[Fraction] =>
+			toJson([numerator = x/numerator denominator = x/denominator])
+		[Integer] => toJson(x)
 ```
 
 ### Float64

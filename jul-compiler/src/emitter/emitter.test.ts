@@ -1634,6 +1634,24 @@ const expectEmitChecked = reportAtCaller((code: string, result: string) => {
 	expect(emitChecked(code)).to.equal(result);
 });
 
+describe('Emitter Brüche', () => {
+	it('Literal ist gleich dem gerechneten Bruch', () => {
+		expect((runEmitted('f = (a: Rational) => deepEqual(0.5 a)', 'f') as Function)(runtime.divide(1, 2))).to.equal(true);
+	});
+	it('Feldzugriff auf ein Literal', () => {
+		expect(runEmitted('x = 0.5\ny = x/denominator', 'y')).to.equal(2);
+	});
+	it('Verzweigung auf Decimal unterscheidet 1/2 und 1/3', () => {
+		const f = runEmitted('f = (x: Rational) =>\n\tx ?\n\t\t[Decimal] => toJson(x)\n\t\t[Integer] => §integer§\n\t\t() => §fraction§', 'f') as Function;
+		expect(f(runtime.divide(1, 2))).to.equal('0.5');
+		expect(f(runtime.divide(1, 3))).to.equal('fraction');
+		expect(f(2)).to.equal('integer');
+	});
+	it('Verzweigung auf Fraction prüft nur die Klasse', () => {
+		expect(emitChecked('f = (x: Rational) =>\n\tx ?\n\t\t[Fraction] => 0\n\t\t() => 1')).to.contain('instanceof _Fraction');
+	});
+});
+
 describe('Emitter and/or kurzschließend', () => {
 	it('and mit mehreren Argumenten wird zu &&', () => {
 		expectEmitChecked(
@@ -2488,7 +2506,7 @@ describe('Emitter Ausgänge: Rumpf, branching und Listenschleife verschachtelt o
 
 describe('Emitter untypisiertes JSON', () => {
 	function evaluateModule(js: string): unknown {
-		return new Function(`${js}\nreturn $$m0;`)();
+		return new Function('_Fraction', `${js}\nreturn $$m0;`)(runtime._Fraction);
 	}
 
 	// Der Baum ist die Referenz: die untypisierte Datei muss zur Laufzeit dieselben Werte liefern.
@@ -2497,7 +2515,7 @@ describe('Emitter untypisiertes JSON', () => {
 		const fromTree = syntaxTreeToJs(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule, 'data.json');
 		const untyped = parseCode(json, 'data.json', true);
 		expect(untyped.syntax.expressions).to.equal(undefined);
-		const direct = jsonValueToJs(untyped.jsonValue, '$$m0');
+		const direct = jsonValueToJs(untyped.jsonValue, '$$m0').js;
 		expect(evaluateModule(direct)).to.deep.equal(evaluateModule(fromTree));
 	});
 
@@ -2510,13 +2528,18 @@ describe('Emitter untypisiertes JSON', () => {
 	it('Bruch und Exponent', () => {
 		expectSameValue('[0.1, 1.50, 1e3, -2.5e-2]');
 	});
+	it('nur ein Bruch braucht die Runtime', () => {
+		const getRuntimeNames = (json: string) => jsonValueToJs(parseCode(json, 'data.json', true).jsonValue, '$$m0').runtimeNames;
+		expect(getRuntimeNames('{"a": [0.1, 0.2]}')).to.deep.equal(['_Fraction']);
+		expect(getRuntimeNames('{"a": [1, "x"]}')).to.deep.equal([]);
+	});
 	it('Text mit Anführungszeichen, Umbruch, Backtick und Backslash', () => {
 		expectSameValue(JSON.stringify(['a"b', 'x' + String.fromCharCode(10) + 'y', '`', String.fromCharCode(92)]));
 	});
 	it('Text mit Platzhalter-Syntax bleibt Text', () => {
 		const text = '$' + '{x}';
 		const untyped = parseCode(JSON.stringify([text]), 'data.json', true);
-		expect(evaluateModule(jsonValueToJs(untyped.jsonValue, '$$m0'))).to.deep.equal([text]);
+		expect(evaluateModule(jsonValueToJs(untyped.jsonValue, '$$m0').js)).to.deep.equal([text]);
 	});
 	it('true, false, null', () => {
 		expectSameValue('[true, false, null]');
@@ -2624,7 +2647,7 @@ describe('Emitter Modul im Bundle', () => {
 		})).to.throw('must start with $$');
 	});
 	it('untypisiertes JSON', () => {
-		expect(jsonValueToJs(5n, '$$m1')).to.equal('var $$m1 = 5;');
+		expect(jsonValueToJs(5n, '$$m1').js).to.equal('var $$m1 = 5;');
 	});
 	// Gleiche Namen in zwei Modulen stoßen sich nicht, jedes Modul hat seinen Block.
 	it('zwei Module im selben Scope', () => {

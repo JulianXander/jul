@@ -74,12 +74,15 @@ import {
 	builtinFloat,
 	builtinDate,
 	builtinError,
+	builtinFraction,
+	builtinDecimal,
 	builtinRegex,
 	createRegexType,
 	builtinType,
 	createBooleanLiteral,
 	createIntegerLiteral,
 	createFloatLiteral,
+	createFractionLiteral,
 	createTextLiteral,
 	FunctionIdentity,
 	type Parameter,
@@ -161,7 +164,7 @@ import {
 	resolveAlias,
 	resolvePlaceholders,
 	resolveValueTerms,
-	setErrorFieldsType,
+	setInstanceFieldsType,
 	splitReceiver,
 	spreadDictionaryTypes,
 	typeEquals,
@@ -347,6 +350,8 @@ const coreBuiltInSymbolTypes: { [key: string]: CompileTimeType; } = Object.assig
 	Boolean: createCompileTimeTypeOfType(builtinBoolean),
 	Integer: createCompileTimeTypeOfType(builtinInteger),
 	Float: createCompileTimeTypeOfType(builtinFloat),
+	Fraction: createCompileTimeTypeOfType(builtinFraction),
+	Decimal: createCompileTimeTypeOfType(builtinDecimal),
 	Text: createCompileTimeTypeOfType(builtinText),
 	Date: createCompileTimeTypeOfType(builtinDate),
 	Blob: createCompileTimeTypeOfType(builtinBlob),
@@ -435,7 +440,8 @@ export function initCoreLib(code: string, functionLiteralToJs: FunctionLiteralTo
 	});
 	builtInSymbols = syntax.symbols;
 	coreLibSymbols = new Set(Object.values(builtInSymbols));
-	setErrorFieldsType(getNativeFieldsType(checkResult, builtInSymbols, 'Error'));
+	setInstanceFieldsType('error', getNativeFieldsType(checkResult, builtInSymbols, 'Error'));
+	setInstanceFieldsType('fraction', getNativeFieldsType(checkResult, builtInSymbols, 'Fraction'));
 }
 
 /**
@@ -650,6 +656,9 @@ function canHaveIndexes(rawType: CompileTimeType): boolean {
 		case 'dictionaryLiteral':
 		case 'float':
 		case 'floatLiteral':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 		case 'integer':
 		case 'integerLiteral':
 		case 'text':
@@ -2397,6 +2406,7 @@ function isSingletonValue(type: ResolvedType): boolean {
 		case 'booleanLiteral':
 		case 'integerLiteral':
 		case 'floatLiteral':
+		case 'fractionLiteral':
 		case 'textLiteral':
 			return true;
 		case 'dictionary':
@@ -3164,11 +3174,7 @@ function inferType(
 			return { type: rawType };
 		}
 		case 'fraction': {
-			const rawType = createCompileTimeDictionaryLiteralType(toRequiredFields({
-				numerator: createIntegerLiteral(expression.numerator),
-				denominator: createIntegerLiteral(expression.denominator),
-			}), true);
-			return { type: rawType };
+			return { type: createFractionLiteral(expression.numerator, expression.denominator) };
 		}
 		case 'functionCall': {
 			// TODO provide args types for conditional/generic/derived type?
@@ -4777,6 +4783,9 @@ function getArgumentPurity(rawArgType: CompileTimeType, ownFunctionType: Functio
 		case 'integerLiteral':
 		case 'float':
 		case 'floatLiteral':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 		case 'text':
 		case 'textLiteral':
 		case 'boolean':
@@ -5123,6 +5132,9 @@ function typeMayContainFloat(rawType: CompileTimeType, visited: Set<CompileTimeT
 		case 'blob':
 		case 'error':
 		case 'regex':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 			return false;
 		case 'list':
 		case 'dictionary':
@@ -5892,6 +5904,9 @@ function isDefinitelyNotCollectionType(rawType: CompileTimeType): boolean {
 		case 'date':
 		case 'float':
 		case 'floatLiteral':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 		case 'function':
 		case 'bound':
 		case 'integer':
@@ -6153,6 +6168,9 @@ function classifyTypenessOnPath(
 		case 'integerLiteral':
 		case 'float':
 		case 'floatLiteral':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 		case 'text':
 		case 'textLiteral':
 		case 'date':

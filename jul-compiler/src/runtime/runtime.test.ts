@@ -10,6 +10,11 @@ import {
 	_addInteger, _subtractInteger, _multiplyInteger, _toCanonicalInteger, _isInteger, _fromTs, _isOfType, Float, length, range, modulo, KeyOf, hasField,
 } from './runtime.js';
 
+/** Der Bruch, wie ihn die Runtime darstellt, unabhängig von der geprüften Rechnung. */
+function fraction(numerator: number, denominator: number): runtime._Fraction {
+	return new runtime._Fraction(numerator, denominator);
+}
+
 //#region kanonische Integer
 
 // docs/integer-darstellung.md: number im sicheren Bereich, sonst bigint
@@ -380,13 +385,13 @@ describe('parseJson', () => {
 		expectParseJson('12', 12);
 	});
 	it('12.3', () => {
-		expectParseJson('12.3', { numerator: 123, denominator: 10 });
+		expectParseJson('12.3', fraction(123, 10));
 	});
 	it('-12.3', () => {
-		expectParseJson('-12.3', { numerator: -123, denominator: 10 });
+		expectParseJson('-12.3', fraction(-123, 10));
 	});
 	it('-12.3e-4', () => {
-		expectParseJson('-12.3e-4', { numerator: -123, denominator: 100000 });
+		expectParseJson('-12.3e-4', fraction(-123, 100000));
 	});
 	it('-12.3e+4', () => {
 		expectParseJson('-12.3e+4', -123000);
@@ -441,16 +446,16 @@ describe('parseJson', () => {
 	});
 	// Fractions werden gekürzt wie Zahlenliterale in JUL
 	it('0.5', () => {
-		expectParseJson('0.5', { numerator: 1, denominator: 2 });
+		expectParseJson('0.5', fraction(1, 2));
 	});
 	it('1.50', () => {
-		expectParseJson('1.50', { numerator: 3, denominator: 2 });
+		expectParseJson('1.50', fraction(3, 2));
 	});
 	it('2.0', () => {
 		expectParseJson('2.0', 2);
 	});
 	it('-2.5e-1', () => {
-		expectParseJson('-2.5e-1', { numerator: -1, denominator: 4 });
+		expectParseJson('-2.5e-1', fraction(-1, 4));
 	});
 	it('1e3', () => {
 		expectParseJson('1e3', 1000);
@@ -512,6 +517,35 @@ describe('toJson', () => {
 	it('{"a":"b"}', () => expectToJson({ a: 'b' }, '{"a":"b"}'));
 });
 
+const expectJsonNumber = reportAtCaller((json: string) => {
+	expect(toJson(parseJson(json) as runtime.RuntimeType)).to.equal(json);
+});
+
+describe('toJson mit Brüchen', () => {
+	it('0.5', () => {
+		expectJsonNumber('0.5');
+	});
+	it('negativ', () => {
+		expectJsonNumber('-12.3');
+	});
+	it('Nullen hinter dem Punkt', () => {
+		expectJsonNumber('0.0007');
+	});
+	it('jenseits des sicheren Bereichs', () => {
+		expectJsonNumber('123456789012345678901234567890.125');
+	});
+	it('verschachtelt', () => {
+		expectJsonNumber('{"a":[0.25,1]}');
+	});
+	it('Nenner nur mit Primfaktor 5', () => {
+		expect(toJson(divide(1, 5) as runtime.RuntimeType)).to.equal('0.2');
+	});
+	// Der Checker lässt 1/3 nicht zu, über Any kommt es trotzdem an.
+	it('nicht darstellbarer Bruch wirft', () => {
+		expect(() => toJson(divide(1, 3) as runtime.RuntimeType)).to.throw('1/3');
+	});
+});
+
 //#endregion toJson
 
 //#region Boolean
@@ -543,7 +577,7 @@ describe('add', () => {
 		expect(add(2, 3)).to.equal(5);
 	});
 	it('adds an integer and a fraction', () => {
-		expect(add(1, { numerator: 1, denominator: 2 })).to.deep.equal({ numerator: 3, denominator: 2 });
+		expect(add(1, fraction(1, 2))).to.deep.equal(fraction(3, 2));
 	});
 });
 
@@ -552,29 +586,25 @@ describe('subtract', () => {
 		expect(subtract(5, 3)).to.equal(2);
 	});
 	it('subtracts a fraction from an integer', () => {
-		expect(subtract(1, { numerator: 1, denominator: 2 })).to.deep.equal({ numerator: 1, denominator: 2 });
+		expect(subtract(1, fraction(1, 2))).to.deep.equal(fraction(1, 2));
 	});
 });
 
-// Brüche werden beim Rechnen nicht gekürzt (TODO in add/subtract/multiply), deshalb hängt
-// der Bruch vom Rechenweg ab statt vom Wert: 0.25+0.25 und 0.5 sind mathematisch gleich, aber
-// strukturell verschieden - deepEqual sagt false. Sobald das Ergebnis als Literaltyp in den
-// Checker zurückfließt (constant folding), bricht das die Annahme 'gleiche Werte, gleiche
-// Typen'. Ein Bruch mit Nenner 1 wird zum Integer normalisiert, vgl. Rational = Or(Integer Fraction).
-describe('Bruch kuerzen', () => {
-	const half = { numerator: 1, denominator: 2 };
-	const quarter = { numerator: 1, denominator: 4 };
-	it('add kuerzt das Ergebnis', () => {
+// Gleiche Zahlen sind gleiche Werte, unabhängig vom Rechenweg. Ein Bruch mit Nenner 1 ist ein Integer.
+describe('Bruch kürzen', () => {
+	const half = fraction(1, 2);
+	const quarter = fraction(1, 4);
+	it('add kürzt das Ergebnis', () => {
 		expect(add(quarter, quarter)).to.deep.equal(half);
 	});
 	it('add normalisiert einen ganzzahligen Bruch zum Integer', () => {
 		expect(add(half, half)).to.equal(1);
 	});
-	it('subtract kuerzt das Ergebnis', () => {
-		expect(subtract({ numerator: 3, denominator: 4 }, quarter)).to.deep.equal(half);
+	it('subtract kürzt das Ergebnis', () => {
+		expect(subtract(fraction(3, 4), quarter)).to.deep.equal(half);
 	});
-	it('multiply kuerzt das Ergebnis', () => {
-		expect(multiply(half, { numerator: 2, denominator: 3 })).to.deep.equal({ numerator: 1, denominator: 3 });
+	it('multiply kürzt das Ergebnis', () => {
+		expect(multiply(half, fraction(2, 3))).to.deep.equal(fraction(1, 3));
 	});
 	it('deepEqual gleicher Werte ist true', () => {
 		expect(deepEqual(add(quarter, quarter), half)).to.equal(true);
@@ -582,7 +612,7 @@ describe('Bruch kuerzen', () => {
 });
 
 describe('divide', () => {
-	const half = { numerator: 1, denominator: 2 };
+	const half = fraction(1, 2);
 	it('divides two integers exactly', () => {
 		expect(divide(1, 2)).to.deep.equal(half);
 	});
@@ -593,13 +623,13 @@ describe('divide', () => {
 		expect(divide(1, half)).to.equal(2);
 	});
 	it('divides a fraction by an integer', () => {
-		expect(divide(half, 2)).to.deep.equal({ numerator: 1, denominator: 4 });
+		expect(divide(half, 2)).to.deep.equal(fraction(1, 4));
 	});
 	it('divides two fractions and reduces the result', () => {
-		expect(divide(half, { numerator: 3, denominator: 4 })).to.deep.equal({ numerator: 2, denominator: 3 });
+		expect(divide(half, fraction(3, 4))).to.deep.equal(fraction(2, 3));
 	});
 	it('keeps the sign in the numerator for a negative divisor', () => {
-		expect(divide(1, -2)).to.deep.equal({ numerator: -1, denominator: 2 });
+		expect(divide(1, -2)).to.deep.equal(fraction(-1, 2));
 	});
 	it('divides zero to zero', () => {
 		expect(divide(0, 5)).to.equal(0);
@@ -607,7 +637,6 @@ describe('divide', () => {
 });
 
 describe('roundUp', () => {
-	const fraction = (numerator: number, denominator: number) => ({ numerator, denominator });
 	it('returns an integer unchanged', () => {
 		expect(roundUp(3)).to.equal(3);
 	});
@@ -620,12 +649,6 @@ describe('roundUp', () => {
 	it('rounds a negative fraction between -1 and 0 to zero', () => {
 		expect(roundUp(fraction(-1, 2))).to.equal(0);
 	});
-	it('handles a negative denominator', () => {
-		expect(roundUp(fraction(1, -2))).to.equal(0);
-	});
-	it('handles a negative numerator and denominator', () => {
-		expect(roundUp(fraction(-1, -2))).to.equal(1);
-	});
 });
 
 describe('rationalToFloat', () => {
@@ -633,7 +656,7 @@ describe('rationalToFloat', () => {
 		expect(rationalToFloat(4)).to.equal(4);
 	});
 	it('converts a fraction', () => {
-		expect(rationalToFloat({ numerator: 1, denominator: 4 })).to.equal(0.25);
+		expect(rationalToFloat(fraction(1, 4))).to.equal(0.25);
 	});
 });
 
@@ -716,6 +739,158 @@ describe('parseFloat', () => {
 	});
 	it('returns Error for whitespace only', () => {
 		expect(parseFloat('  ')).to.be.instanceOf(Error);
+	});
+});
+
+//#region Eigenschaften über zufällige Werte
+
+/** mulberry32: Zufall mit festem Seed, damit jeder Lauf dieselben Werte prüft. */
+function createRandom(seed: number): () => number {
+	let state = seed >>> 0;
+	return () => {
+		state = (state + 0x6D2B79F5) >>> 0;
+		let mixed = state;
+		mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+		mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+		return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
+	};
+}
+
+type RandomValues = ReturnType<typeof createRandomValues>;
+
+function createRandomValues(seed: number) {
+	const random = createRandom(seed);
+	const int = (max: number): number => Math.floor(random() * (max + 1));
+	const pick = <T>(items: readonly T[]): T => items[int(items.length - 1)]!;
+	const texts = ['', 'a', 'ä€😀', '"', '\\', '\n\r\t', '\u0000', '\u2028', '\ud800', '§', '1', 'numerator'];
+	const keys = ['a', 'b', '1', '', 'numerator', 'denominator', 'length', '__proto__', '"', 'ä'];
+	const integer = (): runtime.RuntimeInteger => {
+		const digitCount = pick([1, 2, 16, 17, 40]);
+		const digits = Array.from({ length: digitCount }, () => int(9)).join('');
+		return _toCanonicalInteger(BigInt(digits) * pick([1n, -1n]));
+	};
+	const nonZeroInteger = (): runtime.RuntimeInteger => {
+		const value = integer();
+		return value === 0 ? 1 : value;
+	};
+	/** Integer oder Decimal */
+	const decimal = () => divide(integer(), _toCanonicalInteger(2n ** BigInt(int(20)) * 5n ** BigInt(int(20))));
+	const rational = () => divide(integer(), nonZeroInteger());
+	const json = (depth: number): unknown => {
+		switch (int(depth ? 6 : 4)) {
+			case 0:
+				return undefined;
+			case 1:
+				return pick([true, false]);
+			case 2:
+				return integer();
+			case 3:
+				return decimal();
+			case 4:
+				return pick(texts);
+			case 5:
+				return Array.from({ length: 1 + int(3) }, () => json(depth - 1));
+			default:
+				return Object.fromEntries(Array.from({ length: 1 + int(3) }, () => [pick(keys), json(depth - 1)]));
+		}
+	};
+	return { decimal, rational, json };
+}
+
+/** Prüft die Eigenschaft für viele Werte. Die Runde steht in der Meldung, damit sich der Wert wiederfinden lässt. */
+const expectForRandomValues = reportAtCaller((check: (values: RandomValues) => boolean) => {
+	const values = createRandomValues(42);
+	for (let round = 0; round < 500; round++) {
+		expect(check(values), `Runde ${round}`).to.equal(true);
+	}
+});
+
+describe('Eigenschaften', () => {
+	it('parseJson(toJson(x)) ist x, mit demselben Typ', () => {
+		expectForRandomValues(values => {
+			const value = values.json(3);
+			return _isOfType(value, runtime.JsonValue)
+				&& deepEqual(parseJson(toJson(value as runtime.RuntimeType) as string), value);
+		});
+	});
+	it('toJson liefert gültiges JSON', () => {
+		expectForRandomValues(values => {
+			JSON.parse(toJson(values.json(3) as runtime.RuntimeType) as string);
+			return true;
+		});
+	});
+	it('jeder gerechnete Bruch ist gekürzt', () => {
+		const isReduced = (value: unknown) => {
+			if (!(value instanceof runtime._Fraction)) {
+				return _isInteger(value);
+			}
+			const { numerator, denominator } = value;
+			return BigInt(denominator) > 1n
+				&& deepEqual(divide(numerator, denominator), value);
+		};
+		expectForRandomValues(values => {
+			const first = values.rational();
+			const second = values.rational();
+			return [add(first, second), subtract(first, second), multiply(first, second)].every(isReduced);
+		});
+	});
+	// Darauf beruhen die Rückgabetypen von add, subtract und multiply in der core-lib.
+	it('add, subtract und multiply bleiben im Dezimalen', () => {
+		const IntegerOrDecimal = Or(Integer, runtime.Decimal);
+		expectForRandomValues(values => {
+			const first = values.decimal();
+			const second = values.decimal();
+			return [add(first, second), subtract(first, second), multiply(first, second)]
+				.every(result => _isOfType(result, IntegerOrDecimal));
+		});
+	});
+	it('add und subtract heben sich auf', () => {
+		expectForRandomValues(values => {
+			const first = values.rational();
+			const second = values.rational();
+			return deepEqual(subtract(add(first, second), second), first);
+		});
+	});
+});
+
+//#endregion Eigenschaften über zufällige Werte
+
+describe('Fraction', () => {
+	const half = divide(1, 2);
+	const record = { numerator: 1, denominator: 2 };
+	const isOfType = (value: unknown, typeName: string) =>
+		_isOfType(value, (runtime as unknown as { [name: string]: runtime.RuntimeType; })[typeName]);
+	it('Bruch erfüllt Fraction und Decimal', () => {
+		expect(isOfType(half, 'Fraction')).to.equal(true);
+		expect(isOfType(half, 'Decimal')).to.equal(true);
+	});
+	it('1/3 erfüllt Fraction, nicht Decimal', () => {
+		expect(isOfType(divide(1, 3), 'Fraction')).to.equal(true);
+		expect(isOfType(divide(1, 3), 'Decimal')).to.equal(false);
+	});
+	it('Nenner mit weiterem Primfaktor ist nicht dezimal', () => {
+		expect(isOfType(divide(1, 20), 'Decimal')).to.equal(true);
+		expect(isOfType(divide(1, 60), 'Decimal')).to.equal(false);
+	});
+	it('gekürzter Record ist keine Fraction', () => {
+		expect(isOfType(record, 'Fraction')).to.equal(false);
+	});
+	it('Bruch ist kein Dictionary', () => {
+		expect(_isOfType(half, runtime.Dictionary(Integer))).to.equal(false);
+		expect(_isOfType(half, { numerator: Integer, denominator: Integer })).to.equal(false);
+	});
+	it('Bruch und Record sind verschieden', () => {
+		expect(deepEqual(half, record)).to.equal(false);
+		expect(deepEqual(record, half)).to.equal(false);
+	});
+	it('gleiche Brüche sind gleich', () => {
+		expect(deepEqual(half, divide(2, 4))).to.equal(true);
+		expect(deepEqual(half, divide(1, 3))).to.equal(false);
+	});
+	it('Bruch als Literaltyp', () => {
+		expect(_isOfType(divide(2, 4), half as unknown as runtime.RuntimeType)).to.equal(true);
+		expect(_isOfType(divide(1, 3), half as unknown as runtime.RuntimeType)).to.equal(false);
+		expect(_isOfType(record, half as unknown as runtime.RuntimeType)).to.equal(false);
 	});
 });
 
@@ -1400,7 +1575,7 @@ describe('core-lib.jul und Runtime', () => {
 		expect(missing).to.deep.equal([]);
 	});
 	it('JsonValue prüft verschachtelte Werte', () => {
-		expect(_isOfType({ a: [1, 'x', true, undefined], b: { c: { numerator: 1, denominator: 2 } } }, runtime.JsonValue)).to.equal(true);
+		expect(_isOfType({ a: [1, 'x', true, undefined], b: { c: divide(1, 2) } }, runtime.JsonValue)).to.equal(true);
 		// verschachtelte Listen (eine leere Liste ist in Jul Empty, also undefined, kein leeres Array)
 		expect(_isOfType([[[1]], [undefined]], runtime.JsonValue)).to.equal(true);
 		expect(_isOfType({ a: [() => 1] }, runtime.JsonValue)).to.equal(false);

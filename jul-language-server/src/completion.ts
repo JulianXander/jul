@@ -1,6 +1,6 @@
 import { CheckResult, getTypeInfo } from 'jul-compiler/out/checker/check-result.js';
 import { CompletionItem, CompletionItemKind, InsertTextFormat } from 'vscode-languageserver-types';
-import { asFunctionType, asParametersType, dereferenceNameFromObject, getErrorFieldsType, isDictionaryLiteralType, isFunctionType, isListType, isParameterReference, isParametersType, isSubtypeOf, isTextLiteralType, isTupleType, isTypeOfType, resolveAlias, resolvePlaceholders, typeToString } from 'jul-compiler/out/checker/type-algebra.js';
+import { asFunctionType, asParametersType, dereferenceNameFromObject, getInstanceFieldsType, isDictionaryLiteralType, isFunctionType, isListType, isParameterReference, isParametersType, isSubtypeOf, isTextLiteralType, isTupleType, isTypeOfType, resolveAlias, resolvePlaceholders, typeToString } from 'jul-compiler/out/checker/type-algebra.js';
 import {
 	CompileTimeDictionary,
 	CompileTimeType,
@@ -552,10 +552,13 @@ export function getFieldReferenceCompletionItems(dereferencedType: CompileTimeTy
 			return dictionaryTypeToCompletionItems(dereferencedType.FieldTypes);
 		case 'or':
 			return dereferencedType.ChoiceTypes.flatMap(getFieldReferenceCompletionItems);
-		case 'error': {
-			const errorFieldsType = getErrorFieldsType();
-			return errorFieldsType
-				? getFieldReferenceCompletionItems(errorFieldsType)
+		case 'error':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral': {
+			const fieldsType = getInstanceFieldsType(dereferencedType);
+			return fieldsType
+				? getFieldReferenceCompletionItems(fieldsType)
 				: [];
 		}
 		case 'typeOf':

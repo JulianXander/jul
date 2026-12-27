@@ -621,6 +621,10 @@ describe('getFieldReferenceCompletionItems', () => {
 			.to.deep.equal([]);
 	});
 
+	it('bietet bei einem Bruch Zähler und Nenner an', () => {
+		expect(fieldReferenceItems('x = 0.5', 'x').map(item => item.label))
+			.to.deep.equal(['numerator', 'denominator']);
+	});
 	it('bietet bei einem Error-Wert message an', () => {
 		expect(fieldReferenceItems('e = error(§kaputt§)', 'e'))
 			.to.deep.equal([{ label: 'message', detail: 'Text' }]);

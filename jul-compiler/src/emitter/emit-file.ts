@@ -47,7 +47,8 @@ export function emitToJs(
 			if (parsed.untyped
 				&& extension === Extension.json) {
 				// Kein Syntaxbaum, das JS entsteht direkt aus dem geparsten Wert.
-				return dataModule(jsonValueToJs(parsed.jsonValue, bundle.moduleJs));
+				const { js, runtimeNames } = jsonValueToJs(parsed.jsonValue, bundle.moduleJs);
+				return dataModule(js, runtimeNames);
 			}
 			// checkResult trägt die typeInfo, die der Emitter für billigere Laufzeittests braucht. Ohne
 			// Check ein leeres Ergebnis: dann ohne Typen.
@@ -80,10 +81,10 @@ export function emitToJs(
 }
 
 /**
- * Ein Modul aus Daten: ohne Runtime und ohne Zuordnungen.
+ * Ein Modul aus Daten: ohne Zuordnungen, die Runtime braucht es nur für Brüche.
  */
-function dataModule(js: string): ReturnType<typeof emitToJs> {
-	return { compiled: js, runtimeNames: [], testRuntimeNames: [], coverageIds: [] };
+function dataModule(js: string, runtimeNames: string[] = []): ReturnType<typeof emitToJs> {
+	return { compiled: js, runtimeNames: runtimeNames, testRuntimeNames: [], coverageIds: [] };
 }
 
 function getBundleEmitOptions(bundleOptions: BundleFileOptions, parsed: ParsedFile, documents: ParsedDocuments): BundleEmitOptions {

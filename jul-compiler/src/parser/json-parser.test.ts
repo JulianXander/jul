@@ -45,4 +45,8 @@ describe('JSON Parser', () => {
 			],
 		});
 	});
+	it('Dezimalzahl ist ein Bruch, kein Dictionary', () => {
+		const [expression] = parseCode('0.5', 'dummy.json').syntax.expressions!;
+		expect(expression).to.include({ type: 'fraction', numerator: 1n, denominator: 2n });
+	});
 });

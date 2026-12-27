@@ -1,4 +1,4 @@
-import { JsonValue } from '../runtime/runtime.js';
+import { _Fraction, _toBigInt, JsonValue } from '../runtime/runtime.js';
 import { Name, ParseDictionaryLiteral, ParseExpression, ParseSingleDictionaryField, ParsedExpressions, createSymbolTable } from '../syntax-tree.js';
 import { fillSymbolTableWithFields } from './parser-utils.js';
 import { Positioned } from '../compiler-errors.js';
@@ -56,6 +56,14 @@ function jsonValueToJulAst(jsonValue: JsonValue): ParseExpression {
 				return {
 					type: 'list',
 					values: jsonValue.map(jsonValueToJulAst) as any,
+					...position,
+				};
+			}
+			if (jsonValue instanceof _Fraction) {
+				return {
+					type: 'fraction',
+					numerator: _toBigInt(jsonValue.numerator),
+					denominator: _toBigInt(jsonValue.denominator),
 					...position,
 				};
 			}

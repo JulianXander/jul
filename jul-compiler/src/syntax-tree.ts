@@ -982,6 +982,9 @@ export type CompileTimeType =
 	| DateType
 	| BlobType
 	| ErrorType
+	| FractionType
+	| DecimalType
+	| FractionLiteralType
 	| RegexType
 	| TypeType
 	| CompileTimeBoundType
@@ -1175,6 +1178,23 @@ export interface BlobType extends CompileTimeTypeBase {
 
 export interface ErrorType extends CompileTimeTypeBase {
 	readonly julType: 'error';
+}
+
+/** Ein gekürzter Bruch, der keine ganze Zahl ist. */
+export interface FractionType extends CompileTimeTypeBase {
+	readonly julType: 'fraction';
+}
+
+/** Die Brüche mit exakter Dezimaldarstellung, eine Teilmenge von FractionType. */
+export interface DecimalType extends CompileTimeTypeBase {
+	readonly julType: 'decimal';
+}
+
+/** Genau ein Bruch, gekürzt: numerator und denominator teilerfremd, denominator größer als 1. */
+export interface FractionLiteralType extends CompileTimeTypeBase {
+	readonly julType: 'fractionLiteral';
+	readonly numerator: bigint;
+	readonly denominator: bigint;
 }
 
 export interface RegexGroup {
@@ -2364,6 +2384,9 @@ export function forEachChildType(type: CompileTimeType, callback: (child: Compil
 		case 'error':
 		case 'float':
 		case 'floatLiteral':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 		case 'integer':
 		case 'integerLiteral':
 		case 'never':
@@ -2464,6 +2487,9 @@ export function mapChildTypes(
 		case 'error':
 		case 'float':
 		case 'floatLiteral':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
 		case 'integer':
 		case 'integerLiteral':
 		case 'never':
@@ -2646,6 +2672,8 @@ export const builtinDate: DateType = { julType: 'date', isDeferred: false, id: c
 export const builtinBlob: BlobType = { julType: 'blob', isDeferred: false, id: createTypeId() };
 export const builtinType: TypeType = { julType: 'type', isDeferred: false, id: createTypeId() };
 export const builtinError: ErrorType = { julType: 'error', isDeferred: false, id: createTypeId() };
+export const builtinFraction: FractionType = { julType: 'fraction', isDeferred: false, id: createTypeId() };
+export const builtinDecimal: DecimalType = { julType: 'decimal', isDeferred: false, id: createTypeId() };
 export const builtinRegex: RegexType = { julType: 'regex', Groups: undefined, isDeferred: false, id: createTypeId() };
 
 export function createRegexType(groups: readonly RegexGroup[]): RegexType {
@@ -2678,6 +2706,17 @@ export function createIntegerLiteral(value: bigint): IntegerLiteralType {
 
 export function createFloatLiteral(value: number): FloatLiteralType {
 	return internType(`float-literal:${Object.is(value, -0) ? '-0' : value}`, id => ({ julType: 'floatLiteral', value, isDeferred: false, id: id }));
+}
+
+/** Der Bruch muss gekürzt sein, wie ihn Parser und normalizeRational liefern. */
+export function createFractionLiteral(numerator: bigint, denominator: bigint): FractionLiteralType {
+	return internType(`fraction-literal:${numerator}/${denominator}`, id => ({
+		julType: 'fractionLiteral',
+		numerator: numerator,
+		denominator: denominator,
+		isDeferred: false,
+		id: id,
+	}));
 }
 
 export function createTextLiteral(value: string): TextLiteralType {
