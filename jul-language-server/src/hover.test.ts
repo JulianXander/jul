@@ -117,6 +117,32 @@ f = (node: Node) =>
 		expect(hoverAt(code)).to.equal(typeMarkdown('Or(Empty Integer)'));
 	});
 
+	// Die Schranke steht nur, wo sie eine obere Schranke ist. An einem Parameter kehrt sich die
+	// Richtung um, dort bleibt der Name.
+	it('ein Parameter, der an einem anderen Parameter hängt, zeigt dessen Namen', () => {
+		const code = `g = (x: Integer y: TypeOf(x)) => []
+f = ¦g`;
+		expect(hoverAt(code)).to.equal(typeMarkdown('(\n  x: Integer\n  y: TypeOf(x)\n) -> Empty'));
+	});
+	// Der Parameter eines Callback-Parameters steht an einer doppelt umgekehrten Stelle, dort ist die
+	// Schranke wieder eine obere Schranke.
+	it('ein Callback-Parameter, der an einem Parameter hängt, zeigt dessen Schranke', () => {
+		const code = `f = rep¦eat`;
+		expect(hoverAt(code)).to.match(/iteratee: \(index: GreaterInteger\(0\)\) ~> Any/);
+	});
+	it('der Rückgabetyp zeigt die Schranke des Parameters, auf den er verweist', () => {
+		const code = `id = (x: Integer) => x
+f = i¦d`;
+		expect(hoverAt(code)).to.equal(typeMarkdown('(x: Integer) -> Integer'));
+	});
+	// Der Index ist durch das Muster höchstens die Länge genau dieser Liste, das Element existiert.
+	it('der Rückgabetyp an einem Aufruf rechnet mit der Länge des Parameters, auf den er verweist', () => {
+		const code = `f = (values: List(Integer) index: PositiveInteger) :> Integer =>
+	index ?
+		[GreaterInteger(values.length())] => 0
+	values.get¦Element(index)`;
+		expect(hoverAt(code)).to.match(/\) -> Integer\n/);
+	});
 	it('message an einem Error zeigt Typ und Beschreibung aus der core-lib', () => {
 		const code = `e = error(§kaputt§)
 m = e/mes¦sage`;

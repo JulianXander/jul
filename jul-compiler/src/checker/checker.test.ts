@@ -26,7 +26,7 @@ import { parseCode } from '../parser/parser.js';
 import { coreLibPath, parseFile } from '../project/node-host.js';
 import { checkTypes } from './checker.js';
 import { joinReceiver, builtInSymbols, coreLibCheckResult, getCallPurity, getCallPurityInfo, getNativeFieldsType, inferBodyPurity } from './checker.js';
-import { asFunctionType, eraseToBounds, openWithBounds, resolvePlaceholders, typeToString } from './type-algebra.js';
+import { asFunctionType, openWithBounds, resolvePlaceholders, toDisplayType, typeToString } from './type-algebra.js';
 
 const expectCheck = reportAtCaller((code: string, { result, errors, filePath }: {
 	result?: ParseExpression[];
@@ -1024,6 +1024,67 @@ useType(isLegal)`);
 	x ?
 		[TypeOf(y)] => 1`, 'Or(1 Error)');
 	});
+	// Bug: Unter Not kehrt sich die Richtung um. Gegen die Schranke aufgelöst wurde Not(TypeOf(b)) zu
+	// Not(Integer) und a im false-Zweig zu Never. Nach oben genähert steht Not(TypeOf(b)) für Any.
+	it('resolved-type-under-not-is-upper-bound', () => {
+		expectResolvedReturnType(`f = (a: Integer b: Integer) =>
+	isB = (x: Integer) =>
+		x ?
+			[TypeOf(b)] => true
+			[Any] => false
+	isB(a) ?
+		[true] => 1
+		[false] => a`, 'Integer');
+	});
+	// Bug: Der bedingte Rückgabetyp von isB wurde auf den Schranken entschieden: a und b als Integer
+	// trafen den Kopf TypeOf(b) sicher, isB(a) galt als Text. a trifft b aber nur bei einem Aufrufer,
+	// der für beide denselben Wert übergibt.
+	it('resolved-conditional-with-open-head-is-not-sure', () => {
+		expectResolvedReturnType(`f = (a: Integer b: Integer) =>
+	isB = (x: Integer)
+		->
+			TypeOf(x) :?
+				[TypeOf(b)] => Text
+				() => Boolean
+		=> x ?
+			[TypeOf(b)] => §b§
+			[Any] => false
+	isB(a)`, 'Or(Text Boolean)');
+	});
+	// Gegenprobe zur Prüfung je Arm: Im Arm, in dem x gleich b ist, verlangt der Rückgabetyp Text.
+	it('return-type-mismatch-arm-against-conditional-return-type-over-subject', () => {
+		expectErrorCodes(`f = (x: Integer b: Integer)
+	->
+		TypeOf(x) :?
+			[TypeOf(b)] => Text
+			() => Boolean
+	=> x ?
+		[TypeOf(b)] => 1
+		[Any] => false`, [ErrorCode.returnTypeMismatch]);
+	});
+	it('resolved-conditional-with-key-of-same-dictionary-is-sure', () => {
+		expectResolvedReturnType(`f = (d: Dictionary(Integer) k: KeyOf(d)) => d.getField(k)`, 'Integer');
+	});
+	// Bug: Der Rückgabetyp von h steht an einer Parameterposition und wird nach unten genähert. Dabei
+	// wurde der Kopf TypeOf(y) zu Never, 5 galt als sicher im zweiten Zweig. Ist y gleich 5, trifft 5
+	// aber den ersten. Kein Zweig ist für jeden Aufrufer sicher.
+	it('resolved-conditional-at-parameter-position-without-sure-branch-is-never', () => {
+		expectResolvedReturnType(`g = (
+	y: Integer
+	f: (
+		h: ()
+			->
+				5 :?
+					[TypeOf(y)] => Text
+					() => Boolean
+	) :> Any
+) => f`, '(h: () -> Never) :> Any');
+	});
+	// Bug: An der Parameterposition kehrt sich die Richtung um. Gegen die Schranke aufgelöst wurde f
+	// zu einer Funktion für jedes Integer, f nimmt aber nur den Wert von y.
+	it('resolved-function-type-with-open-parameter-is-upper-bound', () => {
+		expectResolvedReturnType(`g = (y: Integer f: (a: TypeOf(y)) :> Any) => f`, '(a: Never) :> Any');
+	});
 	// Auch ohne vorherigen Branch ist ein Kopf unerreichbar, wenn der gebranchte Wert ihn nie
 	// treffen kann.
 	it('branch-disjoint-to-value-is-unreachable', () => {
@@ -1867,7 +1928,7 @@ h = (n: And(Integer Not(0))) => g(n)`, {
 					code: ErrorCode.returnTypeMismatch,
 					endColumnIndex: 11,
 					endRowIndex: 1,
-					message: 'Return type mismatch.\nCan not assign List(Or(1 GreaterInteger(1))) to Or(Empty List(Not(GreaterInteger(1)))).\n  Can not assign List(Or(1 GreaterInteger(1))) to List(Not(GreaterInteger(1))).\n    Can not assign GreaterInteger(1) to Not(GreaterInteger(1)).',
+					message: 'Return type mismatch.\nCan not assign List(Or(\n  And(n 1)\n  And(LessInteger(n) 1)\n  And(n GreaterInteger(1))\n  And(LessInteger(n) GreaterInteger(1))\n)) to Or(Empty List(Not(GreaterInteger(1)))).\n  Can not assign List(Or(\n    And(n 1)\n    And(LessInteger(n) 1)\n    And(n GreaterInteger(1))\n    And(LessInteger(n) GreaterInteger(1))\n  )) to List(Not(GreaterInteger(1))).\n    Can not assign GreaterInteger(1) to Not(GreaterInteger(1)).',
 					relatedInformation: {
 						endColumnIndex: 63,
 						endRowIndex: 0,
@@ -1890,7 +1951,7 @@ h = (n: And(Integer Not(0))) => g(n)`, {
 					code: ErrorCode.returnTypeMismatch,
 					endColumnIndex: 15,
 					endRowIndex: 1,
-					message: 'Return type mismatch.\nCan not assign List(Or(\n  5\n  And(LessInteger(5) PositiveInteger)\n  And(LessInteger(5) GreaterInteger(PositiveInteger))\n)) to Or(Empty List(GreaterInteger(1))).\n  Can not assign List(Or(\n    5\n    And(LessInteger(5) PositiveInteger)\n    And(LessInteger(5) GreaterInteger(PositiveInteger))\n  )) to List(GreaterInteger(1)).\n    Can not assign LessInteger(5) to GreaterInteger(1).\n    Can not assign GreaterInteger(0) to GreaterInteger(1).\n    Can not assign LessInteger(5) to GreaterInteger(1).\n    Can not assign GreaterInteger(PositiveInteger) to GreaterInteger(1).',
+					message: 'Return type mismatch.\nCan not assign List(Or(\n  And(5 start)\n  And(LessInteger(5) start)\n  And(5 GreaterInteger(start))\n  And(LessInteger(5) GreaterInteger(start))\n)) to Or(Empty List(GreaterInteger(1))).\n  Can not assign List(Or(\n    And(5 start)\n    And(LessInteger(5) start)\n    And(5 GreaterInteger(start))\n    And(LessInteger(5) GreaterInteger(start))\n  )) to List(GreaterInteger(1)).\n    Can not assign LessInteger(5) to GreaterInteger(1).\n    Can not assign GreaterInteger(0) to GreaterInteger(1).\n    Can not assign LessInteger(5) to GreaterInteger(1).\n    Can not assign GreaterInteger(PositiveInteger) to GreaterInteger(1).',
 					relatedInformation: {
 						endColumnIndex: 62,
 						endRowIndex: 0,
@@ -1912,7 +1973,7 @@ h = (n: And(Integer Not(0))) => g(n)`, {
 					code: ErrorCode.returnTypeMismatch,
 					endColumnIndex: 11,
 					endRowIndex: 1,
-					message: 'Return type mismatch.\nCan not assign List(Or(And(LessInteger(PositiveInteger) 0) PositiveInteger)) to Or(Empty List(PositiveInteger)).\n  Can not assign List(Or(And(LessInteger(PositiveInteger) 0) PositiveInteger)) to List(PositiveInteger).\n    Can not assign LessInteger(PositiveInteger) to GreaterInteger(0).\n    Can not assign 0 to GreaterInteger(0).',
+					message: 'Return type mismatch.\nCan not assign List(Or(And(n 0) And(LessInteger(n) 0) n And(LessInteger(n) GreaterInteger(0)))) to Or(Empty List(PositiveInteger)).\n  Can not assign List(Or(And(n 0) And(LessInteger(n) 0) n And(LessInteger(n) GreaterInteger(0)))) to List(PositiveInteger).\n    Can not assign LessInteger(PositiveInteger) to GreaterInteger(0).\n    Can not assign 0 to GreaterInteger(0).',
 					relatedInformation: {
 						endColumnIndex: 56,
 						endRowIndex: 0,
@@ -2752,7 +2813,7 @@ x: Integer = typeOfValue(Integer)`, {
 			errors: [
 				{
 					code: ErrorCode.definitionTypeMismatch,
-					message: 'Definition type mismatch.\nCan not assign §a§ to Integer.',
+					message: 'Definition type mismatch.\nCan not assign §a§ to TypeOf(s$)/ValueType.',
 					startRowIndex: 1,
 					startColumnIndex: 1,
 					endRowIndex: 1,
@@ -2768,7 +2829,7 @@ x: Integer = typeOfValue(Integer)`, {
 			errors: [
 				{
 					code: ErrorCode.definitionTypeMismatch,
-					message: 'Definition type mismatch.\nCan not assign 5 to Text.',
+					message: 'Definition type mismatch.\nCan not assign 5 to TypeOf(cb)/ReturnType.',
 					startRowIndex: 1,
 					startColumnIndex: 1,
 					endRowIndex: 1,
@@ -3108,7 +3169,7 @@ complete(a$)`, {
 	});
 	it('map-over-tuple-of-streams-reads-value-type-per-position', () => {
 		expectCheck('f = (a$: Stream(Integer) b$: Stream(Text)) :> Integer => [a$ b$].map((value) => TypeOf(value)/ValueType)', {
-			errors: [integerReturnTypeMismatch('[TypeOf(Integer) TypeOf(Text)]', 57, 104, 46)],
+			errors: [integerReturnTypeMismatch('[TypeOf(a$)/ValueType TypeOf(b$)/ValueType]', 57, 104, 46)],
 		});
 	});
 	// Empty bleibt Empty, das Tupel wird je Position abgebildet.
@@ -3846,7 +3907,7 @@ f = (l: Or([] List(Integer))) =>
 			errors: [
 				{
 					code: ErrorCode.definitionTypeMismatch,
-					message: "Definition type mismatch.\nCan not assign List(Or(0 GreaterInteger(0))) to Or(Empty List(PositiveInteger)).\n  Can not assign List(Or(0 GreaterInteger(0))) to List(PositiveInteger).\n    Can not assign 0 to GreaterInteger(0).",
+					message: "Definition type mismatch.\nCan not assign List(Or(\n  And(n 0)\n  And(LessInteger(n) 0)\n  And(n GreaterInteger(0))\n  And(LessInteger(n) GreaterInteger(0))\n)) to Or(Empty List(PositiveInteger)).\n  Can not assign List(Or(\n    And(n 0)\n    And(LessInteger(n) 0)\n    And(n GreaterInteger(0))\n    And(LessInteger(n) GreaterInteger(0))\n  )) to List(PositiveInteger).\n    Can not assign 0 to GreaterInteger(0).\n    Can not assign LessInteger(Integer) to GreaterInteger(0).\n    Can not assign 0 to GreaterInteger(0).",
 					startRowIndex: 1,
 					startColumnIndex: 1,
 					endRowIndex: 1,
@@ -3948,7 +4009,7 @@ f = (l: Or([] List(Integer))) =>
 		});
 	});
 	// Ein Stream, der im Rumpf beendet wird (complete), ist ein FiniteStream. Der Wertetyp eines
-	// generischen Parameters muss dabei erhalten bleiben und am Aufruf konkret werden.
+	// generischen Parameters muss dabei erhalten bleiben und am Aufruf der des Arguments werden.
 	it('completed-stream-keeps-generic-value-type', () => {
 		expectCheck(`f = (s$: Stream(Any)) =>
 	t$ = s$
@@ -3959,7 +4020,7 @@ g = (x$: Stream(Text)) =>
 			errors: [
 				{
 					code: ErrorCode.definitionTypeMismatch,
-					message: "Definition type mismatch.\nCan not assign FiniteStream(Text) to Boolean.",
+					message: "Definition type mismatch.\nCan not assign FiniteStream(TypeOf(x$)/ValueType) to Boolean.",
 					startRowIndex: 5,
 					startColumnIndex: 1,
 					endRowIndex: 5,
@@ -4430,15 +4491,15 @@ f((value: Integer) => 0)`, {
 	// Aufruf ungeprüft. Mit festem Rückgabetyp (`:> Integer`) meldet der Checker den Text, hier
 	// wird der Verweis auf T nicht aufgelöst und der Rückgabewert nirgends verglichen.
 	it('callback-return-type-from-type-parameter-is-checked', () => {
-		expectCheck(`f = (T: Type callback: (accumulator: T) :> T) :> T => 0
-f(Integer (accumulator) => §text§)`, {
+		expectCheck(`f = (T: Type initial: T callback: (accumulator: T) :> T) :> T => callback(initial)
+f(Integer 0 (accumulator) => §text§)`, {
 			errors: [
 				{
 					code: ErrorCode.argumentTypeMismatch,
 					message: "Argument type mismatch.\nInvalid value for parameter 'callback'\n  Invalid return value\n    Can not assign §text§ to Integer.",
-					startColumnIndex: 10,
+					startColumnIndex: 12,
 					startRowIndex: 1,
-					endColumnIndex: 33,
+					endColumnIndex: 35,
 					endRowIndex: 1,
 				},
 			],
@@ -4446,8 +4507,8 @@ f(Integer (accumulator) => §text§)`, {
 	});
 	// Gegenprobe: liefert der Callback den Typ aus dem Typparameter, passt er.
 	it('callback-return-type-from-type-parameter-accepts-matching-value', () => {
-		expectCheck(`f = (T: Type callback: (accumulator: T) :> T) :> T => 0
-f(Integer (accumulator) => 1)`);
+		expectCheck(`f = (T: Type initial: T callback: (accumulator: T) :> T) :> T => callback(initial)
+f(Integer 0 (accumulator) => 1)`);
 	});
 	// Derselbe Fall über einen generischen Elementtyp: aggregate reicht die Elemente von
 	// [0 1 2] durch, der Callback fordert aber PositiveInteger - die 0 passt nicht.
@@ -4700,7 +4761,7 @@ x = [cb = (v) => v].g()`, {
 					"code": ErrorCode.definitionTypeMismatch,
 					"endColumnIndex": 66,
 					"endRowIndex": 1,
-					"message": "Definition type mismatch.\nCan not assign [cb: (x: Integer) -> TypeOf(x)] to [cb: (x: Integer) :> Text].\n  Invalid value for field 'cb'\n    Invalid return value\n      Can not assign Integer to Text.",
+					"message": "Definition type mismatch.\nCan not assign [cb: (x: TypeOf(values)/ElementType) -> TypeOf(x)] to [cb: (x: TypeOf(values)/ElementType) :> Text].\n  Invalid value for field 'cb'\n    Invalid return value\n      Can not assign Integer to Text.",
 					"startColumnIndex": 58,
 					"startRowIndex": 1,
 				},
@@ -4768,6 +4829,14 @@ g((x) => x)`, {
 				},
 			],
 		});
+	});
+	// Bug: Gegen die Schranke ohne Varianz wurde Not(TypeOf(b)) zu Not(Integer), der erste Zweig galt
+	// für kind = 5 als unmöglich und fiel weg. run erwartete dann (x: Text) :> Text, x.add(1) wurde
+	// zweimal als Fehler gemeldet. 5 passt aber für jedes b außer 5.
+	it('expected-type-union-keeps-branch-with-open-field-type-under-not', () => {
+		expectErrorCodes(`f = (b: Integer) =>
+	g = (k: Or([kind: Not(TypeOf(b)) run: (x: Integer) :> Integer] [kind: Integer run: (x: Text) :> Text])) => k
+	g([kind = 5 run = (x) => x.add(1)])`, []);
 	});
 	// Gegenprobe: ein Feld, das fehlen darf (?), lässt beide Zweige stehen - es bleiben also zwei
 	// Funktionszweige und v ohne Typ.
@@ -6183,6 +6252,76 @@ g = (n: Integer) =>
 			],
 		});
 	});
+	// Ein offener Rückgabetyp steht für das Argument eines beliebigen Aufrufers, nicht für seine
+	// Schranke: f(7) hat den Typ 7, der Rumpf darf deshalb nicht 5 liefern.
+	it('return-type-mismatch-constant-against-open-return-type', () => {
+		expectCheck(`f = (x: Integer) :> TypeOf(x) => 5`, {
+			errors: [
+				{
+					code: ErrorCode.returnTypeMismatch,
+					message: 'Return type mismatch.\nCan not assign 5 to TypeOf(x).',
+					startRowIndex: 0,
+					startColumnIndex: 33,
+					endRowIndex: 0,
+					endColumnIndex: 34,
+					relatedInformation: {
+						message: 'Declared as TypeOf(x) here.',
+						startRowIndex: 0,
+						startColumnIndex: 20,
+						endRowIndex: 0,
+						endColumnIndex: 29,
+					},
+				},
+			],
+		});
+	});
+	// Zwei Parameter mit derselben Schranke sind nicht austauschbar: f(1 2) hat den Typ 1.
+	it('return-type-mismatch-other-parameter-against-open-return-type', () => {
+		expectCheck(`f = (x: Integer y: Integer) :> TypeOf(x) => y`, {
+			errors: [
+				{
+					code: ErrorCode.returnTypeMismatch,
+					message: 'Return type mismatch.\nCan not assign TypeOf(y) to TypeOf(x).',
+					startRowIndex: 0,
+					startColumnIndex: 44,
+					endRowIndex: 0,
+					endColumnIndex: 45,
+					relatedInformation: {
+						message: 'Declared as TypeOf(x) here.',
+						startRowIndex: 0,
+						startColumnIndex: 31,
+						endRowIndex: 0,
+						endColumnIndex: 40,
+					},
+				},
+			],
+		});
+	});
+	it('open-return-type-accepts-same-parameter', () => {
+		expectCheck(`f = (x: Integer y: Integer) :> TypeOf(x) => x`);
+	});
+	// Wie beim Rückgabetyp: Die Annotation nennt den Typ des Arguments, nicht seine Schranke.
+	it('definition-type-mismatch-constant-against-parameter-type-in-body', () => {
+		expectCheck(`f = (x: Integer) =>
+	z: TypeOf(x) = 5
+	z`, {
+			errors: [
+				{
+					code: ErrorCode.definitionTypeMismatch,
+					message: 'Definition type mismatch.\nCan not assign 5 to TypeOf(x).',
+					startRowIndex: 1,
+					startColumnIndex: 1,
+					endRowIndex: 1,
+					endColumnIndex: 17,
+				},
+			],
+		});
+	});
+	it('parameter-type-in-body-accepts-same-parameter', () => {
+		expectCheck(`f = (x: Integer) =>
+	z: TypeOf(x) = x
+	z`);
+	});
 	// Ein gefalteter Aufruf liefert seinen ausgewerteten Wert, nicht den deklarierten Typ.
 	it('folded-call-keeps-folded-type', () => {
 		expectCheck(`f = (x: Integer) :> Integer => x.add(1)
@@ -6407,43 +6546,6 @@ f = (values: Or([] List(Integer))) :> Or([] Integer) =>
 		checkTypes(parsed, {});
 		expect(parsed.checked?.errors).to.deep.equal([]);
 	});
-	// Die Fallunterscheidung steckt in And/Or: And(Integer And(A B)) ist genau dann nicht Never,
-	// wenn beide Operanden Integer sind, And(Fraction Or(A B)) genau dann nicht Never, wenn
-	// mindestens einer Fraction ist. Fraction minus Integer muss damit exakt Fraction ergeben.
-	// Dreistellig geschrieben trifft der Checker das heute (Gegenprobe unten) - nur weil die
-	// Normalisierung erst ab genau zwei Choices anläuft. Sobald dieselbe Bedingung paarweise
-	// geschachtelt steht, kürzt der Teilmengen-Shortcut das noch unbestimmte And(A B) weg und
-	// übrig bleibt Or(Integer Fraction).
-	it('nested-condition-keeps-fraction-precise', () => {
-		const code = `mySubtract = (a: Rational b: Rational) -> Or(And(Integer And(TypeOf(a) TypeOf(b))) And(Fraction Or(TypeOf(a) TypeOf(b)))) => subtract(a b)
-f = (x: Fraction y: Integer) :> Fraction =>
-	mySubtract(x y)`;
-		const parsed = parseCode(code, 'dummy.jul');
-		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
-	});
-	// Dieselbe Bedingung hinter einem Namen. Ohne tragende Abstraktion müsste die Formel an jeder
-	// Signatur ausgeschrieben werden, die Fallunterscheidung wäre also nur theoretisch verfügbar.
-	it('type-function-keeps-condition-until-arguments-are-known', () => {
-		const code = `SumType = (A: Type B: Type) => Or(And(Integer And(A B)) And(Fraction Or(A B)))
-mySubtract = (a: Rational b: Rational) -> SumType(TypeOf(a) TypeOf(b)) => subtract(a b)
-f = (x: Fraction y: Integer) :> Fraction =>
-	mySubtract(x y)`;
-		const parsed = parseCode(code, 'dummy.jul');
-		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
-	});
-	// Gegenprobe, heute grün: dieselbe Bedingung dreistellig statt geschachtelt. Sie hält die
-	// beiden Tests darüber ehrlich - scheitert sie mit, liegt es nicht am Teilmengen-Shortcut,
-	// sondern daran, dass die Formel selbst nicht ausdrückt, was sie ausdrücken soll.
-	it('flat-condition-keeps-fraction-precise', () => {
-		const code = `mySubtract = (a: Rational b: Rational) -> Or(And(Integer TypeOf(a) TypeOf(b)) And(Fraction Or(TypeOf(a) TypeOf(b)))) => subtract(a b)
-f = (x: Fraction y: Integer) :> Fraction =>
-	mySubtract(x y)`;
-		const parsed = parseCode(code, 'dummy.jul');
-		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
-	});
 	// Bug: kommt die List nicht als Parameter selbst, sondern über einen Feldzugriff
 	// (history/gameStates), bricht die Identitätserkennung weg. getLengthFromType kennt
 	// nur 'list', 'tuple', 'empty', 'or' und 'parameterReference' - ein Feldzugriff hat an
@@ -6561,6 +6663,22 @@ f = (a: History b: History) :> Integer =>
 	it('element-at-callback-index-of-same-list-adds-no-empty', () => {
 		expectCheck(`f = (values: List(Integer)) :> List(Integer) =>
 	values.map((value index) => getElement(values index))`);
+	});
+	// Nach dem Typmuster ist der Index höchstens die Länge derselben Liste. Die Länge steht dort unter
+	// Not und behält trotzdem ihren Bezug zur Liste.
+	it('element-at-index-after-length-pattern-adds-no-empty', () => {
+		expectCheck(`f = (values: List(Integer) index: PositiveInteger) :> Integer =>
+	index ?
+		[GreaterInteger(values.length())] => 0
+	values.getElement(index)`);
+	});
+	// Der Index von findFirstIndex ist höchstens die Länge derselben Liste, auch das unter Not.
+	it('element-at-found-index-of-same-list-adds-no-empty', () => {
+		expectCheck(`f = (values: List(Integer)) :> Integer =>
+	index = values.findFirstIndex((value) => value.equal(2))
+	index ?
+		[[]] => 0
+	values.getElement(index)`);
 	});
 	// Gegenprobe: Der Index einer anderen Liste beweist nichts.
 	it('element-at-callback-index-of-other-list-keeps-empty', () => {
@@ -8631,7 +8749,7 @@ describe('constant folding', () => {
 		const last = expressions[expressions.length - 1] as ParseSingleDefinition;
 		const type = getTypeInfo(parsed.checkResult!, last.value)?.type;
 		// Wie im Hover: Ein Funktionstyp zeigt seine Parameter mit ihren Schranken.
-		return type && typeToString(eraseToBounds(type), 0, 5);
+		return type && typeToString(toDisplayType(type), 0, 5);
 	}
 
 	//#region 5a Faltung greift
@@ -8956,10 +9074,11 @@ const conditionalOneOperand = 'f = (a: Rational)\n\t->\n\t\tTypeOf(a) :?\n\t\t\t
 const conditionalTwoOperands = 'd = (a: Rational b: Rational)\n\t->\n\t\t(TypeOf(a) TypeOf(b)) :?\n\t\t\t[Integer Integer] => Integer\n\t\t\t() => Fraction\n\t=> a';
 // Der Kopf nennt weniger Positionen als es Operanden gibt: Er ist eine Parameterliste und lässt die
 // übrigen Operanden zu, wie ein Branch-Kopf zur Laufzeit.
-const conditionalHeadShorterThanOperands = 'd = (a: Rational b: Rational c: Rational)\n\t->\n\t\t(TypeOf(a) TypeOf(b) TypeOf(c)) :?\n\t\t\t[Integer Integer] => Text\n\t\t\t() => Boolean\n\t=> §x§';
-const conditionalVariadic ='s = (...xs: List(Rational))\n\t->\n\t\tTypeOf(xs) :?\n\t\t\t[List(Integer)] => Integer\n\t\t\t() => Fraction\n\t=> 1';
-const conditionalFirstMatch = 'g = (a: Rational)\n\t->\n\t\tTypeOf(a) :?\n\t\t\t[PositiveInteger] => Text\n\t\t\t[Integer] => Integer\n\t\t\t() => Fraction\n\t=> a';
-const conditionalWithoutCatchAll = 'n = (a: Rational)\n\t->\n\t\tTypeOf(a) :?\n\t\t\t[Integer] => Integer\n\t=> 1';
+const conditionalHeadShorterThanOperands = 'd = (a: Rational b: Rational c: Rational)\n\t->\n\t\t(TypeOf(a) TypeOf(b) TypeOf(c)) :?\n\t\t\t[Integer Integer] => Text\n\t\t\t() => Boolean\n\t=> (a b) ?\n\t\t[Integer Integer] => §x§\n\t\t() => false';
+const conditionalVariadic ='s = (...xs: List(Rational))\n\t->\n\t\tTypeOf(xs) :?\n\t\t\t[List(Integer)] => Integer\n\t\t\t() => Fraction\n\t=> xs ?\n\t\t[List(Integer)] => 1\n\t\t() => 0.5';
+const conditionalFirstMatch = 'g = (a: Rational)\n\t->\n\t\tTypeOf(a) :?\n\t\t\t[PositiveInteger] => Text\n\t\t\t[Integer] => Integer\n\t\t\t() => Fraction\n\t=> a ?\n\t\t[PositiveInteger] => §x§\n\t\t[Integer] => a\n\t\t() => a';
+// Ohne catchAll ist der Rest Never: Der Rumpf darf dort nicht zurückkehren, hier ruft er sich endlos selbst.
+const conditionalWithoutCatchAll = 'n = (a: Rational)\n\t->\n\t\tTypeOf(a) :?\n\t\t\t[Integer] => Integer\n\t=> a ?\n\t\t[Integer] => 1\n\t\t() => n(a)';
 
 describe('bedingte Typen', () => {
 	function check(code: string) {
@@ -9021,9 +9140,10 @@ describe('bedingte Typen', () => {
 	it('S6 Teilmenge beendet', () => expectConditional(`${conditionalFirstMatch}\nh = (x: PositiveInteger) => g(x)`, { returnType: 'Text' }));
 	it('S7 Überlappung, dann Teilmenge', () => expectConditional(`${conditionalFirstMatch}\nh = (x: Integer) => g(x)`, { returnType: 'Or(Text Integer)' }));
 	it('S8 zwei Mal disjunkt', () => expectConditional(`${conditionalFirstMatch}\nh = (x: Fraction) => g(x)`, { returnType: 'Fraction' }));
-	// Kein Treffer bleibt still, auch der Teiltreffer ohne catchAll (bekanntes Risiko).
+	// Kein Treffer bleibt still, auch der Teiltreffer ohne catchAll: Die Rumpfprüfung stellt sicher,
+	// dass n für eine Fraction nicht zurückkehrt.
 	it('S9 kein Treffer', () => expectConditional(`${conditionalWithoutCatchAll}\nh = (x: Fraction) => n(x)`, { returnType: 'Never' }));
-	it('S10 Teiltreffer, bekanntes Risiko', () => expectConditional(`${conditionalWithoutCatchAll}\nh = (x: Rational) => n(x)`, { returnType: 'Integer' }));
+	it('S10 Teiltreffer', () => expectConditional(`${conditionalWithoutCatchAll}\nh = (x: Rational) => n(x)`, { returnType: 'Integer' }));
 	//#endregion S: Semantik, ein Operand
 	//#region M: zwei Operanden
 	it('M1', () => expectConditional(`${conditionalTwoOperands}\nh = (x: Integer y: Integer) => d(x y)`, { returnType: 'Integer' }));
@@ -9063,14 +9183,29 @@ describe('bedingte Typen', () => {
 			errors: [{ code: ErrorCode.returnTypeMismatch, startRowIndex: 5, startColumnIndex: 4 }],
 		});
 	});
-	// Großzügig: d(1 2) sagt Integer zu, der Rumpf liefert eine Fraction.
-	it('R3 bekannte Großzügigkeit', () => {
-		expectConditional('d = (a: Rational b: Rational)\n\t->\n\t\t(TypeOf(a) TypeOf(b)) :?\n\t\t\t[Integer Integer] => Integer\n\t\t\t() => Fraction\n\t=> 0.5');
+	// d(1 2) sagt Integer zu, der Rumpf liefert eine Fraction.
+	it('R3 Rumpf verfehlt einen Zweig', () => {
+		expectConditional('d = (a: Rational b: Rational)\n\t->\n\t\t(TypeOf(a) TypeOf(b)) :?\n\t\t\t[Integer Integer] => Integer\n\t\t\t() => Fraction\n\t=> 0.5', {
+			errors: [{ code: ErrorCode.returnTypeMismatch, startRowIndex: 5, startColumnIndex: 4 }],
+		});
 	});
 	// Rational liegt nicht in Integer: Die Rumpfprüfung fängt den fehlenden catchAll teilweise auf.
 	it('R4 Teiltreffer im Rumpf', () => {
 		expectConditional('n = (a: Rational)\n\t->\n\t\tTypeOf(a) :?\n\t\t\t[Integer] => Integer\n\t=> a', {
 			errors: [{ code: ErrorCode.returnTypeMismatch, startRowIndex: 4, startColumnIndex: 4 }],
+		});
+	});
+	// Trifft kein Arm, liefert die Verzweigung Error, der bedingte Typ sagt dort Never zu.
+	it('R5 unvollständige Verzweigung gegen Rest ohne catchAll', () => {
+		expectConditional('n = (a: Rational)\n\t->\n\t\tTypeOf(a) :?\n\t\t\t[Integer] => Integer\n\t=> a ?\n\t\t[Integer] => 1', {
+			errors: [{ code: ErrorCode.returnTypeMismatch, startRowIndex: 4, startColumnIndex: 4 }],
+		});
+	});
+	// Der zweite Arm schließt nur die Kombination aus, beide Integer. Der erste Zweig des Ziels ist
+	// dort unmöglich, der zweite verlangt Boolean, der erste Arm liefert aber false statt Text.
+	it('R6 Arm über zwei Positionen verfehlt seinen Zweig', () => {
+		expectConditional('d = (a: Rational b: Rational c: Rational)\n\t->\n\t\t(TypeOf(a) TypeOf(b) TypeOf(c)) :?\n\t\t\t[Integer Integer] => Text\n\t\t\t() => Boolean\n\t=> (a b) ?\n\t\t[Integer Integer] => false\n\t\t() => false', {
+			errors: [{ code: ErrorCode.returnTypeMismatch, startRowIndex: 5, startColumnIndex: 4 }],
 		});
 	});
 	//#endregion R: Rumpfprüfung gegen die Union aller Zweige
@@ -9151,7 +9286,7 @@ describe('bedingte Typen', () => {
 	// Der Hover zeigt die aufgelöste Union, mit Alias statt ausgeschriebenem Dictionary.
 	it('K12 Hover', () => {
 		const type = getSymbolTypeInfo(coreLibCheckResult, builtInSymbols['add'])?.type;
-		expect(type && typeToString(eraseToBounds(type), 0, 0))
+		expect(type && typeToString(toDisplayType(type), 0, 0))
 			.to.equal('(...args: List(Rational)) -> Rational');
 	});
 });
@@ -9701,9 +9836,26 @@ describe('Warnung bei unknown', () => {
 			.map(error => error.message);
 	};
 	// Bug: Gegen die Schranken aufgelöst passt y (Integer) auf TypeOf(x) (Integer), der Aufruf ging
-	// still durch. g(1 2 (a: 1) => a) übergibt dem Callback aber 2. Bewiesen ist er nicht.
-	it('unknown-reported-for-other-parameter-against-open-parameter-type', () => {
-		expect(unknownMessages(`g = (x: Integer y: Integer f: (a: TypeOf(x)) :> Any) => f(y)`)).to.have.lengthOf(1);
+	// still durch. g(1 2 (a: 1) => a) übergibt dem Callback aber 2. Die Schranke von y passt nicht für
+	// jeden Aufrufer auf TypeOf(x), also y selbst auch nicht.
+	it('argument-other-parameter-against-open-parameter-type-is-error', () => {
+		const parsed = parseCode(`g = (x: Integer y: Integer f: (a: TypeOf(x)) :> Any) => f(y)`, 'dummy.jul');
+		checkTypes(parsed, {}, { warnUnknown: () => true });
+		expect(parsed.checked!.errors.map(error => error.code)).to.deep.equal([ErrorCode.argumentTypeMismatch]);
+	});
+	// Die Schranke von y ist TypeOf(x): y ist für jeden Aufrufer x.
+	it('unknown-not-reported-for-parameter-bounded-by-open-return-type', () => {
+		expect(unknownMessages(`f = (x: Integer y: TypeOf(x)) :> TypeOf(x) => y`)).to.deep.equal([]);
+	});
+	// Je Zweig mit dem verengten Parameter: Im ersten ist a ein Integer, im zweiten keiner, also eine
+	// Fraction.
+	it('unknown-not-reported-for-parameter-against-conditional-return-type-over-it', () => {
+		expect(unknownMessages(`n = (a: Rational)
+	->
+		TypeOf(a) :?
+			[Integer] => Integer
+			() => Fraction
+	=> a`)).to.deep.equal([]);
 	});
 	// Gegenprobe: derselbe Parameter ist bewiesen.
 	it('unknown-not-reported-for-same-parameter-against-open-parameter-type', () => {

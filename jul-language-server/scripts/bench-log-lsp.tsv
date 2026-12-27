@@ -563,3 +563,15 @@
 2026-12-25 14:43:37	8595928f+	jul-compiler 8595928f+	ADV-DEV-56627	yugioh	signatureHelp	597	0.06	0.13	0.31	gebundene Parameter Schritt 4-7 (Funktionstypen interniert)
 2026-12-25 14:43:37	8595928f+	jul-compiler 8595928f+	ADV-DEV-56627	yugioh	documentSymbol	3	8.99	9.04	9.04	gebundene Parameter Schritt 4-7 (Funktionstypen interniert)
 2026-12-25 14:43:37	8595928f+	jul-compiler 8595928f+	ADV-DEV-56627	yugioh	semanticTokens	3	13.21	13.34	13.34	gebundene Parameter Schritt 4-7 (Funktionstypen interniert)
+2026-12-27 08:00:40	c0f6f72e+	jul-compiler c0f6f72e+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	53	12.83	379.60	2855.43	Schranken-Sicht Schritt 12, nachher
+2026-12-27 08:00:40	c0f6f72e+	jul-compiler c0f6f72e+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	393.79	419.18	419.18	Schranken-Sicht Schritt 12, nachher
+2026-12-27 08:00:40	c0f6f72e+	jul-compiler c0f6f72e+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	383.15	403.87	403.87	Schranken-Sicht Schritt 12, nachher
+2026-12-27 08:00:40	c0f6f72e+	jul-compiler c0f6f72e+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1088.38	1095.73	1095.73	Schranken-Sicht Schritt 12, nachher
+2026-12-27 08:00:40	c0f6f72e+	jul-compiler c0f6f72e+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	379.31	385.00	385.00	Schranken-Sicht Schritt 12, nachher
+2026-12-27 08:00:40	c0f6f72e+	jul-compiler c0f6f72e+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	797.04	857.47	857.47	Schranken-Sicht Schritt 12, nachher
+2026-12-27 08:00:40	c0f6f72e+	jul-compiler c0f6f72e+	ADV-DEV-56627	yugioh	hover	597	0.10	0.21	0.80	Schranken-Sicht Schritt 12, nachher
+2026-12-27 08:00:40	c0f6f72e+	jul-compiler c0f6f72e+	ADV-DEV-56627	yugioh	definition	597	0.07	0.13	0.30	Schranken-Sicht Schritt 12, nachher
+2026-12-27 08:00:40	c0f6f72e+	jul-compiler c0f6f72e+	ADV-DEV-56627	yugioh	completion	597	2.29	3.25	6.53	Schranken-Sicht Schritt 12, nachher
+2026-12-27 08:00:40	c0f6f72e+	jul-compiler c0f6f72e+	ADV-DEV-56627	yugioh	signatureHelp	597	0.07	0.14	2.95	Schranken-Sicht Schritt 12, nachher
+2026-12-27 08:00:40	c0f6f72e+	jul-compiler c0f6f72e+	ADV-DEV-56627	yugioh	documentSymbol	3	10.11	10.16	10.16	Schranken-Sicht Schritt 12, nachher
+2026-12-27 08:00:40	c0f6f72e+	jul-compiler c0f6f72e+	ADV-DEV-56627	yugioh	semanticTokens	3	12.36	14.36	14.36	Schranken-Sicht Schritt 12, nachher

@@ -22,7 +22,10 @@ export interface CheckResult {
 	readonly filePath: string;
 	readonly typeInfos: (TypeInfo | undefined)[];
 	readonly expectedTypes: (CompileTimeType | undefined)[];
-	readonly calledFunctionTypes: (CompileTimeFunctionType | undefined)[];
+	/**
+	 * Je Aufruf seine Signatur, bis zum ersten Lesen als Funktion, die sie bildet (getCalledFunctionType).
+	 */
+	readonly calledFunctionTypes: (CompileTimeFunctionType | (() => CompileTimeFunctionType) | undefined)[];
 	readonly calledParameterNames: (string[] | undefined)[];
 	/**
 	 * Je Symbol der aus dem Wert inferierte Typ. undefined, solange das Symbol nicht geprüft ist:
@@ -208,17 +211,29 @@ export function setExpectedType(result: CheckResult, expression: ParseExpression
 }
 
 /**
- * Der Typ der aufgerufenen Funktion, verengt auf diesen Aufruf. Parametertypen, die auf ein
- * Argument verweisen (`TypeOf(stream$)/ValueType`), sind gegen die Argumente aufgelöst, ebenso der
- * Rückgabetyp. Die TypeInfo der functionExpression bleibt dagegen der Typ des Werts: dieselbe
- * Funktion, unabhängig vom Aufruf.
+ * Der Typ der aufgerufenen Funktion, verengt auf diesen Aufruf, für Hover und Signaturhilfe.
+ * Parametertypen, die auf ein vorhandenes Argument verweisen (`TypeOf(stream$)/ValueType`), sind
+ * gegen die Argumente aufgelöst, ebenso der Rückgabetyp. Die TypeInfo der functionExpression bleibt
+ * dagegen der Typ des Werts: dieselbe Funktion, unabhängig vom Aufruf.
+ * Erst beim ersten Lesen gebildet: Der Checker selbst liest sie nie, und das Einsetzen kostete sonst
+ * bei jedem Aufruf.
  */
 export function getCalledFunctionType(result: CheckResult, call: ParseFunctionCall | undefined): CompileTimeFunctionType | undefined {
-	return call && result.calledFunctionTypes[getId(result, call)];
+	if (!call) {
+		return undefined;
+	}
+	const id = getId(result, call);
+	const entry = result.calledFunctionTypes[id];
+	if (typeof entry !== 'function') {
+		return entry;
+	}
+	const functionType = entry();
+	result.calledFunctionTypes[id] = functionType;
+	return functionType;
 }
 
-export function setCalledFunctionType(result: CheckResult, call: ParseFunctionCall, functionType: CompileTimeFunctionType): void {
-	result.calledFunctionTypes[getId(result, call)] = functionType;
+export function setCalledFunctionType(result: CheckResult, call: ParseFunctionCall, createFunctionType: () => CompileTimeFunctionType): void {
+	result.calledFunctionTypes[getId(result, call)] = createFunctionType;
 }
 
 /**

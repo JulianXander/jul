@@ -39,6 +39,26 @@ describe('signature-help', () => {
 f(1 ¦ §x§)`);
 		expect(help?.activeParameter).to.equal(1);
 	});
+	// Am Aufruf stehen die Argumente fest: Der Index im Callback von repeat liegt dann zwischen 1 und 3.
+	it('die Signatur setzt die Argumente des Aufrufs ein', () => {
+		const help = signatureHelpAt(`¦repeat(3 (index) => [])`);
+		expect(help?.signatures[0]?.label).to.match(/iteratee: \(index: Or\(3 And\(LessInteger\(3\) GreaterInteger\(0\)\)\)\)/);
+	});
+	// Ein Argument, das noch nicht dasteht, setzt nichts ein: Der Parameter steht wie im Hover.
+	it('ein fehlendes Argument lässt seinen Parameter stehen', () => {
+		const help = signatureHelpAt(`¦repeat()`);
+		expect(help?.signatures[0]?.label).to.match(/iteratee: \(index: GreaterInteger\(0\)\) ~> Any/);
+	});
+	it('ein fehlendes Argument lässt seinen Parameter auch im Rückgabetyp stehen', () => {
+		const help = signatureHelpAt(`f = (a: Integer b: Integer) => b
+¦f(1)`);
+		expect(help?.signatures[0]?.label).to.match(/\) -> Integer$/);
+	});
+	it('ein fehlendes benanntes Argument lässt seinen Parameter stehen', () => {
+		const help = signatureHelpAt(`f = (a: Integer b: Integer) => b
+¦f(a = 1)`);
+		expect(help?.signatures[0]?.label).to.match(/\) -> Integer$/);
+	});
 	it('ohne Aufruf gibt es keine Hilfe', () => {
 		expect(signatureHelpAt('a = ¦1')).to.equal(undefined);
 	});

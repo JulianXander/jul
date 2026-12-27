@@ -812,3 +812,24 @@
 2026-12-26 11:43:54	42625ab0+	-	ADV-DEV-56627	yugioh	parse+check	5	24820.31	25880.60	25880.60	Schranken-Sicht 6.2: Contract mit resolveValueTerms
 2026-12-26 11:43:54	42625ab0+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1586.48	1668.90	1668.90	Schranken-Sicht 6.2: Contract mit resolveValueTerms
 2026-12-26 11:43:54	42625ab0+	-	ADV-DEV-56627	yugioh	parse	5	120.84	134.50	134.50	Schranken-Sicht 6.2: Contract mit resolveValueTerms
+2026-12-26 11:51:29	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse+check	5	25221.88	25963.82	25963.82	Schranken-Sicht 6.3: Varianz und wertgebundene Operanden (Arbeitsstand)
+2026-12-26 11:51:29	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1582.95	1616.64	1616.64	Schranken-Sicht 6.3: Varianz und wertgebundene Operanden (Arbeitsstand)
+2026-12-26 11:51:29	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse	5	125.71	131.28	131.28	Schranken-Sicht 6.3: Varianz und wertgebundene Operanden (Arbeitsstand)
+2026-12-26 12:05:35	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse+check	5	24627.08	25676.20	25676.20	Schranken-Sicht 6.3: Betriebsarten statt Flags (Arbeitsstand)
+2026-12-26 12:05:35	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1618.24	1635.54	1635.54	Schranken-Sicht 6.3: Betriebsarten statt Flags (Arbeitsstand)
+2026-12-26 12:05:35	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse	5	121.22	123.81	123.81	Schranken-Sicht 6.3: Betriebsarten statt Flags (Arbeitsstand)
+2026-12-26 12:19:39	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse+check	5	24363.80	24698.79	24698.79	Schranken-Sicht 6.4: bedingte Typen auf exakten Formen (Arbeitsstand)
+2026-12-26 12:19:39	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1558.85	1734.65	1734.65	Schranken-Sicht 6.4: bedingte Typen auf exakten Formen (Arbeitsstand)
+2026-12-26 12:19:39	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse	5	118.51	135.70	135.70	Schranken-Sicht 6.4: bedingte Typen auf exakten Formen (Arbeitsstand)
+2026-12-26 20:44:20	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse+check	5	28145.37	33485.72	33485.72	Schranken-Sicht 6.5 und 6.6 Anzeige (Arbeitsstand, Maschine langsamer: HEAD im selben Zeitraum 29,5 und 28,2 s, Arbeitsstand 28,6 und 26,9 s)
+2026-12-26 20:44:20	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1837.37	1932.53	1932.53	Schranken-Sicht 6.5 und 6.6 Anzeige (Arbeitsstand, Maschine langsamer: HEAD im selben Zeitraum 29,5 und 28,2 s, Arbeitsstand 28,6 und 26,9 s)
+2026-12-26 20:44:20	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse	5	131.67	138.23	138.23	Schranken-Sicht 6.5 und 6.6 Anzeige (Arbeitsstand, Maschine langsamer: HEAD im selben Zeitraum 29,5 und 28,2 s, Arbeitsstand 28,6 und 26,9 s)
+2026-12-26 21:20:46	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse+check	5	26217.33	27441.77	27441.77	Schranken-Sicht 6.6 Signatur des Aufrufs spät, nur vorhandene Argumente (Arbeitsstand, HEAD im selben Zeitraum 26,7 und 26,5 s)
+2026-12-26 21:20:46	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1734.06	1750.89	1750.89	Schranken-Sicht 6.6 Signatur des Aufrufs spät, nur vorhandene Argumente (Arbeitsstand, HEAD im selben Zeitraum 26,7 und 26,5 s)
+2026-12-26 21:20:46	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse	5	130.32	133.17	133.17	Schranken-Sicht 6.6 Signatur des Aufrufs spät, nur vorhandene Argumente (Arbeitsstand, HEAD im selben Zeitraum 26,7 und 26,5 s)
+2026-12-26 21:48:54	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse+check	5	24393.96	25461.26	25461.26	Schritt 8 Rechenregeln, Rückgabe je Arm
+2026-12-26 21:48:54	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1574.04	1639.64	1639.64	Schritt 8 Rechenregeln, Rückgabe je Arm
+2026-12-26 21:48:54	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse	5	121.60	124.68	124.68	Schritt 8 Rechenregeln, Rückgabe je Arm
+2026-12-27 07:59:53	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse+check	5	26273.63	27174.70	27174.70	Schranken-Sicht Schritt 12, nachher
+2026-12-27 07:59:53	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1745.10	1828.99	1828.99	Schranken-Sicht Schritt 12, nachher
+2026-12-27 07:59:53	c0f6f72e+	-	ADV-DEV-56627	yugioh	parse	5	126.39	159.05	159.05	Schranken-Sicht Schritt 12, nachher

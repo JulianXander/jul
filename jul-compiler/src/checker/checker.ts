@@ -120,6 +120,8 @@ import {
 	createNormalizedIntersectionType,
 	createNormalizedUnionType,
 	dereferenceArgumentTypesNested,
+	closeOverGivenArguments,
+	dereferenceGivenArgumentTypes,
 	hasArgumentSubstitution,
 	dereferenceIndexFromObject,
 	dereferenceNameFromObject,
@@ -145,11 +147,12 @@ import {
 	isParametersType,
 	isNeverAssignable,
 	isSubtypeOf,
-	upperBoundAsTarget,
 	isUnnamedParameters,
 	isTupleType,
 	isTypeAssignable,
 	isTypeAssignableForPredicateFunction,
+	isTypeAssignableUnderCondition,
+	joinTypeAssignabilities,
 	isTypePropertyOfValue,
 	isUnionType,
 	getLookupType,
@@ -787,6 +790,132 @@ function getParameterProjection(
 		return undefined;
 	}
 	return { index: source.index, binders: binders, path: path, reference: reference };
+}
+
+//#region Rückgabe je Arm
+
+/**
+ * Der Rumpf gegen den deklarierten Rückgabetyp, rigid: Er muss für jeden Aufrufer passen. Endet der
+ * Rumpf mit einer Verzweigung, liefert er den Wert eines ihrer Arme, und zwar nur, wenn die Operanden
+ * dessen Kopf treffen und keinen davor. Passt der Rumpf als Ganzes nicht sicher, wird deshalb jeder Arm
+ * für sich unter dieser Bedingung geprüft: `x ? [TypeOf(b)] => §b§ [Any] => false` gegen
+ * `TypeOf(x) :? [TypeOf(b)] => Text () => Boolean` prüft §b§ gegen Text und false gegen Boolean. Als
+ * Ganzes ginge die Beziehung zwischen Arm und Operand verloren (`Or(§b§ false)`). Die Arme können nur
+ * zusätzlich beweisen: Ein Ja der Arme gilt, ein Nein auch, sagt das Ganze ebenfalls Nein, nennt dessen
+ * Meldung den ganzen Rumpf. Bleiben die Arme unbewiesen, gilt das Ganze.
+ */
+function getReturnAssignability(
+	checkResult: CheckResult,
+	returnedExpression: ParseExpression | undefined,
+	returnedType: CompileTimeType,
+	declaredType: CompileTimeType,
+): TypeAssignability {
+	const assignability = isTypeAssignable(returnedType, declaredType);
+	if (assignability.assignable === true
+		|| returnedExpression?.type !== 'branching') {
+		return assignability;
+	}
+	const armsAssignability = getArmsAssignability(checkResult, returnedExpression, declaredType);
+	if (armsAssignability?.assignable === true
+		|| (armsAssignability?.assignable === false && assignability.assignable !== false)) {
+		return armsAssignability;
+	}
+	return assignability;
+}
+
+/**
+ * Jeder Arm einer Verzweigung gegen target, unter der Bedingung, dass er trifft. undefined, wenn ein
+ * Arm keine Funktion ist. Trifft kein Arm, liefert die Verzweigung Error (siehe inferType).
+ */
+function getArmsAssignability(
+	checkResult: CheckResult,
+	branching: ParseBranching,
+	target: CompileTimeType,
+): TypeAssignability | undefined {
+	const args = branching.args;
+	const argsType = getTypeInfo(checkResult, args)?.type;
+	if (!args || !argsType) {
+		return undefined;
+	}
+	const operands = getArgValueExpressions(args).map(arg => getTypeInfo(checkResult, arg)?.type ?? builtinAny);
+	const previousHeads: CompileTimeType[] = [];
+	const assignabilities: TypeAssignability[] = [];
+	for (const branch of branching.branches) {
+		const functionType = getCalledFunctionType(getTypeInfo(checkResult, branch)?.type);
+		if (!functionType) {
+			return undefined;
+		}
+		const head = openWithVariables(functionType, functionType.ParamsType);
+		const armReturnType = dereferenceArgumentTypesNested(functionType, argsType, functionType.ReturnType);
+		assignabilities.push(isTypeAssignableUnderCondition(armReturnType, target, {
+			operands: operands,
+			head: head,
+			previousHeads: [...previousHeads],
+		}));
+		previousHeads.push(head);
+	}
+	const lastBranch = branching.branches.at(-1);
+	const coverageBeforeLast = lastBranch && checkResult.coverageBeforeBranch.get(lastBranch.id!);
+	const isExhaustive = !!coverageBeforeLast
+		&& isCoverageExhausted(applyBranchHead(coverageBeforeLast, getBranchHeadOfFunction(getTypeInfo(checkResult, lastBranch)?.type)).coverage);
+	if (!isExhaustive) {
+		assignabilities.push(isTypeAssignableUnderCondition(builtinError, target, {
+			operands: operands,
+			head: builtinAny,
+			previousHeads: previousHeads,
+		}));
+	}
+	return joinTypeAssignabilities(assignabilities);
+}
+
+//#endregion Rückgabe je Arm
+
+/**
+ * Die Signatur eines Aufrufs für Hover und Signaturhilfe. Eingesetzt sind nur die Argumente, die
+ * dastehen, der Parameter eines fehlenden bleibt stehen: Beim Tippen fehlen die hinteren noch, und ihr
+ * Empty ergäbe Typen wie LessInteger(Empty). Der Aliasname entfällt, er stünde sonst in der Anzeige
+ * statt der verengten Typen.
+ */
+function createCallSiteSignature(
+	functionType: CompileTimeFunctionType,
+	/** Der Funktionstyp, zu dem die Platzhalter in Parametern und Rückgabetyp gehören. */
+	calledFunction: CompileTimeFunctionType | undefined,
+	paramsType: CompileTimeType,
+	callArgsType: CompileTimeType,
+	returnArgsType: CompileTimeType,
+	returnType: CompileTimeType,
+	isConditionallyPure: boolean,
+): CompileTimeFunctionType {
+	const withPurity = (type: CompileTimeType) => isConditionallyPure
+		? withConditionalPurity(type)
+		: type;
+	const facts = getFunctionTypeFacts(functionType);
+	if (!calledFunction) {
+		return createCompileTimeFunctionType(paramsType, withPurity(returnType), functionType.purity, undefined, facts);
+	}
+	const givenParamsType = resolveAlias(dereferenceGivenArgumentTypes(calledFunction, callArgsType, paramsType));
+	return closeOverGivenArguments(
+		calledFunction,
+		substituteParameterProjections(functionType, callArgsType, givenParamsType),
+		withPurity(dereferenceGivenArgumentTypes(calledFunction, returnArgsType, returnType)),
+		functionType.purity,
+		facts);
+}
+
+/**
+ * Der Rückgabetyp eines native-Aufrufs mit :> an der äußersten Signatur: Die Funktion ist rein, wenn
+ * ihre Funktionsargumente es sind.
+ */
+function withConditionalPurity(returnType: CompileTimeType): CompileTimeType {
+	const resolvedReturnType = resolveAlias(returnType);
+	return isFunctionType(resolvedReturnType)
+		? createCompileTimeFunctionType(
+			resolvedReturnType.ParamsType,
+			resolvedReturnType.ReturnType,
+			'pureIfArgsPure',
+			resolvedReturnType.aliasName,
+			getFunctionTypeFacts(resolvedReturnType))
+		: returnType;
 }
 
 /**
@@ -2729,15 +2858,16 @@ function inferType(
 			}
 			if (typeGuard) {
 				const typeGuardType = getTypeInfo(checkContext.result, typeGuard);
-				const dereferencedTargetType = typeGuardType && upperBoundAsTarget(readValueAsType(resolvePlaceholders(typeGuardType.type)));
-				const assignability = dereferencedTargetType && isTypeAssignable(resolvePlaceholders(typeInfo.type), dereferencedTargetType);
+				// Rigid wie der Rückgabetyp: Eine Annotation mit offenem Typ nennt den Typ des Arguments.
+				const targetType = typeGuardType && readValueAsType(typeGuardType.type);
+				const assignability = targetType && isTypeAssignable(typeInfo.type, targetType);
 				if (assignability && assignability.assignable === false) {
 					const assignmentError = typeErrorToString(assignability.error);
 					// Position wandert beim Abstieg durch verschachtelte Dictionary-Literale auf
 					// die innerste noch vorhandene, tatsächlich falsche Stelle (TypeScript/
 					// Rust/Elm-Vorbild: eine Diagnose, eine möglichst genaue Position, statt
 					// einer zweiten Diagnose mit demselben Text an einer weniger genauen Stelle).
-					const innerPosition = dereferencedTargetType && findInnermostErrorPosition(checkContext.result, value);
+					const innerPosition = targetType && findInnermostErrorPosition(checkContext.result, value);
 					const position = innerPosition ?? expression;
 
 					// Ob die umhüllende "Can not assign X to Y."-Zeile fehlt, entscheidet
@@ -2754,8 +2884,8 @@ function inferType(
 						endColumnIndex: position.endColumnIndex,
 					});
 				}
-				else if (assignability && dereferencedTargetType) {
-					reportUnknown(assignability, checkContext, 'Definition', typeInfo.type, dereferencedTargetType, expression);
+				else if (assignability && targetType) {
+					reportUnknown(assignability, checkContext, 'Definition', typeInfo.type, targetType, expression);
 				}
 			}
 			return resultTypeInfo;
@@ -2850,7 +2980,7 @@ function inferType(
 					setInferredType(typeGuard, typeContext, undefined, checkContext);
 					checkTypeGuardIsType(checkContext.result, typeGuard, errors);
 					// TODO check value?
-					const assignability = getTypeInfo(checkContext.result, typeGuard) && isTypeAssignable(fieldType, upperBoundAsTarget(readValueAsType(resolvePlaceholders(getTypeInfo(checkContext.result, typeGuard)!.type))));
+					const assignability = getTypeInfo(checkContext.result, typeGuard) && isTypeAssignable(fieldType, readValueAsType(getTypeInfo(checkContext.result, typeGuard)!.type));
 					if (assignability && assignability.assignable === false) {
 						errors.push({
 							code: ErrorCode.destructuringFieldTypeMismatch,
@@ -3266,30 +3396,24 @@ function inferType(
 				&& functionExpression.name.name === 'native'
 				&& outermostFunctionTypeArg?.type === 'functionTypeLiteral'
 				&& outermostFunctionTypeArg.arrow === 'unknown';
+			const returnArgsType = joinReceiver(returnPrefixArgumentType, argsType);
 			const unadjustedReturnType = calledFunctionType
-				? dereferenceArgumentTypesNested(calledFunctionType, joinReceiver(returnPrefixArgumentType, argsType), returnType)
+				? dereferenceArgumentTypesNested(calledFunctionType, returnArgsType, returnType)
 				: returnType;
-			const resolvedUnadjustedReturnType = resolveAlias(unadjustedReturnType);
-			const dereferencedReturnType = isConditionallyPureSignature && isFunctionType(resolvedUnadjustedReturnType)
-				? createCompileTimeFunctionType(
-					resolvedUnadjustedReturnType.ParamsType,
-					resolvedUnadjustedReturnType.ReturnType,
-					'pureIfArgsPure',
-					resolvedUnadjustedReturnType.aliasName,
-					getFunctionTypeFacts(resolvedUnadjustedReturnType))
+			const dereferencedReturnType = isConditionallyPureSignature
+				? withConditionalPurity(unadjustedReturnType)
 				: unadjustedReturnType;
-			// Für Hover und Co.: die Signatur, gegen die dieser Aufruf geprüft wurde. Der Aliasname
-			// entfällt, er stünde sonst in der Anzeige statt der verengten Typen.
+			// Für Hover und Signaturhilfe, erst gebildet, wenn sie gelesen wird.
 			const resolvedFunctionType = resolveAlias(functionType);
 			if (isFunctionType(resolvedFunctionType)) {
-				const callSiteParamsType = substituteParameterProjections(
-					resolvedFunctionType, callArgsType, dereferencedParamsType);
-				setCalledFunctionType(checkContext.result, expression, createCompileTimeFunctionType(
-					callSiteParamsType,
-					dereferencedReturnType,
-					resolvedFunctionType.purity,
-					undefined,
-					getFunctionTypeFacts(resolvedFunctionType)));
+				setCalledFunctionType(checkContext.result, expression, () => createCallSiteSignature(
+					resolvedFunctionType,
+					calledFunctionType,
+					paramsType,
+					callArgsType,
+					returnArgsType,
+					returnType,
+					isConditionallyPureSignature));
 			}
 			// Nur der Emitter-Pfad für benannte Argumente liest sie.
 			if (expression.arguments?.type === 'dictionary') {
@@ -3490,9 +3614,10 @@ function inferType(
 				// Roh: Ein Platzhalter (z.B. TypeOf(values)/ElementType) wird je Aufruf aufgelöst,
 				// nicht hier mit dem an der Deklaration sichtbaren Parametertyp fest verdrahtet.
 				const rawDeclaredReturnType = valueOf(getTypeInfo(checkContext.result, declaredReturnType)!.type);
-				const dereferencedDeclaredReturnType = upperBoundAsTarget(resolvePlaceholders(rawDeclaredReturnType));
-				const returnAssignability = isTypeAssignable(resolvePlaceholders(inferredReturnType), dereferencedDeclaredReturnType);
-				reportUnknown(returnAssignability, checkContext, 'Return', inferredReturnType, dereferencedDeclaredReturnType, last(expression.body) ?? expression);
+				// Rigid: Der Rumpf muss für jeden Aufrufer passen, ein offener Rückgabetyp steht für das
+				// Argument, nicht für seine Schranke.
+				const returnAssignability = getReturnAssignability(checkContext.result, last(expression.body), inferredReturnType, rawDeclaredReturnType);
+				reportUnknown(returnAssignability, checkContext, 'Return', inferredReturnType, rawDeclaredReturnType, last(expression.body) ?? expression);
 				if (returnAssignability.assignable === false) {
 					// Markiert wird nur der zurückgegebene Ausdruck (last(body)), nicht die
 					// ganze Funktion - sonst ummantelt die mehrzeilige Klammerung (formatErrors)
@@ -3509,7 +3634,7 @@ function inferType(
 						// gilt - besonders bei langen Funktionsrümpfen, wo die Signatur beim
 						// Lesen der Rückgabe längst nicht mehr im Bild ist.
 						relatedInformation: {
-							message: `Declared as ${typeToString(dereferencedDeclaredReturnType, 0, 1)} here.`,
+							message: `Declared as ${typeToString(rawDeclaredReturnType, 0, 1)} here.`,
 							startRowIndex: declaredReturnType.startRowIndex,
 							startColumnIndex: declaredReturnType.startColumnIndex,
 							endRowIndex: declaredReturnType.endRowIndex,
