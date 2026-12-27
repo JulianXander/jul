@@ -98,6 +98,7 @@ const createBoard = (offset: number) => {
 };
 const twoBoards = [createBoard(0), createBoard(100)];
 const hundredIntegers = Array.from({ length: 100 }, (_, index) => index + 1);
+const twentyIntegers = Array.from({ length: 20 }, (_, index) => index + 1);
 const fiftyIntegers = Array.from({ length: 50 }, (_, index) => index + 1);
 // Wie ein Spielzustand: ein Record mit vielen Feldern, ein Feld ändert sich je Update
 const createGameLike = (turn: number) => ({
@@ -500,6 +501,42 @@ const cases: BenchCase[] = [
 		expected: [3],
 		select: result => result.marker,
 		calls: 200,
+	},
+	// 20 Werte je Aufruf, der Aufbau der Streams ist mitgemessen
+	{
+		file: 'streams.jul',
+		functionName: 'mapPushes',
+		inputs: [twentyIntegers],
+		expected: [21],
+		calls: 50_000,
+	},
+	{
+		file: 'streams.jul',
+		functionName: 'mergeOuterPushes',
+		inputs: [twentyIntegers],
+		expected: [21],
+		calls: 10_000,
+	},
+	{
+		file: 'streams.jul',
+		functionName: 'mergeInnerPushes',
+		inputs: [twentyIntegers],
+		expected: [20],
+		calls: 50_000,
+	},
+	{
+		file: 'streams.jul',
+		functionName: 'mergeReads',
+		inputs: [twentyIntegers],
+		expected: [21],
+		calls: 10_000,
+	},
+	{
+		file: 'streams.jul',
+		functionName: 'switchOuterPushes',
+		inputs: [twentyIntegers],
+		expected: [21],
+		calls: 10_000,
 	},
 	// Kurze Zahlen wie Positionen, Level und ATK aus Eingabefeldern oder der URL
 	{

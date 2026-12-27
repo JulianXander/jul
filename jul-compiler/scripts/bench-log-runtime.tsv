@@ -2777,3 +2777,103 @@
 2026-12-27 19:43:27	bf1e5ecc+	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	26.19	28.60	28.60	Optionales Feld im Spread eines Parameters, flatMergeMap
 2026-12-27 19:43:27	bf1e5ecc+	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	118.23	121.38	121.38	Optionales Feld im Spread eines Parameters, flatMergeMap
 2026-12-27 19:43:27	bf1e5ecc+	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	64.90	67.67	67.67	Optionales Feld im Spread eines Parameters, flatMergeMap
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	deep-equal/lists	15	60.62	70.31	70.31	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	deep-equal/dictionaries	15	85.23	97.37	97.37	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	deep-equal/nested	15	300.97	344.51	344.51	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	recursion/sumTo	15	6160.25	7452.50	7452.50	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrComplex	15	6.17	6.59	6.59	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/textListOrDictionary	15	6.52	6.68	6.68	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/tagField	15	6.78	7.31	7.31	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/literalUnion	15	6.93	10.86	10.86	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrIntegerUnion	15	6.73	16.03	16.03	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/errorOrBoundState	15	6.62	10.51	10.51	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/notGuard	15	6.09	6.84	6.84	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/notRecordGuard	15	6.10	6.65	6.65	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrBoundState	15	6.16	6.67	6.67	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/boundStateHead	15	6.13	6.35	6.35	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/boundHead	15	6.17	8.50	8.50	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/textOrBoundHead	15	6.35	7.09	7.09	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/greaterCall	15	6.28	12.73	12.73	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	named-arguments/positional	15	5.54	6.23	6.23	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	named-arguments/namedInOrder	15	5.49	7.35	7.35	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	callbacks/countAbove	15	274.33	299.79	299.79	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/scale	15	8.08	8.58	8.58	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/sumOrZero	15	6.72	7.31	7.31	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	comparison/countEqual	15	83.35	102.96	102.96	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	comparison/countDifferent	15	247.85	280.78	280.78	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	callbacks/countSmall	15	28.87	34.13	34.13	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithIndex	15	138.33	167.69	167.69	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithoutIndex	15	110.08	130.20	130.20	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	list-search/containsBoth	15	11.34	14.52	14.52	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	list-search/hasAnyOf	15	207.74	218.65	218.65	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	board-update/removeCards	15	243.40	268.24	268.24	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	list-search/removeIfPresent	15	170.14	172.83	172.83	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	list-concat/flattenShort	15	26.39	28.51	28.51	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	list-concat/concatLists	15	22.49	28.14	28.14	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	list-concat/mergeDictionaries	15	34.91	39.07	39.07	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	record-update/nextTurn	15	20.65	26.23	26.23	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	record-update/nextTwice	15	36.02	40.98	40.98	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	field-access/unitScore	15	7.40	9.10	9.10	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	object-shapes/sumAtk	15	74.04	78.63	78.63	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	object-shapes/attackRound	15	1201.19	1259.34	1259.34	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	json/small	15	4146.34	4299.74	4299.74	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	json/large	15	4116038.00	4437614.00	4437614.00	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	json/texts	15	490906.50	522495.00	522495.00	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	streams/mapPushes	15	1270.29	1341.27	1341.27	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	streams/mergeOuterPushes	15	3320.73	3536.73	3536.73	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	streams/mergeInnerPushes	15	1239.00	1306.38	1306.38	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	streams/mergeReads	15	4487.82	4791.22	4791.22	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	streams/switchOuterPushes	15	3724.98	4148.62	4148.62	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	22.23	26.63	26.63	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	102.62	106.95	106.95	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 19:55:32	9cd908aa+	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	62.47	68.16	68.16	Streams: neue Fixture, flatMergeMap mit allen inneren Streams
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	deep-equal/lists	15	60.77	69.62	69.62	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	deep-equal/dictionaries	15	87.29	94.68	94.68	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	deep-equal/nested	15	298.99	323.65	323.65	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	recursion/sumTo	15	5251.20	6567.45	6567.45	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrComplex	15	5.30	5.71	5.71	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/textListOrDictionary	15	5.62	5.94	5.94	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/tagField	15	5.83	6.43	6.43	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/literalUnion	15	5.97	6.46	6.46	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrIntegerUnion	15	5.94	6.66	6.66	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/errorOrBoundState	15	5.67	12.20	12.20	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/notGuard	15	5.24	5.81	5.81	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/notRecordGuard	15	5.13	10.13	10.13	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrBoundState	15	5.68	9.71	9.71	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/boundStateHead	15	6.07	6.56	6.56	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/boundHead	15	6.02	6.54	6.54	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/textOrBoundHead	15	6.34	9.31	9.31	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	branching/greaterCall	15	6.51	11.33	11.33	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	named-arguments/positional	15	5.53	6.35	6.35	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	named-arguments/namedInOrder	15	5.72	6.36	6.36	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	callbacks/countAbove	15	280.01	305.59	305.59	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/scale	15	7.91	8.56	8.56	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/sumOrZero	15	6.45	6.74	6.74	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	comparison/countEqual	15	72.90	95.58	95.58	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	comparison/countDifferent	15	239.06	248.26	248.26	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	callbacks/countSmall	15	25.67	28.79	28.79	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithIndex	15	122.50	138.94	138.94	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithoutIndex	15	92.18	119.95	119.95	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	list-search/containsBoth	15	10.03	15.20	15.20	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	list-search/hasAnyOf	15	175.29	191.94	191.94	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	board-update/removeCards	15	211.39	232.49	232.49	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	list-search/removeIfPresent	15	178.03	185.14	185.14	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	list-concat/flattenShort	15	29.90	34.29	34.29	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	list-concat/concatLists	15	22.67	27.24	27.24	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	list-concat/mergeDictionaries	15	35.98	41.57	41.57	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	record-update/nextTurn	15	23.30	26.45	26.45	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	record-update/nextTwice	15	39.73	46.63	46.63	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	field-access/unitScore	15	7.67	9.64	9.64	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	object-shapes/sumAtk	15	80.93	83.72	83.72	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	object-shapes/attackRound	15	1263.27	1292.63	1292.63	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	json/small	15	4407.63	4639.62	4639.62	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	json/large	15	4220412.00	4431870.00	4431870.00	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	json/texts	15	444472.00	518003.00	518003.00	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	streams/mapPushes	15	1293.65	1357.50	1357.50	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	streams/mergeOuterPushes	15	4557.86	4920.58	4920.58	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	streams/mergeInnerPushes	15	1748.98	1809.82	1809.82	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	streams/mergeReads	15	7158.19	7393.20	7393.20	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	streams/switchOuterPushes	15	3587.50	3778.60	3778.60	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	26.08	28.30	28.30	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	125.09	128.89	128.89	flatMergeMap: beendete innere Streams werden freigegeben
+2026-12-27 20:04:44	9cd908aa+	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	64.72	68.99	68.99	flatMergeMap: beendete innere Streams werden freigegeben

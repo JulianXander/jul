@@ -1,0 +1,57 @@
+# Jeder Aufruf baut seine Streams selbst auf: Ein Stream behält seinen Zustand, und ein gleicher Wert
+# in Folge wird nicht noch einmal geliefert, die Aufrufe wären sonst nicht vergleichbar.
+
+# Vergleichsgröße ohne innere Streams: Die Quelle liefert, ein abgeleiteter Stream rechnet
+mapPushes = (values: List(Integer)) =>
+	source$ = create$(Integer 0)
+	mapped$ = source$.map$((value) => add(value 1))
+	values.forEach((value) => source$.push(value))
+	result = mapped$.getCurrentValue()
+	source$.complete()
+	result
+
+# Die Quelle liefert: Je Wert kommt ein innerer Stream dazu
+mergeOuterPushes = (values: List(Integer)) =>
+	source$ = create$(Integer 0)
+	merged$ = source$.flatMergeMap$((value) => create$(Integer add(value 1)))
+	values.forEach((value) => source$.push(value))
+	result = merged$.getCurrentValue()
+	source$.complete()
+	result
+
+# Ein innerer Stream liefert
+mergeInnerPushes = (values: List(Integer)) =>
+	source$ = create$(Integer 0)
+	inner$ = create$(Integer 0)
+	merged$ = source$.flatMergeMap$((value) => inner$)
+	values.forEach((value) => inner$.push(value))
+	result = merged$.getCurrentValue()
+	source$.complete()
+	inner$.complete()
+	result
+
+# Nach jedem Wert wird gelesen: Der Push auf other$ dazwischen macht das Ergebnis veraltet, das Lesen
+# fragt deshalb alle bisherigen inneren Streams ab
+mergeReads = (values: List(Integer)) =>
+	source$ = create$(Integer 0)
+	other$ = create$(Integer 0)
+	merged$ = source$.flatMergeMap$((value) => create$(Integer add(value 1)))
+	values.forEach(
+		(value) =>
+			source$.push(value)
+			other$.push(value)
+			merged$.getCurrentValue()
+	)
+	result = merged$.getCurrentValue()
+	source$.complete()
+	other$.complete()
+	result
+
+# Wie mergeOuterPushes, aber nur der neueste innere Stream zählt
+switchOuterPushes = (values: List(Integer)) =>
+	source$ = create$(Integer 0)
+	switched$ = source$.flatSwitchMap$((value) => create$(Integer add(value 1)))
+	values.forEach((value) => source$.push(value))
+	result = switched$.getCurrentValue()
+	source$.complete()
+	result

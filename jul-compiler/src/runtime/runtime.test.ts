@@ -1518,30 +1518,53 @@ describe('takeUntil$', () => {
 	});
 });
 
-describe('interval$', () => {
-	const originalSetInterval = globalThis.setInterval;
-	const originalClearInterval = globalThis.clearInterval;
-	// Die laufenden Intervalle, ein Tick wird von Hand ausgelöst.
-	let activeIntervals: Map<number, () => void>;
+/**
+ * Ersetzt setTimeout und setInterval in den Tests des umgebenden describe. Die Zeit vergeht nur über
+ * tick, das den ältesten laufenden Timer auslöst. So wartet kein Test wirklich.
+ */
+function useManualTimers(): { tick: () => void; getActiveCount: () => number; } {
+	const original = {
+		setTimeout: globalThis.setTimeout,
+		clearTimeout: globalThis.clearTimeout,
+		setInterval: globalThis.setInterval,
+		clearInterval: globalThis.clearInterval,
+	};
+	const activeTimers = new Map<number, () => void>();
 	beforeEach(() => {
-		activeIntervals = new Map();
-		let nextIntervalId = 1;
+		activeTimers.clear();
+		let nextTimerId = 1;
+		const clearTimer = ((timerId: number) => {
+			activeTimers.delete(timerId);
+		}) as any;
+		globalThis.setTimeout = ((callback: () => void) => {
+			const timerId = nextTimerId++;
+			activeTimers.set(timerId, () => {
+				activeTimers.delete(timerId);
+				callback();
+			});
+			return timerId;
+		}) as any;
 		globalThis.setInterval = ((callback: () => void) => {
-			const intervalId = nextIntervalId++;
-			activeIntervals.set(intervalId, callback);
-			return intervalId;
+			const timerId = nextTimerId++;
+			activeTimers.set(timerId, callback);
+			return timerId;
 		}) as any;
-		globalThis.clearInterval = ((intervalId: number) => {
-			activeIntervals.delete(intervalId);
-		}) as any;
+		globalThis.clearTimeout = clearTimer;
+		globalThis.clearInterval = clearTimer;
 	});
 	afterEach(() => {
-		globalThis.setInterval = originalSetInterval;
-		globalThis.clearInterval = originalClearInterval;
+		Object.assign(globalThis, original);
 	});
-	const tick = () => {
-		[...activeIntervals.values()][0]!();
+	return {
+		tick: () => {
+			[...activeTimers.values()][0]!();
+		},
+		getActiveCount: () => activeTimers.size,
 	};
+}
+
+describe('interval$', () => {
+	const { tick, getActiveCount } = useManualTimers();
 	it('starts at 0 and counts the elapsed intervals', () => {
 		const ticks$ = interval$(1000);
 		const values: number[] = [];
@@ -1559,19 +1582,19 @@ describe('interval$', () => {
 		tick();
 		expect(values).to.deep.equal([0, 1, 2]);
 		expect((ticks$ as any).completed).to.equal(true);
-		expect([...activeIntervals.keys()]).to.deep.equal([]);
+		expect(getActiveCount()).to.equal(0);
 	});
 	// Mit count 0 ist nichts abzuwarten: Startwert 0, sofort beendet, kein Intervall.
 	it('completes immediately with count 0', () => {
 		const ticks$ = interval$(1000, 0);
 		expect((ticks$ as any).lastValue).to.equal(0);
 		expect((ticks$ as any).completed).to.equal(true);
-		expect([...activeIntervals.keys()]).to.deep.equal([]);
+		expect(getActiveCount()).to.equal(0);
 	});
 	it('clears its interval when completed', () => {
 		const ticks$ = interval$(1000);
 		complete(ticks$);
-		expect([...activeIntervals.keys()]).to.deep.equal([]);
+		expect(getActiveCount()).to.equal(0);
 	});
 	// Beendet ein Listener den Stream beim Tick, läuft das Intervall nicht weiter.
 	it('clears its interval when a listener completes it on a tick', () => {
@@ -1582,31 +1605,34 @@ describe('interval$', () => {
 			}
 		});
 		tick();
-		expect([...activeIntervals.keys()]).to.deep.equal([]);
+		expect(getActiveCount()).to.equal(0);
 	});
 });
 
 describe('delay$', () => {
-	it('starts empty, delivers the value after the delay and completes', async () => {
-		const delayed$ = delay$(1, 'value');
+	const { tick, getActiveCount } = useManualTimers();
+	it('starts empty, delivers the value after the delay and completes', () => {
+		const delayed$ = delay$(1000, 'value');
 		const values: unknown[] = [];
 		subscribe(delayed$, (value: unknown) => values.push(value));
 		expect(values).to.deep.equal([undefined]);
-		await new Promise(resolve => (delayed$ as any).onCompleted(resolve));
+		tick();
 		expect(values).to.deep.equal([undefined, 'value']);
+		expect((delayed$ as any).completed).to.equal(true);
 	});
 	// Früh beendet: kein push auf den beendeten Stream, der Timeout ist gelöscht.
-	it('clears the timeout and delivers nothing when completed early', async () => {
-		const delayed$ = delay$(1, 'value');
+	it('clears the timeout and delivers nothing when completed early', () => {
+		const delayed$ = delay$(1000, 'value');
 		const values: unknown[] = [];
 		subscribe(delayed$, (value: unknown) => values.push(value));
 		complete(delayed$);
-		await new Promise(resolve => setTimeout(resolve, 5));
+		expect(getActiveCount()).to.equal(0);
 		expect(values).to.deep.equal([undefined]);
 	});
 });
 
 describe('httpTextRequest$', () => {
+	const { tick, getActiveCount } = useManualTimers();
 	const originalFetch = globalThis.fetch;
 	afterEach(() => {
 		globalThis.fetch = originalFetch;
@@ -1619,17 +1645,19 @@ describe('httpTextRequest$', () => {
 	}
 	it('ends with an error when no answer arrives within the timeout', async () => {
 		globalThis.fetch = fetchNeverAnswering();
-		const response$ = httpTextRequest$('https://example.org', 'get', 1, undefined, undefined);
+		const response$ = httpTextRequest$('https://example.org', 'get', 1000, undefined, undefined);
+		tick();
 		await new Promise(resolve => (response$ as any).onCompleted(resolve));
 		const value = (response$ as any).lastValue;
 		expect(value).to.be.instanceOf(Error);
-		expect(value.message).to.equal('Timeout after 1 ms');
+		expect(value.message).to.equal('Timeout after 1000 ms');
 	});
 	it('delivers the answer that arrives before the timeout', async () => {
 		globalThis.fetch = async () => new Response('answer');
 		const response$ = httpTextRequest$('https://example.org', 'get', 1000, undefined, undefined);
 		await new Promise(resolve => (response$ as any).onCompleted(resolve));
 		expect((response$ as any).lastValue).to.equal('answer');
+		expect(getActiveCount()).to.equal(0);
 	});
 });
 
@@ -1718,6 +1746,47 @@ describe('flatMergeMap$', () => {
 		complete(first$);
 		expect((flat$ as any).completed).to.equal(true);
 		expect(values).to.deep.equal(['a1', 'b1', 'a2']);
+	});
+	it('fragt einen beendeten inneren Stream nicht mehr ab', () => {
+		const first$ = create$(undefined, 'a1');
+		const second$ = create$(undefined, 'b1');
+		const { outer$, flat$ } = createMerge(first$, second$);
+		push(outer$, 2);
+		let readCount = 0;
+		const getValue = (first$ as any).getValue;
+		(first$ as any).getValue = () => {
+			readCount++;
+			return getValue();
+		};
+		// Ein Push auf einen fremden Stream macht den Wert von flat$ veraltet, das Lesen fragt die Quellen ab.
+		const readAfterPush = () => {
+			push(create$(undefined, 0), 1);
+			return getCurrentValue(flat$);
+		};
+		readAfterPush();
+		expect(readCount).to.equal(1);
+		complete(first$);
+		expect(readAfterPush()).to.equal('b1');
+		expect(readCount).to.equal(1);
+	});
+	it('ein schon beendeter innerer Stream liefert seinen Wert und hält das Ende nicht auf', () => {
+		const { outer$, flat$, values } = createMerge(completed$('a'), completed$('b'));
+		push(outer$, 2);
+		expect(values).to.deep.equal(['a', 'b']);
+		expect((flat$ as any).completed).to.equal(false);
+		complete(outer$);
+		expect((flat$ as any).completed).to.equal(true);
+	});
+	it('meldet sich beim Beenden von allen Quellen ab', () => {
+		const first$ = create$(undefined, 'a1');
+		const second$ = create$(undefined, 'b1');
+		const { outer$, flat$, values } = createMerge(first$, second$);
+		push(outer$, 2);
+		complete(flat$);
+		push(first$, 'a2');
+		push(second$, 'b2');
+		push(outer$, 1);
+		expect(values).to.deep.equal(['a1', 'b1']);
 	});
 });
 

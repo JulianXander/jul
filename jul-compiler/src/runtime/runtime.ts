@@ -4404,41 +4404,46 @@ function _takeUntil$<T>(source$: StreamClass<T>, notifier$: StreamClass<any>): S
 
 /** Liefert die Werte aller inneren Streams, sein Wert ist der zuletzt gelieferte. */
 function flatMerge$<T>(source$$: StreamClass<StreamClass<T>>): StreamClass<T> {
-	const inner$s: StreamClass<T>[] = [];
-	const unsubscribeInners: (() => void)[] = [];
+	// Nur die laufenden: Ein beendeter liefert nichts mehr, er würde sonst bei jeder Abfrage mitgelesen und nie frei.
+	const activeInners = new Set<{ inner$: StreamClass<T>; unsubscribe: () => void; }>();
 	const flat$: StreamClass<T> = createDerived$(
 		() => {
 			// Die Quellen aktualisieren sich beim Abfragen und melden Neues über die listener unten.
 			source$$.getValue();
-			inner$s.forEach(inner$ => {
+			activeInners.forEach(({ inner$ }) => {
 				inner$.getValue();
 			});
 			return flat$.lastValue as T;
 		},
 	);
-	const unsubscribeOuter = source$$.subscribe(source$ => {
-		inner$s.push(source$);
-		const unsubscribeInner = source$.subscribe(value => {
+	// flat ist complete, wenn outerSource und alle innerSources complete sind
+	const completeIfDone = () => {
+		if (source$$.completed && !activeInners.size) {
+			flat$.complete();
+		}
+	};
+	const unsubscribeOuter = source$$.subscribe(inner$ => {
+		const unsubscribe = inner$.subscribe(value => {
 			flat$.push(value, processId);
 		});
-		unsubscribeInners.push(unsubscribeInner);
+		if (inner$.completed) {
+			return;
+		}
+		const activeInner = { inner$: inner$, unsubscribe: unsubscribe };
+		activeInners.add(activeInner);
+		inner$.onCompleted(() => {
+			activeInners.delete(activeInner);
+			completeIfDone();
+		});
 	});
 	flat$.onCompleted(() => {
 		unsubscribeOuter();
-		unsubscribeInners.forEach(unsubscribeInner => {
-			unsubscribeInner();
+		activeInners.forEach(({ unsubscribe }) => {
+			unsubscribe();
 		});
+		activeInners.clear();
 	});
-	// flat ist complete, wenn outerSource und alle innerSources complete sind
-	source$$.onCompleted(() => {
-		inner$s.forEach(inner$ => {
-			inner$.onCompleted(() => {
-				if (inner$s.every(source$ => source$.completed)) {
-					flat$.complete();
-				}
-			});
-		});
-	});
+	source$$.onCompleted(completeIfDone);
 	return flat$;
 }
 
