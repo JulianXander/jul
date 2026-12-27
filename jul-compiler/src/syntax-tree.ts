@@ -997,6 +997,7 @@ export type CompileTimeType =
 	| CompileTimeConcatType
 	| CompileTimeAddType
 	| CompileTimeSubtractType
+	| CompileTimeFloatResultType
 	| CompileTimeListType
 	| CompileTimeTupleType
 	| CompileTimeDictionaryType
@@ -1034,6 +1035,7 @@ export type CompileTimeOperationType =
 	| CompileTimeAccessType
 	| CompileTimeAddType
 	| CompileTimeSubtractType
+	| CompileTimeFloatResultType
 	| CompileTimeConcatType
 	| CompileTimeMapElementsType
 	| CompileTimeWithElementAtType
@@ -1046,6 +1048,7 @@ export function isOperationType(type: CompileTimeType): type is CompileTimeOpera
 		case 'access':
 		case 'add':
 		case 'subtract':
+		case 'floatResult':
 		case 'concat':
 		case 'mapElements':
 		case 'withElementAt':
@@ -1071,6 +1074,8 @@ export function getOperands(type: CompileTimeOperationType): CompileTimeType[] {
 			return [type.ArgsType];
 		case 'subtract':
 			return [type.MinuendType, type.SubtrahendType];
+		case 'floatResult':
+			return type.Operands;
 		case 'concat':
 			return type.Sources;
 		case 'mapElements':
@@ -1280,7 +1285,7 @@ export function createCompileTimePredicateType(
  * Menge aller Zahlen einer Familie, die größer bzw. kleiner als Value sind, beide strikt.
  * Entsteht aus GreaterInteger, LessInteger usw. Family steht im Namen und wird nicht aus Value
  * abgeleitet: bei GreaterInteger(count) ist count ein beliebiger Integer.
- * Was Relation und Family bedeuten, werten nur die Bereichssicht (getIntegerRange) und getTypeFamily
+ * Was Relation und Family bedeuten, werten nur die Bereichssichten (getIntegerRange, getFloatSet) und getTypeFamily
  * aus, Vergleich und Ausgabe reichen sie nur durch. Sonst behandelt eine vergessene Unterscheidung
  * LessInteger still wie GreaterInteger.
  */
@@ -1496,6 +1501,34 @@ export function createCompileTimeSubtractType(
 		julType: 'subtract',
 		MinuendType: MinuendType,
 		SubtrahendType: SubtrahendType,
+		isDeferred: true,
+		id: id,
+	}));
+}
+
+/** Die Rechnungen, deren Ergebnis ein Float ist. */
+export const floatOperations = ['add', 'subtract', 'multiply', 'divide', 'fromRational'] as const;
+export type FloatOperation = typeof floatOperations[number];
+
+/**
+ * Der Ergebnistyp einer Float-Rechnung: Float, oder Or(Float Error), wenn sie überlaufen kann. add und
+ * multiply haben als einzigen Operanden die Argumentkollektion. Bleibt nur stehen, solange ein
+ * Operand noch Platzhalter enthält (siehe floatResultFromTypes im Checker).
+ */
+export interface CompileTimeFloatResultType extends CompileTimeTypeBase {
+	readonly julType: 'floatResult';
+	Operation: FloatOperation;
+	Operands: CompileTimeType[];
+}
+
+export function createCompileTimeFloatResultType(
+	Operation: FloatOperation,
+	Operands: CompileTimeType[],
+): CompileTimeFloatResultType {
+	return internType(`float:${Operation},${getIds(Operands)}`, id => ({
+		julType: 'floatResult',
+		Operation: Operation,
+		Operands: Operands,
 		isDeferred: true,
 		id: id,
 	}));
@@ -2610,6 +2643,10 @@ export function mapChildTypes(
 			return minuend === type.MinuendType && subtrahend === type.SubtrahendType
 				? type
 				: createCompileTimeSubtractType(minuend, subtrahend);
+		}
+		case 'floatResult': {
+			const operands = mapAll(type.Operands);
+			return operands === type.Operands ? type : createCompileTimeFloatResultType(type.Operation, operands);
 		}
 		case 'concat': {
 			const sources = mapAll(type.Sources);

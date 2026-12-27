@@ -13,6 +13,7 @@ import {
 	ParseReference,
 	PositionedExpression,
 	SimpleExpression,
+	builtinFloat,
 	builtinInteger,
 	CompileTimeType,
 	discardName,
@@ -2063,6 +2064,10 @@ function functionCallToJs(checkResult: CheckResult, expression: ParseFunctionCal
 	if (shortCircuitJs !== undefined) {
 		return shortCircuitJs;
 	}
+	const floatArithmeticJs = floatArithmeticCallToJs(checkResult, expression, prefixArgJs, indent);
+	if (floatArithmeticJs !== undefined) {
+		return floatArithmeticJs;
+	}
 	const integerArithmeticJs = integerArithmeticCallToJs(checkResult, expression, prefixArgJs, indent);
 	if (integerArithmeticJs !== undefined) {
 		return integerArithmeticJs;
@@ -2356,33 +2361,14 @@ function integerArithmeticCallToJs(checkResult: CheckResult, expression: ParseFu
 		return undefined;
 	}
 	const functionExpression = expression.functionExpression;
-	const args = expression.arguments;
 	if (functionExpression?.type !== 'reference') {
 		return undefined;
 	}
 	const operator = integerArithmeticOperators[functionExpression.name.name];
-	if (!operator) {
-		return undefined;
-	}
-	let values: ParseValueExpression[];
-	switch (args?.type) {
-		case 'list':
-			if (args.values.some(value => value.type === 'spread')) {
-				return undefined;
-			}
-			values = args.values as ParseValueExpression[];
-			break;
-		case undefined:
-		case 'empty':
-			values = [];
-			break;
-		default:
-			return undefined;
-	}
-	const operands = expression.prefixArgument
-		? [expression.prefixArgument, ...values]
-		: values;
-	if (operands.length < operator.minOperands
+	const operands = operator && getPositionalOperands(expression);
+	if (!operator
+		|| !operands
+		|| operands.length < operator.minOperands
 		|| operands.length > operator.maxOperands
 		|| !operands.every(operand => isIntegerTyped(checkResult, operand))) {
 		return undefined;
@@ -2400,6 +2386,29 @@ function integerArithmeticCallToJs(checkResult: CheckResult, expression: ParseFu
 		};
 	});
 	return emitted.reduce((accumulator, operand) => integerOperationToJs(operator, accumulator, operand)).js;
+}
+
+/** Die Argumente samt Präfix-Argument. undefined bei Spread und benannten Argumenten. */
+function getPositionalOperands(expression: ParseFunctionCall): ParseValueExpression[] | undefined {
+	const args = expression.arguments;
+	let values: ParseValueExpression[];
+	switch (args?.type) {
+		case 'list':
+			if (args.values.some(value => value.type === 'spread')) {
+				return undefined;
+			}
+			values = args.values as ParseValueExpression[];
+			break;
+		case undefined:
+		case 'empty':
+			values = [];
+			break;
+		default:
+			return undefined;
+	}
+	return expression.prefixArgument
+		? [expression.prefixArgument, ...values]
+		: values;
 }
 
 interface EmittedIntegerOperand {
@@ -2637,6 +2646,68 @@ function containsAnyType(rawType: CompileTimeType, visited: Set<CompileTimeType>
 }
 
 //#endregion Integer-Arithmetik
+
+//#region Float-Arithmetik
+
+const floatArithmeticOperators: { readonly [functionName: string]: { operatorJs: string; maxOperands: number; } | undefined; } = {
+	addFloat: { operatorJs: '+', maxOperands: Infinity },
+	multiplyFloat: { operatorJs: '*', maxOperands: Infinity },
+	subtractFloat: { operatorJs: '-', maxOperands: 2 },
+	divideFloat: { operatorJs: '/', maxOperands: 2 },
+};
+
+/**
+ * Eine Float-Rechnung wird zum JS-Operator. Geprüft wird nur, wenn sie laut Rückgabetyp überlaufen kann, und auch bei
+ * mehreren Operanden nur das Endergebnis (_checkFloat). Bei Spread, benannten Argumenten und Operanden, die nicht
+ * sicher number sind, bleibt es beim Aufruf.
+ */
+function floatArithmeticCallToJs(checkResult: CheckResult, expression: ParseFunctionCall, prefixArgJs: string, indent: number): string | undefined {
+	const operator = useTypeInfo && getFloatOperator(expression);
+	const operands = operator && getPositionalOperands(expression);
+	if (!operator
+		|| !operands
+		|| operands.length < 2
+		|| operands.length > operator.maxOperands
+		|| !operands.every(operand => isFloatTyped(checkResult, operand))) {
+		return undefined;
+	}
+	const operationJs = operands.map(operand => {
+		const js = operand === expression.prefixArgument
+			? prefixArgJs
+			: expressionToJs(checkResult, operand, indent);
+		const isPrimary = operand.type === 'reference'
+			|| operand.type === 'access'
+			|| operand.type === 'float'
+			|| operand.type === 'integer'
+			|| (operand.type === 'functionCall' && !!getFloatOperator(operand));
+		return isPrimary
+			? js
+			: `(${js})`;
+	}).join(` ${operator.operatorJs} `);
+	return isFloatTyped(checkResult, expression)
+		? `(${operationJs})`
+		: `_checkFloat(${operationJs})`;
+}
+
+function getFloatOperator(expression: ParseFunctionCall) {
+	const functionExpression = expression.functionExpression;
+	return functionExpression?.type === 'reference'
+		? floatArithmeticOperators[functionExpression.name.name]
+		: undefined;
+}
+
+/** Ist der Wert sicher ein endlicher Float (oder ein Integer im sicheren Bereich), zur Laufzeit also eine number? */
+function isFloatTyped(checkResult: CheckResult, expression: ParseExpression): boolean {
+	const typeInfo = getTypeInfo(checkResult, expression);
+	if (!typeInfo) {
+		return false;
+	}
+	const type = resolvePlaceholders(typeInfo.type);
+	return !containsAnyType(type, new Set())
+		&& isSubtypeOf(type, builtinFloat) === 'yes';
+}
+
+//#endregion Float-Arithmetik
 
 //#region inlined list functions
 

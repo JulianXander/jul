@@ -142,12 +142,13 @@ export function _isOfType(value: any, type: RuntimeType): boolean {
 						break;
 					case 'float':
 						// Eine ganzzahlige number erfüllt auch Float: Zur Laufzeit sind 2 und 2.0 nicht zu unterscheiden.
-						if (typeof value === 'number') {
+						// NaN und ±Infinity (aus JavaScript) sind kein Float.
+						if (Number.isFinite(value)) {
 							return true;
 						}
 						break;
 					case 'bound':
-						if ((type.Family === 'integer' ? _isInteger(value) : typeof value === 'number')
+						if ((type.Family === 'integer' ? _isInteger(value) : Number.isFinite(value))
 							&& (type.Relation === 'greater' ? value > type.Value : value < type.Value)) {
 							return true;
 						}
@@ -1313,6 +1314,44 @@ function moduloInteger(dividend: RuntimeInteger, divisor: RuntimeInteger): Runti
 
 //#endregion kanonische Integer
 
+//#region endliche Floats
+
+/**
+ * Das Ergebnis einer Float-Rechnung, die überlaufen kann. Ein Float ist immer endlich. Bei + - * genügt die Prüfung
+ * am Ende einer Kette: Aus einem nicht endlichen Zwischenergebnis wird mit endlichen Zahlen nie wieder ein endliches.
+ */
+export function _checkFloat(result: number): number | Error {
+	return Number.isFinite(result)
+		? result
+		: new Error('Float overflow.');
+}
+
+/** Zähler durch Nenner, auch wenn einer von beiden für einen Float zu groß ist. */
+function divideToFloat(numerator: RuntimeInteger, denominator: RuntimeInteger): number {
+	const floatNumerator = Number(numerator);
+	const floatDenominator = Number(denominator);
+	if (Number.isFinite(floatNumerator) && Number.isFinite(floatDenominator)) {
+		return floatNumerator / floatDenominator;
+	}
+	// Mit einer Zweierpotenz so skalieren, dass der ganzzahlige Quotient mindestens 60 Bit hat, mehr als ein Float
+	// auflöst. Zurück geht es in zwei Schritten, weil 2^-shift allein schon 0 oder Infinity sein kann.
+	const bigNumerator = _toBigInt(numerator);
+	const bigDenominator = _toBigInt(denominator);
+	const shift = 64 + getHexBitLength(bigDenominator) - getHexBitLength(bigNumerator);
+	const quotient = shift >= 0
+		? (bigNumerator << BigInt(shift)) / bigDenominator
+		: bigNumerator / (bigDenominator << BigInt(-shift));
+	const firstShift = Math.trunc(shift / 2);
+	return Number(quotient) * 2 ** -firstShift * 2 ** -(shift - firstShift);
+}
+
+/** Die Bitlänge des Betrags, aufgerundet auf ein Vielfaches von 4. */
+function getHexBitLength(value: bigint): number {
+	return (value < 0n ? -value : value).toString(16).length * 4;
+}
+
+//#endregion endliche Floats
+
 //#region TypeScript-Grenze
 
 /**
@@ -2164,6 +2203,24 @@ export const GreaterFloat = /*#__PURE__*/ _createFunction(
 		]
 	}
 );
+export const LessFloat = /*#__PURE__*/ _createFunction(
+	function LessFloat(Value: number): BoundType {
+		return {
+			[_julTypeSymbol]: 'bound',
+			Relation: 'less',
+			Family: 'float',
+			Value: Value,
+		};
+	},
+	{
+		singleNames: [
+			{
+				name: 'value',
+				type: Float,
+			},
+		]
+	}
+);
 export const PositiveInteger = /*#__PURE__*/ GreaterInteger(0);
 export const ElementAt = /*#__PURE__*/ _createFunction(
 	function ElementAt(Source: any, index: RuntimeInteger): RuntimeType {
@@ -2324,6 +2381,21 @@ export const Add = /*#__PURE__*/ _createFunction(
 				type: Type,
 			},
 		]
+	}
+);
+export const FloatResult = /*#__PURE__*/ _createFunction(
+	function FloatResult(operation: string, ...Operands: RuntimeType[]): RuntimeType {
+		// Wie Add nur für den Checker: der Rückgabetyp der Rechnungen mit Float-Ergebnis.
+		throw new Error('FloatResult() is only for type-level computation and should never be called at runtime');
+	},
+	{
+		singleNames: [
+			{
+				name: 'operation',
+				type: /*#__PURE__*/ Or('add', 'subtract', 'multiply', 'divide', 'fromRational'),
+			},
+		],
+		rest: { type: Type },
 	}
 );
 export const Subtract = /*#__PURE__*/ _createFunction(
@@ -2497,8 +2569,8 @@ export const or = /*#__PURE__*/ _createFunction(
 //#endregion Boolean
 //#region Number
 export const divideFloat = /*#__PURE__*/ _createFunction(
-	function divideFloat(dividend: number, divisor: number) {
-		return dividend / divisor;
+	function divideFloat(dividend: number, divisor: number): number | Error {
+		return _checkFloat(dividend / divisor);
 	},
 	{
 		singleNames: [
@@ -2730,10 +2802,7 @@ export const multiplyFloat = /*#__PURE__*/ _createFunction(
 				return accumulator * current;
 			},
 			1);
-		if (!Number.isFinite(result)) {
-			return new Error('Float overflow.');
-		}
-		return result;
+		return _checkFloat(result);
 	},
 	{
 		rest: {
@@ -2742,13 +2811,10 @@ export const multiplyFloat = /*#__PURE__*/ _createFunction(
 	}
 );
 export const rationalToFloat = /*#__PURE__*/ _createFunction(
-	function rationalToFloat(rational: RuntimeRational): number {
-		if (typeof rational !== 'object') {
-			return Number(rational);
-		}
-		else {
-			return Number(rational.numerator) / Number(rational.denominator);
-		}
+	function rationalToFloat(rational: RuntimeRational): number | Error {
+		return _checkFloat(typeof rational !== 'object'
+			? Number(rational)
+			: divideToFloat(rational.numerator, rational.denominator));
 	},
 	{
 		singleNames: [
@@ -2782,9 +2848,6 @@ export const roundUp = /*#__PURE__*/ _createFunction(
 	}
 );
 export type FloatRounding = 'down' | 'up' | 'towardZero' | 'nearest';
-/**
- * Setzt einen endlichen Float voraus: BigInt wirft bei NaN und ±Infinity einen RangeError.
- */
 export const floatToInteger = /*#__PURE__*/ _createFunction(
 	function floatToInteger(value: number, rounding: FloatRounding): RuntimeInteger {
 		let rounded: number;
@@ -2847,11 +2910,7 @@ export const subtract =/*#__PURE__*/ _createFunction(
 );
 export const subtractFloat = /*#__PURE__*/ _createFunction(
 	function subtractFloat(minuend: number, subtrahend: number): number | Error {
-		const result = minuend - subtrahend;
-		if (!Number.isFinite(result)) {
-			return new Error('Float overflow.');
-		}
-		return result;
+		return _checkFloat(minuend - subtrahend);
 	},
 	{
 		singleNames: [
@@ -2885,14 +2944,10 @@ export const add = /*#__PURE__*/ _createFunction(
 );
 export const addFloat = /*#__PURE__*/ _createFunction(
 	function addFloat(...args: number[]): number | Error {
-		const result = args.reduce(
+		return _checkFloat(args.reduce(
 			(accumulator, current) =>
 				accumulator + current,
-			0);
-		if (!Number.isFinite(result)) {
-			return new Error('Float overflow.');
-		}
-		return result;
+			0));
 	},
 	{
 		rest: {
@@ -2992,7 +3047,7 @@ export const parseFloat = /*#__PURE__*/ _createFunction(
 			return new Error('Invalid number.');
 		}
 		const result = +textNumber;
-		if (Number.isNaN(result)) {
+		if (!Number.isFinite(result)) {
 			return new Error('Invalid number.');
 		}
 		return result;

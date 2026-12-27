@@ -860,3 +860,9 @@
 2026-12-27 12:00:33	7162b8fd+	-	ADV-DEV-56627	yugioh	parse+check	5	25958.34	26593.76	26593.76	nach dreiwertiger Zuweisbarkeit als Strings
 2026-12-27 12:00:33	7162b8fd+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1605.89	1630.15	1630.15	nach dreiwertiger Zuweisbarkeit als Strings
 2026-12-27 12:00:33	7162b8fd+	-	ADV-DEV-56627	yugioh	parse	5	126.03	143.83	143.83	nach dreiwertiger Zuweisbarkeit als Strings
+2026-12-27 12:10:50	e74648d5	-	ADV-DEV-56627	yugioh	parse+check	5	24351.48	24585.18	24585.18	vor float-endlich
+2026-12-27 12:10:50	e74648d5	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1528.04	1577.59	1577.59	vor float-endlich
+2026-12-27 12:10:50	e74648d5	-	ADV-DEV-56627	yugioh	parse	5	122.37	159.39	159.39	vor float-endlich
+2026-12-27 12:27:46	c173679b+	-	ADV-DEV-56627	yugioh	parse+check	5	27369.10	27961.10	27961.10	nach float-endlich
+2026-12-27 12:27:46	c173679b+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1718.02	1739.45	1739.45	nach float-endlich
+2026-12-27 12:27:46	c173679b+	-	ADV-DEV-56627	yugioh	parse	5	125.66	128.48	128.48	nach float-endlich

@@ -1,3 +1,5 @@
+import { expect } from 'chai';
+
 import { CheckResult, getTypeInfo } from './checker/check-result.js';
 import type { ParsedDocuments } from './checker/checker.js';
 import { errorInfos } from './compiler-errors.js';
@@ -41,6 +43,49 @@ export function reportAtCaller<A extends unknown[]>(helper: (...args: A) => void
 		}
 	};
 	return wrapped;
+}
+
+/** mulberry32: Zufall mit festem Seed, damit jeder Lauf dieselben Werte prüft. */
+function createRandom(seed: number): () => number {
+	let state = seed >>> 0;
+	return () => {
+		state = (state + 0x6D2B79F5) >>> 0;
+		let mixed = state;
+		mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+		mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+		return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
+	};
+}
+
+/**
+ * Zufällige Grundwerte für Property-Tests, Randwerte eingeschlossen. Derselbe Seed liefert dieselbe Folge.
+ */
+export function createRandomPrimitives(seed: number) {
+	const random = createRandom(seed);
+	const int = (max: number): number => Math.floor(random() * (max + 1));
+	const pick = <T>(items: readonly T[]): T => items[int(items.length - 1)]!;
+	const edgeFloats = [0, 1, Number.MIN_VALUE, Number.MAX_VALUE, Number.MAX_SAFE_INTEGER].flatMap(value => [value, -value]);
+	/**
+	 * Randwerte, gemischt mit Werten, deren Exponent gleichmäßig über den ganzen Bereich verteilt ist.
+	 * Gleichverteilte Werte aus [0, 1) liefen nie über.
+	 */
+	const float = (): number => int(3)
+		? pick([1, -1]) * (1 + random()) * 2 ** (int(2097) - 1074)
+		: pick(edgeFloats);
+	return { int, pick, float };
+}
+
+/**
+ * Liefert einen Helfer, der eine Eigenschaft für viele zufällige Werte prüft. Die Runde steht in der Meldung,
+ * damit sich der Wert wiederfinden lässt.
+ */
+export function createPropertyCheck<T>(createValues: (seed: number) => T) {
+	return reportAtCaller((check: (values: T) => boolean) => {
+		const values = createValues(42);
+		for (let round = 0; round < 500; round++) {
+			expect(check(values), `Runde ${round}`).to.equal(true);
+		}
+	});
 }
 
 /**

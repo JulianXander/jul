@@ -16,7 +16,7 @@ Container-Begriffe stehen in [container-nomenklatur.md](container-nomenklatur.md
 4. **Typ-Suffix an Funktionen.** `addFloat`, `subtractFloat`, `multiplyFloat`, `divideFloat`,
    `maxInteger`, `maxFloat`. Offen ist, ob der Typ den Namen trägt oder der Aufruf anhand des
    Argumenttyps aufgelöst wird (das widerspräche nicht der Klarheit, `add` löst schon so auf).
-5. **Lücken in Paaren.** `lastElement` ohne `firstElement`, `greaterInteger` ohne `lessInteger`, `GreaterFloat` ohne `LessFloat`,
+5. **Lücken in Paaren.** `lastElement` ohne `firstElement`, `greaterInteger` ohne `lessInteger`, `greaterFloat` ohne `lessFloat`,
    `removeField` ohne `removeElement`.
 6. **Gleiche Idee, verschiedene Wörter.** `map` für List, `mapDictionary` für Dictionary,
    `MapElements` als Typfunktion. `exists` und `all` statt `any` und `all`. `Rational` neben

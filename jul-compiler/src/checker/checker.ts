@@ -2,6 +2,8 @@ import { extname, join } from '../path-util.js';
 import * as runtime from '../runtime/runtime.js';
 import { constantValueToType, FunctionLiteralToJs, resetFoldBudget, setFunctionLiteralToJs, typeToConstantValue, tryBuildCallable } from './constant-folding.js';
 import {
+	FloatOperation,
+	floatOperations,
 	BracketedExpression,
 	CompileTimeDictionary,
 	CompileTimeDictionaryLiteralType,
@@ -117,6 +119,7 @@ import { getBranchDispatchOrFallback } from './branch-dispatch.js';
 import {
 	addFromTypes,
 	subtractFromTypes,
+	floatResultFromTypes,
 	canHaveFields,
 	concatFromTypes,
 	createConditionalType,
@@ -306,7 +309,7 @@ const typeCombinatorNames = ['Or', 'And', 'Not', 'TypeOf', 'Greater'];
  * Typfunktionen, deren Ergebnis ungültig ist, wenn einer ihrer Operanden schon als Fehler gemeldet
  * ist. And, Or, Not und TypeOf folgen dem über die Normalisierung bzw. ihren eigenen Zweig.
  */
-const invalidAbsorbingTypeFunctionNames = ['ElementAt', 'LengthOf', 'KeyOf', 'WithElementAt', 'IndexRange', 'MapElements', 'Concat', 'Add', 'Subtract', 'GreaterInteger', 'LessInteger', 'GreaterFloat'];
+const invalidAbsorbingTypeFunctionNames = ['ElementAt', 'LengthOf', 'KeyOf', 'WithElementAt', 'IndexRange', 'MapElements', 'Concat', 'Add', 'Subtract', 'FloatResult', 'GreaterInteger', 'LessInteger', 'GreaterFloat', 'LessFloat'];
 /**
  * Builtins, die wie ein Keyword nur direkt aufgerufen werden dürfen, mit dem Fehlercode für eine
  * andere Verwendung. import fehlt, es meldet JUL3140 schon im Parser.
@@ -4419,6 +4422,15 @@ function getReturnTypeFromFunctionCall(
 				}
 				return createCompileTimeTypeOfType(subtractFromTypes(valueOf(minuendType), valueOf(subtrahendType)));
 			}
+			case 'FloatResult': {
+				const argTypes = getAllArgTypes(callArgsType);
+				const operation = argTypes?.[0] && getFloatOperation(argTypes[0]);
+				if (!argTypes
+					|| !operation) {
+					return builtinAny;
+				}
+				return createCompileTimeTypeOfType(floatResultFromTypes(operation, argTypes.slice(1).map(valueOf)));
+			}
 			case 'Is': {
 				// Die Zusicherung liest getPredicateContract aus der Signatur, als Typ steht hier nur Boolean.
 				if (!getContractSignature(functionCall)) {
@@ -4472,7 +4484,8 @@ function getReturnTypeFromFunctionCall(
 			}
 			case 'GreaterInteger':
 			case 'LessInteger':
-			case 'GreaterFloat': {
+			case 'GreaterFloat':
+			case 'LessFloat': {
 				const argTypes = getAllArgTypes(callArgsType);
 				if (!argTypes) {
 					// TODO unknown?
@@ -4483,8 +4496,8 @@ function getReturnTypeFromFunctionCall(
 					return builtinAny;
 				}
 				return createCompileTimeTypeOfType(createCompileTimeBoundType(
-					functionName === 'LessInteger' ? 'less' : 'greater',
-					functionName === 'GreaterFloat' ? 'float' : 'integer',
+					functionName === 'LessInteger' || functionName === 'LessFloat' ? 'less' : 'greater',
+					functionName === 'GreaterFloat' || functionName === 'LessFloat' ? 'float' : 'integer',
 					valueOf(argTypes[0])));
 			}
 			default:
@@ -4493,6 +4506,13 @@ function getReturnTypeFromFunctionCall(
 	}
 	const functionType = getTypeInfo(checkContext.result, functionExpression);
 	return getReturnTypeFromFunctionType(functionType);
+}
+
+function getFloatOperation(rawType: CompileTimeType): FloatOperation | undefined {
+	const type = resolveAlias(rawType);
+	return type.julType === 'textLiteral'
+		? floatOperations.find(operation => operation === type.value)
+		: undefined;
 }
 
 //#endregion get Type from FunctionCall
@@ -6182,6 +6202,7 @@ function classifyTypenessOnPath(
 		case 'bound':
 		case 'add':
 		case 'subtract':
+		case 'floatResult':
 		case 'lengthOf':
 		case 'keyOf':
 		case 'indexRange':

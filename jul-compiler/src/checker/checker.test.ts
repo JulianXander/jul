@@ -8905,13 +8905,13 @@ R = TypeOf(f)/ReturnType`)).to.equal('TypeOf(Or(Text Empty))');
 	});
 	it('faltet nicht bei einem Aufruf mit Argumenttypfehler', () => {
 		// Eine Funktion mit festem Rückgabetyp, damit das Ergebnis nicht von den Argumenten abhängt.
-		const parsed = parseCode('r = divideFloat(§abc§ 1.5f)', 'dummy.jul');
+		const parsed = parseCode('r = floatToInteger(§abc§ §down§)', 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
 		expect(parsed.checked?.errors).to.have.lengthOf(1);
 		const def = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
 		const type = getTypeInfo(parsed.checkResult!, def.value)?.type;
-		expect(type && typeToString(resolvePlaceholders(type), 0, 5)).to.equal('Float');
+		expect(type && typeToString(resolvePlaceholders(type), 0, 5)).to.equal('Integer');
 	});
 
 	//#endregion 5b
@@ -10215,6 +10215,108 @@ describe('Integer an Float', () => {
 });
 
 //#endregion Integer an Float
+
+//#region endliche Floats
+
+// Float ist der Bereich ±Number.MAX_VALUE. Bleiben die Enden einer Rechnung endlich, kann sie nicht
+// überlaufen, und Error steht nicht im Rückgabetyp.
+describe('Rückgabetyp der Float-Rechnungen', () => {
+	it('kleiner fester Summand', () => {
+		expectResolvedReturnType('f = (x: Float) => addFloat(x 1f)', 'Float');
+	});
+	it('zwei beliebige Summanden', () => {
+		expectResolvedReturnType('f = (x: Float y: Float) => addFloat(x y)', 'Or(Float Error)');
+	});
+	it('drei beschränkte Summanden', () => {
+		expectResolvedReturnType('f = (x: And(GreaterFloat(0f) LessFloat(1f))) => addFloat(x x x)', 'Float');
+	});
+	it('Spread unbekannter Länge', () => {
+		expectResolvedReturnType('f = (xs: List(And(GreaterFloat(0f) LessFloat(1f)))) => addFloat(...xs)', 'Or(Float Error)');
+	});
+	it('Differenz zweier positiver Zahlen', () => {
+		expectResolvedReturnType('f = (a: GreaterFloat(0f) b: GreaterFloat(0f)) => subtractFloat(a b)', 'Float');
+	});
+	it('Differenz zweier Zahlen ab 0', () => {
+		expectResolvedReturnType('f = (a: Or(0f GreaterFloat(0f)) b: Or(0f GreaterFloat(0f))) => subtractFloat(a b)', 'Float');
+	});
+	it('Differenz zweier beliebiger Zahlen', () => {
+		expectResolvedReturnType('f = (a: Float b: Float) => subtractFloat(a b)', 'Or(Float Error)');
+	});
+	it('Faktor höchstens 1', () => {
+		expectResolvedReturnType('f = (x: Float) => multiplyFloat(x 0.5f)', 'Float');
+	});
+	it('negativer Faktor bis -1', () => {
+		expectResolvedReturnType('f = (x: Float) => multiplyFloat(x -1f)', 'Float');
+	});
+	it('Faktor über 1', () => {
+		expectResolvedReturnType('f = (x: Float) => multiplyFloat(x 2f)', 'Or(Float Error)');
+	});
+	it('Divisor ab 1', () => {
+		expectResolvedReturnType('f = (x: Float) => divideFloat(x 2f)', 'Float');
+	});
+	it('negativer Divisor', () => {
+		expectResolvedReturnType('f = (x: Float) => divideFloat(x -2f)', 'Float');
+	});
+	it('Divisor kleiner als 1', () => {
+		expectResolvedReturnType('f = (x: Float) => divideFloat(x 0.5f)', 'Or(Float Error)');
+	});
+	it('beliebiger Divisor außer 0', () => {
+		expectResolvedReturnType('f = (x: Float y: NonZeroFloat) => divideFloat(x y)', 'Or(Float Error)');
+	});
+	// Der kleinste positive Float ist 5e-324, 1 geteilt dadurch läuft über.
+	it('positiver Divisor beliebig nahe an 0', () => {
+		expectResolvedReturnType('f = (y: GreaterFloat(0f)) => divideFloat(1f y)', 'Or(Float Error)');
+	});
+	it('Divisor über 1', () => {
+		expectResolvedReturnType('f = (x: Float y: GreaterFloat(1f)) => divideFloat(x y)', 'Float');
+	});
+	it('beschränkter Integer als Operand', () => {
+		expectResolvedReturnType('f = (x: Float n: And(GreaterInteger(0) LessInteger(10))) => divideFloat(x n)', 'Float');
+	});
+	it('rationalToFloat eines beliebigen Rational', () => {
+		expectResolvedReturnType('f = (x: Rational) => rationalToFloat(x)', 'Or(Float Error)');
+	});
+	it('rationalToFloat eines beschränkten Integer', () => {
+		expectResolvedReturnType('f = (x: And(GreaterInteger(0) LessInteger(10))) => rationalToFloat(x)', 'Float');
+	});
+	it('das Ergebnis ohne Error passt an Float', () => {
+		expectCheck(`f = (x: Float) =>
+	half: Float = divideFloat(x 2f)
+	half`);
+	});
+	it('am Aufruf entscheidet der Bereich des Arguments', () => {
+		expectCheck(`half = (x: Float y: NonZeroFloat) => divideFloat(x y)
+g = (x: Float) =>
+	result: Float = half(x 2f)
+	result`);
+	});
+	it('ein möglicher Überlauf passt nicht an Float', () => {
+		expectErrorCodes(`f = (x: Float y: NonZeroFloat) =>
+	result: Float = divideFloat(x y)
+	result`, [ErrorCode.definitionTypeMismatch]);
+	});
+});
+
+describe('Float-Grenzen', () => {
+	it('LessFloat ist strikt', () => {
+		expectCheck('x: LessFloat(1f) = 0.5f');
+		expectErrorCodes('x: LessFloat(1f) = 1f', [ErrorCode.definitionTypeMismatch]);
+	});
+	it('ein Bereich passt an eine weitere Grenze', () => {
+		expectCheck(`f = (x: And(GreaterFloat(0f) LessFloat(1f))) :> GreaterFloat(-1f) => x`);
+	});
+	it('Not einer Grenze ist die andere Seite samt Grenzwert', () => {
+		expectCheck(`f = (x: And(Float Not(GreaterFloat(1f)))) :> LessFloat(2f) => x`);
+	});
+	it('Not einer Grenze passt an Or mit dem Grenzwert', () => {
+		expectCheck(`f = (x: And(Float Not(GreaterFloat(1f)))) :> Or(1f LessFloat(1f)) => x`);
+	});
+	it('ein Integer passt nicht an eine Float-Grenze ohne Umwandlung', () => {
+		expectErrorCodes('f = (x: Integer) :> GreaterFloat(0f) => x', [ErrorCode.returnTypeMismatch]);
+	});
+});
+
+//#endregion endliche Floats
 
 //#region KeyOf
 

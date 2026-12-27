@@ -1,4 +1,4 @@
-import { deepEqual, _fractionToString, _getDecimalPlaces, _isOfType } from '../runtime/runtime.js';
+import { deepEqual, _Fraction, _fractionToString, _getDecimalPlaces, _isOfType, rationalToFloat } from '../runtime/runtime.js';
 import { tryBuildCallable, typeToConstantValue } from './constant-folding.js';
 import { getAliasSymbolType } from './check-result.js';
 import {
@@ -41,12 +41,15 @@ import {
 	builtinInvalid,
 	builtinBoolean,
 	builtinEmpty,
+	builtinError,
+	builtinFloat,
 	builtinInteger,
 	builtinNever,
 	builtinText,
 	createBooleanLiteral,
 	createCompileTimeAddType,
 	createCompileTimeSubtractType,
+	createCompileTimeFloatResultType,
 	createCompileTimeAliasType,
 	createCompileTimeBoundType,
 	createCompileTimeComplementType,
@@ -83,6 +86,7 @@ import {
 	createFunctionIdentity,
 	createParameterReference,
 	mapChildTypes,
+	type FloatOperation,
 	type FunctionIdentity,
 	type FunctionTypeFacts,
 	type NoUpperBoundView,
@@ -771,6 +775,7 @@ function dereferenceUnknownKeyFromObject(
 		case 'integerLiteral':
 		case 'add':
 		case 'subtract':
+		case 'floatResult':
 		case 'lengthOf':
 		case 'keyOf':
 		case 'never':
@@ -896,6 +901,7 @@ function hasKnownTypeProperties(rawType: CompileTimeType): boolean {
 		case 'parameterReference':
 		case 'predicate':
 		case 'subtract':
+		case 'floatResult':
 		case 'type':
 		case 'typeOf':
 		case 'withElementAt':
@@ -1066,6 +1072,7 @@ export function dereferenceNameFromObject(
 		case 'integerLiteral':
 		case 'add':
 		case 'subtract':
+		case 'floatResult':
 		case 'lengthOf':
 		case 'keyOf':
 		case 'never':
@@ -1261,6 +1268,7 @@ function dereferenceNameFromObjectType(
 		case 'integerLiteral':
 		case 'add':
 		case 'subtract':
+		case 'floatResult':
 		case 'lengthOf':
 		case 'keyOf':
 		case 'never':
@@ -1381,6 +1389,7 @@ export function dereferenceIndexFromObject(
 		case 'integerLiteral':
 		case 'add':
 		case 'subtract':
+		case 'floatResult':
 		case 'lengthOf':
 		case 'keyOf':
 		case 'never':
@@ -2549,6 +2558,11 @@ const operations: OperationTable = {
 	subtract: {
 		evaluate: (_type, [minuend, subtrahend]) => subtractFromTypes(minuend!, subtrahend!),
 		isSameShape: alwaysSameShape,
+	},
+	floatResult: {
+		evaluate: (type, operands) => floatResultFromTypes(type.Operation, operands),
+		isSameShape: (first, second) => first.Operation === second.Operation
+			&& first.Operands.length === second.Operands.length,
 	},
 	concat: {
 		evaluate: (_type, sources) => concatFromTypes(sources),
@@ -4737,6 +4751,11 @@ function finishIntersection(ChoiceTypes: CompileTimeType[]): CompileTimeType {
 		&& isEmptyIntegerRange(range)) {
 		return builtinNever;
 	}
+	const floatSet = getFloatSet(intersectionType);
+	if (floatSet?.isFloat
+		&& !floatSet.intervals.length) {
+		return builtinNever;
+	}
 	return intersectionType;
 }
 
@@ -4917,6 +4936,18 @@ function typesOverlapUncached(rawFirst: CompileTimeType, rawSecond: CompileTimeT
 			|| max === undefined
 			|| min <= max);
 	}
+	const firstFloats = getFloatSet(first);
+	const secondFloats = firstFloats && getFloatSet(second);
+	if (firstFloats
+		&& secondFloats
+		&& (firstFloats.isFloat || secondFloats.isFloat)) {
+		if (!intersectFloatIntervals(firstFloats.intervals, secondFloats.intervals).length) {
+			return 'no';
+		}
+		if (firstFloats.isExact && secondFloats.isExact) {
+			return 'yes';
+		}
+	}
 	// And ist disjunkt, sobald ein Choice disjunkt ist.
 	// Überlappung lässt sich aus den Teilen dagegen nicht bestätigen.
 	if (first.julType === 'and') {
@@ -4949,7 +4980,7 @@ function typesOverlapUncached(rawFirst: CompileTimeType, rawSecond: CompileTimeT
 	}
 	//#region gleiche Familie
 	// Innerhalb der Familie beantwortet eine Grenze nur die Bereichssicht oben. Konnte sie es nicht
-	// (Float, unbekannter Wert), ist die Überlappung unbekannt, nicht wie beim Basistyp gegeben.
+	// (unbekannter Wert), ist die Überlappung unbekannt, nicht wie beim Basistyp gegeben.
 	if (first.julType === 'bound'
 		|| second.julType === 'bound') {
 		return 'unknown';
@@ -5279,6 +5310,294 @@ function minBound(first: bigint | undefined, second: bigint | undefined): bigint
 	}
 	return first < second ? first : second;
 }
+
+//#region Float-Bereiche
+
+/** Alle Floats von min bis max, beide inklusive. Floats sind diskret, strikte Grenzen braucht es deshalb nicht. */
+interface FloatInterval {
+	min: number;
+	max: number;
+}
+
+/**
+ * Die Floats eines Typs als disjunkte Intervalle, aufsteigend sortiert. isFloat, wenn der Typ nur Floats
+ * enthält, sonst beschreiben die Intervalle nur seine Floats (Not(GreaterFloat(1f)) enthält auch Texte).
+ * Ohne isExact sind sie nur eine Obermenge.
+ */
+interface FloatSet {
+	isFloat: boolean;
+	isExact: boolean;
+	intervals: FloatInterval[];
+}
+
+const allFloats: FloatInterval = { min: -Number.MAX_VALUE, max: Number.MAX_VALUE };
+
+/** Der nächstgrößere Float, nach dem größten Infinity. */
+export function nextFloat(value: number): number {
+	if (value === 0) {
+		return Number.MIN_VALUE;
+	}
+	// Als ganze Zahl gelesen folgen die Bitmuster positiver Floats aufeinander, negative umgekehrt.
+	const view = new DataView(new ArrayBuffer(8));
+	view.setFloat64(0, value);
+	view.setBigInt64(0, view.getBigInt64(0) + (value > 0 ? 1n : -1n));
+	return view.getFloat64(0);
+}
+
+export function previousFloat(value: number): number {
+	return -nextFloat(-value);
+}
+
+/** undefined, wenn sich die Floats des Typs nicht ablesen lassen. */
+export function getFloatSet(rawType: CompileTimeType): FloatSet | undefined {
+	const type = resolveAlias(rawType);
+	switch (type.julType) {
+		case 'float':
+			return { isFloat: true, isExact: true, intervals: [allFloats] };
+		case 'floatLiteral':
+			return Number.isFinite(type.value)
+				? { isFloat: true, isExact: true, intervals: [{ min: type.value, max: type.value }] }
+				: undefined;
+		case 'bound': {
+			if (type.Family !== 'float') {
+				return undefined;
+			}
+			const value = resolveAlias(type.Value);
+			if (value.julType !== 'floatLiteral'
+				&& value.julType !== 'integerLiteral') {
+				return { isFloat: true, isExact: false, intervals: [allFloats] };
+			}
+			const limit = Number(value.value);
+			return {
+				isFloat: true,
+				isExact: true,
+				intervals: intersectFloatIntervals([allFloats], [type.Relation === 'greater'
+					? { min: nextFloat(limit), max: Infinity }
+					: { min: -Infinity, max: previousFloat(limit) }]),
+			};
+		}
+		case 'not': {
+			const source = getFloatSet(type.SourceType);
+			return source?.isFloat && source.isExact
+				? { isFloat: false, isExact: true, intervals: complementFloatIntervals(source.intervals) }
+				: undefined;
+		}
+		case 'and': {
+			let result: FloatSet | undefined;
+			let hasUnreadable = false;
+			for (const choiceType of type.ChoiceTypes) {
+				const choice = getFloatSet(choiceType);
+				if (!choice) {
+					// Ein weiterer Choice nimmt höchstens Werte weg.
+					hasUnreadable = true;
+					continue;
+				}
+				result = result
+					? {
+						isFloat: result.isFloat || choice.isFloat,
+						isExact: result.isExact && choice.isExact,
+						intervals: intersectFloatIntervals(result.intervals, choice.intervals),
+					}
+					: choice;
+			}
+			return result && hasUnreadable
+				? { ...result, isExact: false }
+				: result;
+		}
+		case 'or': {
+			const choices: FloatSet[] = [];
+			for (const choiceType of type.ChoiceTypes) {
+				const choice = getFloatSet(choiceType);
+				if (!choice) {
+					return undefined;
+				}
+				choices.push(choice);
+			}
+			return {
+				isFloat: choices.every(choice => choice.isFloat),
+				isExact: choices.every(choice => choice.isExact),
+				intervals: uniteFloatIntervals(choices.flatMap(choice => choice.intervals)),
+			};
+		}
+		default:
+			return undefined;
+	}
+}
+
+function intersectFloatIntervals(first: FloatInterval[], second: FloatInterval[]): FloatInterval[] {
+	return first.flatMap(a => second
+		.map(b => ({ min: Math.max(a.min, b.min), max: Math.min(a.max, b.max) }))
+		.filter(interval => interval.min <= interval.max));
+}
+
+/** Überlappende und angrenzende Intervalle werden eines: Zwischen 1 und nextFloat(1) liegt kein Float. */
+function uniteFloatIntervals(intervals: FloatInterval[]): FloatInterval[] {
+	const result: FloatInterval[] = [];
+	for (const interval of [...intervals].sort((a, b) => a.min - b.min)) {
+		const previous = result[result.length - 1];
+		if (previous && interval.min <= nextFloat(previous.max)) {
+			result[result.length - 1] = { min: previous.min, max: Math.max(previous.max, interval.max) };
+		}
+		else {
+			result.push(interval);
+		}
+	}
+	return result;
+}
+
+function complementFloatIntervals(intervals: FloatInterval[]): FloatInterval[] {
+	return intervals.reduce(
+		(rest, interval) => intersectFloatIntervals(rest, [
+			{ min: -Infinity, max: previousFloat(interval.min) },
+			{ min: nextFloat(interval.max), max: Infinity },
+		]),
+		[allFloats]);
+}
+
+/** Liegen die Floats des Werts sicher im target? 'unknown' heißt: hier nicht zu entscheiden. */
+function floatSetFits(argumentsType: CompileTimeType, targetType: ResolvedType): 'yes' | 'unknown' {
+	const argumentsSet = getFloatSet(argumentsType);
+	if (!argumentsSet?.isFloat) {
+		return 'unknown';
+	}
+	// Was sich an einem Or nicht genau ablesen lässt, fehlt nur in der Zielmenge.
+	const targetSets = (targetType.julType === 'or' ? targetType.ChoiceTypes : [targetType])
+		.map(getFloatSet)
+		.filter(isDefined)
+		.filter(set => set.isExact);
+	const targetIntervals = uniteFloatIntervals(targetSets.flatMap(set => set.intervals));
+	return argumentsSet.intervals.every(interval =>
+		targetIntervals.some(target => interval.min >= target.min && interval.max <= target.max))
+		? 'yes'
+		: 'unknown';
+}
+
+/**
+ * Der Ergebnistyp einer Float-Rechnung. Gerechnet wird mit den Enden der Bereiche: Die Rundung ist monoton,
+ * jedes gerundete Ergebnis liegt also zwischen den gerundeten Enden. Bleiben sie endlich, kann die Rechnung
+ * nicht überlaufen. Bleibt stehen, solange ein Operand noch Platzhalter enthält.
+ */
+export function floatResultFromTypes(operation: FloatOperation, rawOperands: CompileTimeType[]): CompileTimeType {
+	if (rawOperands.some(isDeferredType)) {
+		return createCompileTimeFloatResultType(operation, rawOperands);
+	}
+	return isFloatResultFinite(operation, rawOperands)
+		? builtinFloat
+		: createNormalizedUnionType([builtinFloat, builtinError]);
+}
+
+function isFloatResultFinite(operation: FloatOperation, rawOperands: CompileTimeType[]): boolean {
+	let operandTypes = rawOperands;
+	if (operation === 'add' || operation === 'multiply') {
+		// Bei einer List ist die Zahl der Schritte unbekannt.
+		const argsType = rawOperands[0] && resolveAlias(rawOperands[0]);
+		if (argsType?.julType !== 'tuple') {
+			return false;
+		}
+		operandTypes = argsType.ElementTypes;
+	}
+	const operands = operandTypes.map(getOperandIntervals).filter(isDefined);
+	const [first, ...others] = operands;
+	if (!first
+		|| operands.length < operandTypes.length) {
+		return false;
+	}
+	let result = getFloatHull(first);
+	for (const other of others) {
+		if (!isFiniteInterval(result)) {
+			return false;
+		}
+		result = getFloatHull(operation === 'divide'
+			? splitAtZero(other).map(divisor => calculateFloatInterval(operation, result, divisor))
+			: [calculateFloatInterval(operation, result, getFloatHull(other))]);
+	}
+	return isFiniteInterval(result);
+}
+
+function calculateFloatInterval(operation: FloatOperation, first: FloatInterval, second: FloatInterval): FloatInterval {
+	switch (operation) {
+		case 'add':
+			return { min: first.min + second.min, max: first.max + second.max };
+		case 'subtract':
+			return { min: first.min - second.max, max: first.max - second.min };
+		case 'multiply':
+			return getCornerInterval(first, second, (a, b) => a * b);
+		case 'divide':
+			return getCornerInterval(first, second, (a, b) => a / b);
+		case 'fromRational':
+			throw new Error('fromRational has only one operand');
+		default: {
+			const assertNever: never = operation;
+			throw new Error('Unexpected operation: ' + assertNever);
+		}
+	}
+}
+
+/** Kleinster und größter Wert einer Rechnung, die in jedem Operanden monoton ist. */
+function getCornerInterval(first: FloatInterval, second: FloatInterval, calculate: (a: number, b: number) => number): FloatInterval {
+	const corners = [
+		calculate(first.min, second.min),
+		calculate(first.min, second.max),
+		calculate(first.max, second.min),
+		calculate(first.max, second.max),
+	];
+	return { min: Math.min(...corners), max: Math.max(...corners) };
+}
+
+/** Der negative und der positive Teil. Die 0 fehlt, sie ist als Divisor ausgeschlossen. */
+function splitAtZero(intervals: FloatInterval[]): FloatInterval[] {
+	return intersectFloatIntervals(intervals, [
+		{ min: -Infinity, max: -Number.MIN_VALUE },
+		{ min: Number.MIN_VALUE, max: Infinity },
+	]);
+}
+
+/** Das kleinste Intervall um alle, ohne Intervalle nicht endlich. */
+function getFloatHull(intervals: FloatInterval[]): FloatInterval {
+	return intervals.length
+		? {
+			min: Math.min(...intervals.map(interval => interval.min)),
+			max: Math.max(...intervals.map(interval => interval.max)),
+		}
+		: { min: -Infinity, max: Infinity };
+}
+
+function isFiniteInterval(interval: FloatInterval): boolean {
+	return Number.isFinite(interval.min)
+		&& Number.isFinite(interval.max);
+}
+
+/** Der Wertebereich einer Zahl nach der Umwandlung in Float. Ein offenes Ende ist ±Infinity. */
+function getOperandIntervals(rawType: CompileTimeType): FloatInterval[] | undefined {
+	const type = resolveAlias(rawType);
+	const floatSet = getFloatSet(type);
+	if (floatSet?.isFloat) {
+		return floatSet.intervals;
+	}
+	switch (type.julType) {
+		case 'or': {
+			const choices = type.ChoiceTypes.map(getOperandIntervals);
+			return choices.every(isDefined)
+				? choices.flat()
+				: undefined;
+		}
+		case 'fractionLiteral': {
+			const value = rationalToFloat(new _Fraction(type.numerator, type.denominator));
+			return typeof value === 'number'
+				? [{ min: value, max: value }]
+				: undefined;
+		}
+		default:
+			return isSubtypeOf(type, builtinInteger) === 'yes'
+				? [{
+					min: Number(getIntegerMinimum(type) ?? -Infinity),
+					max: Number(getIntegerMaximum(type) ?? Infinity),
+				}]
+				: undefined;
+	}
+}
+
+//#endregion Float-Bereiche
 
 function someTypeOverlaps(choiceTypes: CompileTimeType[], other: CompileTimeType): Ternary {
 	const results = choiceTypes.map(choiceType => typesOverlap(choiceType, other));
@@ -5816,6 +6135,7 @@ export function valueOf(type: CompileTimeType | undefined): CompileTimeType {
 		case 'blob':
 		case 'add':
 		case 'subtract':
+		case 'floatResult':
 		case 'boolean':
 		case 'booleanLiteral':
 		case 'concat':
@@ -5908,6 +6228,7 @@ export function readValueAsType(type: CompileTimeType | undefined): CompileTimeT
 		case 'blob':
 		case 'add':
 		case 'subtract':
+		case 'floatResult':
 		case 'boolean':
 		case 'concat':
 		case 'date':
@@ -6447,6 +6768,9 @@ function isTypeAssignableAtDepth(
 			? structureAssignability
 			: getDefaultTypeError(argumentsType, targetType);
 	}
+	if (floatSetFits(argumentsType, targetType) === 'yes') {
+		return { assignable: 'yes' };
+	}
 	return isTypeAssignableByStructure(argumentsType, targetType);
 }
 
@@ -6884,7 +7208,7 @@ function isTypeAssignableByStructure(
 			}
 			return { assignable: 'yes' };
 		}
-		// Ganzzahlige Grenzen hat integerRangeFits schon entschieden, hier bleiben die übrigen Familien.
+		// Grenzen mit bekanntem Wert haben integerRangeFits und floatSetFits schon entschieden.
 		case 'bound': {
 			const boundValue = targetType.Value;
 			const literalFamily = targetType.Family === 'integer' ? 'integerLiteral' : 'floatLiteral';
@@ -6902,24 +7226,6 @@ function isTypeAssignableByStructure(
 					return { assignable: 'unknown' };
 				}
 				break;
-			}
-			if (argumentsType.julType === literalFamily
-				&& (targetType.Relation === 'greater'
-					? argumentsType.value > boundValue.value
-					: argumentsType.value < boundValue.value)) {
-				return { assignable: 'yes' };
-			}
-			// GreaterFloat(a) liegt in GreaterFloat(b), wenn a >= b, LessFloat umgekehrt.
-			if (argumentsType.julType === 'bound'
-				&& argumentsType.Relation === targetType.Relation
-				&& argumentsType.Family === targetType.Family) {
-				const argumentValue = argumentsType.Value;
-				if (argumentValue.julType === literalFamily
-					&& (targetType.Relation === 'greater'
-						? argumentValue.value >= boundValue.value
-						: argumentValue.value <= boundValue.value)) {
-					return { assignable: 'yes' };
-				}
 			}
 			break;
 		}
@@ -7911,6 +8217,8 @@ export function typeToString(type: CompileTimeType, indent: number, depth: numbe
 				i > 0 ? ' ' + typeToString(source, indent, depth + 1, suppressAlias) : typeToString(source, indent, depth + 1, suppressAlias)).join('')})`;
 		case 'add':
 			return `Add(${typeToString(type.ArgsType, indent, depth + 1, suppressAlias)})`;
+		case 'floatResult':
+			return `FloatResult(§${type.Operation}§ ${type.Operands.map(operand => typeToString(operand, indent, depth + 1, suppressAlias)).join(' ')})`;
 		case 'subtract':
 			return `Subtract(${typeToString(type.MinuendType, indent, depth + 1, suppressAlias)} ${typeToString(type.SubtrahendType, indent, depth + 1, suppressAlias)})`;
 		case 'type':

@@ -1,0 +1,9 @@
+# Rechnungen, die laut Bereich nicht überlaufen können
+scale = (value: Float) =>
+	divideFloat(value 2f).multiplyFloat(0.5f)
+
+# Rechnung, die überlaufen kann: Der Aufrufer behandelt den Error
+sumOrZero = (value: Float) =>
+	addFloat(value value) ?
+		[Error] => 0f
+		[Float] => 1f

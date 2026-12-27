@@ -1,13 +1,13 @@
 import { expect } from 'chai';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { reportAtCaller } from '../test-util.js';
+import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../test-util.js';
 import * as runtime from './runtime.js';
 import {
 	_assert, _branch, _checkAssume, _checkAssumeTest, _combineObject, _createFunction, _takeAssertionViolation, add, addDate, and, combine$, combineTexts, compareOrdinal, complete, splitText, toLowerCase,
 	completed$, create$, deepEqual, getCurrentValue, delay$, divide, equal, findFirstIndex, findLastIndex, flatten, getElement, GreaterInteger, httpTextRequest$, Integer, LessInteger, multiply, or, parseJson, push, rationalToFloat, removeField, roundUp, floatToInteger, parseInteger, parseFloat,
 	matchRegex, parseRegex, escapeRegex, _createRegex, _tryCreateRegex, setElement, sort, subscribe, subtract, take$, takeUntil$, interval$, toJson, _julTypeSymbol, _optionalField, _Text, Or,
-	_addInteger, _subtractInteger, _multiplyInteger, _toCanonicalInteger, _isInteger, _fromTs, _isOfType, Float, length, range, modulo, KeyOf, hasField,
+	_addInteger, _subtractInteger, _multiplyInteger, _toCanonicalInteger, _isInteger, _fromTs, _isOfType, Float, GreaterFloat, LessFloat, divideFloat, addFloat, subtractFloat, multiplyFloat, _checkFloat, length, range, modulo, KeyOf, hasField,
 } from './runtime.js';
 
 /** Der Bruch, wie ihn die Runtime darstellt, unabhängig von der geprüften Rechnung. */
@@ -658,6 +658,46 @@ describe('rationalToFloat', () => {
 	it('converts a fraction', () => {
 		expect(rationalToFloat(fraction(1, 4))).to.equal(0.25);
 	});
+	it('returns Error for an integer beyond the float range', () => {
+		expect(rationalToFloat(10n ** 400n)).to.be.instanceOf(Error);
+	});
+	it('converts a fraction with huge numerator and denominator', () => {
+		expect(rationalToFloat(divide(10n ** 400n + 1n, 10n ** 400n))).to.equal(1);
+		expect(rationalToFloat(divide(-(3n * 10n ** 400n) - 1n, 2n * 10n ** 400n))).to.equal(-1.5);
+	});
+	it('converts a tiny fraction', () => {
+		expect(rationalToFloat(divide(1, 10n ** 310n))).to.equal(1e-310);
+		expect(rationalToFloat(divide(1, 10n ** 400n))).to.equal(0);
+	});
+	it('returns Error for a fraction beyond the float range', () => {
+		expect(rationalToFloat(divide(10n ** 400n, 3))).to.be.instanceOf(Error);
+	});
+});
+
+describe('endliche Floats', () => {
+	it('divideFloat liefert bei Überlauf Error', () => {
+		expect(divideFloat(1e308, 1e-10)).to.be.instanceOf(Error);
+		expect(divideFloat(1, 2)).to.equal(0.5);
+	});
+	it('addFloat liefert bei Überlauf Error', () => {
+		expect(addFloat(Number.MAX_VALUE, Number.MAX_VALUE)).to.be.instanceOf(Error);
+	});
+	it('_checkFloat macht aus einem nicht endlichen Ergebnis Error', () => {
+		expect(_checkFloat(1.5)).to.equal(1.5);
+		expect(_checkFloat(Infinity)).to.be.instanceOf(Error);
+		expect(_checkFloat(NaN)).to.be.instanceOf(Error);
+	});
+	it('NaN und Infinity sind kein Float', () => {
+		expect(_isOfType(NaN, Float)).to.equal(false);
+		expect(_isOfType(Infinity, Float)).to.equal(false);
+		expect(_isOfType(-Infinity, Float)).to.equal(false);
+		expect(_isOfType(1.5, Float)).to.equal(true);
+	});
+	it('Infinity erfüllt keine Float-Grenze', () => {
+		expect(_isOfType(Infinity, GreaterFloat(0))).to.equal(false);
+		expect(_isOfType(-Infinity, LessFloat(0))).to.equal(false);
+		expect(_isOfType(0.5, LessFloat(1))).to.equal(true);
+	});
 });
 
 describe('floatToInteger', () => {
@@ -740,28 +780,17 @@ describe('parseFloat', () => {
 	it('returns Error for whitespace only', () => {
 		expect(parseFloat('  ')).to.be.instanceOf(Error);
 	});
+	it('returns Error for a number beyond the float range', () => {
+		expect(parseFloat('1e999')).to.be.instanceOf(Error);
+		expect(parseFloat('Infinity')).to.be.instanceOf(Error);
+		expect(parseFloat('-Infinity')).to.be.instanceOf(Error);
+	});
 });
 
 //#region Eigenschaften über zufällige Werte
 
-/** mulberry32: Zufall mit festem Seed, damit jeder Lauf dieselben Werte prüft. */
-function createRandom(seed: number): () => number {
-	let state = seed >>> 0;
-	return () => {
-		state = (state + 0x6D2B79F5) >>> 0;
-		let mixed = state;
-		mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
-		mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-		return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
-	};
-}
-
-type RandomValues = ReturnType<typeof createRandomValues>;
-
 function createRandomValues(seed: number) {
-	const random = createRandom(seed);
-	const int = (max: number): number => Math.floor(random() * (max + 1));
-	const pick = <T>(items: readonly T[]): T => items[int(items.length - 1)]!;
+	const { int, pick, float } = createRandomPrimitives(seed);
 	const texts = ['', 'a', 'ä€😀', '"', '\\', '\n\r\t', '\u0000', '\u2028', '\ud800', '§', '1', 'numerator'];
 	const keys = ['a', 'b', '1', '', 'numerator', 'denominator', 'length', '__proto__', '"', 'ä'];
 	const integer = (): runtime.RuntimeInteger => {
@@ -794,16 +823,10 @@ function createRandomValues(seed: number) {
 				return Object.fromEntries(Array.from({ length: 1 + int(3) }, () => [pick(keys), json(depth - 1)]));
 		}
 	};
-	return { decimal, rational, json };
+	return { int, pick, float, integer, decimal, rational, json };
 }
 
-/** Prüft die Eigenschaft für viele Werte. Die Runde steht in der Meldung, damit sich der Wert wiederfinden lässt. */
-const expectForRandomValues = reportAtCaller((check: (values: RandomValues) => boolean) => {
-	const values = createRandomValues(42);
-	for (let round = 0; round < 500; round++) {
-		expect(check(values), `Runde ${round}`).to.equal(true);
-	}
-});
+const expectForRandomValues = createPropertyCheck(createRandomValues);
 
 describe('Eigenschaften', () => {
 	it('parseJson(toJson(x)) ist x, mit demselben Typ', () => {
@@ -849,6 +872,49 @@ describe('Eigenschaften', () => {
 			const first = values.rational();
 			const second = values.rational();
 			return deepEqual(subtract(add(first, second), second), first);
+		});
+	});
+	it('eine Float-Rechnung ist das Ergebnis von JavaScript, nicht endlich wird es zu Error', () => {
+		const isSameOrError = (result: number | Error, expected: number) => Number.isFinite(expected)
+			? result === expected
+			: result instanceof Error;
+		expectForRandomValues(values => {
+			const first = values.float();
+			const second = values.float();
+			return isSameOrError(addFloat(first, second) as number | Error, first + second)
+				&& isSameOrError(subtractFloat(first, second) as number | Error, first - second)
+				&& isSameOrError(multiplyFloat(first, second) as number | Error, first * second)
+				&& (second === 0 || isSameOrError(divideFloat(first, second) as number | Error, first / second));
+		});
+	});
+	it('rationalToFloat liefert einen endlichen Float oder Error, auch bei riesigem Zähler und Nenner', () => {
+		expectForRandomValues(values => {
+			const huge = () => 10n ** BigInt(380 + values.int(40)) + BigInt(values.int(1000));
+			const numerator = values.pick([huge(), -huge(), values.integer()]);
+			const result = rationalToFloat(divide(numerator, values.pick([huge(), 3n])));
+			return result instanceof Error || Number.isFinite(result);
+		});
+	});
+	it('ein Float, exakt als Bruch geschrieben, ergibt über rationalToFloat denselben Float', () => {
+		// 2^1074 macht jeden Float ganzzahlig, der Faktor wird dafür in endlichen Schritten angewandt.
+		const toRational = (value: number) => {
+			let scaled = value;
+			let exponent = 0;
+			while (!Number.isInteger(scaled)) {
+				scaled *= 2;
+				exponent++;
+			}
+			return divide(BigInt(scaled), 2n ** BigInt(exponent));
+		};
+		expectForRandomValues(values => {
+			const value = values.float();
+			return rationalToFloat(toRational(value)) === value;
+		});
+	});
+	it('parseFloat(String(x)) ist x', () => {
+		expectForRandomValues(values => {
+			const value = values.float();
+			return parseFloat(String(value)) === value;
 		});
 	});
 });

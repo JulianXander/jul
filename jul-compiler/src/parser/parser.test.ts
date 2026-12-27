@@ -51,6 +51,17 @@ describe('Parser', () => {
 	it('reference-true', () => {
 		expectParse('true');
 	});
+	it('float-literal-beyond-the-float-range', () => {
+		const code = '1' + '0'.repeat(400) + 'f';
+		expect(parseCode(code, 'dummy.jul').syntax.errors).to.deep.equal([{
+			code: ErrorCode.invalidNumber,
+			message: 'number is too large for Float',
+			startRowIndex: 0,
+			startColumnIndex: 0,
+			endRowIndex: 0,
+			endColumnIndex: 402,
+		}]);
+	});
 	it('text-multiline-with-escaped-comment', () => {
 		expectParse('§\n\t§#\n§');
 	});

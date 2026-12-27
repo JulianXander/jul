@@ -214,7 +214,7 @@ testEmptyLiteral3: Empty
 testEmptyLiteral4: Empty
 testFloat1: Float
 testFloat2: Float
-testFloat3: (a: Integer) -> Float
+testFloat3: (a: Integer) -> FloatResult(§divide§ TypeOf(a) 2f)
 testInteger1: Integer
 testInteger2: Integer
 testIntegerLiteral1: 4

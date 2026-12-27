@@ -1040,6 +1040,31 @@ f = (search: Search) => search(1).add(1)`)).to.contain('_addInteger(');
 	});
 });
 
+describe('Emitter Float-Arithmetik mit Typinformation', () => {
+	it('ohne möglichen Überlauf: JS-Operator ohne Prüfung', () => {
+		expectCallEmit(`f = (a: Float) => divideFloat(a 2f)`, `
+		return (a / 2)`);
+	});
+	it('mit möglichem Überlauf: JS-Operator mit Prüfung', () => {
+		expectCallEmit(`f = (a: Float b: Float) => addFloat(a b)`, `
+		return _checkFloat(a + b)`);
+	});
+	it('mehr als zwei Operanden linksassoziativ', () => {
+		expectCallEmit(`f = (a: Float b: Float c: Float) => multiplyFloat(a b c)`, `
+		return _checkFloat(a * b * c)`);
+	});
+	it('Präfix-Form, verschachtelt mit negativem Literal', () => {
+		expectCallEmit(`f = (a: Float) => a.divideFloat(2f).subtractFloat(-1f)`, `
+		return ((a / 2) - -1)`);
+	});
+	it('Rückfall: Spread bleibt beim Runtime-Aufruf', () => {
+		expect(emitCheckedFunctionBody(`f = (a: List(Float)) => addFloat(...a)`)).to.contain('addFloat(');
+	});
+	it('Rückfall: Any-Operand bleibt beim Runtime-Aufruf', () => {
+		expect(emitCheckedFunctionBody(`f = (a: Float b) => addFloat(a b)`)).to.contain('addFloat(');
+	});
+});
+
 describe('Emitter Integer-Arithmetik mit bekanntem Bereich', () => {
 	it('beide Operanden und Ergebnis im sicheren Bereich: JS-Operator ohne Prüfung', () => {
 		expectCallEmit(`f = (a: And(GreaterInteger(-1) LessInteger(100)) b: And(GreaterInteger(-1) LessInteger(100))) => add(a b)`, `

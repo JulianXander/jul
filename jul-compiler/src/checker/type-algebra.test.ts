@@ -35,7 +35,8 @@ import {
 	createTextLiteral,
 	SymbolDefinition,
 } from '../syntax-tree.js';
-import { reportAtCaller } from '../test-util.js';
+import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../test-util.js';
+import { _isOfType, And, Float, GreaterFloat, LessFloat, Not, Or, type RuntimeType } from '../runtime/runtime.js';
 import { CheckResult, createCheckResult, setSymbolTypeInfo } from './check-result.js';
 import { parseCode } from '../parser/parser.js';
 import { checkerStats, resetCheckerStats } from './checker-stats.js';
@@ -52,12 +53,19 @@ import {
 	typeEquals,
 	typeToString,
 	valueOf,
+	typesOverlap,
+	floatResultFromTypes,
+	getFloatSet,
+	nextFloat,
+	previousFloat,
 } from './type-algebra.js';
 
 const integerLiteral = (value: number) => createIntegerLiteral(BigInt(value));
 const not = createCompileTimeComplementType;
 const greaterInteger = (value: number) => createCompileTimeBoundType('greater', 'integer', integerLiteral(value));
 const lessInteger = (value: number) => createCompileTimeBoundType('less', 'integer', integerLiteral(value));
+const greaterFloat = (value: number) => createCompileTimeBoundType('greater', 'float', createFloatLiteral(value));
+const lessFloat = (value: number) => createCompileTimeBoundType('less', 'float', createFloatLiteral(value));
 const and = createNormalizedIntersectionType;
 const or = createNormalizedUnionType;
 // Wie in core-lib.jul: NonZeroInteger = Integer.Without(0), PositiveInteger = GreaterInteger(0)
@@ -552,6 +560,24 @@ describe('Typalgebra', () => {
 		expect(isTypeAssignable(builtinText, greaterFloatThanUnknownValue).assignable).to.equal('no');
 	});
 	//#endregion Grenze mit unbekanntem Wert
+	//#region Float-Grenzen
+	it('float-bounds-without-common-value-are-never', () => {
+		expect(and([greaterFloat(1), lessFloat(1)])).to.equal(builtinNever);
+	});
+	it('float-bounds-overlap', () => {
+		expect(typesOverlap(lessFloat(1), greaterFloat(0))).to.equal('yes');
+	});
+	it('float-bounds-do-not-overlap', () => {
+		expect(typesOverlap(lessFloat(0), greaterFloat(1))).to.equal('no');
+	});
+	// Zwischen 1 und dem nächstgrößeren Float liegt kein weiterer.
+	it('float-bounds-with-adjacent-limits-are-never', () => {
+		expect(and([greaterFloat(1), lessFloat(1 + Number.EPSILON)])).to.equal(builtinNever);
+	});
+	it('float-bound-and-integer-bound-are-disjoint', () => {
+		expect(typesOverlap(greaterFloat(0), greaterInteger(0))).to.equal('no');
+	});
+	//#endregion Float-Grenzen
 	//#region Never
 	it('empty-range-is-never', () => {
 		const type = and([greaterInteger(2), lessInteger(2)]);
@@ -893,3 +919,168 @@ describe('Wert-Terme', () => {
 		expect(typeEquals(resolved, or([x, resolvePlaceholders(lengthOf)]))).to.equal(true);
 	});
 });
+
+//#region Eigenschaften der Float-Bereiche
+
+interface FloatRangeCase {
+	type: CompileTimeType;
+	/** Kleinster und größter Wert des Typs. */
+	ends: [number, number];
+}
+
+function createRandomFloatTypes(seed: number) {
+	const { int, pick, float } = createRandomPrimitives(seed);
+	/** Float, ein Literal, eine Grenze oder And aus zwei Grenzen: Typen ohne Lücke. */
+	const range = (): FloatRangeCase => {
+		const first = float();
+		const second = float();
+		const low = Math.min(first, second);
+		const high = Math.max(first, second);
+		// Die Grenzen sind strikt, damit low und high selbst dazugehören, liegen sie eins daneben.
+		const greater = greaterFloat(previousFloat(low));
+		const less = lessFloat(nextFloat(high));
+		const max = Number.MAX_VALUE;
+		switch (int(4)) {
+			case 0:
+				return { type: builtinFloat, ends: [-max, max] };
+			case 1:
+				return { type: createFloatLiteral(low), ends: [low, low] };
+			case 2:
+				return low === -max
+					? { type: builtinFloat, ends: [-max, max] }
+					: { type: greater, ends: [low, max] };
+			case 3:
+				return high === max
+					? { type: builtinFloat, ends: [-max, max] }
+					: { type: less, ends: [-max, high] };
+			default:
+				return low === -max || high === max || low === high
+					? { type: createFloatLiteral(low), ends: [low, low] }
+					: { type: and([greater, less]), ends: [low, high] };
+		}
+	};
+	/** Ein beliebig aus Or, And und Not zusammengesetzter Typ, für Checker und Laufzeit gleich gebaut. */
+	const nested = (depth: number): { type: CompileTimeType; runtimeType: RuntimeType; } => {
+		const value = float();
+		switch (int(depth ? 6 : 3)) {
+			case 0:
+				return { type: builtinFloat, runtimeType: Float };
+			case 1:
+				return { type: createFloatLiteral(value), runtimeType: value };
+			case 2:
+				return { type: greaterFloat(value), runtimeType: GreaterFloat(value) };
+			case 3:
+				return { type: lessFloat(value), runtimeType: LessFloat(value) };
+			case 4: {
+				const first = nested(depth - 1);
+				const second = nested(depth - 1);
+				return { type: or([first.type, second.type]), runtimeType: Or(first.runtimeType, second.runtimeType) };
+			}
+			case 5: {
+				const first = nested(depth - 1);
+				const second = nested(depth - 1);
+				return { type: and([first.type, second.type]), runtimeType: And(first.runtimeType, second.runtimeType) };
+			}
+			default: {
+				const source = nested(depth - 1);
+				return { type: and([builtinFloat, not(source.type)]), runtimeType: And(Float, Not(source.runtimeType)) };
+			}
+		}
+	};
+	return { int, pick, float, range, nested };
+}
+
+const expectForRandomFloatTypes = createPropertyCheck(createRandomFloatTypes);
+
+const floatOperations = {
+	add: (a: number, b: number) => a + b,
+	subtract: (a: number, b: number) => a - b,
+	multiply: (a: number, b: number) => a * b,
+	divide: (a: number, b: number) => a / b,
+};
+const floatOperationNames = Object.keys(floatOperations) as (keyof typeof floatOperations)[];
+
+function canOverflow(operation: keyof typeof floatOperations, first: CompileTimeType, second: CompileTimeType): boolean {
+	const operands = operation === 'add' || operation === 'multiply'
+		? [createCompileTimeTupleType([first, second])]
+		: [first, second];
+	return floatResultFromTypes(operation, operands) !== builtinFloat;
+}
+
+describe('Eigenschaften der Float-Bereiche', () => {
+	it('zwischen x und nextFloat(x) liegt kein Float', () => {
+		expectForRandomFloatTypes(values => {
+			const value = values.float();
+			const next = nextFloat(value);
+			const middle = value + (next - value) / 2;
+			return next > value
+				&& previousFloat(next) === value
+				&& (next === Infinity || middle === value || middle === next);
+		});
+	});
+	it('ein Wert liegt genau dann in getFloatSet, wenn er zur Laufzeit den Typ erfüllt', () => {
+		expectForRandomFloatTypes(values => {
+			const { type, runtimeType } = values.nested(3);
+			if (type === builtinNever) {
+				return !_isOfType(values.float(), runtimeType);
+			}
+			const set = getFloatSet(type)!;
+			const candidates = [
+				values.float(),
+				values.float(),
+				...set.intervals.flatMap(({ min, max }) => [previousFloat(min), min, max, nextFloat(max)]),
+			];
+			return set.isFloat
+				&& set.isExact
+				&& candidates.every(value =>
+					set.intervals.some(({ min, max }) => value >= min && value <= max) === _isOfType(value, runtimeType));
+		});
+	});
+	// Darauf beruht, dass der Emitter a + b ohne Prüfung ausgibt.
+	it('ohne Error im Rückgabetyp läuft keine Rechnung über', () => {
+		let finiteCount = 0;
+		expectForRandomFloatTypes(values => {
+			const first = values.range();
+			const second = values.range();
+			const samplesOf = ({ ends: [low, high] }: FloatRangeCase) =>
+				[low, high, 0, 5e-324, -5e-324, values.float(), values.float()].filter(value => value >= low && value <= high);
+			const firstSamples = samplesOf(first);
+			const secondSamples = samplesOf(second);
+			return floatOperationNames.every(operation => {
+				if (canOverflow(operation, first.type, second.type)) {
+					return true;
+				}
+				finiteCount++;
+				return firstSamples.every(a => secondSamples.every(b =>
+					(operation === 'divide' && b === 0)
+					|| Number.isFinite(floatOperations[operation](a, b))));
+			});
+		});
+		// Sonst prüfte der Test unbemerkt nichts.
+		expect(finiteCount).to.be.greaterThan(200);
+	});
+	it('mit Error im Rückgabetyp läuft eine Kombination der Enden über', () => {
+		let overflowCount = 0;
+		expectForRandomFloatTypes(values => {
+			const first = values.range();
+			const second = values.range();
+			return floatOperationNames.every(operation => {
+				const [low, high] = second.ends;
+				// Ein Divisor ist nie 0, über die Null hinweg enden seine Teile bei ±5e-324.
+				const secondEnds = operation === 'divide'
+					? [low, high, 5e-324, -5e-324].filter(value => value !== 0 && value >= low && value <= high)
+					: second.ends;
+				if (!secondEnds.length
+					|| !canOverflow(operation, first.type, second.type)) {
+					return true;
+				}
+				overflowCount++;
+				return first.ends.some(a => secondEnds.some(b =>
+					!Number.isFinite(floatOperations[operation](a, b))));
+			});
+		});
+		expect(overflowCount).to.be.greaterThan(200);
+	});
+});
+
+//#endregion Eigenschaften der Float-Bereiche

@@ -1,15 +1,15 @@
 # Zahlenbereiche: offene Teile
 
-Was von den Zahlenbereichen noch fehlt. Für Integer ist alles
-umgesetzt; diese Entscheidungen gelten dabei weiter:
+Was von den Zahlenbereichen noch fehlt. Integer und Float sind umgesetzt,
+diese Entscheidungen gelten dabei weiter:
 
 - Jede Grenze gehört zu genau einer Familie, die im Namen steht: `GreaterInteger`, `LessInteger`,
   `GreaterFloat`, `LessFloat`. Ein Vergleich über Integer und Float ergibt keinen Sinn, sie sind
   disjunkt. Die Grundformen sind strikt, inklusive Grenzen werden mit `Or` ausgeschrieben
   (`Or(start GreaterInteger(start))`). Kurzformen (`AtLeast`, `AtMost`, `IntegerRange`) kommen erst,
   wenn Nutzercode sie braucht.
-- Die Grenzen sind **ein** Knoten `bound` mit `Relation` und `Family`. Außer `getIntegerRange` und
-  `getTypeFamily` liest niemand diese Felder, sonst behandelt eine vergessene Unterscheidung
+- Die Grenzen sind **ein** Knoten `bound` mit `Relation` und `Family`. Außer `getIntegerRange`,
+  `getFloatSet` und `getTypeFamily` liest niemand diese Felder, sonst behandelt eine vergessene Unterscheidung
   `LessInteger` still wie `GreaterInteger`.
 - Es gibt keinen eigenen Knoten für Bereiche. `getIntegerRange` liest einen Typ als Bereich
   (`Integer`, Literale, Grenzen, `Not`, `And`, `Or`, wenn die Vereinigung wieder ein Bereich ist),
@@ -17,10 +17,6 @@ umgesetzt; diese Entscheidungen gelten dabei weiter:
   Bereiche mit Löchern bleiben unlesbar, ein leerer Bereich wird `Never`.
 - Ändert eine Normalisierung die Menge nicht, gibt sie den geschriebenen Typ zurück statt des
   aufgelösten, damit der Alias in der Anzeige bleibt (`And(Pos Integer)` zeigt `Pos`).
-
-## Floats
-
-`LessFloat` und die Bereichssicht für Floats sind geplant: [float-endlich.md](../wip/float-endlich.md).
 
 ## Anzeige
 

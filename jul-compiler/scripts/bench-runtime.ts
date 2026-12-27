@@ -329,6 +329,20 @@ const cases: BenchCase[] = [
 		calls: 100_000,
 	},
 	{
+		file: 'float-arithmetic.jul',
+		functionName: 'scale',
+		inputs: [3.5, 7.25],
+		expected: [0.875, 1.8125],
+		calls: 5_000_000,
+	},
+	{
+		file: 'float-arithmetic.jul',
+		functionName: 'sumOrZero',
+		inputs: [3.5, 7.25],
+		expected: [1, 1],
+		calls: 5_000_000,
+	},
+	{
 		file: 'comparison.jul',
 		functionName: 'countEqual',
 		inputs: [hundredIntegers],

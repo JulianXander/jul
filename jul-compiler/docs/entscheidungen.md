@@ -10,6 +10,36 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Float ist immer endlich
+
+- **27.12.2026, angenommen** (umgesetzt, `getFloatSet` und `floatResultFromTypes` in `type-algebra.ts`, `_checkFloat` in
+  `runtime.ts`, `FloatResult` in der core-lib).
+- **Anlass:** Die Typregeln setzten voraus, dass `NaN` und `±Infinity` nicht zu `Float` gehören, die Laufzeit hielt es
+  nicht ein: `divideFloat`, `rationalToFloat`, `parseFloat` und sehr lange Literale konnten beides liefern.
+- **Was gilt:** Geprüft wird nur, wo ein nicht endlicher Wert entstehen kann. Ob eine Rechnung überlaufen kann,
+  entscheidet der Bereich der Operanden: Nur dann steht `Error` im Rückgabetyp, und nur dann prüft die Laufzeit. `Float`
+  ist selbst ein Bereich (±`Number.MAX_VALUE`), deshalb bleibt auch `divideFloat(x 2f)` ein `Float`.
+- **Bereichsrechnung:** Gerechnet wird mit den Enden in normaler Float-Arithmetik, die Rundung ist monoton. Floats sind
+  diskret, alle Enden sind deshalb inklusive (`GreaterFloat(0f)` beginnt bei 5e-324). Dass ein Typ
+  ohne `Error` nie überläuft, prüfen Property-Tests in `type-algebra.test.ts`, darauf verlässt sich der Emitter.
+- **Ein Typknoten für alle Rechnungen** (`floatResult` mit der Operation) statt je einem wie bei `Add` und `Subtract`:
+  Sie unterscheiden sich nur in der Rechnung mit den Enden.
+- **TS-Grenze:** Vertrag statt Prüfung, wie beim leeren Array. `number` heißt endlich, eine TS-Funktion, die `NaN` liefern
+  kann, annotiert `number | undefined`.
+- **Verworfen:**
+  - `NaN` und `±Infinity` gehören zu `Float`, wie in den meisten Sprachen: ohne Kosten, aber mit `NaN` ist die Verengung
+    über `greaterFloat` falsch, und `floatToInteger` müsste scheitern können.
+  - Auf ±`Number.MAX_VALUE` begrenzen: Der Rückgabetyp bliebe überall `Float`, das Ergebnis wäre still falsch.
+  - Nur zur Laufzeit prüfen, ohne Bereiche: Jede Division bekäme einen `Error`, auch die durch `2f`.
+  - `number` an der TS-Grenze prüfen: Die Kosten wachsen mit der Größe von Listen und Records, und `number` wäre der
+    einzige TS-Typ, dessen Inhalt geprüft wird. Bei `bigint` ist die Arbeit dort eine Umwandlung der Darstellung.
+  - `number` immer als `Or(Float Error)` übersetzen: Jeder Aufruf müsste einen Fall behandeln, den fast keine Funktion hat.
+- **Messung:** `isFinite` nach einer Rechnung ist nicht messbar (Division 0,86 bis 1,01 ns ohne, 0,88 bis 1,04 ns mit),
+  teuer war die variadische Form mit `reduce` (2,0 gegen 0,5 ns). Fixture `float-arithmetic`, einzeln gemessen: `scale`
+  (kein Überlauf möglich) 2,76 auf 2,0 ms, `sumOrZero` (mit Prüfung) unverändert. Im vollen Lauf mit allen Fixtures liegt
+  `scale` bei 7,3 ms. yugioh parse+check geteilt, dreimal abwechselnd alt und neu: 1715 bis 1724 gegen 1705 bis
+  1763 ms, im Rauschen. Das Bench-Protokoll zeigt +12 %, dort liegen vorher und nachher aber zeitlich auseinander.
+
 ## Fraction als eigener Typ, Decimal für JSON
 
 - **27.12.2026, angenommen** (umgesetzt, Klasse `_Fraction` in `runtime.ts`, `Fraction` und `Decimal` in der core-lib).

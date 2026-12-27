@@ -1928,18 +1928,33 @@ function numberParser(
 	const parsed = match[0];
 	const endColumnIndex = startColumnIndex + parsed.length;
 	if (last(parsed) === 'f') {
+		const value = +parsed.substring(0, parsed.length - 1);
+		// Ein Float ist immer endlich. Im Syntaxbaum steht dann der größte, damit niemand mit Infinity rechnet.
+		const isFinite = Number.isFinite(value);
 		return {
 			hasParsed: true,
 			endRowIndex: startRowIndex,
 			endColumnIndex: endColumnIndex,
 			parsed: {
 				type: 'float',
-				value: +parsed.substring(0, parsed.length - 1),
+				value: isFinite
+					? value
+					: Math.sign(value) * Number.MAX_VALUE,
 				startRowIndex: startRowIndex,
 				startColumnIndex: startColumnIndex,
 				endRowIndex: startRowIndex,
 				endColumnIndex: endColumnIndex,
 			},
+			errors: isFinite
+				? undefined
+				: [{
+					code: ErrorCode.invalidNumber,
+					message: 'number is too large for Float',
+					startRowIndex: startRowIndex,
+					startColumnIndex: startColumnIndex,
+					endRowIndex: startRowIndex,
+					endColumnIndex: endColumnIndex,
+				}],
 		};
 	}
 	const decimalSeparatorIndex = parsed.indexOf('.');

@@ -125,6 +125,8 @@ log(werte/1)
 
 Der Zahlenliteral-Aufbau stimmt nicht. Gültig sind ganze Zahlen (`42`), negative Zahlen (`-7`), Dezimalzahlen (`1.5`) und Float-Literale mit angehängtem `f` (`1.5f`). Führende Nullen sind nicht erlaubt.
 
+Ein Float-Literal über rund 1,8 · 10^308 ist zu groß für einen `Float`, die Meldung ist dann `number is too large for Float`.
+
 ### JUL1013 — Ungültige Sprachkennung {#jul1013}
 
 `syntax` · `error` · `Unknown language identifier …`

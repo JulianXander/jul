@@ -1026,21 +1026,31 @@ z = divide(1 3)     # Zähler 1, Nenner 3
 
 #### Float
 Eine Zahl mit angehängtem `f` ist eine 64-Bit-Fließkommazahl. Sie rechnet schnell, aber gerundet.
-Exakt rechnen `Integer` und `Fraction`.
+Exakt rechnen `Integer` und `Fraction`. Ein Float ist immer endlich, `NaN` und `Infinity` gibt es nicht.
 ```
 a = 4f
 b = 0.5f
 c = add(0.1 0.2)          # exakt 0.3
 d = addFloat(0.1f 0.2f)   # 0.30000000000000004
 ```
-Für Float gibt es eigene Rechenfunktionen. `addFloat`, `subtractFloat` und `multiplyFloat` liefern
-`Or(Float Error)`, einen Error bei Überlauf. `divideFloat` liefert `Float`, der Divisor darf nicht
-`0f` sein.
+Für Float gibt es eigene Rechenfunktionen: `addFloat`, `subtractFloat`, `multiplyFloat` und
+`divideFloat`. Der Divisor darf nicht `0f` sein. Ist das Ergebnis zu groß für einen Float (über rund
+1,8 · 10^308), liefern sie einen `Error`. Schließen die Typen der Argumente das aus, ist der
+Rückgabetyp `Float`, sonst `Or(Float Error)`:
+```
+half = (x: Float) => divideFloat(x 2f)                      # Float
+next = (x: Float) => addFloat(x 1f)                         # Float
+sum = (x: Float y: Float) => addFloat(x y)                  # Or(Float Error)
+ratio = (x: Float y: NonZeroFloat) => divideFloat(x y)      # Or(Float Error)
+safeRatio = (x: Float y: GreaterFloat(1f)) => divideFloat(x y)   # Float
+```
 
-`GreaterFloat(n)` ist der Typ der Floats größer als `n`, `n` selbst gehört nicht dazu:
+`GreaterFloat(n)` ist der Typ der Floats größer als `n`, `LessFloat(n)` der Typ der Floats kleiner
+als `n`. `n` selbst gehört nicht dazu:
 ```
 x: GreaterFloat(0f) = 0.5f   # ok
 y: GreaterFloat(0f) = 0f     # Fehler
+Share = And(Or(0f GreaterFloat(0f)) Or(1f LessFloat(1f)))   # 0 bis 1, beide inklusive
 ```
 
 `floatToInteger` rundet zu einem Integer: `§down§` ab, `§up§` auf, `§towardZero§` schneidet die
@@ -1050,7 +1060,8 @@ floatToInteger(2.5f §nearest§)    # 3
 floatToInteger(-2.5f §down§)      # -3
 ```
 
-`parseFloat` liest einen Text und liefert `Or(Float Error)`, einen Error, wenn er keine Zahl ist.
+`parseFloat` liest einen Text und liefert `Or(Float Error)`, einen Error, wenn er keine Zahl oder
+die Zahl zu groß für einen Float ist.
 
 Ein Integer passt überall, wo ein `Float` erwartet wird, wenn er sicher im Bereich ±(2^53 − 1)
 liegt: ein Literal oder ein Typ mit beiden Grenzen. Ein `Integer` ohne Grenzen passt nicht, er
@@ -1063,7 +1074,8 @@ g = (a: And(Integer GreaterInteger(0) LessInteger(10))) => divideFloat(a 2f)   #
 ```
 
 Fraction und Float sind disjunkt: `0.5` passt nicht an `Float`, `0.5f` nicht an `Fraction` oder
-`Rational`. Umwandeln mit `rationalToFloat`.
+`Rational`. Umwandeln mit `rationalToFloat`, bei einem unbeschränkten `Rational` mit dem Rückgabetyp
+`Or(Float Error)`.
 ```
 f: Float = 0.5                   # Fehler
 g: Float = 0.5f                  # ok
