@@ -204,7 +204,7 @@ Sie tun es regelmäßig. Die bisher praktizierte Rangfolge (daraus ergibt sich d
    Die Zahlen sagen, *was anzufassen ist*, nicht *was sich lohnt* (Prinzip Endzustand).
 5. **Performance-Behauptungen messen, nicht schätzen**, vor und nach dem Umbau und am größeren
    Ziel. Aufrufzahlen und Laufzeit sind verschiedene Größen und stehen nicht füreinander ein:
-   Der Cache für `resolvePlaceholders` sparte 99 % der Aufrufe und nur 17 % der Zeit — zu wenig
+   Der Cache für `upperBoundOf` sparte 99 % der Aufrufe und nur 17 % der Zeit — zu wenig
    gegen das Risiko, dass Typen nach dem Erzeugen noch mutiert werden. Das kostet zwei Messläufe
    je Umbau, und niemand ruft sie automatisch auf.
 6. **Abhängigkeiten zu offenen Punkten prüfen.** Ein anderer Fix kann die Frage vorwegnehmen: bei

@@ -28,7 +28,7 @@ import { extname } from '../path-util.js';
 import { getPathExpression, getPathFromImport as getImportedPath, isImportFunction, isImportFunctionCall, isNamedFunction } from '../parser/parser.js';
 import { getAssertCallArguments, getCheckedEscapableName, getJunction, getTestCallArguments, julHasDefaultExport } from '../parser/parser-utils.js';
 import { BranchDispatch, BranchTest, getAssumeTest, getBranchDispatch, JsKind, LiteralValue } from '../checker/branch-dispatch.js';
-import { containsPlaceholder, isFunctionType, isParametersType, isSubtypeOf, resolveAlias, resolvePlaceholders, typeToString, readValueAsType } from '../checker/type-algebra.js';
+import { containsPlaceholder, isFunctionType, isParametersType, isSubtypeOf, resolveAlias, upperBoundOf, typeToString, readValueAsType } from '../checker/type-algebra.js';
 import { AssertValues, getAssertValues } from './assert-values.js';
 import { classifyCopySource, copyingBuiltinNames } from './copy-sites.js';
 
@@ -983,7 +983,7 @@ function isTsImport(importExpression: ParseFunctionCall): boolean {
 
 /** Der Typ eines Exports im Typ eines importierten Moduls (ein Record der Exporte) */
 function getModuleFieldType(moduleType: CompileTimeType, name: string): CompileTimeType | undefined {
-	const resolved = resolveAlias(resolvePlaceholders(moduleType));
+	const resolved = resolveAlias(upperBoundOf(moduleType));
 	return resolved.julType === 'dictionaryLiteral'
 		? resolved.FieldTypes[name]
 		: undefined;
@@ -2470,7 +2470,7 @@ interface IntegerBounds {
 function getExpressionIntegerBounds(checkResult: CheckResult, expression: ParseExpression): IntegerBounds {
 	const typeInfo = getTypeInfo(checkResult, expression);
 	return typeInfo
-		? getIntegerBounds(resolvePlaceholders(typeInfo.type), new Set())
+		? getIntegerBounds(upperBoundOf(typeInfo.type), new Set())
 		: {};
 }
 
@@ -2622,7 +2622,7 @@ function isIntegerTyped(checkResult: CheckResult, expression: ParseExpression): 
 	if (!typeInfo) {
 		return false;
 	}
-	const type = resolvePlaceholders(typeInfo.type);
+	const type = upperBoundOf(typeInfo.type);
 	return !containsAnyType(type, new Set())
 		&& isSubtypeOf(type, builtinInteger) === 'yes';
 }
@@ -2702,7 +2702,7 @@ function isFloatTyped(checkResult: CheckResult, expression: ParseExpression): bo
 	if (!typeInfo) {
 		return false;
 	}
-	const type = resolvePlaceholders(typeInfo.type);
+	const type = upperBoundOf(typeInfo.type);
 	return !containsAnyType(type, new Set())
 		&& isSubtypeOf(type, builtinFloat) === 'yes';
 }

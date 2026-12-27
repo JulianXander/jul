@@ -1,6 +1,6 @@
 import { CheckResult, getTypeInfo } from 'jul-compiler/out/checker/check-result.js';
 import { CompletionItem, CompletionItemKind, InsertTextFormat } from 'vscode-languageserver-types';
-import { asFunctionType, asParametersType, dereferenceNameFromObject, getInstanceFieldsType, isDictionaryLiteralType, isFunctionType, isListType, isParameterReference, isParametersType, isSubtypeOf, isTextLiteralType, isTupleType, isTypeOfType, resolveAlias, resolvePlaceholders, typeToString } from 'jul-compiler/out/checker/type-algebra.js';
+import { asFunctionType, asParametersType, dereferenceNameFromObject, getInstanceFieldsType, isDictionaryLiteralType, isFunctionType, isListType, isParameterReference, isParametersType, isSubtypeOf, isTextLiteralType, isTupleType, isTypeOfType, resolveAlias, upperBoundOf, typeToString } from 'jul-compiler/out/checker/type-algebra.js';
 import {
 	CompileTimeDictionary,
 	CompileTimeType,
@@ -194,7 +194,7 @@ export function getLambdaCompletionItem(
 		return undefined;
 	}
 	const rawExpectedType = getExpectedArgumentType(checkResult, functionCall, rowIndex, columnIndex);
-	const expectedType = rawExpectedType && asFunctionType(resolvePlaceholders(rawExpectedType));
+	const expectedType = rawExpectedType && asFunctionType(upperBoundOf(rawExpectedType));
 	const expectedParameters = expectedType && asParametersType(expectedType.ParamsType);
 	if (!expectedParameters) {
 		return undefined;
@@ -646,7 +646,7 @@ function symbolsToCompletionItems(
 				}
 				const symbolTypeInfo = getScopeSymbolTypeInfo(checkResult, symbol);
 				// Angezeigt wird der Typ mit Aliasnamen, gefragt wird der aufgelöste.
-				const displayedType = symbolTypeInfo && resolvePlaceholders(symbolTypeInfo.type);
+				const displayedType = symbolTypeInfo && upperBoundOf(symbolTypeInfo.type);
 				const symbolType = displayedType && resolveAlias(displayedType);
 				const isFunction = isFunctionType(symbolType);
 				const sortText = getCompletionSortText(name, isTypeSymbol(symbolType), positionKind);

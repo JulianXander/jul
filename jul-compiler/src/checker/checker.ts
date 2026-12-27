@@ -166,7 +166,7 @@ import {
 	awaitsCallSite,
 	mapElementsFromTypes,
 	resolveAlias,
-	resolvePlaceholders,
+	upperBoundOf,
 	resolveValueTerms,
 	setInstanceFieldsType,
 	splitReceiver,
@@ -212,7 +212,7 @@ function recordFieldReference(
 function getDeclaredFieldSymbols(sourceType: CompileTimeType, fieldName: string): FieldSymbolLocation[] {
 	const fieldSymbols = getFieldSymbolsFromDictionaryType(sourceType, fieldName);
 	if (!fieldSymbols.length) {
-		getFieldSymbolsFromDictionaryType(resolvePlaceholders(sourceType), fieldName, fieldSymbols);
+		getFieldSymbolsFromDictionaryType(upperBoundOf(sourceType), fieldName, fieldSymbols);
 	}
 	return fieldSymbols.filter(fieldSymbol => fieldSymbol.filePath !== '');
 }
@@ -1304,7 +1304,7 @@ function withCompletedStream(typeInfo: TypeInfo, scope: SymbolTable, name: strin
 		return typeInfo;
 	}
 	const rawType = typeInfo.type;
-	const resolved = resolveAlias(resolvePlaceholders(rawType));
+	const resolved = resolveAlias(upperBoundOf(rawType));
 	if (resolved.julType !== 'stream' || resolved.finite) {
 		return typeInfo;
 	}
@@ -1727,7 +1727,7 @@ function withNarrowedCondition(
 	const getSubjectNarrowedType = createLazyType(() => {
 		// Aufgelöst: Ein Parameter steht hier noch als Platzhalter, und unter Not entscheidet die
 		// Typalgebra die Zuweisung erst über den aufgelösten Typ.
-		const currentType = resolvePlaceholders((subjectPath && getNarrowedType(narrowedTypes, subjectPath.symbol, subjectPath.keys))
+		const currentType = upperBoundOf((subjectPath && getNarrowedType(narrowedTypes, subjectPath.symbol, subjectPath.keys))
 			?? getTypeInfo(checkResult, subject)?.type
 			?? builtinAny);
 		const conditionType = getConditionType();
@@ -2169,7 +2169,7 @@ function getPredicateFacts(
 	// auch der Error eines nicht erschöpfenden branchings matchen, für einen Wert, den kein
 	// branch nennt - ifTrue wäre dann zu klein. Steht hinter den Formprüfungen, weil es die
 	// einzige teure Bedingung ist.
-	if (isSubtypeOf(resolvePlaceholders(returnType), builtinBoolean) !== 'yes') {
+	if (isSubtypeOf(upperBoundOf(returnType), builtinBoolean) !== 'yes') {
 		return undefined;
 	}
 	const ifTrueTypes: CompileTimeType[] = [];
@@ -2249,7 +2249,7 @@ function getPredicateFactsFromCall(
 ): PredicateFacts | undefined {
 	const facts = getParameterFactsOfCall(checkResult, call, parameterName);
 	if (!facts
-		|| isSubtypeOf(resolvePlaceholders(returnType), builtinBoolean) !== 'yes') {
+		|| isSubtypeOf(upperBoundOf(returnType), builtinBoolean) !== 'yes') {
 		return undefined;
 	}
 	return facts;
@@ -2368,7 +2368,7 @@ function getPredicateCall(checkResult: CheckResult, call: ParseFunctionCall): Pr
 	const hasOnlySingletonOthers = args.every((otherArgument, index) =>
 		index === parameterIndex
 		|| (getTypeInfo(checkResult, otherArgument) !== undefined
-			&& isSingletonValue(resolveAlias(resolvePlaceholders(getTypeInfo(checkResult, otherArgument)!.type)))));
+			&& isSingletonValue(resolveAlias(upperBoundOf(getTypeInfo(checkResult, otherArgument)!.type)))));
 	if (!hasOnlySingletonOthers) {
 		return undefined;
 	}
@@ -2710,7 +2710,7 @@ function inferType(
 			}
 			const branches = expression.branches;
 			// Der Rest vor jedem branch, siehe branch-coverage.ts. Die Verengung im Rumpf liest ihn.
-			let coverage = createBranchCoverage(getTypeInfo(checkContext.result, args) && resolvePlaceholders(getTypeInfo(checkContext.result, args)!.type));
+			let coverage = createBranchCoverage(getTypeInfo(checkContext.result, args) && upperBoundOf(getTypeInfo(checkContext.result, args)!.type));
 			branches.forEach(branch => {
 				checkContext.result.coverageBeforeBranch.set(branch.id!, coverage);
 				setInferredType(branch, typeContext, undefined, checkContext);
@@ -2989,7 +2989,7 @@ function inferType(
 				// fest (a/x), und die Position ginge verloren. Schließt der Typ der Quelle benannte
 				// Felder aus, ist jedes Argument ein Array, gelesen wird also über die Position.
 				const readsByPosition = awaitsCallSite(valueType)
-					&& !canHaveFieldsBesideEmpty(resolvePlaceholders(valueType));
+					&& !canHaveFieldsBesideEmpty(upperBoundOf(valueType));
 				const fieldType = (readsByPosition
 					? dereferenceKeyFromRawSource(index + 1, valueType)
 					: dereferenceKeyFromRawSource(referenceName, valueType)
@@ -2998,7 +2998,7 @@ function inferType(
 					allFieldsResolved = false;
 					errors.push({
 						code: ErrorCode.dereferenceFailed,
-						message: `Failed to dereference '${referenceName}' in type ${typeToString(resolvePlaceholders(valueType), 0, 0)}`,
+						message: `Failed to dereference '${referenceName}' in type ${typeToString(upperBoundOf(valueType), 0, 0)}`,
 						startRowIndex: field.startRowIndex,
 						startColumnIndex: field.startColumnIndex,
 						endRowIndex: field.endRowIndex,
@@ -3148,11 +3148,11 @@ function inferType(
 					}
 					case 'spread': {
 						setInferredType(field.value, typeContext, undefined, checkContext);
-						// resolvePlaceholders/valueOf nötig: die Quelle steht als Typausdruck
+						// upperBoundOf/valueOf nötig: die Quelle steht als Typausdruck
 						// (TypeOf(dictionaryLiteral)) da, nicht als Wert - dieselbe Begründung
 						// wie beim Spread in case 'dictionary'.
 						const spreadType = getTypeInfo(checkContext.result, field.value)
-							&& resolveAlias(valueOf(resolvePlaceholders(getTypeInfo(checkContext.result, field.value)!.type)));
+							&& resolveAlias(valueOf(upperBoundOf(getTypeInfo(checkContext.result, field.value)!.type)));
 						if (isDictionaryLiteralType(spreadType)) {
 							for (const key in spreadType.Fields) {
 								fields[key] = getOwnLiteralField(spreadType.Fields, key)!;
@@ -3232,7 +3232,7 @@ function inferType(
 			// Wie typeNotProven nur mit warnUnknown. Ein rekursiver Aufruf sieht den eigenen Typ erst nach
 			// dem Rumpf: bis dahin ist er Any, aber nicht unsicher.
 			if (checkContext.warnUnknown
-				&& resolveAlias(resolvePlaceholders(getTypeInfo(checkContext.result, functionExpression)!.type)).julType === 'any'
+				&& resolveAlias(upperBoundOf(getTypeInfo(checkContext.result, functionExpression)!.type)).julType === 'any'
 				&& !(functionExpression.type === 'reference'
 					&& isSelfReference(functionExpression, functionExpression.name.name))) {
 				errors.push({
@@ -3370,7 +3370,7 @@ function inferType(
 			// Ein Parameter mit Funktionstyp ist eine Referenz, deren Stelligkeit erst aufgelöst
 			// bekannt ist. Aufgelöst wird nur dann, weil es sonst jeden Aufruf verteuert.
 			const discardCheckParamsType = paramsType.julType === 'any' && isFunction
-				? getParamsType(resolvePlaceholders(functionType))
+				? getParamsType(upperBoundOf(functionType))
 				: paramsType;
 			checkDiscardedArguments(args, discardCheckParamsType, !!prefixArgument, errors);
 			// Ein rekursiver Aufruf sieht den eigenen Typ erst nach dem Rumpf: Seine Parameternamen stehen
@@ -3464,7 +3464,7 @@ function inferType(
 			if (branching?.type === 'branching') {
 				// Fehlt der Rest (der branch wird außerhalb der Reihenfolge inferiert), verengt nur der Kopf.
 				const coverage = checkContext.result.coverageBeforeBranch.get(expression.id!)
-					?? createBranchCoverage(getTypeInfo(checkContext.result, branching.args) && resolvePlaceholders(getTypeInfo(checkContext.result, branching.args)!.type));
+					?? createBranchCoverage(getTypeInfo(checkContext.result, branching.args) && upperBoundOf(getTypeInfo(checkContext.result, branching.args)!.type));
 				const head = getBranchHead(paramsTypeValue);
 				getWrittenArguments(branching.args)?.forEach((argument, argumentIndex) => {
 					// Der Parameter an dieser Stelle ist das Argument, er bekommt im Rumpf denselben Typ:
@@ -3781,7 +3781,7 @@ function inferType(
 					if (nestedKey.name < 1) {
 						return { type: builtinInvalid };
 					}
-					const sourceType = resolvePlaceholders(getTypeInfo(checkContext.result, source)!.type);
+					const sourceType = upperBoundOf(getTypeInfo(checkContext.result, source)!.type);
 					// Auf dem rohen Typ. Ohne Treffer auf dem aufgelösten nachsehen, bevor der Index als
 					// daneben gilt.
 					const dereferencedType = dereferenceKeyFromRawSource(nestedKey.name, getTypeInfo(checkContext.result, source)!.type)?.type
@@ -3815,7 +3815,7 @@ function inferType(
 					if (!fieldName) {
 						return { type: builtinAny };
 					}
-					const sourceType = resolvePlaceholders(getTypeInfo(checkContext.result, source)!.type);
+					const sourceType = upperBoundOf(getTypeInfo(checkContext.result, source)!.type);
 					// Wie beim Index: erst auf dem rohen Typ, ohne Treffer auf dem aufgelösten, bevor das
 					// Feld als fehlend gilt.
 					const rawDereferencedType = dereferenceKeyFromRawSource(fieldName, getTypeInfo(checkContext.result, source)!.type)?.type;
@@ -4120,7 +4120,7 @@ function inferRegexLiteralType(
 			parts.push({ groups: [] });
 			return;
 		}
-		const resolved = resolveAlias(resolvePlaceholders(partType));
+		const resolved = resolveAlias(upperBoundOf(partType));
 		parts.push({ groups: resolved.julType === 'regex' ? resolved.Groups : undefined });
 	});
 	const analysis = analyzeRegex(parts);
@@ -4624,7 +4624,7 @@ function checkImportType(
 	const importedType = importedDocument.untyped
 		? getUntypedFileType(importedDocument)
 		: getImportedType(importedDocument);
-	const assignability = isTypeAssignable(resolvePlaceholders(importedType), declaredType);
+	const assignability = isTypeAssignable(upperBoundOf(importedType), declaredType);
 	if (assignability.assignable === 'yes') {
 		return;
 	}
@@ -5409,7 +5409,7 @@ function checkConstantAssert(
 	if (argTypes?.length !== 2) {
 		return;
 	}
-	const conditionType = resolveAlias(resolvePlaceholders(argTypes[1]!));
+	const conditionType = resolveAlias(upperBoundOf(argTypes[1]!));
 	if (conditionType.julType !== 'booleanLiteral') {
 		return;
 	}
@@ -5561,7 +5561,7 @@ function getFoldedCallText(checkResult: CheckResult, call: ParseFunctionCall): s
 	if (!argTypes) {
 		return undefined;
 	}
-	const argsText = argTypes.map(argType => typeToString(resolvePlaceholders(argType), 0, 1)).join(' ');
+	const argsText = argTypes.map(argType => typeToString(upperBoundOf(argType), 0, 1)).join(' ');
 	return `${functionExpression.name.name}(${argsText})`;
 }
 
@@ -5873,7 +5873,7 @@ function checkSpreadArgument(
 			? writtenArgs.fields.filter((field): field is ParseSpreadValueExpression => field.type === 'spread')
 			: [];
 	spreads.forEach(spread => {
-		const sourceType = getTypeInfo(checkResult, spread.value) && resolvePlaceholders(getTypeInfo(checkResult, spread.value)!.type);
+		const sourceType = getTypeInfo(checkResult, spread.value) && upperBoundOf(getTypeInfo(checkResult, spread.value)!.type);
 		if (sourceType && getSpreadElementTypes(sourceType)) {
 			return;
 		}
@@ -5902,7 +5902,7 @@ function checkParamsTypeIsCollection(
 	if (params.type === 'parameters') {
 		return;
 	}
-	const paramsType = valueOf(getTypeInfo(checkResult, params) && resolvePlaceholders(getTypeInfo(checkResult, params)!.type));
+	const paramsType = valueOf(getTypeInfo(checkResult, params) && upperBoundOf(getTypeInfo(checkResult, params)!.type));
 	if (!isDefinitelyNotCollectionType(paramsType)) {
 		return;
 	}
@@ -5933,7 +5933,7 @@ function checkTypeHeadPredicates(
 		if (value.type === 'spread') {
 			return;
 		}
-		const valueType = getTypeInfo(checkResult, value) && resolveAlias(resolvePlaceholders(getTypeInfo(checkResult, value)!.type));
+		const valueType = getTypeInfo(checkResult, value) && resolveAlias(upperBoundOf(getTypeInfo(checkResult, value)!.type));
 		if (!isFunctionType(valueType)) {
 			return;
 		}
@@ -6086,7 +6086,7 @@ function getCalledFunctionType(possibleFunctionType: CompileTimeType | undefined
 	}
 	// Ein anderer offener Verweis (ein Feld eines Parameters, TypeOf(callback)) steht für seine Schranke.
 	if (functionType && awaitsCallSite(functionType)) {
-		const declaredFunctionType = resolveAlias(resolvePlaceholders(functionType));
+		const declaredFunctionType = resolveAlias(upperBoundOf(functionType));
 		return isFunctionType(declaredFunctionType)
 			? declaredFunctionType
 			: undefined;
@@ -6166,7 +6166,7 @@ function reportUnknown(
 	checkContext.file.errors.push({
 		code: ErrorCode.typeNotProven,
 		message: `${subject} type can not be verified.
-Can not prove that ${typeToString(resolvePlaceholders(source), 0, 1, true)} is assignable to ${typeToString(resolvePlaceholders(target), 0, 1)}.`,
+Can not prove that ${typeToString(upperBoundOf(source), 0, 1, true)} is assignable to ${typeToString(upperBoundOf(target), 0, 1)}.`,
 		startRowIndex: position.startRowIndex,
 		startColumnIndex: position.startColumnIndex,
 		endRowIndex: position.endRowIndex,
@@ -6392,7 +6392,7 @@ function checkTypeGuardIsType(
 	typeGuard: ParseValueExpression,
 	errors: CompilerError[],
 ): void {
-	const typeGuardType = resolvePlaceholders(getTypeInfo(checkResult, typeGuard)!.type);
+	const typeGuardType = upperBoundOf(getTypeInfo(checkResult, typeGuard)!.type);
 	const typeGuardAssignability = isTypeAssignable(typeGuardType, builtinType);
 	if (typeGuardAssignability.assignable === 'no') {
 		errors.push({
@@ -6477,7 +6477,7 @@ function checkIsFunction(
 	message: string,
 	errors: CompilerError[],
 ): boolean {
-	const functionAssignability = isTypeAssignable(resolvePlaceholders(getTypeInfo(checkResult, expression)!.type), anyFunctionType);
+	const functionAssignability = isTypeAssignable(upperBoundOf(getTypeInfo(checkResult, expression)!.type), anyFunctionType);
 	if (functionAssignability.assignable === 'no') {
 		errors.push({
 			code: code,

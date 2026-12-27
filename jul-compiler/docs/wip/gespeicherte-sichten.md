@@ -36,7 +36,7 @@ Jeder Schritt mit rotem Test vorher, Bench vorher und nachher, yugioh und Beispi
    Schritt 1 gehört auch `(p: [Integer Integer]) :> [TypeOf(p)/1 TypeOf(p)/2 Integer] => [...p 1]`
    dazu: Bisher passte es nur, weil `TypeOf(p)/1` `invalid` war, jetzt meldet die aufgelöste Quelle
    „Can not assign Integer to TypeOf(p)/1“.
-5. **`resolvePlaceholders` nicht mehr exportieren.** Die verbleibenden Zugriffe (Felder, Elemente der
+5. **`upperBoundOf` nicht mehr exportieren.** Die verbleibenden Zugriffe (Felder, Elemente der
    Schranke) als Funktionen der Typalgebra anbieten, die roh nehmen. Dann kann außerhalb der
    Typalgebra niemand eine Sicht erzeugen, und die Marke `UpperBoundView` wird überflüssig.
 
@@ -47,7 +47,7 @@ Jeder Schritt mit rotem Test vorher, Bench vorher und nachher, yugioh und Beispi
   (Fall `typeOf` in `dereferenceIndexFromObject`). Ob ein Name ein Feld ist, entscheidet die Menge
   `typePropertyNames`: Außer diesen Namen kennt `typePropertyAccess` nur Felder eines Records und
   Parameter, und die hat der Wert genauso.
-  - Verworfen: die Schranke lesen und nur bei einem Record vereinheitlichen. `resolvePlaceholders`
+  - Verworfen: die Schranke lesen und nur bei einem Record vereinheitlichen. `upperBoundOf`
     ohne den Kontext der laufenden Traversierung wirft bei einem gebundenen Parameter (Callback in
     der Signatur von `combine$`), und am Aufruf fehlt ihm der Kontext des geöffneten Callbacks.
   - Messung gepaart gegen HEAD (`a0a79725`), je drei Läufe: 26,9 / 26,3 / 26,5 s gegen
@@ -71,14 +71,14 @@ Jeder Schritt mit rotem Test vorher, Bench vorher und nachher, yugioh und Beispi
     Sonst bekam eine Liste hinter `And(TypeOf(s) …)/chain` keinen Längenterm, und `lastElement` danach
     verlor, dass das letzte Element da ist (ein Fehler in yugioh).
   - Damit ist auch Punkt 7 aus CHECKER-AUDIT gelöst: `name([name = §Bob§])` hat den Typ `§Bob§`.
-  - Zähler in yugioh: `resolvePlaceholders` 4,99 → 5,12 Mio. (+2,6 %), `getTypeError` 4,91 → 5,05 Mio.
+  - Zähler in yugioh: `upperBoundOf` 4,99 → 5,12 Mio. (+2,6 %), `getTypeError` 4,91 → 5,05 Mio.
     (+2,9 %). Laufzeit gepaart messen, wenn alle Schritte fertig sind.
 - **Schritt 3 umgesetzt** (27.12.2026). `describeRecordByAccesses` in `checker/type-algebra.ts`, beim
   Dictionary-Spread einer Quelle mit Platzhalter. Jedes Feld der Schranke wird zum Zugriff auf die
   Quelle. In einer Union von Records behält ein Zweig für die Felder, die nicht in allen Zweigen mit
   demselben Typ stehen, zusätzlich seinen Feldtyp (`And(TypeOf(s)/a Integer)`). Sonst wäre jeder
   Zugriff die Union aller Zweige, und die Zweige wären nicht mehr zu unterscheiden.
-  - Zähler: core-lib +2 % (`resolvePlaceholders` 3708 → 3786), im Stressmuster `stateMachine`
+  - Zähler: core-lib +2 % (`upperBoundOf` 3708 → 3786), im Stressmuster `stateMachine`
     `getTypeError` 651 → 1390 gegenüber HEAD. Die Zugriffe laufen einzeln gegen jeden Zweig von
     `UiState`. Das And für Felder, die in allen Zweigen gleich sind, wegzulassen, brachte nur 1490 →
     1390. yugioh, Beispiele und Language-Server-Snapshot unverändert.

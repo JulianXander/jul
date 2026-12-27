@@ -129,7 +129,7 @@ bis ein Aufruf sie liefert.
 - **Eine Traversierung, vier Betriebsarten** (`traversePlaceholders`, `TraversalMode`): Einsetzen am
   Aufruf (`dereferenceArgumentTypesNested`), Ausrechnen (`resolveValueTerms`: `LengthOf`, `KeyOf` und
   Feldpfade über einen Parameter werden zu ihrem Wert-Term, jeder andere Platzhalter bleibt roh),
-  Nähern (`resolvePlaceholders`, die Schranken-Sicht) und Anzeigen (`toDisplayType`, Hover). Einsetzen
+  Nähern (`upperBoundOf`, die Schranken-Sicht) und Anzeigen (`toDisplayType`, Hover). Einsetzen
   und Ausrechnen sind exakt. Gefaltet wird nur in den Operationen selbst. Je Betriebsart verschieden
   sind nur das Blatt `parameterReference`, `LengthOf`/`KeyOf` und die bedingten Typen.
 - **Zwei Fragen nach „offen“:** `awaitsCallSite` fragt, ob der Typ *als Ganzes* noch auf den Aufrufort
@@ -204,7 +204,7 @@ zusagt (Felder, Elemente, Parameter eines Funktionstyps). Die Schranke sagt, was
 *mindestens* hat, nicht, welcher Typ er *ist*.
 
 Die Regel greift nur, wenn die Relation das offene Ziel zu sehen bekommt. Wer das Ziel vorher mit
-`resolvePlaceholders` auflöst, vergleicht gegen die Schranke, und falscher Code geht still durch.
+`upperBoundOf` auflöst, vergleicht gegen die Schranke, und falscher Code geht still durch.
 Deshalb ist die Schranken-Sicht kein Ziel einer Relation, siehe unten.
 
 ### Die Schranken-Sicht
@@ -215,7 +215,7 @@ Es gibt drei Sorten von Typen, und sie werden nicht gemischt:
 |---|---|---|---|
 | roh, offen | Inferenz, Deklaration | ja, rigid | ja |
 | mit Argumenten eingesetzt | `dereferenceArgumentTypesNested` | ja, der genaue Typ des Aufrufs | ja |
-| gegen Schranken genähert | `resolvePlaceholders` | nur zum Ausschließen | nein, außer den Stellen unter Fallen |
+| gegen Schranken genähert | `upperBoundOf` | nur zum Ausschließen | nein, außer den Stellen unter Fallen |
 
 Die Sicht beantwortet Fragen des Rumpfs: Was hat ein Wert mindestens (Felder, Parameter eines
 Funktionstyps, Elemente)? Als Quelle ist sie richtig. Gegen ein offenes Ziel gibt es zwei Fragen:
@@ -228,7 +228,7 @@ Funktionstyps, Elemente)? Als Quelle ist sie richtig. Gegen ein offenes Ziel gib
   `TypeOf(x)` mit `x: Any` passt rigid nicht, ein Aufrufer darf aber Empty übergeben.
 
 Ein Ja gegen die Sicht heißt nur „passt für irgendeinen Aufrufer“ und ist für keine der beiden Fragen
-die Antwort. `resolvePlaceholders` liefert deshalb eine `UpperBoundView` (eine Marke ohne
+die Antwort. `upperBoundOf` liefert deshalb eine `UpperBoundView` (eine Marke ohne
 Laufzeitkosten). Ziele von Relationen und Speicherstellen nehmen sie nicht an (`NoUpperBoundView`),
 gewollt umgewandelt wird nur in `isNeverAssignable`. Die Marke findet nur direkte Flüsse, ein
 abgeleiteter Wert verliert sie.
@@ -358,7 +358,7 @@ Schnitt (`getLookupType`). Ein Feld zu verengen beweist auch etwas über die Que
   nachschlägt und anhand des anderen entscheidet, bekommt Falschfehler: die Verengung erzeugt im
   rohen Typ ein `and` mit Platzhalter, auf dem `dereferenceNameFromObject` nur einen aufgeschobenen
   Zugriff liefert, während die Sicht ein `dictionaryLiteral` mit dem gesuchten Feld ist.
-- **Ein aufgelöster Typ hat seine Generizität verloren.** `resolvePlaceholders` macht aus einem
+- **Ein aufgelöster Typ hat seine Generizität verloren.** `upperBoundOf` macht aus einem
   Platzhalter wie `TypeOf(a)/ElementType` den deklarierten Typ, aus Nicht-Auflösbarem `Any`. Nur die
   eigenen Parameter eines Funktionstyps darin bleiben gebunden: `(x: Integer) :> TypeOf(x)` übersteht
   das Auflösen, `TypeOf(a)` als freier Verweis auf einen Parameter des Rumpfs nicht. Als Ziel einer
@@ -373,7 +373,7 @@ Schnitt (`getLookupType`). Ein Feld zu verengen beweist auch etwas über die Que
   müssen sich zwischen beiden entscheiden und nicht beides mischen. Zum Nachschlagen eines Feldes
   oder Index gibt es `getLookupType`: Es löst ein `and` oder `or` mit Platzhalter auf (die Form, in
   der eine Verengung den Parameter ablegt), ein bloßer Platzhalter bleibt roh. Wer nachschlägt,
-  ruft nicht selbst `resolvePlaceholders` auf und fragt nicht nur auf `and`. Ein `and` in einer Hülle
+  ruft nicht selbst `upperBoundOf` auf und fragt nicht nur auf `and`. Ein `and` in einer Hülle
   (`TypeOf(values)/ElementType` mit verengtem Argument) erreicht `getLookupType` nicht. Dafür haben
   die Dereferenzierungen der Typalgebra selbst einen `and`-Fall (`dereferenceFromIntersection`): Mit
   Platzhalter wartet der Schnitt als Ganzes, ohne verteilt sich der Zugriff auf die Operanden.

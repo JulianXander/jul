@@ -739,7 +739,7 @@ function forEachOf<T>(
 export interface TypeInfo {
 	/**
 	 * Der Typ mit intakten Platzhaltern (parameterReference, access).
-	 * Für Prüfung und Anzeige stattdessen resolvePlaceholders() aufrufen - das löst die Platzhalter
+	 * Für Prüfung und Anzeige stattdessen upperBoundOf() aufrufen - das löst die Platzhalter
 	 * auf, wirft dabei aber Nicht-Auflösbares auf Any.
 	 */
 	type: NoUpperBoundView;
@@ -957,7 +957,7 @@ function getIds(types: readonly CompileTimeType[]): string {
 
 declare const upperBoundView: unique symbol;
 /**
- * Ein Typ, gegen die Schranken seiner Platzhalter aufgelöst (resolvePlaceholders). Als Quelle einer
+ * Ein Typ, gegen die Schranken seiner Platzhalter aufgelöst (upperBoundOf). Als Quelle einer
  * Relation richtig, als Ziel nur zum Ausschließen (isNeverAssignable), gespeichert nie. Die Marke
  * existiert nur für TypeScript. Sie geht verloren, sobald aus der Sicht ein neuer Typ gebaut wird.
  */

@@ -1,5 +1,5 @@
 import { CheckResult, getExpectedType, getTypeInfo } from 'jul-compiler/out/checker/check-result.js';
-import { asParametersType, dereferenceIndexFromObject, dereferenceNameFromObject, isFunctionType, resolveAlias, resolvePlaceholders } from 'jul-compiler/out/checker/type-algebra.js';
+import { asParametersType, dereferenceIndexFromObject, dereferenceNameFromObject, isFunctionType, resolveAlias, upperBoundOf } from 'jul-compiler/out/checker/type-algebra.js';
 import { Positioned } from 'jul-compiler/out/compiler-errors.js';
 import { getCheckedEscapableName } from 'jul-compiler/out/parser/parser-utils.js';
 import {
@@ -31,10 +31,10 @@ export function pathToUri(path: string): string {
 
 /**
  * Für Fragen an den Typ (Felder, Parameter, ist es eine Funktion). Auch der Alias ist aufgelöst,
- * zur Anzeige mit Aliasnamen also resolvePlaceholders allein.
+ * zur Anzeige mit Aliasnamen also upperBoundOf allein.
  */
 export function getResolvedType(typeInfo: TypeInfo | undefined): ResolvedType | undefined {
-	return typeInfo && resolveAlias(resolvePlaceholders(typeInfo.type));
+	return typeInfo && resolveAlias(upperBoundOf(typeInfo.type));
 }
 
 /**

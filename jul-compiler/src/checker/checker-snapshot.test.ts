@@ -7,7 +7,7 @@ import { ParsedDocuments } from './checker.js';
 import { checkerStats, resetCheckerStats } from './checker-stats.js';
 import { checkTypes } from './checker.js';
 import { getSymbolTypeInfo, setTypeInfo } from './check-result.js';
-import { resolvePlaceholders, typeToString } from './type-algebra.js';
+import { upperBoundOf, typeToString } from './type-algebra.js';
 import { errorInfos } from '../compiler-errors.js';
 import { createInMemoryHost, loadFile } from '../project/project-loader.js';
 import { createFileSystemHost } from '../project/node-host.js';
@@ -78,7 +78,7 @@ function snapshotFile(filePath: string): string[] {
 	Object.keys(checked.symbols).sort().forEach(name => {
 		const typeInfo = getSymbolTypeInfo(parsed.checkResult!, checked.symbols[name]);
 		const typeString = typeInfo
-			? typeToString(resolvePlaceholders(typeInfo.type), 0, 0)
+			? typeToString(upperBoundOf(typeInfo.type), 0, 0)
 			: 'NO TYPE';
 		lines.push(`${name}: ${typeString.replaceAll('\n', ' ')}`);
 	});

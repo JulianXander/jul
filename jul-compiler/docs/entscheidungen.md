@@ -116,7 +116,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   - Eine eigene Rekursion für die Näherung wie `TypeApproximator` in Kotlin. Sie verdoppelte den
     Abstieg (Öffnen der Funktionstypen, Operationen), die Betriebsarten unterscheiden sich nur an drei
     Typarten.
-  - Die Sicht ohne Varianz (`resolvePlaceholders` ersetzte überall durch die Schranke). Unter `Not`
+  - Die Sicht ohne Varianz (`upperBoundOf` ersetzte überall durch die Schranke). Unter `Not`
     und an Funktionsparametern ist das eine Untermenge, `And(Integer Not(TypeOf(b)))` wurde `Never`.
   - Die Signatur eines Aufrufs gleich beim Prüfen zu bilden. Das zweite Einsetzen kostete etwa 4 %
     auf yugioh, sie entsteht erst beim Lesen (Hover, Signaturhilfe).
@@ -135,8 +135,8 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
     Die Projektion roh einzusetzen zeigte `TypeOf(values)/ElementType`, wo `values` das des Aufrufers
     meint. Es bleibt die Deklaration, wie bei Positionsargumenten.
 - **Messung** (yugioh, parse+check, HEAD und neuer Stand abwechselnd im selben Zeitraum): HEAD 26,2
-  und 26,4 s, neu 26,2 und 25,8 s, neutral. Zähler-Baseline: `resolvePlaceholders` 5261 → 4616,
-  `getTypeError` 5831 → 5916. Roher Empfänger: 26,3 → 25,7 s, neutral, `resolvePlaceholders`
+  und 26,4 s, neu 26,2 und 25,8 s, neutral. Zähler-Baseline: `upperBoundOf` 5261 → 4616,
+  `getTypeError` 5831 → 5916. Roher Empfänger: 26,3 → 25,7 s, neutral, `upperBoundOf`
   4616 → 3707, `getTypeError` 5916 → 6307.
 
 ## Fallunterscheidung als Formel über `TypeOf` statt bedingtem Typ
@@ -298,8 +298,8 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   höchstens eine Fortsetzung für nicht rekursive Aliase, kein Ersatz.
 - **Messung** (yugioh, A/B abwechselnd je zwei Runden): parse+check geteilt neu 1527 und 1541 ms, alt
   1542 und 1524 ms. Ungeteilt neu 25,9 und 25,8 s, alt 25,7 und 24,3 s, im Rauschen dieser Messung.
-  Die Zähler bleiben gleich (`inferType`, `resolvePlaceholders`, `getTypeError` je etwa −0,01 %), im
-  Test-Korpus `resolvePlaceholders` +0,1 %. Das erzeugte JS ist für die Runtime-Fixtures und
+  Die Zähler bleiben gleich (`inferType`, `upperBoundOf`, `getTypeError` je etwa −0,01 %), im
+  Test-Korpus `upperBoundOf` +0,1 %. Das erzeugte JS ist für die Runtime-Fixtures und
   yugioh byte-identisch, mit `search: Search` statt des ausgeschriebenen Typs unterscheidet es sich nur
   in Parameter-Metadaten. Language Server (completion, semanticTokens) ohne messbaren Unterschied. Ein
   Cache des aufgelösten Typs am Alias ist damit nicht nötig.
@@ -798,7 +798,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **`isNeverAssignable` bleibt `boolean`:** Es kennt nur „bewiesen“ und „nicht bewiesen“, sein Name
   sagt, wofür `true` steht.
 - **Messung:** yugioh parse+check 25,8 → 26,0 s (+1 %, im Rauschen), geteilt 1,77 → 1,61 s. Die Zähler
-  (`getTypeError`, `resolvePlaceholders`) sind unverändert, der Checker entscheidet gleich.
+  (`getTypeError`, `upperBoundOf`) sind unverändert, der Checker entscheidet gleich.
 
 ## Ein Typ ohne Wert ist Never
 

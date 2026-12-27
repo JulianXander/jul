@@ -1,4 +1,4 @@
 inferType: 7077
-resolvePlaceholders: 3772
+upperBoundOf: 3772
 getTypeError: 6341
 foldableCall: 397

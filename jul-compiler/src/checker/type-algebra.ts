@@ -507,7 +507,7 @@ const typeEqualsCache = new PairCache<boolean>(true);
 const typesOverlapCache = new PairCache<Ternary>(true);
 const unionCache = new Map<string, CompileTimeType>();
 const intersectionCache = new Map<string, CompileTimeType>();
-/** Das Ergebnis von resolvePlaceholders je Typ. Bei einem Typ ohne Platzhalter ist es der Typ selbst. */
+/** Das Ergebnis von upperBoundOf je Typ. Bei einem Typ ohne Platzhalter ist es der Typ selbst. */
 const resolvedTypes = new Map<number, CompileTimeType>();
 /** Wie resolvedTypes, aber nach unten genähert: an einer Stelle, an der sich die Richtung umkehrt. */
 const lowerResolvedTypes = new Map<number, CompileTimeType>();
@@ -1684,7 +1684,7 @@ export function openWithBounds(functionType: CompileTimeFunctionType, type: Comp
 	if (!containsPlaceholder(type)) {
 		return type;
 	}
-	return resolvePlaceholders(openWithIdentity(type, getOpeningIdentity(functionType)));
+	return upperBoundOf(openWithIdentity(type, getOpeningIdentity(functionType)));
 }
 
 /**
@@ -1959,7 +1959,7 @@ function dereferenceParameterFromArgumentType(
  * Dictionaries und Nachschlagen in einer Verengung (And).
  * Zum Nachschlagen eines Feldes oder Index gibt es getLookupType.
  */
-export function resolvePlaceholders(rawType: CompileTimeType): UpperBoundView {
+export function upperBoundOf(rawType: CompileTimeType): UpperBoundView {
 	return traversePlaceholders(rawType, undefined) as UpperBoundView;
 }
 
@@ -1983,14 +1983,14 @@ export function resolveValueTerms(rawType: CompileTimeType): CompileTimeType {
  * verteilt. dereferenceNameFromObject und dereferenceIndexFromObject kennen diese Formen nicht und
  * fielen auf Any. Ein bloßer Platzhalter bleibt roh: der Zugriff darauf liefert einen
  * aufgeschobenen Knoten, der für Generizität nötig ist.
- * Nur zum Nachschlagen und Prüfen, nie zum Speichern (siehe resolvePlaceholders).
+ * Nur zum Nachschlagen und Prüfen, nie zum Speichern (siehe upperBoundOf).
  */
 export function getLookupType(rawType: UpperBoundView): UpperBoundView;
 export function getLookupType(rawType: CompileTimeType): CompileTimeType;
 export function getLookupType(rawType: CompileTimeType): CompileTimeType {
 	return (rawType.julType === 'and' || rawType.julType === 'or')
 		&& awaitsCallSite(rawType)
-		? resolvePlaceholders(rawType)
+		? upperBoundOf(rawType)
 		: rawType;
 }
 
@@ -2030,7 +2030,7 @@ type MissingArgument = 'empty' | 'parameter';
  *   bleibt stehen.
  * - compute: Ausrechnen, was exakt feststeht (resolveValueTerms): die Term-Form von LengthOf und
  *   KeyOf, ein Parameter mit Literaltyp. Jeder andere Platzhalter bleibt stehen.
- * - approximate: Nähern gegen die Schranken (resolvePlaceholders), nach oben zur Schranke, nach unten
+ * - approximate: Nähern gegen die Schranken (upperBoundOf), nach oben zur Schranke, nach unten
  *   zu Never.
  * - display: für die Anzeige (toDisplayType). Wo die Schranke eine obere Schranke ist, steht sie, an
  *   einer Stelle mit umgekehrter Richtung bleibt der Name. Auch die eigenen Parameter eines
@@ -2048,7 +2048,7 @@ const displayMode: TraversalMode = { kind: 'display' };
 
 /**
  * Der Kontext einer Traversierung. undefined steht für das Nähern nach oben an der Wurzel, den
- * häufigsten Fall (resolvePlaceholders), der als einziger über resolvedTypes gecacht wird.
+ * häufigsten Fall (upperBoundOf), der als einziger über resolvedTypes gecacht wird.
  */
 interface TraversalContext {
 	mode: TraversalMode;
@@ -2183,7 +2183,7 @@ function enterFunctionType(context: TraversalContext | undefined, identity: Func
 /**
  * Die einzige Traversierung über einen Typbaum, die etwas ausrechnet. Ein Abstieg für alle drei
  * Betriebsarten (TraversalMode): Einsetzen (dereferenceArgumentTypesNested), Ausrechnen
- * (resolveValueTerms) und Nähern (resolvePlaceholders). Anders je Betriebsart sind nur das Blatt
+ * (resolveValueTerms) und Nähern (upperBoundOf). Anders je Betriebsart sind nur das Blatt
  * parameterReference, LengthOf/KeyOf und die bedingten Typen. Die Richtung der Stelle kehrt der Abstieg
  * an Not und an den Parametern eines Funktionstyps um. Schließen und Öffnen benennen nur um
  * (renameParameterReferences). In Funktionstypen steigt sie geöffnet ab,
@@ -2216,7 +2216,7 @@ function traversePlaceholders(
 			? lowerResolvedTypes
 			: resolvedTypes;
 	if (!context) {
-		checkerStats.resolvePlaceholders++;
+		checkerStats.upperBoundOf++;
 	}
 	const cached = cache.get(rawType.id);
 	if (cached) {
@@ -2510,7 +2510,7 @@ function traversePlaceholdersUncached(
 			// dieser Länge hängt, nicht mehr zur Liste.
 			const resolvedParameter = isDisplay(context)
 				? traversePlaceholders(dereferenced1, context)
-				: resolvePlaceholders(dereferenced1);
+				: upperBoundOf(dereferenced1);
 			return rawType.functionRef && hasTermChoice(resolvedParameter)
 				? withValueTerm(
 					resolvedParameter,
@@ -3056,8 +3056,8 @@ function dereferenceIndexRangeFromObject(
 		|| source.julType === 'and') {
 		return distributeOverChoices(source, choice => dereferenceIndexRangeFromObject(range, choice));
 	}
-	const start = resolveAlias(resolvePlaceholders(range.Start));
-	const end = resolveAlias(resolvePlaceholders(range.End));
+	const start = resolveAlias(upperBoundOf(range.Start));
+	const end = resolveAlias(upperBoundOf(range.End));
 	switch (source.julType) {
 		case 'empty':
 			return builtinEmpty;
@@ -3437,7 +3437,7 @@ function hasOpenShape(source: CompileTimeType): boolean {
 function describeOperationSource(source: CompileTimeOperationType): CompileTimeType {
 	return source.julType === 'concat'
 		? concatFromTypes(source.Sources.map(part => hasOpenShape(part) ? describeCollectionByAccesses(part) : part))
-		: resolvePlaceholders(source);
+		: upperBoundOf(source);
 }
 
 /**
@@ -4151,7 +4151,7 @@ function isOpenHead(head: CompileTimeType): boolean {
  * aufnehmen, weiter mit dem nächsten Zweig. Das Ergebnis ist die Union der aufgenommenen
  * Ergebnisse, ohne Treffer also Never.
  * Solange ein Operand noch Platzhalter enthält, bleibt der Knoten stehen und wird am Aufruf bzw.
- * per resolvePlaceholders erneut ausgewertet.
+ * per upperBoundOf erneut ausgewertet.
  */
 export function createConditionalType(
 	operands: CompileTimeType[],
@@ -4232,7 +4232,7 @@ function upperBoundsOverlap(first: CompileTimeType, second: CompileTimeType): Te
 		|| excludes(second, first)) {
 		return 'no';
 	}
-	return typesOverlap(resolvePlaceholders(first), resolvePlaceholders(second));
+	return typesOverlap(upperBoundOf(first), upperBoundOf(second));
 }
 
 /** Schließt first second aus, weil es Not(second) als Teil hat? */
@@ -6483,9 +6483,9 @@ export function isSubtypeOf(type: CompileTimeType, superType: NoUpperBoundView):
 export function isNeverAssignable(type: CompileTimeType, superType: CompileTimeType): boolean {
 	if (containsPlaceholder(type)) {
 		return upperBoundsOverlap(type, superType) === 'no'
-			&& resolvePlaceholders(type).julType !== 'never';
+			&& upperBoundOf(type).julType !== 'never';
 	}
-	return isTypeAssignable(type, upperBoundAsTarget(resolvePlaceholders(superType))).assignable === 'no';
+	return isTypeAssignable(type, upperBoundAsTarget(upperBoundOf(superType))).assignable === 'no';
 }
 
 /**
@@ -6578,7 +6578,7 @@ function isParameterAssignable(reference: ParameterReference, targetType: Compil
  * Schranke.
  */
 export function describeCollectionByAccesses(rawSource: CompileTimeType): CompileTimeType {
-	const choices = getResolvedChoices(resolvePlaceholders(rawSource));
+	const choices = getResolvedChoices(upperBoundOf(rawSource));
 	if (choices.length === 1) {
 		return describeCollectionChoiceByAccesses(rawSource, choices[0]!, new Set());
 	}
@@ -7233,7 +7233,7 @@ function isTypeAssignableByStructure(
 			// Kein einzelner choice reicht. Die Schnittmenge kann trotzdem passen, sichtbar
 			// wird das aber erst nach dem Auflösen: And(value Not(Empty)) mit
 			// value: Or([] Integer) ist Integer, kein einzelner choice sagt das.
-			const dereferencedArgumentsType = resolvePlaceholders(argumentsType);
+			const dereferencedArgumentsType = upperBoundOf(argumentsType);
 			if (dereferencedArgumentsType !== argumentsType) {
 				const dereferencedAssignability = isTypeAssignable(dereferencedArgumentsType, targetType);
 				// Ist ein choice unbekannt, beweist nur ein Ja der Schranken etwas. Gegen ein Or ebenso: Die
@@ -7272,7 +7272,7 @@ function isTypeAssignableByStructure(
 			// Source (z.B. parameterReference, weil argsType bewusst ungeprüft bleibt, siehe
 			// Aufrufer) gilt das nicht automatisch - erst auflösen und ggf. neu aufsplitten,
 			// bevor PositiveInteger unterstellt wird.
-			const dereferencedSource = resolvePlaceholders(argumentsType.Source);
+			const dereferencedSource = upperBoundOf(argumentsType.Source);
 			if (dereferencedSource !== argumentsType.Source) {
 				const dereferencedLength = shiftLength(getLengthFromType(dereferencedSource), argumentsType.Offset);
 				if (!typeEquals(dereferencedLength, argumentsType)) {

@@ -26,7 +26,7 @@ import { parseCode } from '../parser/parser.js';
 import { coreLibPath, parseFile } from '../project/node-host.js';
 import { checkTypes } from './checker.js';
 import { joinReceiver, builtInSymbols, coreLibCheckResult, getCallPurity, getCallPurityInfo, getNativeFieldsType, inferBodyPurity } from './checker.js';
-import { asFunctionType, openWithBounds, resolvePlaceholders, toDisplayType, typeToString } from './type-algebra.js';
+import { asFunctionType, openWithBounds, upperBoundOf, toDisplayType, typeToString } from './type-algebra.js';
 
 const expectCheck = reportAtCaller((code: string, { result, errors, filePath }: {
 	result?: ParseExpression[];
@@ -2605,11 +2605,11 @@ f = (state: State) :> Integer =>
 	// deren konkreten deklarierten Typ List(Text). Die unaufgelöste Referenz floss in
 	// firsts generische Rückgabetyp-Auflösung (TypeOf(values)/ElementType) und blieb
 	// dort hängen - getTypeErrors laxe access-Rückfallregel verschluckte den
-	// Fehler lautlos. Fix: resolvePlaceholders auf prefixArgumentType vor der Verwendung.
+	// Fehler lautlos. Fix: upperBoundOf auf prefixArgumentType vor der Verwendung.
 	// Wie core-lib (slice, filter, ...) via native deklariert - eine reine
 	// Signatur ohne Rumpf (case 'functionTypeLiteral'), damit der generische
 	// Rückgabetyp nicht wie bei einer echten Funktion mit Rumpf (case 'functionLiteral')
-	// schon bei der Deklaration über resolvePlaceholders fest verdrahtet wird.
+	// schon bei der Deklaration über upperBoundOf fest verdrahtet wird.
 	it('prefix-argument-resolves-to-declared-type-in-generic-return', () => {
 		expectCheck(`first = native(
 	(values: List(Any)) :> TypeOf(values)/ElementType
@@ -4370,7 +4370,7 @@ y: [Integer Text Boolean] = myConcat([1 §a§] [true])`);
 		expectCheck(`f = (a: List(Integer) b: List(Text)) :> Concat(TypeOf(a) TypeOf(b)) => [...a ...b]
 y: List(Or(Integer Text)) = f([1] [§a§])`);
 	});
-	// Ohne Annotation: Spread im Rumpf faltet heute eager mit resolvePlaceholders auf den
+	// Ohne Annotation: Spread im Rumpf faltet heute eager mit upperBoundOf auf den
 	// deklarierten Parametertyp (List(Any)), statt wie am Aufrufort mit
 	// dereferenceArgumentTypesNested die konkreten Argumenttypen einzusetzen - die
 	// Tuple-Arität geht verloren, obwohl Concat sie mit Annotation exakt berechnet
@@ -7197,7 +7197,7 @@ f(source)`;
 		const functionType = getTypeInfo(parsed.checkResult!, definition.value)?.type;
 		const rawReturnType = functionType && functionType.julType === 'function' ? functionType.ReturnType : undefined;
 		// Ohne Annotation bleibt der Rückgabetyp ein aufschiebbarer Concat-Knoten (für die
-		// präzise Auflösung am Aufrufort) - resolvePlaceholders liefert die deklarationsseitige,
+		// präzise Auflösung am Aufrufort) - upperBoundOf liefert die deklarationsseitige,
 		// verbreiterte Anzeige, wie beim Hover über die Funktion selbst.
 		const returnType = rawReturnType && functionType?.julType === 'function' ? openWithBounds(functionType, rawReturnType) : undefined;
 
@@ -7357,9 +7357,9 @@ f = (x: Text) :> List(Or(TypeOf(x) Integer)) => [x ...values]`);
 		const cType = getTypeInfo(parsed.checkResult!, cDef.value)?.type;
 		const bType = getTypeInfo(parsed.checkResult!, bDef.value)?.type;
 
-		expect(cType && typeToString(resolvePlaceholders(cType), 0, 5)).to.equal(
+		expect(cType && typeToString(upperBoundOf(cType), 0, 5)).to.equal(
 			'Or(Empty List(Integer))');
-		expect(bType && typeToString(resolvePlaceholders(bType), 0, 5)).to.equal(
+		expect(bType && typeToString(upperBoundOf(bType), 0, 5)).to.equal(
 			'Or(Empty List(Integer))');
 	});
 
@@ -7377,7 +7377,7 @@ c = 1.0`;
 		const typeOf = (index: number) => {
 			const def = parsed.checked?.expressions?.[index] as ParseSingleDefinition;
 			const type = getTypeInfo(parsed.checkResult!, def.value)?.type;
-			return type && typeToString(resolvePlaceholders(type), 0, 5);
+			return type && typeToString(upperBoundOf(type), 0, 5);
 		};
 		expect(typeOf(0)).to.equal(typeOf(1));
 		expect(typeOf(2)).to.equal('1');
@@ -7697,10 +7697,10 @@ f = (source: T) => [
 				'Sollte 3 Felder haben (a, b, c)');
 			// a und b sind die Felder genau dieses Arguments, ihre Schranken die Typen aus T.
 			expect(typeToString(returnType.FieldTypes['a']!, 0, 0)).to.equal('TypeOf(source)/a');
-			expect(resolvePlaceholders(openWithBounds(functionType!, returnType.FieldTypes['a']!)).julType).to.equal('integer',
+			expect(upperBoundOf(openWithBounds(functionType!, returnType.FieldTypes['a']!)).julType).to.equal('integer',
 				'Feld a sollte zu integer auflösen');
 			expect(typeToString(returnType.FieldTypes['b']!, 0, 0)).to.equal('TypeOf(source)/b');
-			expect(resolvePlaceholders(openWithBounds(functionType!, returnType.FieldTypes['b']!)).julType).to.equal('text',
+			expect(upperBoundOf(openWithBounds(functionType!, returnType.FieldTypes['b']!)).julType).to.equal('text',
 				'Feld b sollte zu text auflösen');
 			expect(returnType.FieldTypes['c']?.julType).to.equal('booleanLiteral',
 				'Feld c sollte booleanLiteral sein');
@@ -7726,7 +7726,7 @@ TargetType = [...SourceType z: Boolean]`;
 
 		const targetDef = parsed.checked?.expressions?.[1] as ParseSingleDefinition;
 		const targetType = getTypeInfo(parsed.checkResult!, targetDef.value)?.type;
-		expect(targetType && typeToString(resolvePlaceholders(targetType), 0, 0)).to.equal(
+		expect(targetType && typeToString(upperBoundOf(targetType), 0, 0)).to.equal(
 			'TypeOf([\n  x: Integer\n  y: Text\n  z: Boolean\n])');
 	});
 	// Die Tiefenregel in typeToString (nur die äußerste Ebene ausschreiben, darunter den Namen
@@ -7746,7 +7746,7 @@ Target = [
 
 		const targetDef = parsed.checked?.expressions?.[1] as ParseSingleDefinition;
 		const targetType = getTypeInfo(parsed.checkResult!, targetDef.value)?.type;
-		expect(targetType && typeToString(resolvePlaceholders(targetType), 0, 0)).to.equal(
+		expect(targetType && typeToString(upperBoundOf(targetType), 0, 0)).to.equal(
 			'TypeOf([\n  zone: ZoneIndex\n  zones: List(ZoneIndex)\n])');
 	});
 	// Ein benannter Union-Typ als Choice einer weiteren Union behält seinen Namen in der Anzeige,
@@ -7766,7 +7766,7 @@ Target = [
 
 		const targetDef = parsed.checked?.expressions?.[1] as ParseSingleDefinition;
 		const targetType = getTypeInfo(parsed.checkResult!, targetDef.value)?.type;
-		expect(targetType && typeToString(resolvePlaceholders(targetType), 0, 0)).to.equal(
+		expect(targetType && typeToString(upperBoundOf(targetType), 0, 0)).to.equal(
 			'TypeOf([\n  zone: Or(Empty ZoneIndex)\n  other: Integer\n])');
 	});
 	// And(X Obermenge) ändert die Menge nicht: createNormalizedIntersectionType liefert X, aber
@@ -7781,7 +7781,7 @@ Target = [
 		const expressions = parsed.checked?.expressions ?? [];
 		const targetDef = expressions[expressions.length - 1] as ParseSingleDefinition;
 		const targetType = getTypeInfo(parsed.checkResult!, targetDef.value)?.type;
-		expect(targetType && typeToString(resolvePlaceholders(targetType), 0, 0)).to.equal(
+		expect(targetType && typeToString(upperBoundOf(targetType), 0, 0)).to.equal(
 			`TypeOf([a: ${shown}])`);
 	});
 	it('type-alias-name-survives-intersection-with-superset', () => expectFieldAliasShown(
@@ -7810,7 +7810,7 @@ Target = [
 
 		const treeDef = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
 		const treeType = getTypeInfo(parsed.checkResult!, treeDef.value)?.type;
-		expect(treeType && typeToString(resolvePlaceholders(treeType), 0, 0)).to.equal(
+		expect(treeType && typeToString(upperBoundOf(treeType), 0, 0)).to.equal(
 			'TypeOf([\n  value: Integer\n  children: Or(Empty List(Tree))\n])');
 	});
 	// Gegenstück zum Tree-Test: eine Selbstreferenz, die durch keinen datentragenden Konstruktor
@@ -7888,7 +7888,7 @@ Both = Or(Tree Tree2)`;
 		expect(parsed.checked?.errors.map(error => error.code)).to.deep.equal([ErrorCode.typeNotProven]);
 	});
 	// Präfix-Argument eines Methodenaufrufs im Funktionsrumpf: `values` ist dort ein
-	// parameterReference, wird aber eager über resolvePlaceholders auf den deklarierten Typ
+	// parameterReference, wird aber eager über upperBoundOf auf den deklarierten Typ
 	// List(Any) zurückgefaltet. Damit steht der Rückgabetyp von `second` schon bei der
 	// Deklaration als Any fest, und der Aufruf mit einem konkreten Tuple kann die Präzision
 	// nicht mehr zurückholen - obwohl getElement sie über ElementAt(TypeOf(values) index)
@@ -7904,7 +7904,7 @@ result = [1 §a§].second()`;
 
 		const resultDef = parsed.checked?.expressions?.[1] as ParseSingleDefinition;
 		const resultType = getTypeInfo(parsed.checkResult!, resultDef.value)?.type;
-		expect(resultType && typeToString(resolvePlaceholders(resultType), 0, 0)).to.equal('§a§');
+		expect(resultType && typeToString(upperBoundOf(resultType), 0, 0)).to.equal('§a§');
 	});
 	// Gegenstück: der Index-/Namenszugriff hält den Platzhalter bereits, weil
 	// dereferenceIndexFromObject/dereferenceNameFromObject den rohen Typ zuerst probieren.
@@ -7920,7 +7920,7 @@ result = [1 §a§].second()`;
 
 		const resultDef = parsed.checked?.expressions?.[1] as ParseSingleDefinition;
 		const resultType = getTypeInfo(parsed.checkResult!, resultDef.value)?.type;
-		expect(resultType && typeToString(resolvePlaceholders(resultType), 0, 0)).to.equal('§a§');
+		expect(resultType && typeToString(upperBoundOf(resultType), 0, 0)).to.equal('§a§');
 	});
 	it('field-access-keeps-precision-until-call', () => {
 		const code = `getX = (o: [x: Any]) =>
@@ -7932,7 +7932,7 @@ result = [x = §a§].getX()`;
 
 		const resultDef = parsed.checked?.expressions?.[1] as ParseSingleDefinition;
 		const resultType = getTypeInfo(parsed.checkResult!, resultDef.value)?.type;
-		expect(resultType && typeToString(resolvePlaceholders(resultType), 0, 0)).to.equal('§a§');
+		expect(resultType && typeToString(upperBoundOf(resultType), 0, 0)).to.equal('§a§');
 	});
 	// Fund aus yugioh/game-logic.jul:136 (10.09.2026): cardEffect/mandatoryTriggers.getElement(
 	// effectIndex), effectIndex kommt aus einem Feld, das als Integer deklariert ist, nicht als
@@ -8922,7 +8922,7 @@ R = TypeOf(f)/ReturnType`)).to.equal('TypeOf(Or(Text Empty))');
 		expect(parsed.checked?.errors).to.have.lengthOf(1);
 		const def = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
 		const type = getTypeInfo(parsed.checkResult!, def.value)?.type;
-		expect(type && typeToString(resolvePlaceholders(type), 0, 5)).to.equal('Integer');
+		expect(type && typeToString(upperBoundOf(type), 0, 5)).to.equal('Integer');
 	});
 
 	//#endregion 5b
@@ -9133,7 +9133,7 @@ describe('bedingte Typen', () => {
 	function typeOfLastDefinition(checkResult: CheckResult, expressions: ParseExpression[]): string | undefined {
 		const last = expressions[expressions.length - 1] as ParseSingleDefinition;
 		const type = getTypeInfo(checkResult, last.value)?.type;
-		return type && typeToString(resolvePlaceholders(type), 0, 5);
+		return type && typeToString(upperBoundOf(type), 0, 5);
 	}
 
 	const expectConditional = reportAtCaller((code: string, { returnType, type, errors }: {

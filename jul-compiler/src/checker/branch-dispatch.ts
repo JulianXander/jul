@@ -7,7 +7,7 @@ import {
 	ParseValueExpression,
 	getOwnField,
 } from '../syntax-tree.js';
-import { isFunctionType, isParametersType, isSubtypeOf, resolveAlias, resolvePlaceholders } from './type-algebra.js';
+import { isFunctionType, isParametersType, isSubtypeOf, resolveAlias, upperBoundOf } from './type-algebra.js';
 
 /**
  * Welcher Test zur Laufzeit reicht, um die branches eines branchings auseinanderzuhalten.
@@ -115,7 +115,7 @@ export function getBranchDispatchOrFallback(checkResult: CheckResult, branching:
 	if (!argument) {
 		return { reason: 'arguments' };
 	}
-	const argumentType = getTypeInfo(checkResult, argument) && resolvePlaceholders(getTypeInfo(checkResult, argument)!.type);
+	const argumentType = getTypeInfo(checkResult, argument) && upperBoundOf(getTypeInfo(checkResult, argument)!.type);
 	if (!argumentType) {
 		return { reason: 'unknown' };
 	}
@@ -170,11 +170,11 @@ export function getBranchDispatchOrFallback(checkResult: CheckResult, branching:
  * undefined: Die Typen geben keinen billigeren Test her als den vollen Check.
  */
 export function getAssumeTest(valueType: CompileTimeType, targetType: CompileTimeType): BranchTest | undefined {
-	const members = getMembers(resolvePlaceholders(valueType));
+	const members = getMembers(upperBoundOf(valueType));
 	if (!members) {
 		return undefined;
 	}
-	const requirement = getRequirementForType(resolveAlias(resolvePlaceholders(targetType)));
+	const requirement = getRequirementForType(resolveAlias(upperBoundOf(targetType)));
 	if (!requirement) {
 		return undefined;
 	}

@@ -27,7 +27,7 @@ Handwerk ist stark, die Semantik noch nicht belastbar.
   praktizierte Rangfolge bei Kollisionen. Der Fall Auto-Spread → `?(x)` zeigt, dass die Prinzipien
   Entscheidungen tatsächlich ändern.
 - **Messkultur.** Bench mit Protokoll, Zähler-Gate, Checker-Snapshot, und die Einsicht, dass
-  Aufrufzahlen und Laufzeit verschiedene Größen sind (`resolvePlaceholders`: 99 % weniger Aufrufe,
+  Aufrufzahlen und Laufzeit verschiedene Größen sind (`upperBoundOf`: 99 % weniger Aufrufe,
   17 % weniger Zeit).
 - **Kohärente Kernideen.** Werte und Typen in einem Namensraum, strukturelle Typen als
   Anforderungen mit korrekter Kontravarianz, `Empty` als eigener Typ, Pattern Matching über

@@ -16,7 +16,7 @@ import {
 	isSubtypeOf,
 	isUnionType,
 	resolveAlias,
-	resolvePlaceholders,
+	upperBoundOf,
 	typeEquals,
 	typesOverlap,
 } from './type-algebra.js';
@@ -661,7 +661,7 @@ function mapBoundType(rawType: CompileTimeType, upper: boolean): CompileTimeType
 		}
 		default:
 			return upper
-				? resolvePlaceholders(type)
+				? upperBoundOf(type)
 				: type;
 	}
 }

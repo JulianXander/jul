@@ -85,7 +85,7 @@ Das Ergebnis ist die Union der aufgenommenen Zweig-Ergebnisse.
   Ebene verteilen lassen. Ohne ihn landen diese Fälle im catchAll und liefern fälschlich
   `Fraction`, also einen falschen und nicht bloß ungenauen Typ.
 - Ein Typ, der noch Platzhalter enthält, bleibt als Knoten stehen, bis die Argumente bekannt sind.
-  Wird er vorher gebraucht (Anzeige, Prüfung), löst `resolvePlaceholders` die Platzhalter wie
+  Wird er vorher gebraucht (Anzeige, Prüfung), löst `upperBoundOf` die Platzhalter wie
   überall über ihre Deklaration auf (`TypeOf(a)` mit `a: Rational` wird zu `Rational`), und
   danach wird normal ausgewertet. Was dann noch unbekannt ist, wird `Any`. `Any` überlappt jeden
   Kopf, ohne Teilmenge zu sein, und ergibt damit von selbst die Union aller Zweig-Ergebnisse, nie
@@ -135,10 +135,10 @@ Das Ergebnis ist die Union der aufgenommenen Zweig-Ergebnisse.
    (`add: (...args: List(Rational)) -> Rational`), nicht die `:?`-Zweige. Das ist
    lesbarer, und die Zweige helfen einem Aufrufer nicht. Den genauen Typ sieht er am Aufruf. So
    werden heute schon alle offenen Signaturen angezeigt (`getElement -> Any`,
-   `setElement -> List(Any)`, der Hover löst per `resolvePlaceholders` auf).
+   `setElement -> List(Any)`, der Hover löst per `upperBoundOf` auf).
 10. **Wie wird der Rumpf einer eigenen Funktion mit `-> … :?` geprüft?** Gegen
     die Union aller Zweige, ohne zusätzlichen Code. Der Fall `functionLiteral` prüft den Rumpf
-    schon heute gegen `resolvePlaceholders(deklariert)`. Der deklarierte Typ ist immer der
+    schon heute gegen `upperBoundOf(deklariert)`. Der deklarierte Typ ist immer der
     Rückgabetyp, ein offener Platzhalter wird je Aufruf neu aufgelöst. `conditional`
     fällt da hinein, genau wie `SumType` und `Concat(TypeOf(a) TypeOf(b))`. Weil der engere
     Rumpftyp den Aufrufer nicht mehr erreicht, ist `:?` der Weg, eine Abhängigkeit zwischen

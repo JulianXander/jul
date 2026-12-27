@@ -10,7 +10,7 @@ import {
 	ResolvedType,
 } from '../syntax-tree.js';
 import { last } from '../util.js';
-import { resolveAlias, resolvePlaceholders } from './type-algebra.js';
+import { resolveAlias, upperBoundOf } from './type-algebra.js';
 
 /**
  * Lebensdauer von Streams, siehe docs/stream-lifetimes.md: Ein Stream aus einer Quelle, die nicht
@@ -208,9 +208,9 @@ function resolveIfPlaceholder(type: CompileTimeType): ResolvedType {
 		case 'parameterReference':
 		case 'access':
 		case 'alias':
-			// resolvePlaceholders hält vor dem Ziel eines Alias an, ein Stream-Alias als Rückgabetyp
+			// upperBoundOf hält vor dem Ziel eines Alias an, ein Stream-Alias als Rückgabetyp
 			// wäre sonst kein Stream.
-			return resolveAlias(resolvePlaceholders(type));
+			return resolveAlias(upperBoundOf(type));
 		default:
 			return type;
 	}
