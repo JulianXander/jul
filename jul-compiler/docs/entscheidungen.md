@@ -800,6 +800,23 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Messung:** yugioh parse+check 25,8 → 26,0 s (+1 %, im Rauschen), geteilt 1,77 → 1,61 s. Die Zähler
   (`getTypeError`, `resolvePlaceholders`) sind unverändert, der Checker entscheidet gleich.
 
+## Ein Typ ohne Wert ist Never
+
+- **27.12.2026, angenommen** (Konstruktoren in `syntax-tree.ts`).
+- **Idee:** `List(Never)`, `Dictionary(Never)`, ein Tupel mit einer Position vom Typ `Never` und ein
+  Record mit einem Pflichtfeld vom Typ `Never` sind `Never`. Typen sind Mengen von Werten, zwei Typen
+  mit denselben Werten sind derselbe Typ. Eine Liste und ein Dictionary schließen das Leere aus
+  (`Empty` ist ein eigener Typ), ohne möglichen Wert gibt es sie also nicht.
+- **Anders als in TypeScript, Scala, Kotlin und Haskell:** Dort ist `never[]` bzw. `List[Nothing]` der
+  Typ der leeren Liste und hat einen Wert. In JUL ist das `Empty`.
+- **Warum normalisieren statt nur erkennen:** Ohne die Normalisierung sieht jede Stelle, die nach `Never`
+  fragt, einen leeren Typ nicht. Die Gesetze der Typalgebra mit offenen Typen fanden das:
+  `isNeverAssignable` meldete `List(And(Date TypeOf(u)))` mit `u: [Integer Integer]` als „passt für
+  keinen Aufrufer“ in eine Union, die genau diesen Typ nennt.
+- **Ausgenommen:** `Stream(Never)` ist ein Stream, der nichts liefert, und hat einen Wert. Ein optionales
+  Feld vom Typ `Never` darf fehlen, der Record besteht.
+- **Messung:** Zähler der core-lib leicht gesunken (`getTypeError` 6354 → 6341).
+
 ## Ältere Entscheidungen
 
 Bisher in den Themendokumenten verstreut, hier nur mit Kurzbegründung und Verweis.

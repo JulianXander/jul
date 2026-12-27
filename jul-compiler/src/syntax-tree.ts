@@ -1657,7 +1657,11 @@ export function createCompileTimeDictionaryType(
 	ElementType: CompileTimeType,
 	aliasName?: string,
 	Keys?: LengthTerm,
-): CompileTimeDictionaryType {
+): CompileTimeDictionaryType | NeverType {
+	// Ein Dictionary ist nie leer: Ohne möglichen Wert gibt es auch kein Dictionary.
+	if (ElementType.julType === 'never') {
+		return builtinNever;
+	}
 	const keysKey = Keys ? `,${Keys.id}` : '';
 	return internType(`dict:${ElementType.id},${aliasName === undefined ? '-' : aliasName.length + ':' + aliasName}${keysKey}`, id => ({
 		julType: 'dictionary',
@@ -1962,7 +1966,11 @@ export interface CompileTimeListType extends CompileTimeTypeBase {
 	Length: LengthTerm | undefined;
 }
 
-export function createCompileTimeListType(ElementType: CompileTimeType, Length?: LengthTerm): CompileTimeListType {
+export function createCompileTimeListType(ElementType: CompileTimeType, Length?: LengthTerm): CompileTimeListType | NeverType {
+	// Eine Liste ist nie leer: Ohne möglichen Wert gibt es auch keine Liste.
+	if (ElementType.julType === 'never') {
+		return builtinNever;
+	}
 	return internType(Length ? `list:${ElementType.id}:${Length.id}` : `list:${ElementType.id}`, id => ({
 		julType: 'list',
 		ElementType: ElementType,
@@ -2055,7 +2063,11 @@ export interface CompileTimeTupleType extends CompileTimeTypeBase {
 	ElementTypes: CompileTimeType[];
 }
 
-export function createCompileTimeTupleType(ElementTypes: CompileTimeType[]): CompileTimeTupleType {
+export function createCompileTimeTupleType(ElementTypes: CompileTimeType[]): CompileTimeTupleType | NeverType {
+	// Ohne möglichen Wert an einer Position gibt es auch kein Tupel.
+	if (ElementTypes.some(elementType => elementType.julType === 'never')) {
+		return builtinNever;
+	}
 	// Hash aus den Ids statt eines Schlüssel-Strings wie bei den Dictionary-Literalen: Tupel sind
 	// häufig (jede Argumentliste) und oft lang, der String kostete Bau, Hash und Speicher.
 	let hash = ElementTypes.length;

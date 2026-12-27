@@ -54,6 +54,7 @@ import {
 	createNormalizedUnionType,
 	dereferenceIndexFromObject,
 	dereferenceNameFromObject,
+	isNeverAssignable,
 	isSubtypeOf,
 	isTypeAssignable,
 	resolvePlaceholders,
@@ -1417,6 +1418,15 @@ describe('Gesetze der Typalgebra', () => {
 	it('ein Record mit einem Pflichtfeld vom Typ Never hat keinen Wert', () => {
 		expect(dictionary({ a: builtinNever, b: builtinText })).to.equal(builtinNever);
 	});
+	it('eine Liste mit Elementen vom Typ Never hat keinen Wert', () => {
+		expect(createCompileTimeListType(builtinNever)).to.equal(builtinNever);
+	});
+	it('ein Tupel mit einer Position vom Typ Never hat keinen Wert', () => {
+		expect(createCompileTimeTupleType([builtinInteger, builtinNever])).to.equal(builtinNever);
+	});
+	it('ein Dictionary mit Werten vom Typ Never hat keinen Wert', () => {
+		expect(createCompileTimeDictionaryType(builtinNever)).to.equal(builtinNever);
+	});
 	it('ein optionales Feld vom Typ Never lässt den Record bestehen', () => {
 		const record = createCompileTimeDictionaryLiteralType({ a: { type: builtinNever, optional: true } }, true);
 		expect(record.julType).to.equal('dictionaryLiteral');
@@ -1470,6 +1480,15 @@ describe('Gesetze der Typalgebra mit offenen Typen', () => {
 			];
 		}), expectForRandomOpenTypes);
 	});
+	it('was in A liegt, ist für A nie unzuweisbar', () => {
+		expectForRandomOpenTypes(values => {
+			const first = values.type();
+			const union = or([first, values.type()]);
+			return !isNeverAssignable(first, first)
+				&& !isNeverAssignable(first, union)
+				&& !isNeverAssignable(and([first, values.type()]), first);
+		});
+	});
 	//#region Funde als Beispiele
 	it('ein Parameter liegt in einer Union, die ihn als Zweig nennt', () => {
 		const { q } = openParameters.references;
@@ -1487,6 +1506,22 @@ describe('Gesetze der Typalgebra mit offenen Typen', () => {
 			createCompileTimeListType(or([q, openParameters.elementTypeOf(t)])));
 	});
 	//#endregion Funde als Beispiele
+	// Die Elemente von t sind für jeden Aufrufer Integer, ein Text liegt also immer außerhalb.
+	it('Text passt für einen Aufrufer in Not(TypeOf(t)/ElementType) mit t: List(Integer)', () => {
+		const { t } = openParameters.references;
+		expect(isNeverAssignable(builtinText, not(openParameters.elementTypeOf(t)))).to.equal(false);
+	});
+	// Ein Parameter ist für einen Aufrufer jeder Wert seiner Schranke: Passt er für keinen Aufrufer, gibt es
+	// keinen gemeinsamen Wert.
+	it('ein Parameter passt für einen Aufrufer, wenn seine Schranke das Ziel überlappt', () => {
+		expect(isNeverAssignable(openParameters.references.p, integerLiteral(1))).to.equal(false);
+	});
+	it('ein Feld eines Parameters passt für einen Aufrufer, wenn seine Schranke das Ziel überlappt', () => {
+		expect(isNeverAssignable(createCompileTimeAccessType(openParameters.references.s, 'a'), integerLiteral(1))).to.equal(false);
+	});
+	it('ein Parameter passt für keinen Aufrufer, wenn seine Schranke das Ziel nicht überlappt', () => {
+		expect(isNeverAssignable(openParameters.references.q, builtinInteger)).to.equal(true);
+	});
 });
 
 //#endregion Gesetze der Typalgebra

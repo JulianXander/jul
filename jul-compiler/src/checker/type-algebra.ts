@@ -1266,6 +1266,10 @@ function dereferenceNameFromObjectType(
 				name,
 				operand => dereferenceNameFromObjectType(name, operand, createCompileTimeTypeOfType(operand)),
 				properties => createCompileTimeTypeOfType(createNormalizedIntersectionType(properties.map(valueOf))));
+		// Den Typ Never bewohnt kein Wert, jede seiner Eigenschaften ist leer. Sonst würde der Zugriff zu
+		// Any, und eine Näherung nach unten (ein Parameter unter Not) wüchse zu allem.
+		case 'never':
+			return createCompileTimeTypeOfType(builtinNever);
 		// Keine Eigenschaft mit diesem Namen bekannt - unverändertes Verhalten wie vor der
 		// Exhaustivitätsprüfung.
 		case 'any':
@@ -1288,7 +1292,6 @@ function dereferenceNameFromObjectType(
 		case 'floatResult':
 		case 'lengthOf':
 		case 'keyOf':
-		case 'never':
 		case 'not':
 		case 'indexRange':
 		case 'text':
@@ -1374,6 +1377,9 @@ function dereferenceIndexFromObjectType(
 				index,
 				operand => dereferenceIndexFromObjectType(index, operand, createCompileTimeTypeOfType(operand)),
 				properties => createCompileTimeTypeOfType(createNormalizedIntersectionType(properties.map(valueOf))));
+		// Wie bei dereferenceNameFromObjectType: Never hat nur leere Positionen.
+		case 'never':
+			return createCompileTimeTypeOfType(builtinNever);
 		default:
 			return undefined;
 	}
@@ -6470,9 +6476,15 @@ export function isSubtypeOf(type: CompileTimeType, superType: NoUpperBoundView):
  * ihrer Schranke, liegt es in keinem Argument, deshalb wird gegen die Schranke geprüft. Ein „passt“
  * gegen die Schranke hieße nur „passt für irgendeinen Aufrufer“, es gibt daher kein Gegenstück, das
  * true liefert. „Passt für jeden Aufrufer“ beantwortet isSubtypeOf mit dem rohen superType.
- * type wird gelesen, wie es übergeben ist.
+ * Ein Platzhalter in type ist für einen Aufrufer jeder Wert seiner Schranke. Ein Nein der Zuweisung
+ * hieße nur „passt nicht für jeden Aufrufer“, bewiesen ist „für keinen“ erst, wenn sich die Schranken
+ * nicht überlappen und type einen Wert hat.
  */
 export function isNeverAssignable(type: CompileTimeType, superType: CompileTimeType): boolean {
+	if (containsPlaceholder(type)) {
+		return upperBoundsOverlap(type, superType) === 'no'
+			&& resolvePlaceholders(type).julType !== 'never';
+	}
 	return isTypeAssignable(type, upperBoundAsTarget(resolvePlaceholders(superType))).assignable === 'no';
 }
 
@@ -7126,7 +7138,7 @@ function isTypeAssignableByStructure(
 	// Schranke gegen die ganze Union, sie kann von mehreren Zweigen zusammen abgedeckt sein. Gegen eine
 	// feste Union prüft die Schranke dieselben Zweige ohnehin.
 	if (targetType.julType === 'or'
-		&& awaitsCallSite(targetType)
+		&& containsPlaceholder(targetType)
 		&& (argumentsType.julType === 'parameterReference' || isOperationType(argumentsType))
 		&& targetType.ChoiceTypes.some(choiceType =>
 			isTypeAssignable(argumentsType, choiceType).assignable === 'yes')) {

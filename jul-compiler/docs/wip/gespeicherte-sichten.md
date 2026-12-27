@@ -82,7 +82,7 @@ Jeder Schritt mit rotem Test vorher, Bench vorher und nachher, yugioh und Beispi
     `getTypeError` 651 → 1390 gegenüber HEAD. Die Zugriffe laufen einzeln gegen jeden Zweig von
     `UiState`. Das And für Felder, die in allen Zweigen gleich sind, wegzulassen, brachte nur 1490 →
     1390. yugioh, Beispiele und Language-Server-Snapshot unverändert.
-- **Schritt 4 zum Teil umgesetzt** (27.12.2026). Die Teile einer offenen Quelle werden als Zugriffe auf
+- **Schritt 4 umgesetzt** (27.12.2026). Die Teile einer offenen Quelle werden als Zugriffe auf
   sie gelesen (`describeCollectionByAccesses`), für Record, Tupel, Liste, Dictionary und Stream. Damit
   liest `isTypeAssignable` eine Aneinanderreihung als Quelle (`describeOperationSource`), ebenso
   `isTypeAssignableForParameters` und den Spread eines Parameters als Argumentliste.
@@ -96,10 +96,14 @@ Jeder Schritt mit rotem Test vorher, Bench vorher und nachher, yugioh und Beispi
     jeden Zweig.
   - `[x ...ws]` gegen `List(TypeOf(x))` ist nur unbekannt: Für `TypeOf(ws)/ElementType` gegen
     `TypeOf(x)` fehlt eine Regel über disjunkte Schranken (TODO).
-  - Offen: `narrowExpectedTypeByFields` und `hasExpectedTypeError`. Für eine offene Quelle beweist
-    `isNeverAssignable` nichts, weder roh (fragt „für jeden Aufrufer“) noch aufgelöst. Bewiesen ist „für
-    keinen Aufrufer“ erst, wenn sich die Schranken nicht überschneiden. Ein Test, der die Verengung allein
-    trifft, fehlt noch.
+  - `isNeverAssignable` behandelt eine offene Quelle selbst: Bewiesen ist „für keinen Aufrufer“, wenn
+    sich die Schranken nicht überlappen und die Quelle einen Wert hat. `narrowExpectedTypeByFields` und
+    `hasExpectedTypeError` übergeben die Quelle roh, die Empty-Prüfung in `narrowExpectedTypeByFields`
+    geht denselben Weg. Damit ist Schritt 4 fertig.
+  - Das Gesetz „was in A liegt, ist für A nie unzuweisbar“ fand zwei weitere Fehler: Auf Typebene wurde
+    eine Eigenschaft von `Never` zu `Any` (ein Parameter unter `Not` wurde nach unten zu allem), und
+    Typen ohne Wert (`List(Never)`, `[Never]`) waren nicht `Never` (siehe entscheidungen.md, „Ein Typ
+    ohne Wert ist Never“).
   - Die Gesetze der Typalgebra laufen jetzt auch mit offenen Typen (Parameter verschiedener Schranken
     und Zugriffe darauf als Blätter des Generators). Gegen HEAD `a14c8d07` schlagen drei davon in Runde 3
     fehl. Sie fanden einen weiteren Fehler: Ein Schnitt mit Platzhaltern als Quelle gegen eine Union bekam

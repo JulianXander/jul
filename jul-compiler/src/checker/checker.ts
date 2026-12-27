@@ -2019,14 +2019,14 @@ function narrowExpectedTypeByFields(
 		for (const fieldName in fieldTypes) {
 			const choiceFieldType = getOwnField(resolvedChoiceType.FieldTypes, fieldName);
 			if (choiceFieldType
-				&& isNeverAssignable(resolvePlaceholders(fieldTypes[fieldName]!), choiceFieldType)) {
+				&& isNeverAssignable(fieldTypes[fieldName]!, choiceFieldType)) {
 				return false;
 			}
 			// Ein geschlossener Zweig nennt alle seine Felder: ein weiteres Feld darf er nur
 			// aufnehmen, wenn es Empty sein kann.
 			if (!choiceFieldType
 				&& resolvedChoiceType.complete
-				&& isSubtypeOf(resolvePlaceholders(fieldTypes[fieldName]!), builtinEmpty) === 'no') {
+				&& isNeverAssignable(fieldTypes[fieldName]!, builtinEmpty)) {
 				return false;
 			}
 		}
@@ -6058,10 +6058,10 @@ function hasExpectedTypeError(checkResult: CheckResult, expression: ParseValueEx
 	if (!expectedType || !ownType) {
 		return false;
 	}
-	// Zuerst ungelöst, wie die Prüfung des Aufrufs selbst (isTypeAssignable bekommt argsType
-	// bewusst ungelöst) - sonst findet die Suche den Fehler nicht wieder, den sie erklären soll.
+	// Roh, wie die Prüfung des Aufrufs selbst - sonst findet die Suche den Fehler nicht wieder, den sie
+	// erklären soll.
 	return isSubtypeOf(ownType, expectedType) === 'no'
-		|| isNeverAssignable(resolvePlaceholders(ownType), expectedType);
+		|| isNeverAssignable(ownType, expectedType);
 }
 
 /**
