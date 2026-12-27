@@ -161,6 +161,7 @@ import {
 	awaitsCallSite,
 	mapElementsFromTypes,
 	resolveAlias,
+	getUpperBoundChoices,
 	upperBoundOf,
 	upperBoundToString,
 	isUntyped,
@@ -213,12 +214,15 @@ function recordFieldReference(
 }
 
 /**
- * Die Felddeklarationen, auf die ein Feldname in sourceType zeigt, ohne builtins.
+ * Die Felddeklarationen, auf die ein Feldname in sourceType zeigt, ohne builtins. Bei einem Parameter
+ * stehen sie in seiner Schranke, gelesen werden daraus nur die Fundstellen.
  */
 function getDeclaredFieldSymbols(sourceType: CompileTimeType, fieldName: string): FieldSymbolLocation[] {
 	const fieldSymbols = getFieldSymbolsFromDictionaryType(sourceType, fieldName);
 	if (!fieldSymbols.length) {
-		getFieldSymbolsFromDictionaryType(upperBoundOf(sourceType), fieldName, fieldSymbols);
+		getUpperBoundChoices(sourceType).forEach(choice => {
+			getFieldSymbolsFromDictionaryType(choice, fieldName, fieldSymbols);
+		});
 	}
 	return fieldSymbols.filter(fieldSymbol => fieldSymbol.filePath !== '');
 }

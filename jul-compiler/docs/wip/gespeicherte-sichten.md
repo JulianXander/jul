@@ -125,8 +125,9 @@ Stand von (3), (2) und (4):
   dort als `NoUpperBoundView` getippt. Ein Feld eines Zweigs trägt die Marke nicht mehr. Der Dispatch
   liest daraus nur Literalwerte, das bleibt Disziplin. Zähler, Snapshots, Beispiele und das yugioh-Bundle
   unverändert.
-- Offen, jeweils mit einem Typ aus der Schranke als Ergebnis: die Feldsymbole für die Navigation
-  (`getDeclaredFieldSymbols`), `getCalledFunctionType` mit der Parameterliste für die Prüfung überzähliger Argumente (blockiert, siehe oben) und im Language Server
+- Feldsymbole für die Navigation umgesetzt: `getDeclaredFieldSymbols` liest bei einem Parameter die Zweige
+  der Schranke über `getUpperBoundChoices`, gespeichert werden daraus nur Fundstellen.
+- Offen, jeweils mit einem Typ aus der Schranke als Ergebnis: `getCalledFunctionType` mit der Parameterliste für die Prüfung überzähliger Argumente (blockiert, siehe oben) und im Language Server
   `getResolvedType` (`util.ts`) und zwei Stellen in `completion.ts`.
 
 Reihenfolge: erst die Lecks (1), dann (3), (2) und (4), danach `upperBoundOf` nicht mehr exportieren. Die
