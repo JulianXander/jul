@@ -2635,7 +2635,7 @@ function inferType(
 			}
 			const branches = expression.branches;
 			// Der Rest vor jedem branch, siehe branch-coverage.ts. Die Verengung im Rumpf liest ihn.
-			let coverage = createBranchCoverage(getTypeInfo(checkContext.result, args) && upperBoundOf(getTypeInfo(checkContext.result, args)!.type));
+			let coverage = createBranchCoverage(getTypeInfo(checkContext.result, args)?.type);
 			branches.forEach(branch => {
 				checkContext.result.coverageBeforeBranch.set(branch.id!, coverage);
 				setInferredType(branch, typeContext, undefined, checkContext);
@@ -3392,7 +3392,7 @@ function inferType(
 			if (branching?.type === 'branching') {
 				// Fehlt der Rest (der branch wird außerhalb der Reihenfolge inferiert), verengt nur der Kopf.
 				const coverage = checkContext.result.coverageBeforeBranch.get(expression.id!)
-					?? createBranchCoverage(getTypeInfo(checkContext.result, branching.args) && upperBoundOf(getTypeInfo(checkContext.result, branching.args)!.type));
+					?? createBranchCoverage(getTypeInfo(checkContext.result, branching.args)?.type);
 				const head = getBranchHead(paramsTypeValue);
 				getWrittenArguments(branching.args)?.forEach((argument, argumentIndex) => {
 					// Der Parameter an dieser Stelle ist das Argument, er bekommt im Rumpf denselben Typ:

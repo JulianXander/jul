@@ -14,11 +14,12 @@ import {
 	isFunctionType,
 	isParametersType,
 	subtypeRelation,
-	isUnionType,
 	resolveAlias,
-	upperBoundOf,
+	awaitsCallSite,
+	describeCollectionByAccesses,
+	missesUncaughtChoices,
 	typeEquals,
-	typesOverlap,
+	upperBoundsOverlap,
 } from './type-algebra.js';
 
 /**
@@ -147,8 +148,10 @@ const maxBoxCount = 64;
  * lassen.
  */
 export function createBranchCoverage(argsType: CompileTimeType | undefined): BranchCoverage {
+	// Die Stellen der Argumente bleiben roh: Ein Rest, der in die Verengung eingeht, ist so ein Teil
+	// genau dieser Werte. Ist die Kollektion selbst offen (ein Spread), beschreiben Zugriffe ihre Stellen.
 	const startBoxes = argsType
-		? getCollectionBoxes(argsType).boxes
+		? getCollectionBoxes(awaitsCallSite(argsType) ? describeCollectionByAccesses(argsType) : argsType).boxes
 		: [[builtinAny]];
 	const start = startBoxes.map(box => box.map(createRestType));
 	return {
@@ -526,7 +529,7 @@ function areTypesDisjoint(restType: RestType, headType: CompileTimeType): boolea
 		return false;
 	}
 	const upperHeadType = getUpperBoundType(headType);
-	if (typesOverlap(restType.source, upperHeadType) === 'no') {
+	if (upperBoundsOverlap(restType.source, upperHeadType) === 'no') {
 		return true;
 	}
 	if (restType.subtracted.length
@@ -543,21 +546,10 @@ function areTypesDisjoint(restType: RestType, headType: CompileTimeType): boolea
 	return isNeverType(createNormalizedIntersectionType([getNormalizedType(restType), headType]));
 }
 
-/**
- * Ob der Kopf keinen Choice der Quelle trifft, den die vorherigen Köpfe übrig gelassen haben.
- * Nach [Empty] überlappt Not(Integer) zwar noch Or([] Integer), aber nur im Empty, das schon
- * abgefangen ist.
- */
+/** Ob der Kopf nur noch Choices der Quelle trifft, die die vorherigen Köpfe schon abgefangen haben. */
 function missesRemainingChoices(restType: RestType, upperHeadType: CompileTimeType): boolean {
-	const source = resolveAlias(restType.source);
-	if (!restType.subtracted.length
-		|| !isUnionType(source)) {
-		return false;
-	}
-	const caughtType = getLowerBoundType(getSubtractedType(restType));
-	return source.ChoiceTypes.every(choice =>
-		typesOverlap(choice, upperHeadType) === 'no'
-		|| subtypeRelation(choice, caughtType) === 'yes');
+	return restType.subtracted.length > 0
+		&& missesUncaughtChoices(restType.source, upperHeadType, getLowerBoundType(getSubtractedType(restType)));
 }
 
 /** Was der Kopf an dieser Stelle nicht sicher fängt. undefined: nichts. */
@@ -614,8 +606,8 @@ function isNeverType(type: CompileTimeType): boolean {
 
 /**
  * Höchstens diese Werte liegen im Typ: ein Prädikat zählt mit seiner Obermenge, unter Not mit
- * seiner Untermenge, ein Platzhalter mit seiner Schranke. Für die Frage "könnte der Wert hier
- * liegen".
+ * seiner Untermenge. Ein Platzhalter bleibt roh, die Typalgebra liest seine Schranke selbst, wo
+ * sie gefragt wird. Für die Frage "könnte der Wert hier liegen".
  */
 function getUpperBoundType(type: CompileTimeType): CompileTimeType {
 	return mapBoundType(type, true);
@@ -660,9 +652,7 @@ function mapBoundType(rawType: CompileTimeType, upper: boolean): CompileTimeType
 				: createCompileTimeTupleType(elements);
 		}
 		default:
-			return upper
-				? upperBoundOf(type)
-				: type;
+			return type;
 	}
 }
 

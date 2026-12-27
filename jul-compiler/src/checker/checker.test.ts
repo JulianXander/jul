@@ -287,6 +287,12 @@ f = (pair: [Integer Integer]) =>
 		(a: Integer b: Integer) => g(a)
 	result`);
 	});
+	it('branch-spread-of-tuple-parameter-disjoint-head-is-unreachable', () => {
+		expectErrorCodes(`f = (pair: [Integer Text]) =>
+	(...pair) ?
+		[Text Text] => 1
+		[Integer Text] => 2`, [ErrorCode.unreachableBranch]);
+	});
 	// Ein leerer Wert ist kein leeres Argument: value ? schreibt ein Argument, die
 	// Kollektion ist also [()] und der passende Kopf [Empty], nicht Empty.
 	it('branch-empty-value-is-one-argument', () => {

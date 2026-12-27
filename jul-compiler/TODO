@@ -195,6 +195,9 @@
 	 das heißt wegen der kontravarianz "nimmt alles an". für streams reicht Stream(Any)
 	-kosten je zweig: projektion, schnitt, getTypeError. vorher und nachher messen, branching ist
 	 in yugioh häufig
+-unerreichbar: ein kopf mit Any an einer stelle gilt dort nie als disjunkt (areTypesDisjoint), nach
+	erschöpfenden köpfen ist (first second) ? [Empty Text] [Integer Text] [Any Any] deshalb nicht
+	unerreichbar, mit first: Or([] Integer), second: Text. nur ein catchAll fragt, ob der rest leer ist
 -branch verengung auch für benannte argumente
 	-getWrittenArguments liefert nur bei args.type === 'list', bei (a = someVar) ? ist es
 	 'dictionary' und es wird gar nicht verengt

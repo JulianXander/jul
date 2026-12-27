@@ -4228,7 +4228,7 @@ function approximateConditionalType(rawType: CompileTimeConditionalType, context
  * Davor das, was für jeden Aufrufer gilt: `And(x Not(TypeOf(b)))` überlappt `TypeOf(b)` nie, auch wenn
  * die Schranken beider Seiten es tun.
  */
-function upperBoundsOverlap(first: CompileTimeType, second: CompileTimeType): Ternary {
+export function upperBoundsOverlap(first: CompileTimeType, second: CompileTimeType): Ternary {
 	if (excludes(first, second)
 		|| excludes(second, first)) {
 		return 'no';
@@ -6866,6 +6866,19 @@ function addToHullEnd(bound: bigint | undefined, offset: bigint): bigint | undef
 	return bound === undefined
 		? undefined
 		: bound + offset;
+}
+
+/**
+ * Trifft head keinen Wert der Quelle, der nicht schon in caught liegt? Entschieden je Zweig der
+ * Schranke: Jeder Zweig überlappt head nicht oder liegt ganz in caught. Nach [Empty] überlappt
+ * Not(Integer) zwar noch Or([] Integer), aber nur im Empty, das schon abgefangen ist.
+ */
+export function missesUncaughtChoices(rawSource: CompileTimeType, head: CompileTimeType, caught: CompileTimeType): boolean {
+	const choices = getResolvedChoices(upperBoundOf(rawSource));
+	return choices.length > 1
+		&& choices.every(choice =>
+			typesOverlap(choice, head) === 'no'
+			|| subtypeRelation(choice, caught) === 'yes');
 }
 
 //#endregion Antworten über einen rohen Typ

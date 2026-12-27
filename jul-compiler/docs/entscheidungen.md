@@ -817,6 +817,18 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   Feld vom Typ `Never` darf fehlen, der Record besteht.
 - **Messung:** Zähler der core-lib leicht gesunken (`assignabilityChecks` 6354 → 6341).
 
+## Branch-Abdeckung zerlegt einen offenen Wert nicht nach seiner Schranke
+
+- **27.12.2026, verworfen** (`branch-coverage.ts`).
+- **Idee:** Die Abdeckung bekommt die Argumente roh. Damit sie die Zweige eines Parameters `x: Or([] Integer)`
+  trotzdem sieht, wird jede Stelle zu `Or(And(x []) And(x Integer))`: derselbe Wert, die Zweige an x
+  gebunden, und die Schranke verlässt die Typalgebra nicht.
+- **Warum nicht:** Richtig, aber teuer. In yugioh `assignabilityChecks` +21 %, `upperBoundOf` +75 %,
+  Laufzeit +11 %: Jeder Schnitt ist ein neuer Typ, an dem die Caches vorbeigehen.
+- **Statt dessen:** Die Stellen bleiben roh, die beiden Fragen, die Zweige brauchen, beantwortet die
+  Typalgebra mit dem rohen Typ (`upperBoundsOverlap` für „für keinen Aufrufer“, `missesUncaughtChoices` für
+  „trifft nur noch abgefangene Zweige“). Kosten in yugioh +0,9 % `assignabilityChecks`.
+
 ## Ältere Entscheidungen
 
 Bisher in den Themendokumenten verstreut, hier nur mit Kurzbegründung und Verweis.

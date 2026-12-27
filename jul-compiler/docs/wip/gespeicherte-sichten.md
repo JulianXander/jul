@@ -110,8 +110,16 @@ Stand von (3), (2) und (4):
 - Zähler core-lib: `upperBoundOf` 3762 → 2421, `assignabilityChecks` 6412 → 6445 (+0,5 %, rohe Quellen
   laufen über `describeBoundByAccesses`). Beispiele (JS und Meldungen), yugioh und Language-Server-Snapshot
   unverändert.
-- Offen, jeweils mit einem Typ aus der Schranke als Ergebnis: Branch-Abdeckung (`createBranchCoverage` mit
-  der Schranke der Argumente, `mapBoundType` als obere Näherung), die Laufzeittests in `branch-dispatch.ts`,
+- Branch-Abdeckung umgesetzt: `createBranchCoverage` bekommt den rohen Typ der Argumente, die Stellen
+  bleiben roh (eine offene Kollektion über `describeCollectionByAccesses`). Unerreichbar heißt „für keinen
+  Aufrufer“ und fragt `upperBoundsOverlap`. Ob ein Kopf nur noch abgefangene Zweige der Quelle trifft,
+  beantwortet `missesUncaughtChoices` über die Zweige der Schranke. `mapBoundType` löst keinen Platzhalter
+  mehr auf. Typ-Snapshot, Beispiele, yugioh und Language-Server-Snapshot unverändert, Zähler core-lib
+  `assignabilityChecks` +0,6 %, yugioh +0,9 % bei gleicher Laufzeit (je ein Lauf).
+  - Verworfen: jede Stelle nach den Zweigen ihrer Schranke zerlegen (`Or(And(x []) And(x Integer))`), damit
+    die Abdeckung die Zweige ohne Schranke sieht. Richtig, aber in yugioh `assignabilityChecks` +21 %,
+    `upperBoundOf` +75 %, Laufzeit +11 %.
+- Offen, jeweils mit einem Typ aus der Schranke als Ergebnis: die Laufzeittests in `branch-dispatch.ts`,
   die Feldsymbole für die Navigation (`getDeclaredFieldSymbols`), `getCalledFunctionType` mit der
   Parameterliste für die Prüfung überzähliger Argumente (blockiert, siehe oben) und im Language Server
   `getResolvedType` (`util.ts`) und zwei Stellen in `completion.ts`.
