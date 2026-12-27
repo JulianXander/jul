@@ -28,8 +28,8 @@ Jeder Schritt mit rotem Test vorher, Bench vorher und nachher, yugioh und Beispi
    `d: [a: Integer]` speichert die Schranke, `q: TypeOf(e) = [a = 5 b = 1]` geht durch. Die Felder
    eines Records sind bekannt und lassen sich als `d/a` speichern (wie `describeBoundByAccesses` für
    `ElementType`).
-4. **Quellen roh lesen.** Ein Concat als Quelle wird in `isTypeAssignable` aufgelöst
-   (`isTypeAssignableForParameters` und die beiden Fälle in der Zuweisung): `[x ...ws]` gegen
+4. **Quellen roh lesen.** Ein Concat als Quelle wird in `checkAssignability` aufgelöst
+   (`checkAssignabilityForParameters` und die beiden Fälle in der Zuweisung): `[x ...ws]` gegen
    `List(Or(TypeOf(x) Integer))` meldet „Can not assign Text to TypeOf(x)“. Ebenso lösen
    `narrowExpectedTypeByFields` und `hasExpectedTypeError` die Quelle von `fitsNoCaller` selbst
    auf, beim erwarteten Typ eines Dictionary-Literals kann so ein Zweig der Union wegfallen. Seit
@@ -84,8 +84,8 @@ Jeder Schritt mit rotem Test vorher, Bench vorher und nachher, yugioh und Beispi
     1390. yugioh, Beispiele und Language-Server-Snapshot unverändert.
 - **Schritt 4 umgesetzt** (27.12.2026). Die Teile einer offenen Quelle werden als Zugriffe auf
   sie gelesen (`describeCollectionByAccesses`), für Record, Tupel, Liste, Dictionary und Stream. Damit
-  liest `isTypeAssignable` eine Aneinanderreihung als Quelle (`describeOperationSource`), ebenso
-  `isTypeAssignableForParameters` und den Spread eines Parameters als Argumentliste.
+  liest `checkAssignability` eine Aneinanderreihung als Quelle (`describeOperationSource`), ebenso
+  `checkAssignabilityForParameters` und den Spread eines Parameters als Argumentliste.
   - Die Form einer Quelle entscheidet in `concatFromTypes`, nicht ob sie Platzhalter enthält
     (`hasOpenShape`): `[x]` mit offenem x hat eine feste Form.
   - `concatFromTypes` las jede Quelle mit `readAsType`, gemeint war nur, die TypeOf-Hülle zu entfernen. Aus

@@ -13,7 +13,7 @@ import {
 	createNormalizedUnionType,
 	isFunctionType,
 	isParametersType,
-	isSubtypeOf,
+	subtypeRelation,
 	isUnionType,
 	resolveAlias,
 	upperBoundOf,
@@ -531,7 +531,7 @@ function areTypesDisjoint(restType: RestType, headType: CompileTimeType): boolea
 	}
 	if (restType.subtracted.length
 		&& (restType.subtracted.some(subtractedType => typeEquals(subtractedType, headType))
-			|| isSubtypeOf(upperHeadType, getLowerBoundType(getSubtractedType(restType))) === 'yes')) {
+			|| subtypeRelation(upperHeadType, getLowerBoundType(getSubtractedType(restType))) === 'yes')) {
 		return true;
 	}
 	if (missesRemainingChoices(restType, upperHeadType)) {
@@ -557,12 +557,12 @@ function missesRemainingChoices(restType: RestType, upperHeadType: CompileTimeTy
 	const caughtType = getLowerBoundType(getSubtractedType(restType));
 	return source.ChoiceTypes.every(choice =>
 		typesOverlap(choice, upperHeadType) === 'no'
-		|| isSubtypeOf(choice, caughtType) === 'yes');
+		|| subtypeRelation(choice, caughtType) === 'yes');
 }
 
 /** Was der Kopf an dieser Stelle nicht sicher fängt. undefined: nichts. */
 function subtract(restType: RestType, headType: CompileTimeType): RestType | undefined {
-	if (isSubtypeOf(restType.source, getLowerBoundType(headType)) === 'yes') {
+	if (subtypeRelation(restType.source, getLowerBoundType(headType)) === 'yes') {
 		return undefined;
 	}
 	return {
@@ -580,7 +580,7 @@ function isRestTypeEmpty(restType: RestType): boolean {
 	if (!restType.subtracted.length) {
 		return isNeverType(restType.source);
 	}
-	return isSubtypeOf(restType.source, getLowerBoundType(getSubtractedType(restType))) !== 'no'
+	return subtypeRelation(restType.source, getLowerBoundType(getSubtractedType(restType))) !== 'no'
 		|| isNeverType(getNormalizedType(restType));
 }
 
@@ -589,7 +589,7 @@ function isRestTypeProvablyEmpty(restType: RestType): boolean {
 	if (!restType.subtracted.length) {
 		return isNeverType(restType.source);
 	}
-	return isSubtypeOf(restType.source, getLowerBoundType(getSubtractedType(restType))) === 'yes'
+	return subtypeRelation(restType.source, getLowerBoundType(getSubtractedType(restType))) === 'yes'
 		|| isNeverType(getNormalizedType(restType));
 }
 

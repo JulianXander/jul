@@ -7,7 +7,7 @@ import {
 	ParseValueExpression,
 	getOwnField,
 } from '../syntax-tree.js';
-import { isFunctionType, isParametersType, isSubtypeOf, resolveAlias, upperBoundOf } from './type-algebra.js';
+import { isFunctionType, isParametersType, subtypeRelation, resolveAlias, upperBoundOf } from './type-algebra.js';
 
 /**
  * Welcher Test zur Laufzeit reicht, um die branches eines branchings auseinanderzuhalten.
@@ -707,7 +707,7 @@ function isFieldlessFor(type: CompileTimeType, name: string): boolean {
  */
 function isProvenSubtype(member: CompileTimeType, required: CompileTimeType): boolean {
 	return !findUncheckableType(member, new Set())
-		&& isSubtypeOf(member, required) === 'yes';
+		&& subtypeRelation(member, required) === 'yes';
 }
 
 /**
@@ -892,7 +892,7 @@ function getJsKinds(type: CompileTimeType): Set<JsKind> | undefined {
 			return new Set(['number']);
 		case 'bound':
 			// Wie integer bzw. float: die Grenze schränkt die Werte ein, nicht die Laufzeitart.
-			// Ob ein Wert innerhalb der Grenze liegt, kann nur isSubtypeOf (statisch) entscheiden.
+			// Ob ein Wert innerhalb der Grenze liegt, kann nur subtypeRelation (statisch) entscheiden.
 			return resolved.Family === 'integer'
 				? new Set(['number', 'bigint'])
 				: new Set(['number']);
@@ -901,7 +901,7 @@ function getJsKinds(type: CompileTimeType): Set<JsKind> | undefined {
 			return new Set(['number', 'bigint']);
 		case 'text':
 		case 'textLiteral':
-		// Ein Schlüssel ist ein Text (isTypeAssignable, case 'keyOf').
+		// Ein Schlüssel ist ein Text (checkAssignability, case 'keyOf').
 		case 'keyOf':
 			return new Set(['string']);
 		case 'function':

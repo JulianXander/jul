@@ -10,7 +10,7 @@ hier nur als Einstieg, ihr Verhalten steht im Code. Wo die Typalgebra im Compile
 
 Ein Typ ist die Menge der Werte, die ihn erfüllen. Daraus folgt fast alles Weitere:
 
-- **Zuweisbar heißt Teilmenge.** `isTypeAssignable(A, B)` fragt, ob jeder Wert von `A` in `B` liegt.
+- **Zuweisbar heißt Teilmenge.** `checkAssignability(A, B)` fragt, ob jeder Wert von `A` in `B` liegt.
   `Or` ist die Vereinigung, `And` der Schnitt, `Not` das Komplement, `Any` die Menge aller Werte,
   `Never` die leere Menge.
 - **Ein Wert ist sein eigener Typ.** `5`, `§a§` und `[a = 1]` sind Literaltypen mit genau einem Wert.
@@ -167,7 +167,7 @@ h = (s$: Stream(Or(Integer Text))) ~> push(s$ §a§)
 `§a§` passt nicht auf `TypeOf(s$)/ValueType`, obwohl es in der Schranke `Or(Integer Text)` liegt:
 Der Aufrufer darf einen `Stream(Integer)` übergeben.
 
-Die Regel in `isTypeAssignable`:
+Die Regel in `checkAssignability`:
 
 - Derselbe offene Typ passt (`typeEquals`).
 - Ein Typ ohne Platzhalter passt nicht: Er trifft nicht das Argument jedes Aufrufers.
@@ -220,7 +220,7 @@ Es gibt drei Sorten von Typen, und sie werden nicht gemischt:
 Die Sicht beantwortet Fragen des Rumpfs: Was hat ein Wert mindestens (Felder, Parameter eines
 Funktionstyps, Elemente)? Als Quelle ist sie richtig. Gegen ein offenes Ziel gibt es zwei Fragen:
 
-- **Passt es für jeden Aufrufer?** `isTypeAssignable` gegen das rohe Ziel, rigid. Das fragen
+- **Passt es für jeden Aufrufer?** `checkAssignability` gegen das rohe Ziel, rigid. Das fragen
   Rumpfprüfung und Aufruf.
 - **Passt es für keinen Aufrufer?** `fitsNoCaller` (nur `true`, wenn der Ausschluss bewiesen
   ist) gegen die Sicht: Liegt ein Wert nicht in der Schranke, liegt er in keinem Argument. Das fragen
@@ -308,7 +308,7 @@ Argument umgeschrieben, in einem Rückgabetyp bleibt nur ein Term einer Top-Leve
 
 ## Zuweisbarkeit
 
-- **Drei Werte:** ja, nein, unbekannt (`TypeAssignability`, `isSubtypeOf` mit `true`/`false`/
+- **Drei Werte:** ja, nein, unbekannt (`TypeAssignability`, `subtypeRelation` mit `true`/`false`/
   `undefined`). Unbekannt ist kein Ja und kein Nein, siehe Fallen.
 - **Nicht entscheidbar wird nie zu „passt nicht“:** Wo der Checker nichts beweisen kann (`Any`,
   `Not(X)` als Quelle, Platzhalter gegen ihre Schranke), meldet er höchstens eine Warnung.
@@ -346,8 +346,8 @@ Schnitt (`getLookupType`). Ein Feld zu verengen beweist auch etwas über die Que
 
 ## Fallen im Checker
 
-- **Wer aus der Zuweisbarkeit etwas folgert, fragt nur nach „yes".** `isTypeAssignable`,
-  `isSubtypeOf` und `typesOverlap` liefern `Ternary` (`'yes' | 'no' | 'unknown'`), einen Vergleich mit
+- **Wer aus der Zuweisbarkeit etwas folgert, fragt nur nach „yes".** `checkAssignability`,
+  `subtypeRelation` und `typesOverlap` liefern `Ternary` (`'yes' | 'no' | 'unknown'`), einen Vergleich mit
   `true` oder `false` lehnt TypeScript ab. Durch kommen aber `if (x)`, `!x` und `x !== undefined`, auf
   einem String stets gleich und damit falsch: Gemeint ist `=== 'yes'` oder `=== 'no'`. Diese Formen
   meldet `npm run check-ternary` (Teil von `npm run typecheck`). Für `any`,
@@ -384,7 +384,7 @@ Schnitt (`getLookupType`). Ein Feld zu verengen beweist auch etwas über die Que
 - **`Any` heißt „unbekannt“ oder „hier bewusst nachsichtig prüfen“, ein gemeldeter Fehler ist `Invalid`.**
   Wer an einer Fehlerstelle `builtinAny` zurückgibt, bringt die Folgefehler zurück, denn `Any` wirkt
   nicht neutral: aus `Not(Any)` wird `Never`, ein Parameter `Any` fängt jeden Branch ab. `Invalid` ist
-  als Quelle und Ziel von `isTypeAssignable` immer yes (keine Warnung bei unknown), macht `Not`, `And`,
+  als Quelle und Ziel von `checkAssignability` immer yes (keine Warnung bei unknown), macht `Not`, `And`,
   `Or` und Typfunktionen mit einem Invalid-Operanden selbst ungültig und verengt als Branch-Kopf nichts.
   Ausgenommen ist das Element eines Containers: `[Invalid 2]` bleibt eine Liste. Es entsteht nur, wo für
   den Ausdruck schon ein Fehler gemeldet ist (vom Parser oder vom Checker), `findInvalidWithoutError` in

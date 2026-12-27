@@ -44,7 +44,7 @@ Zwei Teile von `checker/` sind keine eigenen Schritte. Im Diagramm steht nur der
 des Constant Folding, die Typalgebra nutzen zu viele Stellen für einen Pfeil:
 
 - **Typalgebra** (`checker/type-algebra.ts`): die Typen zur Compilezeit (`CompileTimeType`) und die
-  Operationen darauf, etwa Teilmenge (`isSubtypeOf`), Vereinigung, Schnitt, Feldzugriff und
+  Operationen darauf, etwa Teilmenge (`subtypeRelation`), Vereinigung, Schnitt, Feldzugriff und
   Darstellung als Text. Der Checker rechnet mit ihr, der Emitter entscheidet mit ihr über die
   Emission (etwa ob ein Operand laut Typ sicher ein Integer ist), der Language Server zeigt mit ihr
   Typen in Hover und Completion an. Damit alle drei sie direkt nutzen können, importiert sie nichts aus

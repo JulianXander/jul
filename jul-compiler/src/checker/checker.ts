@@ -153,12 +153,12 @@ import {
 	createUnnamedParametersType,
 	isParametersType,
 	fitsNoCaller,
-	isSubtypeOf,
+	subtypeRelation,
 	isUnnamedParameters,
 	isTupleType,
-	isTypeAssignable,
-	isTypeAssignableForPredicateFunction,
-	isTypeAssignableUnderCondition,
+	checkAssignability,
+	checkAssignabilityForPredicateFunction,
+	checkAssignabilityUnderCondition,
 	joinTypeAssignabilities,
 	isTypePropertyOfValue,
 	isUnionType,
@@ -823,7 +823,7 @@ function getReturnAssignability(
 	returnedType: CompileTimeType,
 	declaredType: CompileTimeType,
 ): TypeAssignability {
-	const assignability = isTypeAssignable(returnedType, declaredType);
+	const assignability = checkAssignability(returnedType, declaredType);
 	if (assignability.assignable === 'yes'
 		|| returnedExpression?.type !== 'branching') {
 		return assignability;
@@ -860,7 +860,7 @@ function getArmsAssignability(
 		}
 		const head = openWithVariables(functionType, functionType.ParamsType);
 		const armReturnType = dereferenceArgumentTypesNested(functionType, argsType, functionType.ReturnType);
-		assignabilities.push(isTypeAssignableUnderCondition(armReturnType, target, {
+		assignabilities.push(checkAssignabilityUnderCondition(armReturnType, target, {
 			operands: operands,
 			head: head,
 			previousHeads: [...previousHeads],
@@ -872,7 +872,7 @@ function getArmsAssignability(
 	const isExhaustive = !!coverageBeforeLast
 		&& isCoverageExhausted(applyBranchHead(coverageBeforeLast, getBranchHeadOfFunction(getTypeInfo(checkResult, lastBranch)?.type)).coverage);
 	if (!isExhaustive) {
-		assignabilities.push(isTypeAssignableUnderCondition(builtinError, target, {
+		assignabilities.push(checkAssignabilityUnderCondition(builtinError, target, {
 			operands: operands,
 			head: builtinAny,
 			previousHeads: previousHeads,
@@ -1708,7 +1708,7 @@ function withNarrowedCondition(
 			? coreBuiltInSymbolTypes.true!
 			: coreBuiltInSymbolTypes.false!;
 		const getOperandType = createLazyType(() =>
-			isSubtypeOf(getConditionType(), sharedResultType) === 'yes'
+			subtypeRelation(getConditionType(), sharedResultType) === 'yes'
 				? sharedResultType
 				: builtinBoolean);
 		let result = narrowedTypes;
@@ -1731,11 +1731,11 @@ function withNarrowedCondition(
 			?? getTypeInfo(checkResult, subject)?.type
 			?? builtinAny);
 		const conditionType = getConditionType();
-		if (isSubtypeOf(conditionType, coreBuiltInSymbolTypes.true!) === 'yes') {
+		if (subtypeRelation(conditionType, coreBuiltInSymbolTypes.true!) === 'yes') {
 			return createNormalizedIntersectionType([currentType, facts.ifTrue]);
 		}
 		if (facts.excludedIfFalse
-			&& isSubtypeOf(conditionType, coreBuiltInSymbolTypes.false!) === 'yes') {
+			&& subtypeRelation(conditionType, coreBuiltInSymbolTypes.false!) === 'yes') {
 			return createNormalizedIntersectionType([
 				currentType,
 				createCompileTimeComplementType(facts.excludedIfFalse),
@@ -2169,7 +2169,7 @@ function getPredicateFacts(
 	// auch der Error eines nicht erschöpfenden branchings matchen, für einen Wert, den kein
 	// branch nennt - ifTrue wäre dann zu klein. Steht hinter den Formprüfungen, weil es die
 	// einzige teure Bedingung ist.
-	if (isSubtypeOf(upperBoundOf(returnType), builtinBoolean) !== 'yes') {
+	if (subtypeRelation(upperBoundOf(returnType), builtinBoolean) !== 'yes') {
 		return undefined;
 	}
 	const ifTrueTypes: CompileTimeType[] = [];
@@ -2249,7 +2249,7 @@ function getPredicateFactsFromCall(
 ): PredicateFacts | undefined {
 	const facts = getParameterFactsOfCall(checkResult, call, parameterName);
 	if (!facts
-		|| isSubtypeOf(upperBoundOf(returnType), builtinBoolean) !== 'yes') {
+		|| subtypeRelation(upperBoundOf(returnType), builtinBoolean) !== 'yes') {
 		return undefined;
 	}
 	return facts;
@@ -2287,18 +2287,18 @@ function chainPredicateFacts(outer: PredicateFacts, inner: PredicateFacts): Pred
 	const trueType = coreBuiltInSymbolTypes.true!;
 	const falseType = coreBuiltInSymbolTypes.false!;
 	// Ist das äußere true, liegt das innere Ergebnis in outer.ifTrue.
-	const ifTrue = isSubtypeOf(outer.ifTrue, trueType) === 'yes'
+	const ifTrue = subtypeRelation(outer.ifTrue, trueType) === 'yes'
 		? inner.ifTrue
-		: isSubtypeOf(outer.ifTrue, falseType) === 'yes' && inner.excludedIfFalse
+		: subtypeRelation(outer.ifTrue, falseType) === 'yes' && inner.excludedIfFalse
 			? createCompileTimeComplementType(inner.excludedIfFalse)
 			: undefined;
 	// Ist das äußere false, liegt das innere Ergebnis nicht in outer.excludedIfFalse.
 	const outerExcluded = outer.excludedIfFalse;
 	const excludedIfFalse = !outerExcluded
 		? undefined
-		: isSubtypeOf(trueType, outerExcluded) === 'yes'
+		: subtypeRelation(trueType, outerExcluded) === 'yes'
 			? inner.excludedIfFalse
-			: isSubtypeOf(falseType, outerExcluded) === 'yes'
+			: subtypeRelation(falseType, outerExcluded) === 'yes'
 				? createCompileTimeComplementType(inner.ifTrue)
 				: undefined;
 	if (!ifTrue
@@ -2897,7 +2897,7 @@ function inferType(
 				const typeGuardType = getTypeInfo(checkContext.result, typeGuard);
 				// Rigid wie der Rückgabetyp: Eine Annotation mit offenem Typ nennt den Typ des Arguments.
 				const targetType = typeGuardType && readValueAsType(typeGuardType.type);
-				const assignability = targetType && isTypeAssignable(typeInfo.type, targetType);
+				const assignability = targetType && checkAssignability(typeInfo.type, targetType);
 				if (assignability && assignability.assignable === 'no') {
 					const assignmentError = typeErrorToString(assignability.error);
 					// Position wandert beim Abstieg durch verschachtelte Dictionary-Literale auf
@@ -2908,7 +2908,7 @@ function inferType(
 					const position = innerPosition ?? expression;
 
 					// Ob die umhüllende "Can not assign X to Y."-Zeile fehlt, entscheidet
-					// isTypeAssignable bereits an der Quelle (case 'dictionaryLiteral') - hier nur
+					// checkAssignability bereits an der Quelle (case 'dictionaryLiteral') - hier nur
 					// noch die fertige Meldung übernehmen, kein nachträgliches Textschneiden mehr.
 					const message = `Definition type mismatch.\n${assignmentError}`;
 
@@ -3014,7 +3014,7 @@ function inferType(
 					setInferredType(typeGuard, typeContext, undefined, checkContext);
 					checkTypeGuardIsType(checkContext.result, typeGuard, errors);
 					// TODO check value?
-					const assignability = getTypeInfo(checkContext.result, typeGuard) && isTypeAssignable(fieldType, readValueAsType(getTypeInfo(checkContext.result, typeGuard)!.type));
+					const assignability = getTypeInfo(checkContext.result, typeGuard) && checkAssignability(fieldType, readValueAsType(getTypeInfo(checkContext.result, typeGuard)!.type));
 					if (assignability && assignability.assignable === 'no') {
 						errors.push({
 							code: ErrorCode.destructuringFieldTypeMismatch,
@@ -3067,7 +3067,7 @@ function inferType(
 						: undefined;
 					let expectedFieldType: CompileTimeType | undefined;
 					if (fieldName !== undefined) {
-						// Aussortieren braucht isTypeAssignable, deshalb nur, wo ein Kind einen eindeutigen
+						// Aussortieren braucht checkAssignability, deshalb nur, wo ein Kind einen eindeutigen
 						// Zweig verlangen kann.
 						const needsUniqueChoice = value.type === 'functionLiteral'
 							|| value.type === 'dictionary'
@@ -3349,7 +3349,7 @@ function inferType(
 			const dereferencedParamsType = calledFunctionType
 				? resolveAlias(dereferenceArgumentTypesNested(calledFunctionType, callArgsType, paramsType))
 				: paramsType;
-			const argsAssignability = isTypeAssignable(callArgsType, dereferencedParamsType);
+			const argsAssignability = checkAssignability(callArgsType, dereferencedParamsType);
 			const hasArgsError = argsAssignability.assignable === 'no';
 			if (argsAssignability.assignable === 'no') {
 				const position = (prefixArgument && findErrorPositionInChild(checkContext.result, prefixArgument))
@@ -4107,7 +4107,7 @@ function inferRegexLiteralType(
 		setInferredType(part, typeContext, undefined, checkContext);
 		const partType = getTypeInfo(checkContext.result, part)!.type;
 		interpolations.push(part);
-		if (isTypeAssignable(partType, builtinRegex).assignable !== 'yes') {
+		if (checkAssignability(partType, builtinRegex).assignable !== 'yes') {
 			errors.push({
 				code: ErrorCode.regexInterpolationNotRegex,
 				message: `Only a Regex can be interpolated in a regex literal, got ${typeToString(partType, 0, 0)}. Use escapeRegex for a Text.`,
@@ -4624,7 +4624,7 @@ function checkImportType(
 	const importedType = importedDocument.untyped
 		? getUntypedFileType(importedDocument)
 		: getImportedType(importedDocument);
-	const assignability = isTypeAssignable(upperBoundOf(importedType), declaredType);
+	const assignability = checkAssignability(upperBoundOf(importedType), declaredType);
 	if (assignability.assignable === 'yes') {
 		return;
 	}
@@ -5344,7 +5344,7 @@ function checkAssume(
 	const targetType = argTypes[1]
 		? readValueAsType(argTypes[1])
 		: builtinEmpty;
-	if (isTypeAssignable(valueType, targetType).assignable !== 'yes') {
+	if (checkAssignability(valueType, targetType).assignable !== 'yes') {
 		if (isTestFilePath(filePath)) {
 			return;
 		}
@@ -5937,7 +5937,7 @@ function checkTypeHeadPredicates(
 		if (!isFunctionType(valueType)) {
 			return;
 		}
-		const assignability = isTypeAssignableForPredicateFunction(valueType);
+		const assignability = checkAssignabilityForPredicateFunction(valueType);
 		// TODO warnen bei unbekannter assignability?
 		if (assignability.assignable === 'no') {
 			errors.push({
@@ -6060,7 +6060,7 @@ function hasExpectedTypeError(checkResult: CheckResult, expression: ParseValueEx
 	}
 	// Roh, wie die Prüfung des Aufrufs selbst - sonst findet die Suche den Fehler nicht wieder, den sie
 	// erklären soll.
-	return isSubtypeOf(ownType, expectedType) === 'no'
+	return subtypeRelation(ownType, expectedType) === 'no'
 		|| fitsNoCaller(ownType, expectedType);
 }
 
@@ -6393,7 +6393,7 @@ function checkTypeGuardIsType(
 	errors: CompilerError[],
 ): void {
 	const typeGuardType = upperBoundOf(getTypeInfo(checkResult, typeGuard)!.type);
-	const typeGuardAssignability = isTypeAssignable(typeGuardType, builtinType);
+	const typeGuardAssignability = checkAssignability(typeGuardType, builtinType);
 	if (typeGuardAssignability.assignable === 'no') {
 		errors.push({
 			code: ErrorCode.typeGuardIsNotType,
@@ -6477,7 +6477,7 @@ function checkIsFunction(
 	message: string,
 	errors: CompilerError[],
 ): boolean {
-	const functionAssignability = isTypeAssignable(upperBoundOf(getTypeInfo(checkResult, expression)!.type), anyFunctionType);
+	const functionAssignability = checkAssignability(upperBoundOf(getTypeInfo(checkResult, expression)!.type), anyFunctionType);
 	if (functionAssignability.assignable === 'no') {
 		errors.push({
 			code: code,

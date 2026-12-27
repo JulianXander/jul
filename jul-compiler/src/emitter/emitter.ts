@@ -28,7 +28,7 @@ import { extname } from '../path-util.js';
 import { getPathExpression, getPathFromImport as getImportedPath, isImportFunction, isImportFunctionCall, isNamedFunction } from '../parser/parser.js';
 import { getAssertCallArguments, getCheckedEscapableName, getJunction, getTestCallArguments, julHasDefaultExport } from '../parser/parser-utils.js';
 import { BranchDispatch, BranchTest, getAssumeTest, getBranchDispatch, JsKind, LiteralValue } from '../checker/branch-dispatch.js';
-import { containsPlaceholder, isFunctionType, isParametersType, isSubtypeOf, resolveAlias, upperBoundOf, typeToString, readValueAsType } from '../checker/type-algebra.js';
+import { containsPlaceholder, isFunctionType, isParametersType, subtypeRelation, resolveAlias, upperBoundOf, typeToString, readValueAsType } from '../checker/type-algebra.js';
 import { AssertValues, getAssertValues } from './assert-values.js';
 import { classifyCopySource, copyingBuiltinNames } from './copy-sites.js';
 
@@ -2624,7 +2624,7 @@ function isIntegerTyped(checkResult: CheckResult, expression: ParseExpression): 
 	}
 	const type = upperBoundOf(typeInfo.type);
 	return !containsAnyType(type, new Set())
-		&& isSubtypeOf(type, builtinInteger) === 'yes';
+		&& subtypeRelation(type, builtinInteger) === 'yes';
 }
 
 function containsAnyType(rawType: CompileTimeType, visited: Set<CompileTimeType>): boolean {
@@ -2704,7 +2704,7 @@ function isFloatTyped(checkResult: CheckResult, expression: ParseExpression): bo
 	}
 	const type = upperBoundOf(typeInfo.type);
 	return !containsAnyType(type, new Set())
-		&& isSubtypeOf(type, builtinFloat) === 'yes';
+		&& subtypeRelation(type, builtinFloat) === 'yes';
 }
 
 //#endregion Float-Arithmetik

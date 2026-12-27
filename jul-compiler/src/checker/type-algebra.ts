@@ -111,7 +111,7 @@ const aliasApplicationCache = new WeakMap<CompileTimeAliasType, CompileTimeType>
  * Wie viele Anwendungsknoten ein Vergleich höchstens auflöst, bevor er das Paar als zuweisbar
  * annimmt. Der Stapel laufender Alias-Vergleiche erkennt Anwendungen mit gleichen Argumenten
  * wieder (isSameOrSameAliasApplication), aber nicht jede Rekursion wiederholt ihre Argumente -
- * erst das Budget garantiert, dass der Vergleich endet. Gilt für isTypeAssignable und typeEquals je
+ * erst das Budget garantiert, dass der Vergleich endet. Gilt für checkAssignability und typeEquals je
  * eigenen Stapel.
  */
 const maxAliasApplicationExpansions = 100;
@@ -398,11 +398,11 @@ function isRegexAssignable(argumentsType: RegexType, targetType: RegexType): Typ
 	if (!argumentsType.Groups) {
 		return getDefaultTypeError(argumentsType, targetType);
 	}
-	const named = isTypeAssignable(getRegexNamedCaptures(argumentsType), getRegexNamedCaptures(targetType));
+	const named = checkAssignability(getRegexNamedCaptures(argumentsType), getRegexNamedCaptures(targetType));
 	if (named.assignable !== 'yes') {
 		return getDefaultTypeError(argumentsType, targetType);
 	}
-	const unnamed = isTypeAssignable(getRegexUnnamedCaptures(argumentsType), getRegexUnnamedCaptures(targetType));
+	const unnamed = checkAssignability(getRegexUnnamedCaptures(argumentsType), getRegexUnnamedCaptures(targetType));
 	return unnamed.assignable === 'yes'
 		? unnamed
 		: getDefaultTypeError(argumentsType, targetType);
@@ -438,7 +438,7 @@ const maxAliasDepth = 100;
  * Alias-Paare, deren Vergleich gerade läuft.
  * Ein Zyklus im Typgraph führt zwingend über einen Alias - nur er kann zurückverweisen -,
  * deshalb genügt die Besuchsmenge dort. Modul-Slot statt CheckContext-Feld, weil die
- * Typvergleiche (isTypeAssignable, typeEquals) keinen CheckContext bekommen; sie sind synchron und
+ * Typvergleiche (checkAssignability, typeEquals) keinen CheckContext bekommen; sie sind synchron und
  * nicht reentrant.
  */
 const aliasComparisonsInProgress: { args: CompileTimeType; target: CompileTimeType; }[] = [];
@@ -569,7 +569,7 @@ const indentUnit = '  ';
 
 /**
  * Ab wie vielen Choices die Teilmengen-Elimination in createNormalizedUnionType übersprungen
- * wird, um O(n²) isTypeAssignable-Aufrufe bei großen Unions zu vermeiden (wie TypeScript es bei
+ * wird, um O(n²) checkAssignability-Aufrufe bei großen Unions zu vermeiden (wie TypeScript es bei
  * getUnionType(..., UnionReduction.Subtype) macht). Wert durch Messung belegt, nicht geschätzt.
  * Muss vor CompileTimePositiveInteger stehen, weil das schon beim Modul-Load
  * createNormalizedUnionType aufruft.
@@ -2398,7 +2398,7 @@ function traversePlaceholdersUncached(
 			// Nicht nur die aufgelöste Source in lengthOf einpacken: getLengthFromType splittet
 			// z.B. Or([] List(T)) in Or(0 lengthOf(List(T))) auf. Würde hier stattdessen direkt
 			// lengthOf(Or([] List(T))) entstehen, gölte die Source-nie-Empty-Invariante
-			// (isTypeAssignable, case 'lengthOf') nicht mehr, obwohl der Aufrufer sich genau darauf
+			// (checkAssignability, case 'lengthOf') nicht mehr, obwohl der Aufrufer sich genau darauf
 			// verlässt.
 			return shiftLength(getLengthFromType(dereferencedSource), rawType.Offset);
 		}
@@ -3469,7 +3469,7 @@ export function addFromTypes(rawArgsType: CompileTimeType): CompileTimeType {
 	let sum = 0n;
 	for (const elementType of elementTypes) {
 		// Nur für ganze Zahlen heißt > a dasselbe wie ≥ a + 1.
-		if (isSubtypeOf(elementType, builtinInteger) !== 'yes') {
+		if (subtypeRelation(elementType, builtinInteger) !== 'yes') {
 			return builtinInteger;
 		}
 		const minimum = getIntegerMinimum(elementType);
@@ -3494,8 +3494,8 @@ export function subtractFromTypes(rawMinuendType: CompileTimeType, rawSubtrahend
 		|| awaitsCallSite(rawSubtrahendType)) {
 		return createCompileTimeSubtractType(rawMinuendType, rawSubtrahendType);
 	}
-	if (isSubtypeOf(rawMinuendType, builtinInteger) !== 'yes'
-		|| isSubtypeOf(rawSubtrahendType, builtinInteger) !== 'yes') {
+	if (subtypeRelation(rawMinuendType, builtinInteger) !== 'yes'
+		|| subtypeRelation(rawSubtrahendType, builtinInteger) !== 'yes') {
 		return builtinInteger;
 	}
 	const bounds = subtractBounds(rawMinuendType, rawSubtrahendType);
@@ -4267,13 +4267,13 @@ function getOperandsRelationToHead(
 			if (overlap(operand, parameterType) === 'no') {
 				return 'disjoint';
 			}
-			isSubset &&= isSubtypeOf(operand, parameterType) === 'yes';
+			isSubset &&= subtypeRelation(operand, parameterType) === 'yes';
 		}
 		return isSubset
 			? 'subset'
 			: 'overlap';
 	}
-	if (isSubtypeOf(collection, head) === 'yes') {
+	if (subtypeRelation(collection, head) === 'yes') {
 		return 'subset';
 	}
 	return overlap(collection, head) === 'no'
@@ -4289,7 +4289,7 @@ function getOperandsRelationToHead(
  * Wartet dieser Typ als Ganzes noch auf den Aufrufort? Nicht dasselbe wie "enthält einen Platzhalter",
  * siehe awaitsCallSite in syntax-tree.ts.
  * Choices, für die das gilt, werden nie verworfen und verwerfen auch nichts, damit die
- * Elimination im Zweifel keine Information wegwirft (Prinzip Freiheit) - isTypeAssignable prüft eine
+ * Elimination im Zweifel keine Information wegwirft (Prinzip Freiheit) - checkAssignability prüft eine
  * parameterReference gegen ihren deklarierten Typ, ein Ja darüber würde sonst eine Elimination
  * erlauben, die den Platzhalter-Anteil verwirft, bevor er am Aufrufort genauer aufgelöst ist.
  * Reiner Feldzugriff: das Ergebnis wird beim Konstruieren berechnet (siehe die Konstruktoren in
@@ -4365,10 +4365,10 @@ function removeSubtypes(choices: CompileTimeType[]): CompileTimeType[] {
 			if (isDisjointByDiscriminant(choice, otherChoice)) {
 				return false;
 			}
-			if (isSubtypeOf(choice, otherChoice) !== 'yes') {
+			if (subtypeRelation(choice, otherChoice) !== 'yes') {
 				return false;
 			}
-			const otherIsAlsoSubtype = isSubtypeOf(otherChoice, choice) === 'yes';
+			const otherIsAlsoSubtype = subtypeRelation(otherChoice, choice) === 'yes';
 			return otherIsAlsoSubtype
 				? otherIndex < index
 				: true;
@@ -4513,7 +4513,7 @@ function createNormalizedUnionTypeUncached(choiceTypes: CompileTimeType[]): Comp
 	//#region remove subtypes
 	// Or(Boolean False) => Boolean: ein Choice, der schon Teilmenge eines anderen ist, trägt
 	// keine zusätzliche Information mehr. Nur bis zu einer
-	// Größenschwelle, sonst O(n²) mit isTypeAssignable - einem der teuersten Checker-Aufrufe (wie
+	// Größenschwelle, sonst O(n²) mit checkAssignability - einem der teuersten Checker-Aufrufe (wie
 	// TypeScript es bei getUnionType(..., UnionReduction.Subtype) macht). Choices, die nicht
 	// sicher aufgelöst sind (parameterReference/access), werden nie verworfen und
 	// verwerfen auch nichts - im Zweifel nicht kollabieren (Prinzip Freiheit).
@@ -4711,7 +4711,7 @@ function createNormalizedIntersectionTypeUncached(ChoiceTypes: CompileTimeType[]
 		// geschriebene Union (mit ihrem Alias) statt einer neu gebauten. Dictionaries sind
 		// ausgenommen, dort führt die Distribution unvollständige Felder zusammen.
 		if (otherIntersectionType.julType !== 'dictionaryLiteral'
-			&& isSubtypeOf(unionType, otherIntersectionType) === 'yes') {
+			&& subtypeRelation(unionType, otherIntersectionType) === 'yes') {
 			return ChoiceTypes[unionIndex]!;
 		}
 		const distributedChoices = unionType.ChoiceTypes.map(choice => {
@@ -4822,10 +4822,10 @@ function createNormalizedIntersectionTypeUncached(ChoiceTypes: CompileTimeType[]
 		&& first.julType !== 'dictionaryLiteral'
 		&& second.julType !== 'dictionaryLiteral') {
 		// Der geschriebene Typ statt des aufgelösten, damit ein Alias in der Anzeige erhalten bleibt.
-		if (isSubtypeOf(first, second) === 'yes') {
+		if (subtypeRelation(first, second) === 'yes') {
 			return ChoiceTypes[0]!;
 		}
-		if (isSubtypeOf(second, first) === 'yes') {
+		if (subtypeRelation(second, first) === 'yes') {
 			return ChoiceTypes[1]!;
 		}
 	}
@@ -4847,7 +4847,7 @@ function createNormalizedIntersectionTypeUncached(ChoiceTypes: CompileTimeType[]
 
 /**
  * Schnitt aus Dictionary(X) und einem vollständigen Record: Der Record nennt alle Schlüssel, X
- * schränkt nur deren Werte ein. Wie bei der Zuweisung Record => Dictionary (isTypeAssignableByStructure)
+ * schränkt nur deren Werte ein. Wie bei der Zuweisung Record => Dictionary (checkAssignabilityByStructure)
  * gilt das für jedes Feld, auch ein optionales, solange es da ist. Ein optionales Feld, dessen Wert
  * nicht zu X passen kann, muss fehlen und fällt weg, ein Pflichtfeld macht den Schnitt leer.
  * Ein unvollständiger Record bleibt als And stehen: Über seine weiteren Felder weiß nur
@@ -5017,7 +5017,7 @@ function getTypeFamily(type: ResolvedType): string | undefined {
 
 /**
  * Haben die beiden Typen mindestens einen gemeinsamen Wert?
- * Das ist eine andere Relation als die Zuweisbarkeit (isTypeAssignable), die nur Teilmengen prüft:
+ * Das ist eine andere Relation als die Zuweisbarkeit (checkAssignability), die nur Teilmengen prüft:
  * Integer ist keine Teilmenge von 0, überlappt mit 0 aber sehr wohl.
  * Unbekannt ('unknown') heißt: Aufrufer müssen permissiv sein, sonst entstehen Falschfehler.
  */
@@ -5110,10 +5110,10 @@ function typesOverlapUncached(rawFirst: CompileTimeType, rawSecond: CompileTimeT
 	}
 	// A überlappt Not(B) genau dann, wenn A keine Teilmenge von B ist.
 	if (isComplementType(first)) {
-		return invertKnown(isSubtypeOf(second, first.SourceType));
+		return invertKnown(subtypeRelation(second, first.SourceType));
 	}
 	if (isComplementType(second)) {
-		return invertKnown(isSubtypeOf(first, second.SourceType));
+		return invertKnown(subtypeRelation(first, second.SourceType));
 	}
 	if (first.julType === 'predicate') {
 		return predicateOverlapsWith(first, second);
@@ -5773,7 +5773,7 @@ function getOperandIntervals(rawType: CompileTimeType): FloatInterval[] | undefi
 				: undefined;
 		}
 		default:
-			return isSubtypeOf(type, builtinInteger) === 'yes'
+			return subtypeRelation(type, builtinInteger) === 'yes'
 				? [{
 					min: Number(getIntegerMinimum(type) ?? -Infinity),
 					max: Number(getIntegerMaximum(type) ?? Infinity),
@@ -5869,7 +5869,7 @@ export function typeEquals(first: CompileTimeType, second: CompileTimeType): boo
 	if (first === second) {
 		return true;
 	}
-	// Dieselbe Notbremse wie in isTypeAssignable. Hier fällt sie auf "nicht gleich" zurück: eine
+	// Dieselbe Notbremse wie in checkAssignability. Hier fällt sie auf "nicht gleich" zurück: eine
 	// ausgelassene Deduplizierung ist harmlos, eine fälschlich angenommene Gleichheit nicht.
 	if (typeEqualsDepth >= maxTypeComparisonDepth) {
 		resultContext.dependence++;
@@ -5905,7 +5905,7 @@ function typeEqualsAtDepth(first: CompileTimeType, second: CompileTimeType): boo
 	// Der Alias ist reine Beschriftung: geprüft wird der Typ dahinter. Vor dem switch, weil sonst
 	// jeder Zweig seinen eigenen Alias-Fall auf der Gegenseite bräuchte.
 	// Liegt das Paar bereits auf dem Stack, gilt es als gleich - dieselbe coinduktive Annahme wie
-	// in isTypeAssignable, ohne die der Vergleich rekursiver Typen nicht endet.
+	// in checkAssignability, ohne die der Vergleich rekursiver Typen nicht endet.
 	if (first.julType === 'alias'
 		|| second.julType === 'alias') {
 		if (aliasEqualityInProgress.some(pair =>
@@ -6466,8 +6466,8 @@ function createUnknownValuePredicate(upperBound: CompileTimeType): CompileTimeTy
 /**
  * Liegt jeder Wert von type in superType?
  */
-export function isSubtypeOf(type: CompileTimeType, superType: NoUpperBoundView): Ternary {
-	return isTypeAssignable(type, superType).assignable;
+export function subtypeRelation(type: CompileTimeType, superType: NoUpperBoundView): Ternary {
+	return checkAssignability(type, superType).assignable;
 }
 
 /**
@@ -6475,7 +6475,7 @@ export function isSubtypeOf(type: CompileTimeType, superType: NoUpperBoundView):
  * Die Platzhalter in superType stehen für die Argumente beliebiger Aufrufer. Liegt type nicht in
  * ihrer Schranke, liegt es in keinem Argument, deshalb wird gegen die Schranke geprüft. Ein „passt“
  * gegen die Schranke hieße nur „passt für irgendeinen Aufrufer“, es gibt daher kein Gegenstück, das
- * true liefert. „Passt für jeden Aufrufer“ beantwortet isSubtypeOf mit dem rohen superType.
+ * true liefert. „Passt für jeden Aufrufer“ beantwortet subtypeRelation mit dem rohen superType.
  * Ein Platzhalter in type ist für einen Aufrufer jeder Wert seiner Schranke. Ein Nein der Zuweisung
  * hieße nur „passt nicht für jeden Aufrufer“, bewiesen ist „für keinen“ erst, wenn sich die Schranken
  * nicht überlappen und type einen Wert hat.
@@ -6485,7 +6485,7 @@ export function fitsNoCaller(type: CompileTimeType, superType: CompileTimeType):
 		return upperBoundsOverlap(type, superType) === 'no'
 			&& upperBoundOf(type).julType !== 'never';
 	}
-	return isTypeAssignable(type, upperBoundAsTarget(upperBoundOf(superType))).assignable === 'no';
+	return checkAssignability(type, upperBoundAsTarget(upperBoundOf(superType))).assignable === 'no';
 }
 
 /**
@@ -6499,7 +6499,7 @@ function upperBoundAsTarget(view: UpperBoundView): NoUpperBoundView {
 
 const assignableResult: TypeAssignability = { assignable: 'yes' };
 
-export function isTypeAssignable(
+export function checkAssignability(
 	argumentsType: CompileTimeType,
 	targetType: NoUpperBoundView,
 ): TypeAssignability {
@@ -6518,12 +6518,12 @@ export function isTypeAssignable(
 	if (argumentsType.julType === 'list'
 		&& argumentsType.Length !== undefined
 		&& !hasValueTerm(targetType)) {
-		return isTypeAssignable(createCompileTimeListType(argumentsType.ElementType), targetType);
+		return checkAssignability(createCompileTimeListType(argumentsType.ElementType), targetType);
 	}
 	if (argumentsType.julType === 'dictionary'
 		&& argumentsType.Keys !== undefined
 		&& !hasValueTerm(targetType)) {
-		return isTypeAssignable(createCompileTimeDictionaryType(argumentsType.ElementType, argumentsType.aliasName), targetType);
+		return checkAssignability(createCompileTimeDictionaryType(argumentsType.ElementType, argumentsType.aliasName), targetType);
 	}
 	const cached = assignabilityCache.get(argumentsType, targetType);
 	if (cached) {
@@ -6533,7 +6533,7 @@ export function isTypeAssignable(
 	typeComparisonDepth++;
 	let result: TypeAssignability;
 	try {
-		result = isTypeAssignableAtDepth(argumentsType, targetType);
+		result = checkAssignabilityAtDepth(argumentsType, targetType);
 	}
 	finally {
 		typeComparisonDepth--;
@@ -6559,10 +6559,10 @@ function isParameterAssignable(reference: ParameterReference, targetType: Compil
 	}
 	const boundByAccesses = describeBoundByAccesses(reference, bound);
 	if (boundByAccesses !== bound
-		&& isTypeAssignable(boundByAccesses, targetType).assignable === 'yes') {
+		&& checkAssignability(boundByAccesses, targetType).assignable === 'yes') {
 		return { assignable: 'yes' };
 	}
-	return isTypeAssignable(bound, targetType);
+	return checkAssignability(bound, targetType);
 }
 
 /**
@@ -6732,7 +6732,7 @@ function describeBoundByAccesses(reference: ParameterReference, bound: CompileTi
  * einer Verzweigung im Rumpf), so dass ein Ausschluss über mehrere Positionen einen Zweig unmöglich
  * machen kann.
  */
-function isTypeAssignableToConditional(
+function checkAssignabilityToConditional(
 	argumentsType: CompileTimeType,
 	targetType: CompileTimeConditionalType,
 	condition: Condition,
@@ -6742,7 +6742,7 @@ function isTypeAssignableToConditional(
 	const narrowings = getNarrowings(condition);
 	const assignabilities: TypeAssignability[] = [];
 	for (const [index, branch] of targetType.Branches.entries()) {
-		assignabilities.push(isTypeAssignableUnder(argumentsType, branch.Result, {
+		assignabilities.push(checkAssignabilityUnder(argumentsType, branch.Result, {
 			hits: [...condition.hits, { operands: operands, head: branch.Head }],
 			misses: [...condition.misses, ...heads.slice(0, index).map(head => ({ operands: operands, head: head }))],
 		}));
@@ -6750,7 +6750,7 @@ function isTypeAssignableToConditional(
 			return joinTypeAssignabilities(assignabilities);
 		}
 	}
-	assignabilities.push(isTypeAssignableUnder(argumentsType, builtinNever, {
+	assignabilities.push(checkAssignabilityUnder(argumentsType, builtinNever, {
 		hits: condition.hits,
 		misses: [...condition.misses, ...heads.map(head => ({ operands: operands, head: head }))],
 	}));
@@ -6784,14 +6784,14 @@ interface Condition {
 
 /**
  * Passt source für jeden Aufrufer, für den die Bedingung gilt, auf target? Siehe
- * isTypeAssignableUnder.
+ * checkAssignabilityUnder.
  */
-export function isTypeAssignableUnderCondition(
+export function checkAssignabilityUnderCondition(
 	source: CompileTimeType,
 	target: CompileTimeType,
 	condition: BranchCondition,
 ): TypeAssignability {
-	return isTypeAssignableUnder(source, target, {
+	return checkAssignabilityUnder(source, target, {
 		hits: [{ operands: condition.operands, head: condition.head }],
 		misses: condition.previousHeads.map(head => ({ operands: condition.operands, head: head })),
 	});
@@ -6801,13 +6801,13 @@ export function isTypeAssignableUnderCondition(
  * Passt source für jeden Aufrufer, für den die Bedingung gilt, auf target? Dafür werden die Operanden,
  * die Parameter sind, in beiden Seiten mit den Köpfen der Treffer verengt und mit denen der Ausschlüsse
  * ausgeschlossen. Kann die Bedingung für keinen Aufrufer gelten, passt alles. Ein bedingtes Ziel wird
- * je Zweig unter der um ihn erweiterten Bedingung geprüft (isTypeAssignableToConditional). Geht eine
+ * je Zweig unter der um ihn erweiterten Bedingung geprüft (checkAssignabilityToConditional). Geht eine
  * Bedingung über einen Operanden mit Platzhaltern verloren (er ist kein Parameter wie LengthOf(a), oder
  * ein Ausschluss schränkt mehrere Positionen ein und schließt deshalb nur ihre Kombination aus), ist die
  * Quelle dort größer als nötig, ein Nein beweist dann nichts. Ein Operand ohne Platzhalter (der Boolean
  * eines Vergleichs) kommt in keiner der beiden Seiten vor, seine Bedingung ändert nichts an der Antwort.
  */
-function isTypeAssignableUnder(
+function checkAssignabilityUnder(
 	source: CompileTimeType,
 	target: CompileTimeType,
 	condition: Condition,
@@ -6819,9 +6819,9 @@ function isTypeAssignableUnder(
 	}
 	const resolvedTarget = resolveAlias(target);
 	if (resolvedTarget.julType === 'conditional') {
-		return isTypeAssignableToConditional(source, resolvedTarget, condition);
+		return checkAssignabilityToConditional(source, resolvedTarget, condition);
 	}
-	const assignability = isTypeAssignable(
+	const assignability = checkAssignability(
 		narrowParameters(source, constraints),
 		narrowParameters(target, constraints));
 	return assignability.assignable === 'no' && !isPrecise
@@ -6839,7 +6839,7 @@ interface ParameterConstraint {
  * Die Verengungen, die sich aus der Bedingung je Parameter schreiben lassen: der Kopf eines Treffers an
  * jeder Position, ein Ausschluss nur, wenn er eine einzige Position einschränkt. Ein Ausschluss, den
  * die Operanden für keinen Aufrufer treffen, schließt nichts aus. isPrecise ist false, wenn ein Teil
- * der Bedingung keine Verengung wird (siehe isTypeAssignableUnder).
+ * der Bedingung keine Verengung wird (siehe checkAssignabilityUnder).
  */
 function getNarrowings(condition: Condition): { constraints: ParameterConstraint[]; isPrecise: boolean; } {
 	const constraints: ParameterConstraint[] = [];
@@ -6986,7 +6986,7 @@ export type TypeAssignability =
 		assignable: 'yes' | 'unknown';
 	}
 
-function isTypeAssignableAtDepth(
+function checkAssignabilityAtDepth(
 	argumentsType: CompileTimeType,
 	targetType: CompileTimeType,
 ): TypeAssignability {
@@ -7047,7 +7047,7 @@ function isTypeAssignableAtDepth(
 		}
 		aliasComparisonsInProgress.push({ args: argumentsType, target: targetType });
 		try {
-			return isTypeAssignable(
+			return checkAssignability(
 				argumentsType.julType === 'alias' ? dereferenceAlias(argumentsType) : argumentsType,
 				targetType.julType === 'alias' ? dereferenceAlias(targetType) : targetType);
 		}
@@ -7066,7 +7066,7 @@ function isTypeAssignableAtDepth(
 			return { assignable: 'yes' };
 		}
 		if (targetType.julType === 'conditional') {
-			const conditionalAssignability = isTypeAssignableToConditional(argumentsType, targetType, { hits: [], misses: [] });
+			const conditionalAssignability = checkAssignabilityToConditional(argumentsType, targetType, { hits: [], misses: [] });
 			return conditionalAssignability.assignable === 'no'
 				? getDefaultTypeError(argumentsType, targetType)
 				: conditionalAssignability;
@@ -7094,7 +7094,7 @@ function isTypeAssignableAtDepth(
 		return { assignable: 'yes' };
 	}
 	if (fitsRange === 'no') {
-		const structureAssignability = isTypeAssignableByStructure(argumentsType, targetType);
+		const structureAssignability = checkAssignabilityByStructure(argumentsType, targetType);
 		return structureAssignability.assignable === 'no'
 			? structureAssignability
 			: getDefaultTypeError(argumentsType, targetType);
@@ -7102,7 +7102,7 @@ function isTypeAssignableAtDepth(
 	if (floatSetFits(argumentsType, targetType) === 'yes') {
 		return { assignable: 'yes' };
 	}
-	return isTypeAssignableByStructure(argumentsType, targetType);
+	return checkAssignabilityByStructure(argumentsType, targetType);
 }
 
 /**
@@ -7129,7 +7129,7 @@ function integerRangeFits(argumentsType: CompileTimeType, targetType: CompileTim
 	return toTernary(isEmpty || (fitsMin && fitsMax));
 }
 
-function isTypeAssignableByStructure(
+function checkAssignabilityByStructure(
 	argumentsType: Exclude<ResolvedType, { julType: 'any' | 'invalid'; }>,
 	targetType: Exclude<ResolvedType, { julType: 'any' | 'invalid'; }>,
 ): TypeAssignability {
@@ -7141,17 +7141,17 @@ function isTypeAssignableByStructure(
 		&& containsPlaceholder(targetType)
 		&& (argumentsType.julType === 'parameterReference' || isOperationType(argumentsType))
 		&& targetType.ChoiceTypes.some(choiceType =>
-			isTypeAssignable(argumentsType, choiceType).assignable === 'yes')) {
+			checkAssignability(argumentsType, choiceType).assignable === 'yes')) {
 		return { assignable: 'yes' };
 	}
 	// Eine offene Rechnung als Quelle: beschrieben neu versuchen (describeOperationSource), denn ihre
 	// Operanden können seither feststehen, sonst unbekannt. Gegen eine Parameterliste ist Concat
-	// dagegen die Argumentkollektion mit Empfänger, siehe isTypeAssignableForParameters.
+	// dagegen die Argumentkollektion mit Empfänger, siehe checkAssignabilityForParameters.
 	if (isOperationType(argumentsType)
 		&& !(argumentsType.julType === 'concat' && targetType.julType === 'parameters')) {
 		const described = describeOperationSource(argumentsType);
 		if (described !== argumentsType) {
-			return isTypeAssignable(described, targetType);
+			return checkAssignability(described, targetType);
 		}
 		return { assignable: 'unknown' };
 	}
@@ -7176,7 +7176,7 @@ function isTypeAssignableByStructure(
 				// und dort deckt kein einzelner Choice ganz Integer ab.
 				if (targetType.julType === 'or'
 					&& targetType.ChoiceTypes.some(choiceType =>
-						isTypeAssignable(argumentsType, choiceType).assignable === 'yes')) {
+						checkAssignability(argumentsType, choiceType).assignable === 'yes')) {
 					return { assignable: 'yes' };
 				}
 				const otherChoices = argumentsType.ChoiceTypes.filter(choiceType =>
@@ -7203,11 +7203,11 @@ function isTypeAssignableByStructure(
 								: excludedType;
 						}),
 					]);
-					if (isTypeAssignable(remainingType, lowerWidenedTarget).assignable === 'yes') {
+					if (checkAssignability(remainingType, lowerWidenedTarget).assignable === 'yes') {
 						return { assignable: 'yes' };
 					}
 				}
-				const remainingAssignability = isTypeAssignable(remainingType, widenedTarget);
+				const remainingAssignability = checkAssignability(remainingType, widenedTarget);
 				if (remainingAssignability.assignable === 'no') {
 					return getDefaultTypeError(argumentsType, targetType);
 				}
@@ -7216,7 +7216,7 @@ function isTypeAssignableByStructure(
 				if (remainingAssignability.assignable === 'unknown') {
 					const excludedType = createNormalizedUnionType(complementChoices.map(choiceType =>
 						(resolveAlias(choiceType) as CompileTimeComplementType).SourceType));
-					if (isSubtypeOf(targetType, excludedType) === 'yes') {
+					if (subtypeRelation(targetType, excludedType) === 'yes') {
 						return getDefaultTypeError(argumentsType, targetType);
 					}
 				}
@@ -7224,7 +7224,7 @@ function isTypeAssignableByStructure(
 			}
 			// Es genügt, wenn ein args Choice zum target passt, denn der Wert erfüllt alle.
 			const choiceAssignabilities = argumentsType.ChoiceTypes.map(choiceType =>
-				isTypeAssignable(choiceType, targetType));
+				checkAssignability(choiceType, targetType));
 			if (choiceAssignabilities.some(choiceAssignability => choiceAssignability.assignable === 'yes')) {
 				return { assignable: 'yes' };
 			}
@@ -7235,7 +7235,7 @@ function isTypeAssignableByStructure(
 			// value: Or([] Integer) ist Integer, kein einzelner choice sagt das.
 			const dereferencedArgumentsType = upperBoundOf(argumentsType);
 			if (dereferencedArgumentsType !== argumentsType) {
-				const dereferencedAssignability = isTypeAssignable(dereferencedArgumentsType, targetType);
+				const dereferencedAssignability = checkAssignability(dereferencedArgumentsType, targetType);
 				// Ist ein choice unbekannt, beweist nur ein Ja der Schranken etwas. Gegen ein Or ebenso: Die
 				// Schranken haben die Platzhalter verloren, ein Zweig des Or kann den Schnitt selbst nennen
 				// (And(x Integer) in Or(Text And(x Integer))), unten wird das target zerlegt.
@@ -7276,11 +7276,11 @@ function isTypeAssignableByStructure(
 			if (dereferencedSource !== argumentsType.Source) {
 				const dereferencedLength = shiftLength(getLengthFromType(dereferencedSource), argumentsType.Offset);
 				if (!typeEquals(dereferencedLength, argumentsType)) {
-					return isTypeAssignable(dereferencedLength, targetType);
+					return checkAssignability(dereferencedLength, targetType);
 				}
 			}
 			// Eine Länge ist mindestens 1, mit Abstand mindestens 1 + Offset.
-			return isTypeAssignable(
+			return checkAssignability(
 				argumentsType.Offset === 0n
 					? CompileTimePositiveInteger
 					: createCompileTimeBoundType('greater', 'integer', createIntegerLiteral(argumentsType.Offset)),
@@ -7292,7 +7292,7 @@ function isTypeAssignableByStructure(
 			// passt also nicht zu Not(GreaterInteger(2)), denn 3 wäre ausgeschlossen.
 			switch (targetType.julType) {
 				case 'not': {
-					const sourceAssignability = isTypeAssignable(targetType.SourceType, argumentsType.SourceType);
+					const sourceAssignability = checkAssignability(targetType.SourceType, argumentsType.SourceType);
 					return sourceAssignability.assignable === 'no'
 						? getDefaultTypeError(argumentsType, targetType)
 						: sourceAssignability;
@@ -7314,7 +7314,7 @@ function isTypeAssignableByStructure(
 		case 'or': {
 			// alle args Choices müssen zum target passen
 			const choiceAssignabilities = argumentsType.ChoiceTypes.map(choiceType =>
-				isTypeAssignable(choiceType, targetType));
+				checkAssignability(choiceType, targetType));
 			return joinTypeAssignabilities(choiceAssignabilities, true);
 		}
 		case 'parameterReference':
@@ -7329,7 +7329,7 @@ function isTypeAssignableByStructure(
 					break;
 				// Ein Wert, der das Prädikat erfüllt, liegt in der Obermenge.
 				default:
-					return isTypeAssignable(argumentsType.UpperBound, targetType);
+					return checkAssignability(argumentsType.UpperBound, targetType);
 			}
 			break;
 		case 'keyOf':
@@ -7349,7 +7349,7 @@ function isTypeAssignableByStructure(
 						: getDefaultTypeError(argumentsType, targetType);
 				// Ein Schlüssel ist ein Text, mehr ist über ihn nicht bekannt.
 				default: {
-					const textAssignability = isTypeAssignable(builtinText, targetType);
+					const textAssignability = checkAssignability(builtinText, targetType);
 					return textAssignability.assignable === 'no'
 						? getDefaultTypeError(argumentsType, targetType)
 						: textAssignability;
@@ -7368,7 +7368,7 @@ function isTypeAssignableByStructure(
 		case 'and': {
 			// das arg muss zu allen target Choices passen
 			const choiceAssignabilities = targetType.ChoiceTypes.map(choiceType =>
-				isTypeAssignable(argumentsType, choiceType));
+				checkAssignability(argumentsType, choiceType));
 			return joinTypeAssignabilities(choiceAssignabilities, true);
 		}
 		case 'blob':
@@ -7394,14 +7394,14 @@ function isTypeAssignableByStructure(
 			const elementType = targetType.ElementType;
 			switch (argumentsType.julType) {
 				case 'dictionary': {
-					const subError = isTypeAssignable(argumentsType.ElementType, elementType);
+					const subError = checkAssignability(argumentsType.ElementType, elementType);
 					return subError;
 				}
 				case 'dictionaryLiteral': {
 					// TODO the field x is missing error?
 					const fieldAssignabilities = map(
 						argumentsType.FieldTypes,
-						(fieldType, fieldName) => isTypeAssignableForField(fieldName, elementType, fieldType),
+						(fieldType, fieldName) => checkAssignabilityForField(fieldName, elementType, fieldType),
 					);
 					return joinTypeAssignabilities(fieldAssignabilities, true);
 				}
@@ -7412,7 +7412,7 @@ function isTypeAssignableByStructure(
 			break;
 		}
 		case 'dictionaryLiteral': {
-			const fieldsAssignability = isTypeAssignableForDictionaryLiteral(argumentsType, targetType.Fields, targetType.complete);
+			const fieldsAssignability = checkAssignabilityForDictionaryLiteral(argumentsType, targetType.Fields, targetType.complete);
 			if (!fieldsAssignability) {
 				// Standardfehler
 				break;
@@ -7515,17 +7515,17 @@ function isTypeAssignableByStructure(
 			// nicht umgekehrt.
 			const needsOpening = hasOwnReferences(targetType) || hasOwnReferences(argumentsType);
 			const identity = needsOpening ? getOpeningIdentity(targetType) : undefined;
-			const paramsAssignability = isTypeAssignable(
+			const paramsAssignability = checkAssignability(
 				identity ? identity.ParamsType : targetType.ParamsType,
 				identity ? openWithIdentity(argumentsType.ParamsType, identity) : argumentsType.ParamsType);
 			if (paramsAssignability.assignable === 'no') {
 				return paramsAssignability;
 			}
 			const returnAssignability = identity
-				? isTypeAssignable(
+				? checkAssignability(
 					openWithIdentity(argumentsType.ReturnType, identity),
 					openWithIdentity(targetType.ReturnType, identity))
-				: isTypeAssignable(argumentsType.ReturnType, targetType.ReturnType);
+				: checkAssignability(argumentsType.ReturnType, targetType.ReturnType);
 			if (returnAssignability.assignable === 'no') {
 				// Ohne Beschriftung liesse sich nicht erkennen, dass die Meldung den Rückgabewert
 				// betrifft, statt z.B. einen weiteren Parameter (siehe getParameterError).
@@ -7593,7 +7593,7 @@ function isTypeAssignableByStructure(
 			}
 			switch (argumentsType.julType) {
 				case 'list': {
-					const elementAssignability = isTypeAssignable(argumentsType.ElementType, targetElementType);
+					const elementAssignability = checkAssignability(argumentsType.ElementType, targetElementType);
 					if (elementAssignability.assignable === 'no') {
 						// Ohne Hülle stand der Element-Fehler roh neben anderen Or-Choice-Fehlern,
 						// ohne erkennbaren Bezug zur umschliessenden Liste (Fund im echten
@@ -7608,7 +7608,7 @@ function isTypeAssignableByStructure(
 				}
 				case 'tuple': {
 					const elementAssignabilities = argumentsType.ElementTypes.map(valueElement =>
-						isTypeAssignable(valueElement, targetElementType));
+						checkAssignability(valueElement, targetElementType));
 					return joinTypeAssignabilities(elementAssignabilities);
 				}
 				default:
@@ -7630,7 +7630,7 @@ function isTypeAssignableByStructure(
 		case 'or': {
 			// das arg muss zu mindestens einem target Choice passen
 			const choiceAssignabilities = targetType.ChoiceTypes.map(choiceType =>
-				isTypeAssignable(argumentsType, choiceType));
+				checkAssignability(argumentsType, choiceType));
 			if (choiceAssignabilities.some(choiceAssignability => choiceAssignability.assignable === 'yes')) {
 				return { assignable: 'yes' };
 			}
@@ -7648,7 +7648,7 @@ function isTypeAssignableByStructure(
 						createBooleanLiteral(true),
 						createBooleanLiteral(false),
 					]);
-					return isTypeAssignable(asLiteralUnion, targetType);
+					return checkAssignability(asLiteralUnion, targetType);
 				}
 				// Best-Match statt Alle-Choices-Dump (TS/Flow-Vorbild, Fund im echten
 				// yugioh-Fehlerbild, Session 2026-09-10): nur den strukturell nächsten Choice
@@ -7678,11 +7678,11 @@ function isTypeAssignableByStructure(
 			return { assignable: 'unknown' };
 		}
 		case 'parameters':
-			return isTypeAssignableForParameters(argumentsType, targetType);
+			return checkAssignabilityForParameters(argumentsType, targetType);
 		case 'parameterReference': {
 			// TODO
 			// const dereferenced = dereferenceArgumentType(null as any, targetType);
-			// return isTypeAssignable(valueType, dereferenced ?? builtinAny);
+			// return checkAssignability(valueType, dereferenced ?? builtinAny);
 			return { assignable: 'unknown' };
 		}
 		case 'stream': {
@@ -7693,7 +7693,7 @@ function isTypeAssignableByStructure(
 			if (targetType.finite && !argumentsType.finite) {
 				break;
 			}
-			return isTypeAssignable(argumentsType.ValueType, targetType.ValueType);
+			return checkAssignability(argumentsType.ValueType, targetType.ValueType);
 		}
 		case 'text':
 			switch (argumentsType.julType) {
@@ -7712,7 +7712,7 @@ function isTypeAssignableByStructure(
 			break;
 		}
 		case 'tuple':
-			return isTypeAssignableForTuple(argumentsType, targetType);
+			return checkAssignabilityForTuple(argumentsType, targetType);
 		case 'type':
 			switch (argumentsType.julType) {
 				case 'boolean':
@@ -7732,15 +7732,15 @@ function isTypeAssignableByStructure(
 				case 'typeOf':
 					return { assignable: 'yes' };
 				case 'function':
-					return isTypeAssignableForPredicateFunction(argumentsType);
+					return checkAssignabilityForPredicateFunction(argumentsType);
 				// Ein Wert, der das Prädikat erfüllt, ist ein Typ, wenn seine Obermenge aus
 				// Typen besteht.
 				case 'predicate':
-					return isTypeAssignable(argumentsType.UpperBound, targetType);
+					return checkAssignability(argumentsType.UpperBound, targetType);
 				case 'tuple': {
 					// alle ElementTypes müssen Typen sein
 					const elementAssignabilities = argumentsType.ElementTypes.map(elementType =>
-						isTypeAssignable(elementType, targetType)).filter(isDefined);
+						checkAssignability(elementType, targetType)).filter(isDefined);
 					return joinTypeAssignabilities(elementAssignabilities);
 				}
 				// TODO check inner types rekursiv
@@ -7788,7 +7788,7 @@ function isTypeAssignableByStructure(
 			}
 			// Was das Prädikat für einen Wert in der Obermenge liefert, weiß der Checker nicht.
 			// Das prüft die Laufzeit.
-			if (isTypeAssignable(argumentsType, targetType.UpperBound).assignable === 'no') {
+			if (checkAssignability(argumentsType, targetType.UpperBound).assignable === 'no') {
 				break;
 			}
 			return { assignable: 'unknown' };
@@ -7814,7 +7814,7 @@ function getDefaultTypeError(argumentsType: CompileTimeType, targetType: Compile
  * setzen voraus, dass sie für denselben Wert immer dasselbe liefert. Unbekannte Reinheit ist
  * keine Ablehnung, gefaltet wird dann nur nicht.
  */
-export function isTypeAssignableForPredicateFunction(functionType: CompileTimeFunctionType): TypeAssignability {
+export function checkAssignabilityForPredicateFunction(functionType: CompileTimeFunctionType): TypeAssignability {
 	if (functionType.purity === 'impure') {
 		return {
 			assignable: 'no',
@@ -7877,7 +7877,7 @@ function tryFoldPredicate(predicate: CompileTimePredicateType, argumentsType: Co
 /** Ergebnis von tryFoldPredicate je Funktionstyp des Prädikats und konstantem Wert. */
 const predicateFoldCache = new WeakMap<CompileTimeFunctionType, Map<string, boolean>>();
 
-function isTypeAssignableForTuple(
+function checkAssignabilityForTuple(
 	argumentsType: CompileTimeType,
 	targetType: CompileTimeTupleType,
 ): TypeAssignability {
@@ -7897,16 +7897,16 @@ function isTypeAssignableForTuple(
 					error: new TypeError(`Expected ${targetElementTypes.length} elements, but got ${argumentsType.ElementTypes.length}.`)
 				};
 			}
-			return isTypeAssignableForTupleArgAndTupleTarget(argumentsType.ElementTypes, targetElementTypes);
+			return checkAssignabilityForTupleArgAndTupleTarget(argumentsType.ElementTypes, targetElementTypes);
 		case 'parameters':
-			// Gegenstück zu isTypeAssignableForParameters' case 'tuple': dort darf ein unbenanntes
+			// Gegenstück zu checkAssignabilityForParameters' case 'tuple': dort darf ein unbenanntes
 			// Tuple-Pattern (`[Integer] => ...`) als Argument gegen einen benannten Parametertyp
 			// bestehen, hier ist es umgekehrt - ein benannter Parametertyp (z.B. filter's
 			// deklarierter predicate-Typ) tritt kontravariant als "argumentsType" gegen ein
 			// unbenanntes Tuple-Ziel an (z.B. ein als Prädikat übergebenes `[Integer] => true`).
 			// TODO argumentsType.rest berücksichtigen - kein aktueller Fall deklariert einen
 			// Rest-Parameter an dieser Stelle.
-			return isTypeAssignableForTupleArgAndTupleTarget(
+			return checkAssignabilityForTupleArgAndTupleTarget(
 				argumentsType.singleNames.map(param => param.type ?? builtinAny),
 				targetElementTypes,
 			);
@@ -7915,13 +7915,13 @@ function isTypeAssignableForTuple(
 	}
 }
 
-function isTypeAssignableForTupleArgAndTupleTarget(
+function checkAssignabilityForTupleArgAndTupleTarget(
 	argumentElementTypes: CompileTimeType[],
 	targetElementTypes: CompileTimeType[],
 ): TypeAssignability {
 	const elementAssignabilities = targetElementTypes.map((targetElementType, index) => {
 		const valueElement = argumentElementTypes[index] ?? builtinEmpty;
-		return isTypeAssignable(valueElement, targetElementType);
+		return checkAssignability(valueElement, targetElementType);
 	});
 	return joinTypeAssignabilities(elementAssignabilities);
 }
@@ -7960,7 +7960,7 @@ export function joinTypeAssignabilities(typeAssignabilities: TypeAssignability[]
  * Die Felder des Werts gegen die Felder des Ziels. undefined, wenn der Wert kein Dictionary-Literal
  * ist: dann gilt der Standardfehler.
  */
-function isTypeAssignableForDictionaryLiteral(
+function checkAssignabilityForDictionaryLiteral(
 	argumentsType: CompileTimeType,
 	targetFields: CompileTimeFields,
 	targetComplete: boolean,
@@ -7998,7 +7998,7 @@ function isTypeAssignableForDictionaryLiteral(
 						&& !targetField.optional) {
 						mayBeMissingFieldNames.push(fieldName);
 					}
-					return isTypeAssignableForField(fieldName, fieldType, knownField.type);
+					return checkAssignabilityForField(fieldName, fieldType, knownField.type);
 				},
 			);
 			if (mayBeMissingFieldNames.length) {
@@ -8041,12 +8041,12 @@ function isTypeAssignableForDictionaryLiteral(
 	}
 }
 
-function isTypeAssignableForField(
+function checkAssignabilityForField(
 	fieldName: string,
 	fieldTargetType: CompileTimeType,
 	fieldValueType: CompileTimeType,
 ): TypeAssignability {
-	const subAssignability = isTypeAssignable(fieldValueType, fieldTargetType);
+	const subAssignability = checkAssignability(fieldValueType, fieldTargetType);
 	if (subAssignability.assignable === 'no') {
 		// Feldname steht VOR der Erklärung, die er einleitet (TypeScript-Vorbild), nicht danach -
 		// sonst müsste man beim Lesen den Feldnamen im Kopf der richtigen Ebene der Typ-Kette
@@ -8062,11 +8062,11 @@ function isTypeAssignableForField(
 }
 
 /**
- * Pendant zu isTypeAssignableForField für positionale Funktionsargumente: ohne den Parameternamen
+ * Pendant zu checkAssignabilityForField für positionale Funktionsargumente: ohne den Parameternamen
  * ist bei mehreren Argumenten/Überladungen nicht erkennbar, welches Argument betroffen ist
  * (Fund: JUL5050 nannte nur den Typkonflikt, nie die Parameterposition).
  */
-function isTypeAssignableForParameter(
+function checkAssignabilityForParameter(
 	parameterName: string,
 	parameterTargetType: CompileTimeType,
 	argumentType: CompileTimeType,
@@ -8076,7 +8076,7 @@ function isTypeAssignableForParameter(
 	 */
 	subject: 'value' | 'type' = 'value',
 ): TypeAssignability {
-	const subAssignability = isTypeAssignable(argumentType, parameterTargetType);
+	const subAssignability = checkAssignability(argumentType, parameterTargetType);
 	if (subAssignability.assignable === 'no') {
 		return {
 			assignable: 'no',
@@ -8091,7 +8091,7 @@ function isTypeAssignableForParameter(
  * Die Argumentkollektion eines Aufrufs gegen die Parameterliste. Ein Empfänger (a in a.f(b)) steckt
  * darin, siehe joinReceiver.
  */
-function isTypeAssignableForParameters(
+function checkAssignabilityForParameters(
 	rawArgumentsType: CompileTimeType,
 	targetType: ParametersType,
 ): TypeAssignability {
@@ -8103,16 +8103,16 @@ function isTypeAssignableForParameters(
 		const described = describeOperationSource(resolvedArgsType);
 		return described.julType === 'concat'
 			? { assignable: 'unknown' }
-			: isTypeAssignableForParameters(described, targetType);
+			: checkAssignabilityForParameters(described, targetType);
 	}
-	return isTypeAssignableForParametersWithLeading(receiverType, argsType, targetType);
+	return checkAssignabilityForParametersWithLeading(receiverType, argsType, targetType);
 }
 
 /**
- * Wie isTypeAssignableForParameters, das führende Argument bindet den ersten Parameter, die
+ * Wie checkAssignabilityForParameters, das führende Argument bindet den ersten Parameter, die
  * Kollektion beginnt dahinter.
  */
-function isTypeAssignableForParametersWithLeading(
+function checkAssignabilityForParametersWithLeading(
 	leadingArgumentType: CompileTimeType | undefined,
 	rawArgumentsType: CompileTimeType,
 	targetType: ParametersType,
@@ -8121,15 +8121,15 @@ function isTypeAssignableForParametersWithLeading(
 	switch (argumentsType.julType) {
 		case 'or': {
 			const choiceAssignabilities = argumentsType.ChoiceTypes.map(choiceType =>
-				isTypeAssignableForParametersWithLeading(leadingArgumentType, choiceType, targetType));
+				checkAssignabilityForParametersWithLeading(leadingArgumentType, choiceType, targetType));
 			return joinTypeAssignabilities(choiceAssignabilities, true);
 		}
 		case 'dictionaryLiteral':
-			return isTypeAssignableForParametersWithCollectionArgs(leadingArgumentType, argumentsType.FieldTypes, targetType);
+			return checkAssignabilityForParametersWithCollectionArgs(leadingArgumentType, argumentsType.FieldTypes, targetType);
 		case 'empty':
-			return isTypeAssignableForParametersWithCollectionArgs(leadingArgumentType, undefined, targetType);
+			return checkAssignabilityForParametersWithCollectionArgs(leadingArgumentType, undefined, targetType);
 		case 'tuple':
-			return isTypeAssignableForParametersWithCollectionArgs(leadingArgumentType, argumentsType.ElementTypes, targetType);
+			return checkAssignabilityForParametersWithCollectionArgs(leadingArgumentType, argumentsType.ElementTypes, targetType);
 		case 'list': {
 			// Eine Liste als Argumentliste hat unbekannte Länge (entsteht durch einen Spread, dessen
 			// Quelle erst zur Laufzeit feststeht). Welche Position welchen Parameter trifft, steht
@@ -8155,7 +8155,7 @@ function isTypeAssignableForParametersWithLeading(
 					: index === guaranteedIndex
 						? elementType
 						: optionalElementType;
-				const assignability = isTypeAssignableForParameter(parameter.name, parameterType, argumentType);
+				const assignability = checkAssignabilityForParameter(parameter.name, parameterType, argumentType);
 				if (assignability.assignable === 'no') {
 					// TODO collect inner errors
 					return assignability;
@@ -8175,7 +8175,7 @@ function isTypeAssignableForParametersWithLeading(
 				const remainingType = singleNames.length
 					? createNormalizedUnionType([builtinEmpty, createCompileTimeListType(restElementType)])
 					: createCompileTimeListType(restElementType);
-				const assignability = isTypeAssignableForParameter(rest!.name, restType, remainingType);
+				const assignability = checkAssignabilityForParameter(rest!.name, restType, remainingType);
 				if (assignability.assignable === 'no') {
 					// TODO collect inner errors
 					return assignability;
@@ -8218,7 +8218,7 @@ function isTypeAssignableForParametersWithLeading(
 				}
 				const valueParameterType: CompileTimeType = valueParameter?.type ?? valueRestItemType ?? builtinAny;
 				const assignability = targetParameterType
-					? isTypeAssignableForParameter(targetParameterName, targetParameterType, valueParameterType, 'type')
+					? checkAssignabilityForParameter(targetParameterName, targetParameterType, valueParameterType, 'type')
 					: undefined;
 				if (assignability?.assignable === 'no') {
 					// TODO collect inner errors
@@ -8236,7 +8236,7 @@ function isTypeAssignableForParametersWithLeading(
 				const remainingValueParameters = valueSingleNames.slice(index);
 				for (const valueParameter of remainingValueParameters) {
 					const valueParameterType = valueParameter.type ?? valueRestItemType ?? builtinAny;
-					const assignability = isTypeAssignableForParameter(targetRest!.name, targetRestItemType, valueParameterType, 'type');
+					const assignability = checkAssignabilityForParameter(targetRest!.name, targetRestItemType, valueParameterType, 'type');
 					if (assignability.assignable === 'no') {
 						// TODO collect inner errors
 						return assignability;
@@ -8255,7 +8255,7 @@ function isTypeAssignableForParametersWithLeading(
 					? describeCollectionByAccesses(argumentsType)
 					: argumentsType;
 			if (described !== argumentsType) {
-				return isTypeAssignableForParametersWithLeading(leadingArgumentType, described, targetType);
+				return checkAssignabilityForParametersWithLeading(leadingArgumentType, described, targetType);
 			}
 			if (awaitsCallSite(argumentsType)
 				|| argumentsType.julType === 'concat') {
@@ -8263,13 +8263,13 @@ function isTypeAssignableForParametersWithLeading(
 			}
 			return {
 				assignable: 'no',
-				error: new TypeError('isTypeAssignableForParameters not implemented yet for ' + argumentsType.julType)
+				error: new TypeError('checkAssignabilityForParameters not implemented yet for ' + argumentsType.julType)
 			};
 		}
 	}
 }
 
-function isTypeAssignableForParametersWithCollectionArgs(
+function checkAssignabilityForParametersWithCollectionArgs(
 	leadingArgumentType: CompileTimeType | undefined,
 	argumentsType: CompileTimeCollection | undefined,
 	targetType: ParametersType,
@@ -8295,7 +8295,7 @@ function isTypeAssignableForParametersWithCollectionArgs(
 			argumentIndex++;
 		}
 		const assignability = type
-			? isTypeAssignableForParameter(name, type, argument)
+			? checkAssignabilityForParameter(name, type, argument)
 			: undefined;
 		if (assignability?.assignable === 'no') {
 			// TODO collect inner errors
@@ -8310,7 +8310,7 @@ function isTypeAssignableForParametersWithCollectionArgs(
 				? createCompileTimeTupleType([leadingArgumentType])
 				: builtinEmpty;
 			const assignability = restType
-				? isTypeAssignableForParameter(rest.name, restType, remainingArgs)
+				? checkAssignabilityForParameter(rest.name, restType, remainingArgs)
 				: undefined;
 			if (assignability?.assignable === 'no') {
 				return assignability;
@@ -8324,7 +8324,7 @@ function isTypeAssignableForParametersWithCollectionArgs(
 				remainingArgs.unshift(leadingArgumentType);
 			}
 			const assignability = restType
-				? isTypeAssignableForParameter(rest.name, restType, createCompileTimeTupleType(remainingArgs))
+				? checkAssignabilityForParameter(rest.name, restType, createCompileTimeTupleType(remainingArgs))
 				: undefined;
 			if (assignability?.assignable === 'no') {
 				// TODO collect inner errors
@@ -8344,7 +8344,7 @@ function isTypeAssignableForParametersWithCollectionArgs(
 }
 
 /**
- * Die Meldung entsteht erst bei getMessage und wird dann gemerkt. isSubtypeOf und die Normalisierung
+ * Die Meldung entsteht erst bei getMessage und wird dann gemerkt. subtypeRelation und die Normalisierung
  * von Typen verwerfen die meisten Fehler und brauchen nur das Boolean - die Meldung vorab zu bauen
  * (typeToString) war dort der größte Posten im Check. Wer eine Meldung aus einer anderen
  * zusammensetzt, muss das ebenfalls im createMessage-Callback tun, sonst wird die innere sofort

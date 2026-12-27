@@ -18,7 +18,7 @@ unentscheidbar wäre (Länge eines Parameters im Rumpf), die Zähler auf yugioh 
   (`case 'parameterReference'` in `traversePlaceholdersUncached`), ein Feldpfad darauf in
   `traverseOperation`. Am Aufruf (`argumentContext`) gilt ein Term je Aufruf
   (`getArgumentLengthTerm`).
-- `isTypeAssignable` entfernt die Länge des Arguments, wenn das Ziel keine verlangt, damit der
+- `checkAssignability` entfernt die Länge des Arguments, wenn das Ziel keine verlangt, damit der
   Cache trifft.
 - Kosten (A/B direkt hintereinander, yugioh): parse+check 11 878 → 12 625 ms (+6 %), geteilt
   828 → 858 ms (+4 %), `getTypeError` +3,7 %. Direkt zuzuordnen sind etwa 3 %, der Rest kommt von

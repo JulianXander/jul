@@ -1,6 +1,6 @@
 import { CheckResult, getTypeInfo } from 'jul-compiler/out/checker/check-result.js';
 import { CompletionItem, CompletionItemKind, InsertTextFormat } from 'vscode-languageserver-types';
-import { asFunctionType, asParametersType, dereferenceNameFromObject, getInstanceFieldsType, isDictionaryLiteralType, isFunctionType, isListType, isParameterReference, isParametersType, isSubtypeOf, isTextLiteralType, isTupleType, isTypeOfType, resolveAlias, upperBoundOf, typeToString } from 'jul-compiler/out/checker/type-algebra.js';
+import { asFunctionType, asParametersType, dereferenceNameFromObject, getInstanceFieldsType, isDictionaryLiteralType, isFunctionType, isListType, isParameterReference, isParametersType, subtypeRelation, isTextLiteralType, isTupleType, isTypeOfType, resolveAlias, upperBoundOf, typeToString } from 'jul-compiler/out/checker/type-algebra.js';
 import {
 	CompileTimeDictionary,
 	CompileTimeType,
@@ -43,7 +43,7 @@ export function getInfixFunctionCall(expression: PositionedExpression | undefine
 /**
  * Filtert bei der Funktionsauswahl im Infix-Aufruf (`a.f(...)`) auf Funktionen, deren erster
  * Parameter `prefixArgumentType` annehmen könnte - das ist ein harter Filter statt nur Sortierung,
- * weil `isSubtypeOf` dieselbe Regel anwendet, die der Checker beim tatsächlichen Aufruf ohnehin
+ * weil `subtypeRelation` dieselbe Regel anwendet, die der Checker beim tatsächlichen Aufruf ohnehin
  * durchsetzen würde (kein Raten, siehe docs/completion-relevance.md in jul-compiler). Weg fällt
  * nur, was bewiesen nicht passt, unbekannt bleibt drin.
  */
@@ -75,7 +75,7 @@ export function getFirstArgumentSymbolFilter(
 				if (!firstParameterType) {
 					return false;
 				}
-				return isSubtypeOf(prefixArgumentType, firstParameterType) !== 'no';
+				return subtypeRelation(prefixArgumentType, firstParameterType) !== 'no';
 			}
 		}
 		return false;

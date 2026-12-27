@@ -93,7 +93,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   Zweige erfüllte (`=> 0.5` gegen `[Integer Integer] => Integer () => Fraction`). Ob die Regel für
   offene Ziele galt, entschied jede Aufrufstelle selbst, indem sie das Ziel vorher auflöste oder nicht.
 - **Was gilt:** Drei Sorten von Typen (roh, eingesetzt, Schranken-Sicht), zwei Fragen an ein offenes
-  Ziel (`isTypeAssignable` „für jeden Aufrufer“, `fitsNoCaller` „für keinen“), die Sicht mit der
+  Ziel (`checkAssignability` „für jeden Aufrufer“, `fitsNoCaller` „für keinen“), die Sicht mit der
   Marke `UpperBoundView` und nur mit Varianz genähert. Eine Traversierung mit vier Betriebsarten wie
   `TypeMap` in Scala 3. Der Rumpf wird rigid geprüft, mit Rechenregeln für offene Quellen (Parameter
   über seine Schranke, bedingtes Ziel je Zweig unter einer Bedingung aus Treffern und Ausschlüssen,
@@ -174,7 +174,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   Referenz (`JUL_VERIFY_BOUND_REFERENCES`).
 - **Verworfen: Binder zählen statt öffnen.** Die Traversierung zählte die Funktionstypen über der
   aktuellen Stelle und ließ gebundene Verweise darunter stehen. Die normalisierenden Konstruktoren und
-  Faltungen, die sie unterwegs aufruft (ein Schnitt fragt `isSubtypeOf`, `MapElements`, Zugriffe auf
+  Faltungen, die sie unterwegs aufruft (ein Schnitt fragt `subtypeRelation`, `MapElements`, Zugriffe auf
   Bereiche), stellen ihre Fragen aber in neuen Traversierungen ohne diese Zahl, dort kam ein gebundener
   Verweis lose an, schon beim Prüfen der core-lib. Der geöffnete Abstieg zeigt keiner Frage einen
   gebundenen Verweis.
@@ -786,14 +786,14 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **27.12.2026, angenommen** (umgesetzt, Typ `Ternary` in `checker/type-algebra.ts`).
 - **Idee:** Zuweisbarkeit, Teilmenge, Überlappung, Integer-Bereich und gefaltetes Prädikat antworten
   mit `'yes' | 'no' | 'unknown'` statt `true | false | undefined`. Bei `boolean | undefined` kompiliert
-  `!isSubtypeOf(…)` und heißt „nein oder unbekannt“, abgesichert war das nur durch einen Kommentar.
+  `!subtypeRelation(…)` und heißt „nein oder unbekannt“, abgesichert war das nur durch einen Kommentar.
   Mit Strings lehnt TypeScript jeden Vergleich mit `true`/`false` ab, beim Umbau hat es so alle
   Stellen bis auf zwei gemeldet.
 - **Verworfen: die Lint-Regel** (`strict-boolean-expressions`). Das Projekt hat kein ESLint, und der
   Typ sichert die Regel ohne weiteres Werkzeug.
 - **Grenze:** `if (x)` und `x !== undefined` auf einem `Ternary` kompilieren weiter. Genau daran lagen
   die zwei Stellen, die TypeScript nicht gemeldet hat (`folded` in `predicateOverlapsWith` und im
-  Prädikat-Fall von `isTypeAssignableAtDepth`). `'no'` wäre dort als ja durchgegangen. Diese Formen
+  Prädikat-Fall von `checkAssignabilityAtDepth`). `'no'` wäre dort als ja durchgegangen. Diese Formen
   meldet `scripts/check-ternary.mjs` über die TypeScript-API, es läuft als Teil von `npm run typecheck`.
 - **`fitsNoCaller` bleibt `boolean`:** Es kennt nur „bewiesen“ und „nicht bewiesen“, sein Name
   sagt, wofür `true` steht.
