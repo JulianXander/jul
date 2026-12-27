@@ -54,7 +54,7 @@ import {
 	createNormalizedUnionType,
 	dereferenceIndexFromObject,
 	dereferenceNameFromObject,
-	isNeverAssignable,
+	fitsNoCaller,
 	isSubtypeOf,
 	isTypeAssignable,
 	upperBoundOf,
@@ -1484,9 +1484,9 @@ describe('Gesetze der Typalgebra mit offenen Typen', () => {
 		expectForRandomOpenTypes(values => {
 			const first = values.type();
 			const union = or([first, values.type()]);
-			return !isNeverAssignable(first, first)
-				&& !isNeverAssignable(first, union)
-				&& !isNeverAssignable(and([first, values.type()]), first);
+			return !fitsNoCaller(first, first)
+				&& !fitsNoCaller(first, union)
+				&& !fitsNoCaller(and([first, values.type()]), first);
 		});
 	});
 	//#region Funde als Beispiele
@@ -1509,18 +1509,18 @@ describe('Gesetze der Typalgebra mit offenen Typen', () => {
 	// Die Elemente von t sind für jeden Aufrufer Integer, ein Text liegt also immer außerhalb.
 	it('Text passt für einen Aufrufer in Not(TypeOf(t)/ElementType) mit t: List(Integer)', () => {
 		const { t } = openParameters.references;
-		expect(isNeverAssignable(builtinText, not(openParameters.elementTypeOf(t)))).to.equal(false);
+		expect(fitsNoCaller(builtinText, not(openParameters.elementTypeOf(t)))).to.equal(false);
 	});
 	// Ein Parameter ist für einen Aufrufer jeder Wert seiner Schranke: Passt er für keinen Aufrufer, gibt es
 	// keinen gemeinsamen Wert.
 	it('ein Parameter passt für einen Aufrufer, wenn seine Schranke das Ziel überlappt', () => {
-		expect(isNeverAssignable(openParameters.references.p, integerLiteral(1))).to.equal(false);
+		expect(fitsNoCaller(openParameters.references.p, integerLiteral(1))).to.equal(false);
 	});
 	it('ein Feld eines Parameters passt für einen Aufrufer, wenn seine Schranke das Ziel überlappt', () => {
-		expect(isNeverAssignable(createCompileTimeAccessType(openParameters.references.s, 'a'), integerLiteral(1))).to.equal(false);
+		expect(fitsNoCaller(createCompileTimeAccessType(openParameters.references.s, 'a'), integerLiteral(1))).to.equal(false);
 	});
 	it('ein Parameter passt für keinen Aufrufer, wenn seine Schranke das Ziel nicht überlappt', () => {
-		expect(isNeverAssignable(openParameters.references.q, builtinInteger)).to.equal(true);
+		expect(fitsNoCaller(openParameters.references.q, builtinInteger)).to.equal(true);
 	});
 });
 

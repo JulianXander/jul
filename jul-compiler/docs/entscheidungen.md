@@ -93,7 +93,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   Zweige erfüllte (`=> 0.5` gegen `[Integer Integer] => Integer () => Fraction`). Ob die Regel für
   offene Ziele galt, entschied jede Aufrufstelle selbst, indem sie das Ziel vorher auflöste oder nicht.
 - **Was gilt:** Drei Sorten von Typen (roh, eingesetzt, Schranken-Sicht), zwei Fragen an ein offenes
-  Ziel (`isTypeAssignable` „für jeden Aufrufer“, `isNeverAssignable` „für keinen“), die Sicht mit der
+  Ziel (`isTypeAssignable` „für jeden Aufrufer“, `fitsNoCaller` „für keinen“), die Sicht mit der
   Marke `UpperBoundView` und nur mit Varianz genähert. Eine Traversierung mit vier Betriebsarten wie
   `TypeMap` in Scala 3. Der Rumpf wird rigid geprüft, mit Rechenregeln für offene Quellen (Parameter
   über seine Schranke, bedingtes Ziel je Zweig unter einer Bedingung aus Treffern und Ausschlüssen,
@@ -795,7 +795,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   die zwei Stellen, die TypeScript nicht gemeldet hat (`folded` in `predicateOverlapsWith` und im
   Prädikat-Fall von `isTypeAssignableAtDepth`). `'no'` wäre dort als ja durchgegangen. Diese Formen
   meldet `scripts/check-ternary.mjs` über die TypeScript-API, es läuft als Teil von `npm run typecheck`.
-- **`isNeverAssignable` bleibt `boolean`:** Es kennt nur „bewiesen“ und „nicht bewiesen“, sein Name
+- **`fitsNoCaller` bleibt `boolean`:** Es kennt nur „bewiesen“ und „nicht bewiesen“, sein Name
   sagt, wofür `true` steht.
 - **Messung:** yugioh parse+check 25,8 → 26,0 s (+1 %, im Rauschen), geteilt 1,77 → 1,61 s. Die Zähler
   (`getTypeError`, `upperBoundOf`) sind unverändert, der Checker entscheidet gleich.
@@ -811,7 +811,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   Typ der leeren Liste und hat einen Wert. In JUL ist das `Empty`.
 - **Warum normalisieren statt nur erkennen:** Ohne die Normalisierung sieht jede Stelle, die nach `Never`
   fragt, einen leeren Typ nicht. Die Gesetze der Typalgebra mit offenen Typen fanden das:
-  `isNeverAssignable` meldete `List(And(Date TypeOf(u)))` mit `u: [Integer Integer]` als „passt für
+  `fitsNoCaller` meldete `List(And(Date TypeOf(u)))` mit `u: [Integer Integer]` als „passt für
   keinen Aufrufer“ in eine Union, die genau diesen Typ nennt.
 - **Ausgenommen:** `Stream(Never)` ist ein Stream, der nichts liefert, und hat einen Wert. Ein optionales
   Feld vom Typ `Never` darf fehlen, der Record besteht.

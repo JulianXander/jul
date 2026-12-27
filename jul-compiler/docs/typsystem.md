@@ -222,7 +222,7 @@ Funktionstyps, Elemente)? Als Quelle ist sie richtig. Gegen ein offenes Ziel gib
 
 - **Passt es für jeden Aufrufer?** `isTypeAssignable` gegen das rohe Ziel, rigid. Das fragen
   Rumpfprüfung und Aufruf.
-- **Passt es für keinen Aufrufer?** `isNeverAssignable` (nur `true`, wenn der Ausschluss bewiesen
+- **Passt es für keinen Aufrufer?** `fitsNoCaller` (nur `true`, wenn der Ausschluss bewiesen
   ist) gegen die Sicht: Liegt ein Wert nicht in der Schranke, liegt er in keinem Argument. Das fragen
   Verengung und Analyse, etwa ob ein Feld Empty sein kann. Rigid wäre hier falsch: `Empty` gegen
   `TypeOf(x)` mit `x: Any` passt rigid nicht, ein Aufrufer darf aber Empty übergeben.
@@ -230,7 +230,7 @@ Funktionstyps, Elemente)? Als Quelle ist sie richtig. Gegen ein offenes Ziel gib
 Ein Ja gegen die Sicht heißt nur „passt für irgendeinen Aufrufer“ und ist für keine der beiden Fragen
 die Antwort. `upperBoundOf` liefert deshalb eine `UpperBoundView` (eine Marke ohne
 Laufzeitkosten). Ziele von Relationen und Speicherstellen nehmen sie nicht an (`NoUpperBoundView`),
-gewollt umgewandelt wird nur in `isNeverAssignable`. Die Marke findet nur direkte Flüsse, ein
+gewollt umgewandelt wird nur in `fitsNoCaller`. Die Marke findet nur direkte Flüsse, ein
 abgeleiteter Wert verliert sie.
 
 **Die Sicht ist nur mit Varianz eine obere Schranke.** Unter `Not` und an der Parameterposition
@@ -362,7 +362,7 @@ Schnitt (`getLookupType`). Ein Feld zu verengen beweist auch etwas über die Que
   Platzhalter wie `TypeOf(a)/ElementType` den deklarierten Typ, aus Nicht-Auflösbarem `Any`. Nur die
   eigenen Parameter eines Funktionstyps darin bleiben gebunden: `(x: Integer) :> TypeOf(x)` übersteht
   das Auflösen, `TypeOf(a)` als freier Verweis auf einen Parameter des Rumpfs nicht. Als Ziel einer
-  Relation taugt das Ergebnis deshalb nur zum Ausschließen (`isNeverAssignable`, siehe „Die
+  Relation taugt das Ergebnis deshalb nur zum Ausschließen (`fitsNoCaller`, siehe „Die
   Schranken-Sicht“). Das Ergebnis wird trotzdem gespeichert, wo ein Platzhalter sonst nicht erkannt würde (Spread
   eines Parameters in ein Dictionary-Literal, Nachschlagen nach einer Verengung). Gespeichert ist es
   nicht nur ungenau: Über `TypeOf(v)` wird der Typ eines Werts zum Ziel, und die Sicht nimmt dort zu

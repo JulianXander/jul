@@ -6480,7 +6480,7 @@ export function isSubtypeOf(type: CompileTimeType, superType: NoUpperBoundView):
  * hieße nur „passt nicht für jeden Aufrufer“, bewiesen ist „für keinen“ erst, wenn sich die Schranken
  * nicht überlappen und type einen Wert hat.
  */
-export function isNeverAssignable(type: CompileTimeType, superType: CompileTimeType): boolean {
+export function fitsNoCaller(type: CompileTimeType, superType: CompileTimeType): boolean {
 	if (containsPlaceholder(type)) {
 		return upperBoundsOverlap(type, superType) === 'no'
 			&& upperBoundOf(type).julType !== 'never';
@@ -6490,7 +6490,7 @@ export function isNeverAssignable(type: CompileTimeType, superType: CompileTimeT
 
 /**
  * Die Schranken-Sicht als Ziel einer Relation. Verlässlich ist dann nur ein „passt nicht“, gewollt
- * ist das allein in isNeverAssignable. Jeder weitere Aufruf ist eine bekannte Lücke: Er fragt
+ * ist das allein in fitsNoCaller. Jeder weitere Aufruf ist eine bekannte Lücke: Er fragt
  * „passt für jeden Aufrufer?“ und meldet dann nur einen Teil der Fehler.
  */
 function upperBoundAsTarget(view: UpperBoundView): NoUpperBoundView {
@@ -7821,7 +7821,7 @@ export function isTypeAssignableForPredicateFunction(functionType: CompileTimeFu
 			error: new TypeError('A predicate used as a type must be pure.'),
 		};
 	}
-	if (isNeverAssignable(createBooleanLiteral(true), functionType.ReturnType)) {
+	if (fitsNoCaller(createBooleanLiteral(true), functionType.ReturnType)) {
 		return {
 			assignable: 'no',
 			error: new TypeError('A predicate used as a type must be able to return true.')

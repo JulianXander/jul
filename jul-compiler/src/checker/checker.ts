@@ -152,7 +152,7 @@ import {
 	isFunctionType,
 	createUnnamedParametersType,
 	isParametersType,
-	isNeverAssignable,
+	fitsNoCaller,
 	isSubtypeOf,
 	isUnnamedParameters,
 	isTupleType,
@@ -1640,7 +1640,7 @@ function withNarrowedPath(
 function getSourceTypeOfFieldType(key: string, fieldType: CompileTimeType): CompileTimeType {
 	// Gegen die Schranke: Ein Parameter steht hier noch als Platzhalter (TypeOf(pair)/inner), über den
 	// die Typalgebra die Zuweisung rigid nicht entscheidet.
-	const excludesEmpty = isNeverAssignable(builtinEmpty, fieldType);
+	const excludesEmpty = fitsNoCaller(builtinEmpty, fieldType);
 	// complete: false, denn der branch beweist nur diesen einen Fakt - über andere Felder der Quelle
 	// ist damit nichts gesagt.
 	const dictionaryType = createCompileTimeDictionaryLiteralType({ [key]: { type: fieldType, optional: !excludesEmpty } }, false);
@@ -2019,14 +2019,14 @@ function narrowExpectedTypeByFields(
 		for (const fieldName in fieldTypes) {
 			const choiceFieldType = getOwnField(resolvedChoiceType.FieldTypes, fieldName);
 			if (choiceFieldType
-				&& isNeverAssignable(fieldTypes[fieldName]!, choiceFieldType)) {
+				&& fitsNoCaller(fieldTypes[fieldName]!, choiceFieldType)) {
 				return false;
 			}
 			// Ein geschlossener Zweig nennt alle seine Felder: ein weiteres Feld darf er nur
 			// aufnehmen, wenn es Empty sein kann.
 			if (!choiceFieldType
 				&& resolvedChoiceType.complete
-				&& isNeverAssignable(fieldTypes[fieldName]!, builtinEmpty)) {
+				&& fitsNoCaller(fieldTypes[fieldName]!, builtinEmpty)) {
 				return false;
 			}
 		}
@@ -6061,7 +6061,7 @@ function hasExpectedTypeError(checkResult: CheckResult, expression: ParseValueEx
 	// Roh, wie die Prüfung des Aufrufs selbst - sonst findet die Suche den Fehler nicht wieder, den sie
 	// erklären soll.
 	return isSubtypeOf(ownType, expectedType) === 'no'
-		|| isNeverAssignable(ownType, expectedType);
+		|| fitsNoCaller(ownType, expectedType);
 }
 
 /**

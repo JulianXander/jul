@@ -958,7 +958,7 @@ function getIds(types: readonly CompileTimeType[]): string {
 declare const upperBoundView: unique symbol;
 /**
  * Ein Typ, gegen die Schranken seiner Platzhalter aufgelöst (upperBoundOf). Als Quelle einer
- * Relation richtig, als Ziel nur zum Ausschließen (isNeverAssignable), gespeichert nie. Die Marke
+ * Relation richtig, als Ziel nur zum Ausschließen (fitsNoCaller), gespeichert nie. Die Marke
  * existiert nur für TypeScript. Sie geht verloren, sobald aus der Sicht ein neuer Typ gebaut wird.
  */
 export type UpperBoundViewOf<T extends CompileTimeType> = T & { readonly [upperBoundView]: true };

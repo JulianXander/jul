@@ -31,7 +31,7 @@ Jeder Schritt mit rotem Test vorher, Bench vorher und nachher, yugioh und Beispi
 4. **Quellen roh lesen.** Ein Concat als Quelle wird in `isTypeAssignable` aufgelöst
    (`isTypeAssignableForParameters` und die beiden Fälle in der Zuweisung): `[x ...ws]` gegen
    `List(Or(TypeOf(x) Integer))` meldet „Can not assign Text to TypeOf(x)“. Ebenso lösen
-   `narrowExpectedTypeByFields` und `hasExpectedTypeError` die Quelle von `isNeverAssignable` selbst
+   `narrowExpectedTypeByFields` und `hasExpectedTypeError` die Quelle von `fitsNoCaller` selbst
    auf, beim erwarteten Typ eines Dictionary-Literals kann so ein Zweig der Union wegfallen. Seit
    Schritt 1 gehört auch `(p: [Integer Integer]) :> [TypeOf(p)/1 TypeOf(p)/2 Integer] => [...p 1]`
    dazu: Bisher passte es nur, weil `TypeOf(p)/1` `invalid` war, jetzt meldet die aufgelöste Quelle
@@ -96,7 +96,7 @@ Jeder Schritt mit rotem Test vorher, Bench vorher und nachher, yugioh und Beispi
     jeden Zweig.
   - `[x ...ws]` gegen `List(TypeOf(x))` ist nur unbekannt: Für `TypeOf(ws)/ElementType` gegen
     `TypeOf(x)` fehlt eine Regel über disjunkte Schranken (TODO).
-  - `isNeverAssignable` behandelt eine offene Quelle selbst: Bewiesen ist „für keinen Aufrufer“, wenn
+  - `fitsNoCaller` behandelt eine offene Quelle selbst: Bewiesen ist „für keinen Aufrufer“, wenn
     sich die Schranken nicht überlappen und die Quelle einen Wert hat. `narrowExpectedTypeByFields` und
     `hasExpectedTypeError` übergeben die Quelle roh, die Empty-Prüfung in `narrowExpectedTypeByFields`
     geht denselben Weg. Damit ist Schritt 4 fertig.
