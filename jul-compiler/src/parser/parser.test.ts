@@ -162,6 +162,23 @@ describe('Parser', () => {
 		expectParse('x: (b: B c: C) :> [] = []');
 	});
 	//#endregion Literale und Schreibweisen
+	// Beschreibt eine Definition nur, wenn er direkt darüber steht.
+	it('Kommentar vor einer Leerzeile ist keine Beschreibung', () => {
+		const expressions = parseCode('# weg\n\na = 1\n# da\nb = 2', 'dummy.jul').syntax.expressions as ParseSingleDefinition[];
+		expect(expressions.map(expression => expression.description)).to.deep.equal([undefined, ' da']);
+	});
+	it('Fehler in einer Interpolation bleiben erhalten', () => {
+		expectErrorStarts('a = §a §((1)) b§', [[ErrorCode.dataLiteralMustUseSquareBrackets, 0, 9]]);
+	});
+	it('Fehler in einer Interpolation im mehrzeiligen Text bleiben erhalten', () => {
+		expectErrorStarts('a = §\n\ta §((1)) b\n§', [[ErrorCode.dataLiteralMustUseSquareBrackets, 1, 5]]);
+	});
+	it('ein leerer Text als Feldname wirft nicht', () => {
+		expect(() => parseCode('a = [§§ = 1]', 'dummy.jul')).to.not.throw();
+	});
+	it('Spread vor einem Destructuring ist ein Fehler', () => {
+		expectErrorStarts('...(a) = [a = 1]', [[ErrorCode.spreadNotAllowedForDestructuring, 0, 0]]);
+	});
 	it('field-description', () => {
 		expectParse('[\n\t# hallo\n\tsomeKey = 5\n]\n', {
 			result: (() => {
@@ -1313,6 +1330,9 @@ describe('Mehrzeiliger Funktionskopf', () => {
 	});
 	//#endregion gültig: in Kauf genommen
 	//#region ungültig
+	it('U1 Rückgabepfeil am Ende der Kopfzeile, Typ eine Ebene darunter', () => {
+		expectErrorStarts('f = (a: Integer) ->\n\tInteger\n\t=> a', [[ErrorCode.misplacedArrow, 0, 17], [ErrorCode.misplacedArrow, 2, 1]]);
+	});
 	it('U1 Rückgabepfeil am Ende der Kopfzeile, Typ darunter', () => {
 		expectMultilineHead('f = (a: Integer) ->\n\t\tInteger\n\t=> a', {
 			errors: [{ code: ErrorCode.misplacedArrow, row: 0 }],

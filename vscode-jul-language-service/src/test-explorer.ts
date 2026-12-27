@@ -28,7 +28,7 @@ import {
 } from 'vscode';
 import { LanguageClient } from 'vscode-languageclient/node';
 
-// Anbindung von jul test an die Testing API von VSCode, siehe jul-compiler/docs/test-explorer.md.
+// Anbindung von jul test an die Testing API von VSCode.
 // Die Tests findet der Language Server (jul/tests, jul/testsChanged), ausgeführt wird mit dem global
 // installierten jul, die Ergebnisse kommen über die Report-Datei von jul test --report.
 

@@ -65,7 +65,7 @@ export function getPositionProblem(position: Positioned, rows: string[]): string
 }
 
 /** mulberry32: Zufall mit festem Seed, damit jeder Lauf dieselben Werte prüft. */
-function createRandom(seed: number): () => number {
+export function createRandom(seed: number): () => number {
 	let state = seed >>> 0;
 	return () => {
 		state = (state + 0x6D2B79F5) >>> 0;

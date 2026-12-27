@@ -7,7 +7,7 @@ import { initialFoldBudget } from '../src/checker/constant-folding.js';
 import { createInMemoryHost, loadFile } from '../src/project/project-loader.js';
 import '../src/project/node-host.js';
 import type { CompilerError } from '../src/compiler-errors.js';
-import { getPositionProblem } from '../src/test-util.js';
+import { createRandom, getPositionProblem } from '../src/test-util.js';
 
 /**
  * Mutations-Fuzzer für Parser und Checker. Kein Test-Gate, sondern eine Suche nach Eingaben, bei
@@ -103,18 +103,6 @@ if (!isMainThread) {
 //#endregion Worker
 
 //#region Zufall und Mutationen
-
-/** mulberry32: kleiner Generator mit Seed, damit ein Lauf reproduzierbar bleibt */
-function createRandom(seed: number): () => number {
-	let state = seed >>> 0;
-	return () => {
-		state = (state + 0x6D2B79F5) >>> 0;
-		let value = state;
-		value = Math.imul(value ^ (value >>> 15), value | 1);
-		value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-		return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-	};
-}
 
 /** Bausteine, die die Syntax tragen. Mehrzeichen-Stücke, weil die Sprache an Wörtern hängt. */
 const snippets = [

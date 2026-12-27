@@ -4402,25 +4402,24 @@ function _takeUntil$<T>(source$: StreamClass<T>, notifier$: StreamClass<any>): S
 	return mapped$;
 }
 
+/** Liefert die Werte aller inneren Streams, sein Wert ist der zuletzt gelieferte. */
 function flatMerge$<T>(source$$: StreamClass<StreamClass<T>>): StreamClass<T> {
 	const inner$s: StreamClass<T>[] = [];
 	const unsubscribeInners: (() => void)[] = [];
 	const flat$: StreamClass<T> = createDerived$(
 		() => {
-			const lastValue = flat$.lastValue!;
-			const currentValue = source$$.getValue().getValue();
-			if (isDeepEqual(currentValue, lastValue)) {
-				flat$.lastProcessId = processId;
-				return lastValue;
-			}
-			flat$.push(currentValue, processId);
-			return currentValue;
+			// Die Quellen aktualisieren sich beim Abfragen und melden Neues über die listener unten.
+			source$$.getValue();
+			inner$s.forEach(inner$ => {
+				inner$.getValue();
+			});
+			return flat$.lastValue as T;
 		},
 	);
 	const unsubscribeOuter = source$$.subscribe(source$ => {
 		inner$s.push(source$);
 		const unsubscribeInner = source$.subscribe(value => {
-			flat$.getValue();
+			flat$.push(value, processId);
 		});
 		unsubscribeInners.push(unsubscribeInner);
 	});

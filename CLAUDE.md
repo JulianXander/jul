@@ -68,6 +68,14 @@ nicht, dafür sind Tests da. Er ist kein Test-Gate: nach einem Umbau an Parser o
 mehreren Seeds. Funde liegen verkleinert in `scripts/fuzz-findings/` (nicht im Git), ein behobener Fund
 kommt als Test in die Suite (Regel „Bugfix per Test“ unter „Tests“).
 
+### Mutationstest
+
+`npm run mutate` in `jul-compiler` baut kleine Fehler in Kopien des Compilers ein und meldet die, die
+kein Test bemerkt. Ohne Optionen eine Stichprobe über alle Bereiche (gut eine Minute), nach einem Umbau
+`-- --changed [ref]` für die geänderten Zeilen, `-- --at src/…/datei.ts:zeile` für eine Stelle. Kein
+Test-Gate und keine Zielquote: Ein überlebender Mutant ist entweder eine Testlücke, überflüssiger Code
+oder ohne Wirkung, das entscheidet ein Blick in den Quelltext (`jul-compiler/docs/testnetz.md`).
+
 ## Architektur
 
 ### Compiler (`jul-compiler/src`)
@@ -195,7 +203,8 @@ AST-basiertes Migrationswerkzeug (`migrate-*.mjs`), dessen Kopfkommentar das Vor
 
 ### Tests
 
-Aufrufe stehen oben unter „Befehle“, der Fuzzer hat dort einen eigenen Abschnitt.
+Aufrufe stehen oben unter „Befehle“. Welche Prüfung welche Fehler findet, was Gate ist und wo Lücken
+sind, steht in `jul-compiler/docs/testnetz.md`.
 
 - **Form:** Mocha + Chai, ein `it` pro Fall, keine Tabellen mit `forEach`. Gleichartige Fälle teilen
   einen Prüf-Helfer (`expectCheck`, `expectParse`), erzeugt mit `reportAtCaller` aus
@@ -216,7 +225,7 @@ Aufrufe stehen oben unter „Befehle“, der Fuzzer hat dort einen eigenen Absch
   über Skripte im Scratchpad belegt.
 - **Gates:** In der Suite laufen zwei deterministische Gates, der Checker-Snapshot und das Zähler-Gate
   (`checker-snapshot.test.ts`). Eine neu geschriebene Baseline ist anzusehen, nicht blind zu übernehmen.
-  Benches und Fuzzer sind kein Gate.
+  Benches, Fuzzer und Mutationstest sind kein Gate.
 
 ### Welches Dokument wofür
 
@@ -249,7 +258,7 @@ Seine Entscheidungen und verworfenen Varianten kommen nach `entscheidungen.md`, 
 nach `jul-compiler/TODO`, dann wird er gelöscht. Was er über einzelne Dateien und Funktionen sagt,
 steht im Code und veraltet als Doku still. Als eigenes Dokument in `jul-compiler/docs/` bleibt nur,
 was der Code an keiner einzelnen Stelle zeigt: eine Invariante oder ein Konzept, auf das sich viele
-Stellen verlassen (wie `integer-darstellung.md`). Direkt in `jul-compiler/docs/` liegen damit nur
+Stellen verlassen (wie `integer-darstellung.md` oder `testnetz.md`). Direkt in `jul-compiler/docs/` liegen damit nur
 `design-principles.md`, `naming.md`, `entscheidungen.md`, `architektur.md` und solche Dokumente.
 
 `jul-compiler/docs/architektur.md` beschreibt den Aufbau des Compilers auf der Ebene von Ordnern,

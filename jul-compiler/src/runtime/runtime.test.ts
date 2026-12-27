@@ -97,6 +97,10 @@ describe('_fromTs', () => {
 		expect(wrapped(undefined)).to.equal(undefined);
 		expect(wrapped('text')).to.equal('text');
 	});
+	it('lässt Tupelpositionen ohne Integer unverändert', () => {
+		const wrapped = _fromTs((pair: unknown) => pair, ['f', [], null, ['t', ['i', null]]]);
+		expect(wrapped([1n, 1n])).to.deep.equal([1, 1n]);
+	});
 	it('wandelt ein Modul-Objekt wie einen Record (x = import(§….ts§))', async () => {
 		// Über eine Variable: Für ein Literal sucht tsc eine Typdeklaration des Moduls.
 		const moduleUrl = 'data:text/javascript,export const next = (value) => value + 1n; export const name = "m";';
@@ -280,6 +284,43 @@ describe('KeyOf als Typ', () => {
 	});
 });
 
+//#region Any und Type als Typ
+
+describe('Any als Typ', () => {
+	it('jeder Wert liegt in Any', () => {
+		for (const value of [undefined, false, 0, 2n ** 60n, 'a', [], {}, new Date(), new Error('a'), Integer, () => 1]) {
+			expect(_isOfType(value, runtime.Any), String(value)).to.equal(true);
+		}
+	});
+});
+
+describe('Type als Typ', () => {
+	it('ein Wert, der auch als Typ geschrieben werden kann, ist ein Type', () => {
+		for (const value of [undefined, false, 0, 2n ** 60n, 'a', fraction(1, 3), Integer, () => 1]) {
+			expect(_isOfType(value, runtime.Type), String(value)).to.equal(true);
+		}
+	});
+	it('ein Datum ist kein Type', () => {
+		expect(_isOfType(new Date(), runtime.Type)).to.equal(false);
+	});
+});
+
+describe('ElementAt', () => {
+	const elementAt = runtime.ElementAt as unknown as (source: unknown, index: number) => unknown;
+	it('liest die Position eines Tupels, dahinter Empty', () => {
+		const tuple = { [_julTypeSymbol]: 'tuple', ElementTypes: [Integer, _Text] };
+		expect(elementAt(tuple, 2)).to.equal(_Text);
+		expect(elementAt(tuple, 3)).to.equal(runtime.Empty);
+	});
+	it('eine Quelle ohne Positionen ergibt Any', () => {
+		for (const source of [undefined, null, 'a', 1, {}, Integer]) {
+			expect(elementAt(source, 1), String(source)).to.equal(runtime.Any);
+		}
+	});
+});
+
+//#endregion Any und Type als Typ
+
 //#region assume und assert
 
 describe('_checkAssume', () => {
@@ -350,6 +391,10 @@ describe('_assert', () => {
 	it('unterscheidet Empty von nicht ausgewertet', () => {
 		expect(() => _assert(record => record(0, undefined), () => ({ message: 'm', line: ['and(', 0, ' ', 1, ')'] }), 'a.jul', 2, 3))
 			.to.throw('assert failed: m: and([] <not evaluated>) returned false');
+	});
+	it('zeigt einen Error mit seiner Meldung', () => {
+		expect(() => _assert(record => record(0, new Error('kaputt')) === 1, () => ({ message: 'm', line: ['f(', 0, ')'] }), 'a.jul', 2, 3))
+			.to.throw('assert failed: m: f(Error(§kaputt§)) returned');
 	});
 	it('unter einem nicht ausgewerteten Ausdruck steht nichts, der nächste daneben schon', () => {
 		expect(() => _assert(record => record(2, false), () => ({ message: 'm', tree: [['c', 0], ['f(a)', 1], ['a', 2], ['b', 1]] }), 'a.jul', 2, 3))
@@ -1614,6 +1659,65 @@ describe('combine$', () => {
 		subscribe(combined$, (value: any) => values.push(value));
 		expect(values).to.deep.equal([[]]);
 		expect((combined$ as any).completed).to.equal(true);
+	});
+});
+
+describe('flatMergeMap$', () => {
+	it('gibt weiter, was der innere Stream nach dem Start liefert', () => {
+		const outer$ = create$(undefined, 1);
+		const inner$ = create$(undefined, 'a');
+		const flat$ = runtime.flatMergeMap$(outer$, () => inner$);
+		const values: unknown[] = [];
+		subscribe(flat$, (value: unknown) => values.push(value));
+		push(inner$, 'b');
+		expect(values).to.deep.equal(['a', 'b']);
+	});
+	/** Der äußere Stream liefert 1 und wählt first$, danach 2 und wählt second$. */
+	const createMerge = (first$: unknown, second$: unknown) => {
+		const outer$ = create$(undefined, 1);
+		const flat$ = runtime.flatMergeMap$(outer$, (value: number) => (value === 1 ? first$ : second$) as any);
+		const values: unknown[] = [];
+		subscribe(flat$, (value: unknown) => values.push(value));
+		return { outer$, flat$, values };
+	};
+	it('gibt auch Werte der älteren inneren Streams weiter', () => {
+		const first$ = create$(undefined, 'a1');
+		const second$ = create$(undefined, 'b1');
+		const { outer$, flat$, values } = createMerge(first$, second$);
+		push(outer$, 2);
+		push(first$, 'a2');
+		push(second$, 'b2');
+		expect(values).to.deep.equal(['a1', 'b1', 'a2', 'b2']);
+		push(first$, 'a3');
+		expect(getCurrentValue(flat$)).to.equal('a3');
+	});
+	it('zwei innere Streams mit gleichem Startwert bleiben getrennt', () => {
+		const first$ = create$(undefined, 'a');
+		const second$ = create$(undefined, 'a');
+		const { outer$, values } = createMerge(first$, second$);
+		push(outer$, 2);
+		push(second$, 'b');
+		push(first$, 'c');
+		expect(values).to.deep.equal(['a', 'b', 'c']);
+	});
+	it('liefert abgefragt den aktuellen Wert, auch ohne Abonnent', () => {
+		const inner$ = create$(undefined, 1);
+		const flat$ = runtime.flatMergeMap$(create$(undefined, 1), () => runtime.map$(inner$, (value: any) => value * 10) as any);
+		push(inner$, 2);
+		expect(getCurrentValue(flat$)).to.equal(20);
+	});
+	it('endet erst, wenn der äußere und alle inneren Streams beendet sind', () => {
+		const first$ = create$(undefined, 'a1');
+		const second$ = create$(undefined, 'b1');
+		const { outer$, flat$, values } = createMerge(first$, second$);
+		push(outer$, 2);
+		complete(outer$);
+		complete(second$);
+		expect((flat$ as any).completed).to.equal(false);
+		push(first$, 'a2');
+		complete(first$);
+		expect((flat$ as any).completed).to.equal(true);
+		expect(values).to.deep.equal(['a1', 'b1', 'a2']);
 	});
 });
 

@@ -219,6 +219,23 @@ const expectBranchingFallback = reportAtCaller((code: string) => {
 });
 
 describe('Emitter branching mit Typinformation', () => {
+	// Ein Literal im sicheren Bereich ist number, jenseits davon bigint.
+	it('Integer-Literal an der Grenze des sicheren Bereichs wird nach seiner Laufzeitart geprüft', () => {
+		const expectKind = (literal: string, kind: string) => {
+			expectBranchingEmit(`f = (a: Or(${literal} Text)) =>
+	a ?
+		[Integer] => 1
+		() => 2`, `
+		if (typeof a === '${kind}') {
+			return 1
+		}
+		return 2`);
+		};
+		expectKind('9007199254740991', 'number');
+		expectKind('-9007199254740991', 'number');
+		expectKind('9007199254740992', 'bigint');
+		expectKind('-9007199254740992', 'bigint');
+	});
 	it('Empty gegen komplexen Typ wird zu undefined-Vergleich', () => {
 		expectBranchingEmit(`f = (x: Or([] [a: Integer b: Text])) =>
 	x ?
@@ -1066,6 +1083,27 @@ describe('Emitter Float-Arithmetik mit Typinformation', () => {
 });
 
 describe('Emitter Integer-Arithmetik mit bekanntem Bereich', () => {
+	const between = (min: number, max: number) => `And(GreaterInteger(${min - 1}) LessInteger(${max + 1}))`;
+	it('ein Faktor mit dem höchsten Wert 0 kann mit einem negativen -0 ergeben', () => {
+		expectCallEmit(`f = (a: ${between(-4, 0)} b: ${between(-4, -1)}) => multiply(a b)`, `
+		return (a * b + 0)`);
+		expectCallEmit(`f = (a: ${between(-4, -1)} b: ${between(-4, 0)}) => multiply(a b)`, `
+		return (a * b + 0)`);
+	});
+	it('ein Faktor mit dem niedrigsten Wert 0 kann mit einem negativen -0 ergeben', () => {
+		expectCallEmit(`f = (a: ${between(0, 4)} b: ${between(-4, -1)}) => multiply(a b)`, `
+		return (a * b + 0)`);
+	});
+	it('ohne 0 in einem der Faktoren gibt es kein -0', () => {
+		expectCallEmit(`f = (a: ${between(1, 4)} b: ${between(-4, -1)}) => multiply(a b)`, `
+		return (a * b)`);
+	});
+	it('ein nach einer Seite offener Faktor braucht den Helfer', () => {
+		expectCallEmit(`f = (a: GreaterInteger(0) b: ${between(1, 4)}) => multiply(a b)`, `
+		return _multiplyInteger(a, b)`);
+		expectCallEmit(`f = (a: ${between(1, 4)} b: LessInteger(0)) => multiply(a b)`, `
+		return _multiplyInteger(a, b)`);
+	});
 	it('beide Operanden und Ergebnis im sicheren Bereich: JS-Operator ohne Prüfung', () => {
 		expectCallEmit(`f = (a: And(GreaterInteger(-1) LessInteger(100)) b: And(GreaterInteger(-1) LessInteger(100))) => add(a b)`, `
 		return (a + b)`);
@@ -2694,6 +2732,20 @@ describe('Emitter Modul im Bundle', () => {
 			getModuleJs: filePath => filePath === join(root, 'util.ts') ? '$$require(2)' : undefined,
 		});
 		expect(compiled.split('\n')[0]).to.equal('const count = _fromTs($$require(2).count, ["f",[],null,"i"]);');
+	});
+	it('Record mit einem Integerfeld aus TypeScript wird an der Grenze umgewandelt', () => {
+		const root = resolve('/emitter-bundle-test');
+		const files = {
+			[join(root, 'main.jul')]: '(load) = import(§./util.ts§)\nc = load()',
+			[join(root, 'util.ts')]: 'export function load(): { name: string; size: bigint } { return { name: "a", size: 1n }; }',
+		};
+		const documents: ParsedDocuments = {};
+		loadFile(join(root, 'main.jul'), documents, createInMemoryHost(files));
+		const { compiled } = emitToJs(documents[join(root, 'main.jul')]!, files[join(root, 'main.jul')]!, documents, {
+			moduleJs: '$$m1',
+			getModuleJs: filePath => filePath === join(root, 'util.ts') ? '$$require(2)' : undefined,
+		});
+		expect(compiled.split('\n')[0]).to.equal('const load = _fromTs($$require(2).load, ["f",[],null,["d",{"size":"i"}]]);');
 	});
 	it('YAML legt den Wert in der Bindung ab', () => {
 		const filePath = join(resolve('/emitter-bundle-test'), 'data.yaml');

@@ -1,11 +1,15 @@
 import { expect } from 'chai';
 import { constantValueToType, maxFoldedTupleLength, typeToConstantValue } from './constant-folding.js';
+import { parseCode } from '../parser/parser.js';
+import { createCheckResult } from './check-result.js';
 import { _julTypeSymbol } from '../runtime/runtime.js';
 import {
 	builtinEmpty,
 	builtinError,
 	builtinInteger,
 	builtinText,
+	createCompileTimeAliasType,
+	createCompileTimeDictionaryType,
 	createCompileTimeTypeOfType,
 	createBooleanLiteral,
 	createCompileTimeDictionaryLiteralType,
@@ -54,6 +58,16 @@ describe('typeToConstantValue', () => {
 		expect(typeToConstantValue(createCompileTimeTypeOfType(builtinText))).to.deep.equal({
 			value: { [_julTypeSymbol]: 'text' },
 		});
+	});
+	it('liest TypeOf(Dictionary(Integer)) als Laufzeittyp dictionary', () => {
+		expect(typeToConstantValue(createCompileTimeTypeOfType(createCompileTimeDictionaryType(builtinInteger)))).to.deep.equal({
+			value: { [_julTypeSymbol]: 'dictionary', ElementType: { [_julTypeSymbol]: 'integer' } },
+		});
+	});
+	it('ist nicht faltbar für einen Alias, dessen Definition noch geprüft wird', () => {
+		const parsed = parseCode('Pending = Integer', 'pending.jul');
+		const pending = createCompileTimeAliasType('Pending', parsed.syntax.symbols['Pending']!, createCheckResult(parsed));
+		expect(typeToConstantValue(createCompileTimeTypeOfType(pending))).to.equal(undefined);
 	});
 	it('ist nicht faltbar für einen nicht-literalen Typ', () => {
 		expect(typeToConstantValue(builtinInteger)).to.equal(undefined);

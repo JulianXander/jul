@@ -950,6 +950,19 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   Typalgebra mit dem rohen Typ (`upperBoundsOverlap` für „für keinen Aufrufer“, `missesUncaughtChoices` für
   „trifft nur noch abgefangene Zweige“). Kosten in yugioh +0,9 % `assignabilityChecks`.
 
+## Mutationstest als eigenes Skript, ohne Gate
+
+- **27.12.2026, angenommen** (`scripts/mutate.ts`, Übersicht in [testnetz.md](testnetz.md)).
+- **Warum:** Abdeckung zeigt, welcher Code läuft, nicht, ob ihn ein Test prüft. Die erste Stichprobe
+  (180 Mutanten) ließ 53 unbemerkt. Dahinter steckten zwei Bugs: Das Constant Folding verwechselte
+  Aufrufe mit verschiedenen Funktionen als Argument, und `slice` auf einem Tupel mit offener Grenze hatte
+  den Typ der Elemente statt einer Liste.
+- **Verworfen:**
+  - Gate oder Zielquote: Ein Teil der Mutanten ändert kein Verhalten (Cache, Schnellpfad). Eine Quote
+    verlangt dafür Tests, die nichts prüfen.
+  - Stryker: eine Abhängigkeit mehr für das, was Suche über den TypeScript-Baum, Kopie des
+    Arbeitsverzeichnisses und Aufruf der Suite schon leisten. Nicht ausprobiert.
+
 ## Ältere Entscheidungen
 
 Bisher in den Themendokumenten verstreut, hier nur mit Kurzbegründung und Verweis.

@@ -973,6 +973,26 @@ useType(isLegal)`);
 	});
 	//#endregion branching: Verengung
 
+	// Nach dem ersten branch bleibt übrig: a ist nicht 1, oder a ist 1 und b kein Text. Der zweite
+	// branch fängt die erste Möglichkeit ganz.
+	it('ein Kopf an anderer Stelle verengt über den Rest mit', () => {
+		expectCheck(`f = (a: Integer b: Or(Integer Text)) =>
+	(a b) ?
+		[1 Text] => 0
+		[Not(1) Any] => 0
+		[Integer Any] =>
+			one: 1 = a
+			one`);
+	});
+	it('ein Vergleich mit einem Parameter verengt nicht auf dessen Platzhalter', () => {
+		expectLastTypeString(`f = (a: Integer b: 5) =>
+	a.equal(b) ?
+		[true] => a
+		[false] => a`, `(
+  a: Integer
+  b: 5
+) -> TypeOf(a)`);
+	});
 	//#region branching: Erreichbarkeit
 	it('unreachable-branch-is-detected', () => {
 		expectCheck(`f = (value: Integer) =>
@@ -1896,6 +1916,74 @@ h = (n: And(Integer Not(0))) => g(n)`, {
 	});
 	//#endregion Grenzen
 	//#region generische Rückgabetypen
+	it('Zugriff auf ein Tupel mit einem Index-Bereich trifft genau dessen Positionen', () => {
+		expectLastTypeString(`index: And(GreaterInteger(1) LessInteger(4)) = 2
+values: [Integer Text Float Boolean] = [1 §a§ 2.5f true]
+element = values.getElement(index)`, 'Or(Text Float)');
+	});
+	it('Zugriff auf ein Tupel mit offenem Index kann ins Leere gehen', () => {
+		expectLastTypeString(`index: PositiveInteger = 2
+values: [Integer Text] = [1 §a§]
+element = values.getElement(index)`, 'Or(Integer Text Empty)');
+	});
+	it('ein Spread in der Argumentliste, der nicht leer sein kann, macht sie nicht leer', () => {
+		expectCheck(`f = (...xs: List(Integer)) => xs
+values: List(Integer) = [1 2]
+rest: Or([] List(Integer)) = []
+r = f(...rest ...values)`);
+	});
+	it('nur leere Spreads in der Argumentliste ergeben Empty', () => {
+		expectErrorCodes(`f = (...xs: List(Integer)) => xs
+rest: Or([] List(Integer)) = []
+r = f(...rest)`, [ErrorCode.argumentTypeMismatch]);
+	});
+	it('eine Funktion, die nicht im Aufgerufenen steht, bekommt dessen Argumente nicht als Namen', () => {
+		expectLastTypeString(`isEven = (n: Integer) => n.modulo(2).equal(0)
+pick = (count: Integer) => isEven
+x: pick(1) = 3`, 'isEven', [{
+			code: ErrorCode.definitionTypeMismatch,
+			message: 'Definition type mismatch.\nCan not assign 3 to isEven.',
+			startRowIndex: 2,
+			startColumnIndex: 0,
+			endRowIndex: 2,
+			endColumnIndex: 14,
+		}]);
+	});
+	// Die Teilfolge eines Tupels ist auch dann eine Liste, wenn die Grenzen nicht feststehen.
+	it('slice eines Tupels mit offenem Anfang ist eine Liste oder Empty', () => {
+		expectLastTypeString(`start: PositiveInteger = 2
+values: [Integer Text] = [1 §a§]
+sliced = values.slice(start)`, 'Or(Empty List(Or(Integer Text)))');
+	});
+	it('slice eines Tupels ab Position 1 mit offenem Ende kann leer sein', () => {
+		expectLastTypeString(`end: Integer = 2
+values: [Integer Text] = [1 §a§]
+sliced = values.slice(1 end)`, 'Or(Empty List(Or(Integer Text)))');
+	});
+	it('slice eines Tupels mit festem Anfang enthält nur die Elemente ab dort', () => {
+		expectLastTypeString(`end: Integer = 3
+values: [Integer Text Boolean] = [1 §a§ true]
+sliced = values.slice(2 end)`, 'Or(Empty List(Or(Text Boolean)))');
+	});
+	it('slice eines Tupels mit festem Ende enthält nur die Elemente bis dort', () => {
+		expectLastTypeString(`start: PositiveInteger = 1
+values: [Integer Text Boolean] = [1 §a§ true]
+sliced = values.slice(start 2)`, 'Or(Empty List(Or(Integer Text)))');
+	});
+	it('slice eines Tupels mit festem Anfang und ohne Ende bleibt ein Tupel', () => {
+		expectLastTypeString(`values: [Integer Text Boolean] = [1 §a§ true]
+sliced = values.slice(2)`, '[Text Boolean]');
+	});
+	it('slice eines Tupels bis zur ersten Position kann genau diese enthalten', () => {
+		expectLastTypeString(`start: PositiveInteger = 1
+values: [Integer Text] = [1 §a§]
+sliced = values.slice(start 1)`, 'Or(Empty List(Integer))');
+	});
+	it('slice eines Tupels hinter dem Ende ist Empty', () => {
+		expectLastTypeString(`end: Integer = 3
+values: [Integer Text] = [1 §a§]
+sliced = values.slice(3 end)`, 'Empty');
+	});
 	// slice liefert eine Teilliste, der Elementtyp bleibt also erhalten: aus
 	// List(Integer) wird Or([] List(Integer)), nicht Or([] List(Any)).
 	// Der Verlust wird erst über filterMap sichtbar, dessen Rückgabetyp
@@ -8825,6 +8913,10 @@ r = f(a = 5 b = 3)`)).to.equal('2');
 	it('parseInteger faltet zu Error bei Nachkommastellen', () => {
 		expect(typeOfLastDefinition('r = parseInteger(§1.5§)')).to.equal('Error');
 	});
+	// Als Wert ist 3f von 3 nicht zu unterscheiden, gefaltet käme ein Integer heraus.
+	it('ein ganzzahliger Float faltet nicht zu Integer', () => {
+		expect(typeOfLastDefinition('r = addFloat(1f 2f)')).to.equal('Float');
+	});
 	it('error liefert Error', () => {
 		expect(typeOfLastDefinition('r = error(§kaputt§)')).to.equal('Error');
 	});
@@ -9036,6 +9128,65 @@ r = spin(0)`)).to.equal('Any');
 		checkTypes(parsed, {});
 		expect(parsed.checked?.errors).to.have.lengthOf(1);
 		expect(parsed.checked?.errors?.[0]?.code).to.equal(ErrorCode.alreadyDefinedInUpperScope);
+	});
+
+	// Aufrufe derselben Funktion werden beim Falten gemerkt. Der Schlüssel muss alle Argumente
+	// unterscheiden, sonst bekommt ein Aufruf das Ergebnis eines anderen.
+	it('zwei Aufrufe mit verschiedenen Funktionen als Argument falten verschieden', () => {
+		expect(typeOfLastDefinition(`double = (value: Integer) => value.multiply(2)
+triple = (value: Integer) => value.multiply(3)
+apply = (callback: (value: Integer) -> Integer x: Integer) => callback(x)
+both = (x: Integer) => [apply(double x) apply(triple x)]
+r = both(1)`)).to.equal('[2 3]');
+	});
+	it('ein großer Integer und ein Text mit denselben Zeichen falten verschieden', () => {
+		expect(typeOfLastDefinition(`same = (a: Any) => a
+both = (x: Integer) => [same(x) same(§9007199254740993n§)]
+r = both(9007199254740993)`)).to.equal('[9007199254740993 §9007199254740993n§]');
+	});
+	it('ein Bruch und ein Record mit denselben Feldern falten verschieden', () => {
+		expect(typeOfLastDefinition(`same = (a: Any) => a
+both = (x: Integer) => [same([numerator = x denominator = 2]) same(0.5)]
+r = both(1)/2`)).to.equal('0.5');
+	});
+	// Ohne gemerkte Ergebnisse bräuchten diese Rekursionen über 20000 Aufrufe, mehr als das Budget.
+	it('verzweigte Rekursion über einen Record faltet', () => {
+		expect(typeOfLastDefinition(`fibonacci = (state: [n: Integer]) -> Integer =>
+	state/n ?
+		[LessInteger(2)] => state/n
+	add(fibonacci([n = subtract(state/n 1)]) fibonacci([n = subtract(state/n 2)]))
+r = fibonacci([n = 20])`)).to.equal('6765');
+	});
+	it('verzweigte Rekursion über eine Liste faltet', () => {
+		expect(typeOfLastDefinition(`fibonacci = (state: [Integer]) -> Integer =>
+	state/1 ?
+		[LessInteger(2)] => state/1
+	add(fibonacci([subtract(state/1 1)]) fibonacci([subtract(state/1 2)]))
+r = fibonacci([20])`)).to.equal('6765');
+	});
+	it('verzweigte Rekursion über einen Bruch faltet', () => {
+		expect(typeOfLastDefinition(`fibonacci = (n: Rational) -> Integer =>
+	n ?
+		[0.5] => 0
+		[1.5] => 1
+	add(fibonacci(subtract(n 1)) fibonacci(subtract(n 2)))
+r = fibonacci(20.5)`)).to.equal('6765');
+	});
+	it('verzweigte Rekursion mit durchgereichter Funktion faltet', () => {
+		expect(typeOfLastDefinition(`identity = (value: Integer) => value
+fibonacci = (n: Integer callback: (value: Integer) -> Integer) -> Integer =>
+	n ?
+		[LessInteger(2)] => callback(n)
+	add(fibonacci(subtract(n 1) callback) fibonacci(subtract(n 2) callback))
+r = fibonacci(20 identity)`)).to.equal('6765');
+	});
+	it('zwei Typen als Argument falten verschieden', () => {
+		expect(typeOfLastDefinition(`isOfType = (value: Any T: Type) =>
+	value ?
+		[T] => true
+	false
+both = (x: Integer) => [isOfType(x Text) isOfType(x Integer)]
+r = both(1)`)).to.equal('[false true]');
 	});
 
 	it('eine lokale Definition ist keine freie Referenz', () => {
@@ -9250,6 +9401,12 @@ describe('bedingte Typen', () => {
 	});
 	it('E2 Bindung im Kopf', () => {
 		expectConditional('f = (a: Rational)\n\t->\n\t\tTypeOf(a) :?\n\t\t\t(x: Integer) => Integer\n\t\t\t() => Fraction\n\t=> a', {
+			errors: [{ code: ErrorCode.typeBranchHeadBinding, startRowIndex: 3, startColumnIndex: 3 }],
+		});
+	});
+	// Mit Rest steht die Zahl der Operanden nicht fest, als Kopf zählt dann Any: keine Folgefehler.
+	it('E2 Bindung im Kopf mit Rest', () => {
+		expectConditional('f = (a: Integer)\n\t->\n\t\tTypeOf(a) :?\n\t\t\t(x: Text ...y: List(Integer)) => Integer\n\t\t\t() => Text\n\t=> 1', {
 			errors: [{ code: ErrorCode.typeBranchHeadBinding, startRowIndex: 3, startColumnIndex: 3 }],
 		});
 	});

@@ -3063,26 +3063,24 @@ function dereferenceIndexRangeFromObject(
 		case 'empty':
 			return builtinEmpty;
 		case 'tuple': {
-			if (start.julType !== 'integerLiteral') {
-				break;
-			}
 			const length = source.ElementTypes.length;
-			const from = Number(start.value);
-			const to = end.julType === 'empty'
-				? length
-				: end.julType === 'integerLiteral'
-					? Number(end.value)
-					: undefined;
-			if (to === undefined) {
-				break;
-			}
-			// Die Laufzeit schneidet an den Rändern ab, statt zu melden.
-			const clampedFrom = Math.max(from, 1);
-			const clampedTo = Math.min(to, length);
-			if (clampedFrom > clampedTo) {
+			const isStartKnown = start.julType === 'integerLiteral';
+			const isEndKnown = end.julType === 'integerLiteral' || end.julType === 'empty';
+			// Eine offene Grenze kann überall liegen, dann stehen nur die Elemente fest, die in Frage
+			// kommen. Die Laufzeit schneidet an den Rändern ab, statt zu melden.
+			const from = isStartKnown
+				? Math.max(Number(start.value), 1)
+				: 1;
+			const to = end.julType === 'integerLiteral'
+				? Math.min(Number(end.value), length)
+				: length;
+			if (from > to) {
 				return builtinEmpty;
 			}
-			return createCompileTimeTupleType(source.ElementTypes.slice(clampedFrom - 1, clampedTo));
+			const elementTypes = source.ElementTypes.slice(from - 1, to);
+			return isStartKnown && isEndKnown
+				? createCompileTimeTupleType(elementTypes)
+				: createNormalizedUnionType([builtinEmpty, createCompileTimeListType(createNormalizedUnionType(elementTypes))]);
 		}
 		case 'list': {
 			const sliced = createCompileTimeListType(source.ElementType);

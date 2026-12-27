@@ -402,8 +402,55 @@ function createBudgetedCreateFunction(): (fn: Function, params: unknown) => Func
 	};
 }
 
-function canonicalArgsKey(args: unknown[]): string {
-	return JSON.stringify(args, (_key, value) => typeof value === 'bigint' ? `${value}n` : value);
+/** Verschiedene Argumente ergeben verschiedene Schlüssel, sonst bekäme ein Aufruf das Ergebnis eines anderen. */
+function canonicalArgsKey(args: readonly unknown[]): string {
+	return args.map(canonicalValueKey).join(',');
+}
+
+function canonicalValueKey(value: unknown): string {
+	switch (typeof value) {
+		case 'string':
+			return JSON.stringify(value);
+		case 'bigint':
+			return `${value}n`;
+		case 'number':
+			return Object.is(value, -0)
+				? '-0'
+				: String(value);
+		case 'object':
+			if (value === null) {
+				return 'null';
+			}
+			if (Array.isArray(value)) {
+				return `[${canonicalArgsKey(value)}]`;
+			}
+			if (value instanceof runtime._Fraction) {
+				return `${canonicalValueKey(value.numerator)}/${canonicalValueKey(value.denominator)}`;
+			}
+			if (Object.getPrototypeOf(value) === Object.prototype
+				&& !(runtime._julTypeSymbol in value)) {
+				return `{${Object.entries(value).map(([name, fieldValue]) =>
+					`${JSON.stringify(name)}:${canonicalValueKey(fieldValue)}`).join(',')}}`;
+			}
+			return getIdentityKey(value);
+		case 'function':
+			return getIdentityKey(value);
+		default:
+			return String(value);
+	}
+}
+
+/** Funktionen, Typen und Objekte wie Date: Dasselbe Objekt hat denselben Schlüssel, ein gleiches anderes nicht. */
+const identityKeys = new WeakMap<object, string>();
+let identityCount = 0;
+
+function getIdentityKey(value: object): string {
+	let key = identityKeys.get(value);
+	if (key === undefined) {
+		key = `#${identityCount++}`;
+		identityKeys.set(value, key);
+	}
+	return key;
 }
 
 /**
@@ -502,22 +549,10 @@ function buildEnvironment(
 			return undefined;
 		}
 		const constantValue = typeToConstantValue(type);
-		if (constantValue) {
-			environment.push({ name: escapedName, value: constantValue.value });
-			continue;
+		if (!constantValue) {
+			return undefined;
 		}
-		if (type.julType === 'function' && type.literal) {
-			if (!type.foldable) {
-				return undefined;
-			}
-			const callable = tryBuildCallable(type);
-			if (!callable) {
-				return undefined;
-			}
-			environment.push({ name: escapedName, value: callable });
-			continue;
-		}
-		return undefined;
+		environment.push({ name: escapedName, value: constantValue.value });
 	}
 	return environment;
 }

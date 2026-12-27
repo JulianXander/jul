@@ -39,7 +39,10 @@ import {
 	createParameterReference,
 	createParametersType,
 	createTextLiteral,
+	ParseDictionaryTypeLiteral,
+	ParseSingleDefinition,
 	SymbolDefinition,
+	TypeDeclaration,
 } from '../syntax-tree.js';
 import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../test-util.js';
 import { _isOfType, And, Float, GreaterFloat, GreaterInteger, Integer, LessFloat, LessInteger, Not, Or, type RuntimeType } from '../runtime/runtime.js';
@@ -64,6 +67,7 @@ import {
 	typeToString,
 	readAsType,
 	typesOverlap,
+	valueFieldAccess,
 	floatResultFromTypes,
 	getFloatSet,
 	nextFloat,
@@ -674,6 +678,20 @@ describe('Typalgebra', () => {
 	it('field-of-never-is-never', () => {
 		expect(dereferenceNameFromObject('a', builtinNever)).to.equal(builtinNever);
 	});
+	it('der Schnitt zweier Records derselben Deklaration behält die Deklaration', () => {
+		const parsed = parseCode('Point = [x: Integer]', 'point.jul');
+		const expression = (parsed.syntax.expressions![0] as ParseSingleDefinition).value as ParseDictionaryTypeLiteral;
+		const declaration = { expression: expression, filePath: 'point.jul' } as TypeDeclaration;
+		const point = (x: CompileTimeType) => createCompileTimeDictionaryLiteralType(toRequiredFields({ x: x }), true, declaration);
+		const narrowed = asDictionaryLiteralType(and([point(greaterInteger(0)), point(lessInteger(5))]));
+		expect(narrowed!.declaration).to.equal(declaration);
+	});
+	it('Feld einer Parameterliste ersetzen lässt die übrigen Parameter stehen', () => {
+		const parameters = createParametersType([{ name: 'a', type: builtinInteger }, { name: 'b', type: builtinText }]);
+		expect(valueFieldAccess.parameters!.set(parameters, 'b', builtinBoolean))
+			.to.equal(createParametersType([{ name: 'a', type: builtinInteger }, { name: 'b', type: builtinBoolean }]));
+		expect(valueFieldAccess.parameters!.set(parameters, 'c', builtinBoolean)).to.equal(undefined);
+	});
 	//#endregion Index
 
 	//#region Invalid
@@ -808,6 +826,24 @@ describe('Interning und Caches', () => {
 		const second = createCompileTimeUnionType([builtinText, builtinInteger]);
 		expect(first).to.not.equal(second);
 		expect(typeEquals(first, second)).to.equal(true);
+	});
+	it('Parameterlisten sind nur mit gleichen Parametertypen gleich', () => {
+		const untyped = createParametersType([{ name: 'a' }]);
+		const typed = createParametersType([{ name: 'a', type: builtinInteger }]);
+		expect(typeEquals(untyped, typed)).to.equal(false);
+		// Andere Namen, weil das Ergebnis für beide Richtungen gemerkt wird.
+		expect(typeEquals(createParametersType([{ name: 'b', type: builtinInteger }]), createParametersType([{ name: 'b' }]))).to.equal(false);
+		expect(typeEquals(typed, createParametersType([{ name: 'a', type: builtinText }]))).to.equal(false);
+	});
+	// Der Vergleich nimmt an, dass das umgebende Paar gleich ist, sonst fände er kein Ende.
+	it('zwei gleich gebaute rekursive Typen sind gleich', () => {
+		const createNode = (name: string) => {
+			const { symbol, result } = symbolWithoutType();
+			const alias = createCompileTimeAliasType(name, symbol, result);
+			setSymbolTypeInfo(result, symbol, { type: createCompileTimeTypeOfType(dictionary({ next: or([builtinEmpty, alias]) })) });
+			return alias;
+		};
+		expect(typeEquals(createNode('First'), createNode('Second'))).to.equal(true);
 	});
 	it('dictionary-literale-mit-verschiedenem-aliasnamen-bleiben-getrennt', () => {
 		const plain = createCompileTimeDictionaryLiteralType(toRequiredFields({ a: builtinInteger }), true);
@@ -951,6 +987,13 @@ describe('Wert-Terme', () => {
 		const resolved = resolveValueTerms(lengthOf);
 		expect(resolved).to.not.equal(lengthOf);
 		expect(typeEquals(resolved, getResolvedUpperBound(lengthOf))).to.equal(true);
+	});
+	it('die Länge eines Parameters liegt in sich selbst', () => {
+		expectAssignable(createCompileTimeLengthOfType(values), createCompileTimeLengthOfType(values));
+		// Nicht dasselbe Objekt, die Elemente stehen in anderer Reihenfolge.
+		const lengthOfList = (...elements: CompileTimeType[]) =>
+			createCompileTimeLengthOfType(createCompileTimeListType(createCompileTimeUnionType(elements)));
+		expectAssignable(lengthOfList(builtinInteger, builtinText), lengthOfList(builtinText, builtinInteger));
 	});
 	it('parameter-bleibt-bei-den-wert-termen-roh', () => {
 		expect(resolveValueTerms(values)).to.equal(values);

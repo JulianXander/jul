@@ -1,0 +1,63 @@
+# Testnetz
+
+Welche Prüfung welche Fehler findet, welche davon ein Gate ist und wo bekannte Lücken sind. Wie ein
+Test geschrieben wird, steht in `CLAUDE.md` unter „Tests“, die Aufrufe mit Optionen dort unter
+„Befehle“ oder im Kopfkommentar des Skripts.
+
+## Gates
+
+Ein Gate ist deterministisch und muss vor jedem Commit grün sein. Eine CI gibt es nicht, aufgerufen
+wird von Hand. `npm run test-all` in `jul-compiler` fasst Suite, `build-all` und die beiden Prüfungen des
+Language Servers zusammen, `typecheck` und `check-runtime-purity` laufen getrennt.
+
+| Prüfung | Findet | Aufruf |
+|---|---|---|
+| Beispieltests | falsches Verhalten in einem bekannten Fall | `node --run test` |
+| Property-Tests | Verstöße gegen eine Regel, die für alle Werte gilt (Typalgebra-Gesetze, JSON hin und zurück, Rechnen) | in der Suite |
+| Differenztest | ein `branching`, das der Emitter vereinfacht und das anders entscheidet als `_branch` | in der Suite |
+| Checker-Snapshot | geänderte Typen und Meldungen auf `jul-examples` | in der Suite |
+| Zähler-Gate | mehr Rechenschritte im Checker, unabhängig von der Uhr | in der Suite |
+| Typprüfung | Typfehler im Compiler, ein `Ternary` als Wahrheitswert | `npm run typecheck` |
+| Browser-Bündel | Node-Builtins in Code, der im Playground läuft | Teil von `build-all` |
+| Runtime-Reinheit | Seiteneffekte beim Laden, die das Tree-Shaking brechen | `npm run check-runtime-purity` |
+| Language-Server-Tests | Fehler in den Feature-Modulen | `npm test` in `jul-language-server` |
+| LSP-Snapshot | geänderte Antworten des gebauten Servers, einzige Prüfung von `server.ts` | `npm run test-snapshot` dort |
+
+## Werkzeuge
+
+Diese Prüfungen hängen vom Zufall oder von der Uhr ab, oder ihr Ergebnis braucht ein Urteil. Sie sind kein
+Gate.
+
+| Werkzeug | Beantwortet | Wann |
+|---|---|---|
+| `npm run fuzz` | Werfen oder hängen Parser und Checker bei kaputtem Code, liegen Positionen in der Datei? | nach einem Umbau an Parser oder Checker, mit mehreren Seeds |
+| `npm run mutate` | Merkt die Suite einen Fehler im Compiler? | nach neuen Tests oder einem Umbau mit `--changed`, sonst als Stichprobe |
+| `npm run bench`, `npm run bench-runtime` | Ist es langsamer geworden? | vor und nach einem Umbau |
+| `jul-examples`, yugioh | Hält eine Änderung echten Projekten stand? | bei Änderungen an Parser, Checker oder Emitter |
+
+**Fuzzer und Mutationstest ergänzen sich.** Der Fuzzer ändert die Eingabe und lässt den Compiler, wie er
+ist, er prüft den Compiler. Der Mutationstest ändert den Compiler und lässt die Tests, wie sie sind, er
+prüft die Tests.
+
+## Überlebende Mutanten lesen
+
+Ein Mutant, den kein Test bemerkt, ist eine Frage und noch keine Lücke:
+
+- **Kein Test prüft das Verhalten:** Der Fall kommt als Test in die Suite. `npm run mutate -- --at datei:zeile`
+  zeigt danach, ob er greift. Ergibt schon der unveränderte Code etwas Falsches, ist es ein Bug.
+- **Der Code ist überflüssig:** Kein Mutant der Stelle ändert etwas, weil ein anderer Zweig den Fall schon
+  abdeckt. Dann kommt der Code weg.
+- **Der Mutant ändert kein Verhalten:** ein abgeschalteter Cache, ein Schnellpfad mit demselben Ergebnis,
+  eine Grenze, die nie erreicht wird. Er bleibt stehen.
+
+Weil es die dritte Gruppe immer gibt, hat der Anteil bemerkter Mutanten kein Ziel. Er taugt zum Vergleich
+der Bereiche und nur bei gleicher Stichprobengröße.
+
+## Bekannte Lücken
+
+- **`cli/`:** `cli.ts` und `build.ts` haben keine Tests, sie lesen und schreiben Dateien. Belegt sind sie
+  nur durch die Aufrufe auf `jul-examples` und yugioh.
+- **`server.ts`:** nur der Snapshot, siehe oben.
+- **Soundness:** Kein Test prüft allgemein, ob der Laufzeitwert eines fehlerfrei geprüften Programms zu
+  seinem Typ passt. Property- und Differenztest decken Ausschnitte ab, der Entwurf dafür steht in
+  [backlog/fuzz-prototyp.md](backlog/fuzz-prototyp.md).

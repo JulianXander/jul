@@ -899,3 +899,6 @@
 2026-12-27 18:22:15	1861d683+	-	ADV-DEV-56627	yugioh	parse+check	1	27914.40	27914.40	27914.40	Aufruf über einen Platzhalter: Rückgabetyp des Arguments
 2026-12-27 18:22:15	1861d683+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1700.68	1789.56	1789.56	Aufruf über einen Platzhalter: Rückgabetyp des Arguments
 2026-12-27 18:22:15	1861d683+	-	ADV-DEV-56627	yugioh	parse	10	124.73	131.38	131.38	Aufruf über einen Platzhalter: Rückgabetyp des Arguments
+2026-12-27 19:29:41	2e2ab15a+	-	ADV-DEV-56627	yugioh	parse+check	1	26641.18	26641.18	26641.18	Fold-Schlüssel je Argument eindeutig, slice auf Tupel
+2026-12-27 19:29:41	2e2ab15a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1670.93	1770.48	1770.48	Fold-Schlüssel je Argument eindeutig, slice auf Tupel
+2026-12-27 19:29:41	2e2ab15a+	-	ADV-DEV-56627	yugioh	parse	10	120.12	126.07	126.07	Fold-Schlüssel je Argument eindeutig, slice auf Tupel
