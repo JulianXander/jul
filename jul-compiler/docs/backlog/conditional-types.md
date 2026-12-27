@@ -97,12 +97,12 @@ Das Ergebnis ist die Union der aufgenommenen Zweig-Ergebnisse.
    Funktionsliterale als Argumente und läse sich nicht besser als das Never-Idiom. Die Syntax
    verwendet den Parser von `?` wieder.
 2. **Typkonstruktor oder auswählendes `?`?** Typkonstruktor (A), das auswählende
-   `?` (B) ist eine spätere Option, siehe unten. Unter A werden die Zweig-Ergebnisse mit `valueOf`
+   `?` (B) ist eine spätere Option, siehe unten. Unter A werden die Zweig-Ergebnisse mit `readAsType`
    ausgepackt, vereinigt und einmal in `TypeOf` gewickelt, wie bei `And`. Ein Zweig-Ergebnis
    wird dabei gelesen wie der Ausdruck hinter `->`. `=> §ganz§` ist also der Literaltyp
    `§ganz§`, genau wie `-> §ganz§`, und braucht keine eigene Fehlermeldung. B dagegen wäre die
    Union der Rumpftypen wie bei `?`, also
-   `Or(TypeOf(Integer) TypeOf(Fraction))`. Daran scheitert der Rückgabetyp, weil `valueOf`
+   `Or(TypeOf(Integer) TypeOf(Fraction))`. Daran scheitert der Rückgabetyp, weil `readAsType`
    bewusst nicht in `or` absteigt.
 3. **Überlappungsregel wie oben?** Keine Wahl, sondern Voraussetzung für Korrektheit. Die
    einzige Alternative behandelt eine Überlappung wie „passt nicht“ und liefert dann falsche
@@ -177,7 +177,7 @@ Das Ergebnis ist die Union der aufgenommenen Zweig-Ergebnisse.
   Der Wechsel bricht keinen bestehenden Code, solange `:?` nur im Rückgabetyp steht (Frage 5).
   Dort wird der Ausdruck ohnehin zu seiner Wertemenge ausgepackt, und die ist unter A und B
   gleich. Voraussetzung ist, dass dieses Auspacken für `conditional` die Union der `TypeOf`
-  auflöst. Das muss lokal geschehen, nicht durch eine Änderung von `valueOf`, das bewusst nicht
+  auflöst. Das muss lokal geschehen, nicht durch eine Änderung von `readAsType`, das bewusst nicht
   in `or` absteigt. Ohne diese Einschränkung würde der Wechsel die Bedeutung von
   `T = … :?` ändern: aus dem einen Typwert `Or(Integer Fraction)` würde „`Integer` oder
   `Fraction`“.

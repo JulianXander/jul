@@ -20,7 +20,7 @@ Ein Typ ist die Menge der Werte, die ihn erfüllen. Daraus folgt fast alles Weit
 - **Werte und Typen teilen den Namensraum.** `Integer` ist ein Wert vom Typ `Type`, `List(Integer)`
   der Aufruf einer Funktion, die einen Typ liefert. Im Checker steht ein Wert als `CompileTimeType`
   für sich selbst, ein Typwert als `TypeOf(...)` darum: `TypeOf(Integer)` ist der Typ des Ausdrucks
-  `Integer`, `valueOf` packt ihn wieder aus. Eine Funktion in Typ-Position ist ein Prädikat, die Menge
+  `Integer`, `readAsType` packt ihn wieder aus. Eine Funktion in Typ-Position ist ein Prädikat, die Menge
   der Werte, für die sie `true` liefert (`predicate`, nicht `function`).
 
 ## Compilezeit und Laufzeit
@@ -65,7 +65,7 @@ Derselbe Typ existiert zweimal, in verschiedener Form und mit verschiedener Aufg
 | Rolle | Arten | Bemerkung |
 |---|---|---|
 | Grundtypen | `boolean`, `integer`, `float`, `text`, `date`, `blob`, `error`, `regex`, `type` | |
-| Literale | `booleanLiteral`, `integerLiteral`, `floatLiteral`, `textLiteral`, `typeOf` | Ganzzahlen als `bigint`. `typeOf(X)` ist ein Typ als Wert: die Menge nur aus `X`, ausgepackt mit `valueOf` |
+| Literale | `booleanLiteral`, `integerLiteral`, `floatLiteral`, `textLiteral`, `typeOf` | Ganzzahlen als `bigint`. `typeOf(X)` ist ein Typ als Wert: die Menge nur aus `X`, ausgepackt mit `readAsType` |
 | Bereiche | `bound` (`GreaterInteger(0)`) | |
 | Strukturen | `list`, `tuple`, `dictionary`, `dictionaryLiteral` (Record), `stream`, `function`, `parameters` | |
 | Mengenoperatoren | `or`, `and`, `not`, `predicate` | |

@@ -2215,7 +2215,7 @@ export function createCompileTimeAccessType(source: CompileTimeType, key: string
 
 /**
  * Der Typ des Arguments, das ein Aufruf an diesen Parameter übergibt: TypeOf(x) im Rumpf. Das
- * Argument selbst als Typ gelesen (ein nacktes T) ist die offene Rechnung valueOf darauf.
+ * Argument selbst als Typ gelesen (ein nacktes T) ist die offene Rechnung readAsType darauf.
  *
  * Eine Referenz ist frei oder gebunden. In
  * `getter2 = (value: Integer) :> (other: TypeOf(value)) :> TypeOf(other)` ist im inneren Funktionstyp
@@ -2251,7 +2251,7 @@ export interface ParameterReference extends CompileTimeTypeBase {
 
 /**
  * Ein Wert als Typ gelesen, solange der Wert noch auf den Aufruf wartet: `T` in `(T: Type v: T)`,
- * `TypeOf(xs)/ElementType` als Parametertyp. Am Aufruf wird valueOf auf das Eingesetzte angewendet.
+ * `TypeOf(xs)/ElementType` als Parametertyp. Am Aufruf wird readAsType auf das Eingesetzte angewendet.
  */
 export interface CompileTimeValueAsType extends CompileTimeTypeBase {
 	readonly julType: 'valueAsType';

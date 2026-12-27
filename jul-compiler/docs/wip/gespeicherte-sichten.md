@@ -88,7 +88,7 @@ Jeder Schritt mit rotem Test vorher, Bench vorher und nachher, yugioh und Beispi
   `isTypeAssignableForParameters` und den Spread eines Parameters als Argumentliste.
   - Die Form einer Quelle entscheidet in `concatFromTypes`, nicht ob sie Platzhalter enthält
     (`hasOpenShape`): `[x]` mit offenem x hat eine feste Form.
-  - `concatFromTypes` las jede Quelle mit `valueOf`, gemeint war nur, die TypeOf-Hülle zu entfernen. Aus
+  - `concatFromTypes` las jede Quelle mit `readAsType`, gemeint war nur, die TypeOf-Hülle zu entfernen. Aus
     dem Parameter x in `[x]` wurde so der Typwert x, aus einem Funktionstyp ein Prädikat
     (`resolveConcatSource`).
   - Älterer Fehler: Ein Platzhalter als Quelle gegen eine offene Union wurde nur über seine Schranke

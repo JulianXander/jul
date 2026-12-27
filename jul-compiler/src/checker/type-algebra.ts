@@ -1265,7 +1265,7 @@ function dereferenceNameFromObjectType(
 				sourceObjectType,
 				name,
 				operand => dereferenceNameFromObjectType(name, operand, createCompileTimeTypeOfType(operand)),
-				properties => createCompileTimeTypeOfType(createNormalizedIntersectionType(properties.map(valueOf))));
+				properties => createCompileTimeTypeOfType(createNormalizedIntersectionType(properties.map(readAsType))));
 		// Den Typ Never bewohnt kein Wert, jede seiner Eigenschaften ist leer. Sonst würde der Zugriff zu
 		// Any, und eine Näherung nach unten (ein Parameter unter Not) wüchse zu allem.
 		case 'never':
@@ -1376,7 +1376,7 @@ function dereferenceIndexFromObjectType(
 				sourceObjectType,
 				index,
 				operand => dereferenceIndexFromObjectType(index, operand, createCompileTimeTypeOfType(operand)),
-				properties => createCompileTimeTypeOfType(createNormalizedIntersectionType(properties.map(valueOf))));
+				properties => createCompileTimeTypeOfType(createNormalizedIntersectionType(properties.map(readAsType))));
 		// Wie bei dereferenceNameFromObjectType: Never hat nur leere Positionen.
 		case 'never':
 			return createCompileTimeTypeOfType(builtinNever);
@@ -1445,7 +1445,7 @@ export function dereferenceIndexFromObject(
 				: undefined;
 			let remainingIndex = index;
 			for (const rawSource of sourceObjectType.Sources) {
-				const source = resolveAlias(valueOf(rawSource));
+				const source = resolveAlias(readAsType(rawSource));
 				switch (source.julType) {
 					case 'empty':
 						continue;
@@ -2697,7 +2697,7 @@ const operations: OperationTable = {
 			&& first.Branches.length === second.Branches.length,
 	},
 	valueAsType: {
-		evaluate: (_type, [source]) => valueOf(source!),
+		evaluate: (_type, [source]) => readAsType(source!),
 		isSameShape: alwaysSameShape,
 	},
 };
@@ -3257,9 +3257,9 @@ function concatSequenceSourcesLinear(sourceTypes: CompileTimeType[]): CompileTim
 	let hasListSource = false;
 	let canBeEmpty = true;
 	for (const rawSource of sourceTypes) {
-		const source = resolveAlias(valueOf(rawSource));
+		const source = resolveAlias(readAsType(rawSource));
 		const choices = source.julType === 'or'
-			? source.ChoiceTypes.map(choice => resolveAlias(valueOf(choice)))
+			? source.ChoiceTypes.map(choice => resolveAlias(readAsType(choice)))
 			: [source];
 		let sourceCanBeEmpty = false;
 		for (const choice of choices) {
@@ -3397,7 +3397,7 @@ export function concatFromTypes(sourceTypes: CompileTimeType[]): CompileTimeType
 /**
  * Eine Quelle der Aneinanderreihung ohne Alias und ohne TypeOf-Hülle, sonst würde z.B.
  * Concat(TypeOf(a) TypeOf(b)) nie greifen. Nur die Hülle fällt weg: Die Elemente sind schon Typen,
- * als Werte gelesen (valueOf) würde aus dem Parameter x im Tupel [x] der Typwert x.
+ * als Werte gelesen (readAsType) würde aus dem Parameter x im Tupel [x] der Typwert x.
  */
 function resolveConcatSource(source: CompileTimeType): ResolvedType {
 	const resolved = resolveAlias(source);
@@ -6267,15 +6267,15 @@ function getFirstParameterType(rawParamsType: CompileTimeType): CompileTimeType 
 	return getElementTypeAtIndex(rawParamsType, 0) ?? builtinAny;
 }
 
-export function valueOf(type: UpperBoundView): UpperBoundView;
-export function valueOf(type: CompileTimeType | undefined): CompileTimeType;
-export function valueOf(type: CompileTimeType | undefined): CompileTimeType {
+export function readAsType(type: UpperBoundView): UpperBoundView;
+export function readAsType(type: CompileTimeType | undefined): CompileTimeType;
+export function readAsType(type: CompileTimeType | undefined): CompileTimeType {
 	if (!type) {
 		return builtinAny;
 	}
 	switch (type.julType) {
 		case 'dictionaryLiteral': {
-			return createCompileTimeDictionaryLiteralType(mapFieldTypes(type.Fields, fieldType => valueOf(fieldType)), type.complete);
+			return createCompileTimeDictionaryLiteralType(mapFieldTypes(type.Fields, fieldType => readAsType(fieldType)), type.complete);
 		}
 		case 'function':
 			// Ein Funktionswert in Typ-Position ist ein Prädikat. Das Funktionstyp-Literal kommt
@@ -6297,17 +6297,17 @@ export function valueOf(type: CompileTimeType | undefined): CompileTimeType {
 			// TODO?
 			return type;
 		case 'tuple':
-			return createCompileTimeTupleType(type.ElementTypes.map(valueOf));
+			return createCompileTimeTupleType(type.ElementTypes.map(readAsType));
 		// Wie beim Tuple je Element, nur mit offener Länge: eine List, deren Elemente Typwerte
 		// sind, als Typ gelesen ist die List dieser Typen.
 		case 'list': {
-			const elementValue = valueOf(type.ElementType);
+			const elementValue = readAsType(type.ElementType);
 			return elementValue === type.ElementType
 				? type
 				: createCompileTimeListType(elementValue);
 		}
 		case 'dictionary': {
-			const elementValue = valueOf(type.ElementType);
+			const elementValue = readAsType(type.ElementType);
 			return elementValue === type.ElementType
 				? type
 				: createCompileTimeDictionaryType(elementValue, undefined, type.Keys);
@@ -6316,7 +6316,7 @@ export function valueOf(type: CompileTimeType | undefined): CompileTimeType {
 			// Der Wert ist einer der Choices, als Typ gelesen also die Union ihrer Werte:
 			// Or(TypeOf(Integer) TypeOf(Text)) wird zu Or(Integer Text). Neu gebaut wird nur, wenn
 			// sich ein Choice ändert, das Normalisieren der Union ist nicht billig.
-			const choiceValues = type.ChoiceTypes.map(valueOf);
+			const choiceValues = type.ChoiceTypes.map(readAsType);
 			return choiceValues.every((choiceValue, index) => choiceValue === type.ChoiceTypes[index])
 				? type
 				: createNormalizedUnionType(choiceValues);
@@ -6372,12 +6372,12 @@ export function valueOf(type: CompileTimeType | undefined): CompileTimeType {
  * von Not, Or und And). Ein Wert steht dort für "gleich diesem Wert". Exakt ist das nur bei einem
  * Typ (TypeOf) und bei Literalen, auch als Tupel oder Record daraus. Bei einem berechneten Wert
  * ([values.length().add(1)]) ist sein statischer Typ (GreaterInteger(1)) nur die Obermenge des
- * einen Werts. valueOf liest ihn trotzdem als die ganze Menge, so fing der Kopf zu viel, und Not
+ * einen Werts. readAsType liest ihn trotzdem als die ganze Menge, so fing der Kopf zu viel, und Not
  * nahm zu viel heraus (Jul-Fund 96 in yugioh). Hier wird er zu einem Prädikat mit dieser
  * Obermenge und leerer Untermenge: Es verengt, beweist aber nichts. Sein Funktionstyp ist nicht
  * pure, damit gelten zwei solche Prädikate nie als dasselbe (isSamePredicate) und keines wird
  * gefaltet (tryFoldPredicate): Zwei berechnete Werte mit gleichem Typ können verschieden sein.
- * valueOf bleibt für die Operanden von Typfunktionen: In GreaterInteger(count) ist count ein Wert.
+ * readAsType bleibt für die Operanden von Typfunktionen: In GreaterInteger(count) ist count ein Wert.
  */
 export function readValueAsType(type: UpperBoundView): UpperBoundView;
 export function readValueAsType(type: CompileTimeType | undefined): CompileTimeType;
@@ -6403,7 +6403,7 @@ export function readValueAsType(type: CompileTimeType | undefined): CompileTimeT
 		}
 		case 'dictionaryLiteral':
 			return createCompileTimeDictionaryLiteralType(mapFieldTypes(type.Fields, fieldType => readValueAsType(fieldType)), type.complete);
-		// Wie valueOf: ein Prädikat, ein Wert, der erst am Aufruf feststeht, oder nichts Bekanntes.
+		// Wie readAsType: ein Prädikat, ein Wert, der erst am Aufruf feststeht, oder nichts Bekanntes.
 		case 'function':
 		case 'predicate':
 		case 'mapElements':
@@ -6417,7 +6417,7 @@ export function readValueAsType(type: CompileTimeType | undefined): CompileTimeT
 		case 'type':
 		case 'conditional':
 		case 'withElementAt':
-			return valueOf(type);
+			return readAsType(type);
 		// Ein Wert aus einer Menge mit mehr als einem Element
 		case 'alias':
 		case 'and':
@@ -6444,7 +6444,7 @@ export function readValueAsType(type: CompileTimeType | undefined): CompileTimeT
 		case 'list':
 		case 'dictionary':
 		case 'stream':
-			return createUnknownValuePredicate(valueOf(type));
+			return createUnknownValuePredicate(readAsType(type));
 		default: {
 			const assertNever: never = type;
 			throw new Error('Unexpected type.julType: ' + (assertNever as CompileTimeType).julType);
@@ -8404,7 +8404,7 @@ function aliasNameToString(alias: CompileTimeAliasType, indent: number): string 
 		? args.ElementTypes
 		: [args];
 	// Die Argumente sind Typwerte (TypeOf(Integer)), angezeigt wird der Typ.
-	const argsString = argTypes.map(arg => typeToString(valueOf(arg), indent, 1)).join(' ');
+	const argsString = argTypes.map(arg => typeToString(readAsType(arg), indent, 1)).join(' ');
 	return `${alias.name}(${argsString})`;
 }
 

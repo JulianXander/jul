@@ -62,7 +62,7 @@ import {
 	spreadDictionaryTypes,
 	typeEquals,
 	typeToString,
-	valueOf,
+	readAsType,
 	typesOverlap,
 	floatResultFromTypes,
 	getFloatSet,
@@ -537,7 +537,7 @@ describe('Typalgebra', () => {
 	// Ein Or aus zwei Typwerten, gelesen als Annotation, verteilt sich: 5 passt zum ersten Choice.
 	it('value-of-union-of-type-values', () => {
 		const typeValues = or([createCompileTimeTypeOfType(builtinInteger), createCompileTimeTypeOfType(builtinText)]);
-		expectAssignable(integerLiteral(5), valueOf(typeValues));
+		expectAssignable(integerLiteral(5), readAsType(typeValues));
 	});
 	//#endregion Stream, Liste, Typwert
 
@@ -850,20 +850,20 @@ describe('Interning und Caches', () => {
 	});
 	it('wert-als-typ-umschliesst-die-unveraenderte-quelle', () => {
 		const reference = createCompileTimeAccessType(createParameterReference('T', 0), 'name');
-		const asType = valueOf(reference);
+		const asType = readAsType(reference);
 		expect(asType.julType).to.equal('valueAsType');
 		expect(asType.julType === 'valueAsType' && asType.Source).to.equal(reference);
-		expect(valueOf(reference)).to.equal(asType);
+		expect(readAsType(reference)).to.equal(asType);
 	});
 	it('wert-als-typ-zweimal-gelesen-bleibt-derselbe', () => {
-		const asType = valueOf(createCompileTimeAccessType(createParameterReference('T', 0), 'name'));
-		expect(valueOf(asType)).to.equal(asType);
+		const asType = readAsType(createCompileTimeAccessType(createParameterReference('T', 0), 'name'));
+		expect(readAsType(asType)).to.equal(asType);
 	});
 	// Die Funktion bekommt der Verweis erst nach dem Erzeugen: Sie muss auch über den Wert als Typ
 	// erreichbar sein.
 	it('wert-als-typ-eines-parameterverweises-teilt-den-verweis', () => {
 		const reference = createParameterReference('T', 0);
-		const asType = valueOf(reference);
+		const asType = readAsType(reference);
 		expect(asType.julType === 'valueAsType' && asType.Source).to.equal(reference);
 	});
 	it('nach-clear-sind-neue-typen-andere-objekte-aber-gleich', () => {

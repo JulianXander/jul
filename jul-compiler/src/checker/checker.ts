@@ -177,7 +177,7 @@ import {
 	typeToString,
 	valueFieldAccess,
 	readValueAsType,
-	valueOf,
+	readAsType,
 	withElementAtFromTypes,
 	type TypeAssignability,
 	createClosedFunctionType,
@@ -467,7 +467,7 @@ export function getNativeFieldsType(
 		&& value.arguments
 		? getArgValueExpressions(value.arguments)[2]
 		: undefined;
-	const fieldsType = asDictionaryLiteralType(fieldsArgument && valueOf(getTypeInfo(coreLibResult, fieldsArgument)?.type));
+	const fieldsType = asDictionaryLiteralType(fieldsArgument && readAsType(getTypeInfo(coreLibResult, fieldsArgument)?.type));
 	if (!fieldsType
 		|| !fieldsType.declaration) {
 		throw new Error(`${name} in der core-lib braucht ein Record-Typ-Literal als Fields von native.`);
@@ -1311,7 +1311,7 @@ function withCompletedStream(typeInfo: TypeInfo, scope: SymbolTable, name: strin
 	// Ist der Stream selbst ein Platzhalter (ein Parameter), bleibt auch sein Wertetyp einer
 	// (TypeOf(x)/ValueType) und wird erst am Aufruf konkret. Aufgelöst wäre er hier der deklarierte.
 	const valueType = rawType.julType === 'parameterReference' || rawType.julType === 'access'
-		? valueOf(createCompileTimeAccessType(createCompileTimeTypeOfType(rawType), 'ValueType'))
+		? readAsType(createCompileTimeAccessType(createCompileTimeTypeOfType(rawType), 'ValueType'))
 		: resolved.ValueType;
 	return {
 		...typeInfo,
@@ -1778,7 +1778,7 @@ function getBranchArgumentType(
 	argumentIndex: number,
 ): CompileTimeType | undefined {
 	const rawArgumentType = getRawBranchArgumentType(paramsType, argumentIndex);
-	// Ein Funktionswert im Kopf ist hier schon ein Prädikat (valueOf), mit dem geschnitten und
+	// Ein Funktionswert im Kopf ist hier schon ein Prädikat (readAsType), mit dem geschnitten und
 	// das abgezogen werden kann wie jeder andere Typ.
 	return rawArgumentType && resolveAlias(rawArgumentType);
 }
@@ -2781,7 +2781,7 @@ function inferType(
 			// Operanden, Köpfe und Ergebnisse werden gelesen wie der Ausdruck hinter ->: als
 			// Wertemenge, nicht als Typwert.
 			const operands = args
-				? getArgValueExpressions(args).map(arg => valueOf(getTypeInfo(checkContext.result, arg)?.type))
+				? getArgValueExpressions(args).map(arg => readAsType(getTypeInfo(checkContext.result, arg)?.type))
 				: [];
 			const conditionalBranches: ConditionalTypeBranch[] = [];
 			expression.branches.forEach(branch => {
@@ -2823,11 +2823,11 @@ function inferType(
 					}
 				}
 				else {
-					head = valueOf(paramsType);
+					head = readAsType(paramsType);
 				}
 				conditionalBranches.push({
 					Head: head,
-					Result: valueOf(branchType.ReturnType),
+					Result: readAsType(branchType.ReturnType),
 				});
 			});
 			return { type: createCompileTimeTypeOfType(createConditionalType(operands, conditionalBranches)) };
@@ -3148,11 +3148,11 @@ function inferType(
 					}
 					case 'spread': {
 						setInferredType(field.value, typeContext, undefined, checkContext);
-						// upperBoundOf/valueOf nötig: die Quelle steht als Typausdruck
+						// upperBoundOf/readAsType nötig: die Quelle steht als Typausdruck
 						// (TypeOf(dictionaryLiteral)) da, nicht als Wert - dieselbe Begründung
 						// wie beim Spread in case 'dictionary'.
 						const spreadType = getTypeInfo(checkContext.result, field.value)
-							&& resolveAlias(valueOf(upperBoundOf(getTypeInfo(checkContext.result, field.value)!.type)));
+							&& resolveAlias(readAsType(upperBoundOf(getTypeInfo(checkContext.result, field.value)!.type)));
 						if (isDictionaryLiteralType(spreadType)) {
 							for (const key in spreadType.Fields) {
 								fields[key] = getOwnLiteralField(spreadType.Fields, key)!;
@@ -3524,7 +3524,7 @@ function inferType(
 			// den des erwarteten Funktionstyps, sonst als branch, was das branching erwartet. Ein branch
 			// bekommt keinen erwarteten Funktionstyp, seine Parameter kommen aus den Argumenten.
 			const expectedReturnType = getTypeInfo(checkContext.result, declaredReturnType)
-				? valueOf(getTypeInfo(checkContext.result, declaredReturnType)!.type)
+				? readAsType(getTypeInfo(checkContext.result, declaredReturnType)!.type)
 				: expectedFunctionType?.ReturnType
 				?? (branching?.type === 'branching'
 					? getExpectedType(checkContext.result, branching)
@@ -3621,7 +3621,7 @@ function inferType(
 			if (declaredReturnType) {
 				// Roh: Ein Platzhalter (z.B. TypeOf(values)/ElementType) wird je Aufruf aufgelöst,
 				// nicht hier mit dem an der Deklaration sichtbaren Parametertyp fest verdrahtet.
-				const rawDeclaredReturnType = valueOf(getTypeInfo(checkContext.result, declaredReturnType)!.type);
+				const rawDeclaredReturnType = readAsType(getTypeInfo(checkContext.result, declaredReturnType)!.type);
 				// Rigid: Der Rumpf muss für jeden Aufrufer passen, ein offener Rückgabetyp steht für das
 				// Argument, nicht für seine Schranke.
 				const returnAssignability = getReturnAssignability(checkContext.result, last(expression.body), inferredReturnType, rawDeclaredReturnType);
@@ -3683,7 +3683,7 @@ function inferType(
 			const functionType = createClosedFunctionType(
 				identity,
 				paramsType,
-				valueOf(inferredReturnType),
+				readAsType(inferredReturnType),
 				expression.arrow ?? 'unknown',
 				{ contract: getPredicateContract(checkContext.result, expression) },
 			);
@@ -3935,7 +3935,7 @@ function inferType(
 			// zusichert - sonst wäre er stillschweigend wirkungslos und die Kontravarianzprüfung
 			// vergliche den erwarteten Typ mit sich selbst. Der Kontext füllt nur untypisierte
 			// Parameter (`values.map((item) => ...)`). Die Fallunterscheidung muss am TypeGuard
-			// selbst hängen, nicht an valueOf: valueOf(undefined) liefert Any, nicht undefined.
+			// selbst hängen, nicht an readAsType: readAsType(undefined) liefert Any, nicht undefined.
 			const inferredType = typeGuardType
 				? readValueAsType(typeGuardType)
 				: getExpectedType(checkContext.result, expression) ?? builtinAny;
@@ -4313,7 +4313,7 @@ function getReturnTypeFromFunctionCall(
 			const operandTypes = functionName === 'WithElementAt'
 				? argTypes?.slice(0, 2)
 				: argTypes;
-			if (operandTypes?.some(argType => resolveAlias(valueOf(argType)).julType === 'invalid')) {
+			if (operandTypes?.some(argType => resolveAlias(readAsType(argType)).julType === 'invalid')) {
 				return createCompileTimeTypeOfType(builtinInvalid);
 			}
 		}
@@ -4361,7 +4361,7 @@ function getReturnTypeFromFunctionCall(
 					|| !indexType) {
 					return builtinAny;
 				}
-				const elementType = dereferenceNestedKeyFromObject(valueOf(indexType), valueOf(sourceType));
+				const elementType = dereferenceNestedKeyFromObject(readAsType(indexType), readAsType(sourceType));
 				return createCompileTimeTypeOfType(elementType ?? builtinAny);
 			}
 			case 'LengthOf': {
@@ -4370,7 +4370,7 @@ function getReturnTypeFromFunctionCall(
 				if (!sourceType) {
 					return builtinAny;
 				}
-				return createCompileTimeTypeOfType(getLengthFromType(valueOf(sourceType)));
+				return createCompileTimeTypeOfType(getLengthFromType(readAsType(sourceType)));
 			}
 			case 'KeyOf': {
 				// Das Argument ist ein Wert wie bei TypeOf, kein Typ: Sein Typ trägt den Term, über den
@@ -4393,7 +4393,7 @@ function getReturnTypeFromFunctionCall(
 					return builtinAny;
 				}
 				return createCompileTimeTypeOfType(
-					withElementAtFromTypes(valueOf(sourceType), valueOf(indexType), valueOf(valueType)));
+					withElementAtFromTypes(readAsType(sourceType), readAsType(indexType), readAsType(valueType)));
 			}
 			case 'IndexRange': {
 				const argTypes = getAllArgTypes(callArgsType);
@@ -4403,7 +4403,7 @@ function getReturnTypeFromFunctionCall(
 				}
 				const endType = argTypes?.[1] ?? builtinEmpty as CompileTimeType;
 				return createCompileTimeTypeOfType(
-					createCompileTimeIndexRangeType(valueOf(startType), valueOf(endType)));
+					createCompileTimeIndexRangeType(readAsType(startType), readAsType(endType)));
 			}
 			case 'MapElements': {
 				const argTypes = getAllArgTypes(callArgsType);
@@ -4414,7 +4414,7 @@ function getReturnTypeFromFunctionCall(
 					return builtinAny;
 				}
 				return createCompileTimeTypeOfType(
-					mapElementsFromTypes(valueOf(sourceType), valueOf(callbackType)));
+					mapElementsFromTypes(readAsType(sourceType), readAsType(callbackType)));
 			}
 			case 'Concat': {
 				const argTypes = getAllArgTypes(callArgsType);
@@ -4422,7 +4422,7 @@ function getReturnTypeFromFunctionCall(
 					return builtinAny;
 				}
 				return createCompileTimeTypeOfType(
-					concatFromTypes(argTypes.map(valueOf)));
+					concatFromTypes(argTypes.map(readAsType)));
 			}
 			case 'Add': {
 				const argTypes = getAllArgTypes(callArgsType);
@@ -4430,7 +4430,7 @@ function getReturnTypeFromFunctionCall(
 				if (!argType) {
 					return builtinAny;
 				}
-				return createCompileTimeTypeOfType(addFromTypes(valueOf(argType)));
+				return createCompileTimeTypeOfType(addFromTypes(readAsType(argType)));
 			}
 			case 'Subtract': {
 				const argTypes = getAllArgTypes(callArgsType);
@@ -4440,7 +4440,7 @@ function getReturnTypeFromFunctionCall(
 					|| !subtrahendType) {
 					return builtinAny;
 				}
-				return createCompileTimeTypeOfType(subtractFromTypes(valueOf(minuendType), valueOf(subtrahendType)));
+				return createCompileTimeTypeOfType(subtractFromTypes(readAsType(minuendType), readAsType(subtrahendType)));
 			}
 			case 'FloatResult': {
 				const argTypes = getAllArgTypes(callArgsType);
@@ -4449,7 +4449,7 @@ function getReturnTypeFromFunctionCall(
 					|| !operation) {
 					return builtinAny;
 				}
-				return createCompileTimeTypeOfType(floatResultFromTypes(operation, argTypes.slice(1).map(valueOf)));
+				return createCompileTimeTypeOfType(floatResultFromTypes(operation, argTypes.slice(1).map(readAsType)));
 			}
 			case 'Is': {
 				// Die Zusicherung liest getPredicateContract aus der Signatur, als Typ steht hier nur Boolean.
@@ -4518,7 +4518,7 @@ function getReturnTypeFromFunctionCall(
 				return createCompileTimeTypeOfType(createCompileTimeBoundType(
 					functionName === 'LessInteger' || functionName === 'LessFloat' ? 'less' : 'greater',
 					functionName === 'GreaterFloat' || functionName === 'LessFloat' ? 'float' : 'integer',
-					valueOf(argTypes[0])));
+					readAsType(argTypes[0])));
 			}
 			default:
 				break;
@@ -4594,7 +4594,7 @@ function getImportTypeArgument(callArgsType: CompileTimeType): CompileTimeType |
 		|| resolveAlias(typeArgument).julType === 'empty') {
 		return undefined;
 	}
-	return valueOf(typeArgument);
+	return readAsType(typeArgument);
 }
 
 function getNamedImportArgument(callArgsType: CompileTimeType, name: string): CompileTimeType | undefined {
@@ -5783,7 +5783,7 @@ function setDeclaredSignatureOfDefinition(
 		|| getSymbolTypeInfo(checkResult, ownSymbol)) {
 		return;
 	}
-	const returnType = valueOf(getTypeInfo(checkResult, functionLiteral.returnType)!.type);
+	const returnType = readAsType(getTypeInfo(checkResult, functionLiteral.returnType)!.type);
 	setDeclaredSignature(checkResult, ownSymbol, createClosedFunctionType(identity, paramsType, returnType, 'unknown'));
 }
 
@@ -5902,7 +5902,7 @@ function checkParamsTypeIsCollection(
 	if (params.type === 'parameters') {
 		return;
 	}
-	const paramsType = valueOf(getTypeInfo(checkResult, params) && upperBoundOf(getTypeInfo(checkResult, params)!.type));
+	const paramsType = readAsType(getTypeInfo(checkResult, params) && upperBoundOf(getTypeInfo(checkResult, params)!.type));
 	if (!isDefinitelyNotCollectionType(paramsType)) {
 		return;
 	}
