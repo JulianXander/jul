@@ -52,7 +52,7 @@ Derselbe Typ existiert zweimal, in verschiedener Form und mit verschiedener Aufg
   - eine Funktion nur als `typeof value === 'function'`, ohne Signatur und Reinheit;
   - einen Stream nur als Stream, ohne Werttyp und ohne `finite`;
   - Platzhalter und offene Rechnungen gar nicht. Ein Typ mit Platzhalter hat keinen verlässlichen
-    Laufzeitwert (`hasArgumentSubstitution` sagt das dem Emitter), und eine reine Typfunktion wie
+    Laufzeitwert (`containsPlaceholder` sagt das dem Emitter), und eine reine Typfunktion wie
     `Concat` hat keine Laufzeit-Implementierung.
 - **Die Folge für den Checker:** Ein Fehler im Checker zeigt sich zur Laufzeit oft nicht als
   fehlgeschlagene Prüfung, sondern als falscher Wert an einer Stelle, die niemand prüft. Ein falsches
@@ -95,7 +95,7 @@ Drei Paare werden leicht verwechselt:
 ## Bauen, Internieren, Normalisieren
 
 - **Typen entstehen nur über ihre Konstruktoren** (`create…` in `syntax-tree.ts`) und sind danach
-  unveränderlich. Der Konstruktor berechnet die abgeleiteten Felder (`isDeferred`, `id`) einmal.
+  unveränderlich. Der Konstruktor berechnet die abgeleiteten Felder (`awaitsCallSite`, `id`) einmal.
 - **Strukturell gleiche Typen sind dasselbe Objekt** (`internType`, je Prüflauf). Damit genügt
   meist `===`, und die `id` taugt als Schlüssel für Caches. Korrektheit hängt nicht daran: Die
   Tabelle wird bei Überlauf und zu Beginn jeder Prüfung geleert, `typeEquals` entscheidet dann
@@ -132,10 +132,10 @@ bis ein Aufruf sie liefert.
   Nähern (`resolvePlaceholders`, die Schranken-Sicht) und Anzeigen (`toDisplayType`, Hover). Einsetzen
   und Ausrechnen sind exakt. Gefaltet wird nur in den Operationen selbst. Je Betriebsart verschieden
   sind nur das Blatt `parameterReference`, `LengthOf`/`KeyOf` und die bedingten Typen.
-- **Zwei Fragen nach „offen“:** `isDeferred` fragt, ob der Typ *als Ganzes* noch auf den Aufrufort
-  wartet und deshalb nicht verglichen, normalisiert oder übersetzt werden darf. `hasArgumentSubstitution`
+- **Zwei Fragen nach „offen“:** `awaitsCallSite` fragt, ob der Typ *als Ganzes* noch auf den Aufrufort
+  wartet und deshalb nicht verglichen, normalisiert oder übersetzt werden darf. `containsPlaceholder`
   fragt, ob das Einsetzen irgendwo darin etwas ändern würde. Ein Record mit einem offenen Feld ist als
-  Ganzes verwendbar (`isDeferred` false) und hat trotzdem etwas einzusetzen.
+  Ganzes verwendbar (`awaitsCallSite` false) und hat trotzdem etwas einzusetzen.
 - **Der deklarierte Rückgabetyp gilt immer:** Er ist der Typ jedes Aufrufs, der Rumpf wird nur dagegen
   geprüft. Wer einen genaueren Typ will, schreibt ihn mit Platzhaltern oder bedingt (`:?`) in die
   Signatur. Rückgabe, Annotation und Feld-Annotation im Rumpf werden roh und rigid geprüft (siehe

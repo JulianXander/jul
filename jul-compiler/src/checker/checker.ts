@@ -128,7 +128,7 @@ import {
 	dereferenceArgumentTypesNested,
 	closeOverGivenArguments,
 	dereferenceGivenArgumentTypes,
-	hasArgumentSubstitution,
+	containsPlaceholder,
 	dereferenceIndexFromObject,
 	describeCollectionByAccesses,
 	dereferenceNameFromObject,
@@ -163,7 +163,7 @@ import {
 	isTypePropertyOfValue,
 	isUnionType,
 	getLookupType,
-	isDeferredType,
+	awaitsCallSite,
 	mapElementsFromTypes,
 	resolveAlias,
 	resolvePlaceholders,
@@ -964,7 +964,7 @@ function substituteParameterProjections(
 				const resolvedProjected = resolveAlias(projected);
 				// Empty und Never sagen nichts über die Form: aus einem leeren Argument würde sonst
 				// List(Empty).
-				if (resolvedProjected.isDeferred
+				if (resolvedProjected.awaitsCallSite
 					|| resolvedProjected.julType === 'any'
 					|| resolvedProjected.julType === 'empty'
 					|| resolvedProjected.julType === 'never') {
@@ -2350,8 +2350,8 @@ function getPredicateCall(checkResult: CheckResult, call: ParseFunctionCall): Pr
 			return undefined;
 		}
 		// Fakten, die auf die eigenen Parameter verweisen, bekommen die Argumente dieses Aufrufs.
-		if (!hasArgumentSubstitution(predicate.ifTrue)
-			&& (!predicate.excludedIfFalse || !hasArgumentSubstitution(predicate.excludedIfFalse))) {
+		if (!containsPlaceholder(predicate.ifTrue)
+			&& (!predicate.excludedIfFalse || !containsPlaceholder(predicate.excludedIfFalse))) {
 			return { subject: subject, facts: predicate };
 		}
 		const predicateArgsType = joinReceiver(getTypeInfo(checkResult, call.prefixArgument)?.type, getTypeInfo(checkResult, call.arguments)?.type ?? builtinAny);
@@ -2380,10 +2380,10 @@ function getPredicateCall(checkResult: CheckResult, call: ParseFunctionCall): Pr
 	// eine Obermenge und schlösse im false-Zweig zu viel aus. Ein anderer Platzhalter bleibt stehen,
 	// die Zusicherung entfällt dann. Nur dann ausrechnen, das kostet sonst bei jedem Prädikataufruf.
 	const contractType = hasUndecidableBound(rawContractType)
-		|| (rawContractType.julType === 'keyOf' && rawContractType.isDeferred)
+		|| (rawContractType.julType === 'keyOf' && rawContractType.awaitsCallSite)
 		? resolveValueTerms(rawContractType)
 		: rawContractType;
-	if (isDeferredType(contractType)
+	if (awaitsCallSite(contractType)
 		|| hasUndecidableBound(contractType)) {
 		return undefined;
 	}
@@ -2569,7 +2569,7 @@ function withExpressionValueTerm(
 	const type = typeInfo.type;
 	// Ein aufgeschobener Typ (etwa die Verengung eines Parameters) bekommt seine Länge beim Auflösen,
 	// siehe case 'parameterReference' in traversePlaceholdersUncached.
-	if (type.isDeferred) {
+	if (type.awaitsCallSite) {
 		return typeInfo;
 	}
 	if (!hasTermChoice(type)) {
@@ -2988,7 +2988,7 @@ function inferType(
 				// Bei einer offenen Quelle legt sich dereferenceNameFromObject aber auf den Namen
 				// fest (a/x), und die Position ginge verloren. Schließt der Typ der Quelle benannte
 				// Felder aus, ist jedes Argument ein Array, gelesen wird also über die Position.
-				const readsByPosition = isDeferredType(valueType)
+				const readsByPosition = awaitsCallSite(valueType)
 					&& !canHaveFieldsBesideEmpty(resolvePlaceholders(valueType));
 				const fieldType = (readsByPosition
 					? dereferenceKeyFromRawSource(index + 1, valueType)
@@ -3102,7 +3102,7 @@ function inferType(
 						// den Feldern) wird roh gemergt. Eine mit Marke (ein Parameter) wird über ihre Felder
 						// als Zugriffe beschrieben, sonst fiele der Literal-Typ still auf Any.
 						const rawValueType = getTypeInfo(checkContext.result, value)?.type;
-						const valueType = rawValueType && (isDeferredType(rawValueType)
+						const valueType = rawValueType && (awaitsCallSite(rawValueType)
 							? describeCollectionByAccesses(rawValueType)
 							: rawValueType);
 						mergePendingFields();
@@ -3159,7 +3159,7 @@ function inferType(
 							}
 						}
 						else if (spreadType
-							&& !spreadType.isDeferred
+							&& !spreadType.awaitsCallSite
 							&& spreadType.julType !== 'invalid') {
 							// Ein Record-Typ ist geschlossen und nennt alle seine Felder. Was kein Record
 							// ist, trüge keine Felder bei und würde sonst still ignoriert.
@@ -3275,7 +3275,7 @@ function inferType(
 					const rawType = getRawType(unionFunctionChoices
 						? getParamsType(calledFunction)
 						: paramsType);
-					return calledFunction && (value.type === 'functionLiteral' || rawType?.isDeferred)
+					return calledFunction && (value.type === 'functionLiteral' || rawType?.awaitsCallSite)
 						? instantiateExpectedArgument(
 							calledFunction, joinReceiver(prefixArgumentType, getProvisionalArgsType()), rawType, value)
 						: rawType;
@@ -3715,7 +3715,7 @@ function inferType(
 			// deklarierten Parametertyp zurück, obwohl Concat sie am Aufrufort exakt berechnen
 			// könnte (docs/generic-types-through-function-body.md).
 			const hasDeferredSpread = expression.values.some(element =>
-				element.type === 'spread' && isDeferredType(getTypeInfo(checkContext.result, element.value)!.type));
+				element.type === 'spread' && awaitsCallSite(getTypeInfo(checkContext.result, element.value)!.type));
 			if (hasDeferredSpread) {
 				const sources = expression.values.map(element =>
 					element.type === 'spread'
@@ -3822,7 +3822,7 @@ function inferType(
 					const resolvedDereferencedType = dereferenceNameFromObject(fieldName, sourceType);
 					const dereferencedType = rawDereferencedType ?? resolvedDereferencedType;
 					if (!dereferencedType
-						|| (isDeferredType(dereferencedType) && !resolvedDereferencedType)) {
+						|| (awaitsCallSite(dereferencedType) && !resolvedDereferencedType)) {
 						// Ein Zugriff über einen unaufgelösten Verweis (parameterReference/
 						// access) liefert selbst IMMER einen aufgeschobenen Knoten, nie
 						// undefined - richtig fürs echte Generic-Warten, würde ein konkret
@@ -3875,7 +3875,7 @@ function inferType(
 			// Bleibt eine Spread-Quelle bis zum Aufruf offen, muss die Aneinanderreihung ebenso
 			// offen bleiben (dieselbe Begründung wie bei case 'list').
 			const hasDeferredSpread = expression.values.some(element =>
-				isDeferredType(getTypeInfo(checkContext.result, element.value)!.type));
+				awaitsCallSite(getTypeInfo(checkContext.result, element.value)!.type));
 			if (hasDeferredSpread) {
 				return { type: concatFromTypes(expression.values.map(element => getTypeInfo(checkContext.result, element.value)!.type)) };
 			}
@@ -4250,7 +4250,7 @@ function reportIneffectiveNots(
 	choiceTypes: CompileTimeType[],
 	errors: CompilerError[],
 ): void {
-	if (choiceTypes.some(choiceType => isDeferredType(choiceType))) {
+	if (choiceTypes.some(choiceType => awaitsCallSite(choiceType))) {
 		return;
 	}
 	const argumentExpressions = getWrittenArgumentExpressions(functionCall);
@@ -6085,7 +6085,7 @@ function getCalledFunctionType(possibleFunctionType: CompileTimeType | undefined
 			: undefined;
 	}
 	// Ein anderer offener Verweis (ein Feld eines Parameters, TypeOf(callback)) steht für seine Schranke.
-	if (functionType && isDeferredType(functionType)) {
+	if (functionType && awaitsCallSite(functionType)) {
 		const declaredFunctionType = resolveAlias(resolvePlaceholders(functionType));
 		return isFunctionType(declaredFunctionType)
 			? declaredFunctionType

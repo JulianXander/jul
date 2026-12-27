@@ -823,16 +823,16 @@ interface CompileTimeTypeBase {
 	 */
 	declaration?: TypeDeclaration;
 	/**
-	 * Gecachtes Ergebnis von isDeferredType: wartet dieser Typ als Ganzes noch auf den Aufrufort,
+	 * Gecachtes Ergebnis von awaitsCallSite: wartet dieser Typ als Ganzes noch auf den Aufrufort,
 	 * ist er also noch nicht vergleichbar, übersetzbar oder normalisierbar? Das ist NICHT "enthält
 	 * irgendwo einen Platzhalter": dictionaryLiteral, parameters und lengthOf setzen es bewusst auf
 	 * false (als Ganzes verwendbar, auch mit offenen Feldern), ein alias erbt es nur aus seinen
 	 * Argumenten. Ob das Einsetzen von Argumenten etwas ändern würde, beantwortet
-	 * hasArgumentSubstitution in type-algebra.ts, nicht dieses Flag.
+	 * containsPlaceholder in type-algebra.ts, nicht dieses Flag.
 	 * Pflichtfeld, damit der Compiler jede Konstruktionsstelle erzwingt - wer es vergisst, bekäme
 	 * sonst still `undefined` und damit "verwendbar".
 	 */
-	isDeferred: boolean;
+	awaitsCallSite: boolean;
 	/**
 	 * Eindeutige Nummer des Objekts, vergeben bei der Erzeugung (siehe internType). Strukturell
 	 * gleiche Typen sind dasselbe Objekt und haben dieselbe Nummer, damit steht sie für den Typ
@@ -1235,7 +1235,7 @@ export function createCompileTimeComplementType(SourceType: CompileTimeType): Co
 	return internType(`not:${SourceType.id}`, id => ({
 		julType: 'not',
 		SourceType: SourceType,
-		isDeferred: SourceType.isDeferred,
+		awaitsCallSite: SourceType.awaitsCallSite,
 		id: id,
 	}));
 }
@@ -1271,7 +1271,7 @@ export function createCompileTimePredicateType(
 		UpperBound: UpperBound,
 		LowerBound: LowerBound,
 		name: name,
-		isDeferred: FunctionType.isDeferred,
+		awaitsCallSite: FunctionType.awaitsCallSite,
 		id: id,
 	}));
 }
@@ -1301,7 +1301,7 @@ export function createCompileTimeBoundType(
 		Relation: Relation,
 		Family: Family,
 		Value: Value,
-		isDeferred: Value.isDeferred,
+		awaitsCallSite: Value.awaitsCallSite,
 		id: id,
 	}));
 }
@@ -1329,7 +1329,7 @@ export function createCompileTimeLengthOfType(Source: CompileTimeType, Offset = 
 		Offset: Offset,
 		// Die Länge selbst wartet nicht: sie ist immer ein Integer, egal wie offen die Quelle noch
 		// ist. Wer die Quelle meint, prüft sie ausdrücklich.
-		isDeferred: false,
+		awaitsCallSite: false,
 		id: id,
 	}));
 }
@@ -1356,7 +1356,7 @@ export function createCompileTimeWithElementAtType(
 		Source: Source,
 		Index: Index,
 		Value: Value,
-		isDeferred: true,
+		awaitsCallSite: true,
 		id: id,
 	}));
 }
@@ -1387,7 +1387,7 @@ export function createCompileTimeConditionalType(
 		julType: 'conditional',
 		Operands: Operands,
 		Branches: Branches,
-		isDeferred: true,
+		awaitsCallSite: true,
 		id: id,
 	}));
 }
@@ -1410,7 +1410,7 @@ export function createCompileTimeIndexRangeType(
 		julType: 'indexRange',
 		Start: Start,
 		End: End,
-		isDeferred: Start.isDeferred || End.isDeferred,
+		awaitsCallSite: Start.awaitsCallSite || End.awaitsCallSite,
 		id: id,
 	}));
 }
@@ -1434,7 +1434,7 @@ export function createCompileTimeMapElementsType(
 		julType: 'mapElements',
 		Source: Source,
 		Callback: Callback,
-		isDeferred: true,
+		awaitsCallSite: true,
 		id: id,
 	}));
 }
@@ -1455,7 +1455,7 @@ export function createCompileTimeConcatType(
 	return internType(`concat:${getIds(Sources)}`, id => ({
 		julType: 'concat',
 		Sources: Sources,
-		isDeferred: Sources.some(s => s.isDeferred),
+		awaitsCallSite: Sources.some(s => s.awaitsCallSite),
 		id: id,
 	}));
 }
@@ -1473,7 +1473,7 @@ export function createCompileTimeAddType(ArgsType: CompileTimeType): CompileTime
 	return internType(`add:${ArgsType.id}`, id => ({
 		julType: 'add',
 		ArgsType: ArgsType,
-		isDeferred: true,
+		awaitsCallSite: true,
 		id: id,
 	}));
 }
@@ -1496,7 +1496,7 @@ export function createCompileTimeSubtractType(
 		julType: 'subtract',
 		MinuendType: MinuendType,
 		SubtrahendType: SubtrahendType,
-		isDeferred: true,
+		awaitsCallSite: true,
 		id: id,
 	}));
 }
@@ -1524,7 +1524,7 @@ export function createCompileTimeFloatResultType(
 		julType: 'floatResult',
 		Operation: Operation,
 		Operands: Operands,
-		isDeferred: true,
+		awaitsCallSite: true,
 		id: id,
 	}));
 }
@@ -1596,7 +1596,7 @@ export function createCompileTimeDictionaryLiteralType(
 		aliasName: aliasName,
 		// Felder zählen nicht mit: ein Dictionary ist als Ganzes zuweisbar, auch wenn einzelne
 		// Feldtypen noch offen sind.
-		isDeferred: false,
+		awaitsCallSite: false,
 		id: nextTypeId++,
 	};
 	const entry: DictionaryLiteralEntry = { type: type, fieldNames: Object.keys(Fields) };
@@ -1664,7 +1664,7 @@ export function createCompileTimeDictionaryType(
 		ElementType: ElementType,
 		aliasName: aliasName,
 		Keys: Keys,
-		isDeferred: ElementType.isDeferred,
+		awaitsCallSite: ElementType.awaitsCallSite,
 		id: id,
 	}));
 }
@@ -1690,7 +1690,7 @@ export function createCompileTimeKeyOfType(Source: CompileTimeType, Keys?: Lengt
 		julType: 'keyOf',
 		Source: Source,
 		Keys: Keys,
-		isDeferred: Source.isDeferred,
+		awaitsCallSite: Source.awaitsCallSite,
 		id: id,
 	}));
 }
@@ -1913,7 +1913,7 @@ function createFunctionTypeObject(
 		ReturnType: ReturnType,
 		purity: purity,
 		aliasName: aliasName,
-		isDeferred: ParamsType.isDeferred || ReturnType.isDeferred,
+		awaitsCallSite: ParamsType.awaitsCallSite || ReturnType.awaitsCallSite,
 		id: id,
 	};
 	if (extras?.predicate) {
@@ -1946,7 +1946,7 @@ export function createCompileTimeIntersectionType(ChoiceTypes: CompileTimeType[]
 	return internType(`and:${getIds(ChoiceTypes)}`, id => ({
 		julType: 'and',
 		ChoiceTypes: ChoiceTypes,
-		isDeferred: ChoiceTypes.some(t => t.isDeferred),
+		awaitsCallSite: ChoiceTypes.some(t => t.awaitsCallSite),
 		id: id,
 	}));
 }
@@ -1967,7 +1967,7 @@ export function createCompileTimeListType(ElementType: CompileTimeType, Length?:
 		julType: 'list',
 		ElementType: ElementType,
 		Length: Length,
-		isDeferred: ElementType.isDeferred,
+		awaitsCallSite: ElementType.awaitsCallSite,
 		id: id,
 	}));
 }
@@ -2044,7 +2044,7 @@ export function createCompileTimeStreamType(ValueType: CompileTimeType, finite: 
 		julType: 'stream',
 		ValueType: ValueType,
 		finite: finite,
-		isDeferred: ValueType.isDeferred,
+		awaitsCallSite: ValueType.awaitsCallSite,
 		id: id,
 	}));
 }
@@ -2077,7 +2077,7 @@ export function createCompileTimeTupleType(ElementTypes: CompileTimeType[]): Com
 	const type: CompileTimeTupleType = {
 		julType: 'tuple',
 		ElementTypes: ElementTypes,
-		isDeferred: ElementTypes.some(t => t.isDeferred),
+		awaitsCallSite: ElementTypes.some(t => t.awaitsCallSite),
 		id: nextTypeId++,
 	};
 	if (candidates) {
@@ -2110,7 +2110,7 @@ export function createCompileTimeTypeOfType(value: CompileTimeType): CompileTime
 	return internType(`typeOf:${value.id}`, id => ({
 		julType: 'typeOf',
 		value: value,
-		isDeferred: value.isDeferred,
+		awaitsCallSite: value.awaitsCallSite,
 		id: id,
 	}));
 }
@@ -2140,7 +2140,7 @@ export function createCompileTimeUnionType(
 		julType: 'or',
 		ChoiceTypes: ChoiceTypes,
 		...(origin && { origin: origin }),
-		isDeferred: ChoiceTypes.some(t => t.isDeferred),
+		awaitsCallSite: ChoiceTypes.some(t => t.awaitsCallSite),
 		id: id,
 	}));
 }
@@ -2186,7 +2186,7 @@ export function createCompileTimeAccessType(source: CompileTimeType, key: string
 		key: key,
 		// Der Knoten entsteht nur, wenn der Zugriff nicht gefaltet werden konnte - er wartet also
 		// noch, unabhängig davon, wie aufgelöst Quelle und Schlüssel einzeln aussehen.
-		isDeferred: true,
+		awaitsCallSite: true,
 		id: nextTypeId++,
 	};
 	if (typeof key === 'object') {
@@ -2250,7 +2250,7 @@ export function createCompileTimeValueAsType(Source: CompileTimeType): CompileTi
 	return internType(`valueAsType:${Source.id}`, id => ({
 		julType: 'valueAsType',
 		Source: Source,
-		isDeferred: Source.isDeferred,
+		awaitsCallSite: Source.awaitsCallSite,
 		id: id,
 	}));
 }
@@ -2268,7 +2268,7 @@ export function createBoundParameterReference(name: string, index: number, depth
 			name: name,
 			index: index,
 			depth: depth,
-			isDeferred: true,
+			awaitsCallSite: true,
 			id: nextTypeId++,
 		};
 		byIndex.set(index, reference);
@@ -2286,7 +2286,7 @@ export function createParameterReference(name: string, index: number, functionRe
 			name: name,
 			index: index,
 			functionRef: functionRef,
-			isDeferred: true,
+			awaitsCallSite: true,
 			id: nextTypeId++,
 		};
 		byIndex.set(index, reference);
@@ -2365,7 +2365,7 @@ export function createCompileTimeAliasType(
 		// einen Aufrufort wartet, der nie kommen muss. Als unaufgelöst gemeldet würde er jeden
 		// Konsumenten verteuern, ohne dass er je auf etwas wartet. Offene Argumente warten dagegen
 		// sehr wohl auf den Aufruf der umgebenden Typfunktion.
-		isDeferred: args?.isDeferred ?? false,
+		awaitsCallSite: args?.awaitsCallSite ?? false,
 		id: id,
 	}));
 }
@@ -2389,7 +2389,7 @@ export function createParametersType(singleNames: Parameter[], rest?: Parameter)
 		rest: rest,
 		// Eine Parameterliste steht als Ganzes fest; offene Parametertypen macht getTypeError
 		// einzeln permissiv (hasReliableTypeError).
-		isDeferred: false,
+		awaitsCallSite: false,
 		id: id,
 	}));
 }
@@ -2698,33 +2698,33 @@ export function mapChildTypes(
 //#region Blatt-Typ Factories - für O(1) Zugriff ohne Rekursion
 
 /**
- * Gecachte Instanzen für häufig verwendete Blatt-Typen - alle haben isDeferred: false
+ * Gecachte Instanzen für häufig verwendete Blatt-Typen - alle haben awaitsCallSite: false
  */
-export const builtinAny: AnyType = { julType: 'any', isDeferred: false, id: createTypeId() };
-export const builtinInvalid: InvalidType = { julType: 'invalid', isDeferred: false, id: createTypeId() };
-export const builtinNever: NeverType = { julType: 'never', isDeferred: false, id: createTypeId() };
-export const builtinEmpty: EmptyType = { julType: 'empty', isDeferred: false, id: createTypeId() };
-export const builtinBoolean: BooleanType = { julType: 'boolean', isDeferred: false, id: createTypeId() };
-export const builtinInteger: IntegerType = { julType: 'integer', isDeferred: false, id: createTypeId() };
-export const builtinFloat: FloatType = { julType: 'float', isDeferred: false, id: createTypeId() };
-export const builtinText: TextType = { julType: 'text', isDeferred: false, id: createTypeId() };
-export const builtinDate: DateType = { julType: 'date', isDeferred: false, id: createTypeId() };
-export const builtinBlob: BlobType = { julType: 'blob', isDeferred: false, id: createTypeId() };
-export const builtinType: TypeType = { julType: 'type', isDeferred: false, id: createTypeId() };
-export const builtinError: ErrorType = { julType: 'error', isDeferred: false, id: createTypeId() };
-export const builtinFraction: FractionType = { julType: 'fraction', isDeferred: false, id: createTypeId() };
-export const builtinDecimal: DecimalType = { julType: 'decimal', isDeferred: false, id: createTypeId() };
-export const builtinRegex: RegexType = { julType: 'regex', Groups: undefined, isDeferred: false, id: createTypeId() };
+export const builtinAny: AnyType = { julType: 'any', awaitsCallSite: false, id: createTypeId() };
+export const builtinInvalid: InvalidType = { julType: 'invalid', awaitsCallSite: false, id: createTypeId() };
+export const builtinNever: NeverType = { julType: 'never', awaitsCallSite: false, id: createTypeId() };
+export const builtinEmpty: EmptyType = { julType: 'empty', awaitsCallSite: false, id: createTypeId() };
+export const builtinBoolean: BooleanType = { julType: 'boolean', awaitsCallSite: false, id: createTypeId() };
+export const builtinInteger: IntegerType = { julType: 'integer', awaitsCallSite: false, id: createTypeId() };
+export const builtinFloat: FloatType = { julType: 'float', awaitsCallSite: false, id: createTypeId() };
+export const builtinText: TextType = { julType: 'text', awaitsCallSite: false, id: createTypeId() };
+export const builtinDate: DateType = { julType: 'date', awaitsCallSite: false, id: createTypeId() };
+export const builtinBlob: BlobType = { julType: 'blob', awaitsCallSite: false, id: createTypeId() };
+export const builtinType: TypeType = { julType: 'type', awaitsCallSite: false, id: createTypeId() };
+export const builtinError: ErrorType = { julType: 'error', awaitsCallSite: false, id: createTypeId() };
+export const builtinFraction: FractionType = { julType: 'fraction', awaitsCallSite: false, id: createTypeId() };
+export const builtinDecimal: DecimalType = { julType: 'decimal', awaitsCallSite: false, id: createTypeId() };
+export const builtinRegex: RegexType = { julType: 'regex', Groups: undefined, awaitsCallSite: false, id: createTypeId() };
 
 export function createRegexType(groups: readonly RegexGroup[]): RegexType {
 	// Jede Gruppe mit Trennzeichen, auch eine ohne Namen: sonst hätten [] und eine unbenannte Gruppe
 	// denselben Schlüssel.
 	const key = groups.map(group => `${group.optional ? '?' : '!'}${group.name ?? ''};`).join('');
-	return internType(`regex:${key}`, id => ({ julType: 'regex', Groups: groups, isDeferred: false, id: id }));
+	return internType(`regex:${key}`, id => ({ julType: 'regex', Groups: groups, awaitsCallSite: false, id: id }));
 }
 
 export function createBooleanLiteral(value: boolean): BooleanLiteralType {
-	return internType(`boolean-literal:${value}`, id => ({ julType: 'booleanLiteral', value, isDeferred: false, id: id }));
+	return internType(`boolean-literal:${value}`, id => ({ julType: 'booleanLiteral', value, awaitsCallSite: false, id: id }));
 }
 
 // Eigene Tabellen ohne zusammengesetzten Schlüssel: Die Literale sind zahlreich (Daten aus JSON), und ein
@@ -2738,14 +2738,14 @@ export function createIntegerLiteral(value: bigint): IntegerLiteralType {
 		if (integerLiterals.size >= maxInternedTypes) {
 			integerLiterals.clear();
 		}
-		literal = { julType: 'integerLiteral', value, isDeferred: false, id: createTypeId() };
+		literal = { julType: 'integerLiteral', value, awaitsCallSite: false, id: createTypeId() };
 		integerLiterals.set(value, literal);
 	}
 	return literal;
 }
 
 export function createFloatLiteral(value: number): FloatLiteralType {
-	return internType(`float-literal:${Object.is(value, -0) ? '-0' : value}`, id => ({ julType: 'floatLiteral', value, isDeferred: false, id: id }));
+	return internType(`float-literal:${Object.is(value, -0) ? '-0' : value}`, id => ({ julType: 'floatLiteral', value, awaitsCallSite: false, id: id }));
 }
 
 /** Der Bruch muss gekürzt sein, wie ihn Parser und normalizeRational liefern. */
@@ -2754,7 +2754,7 @@ export function createFractionLiteral(numerator: bigint, denominator: bigint): F
 		julType: 'fractionLiteral',
 		numerator: numerator,
 		denominator: denominator,
-		isDeferred: false,
+		awaitsCallSite: false,
 		id: id,
 	}));
 }
@@ -2765,7 +2765,7 @@ export function createTextLiteral(value: string): TextLiteralType {
 		if (textLiterals.size >= maxInternedTypes) {
 			textLiterals.clear();
 		}
-		literal = { julType: 'textLiteral', value, isDeferred: false, id: createTypeId() };
+		literal = { julType: 'textLiteral', value, awaitsCallSite: false, id: createTypeId() };
 		textLiterals.set(value, literal);
 	}
 	return literal;

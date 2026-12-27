@@ -28,7 +28,7 @@ import { extname } from '../path-util.js';
 import { getPathExpression, getPathFromImport as getImportedPath, isImportFunction, isImportFunctionCall, isNamedFunction } from '../parser/parser.js';
 import { getAssertCallArguments, getCheckedEscapableName, getJunction, getTestCallArguments, julHasDefaultExport } from '../parser/parser-utils.js';
 import { BranchDispatch, BranchTest, getAssumeTest, getBranchDispatch, JsKind, LiteralValue } from '../checker/branch-dispatch.js';
-import { hasArgumentSubstitution, isFunctionType, isParametersType, isSubtypeOf, resolveAlias, resolvePlaceholders, typeToString, readValueAsType } from '../checker/type-algebra.js';
+import { containsPlaceholder, isFunctionType, isParametersType, isSubtypeOf, resolveAlias, resolvePlaceholders, typeToString, readValueAsType } from '../checker/type-algebra.js';
 import { AssertValues, getAssertValues } from './assert-values.js';
 import { classifyCopySource, copyingBuiltinNames } from './copy-sites.js';
 
@@ -3316,7 +3316,7 @@ function assumeCallToJs(
 	}
 	const targetType = readValueAsType(rawTargetType);
 	if (resolveAlias(targetType).julType === 'any'
-		|| hasArgumentSubstitution(targetType)) {
+		|| containsPlaceholder(targetType)) {
 		return valueJs;
 	}
 	const test = getAssumeTest(valueType, targetType);

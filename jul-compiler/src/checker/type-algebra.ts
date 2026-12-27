@@ -658,7 +658,7 @@ export function dereferenceNestedKeyFromObject(
 			// Ein Platzhalter kann sich noch zu einem Literal auflösen, der Knoten bleibt also
 			// stehen. Nur ein aufgelöster, aber unbestimmter Schlüssel (PositiveInteger, Any)
 			// heißt wirklich "die Position steht nicht fest".
-			if (isDeferredType(nestedKey)) {
+			if (awaitsCallSite(nestedKey)) {
 				return createCompileTimeAccessType(source, nestedKey);
 			}
 			// Länge minus Konstante mit Untergrenze aus einer Verengung (count - 1 bei count > 1).
@@ -687,7 +687,7 @@ function dereferenceIntegerRangeFromObject(
 ): CompileTimeType | undefined {
 	const source = resolveAlias(rawSource);
 	if (source.julType === 'or'
-		|| (source.julType === 'and' && !isDeferredType(source))) {
+		|| (source.julType === 'and' && !awaitsCallSite(source))) {
 		return distributeOverChoices(source, choice => dereferenceIntegerRangeFromObject(range, nestedKey, choice));
 	}
 	switch (source.julType) {
@@ -751,7 +751,7 @@ function dereferenceUnknownKeyFromObject(
 			return distributeOverChoices(source, choice => dereferenceUnknownKeyFromObject(nestedKey, choice));
 		// Mit Platzhalter wartet der Schnitt als Ganzes (wie in dereferenceFromIntersection).
 		case 'and':
-			return isDeferredType(source)
+			return awaitsCallSite(source)
 				? createCompileTimeAccessType(source, nestedKey)
 				: distributeOverChoices(source, choice => dereferenceUnknownKeyFromObject(nestedKey, choice));
 		case 'concat': {
@@ -846,7 +846,7 @@ export function hasKnownFields(rawType: CompileTimeType): boolean {
 		// Ein Feld des Schnitts gibt es nur, wenn es jeder Operand hat (dereferenceFromIntersection).
 		// Kennt einer seine Feldmenge, heißt sein Fehlschlag schon "das Feld gibt es nicht".
 		case 'and':
-			return !isDeferredType(type)
+			return !awaitsCallSite(type)
 				&& type.ChoiceTypes.some(hasKnownFields);
 		// Die Felder eines Typwerts sind die Eigenschaften seiner Typart (dereferenceNameFromObjectType).
 		// Ohne diesen Fall stiege der Zugriff beim Fehlschlag in den Wert ab: Aus der fehlenden
@@ -1151,7 +1151,7 @@ function distributeOverChoices(
 			return createNormalizedUnionType(results);
 		}
 		case 'and': {
-			if (isDeferredType(type)) {
+			if (awaitsCallSite(type)) {
 				return operation(rawType);
 			}
 			const results = type.ChoiceTypes
@@ -1178,7 +1178,7 @@ function dereferenceFromIntersection(
 	dereference: (operand: CompileTimeType) => CompileTimeType | undefined,
 	intersect: (properties: CompileTimeType[]) => CompileTimeType = createNormalizedIntersectionType,
 ): CompileTimeType | undefined {
-	if (isDeferredType(intersection)) {
+	if (awaitsCallSite(intersection)) {
 		return createCompileTimeAccessType(deferredSource, key);
 	}
 	const properties = intersection.ChoiceTypes
@@ -1201,7 +1201,7 @@ function dereferenceNameFromObjectType(
 ): CompileTimeType | undefined {
 	const innerType = resolveAlias(rawInnerType);
 	if (waitsWithOperation(innerType, true)
-		|| (innerType.julType === 'and' && isDeferredType(innerType))) {
+		|| (innerType.julType === 'and' && awaitsCallSite(innerType))) {
 		return accessOpenTypeValue(innerType, sourceObjectType, name);
 	}
 	switch (innerType.julType) {
@@ -1347,7 +1347,7 @@ function dereferenceIndexFromObjectType(
 ): CompileTimeType | undefined {
 	const innerType = resolveAlias(rawInnerType);
 	if (waitsWithOperation(innerType, true)
-		|| (innerType.julType === 'and' && isDeferredType(innerType))) {
+		|| (innerType.julType === 'and' && awaitsCallSite(innerType))) {
 		return accessOpenTypeValue(innerType, sourceObjectType, index);
 	}
 	switch (innerType.julType) {
@@ -1434,7 +1434,7 @@ export function dereferenceIndexFromObject(
 			// Die Quellen werden abgezählt, solange ihre Länge feststeht; liegt die Position
 			// dahinter, hängt sie vom Argument ab, und der Zugriff wartet auf die aufgelösten
 			// Quellen, statt verloren zu gehen.
-			const deferred = sourceObjectType.Sources.some(isDeferredType)
+			const deferred = sourceObjectType.Sources.some(awaitsCallSite)
 				? createCompileTimeAccessType(sourceObjectType, index)
 				: undefined;
 			let remainingIndex = index;
@@ -1675,7 +1675,7 @@ export function toDisplayType(rawType: CompileTimeType): CompileTimeType {
  * Schranke. Ohne das Öffnen trüge der Teil gebundene Referenzen außerhalb ihres Binders.
  */
 export function openWithBounds(functionType: CompileTimeFunctionType, type: CompileTimeType): CompileTimeType {
-	if (!hasArgumentSubstitution(type)) {
+	if (!containsPlaceholder(type)) {
 		return type;
 	}
 	return resolvePlaceholders(openWithIdentity(type, getOpeningIdentity(functionType)));
@@ -1713,7 +1713,7 @@ export function openWithVariables(functionType: CompileTimeFunctionType, type: C
 
 /**
  * Die Verweise in einem Typ, je Typ einmal berechnet: ob die Traversierung beim Einsetzen etwas darin
- * ersetzen würde (substitution, siehe hasArgumentSubstitution), ob er freie Referenzen enthält und wie
+ * ersetzen würde (substitution, siehe containsPlaceholder), ob er freie Referenzen enthält und wie
  * viele Binder über ihm seine gebundenen erreichen (loose, 0: keine, wie looseBVarRange in Lean).
  */
 interface ReferenceSummary {
@@ -1983,7 +1983,7 @@ export function getLookupType(rawType: UpperBoundView): UpperBoundView;
 export function getLookupType(rawType: CompileTimeType): CompileTimeType;
 export function getLookupType(rawType: CompileTimeType): CompileTimeType {
 	return (rawType.julType === 'and' || rawType.julType === 'or')
-		&& isDeferredType(rawType)
+		&& awaitsCallSite(rawType)
 		? resolvePlaceholders(rawType)
 		: rawType;
 }
@@ -1991,14 +1991,14 @@ export function getLookupType(rawType: CompileTimeType): CompileTimeType {
 /**
  * Enthält der Typ etwas, das traversePlaceholders beim Einsetzen ersetzen würde? Folgt denselben
  * Abstiegen, auch in Funktionstypen und Parameterlisten, nicht aber in das Ziel eines Alias. Das Flag
- * isDeferred ist eine andere Frage (wartet der Typ als Ganzes?) und taugt dafür nicht: Ein
+ * awaitsCallSite ist eine andere Frage (wartet der Typ als Ganzes?) und taugt dafür nicht: Ein
  * Dictionary-Literal setzt es bewusst nie.
  * Gecacht, weil große Dictionary-Literale sonst bei jedem Aufruf durchlaufen würden. Das geht, weil
  * Dictionary-Literale und Tupel nach dem Erzeugen nicht mehr verändert werden.
  * Auch für den Emitter: Ein solcher Typ hängt von einem Parameter ab, sein emittierter Ausdruck ist
  * zur Laufzeit kein verlässlicher Typwert.
  */
-export function hasArgumentSubstitution(type: CompileTimeType): boolean {
+export function containsPlaceholder(type: CompileTimeType): boolean {
 	return getReferenceSummary(type).substitution;
 }
 
@@ -2190,7 +2190,7 @@ function traversePlaceholders(
 	context: TraversalContext | undefined,
 ): CompileTimeType {
 	// Die Anzeige läuft nur für einen Hover, und sie öffnet auch geschlossene Funktionstypen, die die
-	// Abkürzungen über hasArgumentSubstitution als unverändert übergehen.
+	// Abkürzungen über containsPlaceholder als unverändert übergehen.
 	if (isSubstitution(context)
 		|| isDisplay(context)) {
 		return traversePlaceholdersUncached(rawType, context);
@@ -2198,7 +2198,7 @@ function traversePlaceholders(
 	// Auflösen innerhalb eines Funktionstyps: Das Ergebnis hängt an den Variablen, die stehen bleiben,
 	// und gehört nicht in den Cache, der für die Wurzel gilt.
 	if (context?.locals) {
-		if (!hasArgumentSubstitution(rawType)) {
+		if (!containsPlaceholder(rawType)) {
 			return rawType;
 		}
 		return traversePlaceholdersUncached(rawType, context);
@@ -2281,7 +2281,7 @@ function traversePlaceholdersUncached(
 		case 'dictionaryLiteral': {
 			// Auch mit context: ein Typparameter in einem Feld (`[value: T]`) wird erst am
 			// Aufruf der Typfunktion konkret.
-			if (isSubstitution(context) && !hasArgumentSubstitution(rawType)) {
+			if (isSubstitution(context) && !containsPlaceholder(rawType)) {
 				return rawType;
 			}
 			const rawFields = rawType.FieldTypes;
@@ -2535,7 +2535,7 @@ function traversePlaceholdersUncached(
 		case 'tuple': {
 			// Auch mit context: ein Typparameter in einem Tupel (`[T T]`) wird erst am
 			// Aufruf der Typfunktion konkret.
-			if (isSubstitution(context) && !hasArgumentSubstitution(rawType)) {
+			if (isSubstitution(context) && !containsPlaceholder(rawType)) {
 				return rawType;
 			}
 			const rawElements = rawType.ElementTypes;
@@ -2659,7 +2659,7 @@ const operations: OperationTable = {
 		evaluate: (type, [source, callback], context) => {
 			const mapped = mapElementsFromTypes(source!, callback!);
 			// Der Rückgabetyp des Callbacks kann noch Parameter der umgebenden Funktion nennen.
-			return mapped.julType !== 'mapElements' && isDeferredType(mapped)
+			return mapped.julType !== 'mapElements' && awaitsCallSite(mapped)
 				? traversePlaceholders(mapped, context)
 				: mapped;
 		},
@@ -2797,7 +2797,7 @@ function getParameterAccessPath(type: CompileTimeType): {
  * einer Funktion p): Es ist ein Prädikat, und ob ein Wert es erfüllt, prüft die Laufzeit.
  */
 function isRigidType(type: CompileTimeType): boolean {
-	if (!isDeferredType(type)) {
+	if (!awaitsCallSite(type)) {
 		return false;
 	}
 	if (type.julType === 'parameterReference') {
@@ -2819,7 +2819,7 @@ function isRigidType(type: CompileTimeType): boolean {
  */
 function waitsWithOperation(source: CompileTimeType, concatHasOwnRule: boolean): boolean {
 	return isOperationType(source)
-		&& isDeferredType(source)
+		&& awaitsCallSite(source)
 		&& !(concatHasOwnRule && source.julType === 'concat');
 }
 
@@ -3040,7 +3040,7 @@ function dereferenceIndexRangeFromObject(
 	rawSource: CompileTimeType,
 ): CompileTimeType | undefined {
 	const source = resolveAlias(rawSource);
-	if (isDeferredType(source)) {
+	if (awaitsCallSite(source)) {
 		return createCompileTimeAccessType(source, range);
 	}
 	// Steht die Quelle fest, müssen die Grenzen jetzt entschieden werden. Ein weggelassenes
@@ -3139,7 +3139,7 @@ export function mapElementsFromTypes(
 ): CompileTimeType {
 	const callbackType = resolveAlias(rawCallbackType);
 	if (callbackType.julType !== 'function'
-		&& isDeferredType(callbackType)) {
+		&& awaitsCallSite(callbackType)) {
 		return createCompileTimeMapElementsType(rawSourceType, rawCallbackType);
 	}
 	// Über eine Quelle unbekannter Gestalt (z.B. And(Any Not(Empty))) ist auch das Ergebnis unbekannt,
@@ -3212,7 +3212,7 @@ function mapElementsOfSource(
 				createCompileTimeListType(mapElementType(callbackType, builtinAny, positionIndexType)),
 			]);
 		default:
-			return isDeferredType(sourceType)
+			return awaitsCallSite(sourceType)
 				? createCompileTimeMapElementsType(rawSourceType, rawCallbackType)
 				: undefined;
 	}
@@ -3405,7 +3405,7 @@ function resolveConcatSource(source: CompileTimeType): ResolvedType {
  * Dictionary, auch mit offenen Elementen, und bei einer Union oder einem Schnitt daraus.
  */
 function hasOpenShape(source: CompileTimeType): boolean {
-	if (!isDeferredType(source)) {
+	if (!awaitsCallSite(source)) {
 		return false;
 	}
 	const resolved = resolveConcatSource(source);
@@ -3443,7 +3443,7 @@ function describeOperationSource(source: CompileTimeOperationType): CompileTimeT
  * Bleibt stehen, solange ArgsType noch Platzhalter enthält.
  */
 export function addFromTypes(rawArgsType: CompileTimeType): CompileTimeType {
-	if (isDeferredType(rawArgsType)) {
+	if (awaitsCallSite(rawArgsType)) {
 		return createCompileTimeAddType(rawArgsType);
 	}
 	const argsType = resolveAlias(rawArgsType);
@@ -3484,8 +3484,8 @@ export function addFromTypes(rawArgsType: CompileTimeType): CompileTimeType {
  * Bleibt stehen, solange minuend oder subtrahend noch Platzhalter enthält.
  */
 export function subtractFromTypes(rawMinuendType: CompileTimeType, rawSubtrahendType: CompileTimeType): CompileTimeType {
-	if (isDeferredType(rawMinuendType)
-		|| isDeferredType(rawSubtrahendType)) {
+	if (awaitsCallSite(rawMinuendType)
+		|| awaitsCallSite(rawSubtrahendType)) {
 		return createCompileTimeSubtractType(rawMinuendType, rawSubtrahendType);
 	}
 	if (isSubtypeOf(rawMinuendType, builtinInteger) !== 'yes'
@@ -3690,7 +3690,7 @@ function getLengthOfSource(rawArgType: CompileTimeType): CompileTimeType | undef
 			// als access): Länge an die Quelle binden, statt sie auf ein anonymes Integer
 			// abzuflachen - sonst erkennt ElementAt später nicht mehr, dass ein Index exakt diese
 			// Länge ist (siehe dereferenceNestedKeyFromObject, case 'lengthOf').
-			return isDeferredType(argType)
+			return awaitsCallSite(argType)
 				? createCompileTimeLengthOfType(argType)
 				: undefined;
 	}
@@ -3729,13 +3729,13 @@ export function getKeyOfFromType(rawType: CompileTimeType): CompileTimeType {
 		}
 		case 'and':
 			// Mit Platzhalter wartet der Schnitt als Ganzes, wie beim Feldzugriff.
-			return isDeferredType(type)
+			return awaitsCallSite(type)
 				? createCompileTimeKeyOfType(type)
 				: createNormalizedUnionType(type.ChoiceTypes.map(getKeyOfFromType));
 		case 'predicate':
 			return getKeyOfFromType(type.UpperBound);
 		default:
-			return isDeferredType(type)
+			return awaitsCallSite(type)
 				? createCompileTimeKeyOfType(type)
 				: builtinNever;
 	}
@@ -4050,8 +4050,8 @@ export function withElementAtFromTypes(
 	const indexType = resolveAlias(rawIndexType);
 	// Ein Platzhalter kann sich noch zu einem Literal auflösen - dann steht genau eine Position
 	// fest. Vorschnelles Falten würde stattdessen jede Position mit Value vereinigen.
-	if (isDeferredType(sourceType)
-		|| isDeferredType(indexType)) {
+	if (awaitsCallSite(sourceType)
+		|| awaitsCallSite(indexType)) {
 		return createCompileTimeWithElementAtType(sourceType, indexType, valueType);
 	}
 	if (isUnionType(indexType)) {
@@ -4135,8 +4135,8 @@ function traverseConditionalHead(head: CompileTimeType, context: TraversalContex
 function isOpenHead(head: CompileTimeType): boolean {
 	const parameters = getWrittenParameters(head);
 	return parameters
-		? parameters.singleNames.some(parameter => parameter.type !== undefined && hasArgumentSubstitution(parameter.type))
-		: hasArgumentSubstitution(head);
+		? parameters.singleNames.some(parameter => parameter.type !== undefined && containsPlaceholder(parameter.type))
+		: containsPlaceholder(head);
 }
 
 /**
@@ -4153,7 +4153,7 @@ export function createConditionalType(
 ): CompileTimeType {
 	// Auch ein offener Kopf entscheidet noch nichts: KeyOf(dictionary) im Kopf von getField wartet
 	// im Rumpf auf den Parameter der umgebenden Funktion.
-	if (operands.some(isDeferredType)
+	if (operands.some(awaitsCallSite)
 		|| branches.some(branch => isOpenHead(branch.Head))) {
 		return createCompileTimeConditionalType(operands, branches);
 	}
@@ -4281,7 +4281,7 @@ function getOperandsRelationToHead(
 
 /**
  * Wartet dieser Typ als Ganzes noch auf den Aufrufort? Nicht dasselbe wie "enthält einen Platzhalter",
- * siehe isDeferred in syntax-tree.ts.
+ * siehe awaitsCallSite in syntax-tree.ts.
  * Choices, für die das gilt, werden nie verworfen und verwerfen auch nichts, damit die
  * Elimination im Zweifel keine Information wegwirft (Prinzip Freiheit) - isTypeAssignable prüft eine
  * parameterReference gegen ihren deklarierten Typ, ein Ja darüber würde sonst eine Elimination
@@ -4290,8 +4290,8 @@ function getOperandsRelationToHead(
  * syntax-tree.ts), weil die Frage pro Typ vielfach gestellt wird - unter anderem in einer
  * verschachtelten Schleife in removeSubtypes.
  */
-export function isDeferredType(type: CompileTimeType): boolean {
-	return type.isDeferred;
+export function awaitsCallSite(type: CompileTimeType): boolean {
+	return type.awaitsCallSite;
 }
 
 /**
@@ -4345,7 +4345,7 @@ function createDisjointByDiscriminantCheck(): (first: CompileTimeType, second: C
 function removeSubtypes(choices: CompileTimeType[]): CompileTimeType[] {
 	const isDisjointByDiscriminant = createDisjointByDiscriminantCheck();
 	const isComparable = (type: CompileTimeType) =>
-		!isDeferredType(type)
+		!awaitsCallSite(type)
 		&& !isOpaqueForNormalization(type);
 	return choices.filter((choice, index) => {
 		if (!isComparable(choice)) {
@@ -5657,7 +5657,7 @@ function floatSetFits(argumentsType: CompileTimeType, targetType: ResolvedType):
  * nicht überlaufen. Bleibt stehen, solange ein Operand noch Platzhalter enthält.
  */
 export function floatResultFromTypes(operation: FloatOperation, rawOperands: CompileTimeType[]): CompileTimeType {
-	if (rawOperands.some(isDeferredType)) {
+	if (rawOperands.some(awaitsCallSite)) {
 		return createCompileTimeFloatResultType(operation, rawOperands);
 	}
 	return isFloatResultFinite(operation, rawOperands)
@@ -6844,7 +6844,7 @@ function getNarrowings(condition: Condition): { constraints: ParameterConstraint
 	for (const { operands, head } of condition.hits) {
 		const patterns = getHeadPatterns(head, operands.length);
 		if (!patterns) {
-			isPrecise &&= !operands.some(hasArgumentSubstitution);
+			isPrecise &&= !operands.some(containsPlaceholder);
 			continue;
 		}
 		for (const [index, operand] of operands.entries()) {
@@ -6855,7 +6855,7 @@ function getNarrowings(condition: Condition): { constraints: ParameterConstraint
 			if (isFreeParameter(operand)) {
 				constrain(operand, pattern);
 			}
-			else if (hasArgumentSubstitution(operand)) {
+			else if (containsPlaceholder(operand)) {
 				isPrecise = false;
 			}
 		}
@@ -6877,7 +6877,7 @@ function getNarrowings(condition: Condition): { constraints: ParameterConstraint
 			&& isFreeParameter(constrainedOperand)) {
 			constrain(constrainedOperand, createCompileTimeComplementType(patterns[constrainedIndex]!));
 		}
-		else if (constrainedIndexes.some(index => hasArgumentSubstitution(operands[index]!))) {
+		else if (constrainedIndexes.some(index => containsPlaceholder(operands[index]!))) {
 			isPrecise = false;
 		}
 	}
@@ -7065,7 +7065,7 @@ function isTypeAssignableAtDepth(
 				? getDefaultTypeError(argumentsType, targetType)
 				: parameterAssignability;
 		}
-		if (!hasArgumentSubstitution(argumentsType)) {
+		if (!containsPlaceholder(argumentsType)) {
 			return getDefaultTypeError(argumentsType, targetType);
 		}
 		if (argumentsType.julType !== 'and'
@@ -7126,7 +7126,7 @@ function isTypeAssignableByStructure(
 	// Schranke gegen die ganze Union, sie kann von mehreren Zweigen zusammen abgedeckt sein. Gegen eine
 	// feste Union prüft die Schranke dieselben Zweige ohnehin.
 	if (targetType.julType === 'or'
-		&& isDeferredType(targetType)
+		&& awaitsCallSite(targetType)
 		&& (argumentsType.julType === 'parameterReference' || isOperationType(argumentsType))
 		&& targetType.ChoiceTypes.some(choiceType =>
 			isTypeAssignable(argumentsType, choiceType).assignable === 'yes')) {
@@ -7293,7 +7293,7 @@ function isTypeAssignableByStructure(
 				default:
 					// Steht das target noch nicht fest, ist nichts entschieden. Jedes andere target
 					// lässt Werte außerhalb von A aus, etwa Text bei Not(0) gegen Integer.
-					return isDeferredType(targetType)
+					return awaitsCallSite(targetType)
 						? { assignable: 'unknown' }
 						: getDefaultTypeError(argumentsType, targetType);
 			}
@@ -7332,7 +7332,7 @@ function isTypeAssignableByStructure(
 					if (hasSameKeys(argumentsType, targetType)) {
 						return { assignable: 'yes' };
 					}
-					return isDeferredType(argumentsType) || isDeferredType(targetType)
+					return awaitsCallSite(argumentsType) || awaitsCallSite(targetType)
 						? { assignable: 'unknown' }
 						: getDefaultTypeError(argumentsType, targetType);
 				// Ein Schlüssel ist ein Text, mehr ist über ihn nicht bekannt.
@@ -8245,7 +8245,7 @@ function isTypeAssignableForParametersWithLeading(
 			if (described !== argumentsType) {
 				return isTypeAssignableForParametersWithLeading(leadingArgumentType, described, targetType);
 			}
-			if (isDeferredType(argumentsType)
+			if (awaitsCallSite(argumentsType)
 				|| argumentsType.julType === 'concat') {
 				return { assignable: 'unknown' };
 			}

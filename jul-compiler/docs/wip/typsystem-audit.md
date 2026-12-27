@@ -29,8 +29,8 @@ liefert.
 - **Eine Rechenregel fehlt zwischen offenen Typen.** `xs/1` gegen `TypeOf(xs)/ElementType` ist für
   eine List dasselbe Element, gilt aber nur als unbekannt. Solange das so bleibt, bleibt auch die
   Prüfung im Rumpf an solchen Stellen stumm.
-- **„Offen“ hat zwei Antworten.** `isDeferred` fragt „wartet der Typ als Ganzes?“, `hasArgumentSubstitution`
-  „enthält er etwas, das ein Aufruf ersetzt?“. Ein Dictionary-Literal setzt `isDeferred` bewusst nie,
+- **„Offen“ hat zwei Antworten.** `awaitsCallSite` fragt „wartet der Typ als Ganzes?“, `containsPlaceholder`
+  „enthält er etwas, das ein Aufruf ersetzt?“. Ein Dictionary-Literal setzt `awaitsCallSite` bewusst nie,
   auch wenn ein Feld offen ist. Wer das Flag liest, muss wissen, welche Frage er stellt.
 
 ## Architektur
