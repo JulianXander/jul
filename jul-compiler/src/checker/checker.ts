@@ -22,6 +22,8 @@ import {
 	createCompileTimeIndexRangeType,
 	createCompileTimeStreamType,
 	createCompileTimeTupleType,
+	createCompileTimeAccessType,
+	createCompileTimeIntersectionType,
 	createCompileTimeTypeOfType,
 	createCompileTimeValueAsType,
 	ConditionalTypeBranch,
@@ -158,11 +160,11 @@ import {
 	isUnionType,
 	getLookupType,
 	awaitsCallSite,
+	getCalledFunctionTypeOfOpen,
 	canTakeValueTerm,
 	mapElementsFromTypes,
 	resolveAlias,
 	getUpperBoundChoices,
-	upperBoundOf,
 	upperBoundToString,
 	isUntyped,
 	getRegexGroups,
@@ -3296,15 +3298,10 @@ function inferType(
 			else {
 				reportUnknown(argsAssignability, checkContext, 'Argument', callArgsType, dereferencedParamsType, expression);
 			}
-			// Ein Parameter mit Funktionstyp ist eine Referenz, deren Stelligkeit erst aufgelöst
-			// bekannt ist. Aufgelöst wird nur dann, weil es sonst jeden Aufruf verteuert.
-			const discardCheckParamsType = paramsType.julType === 'any' && isFunction
-				? getParamsType(upperBoundOf(functionType))
-				: paramsType;
-			checkDiscardedArguments(args, discardCheckParamsType, !!prefixArgument, errors);
+			checkDiscardedArguments(args, paramsType, !!prefixArgument, errors);
 			// Ein rekursiver Aufruf sieht den eigenen Typ erst nach dem Rumpf: Seine Parameternamen stehen
 			// dann nur am Funktionsliteral.
-			const calledParameterNames = getKnownFieldNames(discardCheckParamsType)
+			const calledParameterNames = getKnownFieldNames(paramsType)
 				?? getSelfReferenceParameterNames(functionExpression);
 			checkArgumentOrder(args, calledParameterNames, !!prefixArgument, errors);
 			checkSpreadArgument(checkContext.result, args, errors);
@@ -3338,9 +3335,12 @@ function inferType(
 			const unadjustedReturnType = calledFunctionType
 				? dereferenceArgumentTypesNested(calledFunctionType, callArgsType, returnType)
 				: returnType;
-			const dereferencedReturnType = isConditionallyPureSignature
+			const boundReturnType = isConditionallyPureSignature
 				? withConditionalPurity(unadjustedReturnType)
 				: unadjustedReturnType;
+			const dereferencedReturnType = calledFunctionType && isOpenCallee(functionType)
+				? withArgumentReturnType(boundReturnType, functionType)
+				: boundReturnType;
 			// Für Hover und Signaturhilfe, erst gebildet, wenn sie gelesen wird.
 			const resolvedFunctionType = resolveAlias(functionType);
 			if (isFunctionType(resolvedFunctionType)) {
@@ -5945,10 +5945,10 @@ function hasExpectedTypeError(checkResult: CheckResult, expression: ParseValueEx
 
 /**
  * Der Funktionstyp, mit dem ein Wert dieses Typs aufgerufen wird: durch Alias-Hüllen hindurch, bei
- * einem Parameterverweis dessen deklarierter Typ. Parameter und Rückgabetyp eines Aufrufs kommen
- * beide von hier, damit sie nicht auseinanderlaufen.
- * Bei einem Parameterverweis roh, nicht aufgelöst: Sonst stünde für einen Parametertyp wie TypeOf(x)
- * schon die Schranke von x, und der Rumpf würde nur für irgendeinen Aufruf geprüft statt für jeden.
+ * einem Parameterverweis oder einem Feld davon dessen deklarierter Typ. Parameter und Rückgabetyp
+ * eines Aufrufs kommen beide von hier, damit sie nicht auseinanderlaufen.
+ * Roh, nicht aufgelöst: Sonst stünde für einen Parametertyp wie TypeOf(x) schon die Schranke von x,
+ * und der Rumpf würde nur für irgendeinen Aufruf geprüft statt für jeden.
  * Den Rückgabetyp rechnet der Aufruf danach mit den Argumenten weiter (dereferenceArgumentTypesNested).
  */
 function getCalledFunctionType(possibleFunctionType: CompileTimeType | undefined): CompileTimeFunctionType | undefined {
@@ -5956,21 +5956,31 @@ function getCalledFunctionType(possibleFunctionType: CompileTimeType | undefined
 	if (isFunctionType(functionType)) {
 		return functionType;
 	}
-	if (functionType?.julType === 'parameterReference') {
-		const declaredType = getParameterUpperBound(functionType);
-		const declaredFunctionType = declaredType && resolveAlias(declaredType);
-		return isFunctionType(declaredFunctionType)
-			? declaredFunctionType
-			: undefined;
-	}
-	// Ein anderer offener Verweis (ein Feld eines Parameters, TypeOf(callback)) steht für seine Schranke.
-	if (functionType && awaitsCallSite(functionType)) {
-		const declaredFunctionType = resolveAlias(upperBoundOf(functionType));
-		return isFunctionType(declaredFunctionType)
-			? declaredFunctionType
-			: undefined;
+	// Ein offener Verweis (ein Parameter, ein Feld davon, TypeOf(callback)) steht für seine Schranke.
+	if (functionType
+		&& (functionType.julType === 'parameterReference' || awaitsCallSite(functionType))) {
+		return getCalledFunctionTypeOfOpen(functionType);
 	}
 	return undefined;
+}
+
+/** Steht der Aufgerufene für das Argument eines Aufrufers (ein Parameter, ein Feld davon)? */
+function isOpenCallee(functionType: CompileTimeType): boolean {
+	return !isFunctionType(resolveAlias(functionType))
+		&& (functionType.julType === 'parameterReference' || awaitsCallSite(functionType));
+}
+
+/**
+ * Der Aufruf eines offenen Aufgerufenen liefert den Rückgabetyp des Arguments, das der Aufrufer
+ * übergibt (TypeOf(read)/ReturnType), und zugleich den der Schranke, eingesetzt mit den Argumenten.
+ * Ohne Normalisierung: Sie kürzte den Schnitt auf den Platzhalter, dessen Schranke die Rückgabe der
+ * Schranke ist, und dem Wert fehlte dann der Teil, an dem sein Term hängt.
+ */
+function withArgumentReturnType(boundReturnType: CompileTimeType, functionType: CompileTimeType): CompileTimeType {
+	return createCompileTimeIntersectionType([
+		boundReturnType,
+		createCompileTimeValueAsType(createCompileTimeAccessType(createCompileTimeTypeOfType(functionType), 'ReturnType')),
+	]);
 }
 
 function getParamsType(possibleFunctionType: CompileTimeType | undefined): ResolvedType {

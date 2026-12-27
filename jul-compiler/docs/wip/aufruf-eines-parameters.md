@@ -189,3 +189,26 @@ Schlüssel` und die beiden Pick-Tests unter „Aufruf über einen Alias auf eine
   `upperBoundOf` 1 869 917 → 1 868 816, `assignabilityChecks` 5 433 850 → 5 432 623, parse+check
   26,6 s, geteilt 1698 ms. Neu im TODO: Ein Zugriff auf eine Typ-Eigenschaft als Wert hat den Typ Any
   statt Type (JUL5010 bei `And(Or(1 2) TypeOf(p)/ReturnType)` in einer Signatur).
+- 27.12.2026, Schritt 4 umgesetzt (im Repo, nicht committet):
+  - Aufrufregel im Fall `functionCall`: Ein offener Aufgerufener (`isOpenCallee`: Parameter, Feld
+    davon) liefert `And(Rückgabe der Schranke TypeOf(f)/ReturnType)`, unnormalisiert
+    (`withArgumentReturnType`).
+  - `getCalledFunctionType` fragt für einen offenen Aufgerufenen `getCalledFunctionTypeOfOpen` in der
+    Typalgebra. Ein Parameter und ein Feld- oder Indexzugriff darauf liefern ihren deklarierten
+    Funktionstyp roh, sonst antwortet die Schranke. Behebt nebenbei einen Falschfehler auf HEAD:
+    `g = (x: Integer o: [f: (a: TypeOf(x)) :> Any]) => o/f(x)` meldete JUL5050, weil die angenäherte
+    Schranke an der Parameterposition `Never` hatte. Die Prüfung überzähliger Argumente nimmt dieselbe
+    Parameterliste, der zweite Aufruf von `upperBoundOf` entfällt.
+  - Tests im Block „Aufruf über einen Platzhalter“: Annotation, `create$` und `push` wie in
+    dynamic-form, genauere Schranke (vorher JUL5050), Aufruf über ein Feld (vorher JUL5010), die zwei
+    Feldfälle mit offenem Parametertyp (einer vorher JUL5050), Schutz für die Schranke des
+    Rückgabetyps. `call-of-function-parameter-returns-declared-return-type` prüft jetzt die Anzeige
+    (`toDisplayType`, `(g: () :> Integer) :> Integer`), roh heißt der Rückgabetyp
+    `And(Integer TypeOf(g)/ReturnType)`.
+  - Suite, Typprüfung, build-all, Language Server (238, Snapshot unverändert) grün. dynamic-form ohne
+    Warnung, aggregate nur noch mit dem echten Fund `=> curr` (im TODO), sonst Beispiele und yugioh
+    mit denselben Meldungen, 911 Tests grün, Bundle von yugioh byte-gleich. Zähler core-lib
+    `upperBoundOf` 2618 → 2632, `assignabilityChecks` 6506 → 6513, Stress-Gate `upperBoundOf` 468 → 466.
+  - Bench mit `--save`: yugioh `upperBoundOf` 1 868 816 → 1 871 621 (+0,15 %), `assignabilityChecks`
+    5 432 623 → 5 433 828, parse+check 27,9 s (vorher 26,6 s, ein Lauf), geteilt 1701 ms (vorher 1698).
+    Bei fast gleichen Zählern und gleichem geteilten Lauf vermutlich Rauschen, Schritt 5 misst gepaart.

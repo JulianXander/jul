@@ -6600,6 +6600,48 @@ export function fitsNoCaller(type: CompileTimeType, superType: CompileTimeType):
  * dabei über seine Schranke beantwortet, die Schranke selbst verlässt die Typalgebra nicht.
  */
 
+/**
+ * Der Funktionstyp, über den ein offener Aufgerufener aufgerufen wird. Ein Parameter und ein Feld-
+ * oder Indexzugriff darauf haben einen deklarierten Typ. Er wird roh gelesen, damit die Platzhalter in
+ * seinen Parametern stehen bleiben und am Aufruf rigid geprüft werden: x passt auf (a: TypeOf(x)),
+ * angenähert wäre dort Never. Sonst antwortet die Schranke.
+ */
+export function getCalledFunctionTypeOfOpen(rawType: CompileTimeType): CompileTimeFunctionType | undefined {
+	const declared = getDeclaredUpperBound(rawType);
+	const declaredType = declared && resolveAlias(declared);
+	if (isFunctionType(declaredType)) {
+		return declaredType;
+	}
+	const bound = resolveAlias(upperBoundOf(rawType));
+	return isFunctionType(bound)
+		? bound
+		: undefined;
+}
+
+/** Der deklarierte Typ eines Parameters oder eines Feld- oder Indexzugriffs darauf, roh. */
+function getDeclaredUpperBound(rawType: CompileTimeType): CompileTimeType | undefined {
+	switch (rawType.julType) {
+		case 'parameterReference':
+			return getParameterUpperBound(rawType);
+		case 'access': {
+			const key = rawType.key;
+			if (typeof key === 'object'
+				|| !isValueKeyOfOpenType(key)) {
+				return undefined;
+			}
+			const source = getDeclaredUpperBound(rawType.source);
+			if (!source) {
+				return undefined;
+			}
+			return typeof key === 'number'
+				? dereferenceIndexFromObject(key, source)
+				: dereferenceNameFromObject(key, source);
+		}
+		default:
+			return undefined;
+	}
+}
+
 /** Der Text der Schranke, für Meldungen und Anzeige. */
 export function upperBoundToString(rawType: CompileTimeType, indent: number, depth: number, suppressAlias = false): string {
 	return typeToString(upperBoundOf(rawType), indent, depth, suppressAlias);

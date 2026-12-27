@@ -1,4 +1,4 @@
 inferType: 7077
-upperBoundOf: 2618
-assignabilityChecks: 6506
+upperBoundOf: 2632
+assignabilityChecks: 6513
 foldableCall: 388

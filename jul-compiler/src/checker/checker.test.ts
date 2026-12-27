@@ -7006,7 +7006,7 @@ f(source)`;
 		checkTypes(parsed, {});
 		expect(parsed.checked?.errors).to.deep.equal([]);
 		const type = getTypeInfo(parsed.checkResult!, parsed.checked?.expressions?.at(-1))?.type;
-		expect(type?.julType === 'function' && typeToString(type.ReturnType, 0, 3)).to.equal('Integer');
+		expect(type && typeToString(toDisplayType(type), 0, 3)).to.equal('(g: () :> Integer) :> Integer');
 	});
 	// Bug: withElementAtFromTypes ignoriert bei Source Empty den tatsächlichen Index und liefert
 	// immer ein 1-elementiges Tuple [valueType] (siehe checker.ts, case 'empty' in
@@ -11159,6 +11159,58 @@ g: (a: Text) :> Integer = (...args: Numbers) => 1`, [ErrorCode.definitionTypeMis
 });
 
 //#endregion Aufruf über einen Alias auf einen Funktionstyp
+
+//#region Aufruf über einen Platzhalter
+
+// Ein Parameter mit Funktionstyp steht für das Argument des Aufrufers. Sein Aufruf liefert den
+// Rückgabetyp dieses Arguments (TypeOf(read)/ReturnType), nicht nur den der Schranke.
+describe('Aufruf über einen Platzhalter', () => {
+	// Mit warnUnknown wie die CLI: ein unbewiesener Typ zeigt sich nur als typeNotProven.
+	const errorCodesWithUnknown = (code: string): ErrorCode[] => {
+		const parsed = parseCode(code, 'dummy.jul');
+		checkTypes(parsed, {}, { warnUnknown: () => true });
+		return parsed.checked!.errors.map(error => error.code);
+	};
+	it('das Ergebnis passt auf den Rückgabetyp des Arguments', () => {
+		expect(errorCodesWithUnknown(`f = (read: (input: Any) :> Any) =>
+	x: TypeOf(read)/ReturnType = read(1)
+	x`)).to.deep.equal([]);
+	});
+	it('das Ergebnis als Startwert eines Streams mit dem Rückgabetyp des Arguments', () => {
+		expect(errorCodesWithUnknown(`f = (read: (input: Any) :> Any) =>
+	value$ = create$(TypeOf(read)/ReturnType read(1))
+	value$.push(read(2))
+	value$`)).to.deep.equal([]);
+	});
+	// Mit einer genaueren Schranke als Any war das ein Fehler: Integer passt nicht für jeden Aufrufer
+	// auf TypeOf(read)/ReturnType.
+	it('mit genauerer Schranke ist das Ergebnis kein Fehler', () => {
+		expect(errorCodesWithUnknown(`f = (read: (input: Any) :> Integer) =>
+	value$ = create$(TypeOf(read)/ReturnType read(1))
+	value$`)).to.deep.equal([]);
+	});
+	it('über ein Feld eines Parameters', () => {
+		expect(errorCodesWithUnknown(`f = (element: [read: (input: Any) :> Any]) =>
+	x: TypeOf(element/read)/ReturnType = element/read(1)
+	x`)).to.deep.equal([]);
+	});
+	it('die Schranke des Rückgabetyps gilt weiter', () => {
+		expectErrorCodes(`f = (read: (input: Any) :> Integer) :> Text => read(1)`, [ErrorCode.returnTypeMismatch]);
+	});
+	// Die Parameter des Funktionstyps im Feld werden roh gelesen wie bei einem Parameter: x passt auf
+	// TypeOf(x), angenähert wäre das Ziel an der Parameterposition Never.
+	it('über ein Feld: ein Argument passt auf den offenen Parametertyp', () => {
+		expectErrorCodes(`g = (x: Integer o: [f: (a: TypeOf(x)) :> Any]) => o/f(x)`, []);
+	});
+	it('über ein Feld: ein anderer Parameter passt nicht auf den offenen Parametertyp', () => {
+		expectErrorCodes(`g = (x: Integer y: Integer o: [f: (a: TypeOf(x)) :> Any]) => o/f(y)`, [ErrorCode.argumentTypeMismatch]);
+	});
+	it('die Schranke des Rückgabetyps ist nutzbar', () => {
+		expect(errorCodesWithUnknown(`f = (read: (input: Any) :> Integer) :> Integer => read(1).add(1)`)).to.deep.equal([]);
+	});
+});
+
+//#endregion Aufruf über einen Platzhalter
 
 //#region Funktionstyp im Rückgabetyp
 

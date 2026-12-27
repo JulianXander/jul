@@ -89,10 +89,10 @@ Stand der Lecks (1):
   Sicht bleibt dort nur für Fehlermeldung und die Prüfung, ob ein Feld nachweislich fehlt.
 - Spread in einem Record-Typ: behoben, `[...TypeOf(x)]` hat die Felder als Zugriffe auf x.
 - `getSubjectNarrowedType`: behoben, verengt wird der rohe Typ.
-- `getCalledFunctionType`: offen, hängt am Plan [aufruf-eines-parameters.md](aufruf-eines-parameters.md).
-  Den Rückgabetyp roh zu beschreiben war dort ein zurückgenommener Versuch, es fehlt die Unterscheidung
-  zwischen Platzhaltern für einen Wert und für einen Typ. Auch der Fall `parameterReference` gibt die
-  Funktion der Schranke zurück.
+- `getCalledFunctionType`: behoben mit Schritt 4 von [aufruf-eines-parameters.md](aufruf-eines-parameters.md).
+  Ein Parameter und ein Feld davon liefern ihren deklarierten Funktionstyp roh
+  (`getCalledFunctionTypeOfOpen`), sonst antwortet die Typalgebra über die Schranke. Der Aufruf liefert
+  zusätzlich `TypeOf(f)/ReturnType`. Die Prüfung überzähliger Argumente nimmt dieselbe Parameterliste.
 - Branch-Abdeckung: kein Leck. `narrowArgumentType` schneidet jeden Teil mit dem rohen Typ des Arguments,
   das Ergebnis bleibt Teilmenge davon. Test `branch-rest-of-parameter-stays-this-parameter` als Wächter.
 
@@ -136,9 +136,11 @@ Stand von (3), (2) und (4):
   `upperBoundOf` 5,15 → 1,84 Mio. (−64 %), `assignabilityChecks` 5,344 → 5,394 Mio. (+0,9 %), `inferType`
   gleich. Language Server gegen den letzten gespeicherten Lauf: tippen → diagnostics 412 → 395 ms,
   completion 2,37 → 2,30 ms.
-- Offen: `getCalledFunctionType` mit der Parameterliste für die Prüfung überzähliger Argumente
-  (blockiert, siehe oben) und die Tests der Funktion selbst in `type-algebra.test.ts`, die Typen
-  vergleichen statt Text. `checker.test.ts` und der Checker-Snapshot zeigen über `upperBoundToString` an.
+- `getCalledFunctionType` und die Prüfung überzähliger Argumente brauchen `upperBoundOf` nicht mehr
+  (Schritt 4 von aufruf-eines-parameters.md). Außerhalb der Typalgebra ruft keine Produktivdatei
+  `upperBoundOf` mehr auf.
+- Offen: die Tests der Funktion selbst in `type-algebra.test.ts`, die Typen vergleichen statt Text.
+  `checker.test.ts` und der Checker-Snapshot zeigen über `upperBoundToString` an.
 
 Reihenfolge: erst die Lecks (1), dann (3), (2) und (4), danach `upperBoundOf` nicht mehr exportieren. Die
 Marke `UpperBoundView` bleibt innerhalb der Typalgebra, solange sie dort Verwechslungen verhindert.
