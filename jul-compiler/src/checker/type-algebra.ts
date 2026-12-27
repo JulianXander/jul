@@ -7733,6 +7733,16 @@ function checkAssignabilityByStructure(
 					|| (subErrors.every(isDefined) && targetType.julType !== 'or')) {
 					return dereferencedAssignability;
 				}
+				// Ein Platzhalter kann seine ganze Schranke sein: Ein Aufrufer kann ein Argument übergeben,
+				// das sie ausschöpft (eine Funktion, die genau die Schranke liefert). Passt der Schnitt mit
+				// den Schranken nachweislich nicht in ein festes Ziel und hat er einen Wert, passt er für
+				// diesen Aufrufer nicht. Gegen ein offenes Ziel gilt das nicht, dessen Platzhalter wählt
+				// derselbe Aufrufer mit.
+				if (dereferencedAssignability.assignable === 'no'
+					&& dereferencedArgumentsType.julType !== 'never'
+					&& !containsPlaceholder(targetType)) {
+					return dereferencedAssignability;
+				}
 			}
 			if (subErrors.every(isDefined)) {
 				// Bleibt auch nach dem Auflösen nichts übrig: das target selbst kann sich noch

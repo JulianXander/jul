@@ -893,3 +893,6 @@
 2026-12-27 17:57:26	21705c73+	-	ADV-DEV-56627	yugioh	parse+check	1	27455.34	27455.34	27455.34	Identität eines Werts mit Typ-Platzhalter, Term je Aufrufausdruck
 2026-12-27 17:57:26	21705c73+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1780.32	2158.29	2158.29	Identität eines Werts mit Typ-Platzhalter, Term je Aufrufausdruck
 2026-12-27 17:57:26	21705c73+	-	ADV-DEV-56627	yugioh	parse	10	120.75	132.59	132.59	Identität eines Werts mit Typ-Platzhalter, Term je Aufrufausdruck
+2026-12-27 18:12:34	7c4e561b+	-	ADV-DEV-56627	yugioh	parse+check	1	26565.84	26565.84	26565.84	Schnitt mit Platzhalter als Quelle: Schranke ausgeschöpft
+2026-12-27 18:12:34	7c4e561b+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1697.71	1736.07	1736.07	Schnitt mit Platzhalter als Quelle: Schranke ausgeschöpft
+2026-12-27 18:12:34	7c4e561b+	-	ADV-DEV-56627	yugioh	parse	10	120.19	152.22	152.22	Schnitt mit Platzhalter als Quelle: Schranke ausgeschöpft

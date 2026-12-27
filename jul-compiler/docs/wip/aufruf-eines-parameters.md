@@ -180,3 +180,12 @@ Schlüssel` und die beiden Pick-Tests unter „Aufruf über einen Alias auf eine
     27,5/27,6 s, geteilter Lauf (je 12 Durchläufe, Median) 1680/1626 ms gegen 1669/1662 ms. Im Profil
     des geteilten Laufs +0,9 % Gesamtzeit, breit verteilt, ohne Schwerpunkt. Die Abweichung im Bench
     war Rauschen der Maschine, zu senken gibt es nichts.
+- 27.12.2026, Schritt 3 umgesetzt (im Repo, nicht committet): Im Fall `and` von
+  `checkAssignabilityByStructure` ist ein Nein der Schranken das Ergebnis, wenn der Schnitt mit den
+  Schranken einen Wert hat und das Ziel keinen Platzhalter enthält. Tests im Block „Schnitt mit
+  Platzhalter als Quelle“ (zwei vorher rot, unbewiesen statt Fehler; Schutz für „passt“ und für
+  einen Schnitt ohne Wert). Regel in `typsystem.md` unter Rigid. Suite mit unveränderter
+  Zähler-Baseline, Language Server, Beispiele und yugioh unverändert. Bench mit `--save`: yugioh
+  `upperBoundOf` 1 869 917 → 1 868 816, `assignabilityChecks` 5 433 850 → 5 432 623, parse+check
+  26,6 s, geteilt 1698 ms. Neu im TODO: Ein Zugriff auf eine Typ-Eigenschaft als Wert hat den Typ Any
+  statt Type (JUL5010 bei `And(Or(1 2) TypeOf(p)/ReturnType)` in einer Signatur).

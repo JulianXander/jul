@@ -211,6 +211,12 @@ ihr Nein nur, wenn das Ganze nicht schon Nein ist. Ein bedingter Typ ohne catchA
 zusagt (Felder, Elemente, Parameter eines Funktionstyps). Die Schranke sagt, was ein Wert
 *mindestens* hat, nicht, welcher Typ er *ist*.
 
+**Ein Platzhalter kann seine ganze Schranke sein.** Ein Aufrufer kann ein Argument übergeben, das
+die Schranke ausschöpft. Passt eine offene Quelle mit den Schranken eingesetzt nachweislich nicht in
+ein festes Ziel und hat sie dann einen Wert, passt sie für diesen Aufrufer nicht, das ist ein Fehler:
+`v: And(Or(1 2) TypeOf(p)/ReturnType)` gegen `Text`. Ein „passt nicht“ der Relation heißt also „passt
+nicht für jeden Aufrufer“. „Passt für keinen Aufrufer“ fragt `fitsNoCaller`.
+
 Die Regel greift nur, wenn die Relation das offene Ziel zu sehen bekommt. Wer das Ziel vorher mit
 `upperBoundOf` auflöst, vergleicht gegen die Schranke, und falscher Code geht still durch.
 Deshalb ist die Schranken-Sicht kein Ziel einer Relation, siehe unten.

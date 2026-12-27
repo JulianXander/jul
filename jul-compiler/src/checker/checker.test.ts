@@ -10739,6 +10739,38 @@ describe('Identität eines Werts mit Typ-Platzhalter', () => {
 
 //#endregion Identität eines Werts mit Typ-Platzhalter
 
+//#region Schnitt mit Platzhalter als Quelle
+
+// Ein Aufrufer kann ein Argument übergeben, das die Schranke des Platzhalters ausschöpft (hier eine
+// Funktion, die genau Any liefert). Passt der Schnitt mit der Schranke nachweislich nicht, passt er
+// also nicht für jeden Aufrufer.
+describe('Schnitt mit Platzhalter als Quelle', () => {
+	const pick = '(p: (values: List(Any)) :> TypeOf(values)/ElementType v: And(Or(1 2) TypeOf(p)/ReturnType))';
+	it('passt die Schranke nachweislich nicht, ist es ein Fehler', () => {
+		expectErrorCodes(`f = ${pick} =>
+	x: Text = v
+	x`, [ErrorCode.definitionTypeMismatch]);
+	});
+	it('passt die Schranke nur teilweise, ist es ein Fehler', () => {
+		expectErrorCodes(`f = ${pick} =>
+	x: 1 = v
+	x`, [ErrorCode.definitionTypeMismatch]);
+	});
+	it('passt die Schranke, ist es bewiesen', () => {
+		expectErrorCodes(`f = ${pick} =>
+	x: Integer = v
+	x`, []);
+	});
+	// And(Integer Text) hat keinen Wert: Für keinen Aufrufer gibt es ein v, das nicht passen könnte.
+	it('ein Schnitt ohne Wert ist kein Fehler', () => {
+		expectErrorCodes(`f = (p: () :> Text v: And(Integer TypeOf(p)/ReturnType)) =>
+	x: Boolean = v
+	x`, []);
+	});
+});
+
+//#endregion Schnitt mit Platzhalter als Quelle
+
 //#region Regex
 
 describe('Regex', () => {
