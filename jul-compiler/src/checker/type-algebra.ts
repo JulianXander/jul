@@ -3693,6 +3693,10 @@ function getLengthOfSource(rawArgType: CompileTimeType): CompileTimeType | undef
 		case 'list':
 			return createCompileTimeLengthOfType(argType);
 		default:
+			// Ohne Identität wie eine Liste ohne Term: die Länge irgendeines Werts der Schranke.
+			if (isTypePlaceholder(argType)) {
+				return getLengthOfSource(withValueTerm(upperBoundOf(argType), createFreshLengthTerm(''), false));
+			}
 			// Quelle wartet noch auf weitere Auflösung (z.B. ein Feldzugriff wie history/gameStates
 			// als access): Länge an die Quelle binden, statt sie auf ein anonymes Integer
 			// abzuflachen - sonst erkennt ElementAt später nicht mehr, dass ein Index exakt diese
@@ -3701,6 +3705,30 @@ function getLengthOfSource(rawArgType: CompileTimeType): CompileTimeType | undef
 				? createCompileTimeLengthOfType(argType)
 				: undefined;
 	}
+}
+
+/**
+ * Bezeichnet der offene Typ einen Typ mit vielen Werten statt genau einen Wert? Das tut ein Pfad über
+ * eine Eigenschaft des Typs (TypeOf(read)/ReturnType, TypeOf(values)/ElementType, die Namen in
+ * typePropertyNames), auch mit weiteren Zugriffen dahinter. Ein Parameter, ein Feld-, Index- oder
+ * Bereichszugriff darauf und TypeOf eines solchen Werts bezeichnen dagegen einen Wert. Nur ein Wert hat
+ * eine Identität: dieselben Schlüssel (KeyOf), dieselbe Länge.
+ */
+export function isTypePlaceholder(type: CompileTimeType): boolean {
+	switch (type.julType) {
+		case 'valueAsType':
+			return isTypePropertyPath(type.Source);
+		case 'access':
+			return isTypePropertyPath(type);
+		default:
+			return false;
+	}
+}
+
+function isTypePropertyPath(type: CompileTimeType): boolean {
+	return type.julType === 'access'
+		&& ((typeof type.key === 'string' && typePropertyNames.has(type.key))
+			|| isTypePropertyPath(type.source));
 }
 
 /**
@@ -3734,14 +3762,27 @@ export function getKeyOfFromType(rawType: CompileTimeType): CompileTimeType {
 				? createNormalizedIntersectionType(choices.map(getKeyOfFromType))
 				: builtinNever;
 		}
-		case 'and':
+		case 'and': {
+			// Ein Typ-Platzhalter trägt keine Schlüssel bei: Er hat keine Identität, und ein Wert des
+			// Schnitts hat die Schlüssel der übrigen Choices sicher.
+			const identityChoices = type.ChoiceTypes.filter(choice => !isTypePlaceholder(choice));
+			if (identityChoices.length < type.ChoiceTypes.length) {
+				return identityChoices.length
+					? getKeyOfFromType(createNormalizedIntersectionType(identityChoices))
+					: getKeyOfFromType(upperBoundOf(type));
+			}
 			// Mit Platzhalter wartet der Schnitt als Ganzes, wie beim Feldzugriff.
 			return awaitsCallSite(type)
 				? createCompileTimeKeyOfType(type)
 				: createNormalizedUnionType(type.ChoiceTypes.map(getKeyOfFromType));
+		}
 		case 'predicate':
 			return getKeyOfFromType(type.UpperBound);
 		default:
+			// Ohne Identität wie ein Typ ohne Term: die Schlüssel irgendeines Werts der Schranke.
+			if (isTypePlaceholder(type)) {
+				return getKeyOfFromType(upperBoundOf(type));
+			}
 			return awaitsCallSite(type)
 				? createCompileTimeKeyOfType(type)
 				: builtinNever;
@@ -3820,6 +3861,29 @@ export function hasTermChoice(type: CompileTimeType): boolean {
 		case 'and':
 			return type.ChoiceTypes.some(choice => isTermCarrier(choice.julType)
 				|| (choice.julType === 'alias' && isTermCarrier(resolveAlias(choice).julType)));
+		default:
+			return false;
+	}
+}
+
+/**
+ * Kann der Wert eines Ausdrucks vom Typ type jetzt seinen Term bekommen (withValueTerm)? Ein Typ mit
+ * Wert-Platzhalter bekommt ihn erst beim Auflösen (case 'parameterReference' in
+ * traversePlaceholdersUncached). Ein Typ-Platzhalter hat keine Identität, der Wert bekommt sie hier,
+ * über einen Schnitt mit der Schranke.
+ */
+export function canTakeValueTerm(type: CompileTimeType): boolean {
+	if (!awaitsCallSite(type)) {
+		return hasTermChoice(type);
+	}
+	if (isTypePlaceholder(type)) {
+		return hasTermChoice(upperBoundOf(type));
+	}
+	switch (type.julType) {
+		case 'or':
+		case 'and':
+			return type.ChoiceTypes.every(choice => !awaitsCallSite(choice) || isTypePlaceholder(choice))
+				&& type.ChoiceTypes.some(canTakeValueTerm);
 		default:
 			return false;
 	}
@@ -3944,15 +4008,28 @@ export function withValueTerm(rawType: CompileTimeType, term: LengthTerm | undef
 					: createCompileTimeUnionType(choices);
 		}
 		case 'and': {
-			const choices = rawType.ChoiceTypes.map(choice => withValueTerm(choice, term, override));
+			// Ein Typ-Platzhalter neben einem Träger bleibt, wie er ist: Der Träger trägt den Term.
+			const hasCarrier = rawType.ChoiceTypes.some(choice => !isTypePlaceholder(choice) && hasTermChoice(choice));
+			const choices = rawType.ChoiceTypes.map(choice => hasCarrier && isTypePlaceholder(choice)
+				? choice
+				: withValueTerm(choice, term, override));
 			return elementsEqual(choices, rawType.ChoiceTypes)
 				? rawType
 				: hasDuplicateTypes(choices)
 					? createNormalizedIntersectionType(choices)
 					: createCompileTimeIntersectionType(choices);
 		}
-		default:
-			return rawType;
+		default: {
+			// Ein Typ-Platzhalter bekommt die Identität des Werts über einen Schnitt mit seiner
+			// Schranke, die den Term trägt.
+			if (!term || !isTypePlaceholder(rawType)) {
+				return rawType;
+			}
+			const bound = upperBoundOf(rawType);
+			return hasTermChoice(bound)
+				? createCompileTimeIntersectionType([withValueTerm(bound, term, override), rawType])
+				: rawType;
+		}
 	}
 }
 

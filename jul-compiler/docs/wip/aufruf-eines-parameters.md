@@ -137,3 +137,44 @@ Schlüssel` und die beiden Pick-Tests unter „Aufruf über einen Alias auf eine
     5 393 640). parse+check 27,1/27,0 s gegen 26,6/25,5 s, geteilt 1443/1530 ms gegen 1415/1339 ms.
     Bei gleichen Zählern ist das vermutlich Rauschen, die Richtung war aber beide Male dieselbe. Nach
     dem Umbau mit mehr Läufen wiederholen (Schritt 5).
+- 27.12.2026, Schritt 2 begonnen (Kopie):
+  - Auch ohne Aufrufregel gibt es Werte mit Typ-Platzhalter, etwa `a = values.findFirst(…)` im Rumpf
+    (`TypeOf(values)/ElementType`). Roter Fall auf HEAD: Zwei solche Ergebnisse `a` und `b` haben
+    angeblich dieselbe Länge (`i: LengthOf(TypeOf(a)) = b.length()` geht durch), weil der Term am Typ
+    hängt statt am Wert.
+  - Die Einteilung allein (Typ-Platzhalter ohne Identität bei `KeyOf` und `LengthOf`) behebt das,
+    nimmt aber auch derselben Bindung ihre Identität: `LengthOf(TypeOf(a))` gegen `a.length()` ist dann
+    unbewiesen, `a.mapDictionary((value key) => key)` meldet JUL5050.
+  - Ursache des JUL5050, schon auf HEAD: Ein Dictionary ohne Term bekommt bei jeder Auswertung von
+    `KeyOf` einen frischen Term (`getKeyOfFromType`, Fall `dictionary`). Erwarteter und erschlossener
+    Schlüssel im selben Aufruf passen dann nicht zusammen. Auf HEAD meldet
+    `f = (make: () :> Dictionary(Integer)) => make().mapDictionary((value key) => key)` deshalb JUL5050,
+    ein Falschfehler.
+  - Folgerung: Die Identität muss am Wert entstehen, einmal je Ausdruck, nicht je Auswertung. Ein
+    Aufrufergebnis bekommt einen Term je Aufrufausdruck (statt dass `withExpressionValueTerm` ihn
+    entfernt), eine Bindung mit Typ-Platzhalter ihren Pfad-Term über einen Schnitt mit der Schranke
+    (`And(Schranke mit Term, Platzhalter)`, wie das Ergebnis der Aufrufregel). Der frische Term in
+    `getKeyOfFromType` entfällt dann.
+- 27.12.2026, Schritt 2 umgesetzt (im Repo, nicht committet):
+  - `isTypePlaceholder` (nur Pfade über `typePropertyNames`; ein Bereichszugriff wie `values.slice(1)`
+    ist ein Wert, das hatte der erste Prototyp falsch). `getKeyOfFromType` und `getLengthOfSource`
+    behandeln einen Typ-Platzhalter wie einen Typ ohne Term (Schranke mit frischem Term), im Schnitt
+    tragen die übrigen Choices.
+  - `withExpressionValueTerm` fragt `canTakeValueTerm`. Ein Aufrufergebnis bekommt einen Term je
+    Aufrufausdruck (`getPathLengthTerm(expression …)`), ein Wert vom Typ eines Typ-Platzhalters
+    seinen Term über `And(Schranke mit Term, Platzhalter)` (`withValueTerm`).
+  - Der frische Term je Auswertung in `getKeyOfFromType` bleibt für Typen ohne Wert (eine Annotation
+    `KeyOf(Dictionary(Integer))`): Dort ist „keine Identität“ richtig. Werte bekommen ihren Term jetzt
+    am Ausdruck, der Falschfehler ist damit weg.
+  - Tests: `mapDictionary auf dem Ergebnis eines Funktionsparameters` (vorher JUL5050), Block
+    „Identität eines Werts mit Typ-Platzhalter“ (zwei Ergebnisse ohne gleiche Länge, vorher
+    bewiesen; `hasField` verengt dieselbe Bindung, vorher JUL5000), der KeyOf-Test zweier
+    Aufrufergebnisse mit zwei lokalen Ergebnissen neu geschrieben.
+  - Suite, Typprüfung, build-all, Language Server (238 Tests, Snapshot unverändert) grün. Beispiele
+    und yugioh mit denselben Meldungen, 911 Tests grün, Bundle von yugioh byte-gleich.
+  - Zähler core-lib `upperBoundOf` 2547 → 2618, `assignabilityChecks` 6485 → 6506. yugioh
+    `upperBoundOf` +1,5 %, `assignabilityChecks` +0,75 %. Zeit gepaart (je zweimal, Kopie gegen HEAD):
+    parse+check 27,7/26,9 s gegen 26,1/26,1 s, geteilt 1851/1669 ms gegen 1647/1641 ms, mit `--save`
+    27,5 s und 1780 ms. Der Zuwachs an Zeit ist größer als an Zählern, vermutlich weil jedes
+    Aufrufergebnis mit Liste oder Dictionary jetzt einen eigenen Typ hat. Offen: Profil, ob sich das
+    senken lässt.

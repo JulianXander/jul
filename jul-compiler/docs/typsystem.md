@@ -120,6 +120,14 @@ bis ein Aufruf sie liefert.
 
 - **Platzhalter:** `parameterReference` ist `TypeOf(x)` für einen Parameter `x`. Seine Schranke ist der
   deklarierte Typ des Parameters (`getParameterUpperBound`).
+- **Wert oder Typ:** Ein Platzhalter bezeichnet genau einen Wert, wenn er ein Parameter ist oder ein
+  Feld-, Index- oder Bereichszugriff darauf (`TypeOf(d)`, `d/name`, `values/1`). Läuft sein Pfad über
+  eine Eigenschaft des Typs (`TypeOf(read)/ReturnType`, `TypeOf(values)/ElementType`, die Namen in
+  `typePropertyNames`), bezeichnet er einen Typ mit vielen Werten (`isTypePlaceholder`). Nur ein Wert
+  hat eine Identität: dieselbe Länge, dieselben Schlüssel. Ein Typ-Platzhalter trägt zu `KeyOf` und
+  `LengthOf` nur seine Schranke bei, ohne Term. Die Identität bekommt der Wert an seinem Ausdruck
+  (`withExpressionValueTerm`): eine Bindung über ihren Pfad, ein Aufrufergebnis je Aufrufausdruck, ein
+  Wert vom Typ eines Typ-Platzhalters über einen Schnitt mit seiner Schranke, die den Term trägt.
 - **Offene Rechnungen:** Eine Typoperation, deren Operand offen ist, bleibt als Knoten stehen
   (`Concat(TypeOf(a) TypeOf(b))`, `MapElements(...)`, ein bedingter Typ `:?`). Auch ein Zugriff auf
   einen Platzhalter, der sich nicht falten ließ, ist eine solche Rechnung (`access`:

@@ -890,3 +890,6 @@
 2026-12-27 16:37:21	348288ae	-	ADV-DEV-56627	yugioh	parse+check	1	28133.81	28133.81	28133.81	Schritt 5 gespeicherte Sichten (348288ae)
 2026-12-27 16:37:21	348288ae	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1472.71	1587.65	1587.65	Schritt 5 gespeicherte Sichten (348288ae)
 2026-12-27 16:37:21	348288ae	-	ADV-DEV-56627	yugioh	parse	10	128.66	154.78	154.78	Schritt 5 gespeicherte Sichten (348288ae)
+2026-12-27 17:57:26	21705c73+	-	ADV-DEV-56627	yugioh	parse+check	1	27455.34	27455.34	27455.34	Identität eines Werts mit Typ-Platzhalter, Term je Aufrufausdruck
+2026-12-27 17:57:26	21705c73+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1780.32	2158.29	2158.29	Identität eines Werts mit Typ-Platzhalter, Term je Aufrufausdruck
+2026-12-27 17:57:26	21705c73+	-	ADV-DEV-56627	yugioh	parse	10	120.75	132.59	132.59	Identität eines Werts mit Typ-Platzhalter, Term je Aufrufausdruck

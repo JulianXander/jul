@@ -136,7 +136,6 @@ import {
 	getLengthFromType,
 	getKeyOfFromType,
 	withValueTerm,
-	hasTermChoice,
 	eraseValueTerms,
 	getNamedAccess,
 	asDictionaryLiteralType,
@@ -159,6 +158,7 @@ import {
 	isUnionType,
 	getLookupType,
 	awaitsCallSite,
+	canTakeValueTerm,
 	mapElementsFromTypes,
 	resolveAlias,
 	getUpperBoundChoices,
@@ -2496,12 +2496,7 @@ function withExpressionValueTerm(
 	checkContext: CheckContext,
 ): TypeInfo {
 	const type = typeInfo.type;
-	// Ein aufgeschobener Typ (etwa die Verengung eines Parameters) bekommt seine Länge beim Auflösen,
-	// siehe case 'parameterReference' in traversePlaceholdersUncached.
-	if (type.awaitsCallSite) {
-		return typeInfo;
-	}
-	if (!hasTermChoice(type)) {
+	if (!canTakeValueTerm(type)) {
 		return typeInfo;
 	}
 	let lengthType: CompileTimeType;
@@ -2518,9 +2513,11 @@ function withExpressionValueTerm(
 			break;
 		}
 		case 'functionCall':
-			// Eine Länge aus dem Rückgabetyp entfernen: Die Signatur kann eine Länge des Arguments
-			// durchreichen, ohne dass der Rückgabewert dieselbe Liste ist.
-			lengthType = withValueTerm(type, undefined, true);
+			// Das Ergebnis ist ein eigener Wert mit eigenem Term, derselbe bei jeder Auswertung dieses
+			// Ausdrucks, damit erwarteter und erschlossener Typ im selben Aufruf zusammenpassen
+			// (mapDictionary). Ein Term aus der Signatur wird ersetzt: Die Signatur kann eine Länge des
+			// Arguments durchreichen, ohne dass der Rückgabewert dieselbe Liste ist.
+			lengthType = withValueTerm(type, getPathLengthTerm(expression, [], ''), true);
 			break;
 		default:
 			return typeInfo;

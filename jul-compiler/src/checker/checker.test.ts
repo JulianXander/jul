@@ -10601,7 +10601,14 @@ g = (k: KeyOf(data)) :> Integer => make().getField(k)`, [ErrorCode.returnTypeMis
 	// Über einen Funktionsparameter, damit der Aufruf nicht zu einem Record gefaltet wird: Bei einem
 	// Record-Typ sind die Schlüssel tatsächlich dieselben (seine Pflichtfelder).
 	it('KeyOf zweier Aufrufergebnisse sind verschiedene Schlüssel', () => {
-		expectErrorCodes(`f = (make: () :> Dictionary(Integer) k: KeyOf(make())) :> KeyOf(make()) => k`, [ErrorCode.returnTypeMismatch]);
+		expectErrorCodes(`f = (make: () :> Dictionary(Integer)) =>
+	a = make()
+	b = make()
+	b.mapDictionary((value key) => key).toList() ?
+		[] => []
+		(keys) =>
+			k: KeyOf(a) = keys.getElement(1)
+			k`, [ErrorCode.unreachableBranch, ErrorCode.definitionTypeMismatch]);
 	});
 	it('hasField verengt bei einem Parameter-Dictionary', () => {
 		expectErrorCodes(`get = (d: Dictionary(Integer) id: Text) :> Integer =>
@@ -10637,6 +10644,11 @@ g = (ids: List(Text)) :> Or([] List(KeyOf(data))) => known(ids)`, []);
 		expectErrorCodes(`make = (x: Integer) :> Dictionary(Integer) => [a = x]
 f = () => make(1).mapDictionary((value key) => key)`, []);
 	});
+	// Derselbe Aufruf im Rumpf, über einen Funktionsparameter: Erwarteter und erschlossener Schlüssel
+	// gehören zum selben Wert.
+	it('mapDictionary auf dem Ergebnis eines Funktionsparameters', () => {
+		expectErrorCodes('f = (make: () :> Dictionary(Integer)) => make().mapDictionary((value key) => key)', []);
+	});
 	it('mapDictionary auf einem Record', () => {
 		expectErrorCodes('f = () => [a = 1 b = 2].mapDictionary((value key) => key)', []);
 	});
@@ -10665,6 +10677,67 @@ f = () => make(1).mapDictionary((value key) => key)`, []);
 });
 
 //#endregion KeyOf
+
+//#region Identität eines Werts mit Typ-Platzhalter
+
+// Im Rumpf hat das Ergebnis von findFirst den Typ TypeOf(values)/ElementType, einen Typ mit vielen
+// Werten. Länge und Schlüssel gehören zum Wert, nicht zu diesem Typ: Zwei Ergebnisse sind zwei Werte,
+// dieselbe Bindung ist ein Wert.
+describe('Identität eines Werts mit Typ-Platzhalter', () => {
+	// Mit warnUnknown wie die CLI: ein unbewiesener Typ zeigt sich nur als typeNotProven.
+	const errorCodesWithUnknown = (code: string): ErrorCode[] => {
+		const parsed = parseCode(code, 'dummy.jul');
+		checkTypes(parsed, {}, { warnUnknown: () => true });
+		return parsed.checked!.errors.map(error => error.code);
+	};
+	it('zwei Ergebnisse haben nicht dieselbe Länge', () => {
+		expect(errorCodesWithUnknown(`f = (values: List(List(Integer))) =>
+	a = values.findFirst((value) => true)
+	b = values.findFirst((value) => false)
+	a ?
+		[[]] => []
+	b ?
+		[[]] => []
+	i: LengthOf(TypeOf(a)) = b.length()
+	i`)).to.deep.equal([ErrorCode.typeNotProven]);
+	});
+	it('dieselbe Bindung hat ihre Länge', () => {
+		expect(errorCodesWithUnknown(`f = (values: List(List(Integer))) =>
+	a = values.findFirst((value) => true)
+	a ?
+		[[]] => []
+	i: LengthOf(TypeOf(a)) = a.length()
+	i`)).to.deep.equal([]);
+	});
+	it('zwei Ergebnisse haben nicht dieselben Schlüssel', () => {
+		expect(errorCodesWithUnknown(`f = (values: List(Dictionary(Integer)) k: Text) =>
+	a = values.findFirst((value) => true)
+	b = values.findFirst((value) => false)
+	a ?
+		[[]] => []
+	b ?
+		[[]] => []
+	b.hasField(k) ?
+		[false] => []
+	x: KeyOf(a) = k
+	x`)).to.deep.equal([ErrorCode.definitionTypeMismatch]);
+	});
+	it('hasField verengt für dieselbe Bindung', () => {
+		expect(errorCodesWithUnknown(`f = (values: List(Dictionary(Integer)) k: Text) =>
+	a = values.findFirst((value) => true)
+	a ?
+		[[]] => []
+	a.hasField(k) ?
+		[false] => []
+	x: KeyOf(a) = k
+	x`)).to.deep.equal([]);
+	});
+	it('mapDictionary auf dem Ergebnis ohne Bindung', () => {
+		expect(errorCodesWithUnknown('f = (values: List(Dictionary(Integer)) i: PositiveInteger) => values.getElement(i).mapDictionary((value key) => key)')).to.deep.equal([]);
+	});
+});
+
+//#endregion Identität eines Werts mit Typ-Platzhalter
 
 //#region Regex
 
