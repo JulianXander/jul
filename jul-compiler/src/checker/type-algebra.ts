@@ -6442,9 +6442,10 @@ export function isTypeAssignable(
 	if (argumentsType === targetType) {
 		return assignableResult;
 	}
+	// Notbremse vor dem Stack Overflow. Nicht entschieden ist nicht „passt nicht“.
 	if (typeComparisonDepth >= maxTypeComparisonDepth) {
 		resultContext.dependence++;
-		return { assignable: 'no', error: new TypeError('Type comparison is excessively deep and possibly infinite.') };
+		return { assignable: 'unknown' };
 	}
 	// Die Länge einer Liste zählt nur, wenn das Ziel eine verlangt. Ohne sie trifft der Cache den
 	// Vergleich derselben Liste ohne Länge, statt für jeden Pfad neu zu rechnen. Ebenso die Schlüssel

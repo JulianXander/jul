@@ -881,3 +881,6 @@
 2026-12-27 14:21:12	a0a79725+	-	ADV-DEV-56627	yugioh	parse+check	1	26001.31	26001.31	26001.31	nach eine Form je Feld und Position
 2026-12-27 14:21:12	a0a79725+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1742.59	1768.19	1768.19	nach eine Form je Feld und Position
 2026-12-27 14:21:12	a0a79725+	-	ADV-DEV-56627	yugioh	parse	10	125.51	159.79	159.79	nach eine Form je Feld und Position
+2026-12-27 14:40:33	2d54b00d+	-	ADV-DEV-56627	yugioh	parse+check	1	26948.94	26948.94	26948.94	Tiefenbremse liefert unknown
+2026-12-27 14:40:33	2d54b00d+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1801.79	1894.28	1894.28	Tiefenbremse liefert unknown
+2026-12-27 14:40:33	2d54b00d+	-	ADV-DEV-56627	yugioh	parse	10	131.88	135.72	135.72	Tiefenbremse liefert unknown

@@ -9,6 +9,7 @@ Aus dem Audit bereits umgesetzt: offene Typen als
 Ziel rigid (`TypeOf(x)` im Rumpf ist nicht seine Schranke), Prüfung der Argumente beim Aufruf
 einer übergebenen Funktion, einheitliches Aufschieben von Zugriffen auf offene Rechnungen,
 `valueAsType` statt `deferValueOf`. `And` mit mehr als zwei Operanden wird inzwischen normalisiert.
+Die Tiefenbremse in `isTypeAssignable` liefert seit dem 27.12.2026 `'unknown'` statt eines Fehlers.
 
 ## Soundness-Lücken
 
@@ -25,10 +26,6 @@ liefert.
 
 ## Inkonsistenzen
 
-- **Die Tiefenbremse in `isTypeAssignable` lehnt ab.** Bei zu tiefem Vergleich kommt
-  `assignable: false` mit der Meldung „Type comparison is excessively deep“. Das verletzt „nicht
-  entscheidbar darf nie zu passt nicht werden“. `typeEquals` macht es an derselben Stelle richtig.
-  Richtig wäre `undefined`.
 - **Eine Rechenregel fehlt zwischen offenen Typen.** `xs/1` gegen `TypeOf(xs)/ElementType` ist für
   eine List dasselbe Element, gilt aber nur als unbekannt. Solange das so bleibt, bleibt auch die
   Prüfung im Rumpf an solchen Stellen stumm.

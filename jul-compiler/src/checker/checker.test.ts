@@ -7862,9 +7862,10 @@ Both = Or(Tree Tree2)`;
 	});
 	// Die Besuchsmenge deckt nur Zyklen ab; eine sehr tiefe, nicht zyklische Verschachtelung läuft
 	// an ihr vorbei und kippt irgendwann in den Stack Overflow (gemessen: ab rund 4000 Ebenen,
-	// plattformabhängig). Die Notbremse muss vorher greifen und eine Diagnose liefern, statt den
-	// Language Server zu killen. 150 Ebenen liegen weit jenseits jeder realen Verschachtelung.
-	it('excessively-deep-type-comparison-is-reported', () => {
+	// plattformabhängig). Die Notbremse muss vorher greifen, statt den Language Server zu killen.
+	// 150 Ebenen liegen weit jenseits jeder realen Verschachtelung. Nicht entschieden ist nicht
+	// „passt nicht“: Beide Typen sind gleich gebaut, gemeldet wird nur, dass es unbewiesen ist.
+	it('excessively-deep-type-comparison-is-unknown', () => {
 		const depth = 150;
 		let code = 'T0 = [a: Integer]\n';
 		for (let index = 1; index <= depth; index++) {
@@ -7878,11 +7879,8 @@ Both = Or(Tree Tree2)`;
 		code += `g = (u: U${depth}) => f(u)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
-		checkTypes(parsed, {});
-		const messages = parsed.checked?.errors.map(error => error.message) ?? [];
-		expect(messages.some(message => message.includes('excessively deep'))).to.equal(
-			true,
-			`Erwartete Tiefen-Diagnose, bekam: ${JSON.stringify(messages)}`);
+		checkTypes(parsed, {}, { warnUnknown: () => true });
+		expect(parsed.checked?.errors.map(error => error.code)).to.deep.equal([ErrorCode.typeNotProven]);
 	});
 	// Präfix-Argument eines Methodenaufrufs im Funktionsrumpf: `values` ist dort ein
 	// parameterReference, wird aber eager über resolvePlaceholders auf den deklarierten Typ

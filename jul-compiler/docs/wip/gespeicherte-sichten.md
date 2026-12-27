@@ -54,3 +54,22 @@ Jeder Schritt mit rotem Test vorher, Bench vorher und nachher, yugioh und Beispi
     26,5 / 26,2 / 26,5 s, Zähler gleich. yugioh und die Beispiele unverändert.
   - Nicht enthalten: `xs/1` gegen `TypeOf(xs)/ElementType` bei einer List ist dasselbe Element, gilt
     aber weiter als unbekannt (Inkonsistenz in [typsystem-audit.md](typsystem-audit.md)).
+- **Schritt 2 angehalten** (27.12.2026), in einer Kopie probiert, nichts eingebaut:
+  - Die vier Stellen im Checker, die das Ergebnis von `getLookupType` speichern (Feldpfad in
+    `getNarrowedType`, Destructuring, Index- und Namenszugriff), lassen sich auf den rohen Zugriff
+    umstellen. Die Existenz eines Felds muss dann weiter am Nachschlagetyp geprüft werden, in
+    `getNarrowedType` entlang des ganzen Pfads (`l/1/m`): Auf dem offenen And liefert der Zugriff
+    immer einen aufgeschobenen Knoten. Prüft man stattdessen am voll aufgelösten Typ, ist das
+    strenger als bisher (32 rote Tests). Mit dieser Trennung ist die Suite grün.
+  - Das reicht nicht: `q: TypeOf(v) = 5` nach `v = d/a` geht weiter durch, weil beim Einsetzen in
+    die Signatur von `TypeOf` der Zugriff über das And neu ausgerechnet wird.
+    `operations.access.evaluate` schlägt über `getLookupType` nach und rechnet auch bei
+    unveränderten Operanden neu (`evaluateUnchanged`), so wird aus dem Zugriff die Schranke.
+  - yugioh bricht schon mit den vier Checker-Stellen allein: 3 Fehler, 50 statt 0 Warnungen. Der
+    rohe Zugriff über einer Verengung wird an den Verwendungsstellen ungenauer ausgewertet:
+    `gameState/boards.map(…)` verliert, dass das Ergebnis nicht leer ist, `lastElement(gameState/chain)`
+    bekommt `Empty` dazu, `node/turnChanges` wird in `mcts-ai.jul:198` zu `Fraction`. Ohne
+    `evaluateUnchanged` und `getLookupType` in `evaluate` sind es 3 Fehler und 52 Warnungen.
+    Dieselbe Wand wie Punkt 7 in [CHECKER-AUDIT.md](CHECKER-AUDIT.md).
+  - Nächster Schritt: die drei yugioh-Fälle einzeln auf minimale Repros bringen und klären, warum
+    die Auflösung von `access(And(TypeOf(p) X) k)` ungenauer ist als das sofortige Nachschlagen.
