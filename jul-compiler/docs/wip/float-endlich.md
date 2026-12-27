@@ -88,9 +88,11 @@ machte auch `divideFloat(x 2f)` zu `Or(Float Error)`.
 3. **Rückgabetyp aus dem Bereich** für die vier Rechenfunktionen und `rationalToFloat`. Wie bei `Add` und `Subtract`
    muss die Rechnung mit offenen Operanden (`TypeOf(x)` im Rumpf) aufgeschoben werden können. Vorschlag: **ein** Knoten
    mit der Operation als String-Union statt fünf Knoten, die jeder Switch der Typ-Algebra kennen müsste.
-   Tests: jede Zeile der Tabelle oben, dazu `1f / GreaterFloat(0f)`, drei Argumente und ein Spread.
+   Tests: jede Zeile der Tabelle oben, dazu `1f / GreaterFloat(0f)`, drei Argumente und ein Spread. Dazu die Eigenschaften
+   zu Bereichen, siehe „Property-Tests“.
 4. **Quellen dicht machen** wie in der Tabelle der Lücken. Jede Funktion an beiden Stellen ändern, `runtime.ts` und die
    JS-Fassung in `core-lib.jul`. Dabei prüfen, dass das Constant Folding einen Überlauf als `Error` faltet.
+   Dazu die Eigenschaften der Runtime, siehe „Property-Tests“.
 5. **Emitter:** Zwei Operanden werden direkt ausgegeben (`a + b`), wenn der Rückgabetyp kein `Error` enthält, sonst über
    einen Helfer mit zwei Parametern. Die variadische Fassung bleibt für Spread und Funktionswerte.
 6. **Nachziehen:** Handbuch (Abschnitt Float: Rückgabetypen, `LessFloat`), Fehlercode für das zu große Literal in
@@ -99,6 +101,39 @@ machte auch `divideFloat(x 2f)` zu `Or(Float Error)`.
 Vor Schritt 1 und nach Schritt 5 `npm run bench` und `npm run bench-runtime` mit `--save`, dazu
 `npm run check-runtime-purity`. Am Ende kommen Entscheidungen und Verworfenes nach
 [entscheidungen.md](../entscheidungen.md), Offenes in die `TODO`, und dieses Dokument wird gelöscht.
+
+## Property-Tests
+
+Beispiele treffen die Ränder nur dort, wo jemand an sie gedacht hat. Die Regeln dieses Plans gelten für alle Floats und
+werden deshalb zusätzlich über zufällige Werte geprüft, mit `createRandomValues` und `expectForRandomValues` aus
+`runtime.test.ts` (fester Seed, 500 Runden, ein `it` je Eigenschaft).
+
+**Generator:** `float()` mischt Randwerte (`0`, `-0`, `±1`, `±5e-324`, `±MAX`, die sichere Integer-Grenze) mit Werten,
+deren Exponent gleichmäßig über den ganzen Bereich verteilt ist. Gleichverteilte Werte aus `[0, 1)` liefen nie über.
+
+**Runtime** (`runtime.test.ts`, mit Schritt 4):
+
+- Jede der vier Rechenfunktionen liefert genau dann `Error`, wenn das Ergebnis der JS-Rechnung nicht endlich ist, sonst
+  genau dieses Ergebnis. Bei `divideFloat` ist der Divisor nicht 0.
+- `rationalToFloat` liefert für beliebige Brüche, auch mit Zähler und Nenner um `10^400`, einen endlichen Float oder
+  `Error`, nie `NaN`.
+- Ein Float, exakt als Bruch geschrieben, ergibt über `rationalToFloat` wieder denselben Float (außer `-0`).
+- `parseFloat(String(x))` ist `x`.
+
+**Bereiche** (Tests des Checkers, mit Schritt 2 und 3): Zufällige Enden ergeben einen Typ (`Float`, Literal, eine Grenze,
+`And` aus zwei Grenzen).
+
+- **Hülle:** Jeder Wert, der den Typ erfüllt, liegt in `getFloatRange`.
+- **Kein vergessener `Error`:** Enthält der Rückgabetyp für zwei Operandentypen kein `Error`, läuft die Rechnung mit
+  keinem Wertepaar aus diesen Typen über. Gezogen werden immer auch die Enden. Das ist die wichtigste Eigenschaft: Auf
+  ihr beruht, dass der Emitter `a + b` ohne Prüfung ausgibt.
+- **Kein überflüssiger `Error`:** Enthält er `Error`, läuft mindestens eine Kombination der Enden über. Das gilt für zwei
+  Operanden ohne Lücken im Typ, weil die Enden inklusive sind. Bei einem Divisor über die Null hinweg zählen `±5e-324`
+  als Enden.
+
+Die Tests zu Bereichen rufen die Typfunktionen direkt auf, ohne je Runde Code zu parsen, damit die Suite schnell bleibt.
+Generator und Helfer brauchen dann zwei Testdateien und ziehen nach `src/test-util.ts` um, soweit sie nicht an der
+Runtime hängen.
 
 ## Messung
 

@@ -186,6 +186,12 @@ AST-basiertes Migrationswerkzeug (`migrate-*.mjs`), dessen Kopfkommentar das Vor
 - Tests bleiben ohne IO: Code über `createInMemoryHost` laden (Ausnahme: `core-lib.jul`). Die Suite
   läuft in ~0,35 s und wird bei jeder Änderung aufgerufen, ein neuer Test darf sie nicht spürbar
   verlangsamen. Teure Fälle gehören in den Bench oder in eigene Skripte.
+- **Property-Tests, wo eine Regel für alle Werte gilt**, zusätzlich zu den Beispielen: Hin- und Rückweg
+  (`parseJson(toJson(x))`), Rechengesetze, Vergleich mit einer einfachen Referenz, und jede Zusage, auf
+  die sich eine andere Stelle ungeprüft verlässt (der Emitter lässt eine Prüfung weg, weil der Typ sie
+  ausschließt). Nicht, wenn die Eigenschaft nur die Implementierung nachbaut. Ein `it` je Eigenschaft,
+  fester Seed, Randwerte im Generator, keine Library. Vorlage: „Eigenschaften“ in `runtime.test.ts`.
+  Ein gefundener Fehler kommt zusätzlich als Beispiel in die Suite.
 - Bugfix per Test: erst den Test schreiben, der mit dem ungefixten Code fehlschlägt, und laufen
   lassen. Er muss aus dem erwarteten Grund rot sein (die Behauptung schlägt fehl, kein Lade- oder
   Tippfehler), erst dann kommt der Fix, ohne Pause dazwischen. Der rote Output gehört in den
