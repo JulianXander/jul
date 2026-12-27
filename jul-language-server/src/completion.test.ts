@@ -522,6 +522,27 @@ x = 1|
 		expect(items.find(item => item.label === 'increment')?.insertText).to.equal('.increment()$0');
 	});
 
+	it('bietet nach dem Punkt hinter einem Parameter die Funktionen an, deren erster Parameter passt', () => {
+		const labels = completionItems(`increment = (a: Integer) => a
+shout = (t: Text) => t
+f = (n: Integer) =>
+	n.|
+`).map(item => item.label);
+		expect(labels).to.include('increment');
+		expect(labels).to.not.include('shout');
+	});
+
+	it('bietet hinter einem Aufruf mit dem Typ eines Parameters die Funktionen an, deren erster Parameter passt', () => {
+		const labels = completionItems(`increment = (a: Integer) => a
+shout = (t: Text) => t
+same = (v: Any) => v
+f = (n: Integer) =>
+	same(n)|
+`).map(item => item.label);
+		expect(labels).to.include('increment');
+		expect(labels).to.not.include('shout');
+	});
+
 	it('schlägt die Felder eines Werts vor, dessen Typ ein Alias ist', () => {
 		const items = completionItems(`Point = [x: Integer y: Integer]
 point: Point = [x = 1 y = 2]

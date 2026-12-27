@@ -6882,6 +6882,14 @@ export function missesUncaughtChoices(rawSource: CompileTimeType, head: CompileT
 }
 
 /**
+ * Die Schranke ohne Alias, mit der Marke. Für Werkzeuge, die die Gestalt eines Werts zeigen oder
+ * durchsehen (Hover, Vervollständigung, Signaturhilfe), ohne daraus einen Typ zu speichern.
+ */
+export function getResolvedUpperBound(rawType: CompileTimeType): UpperBoundViewOf<ResolvedType> {
+	return resolveAlias(upperBoundOf(rawType));
+}
+
+/**
  * Die Zweige der Schranke, je ohne Alias, Never weggelassen. Für eine Einteilung der möglichen Werte, aus
  * der kein Typ entsteht (die Laufzeittests des Branchings). Die Marke verhindert, dass ein Zweig als Typ
  * gespeichert oder Ziel einer Relation wird.

@@ -1,6 +1,6 @@
 import { CheckResult, getTypeInfo } from 'jul-compiler/out/checker/check-result.js';
 import { CompletionItem, CompletionItemKind, InsertTextFormat } from 'vscode-languageserver-types';
-import { asFunctionType, asParametersType, dereferenceNameFromObject, getInstanceFieldsType, isDictionaryLiteralType, isFunctionType, isListType, isParameterReference, isParametersType, subtypeRelation, isTextLiteralType, isTupleType, isTypeOfType, resolveAlias, upperBoundOf, typeToString } from 'jul-compiler/out/checker/type-algebra.js';
+import { asFunctionType, asParametersType, dereferenceNameFromObject, getInstanceFieldsType, isDictionaryLiteralType, isFunctionType, isListType, isParametersType, subtypeRelation, isTextLiteralType, isTupleType, isTypeOfType, resolveAlias, getResolvedUpperBound, typeToString, upperBoundToString } from 'jul-compiler/out/checker/type-algebra.js';
 import {
 	CompileTimeDictionary,
 	CompileTimeType,
@@ -13,7 +13,7 @@ import {
 	SymbolTable,
 	TextLiteralType,
 } from 'jul-compiler/out/syntax-tree.js';
-import { builtInSymbols, findSymbolInScopesWithBuiltIns, getScopeSymbolTypeInfo } from 'jul-compiler/out/checker/checker.js';
+import { builtInSymbols, getScopeSymbolTypeInfo } from 'jul-compiler/out/checker/checker.js';
 import { knownLanguages } from 'jul-compiler/out/parser/parser.js';
 import { isDefined, map } from 'jul-compiler/out/util.js';
 import { getDeclaredResolvedType, getParameterIndex, getResolvedType } from './util.js';
@@ -194,7 +194,7 @@ export function getLambdaCompletionItem(
 		return undefined;
 	}
 	const rawExpectedType = getExpectedArgumentType(checkResult, functionCall, rowIndex, columnIndex);
-	const expectedType = rawExpectedType && asFunctionType(upperBoundOf(rawExpectedType));
+	const expectedType = rawExpectedType && asFunctionType(getResolvedUpperBound(rawExpectedType));
 	const expectedParameters = expectedType && asParametersType(expectedType.ParamsType);
 	if (!expectedParameters) {
 		return undefined;
@@ -646,8 +646,7 @@ function symbolsToCompletionItems(
 				}
 				const symbolTypeInfo = getScopeSymbolTypeInfo(checkResult, symbol);
 				// Angezeigt wird der Typ mit Aliasnamen, gefragt wird der aufgelöste.
-				const displayedType = symbolTypeInfo && upperBoundOf(symbolTypeInfo.type);
-				const symbolType = displayedType && resolveAlias(displayedType);
+				const symbolType = symbolTypeInfo && getResolvedUpperBound(symbolTypeInfo.type);
 				const isFunction = isFunctionType(symbolType);
 				const sortText = getCompletionSortText(name, isTypeSymbol(symbolType), positionKind);
 				const completionItem: CompletionItem = {
@@ -655,7 +654,7 @@ function symbolsToCompletionItems(
 					kind: isFunction
 						? CompletionItemKind.Function
 						: CompletionItemKind.Constant,
-					detail: displayedType && typeToString(displayedType, 0, 0),
+					detail: symbolTypeInfo && upperBoundToString(symbolTypeInfo.type, 0, 0),
 					documentation: symbol.description,
 					sortText: sortText,
 				};
@@ -712,15 +711,8 @@ export function getCompletionItems(
 	//#region infix function call (bei infix function reference)
 	const infixFunctionCall = getInfixFunctionCall(expression);
 	if (infixFunctionCall) {
-		const prefixArgumentTypeRaw = getTypeInfo(checkResult, infixFunctionCall.prefixArgument!)!.type;
-		let prefixArgumentType: CompileTimeType | undefined;
-		if (isParameterReference(prefixArgumentTypeRaw)) {
-			const dereferenced = findSymbolInScopesWithBuiltIns(prefixArgumentTypeRaw.name, scopes);
-			prefixArgumentType = getScopeSymbolTypeInfo(checkResult, dereferenced?.symbol)?.type;
-		}
-		else {
-			prefixArgumentType = prefixArgumentTypeRaw;
-		}
+		// Roh: Ein Parameter ist Quelle der Relation im Filter, die Typalgebra liest seine Schranke selbst.
+		const prefixArgumentType = getTypeInfo(checkResult, infixFunctionCall.prefixArgument!)!.type;
 		// hier wird immer eine Funktion ausgewählt (nie ein Typ) - unabhängig davon, ob
 		// `expression` die Referenz selbst oder der ganze Aufruf ist (siehe getInfixFunctionCall)
 		return symbolsToCompletionItems(checkResult, allScopes, getFirstArgumentSymbolFilter(checkResult, prefixArgumentType), 'value', infixFunctionCall);
@@ -730,8 +722,8 @@ export function getCompletionItems(
 	//#region infix function call hinter einem Wert
 	const valueBeforeCursor = getValueBeforeCursor(expression, rowIndex, columnIndex);
 	if (valueBeforeCursor) {
-		const resultType = getResolvedType(getTypeInfo(checkResult, valueBeforeCursor));
-		const isInfixCandidate = getFirstArgumentSymbolFilter(checkResult, resultType);
+		// Der Wert ist Quelle der Relation im Filter und bleibt deshalb roh.
+		const isInfixCandidate = getFirstArgumentSymbolFilter(checkResult, getTypeInfo(checkResult, valueBeforeCursor)?.type);
 		return symbolsToCompletionItems(
 			checkResult,
 			allScopes,

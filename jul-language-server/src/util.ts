@@ -1,5 +1,5 @@
 import { CheckResult, getExpectedType, getTypeInfo } from 'jul-compiler/out/checker/check-result.js';
-import { asParametersType, dereferenceIndexFromObject, dereferenceNameFromObject, isFunctionType, resolveAlias, upperBoundOf } from 'jul-compiler/out/checker/type-algebra.js';
+import { asParametersType, dereferenceIndexFromObject, dereferenceNameFromObject, getResolvedUpperBound, isFunctionType, resolveAlias } from 'jul-compiler/out/checker/type-algebra.js';
 import { Positioned } from 'jul-compiler/out/compiler-errors.js';
 import { getCheckedEscapableName } from 'jul-compiler/out/parser/parser-utils.js';
 import {
@@ -8,6 +8,7 @@ import {
 	PositionedExpression,
 	ResolvedType,
 	TypeInfo,
+	UpperBoundViewOf,
 } from 'jul-compiler/out/syntax-tree.js';
 import { Range } from 'vscode-languageserver-types';
 import { URI } from 'vscode-uri';
@@ -30,11 +31,11 @@ export function pathToUri(path: string): string {
 }
 
 /**
- * Für Fragen an den Typ (Felder, Parameter, ist es eine Funktion). Auch der Alias ist aufgelöst,
- * zur Anzeige mit Aliasnamen also upperBoundOf allein.
+ * Für Fragen an den Typ (Felder, Parameter, ist es eine Funktion): die Schranke ohne Alias. Zur
+ * Anzeige mit Aliasnamen upperBoundToString.
  */
-export function getResolvedType(typeInfo: TypeInfo | undefined): ResolvedType | undefined {
-	return typeInfo && resolveAlias(upperBoundOf(typeInfo.type));
+export function getResolvedType(typeInfo: TypeInfo | undefined): UpperBoundViewOf<ResolvedType> | undefined {
+	return typeInfo && getResolvedUpperBound(typeInfo.type);
 }
 
 /**

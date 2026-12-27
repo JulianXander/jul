@@ -127,8 +127,14 @@ Stand von (3), (2) und (4):
   unverändert.
 - Feldsymbole für die Navigation umgesetzt: `getDeclaredFieldSymbols` liest bei einem Parameter die Zweige
   der Schranke über `getUpperBoundChoices`, gespeichert werden daraus nur Fundstellen.
-- Offen, jeweils mit einem Typ aus der Schranke als Ergebnis: `getCalledFunctionType` mit der Parameterliste für die Prüfung überzähliger Argumente (blockiert, siehe oben) und im Language Server
-  `getResolvedType` (`util.ts`) und zwei Stellen in `completion.ts`.
+- Language Server umgesetzt: `getResolvedType` liefert die Schranke ohne Alias mit der Marke
+  (`getResolvedUpperBound`), die Vervollständigung zeigt Typen über `upperBoundToString`. Der Filter für
+  Infix-Kandidaten bekommt den Wert vor dem Cursor roh, auch hinter dem Punkt, wo der Server bisher von
+  Hand den deklarierten Typ eines Parameters einsetzte. Zwei neue Wächtertests in `completion.test.ts`.
+- Offen: `getCalledFunctionType` mit der Parameterliste für die Prüfung überzähliger Argumente
+  (blockiert, siehe oben), danach die Tests, die `upperBoundOf` direkt aufrufen (Anzeige in
+  `checker.test.ts` und im Checker-Snapshot über `upperBoundToString`, die Tests der Funktion selbst in
+  `type-algebra.test.ts`).
 
 Reihenfolge: erst die Lecks (1), dann (3), (2) und (4), danach `upperBoundOf` nicht mehr exportieren. Die
 Marke `UpperBoundView` bleibt innerhalb der Typalgebra, solange sie dort Verwechslungen verhindert.
