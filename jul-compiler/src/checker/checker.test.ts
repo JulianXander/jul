@@ -2656,6 +2656,27 @@ f = (state: State) :> Integer =>
 		[Not(GreaterInteger(1))] => 0
 	gameStates.getElement(count.subtract(1))`);
 	});
+	it('add mit festen Zahlen behält den Bezug zur Länge', () => {
+		expectCheck(`f = (values: List(Integer)) :> Integer =>
+	getElement(values values.length().add(1).subtract(1))`);
+		expectCheck(`f = (values: List(Integer)) :> Integer =>
+	getElement(values add(2 values.length() -1).subtract(1))`);
+	});
+	it('add zu einer Länge zeigt hinter das Ende', () => {
+		expectErrorCodes(`f = (values: List(Integer)) :> Integer =>
+	getElement(values values.length().add(1))`, [ErrorCode.returnTypeMismatch]);
+	});
+	it('add behält die Verengung der Länge', () => {
+		expectCheck(`f = (values: List(Integer)) :> Integer =>
+	count = values.length()
+	count ?
+		[Not(GreaterInteger(1))] => 0
+	getElement(values count.add(1).subtract(2))`);
+	});
+	it('add von zwei Längen hat keinen Bezug zu einer Liste', () => {
+		expectErrorCodes(`f = (values: List(Integer)) :> Integer =>
+	getElement(values add(values.length() values.length()).subtract(1))`, [ErrorCode.returnTypeMismatch]);
+	});
 	//#endregion Verengung über Längen-Terme
 	it('Destructuring mit passender Typangabe ist fehlerfrei', () => {
 		expectCheck(`(a: Integer) = [1]
@@ -10999,6 +11020,23 @@ g = (xs: List(Integer)) => xs.beforeLast(0)`, []);
 		expectCodes(`${beforeLast}f = (xs: List(Integer)) => xs.beforeLast(xs.length())`, [ErrorCode.typeNotProven]);
 		expectCodes(`${beforeLast}f = (xs: List(Integer)) => xs.beforeLast(1)`, [ErrorCode.typeNotProven]);
 	});
+	it('eine Grenze hinter dem Ende zählt den Abstand mit', () => {
+		const insertAt = `insertAt = (
+	values: List(Any)
+	index: And(PositiveInteger Not(GreaterInteger(length(values).add(1))))
+) => values
+`;
+		expectCodes(`${insertAt}f = (xs: List(Integer)) => xs.insertAt(xs.length().add(1))
+g = (xs: List(Integer)) => xs.insertAt(xs.length())
+h = (xs: List(Integer)) => xs.insertAt(2)
+i = (xs: List(Integer) index: PositiveInteger) =>
+	index.greaterInteger(xs.length().add(1)) ?
+		[true] => xs
+	xs.insertAt(index)`, []);
+		expectCodes(`${insertAt}f = (xs: List(Integer)) => xs.insertAt(xs.length().add(2))`, [ErrorCode.typeNotProven]);
+		expectCodes(`${insertAt}f = (xs: List(Integer)) => xs.insertAt(3)`, [ErrorCode.typeNotProven]);
+		expectCodes(`${insertAt}f = (xs: List(Integer) ys: List(Integer)) => xs.insertAt(ys.length().add(1))`, [ErrorCode.typeNotProven]);
+	});
 	it('ein zu großes Literal wird am Argument gemeldet', () => {
 		const errors = checkWithUnknown(`${replace}x = [1 2].replace(5 3)`);
 		expect(errors.map(error => [error.code, error.startRowIndex, error.startColumnIndex, error.endColumnIndex]))
@@ -11370,7 +11408,7 @@ describe('berechneter Wert als branch-Kopf', () => {
 		expectErrorCodes(`g = (x: 1) => x
 f = (values: List(Integer) index: PositiveInteger) =>
 	index ?
-		[values.length().add(1)] => 0
+		[values.length().add(values.length())] => 0
 		() => g(index)`, [ErrorCode.argumentTypeMismatch]);
 	});
 	it('Kontrolle: ein Typ als Kopf verengt den Rest', () => {
@@ -11384,7 +11422,7 @@ f = (values: List(Integer) index: PositiveInteger) =>
 		expectResolvedReturnType(`f = (values: List(Integer) index: PositiveInteger) =>
 	index ?
 		[1] => 0
-		[values.length().add(1)] => 1`, 'Or(0 1 Error)');
+		[values.length().add(values.length())] => 1`, 'Or(0 1 Error)');
 	});
 	it('Kontrolle: ein Typ als Kopf macht das branching vollständig', () => {
 		expectResolvedReturnType(`f = (values: List(Integer) index: PositiveInteger) =>
@@ -11395,7 +11433,7 @@ f = (values: List(Integer) index: PositiveInteger) =>
 	it('macht spätere branches nicht unerreichbar', () => {
 		expectErrorCodes(`f = (values: List(Integer) index: PositiveInteger) =>
 	index ?
-		[values.length().add(1)] => 0
+		[values.length().add(values.length())] => 0
 		[5] => 1
 	2`, []);
 	});
@@ -11404,7 +11442,7 @@ f = (values: List(Integer) index: PositiveInteger) =>
 		expectErrorCodes(`g = (x: 1) => x
 f = (values: List(Integer) x: PositiveInteger) =>
 	x ?
-		(y: Not(values.length().add(1))) => g(y)
+		(y: Not(values.length().add(values.length()))) => g(y)
 	0`, [ErrorCode.argumentTypeMismatch]);
 	});
 	it('Kontrolle: Not eines Typs verengt auf das Komplement', () => {
@@ -11414,8 +11452,8 @@ f = (values: List(Integer) x: PositiveInteger) =>
 		(y: Not(GreaterInteger(1))) => g(y)
 	0`, []);
 	});
-	// Zwei berechnete Werte mit gleichem Typ können verschieden sein: Der zweite Kopf ist erreichbar.
-	it('zwei Not berechneter Werte mit gleichem Typ sind nicht dasselbe', () => {
+	// Zwei berechnete Werte können verschieden sein: Der zweite Kopf ist erreichbar.
+	it('zwei Not berechneter Werte sind nicht dasselbe', () => {
 		expectErrorCodes(`f = (values: List(Integer) x: PositiveInteger) =>
 	x ?
 		(y: Not(values.length().add(1))) => 0
@@ -11427,7 +11465,7 @@ f = (values: List(Integer) x: PositiveInteger) =>
 		expectResolvedReturnType(`f = (values: List(Integer) index: PositiveInteger) =>
 	index ?
 		[1] => 0
-		[Or(5 values.length().add(1))] => 1`, 'Or(0 1 Error)');
+		[Or(5 values.length().add(values.length()))] => 1`, 'Or(0 1 Error)');
 	});
 	it('Kontrolle: ein Typ als Kopf macht spätere branches unerreichbar', () => {
 		expectErrorCodes(`f = (values: List(Integer) index: PositiveInteger) =>
@@ -11435,6 +11473,22 @@ f = (values: List(Integer) x: PositiveInteger) =>
 		[GreaterInteger(1)] => 0
 		[5] => 1
 	2`, [ErrorCode.unreachableBranch]);
+	});
+	// Der Typ nennt die Länge, das ändert nichts: Auch das ist nur ein einzelner Wert.
+	it('eine Länge plus Konstante verengt den Rest nicht', () => {
+		const parsed = parseCode(`g = (x: 1) => x
+f = (values: List(Integer) index: PositiveInteger) =>
+	index ?
+		[values.length().add(1)] => 0
+		() => g(index)`, 'dummy.jul');
+		checkTypes(parsed, {}, { warnUnknown: () => true });
+		expect(parsed.checked!.errors.map(error => error.code)).to.deep.equal([ErrorCode.typeNotProven]);
+	});
+	it('eine Länge plus Konstante macht das branching nicht vollständig', () => {
+		expectResolvedReturnType(`f = (values: List(Integer) index: PositiveInteger) =>
+	index ?
+		[1] => 0
+		[values.length().add(1)] => 1`, 'Or(0 1 Error)');
 	});
 });
 

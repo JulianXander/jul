@@ -9,7 +9,7 @@
 	-eine union als quelle wiederholt gleiche detailzeilen in der meldung („Can not assign 0 to GreaterInteger(0).“ zweimal in and-with-placeholder-in-signature-is-not-resolved, ebenso range-unknown-start-is-no-strict-lower-bound)
 	-ein zugriff auf eine typ-eigenschaft als wert hat den typ Any statt Type: And(Or(1 2) TypeOf(p)/ReturnType) in einer signatur warnt JUL5010 („Can not prove that [TypeOf(Or(1 2)) Any] is assignable to (...ChoiceTypes: List(Type))“)
 	-jul-examples/core-lib/aggregate: der arm => curr hat nichts mit dem rückgabetyp TypeOf(fn)/ReturnType zu tun (echter fund, JUL5010)
--längen-terme (docs/backlog/laengen-terme.md): add mit einer konstanten verliert den bezug zur liste (xs.length().add(1) ist GreaterInteger(1)), nur subtract behält ihn. eine eigene funktion mit dem index-typ Not(GreaterInteger(length(values).add(1))) lässt sich deshalb nie beweisen
+-berechneter wert als branch-kopf: [a.multiply(2)] => 0 [a.multiply(3)] => 1 meldet den zweiten zweig und den rest fälschlich als unerreichbar (JUL5152). readValueAsType liest einen bedingten typ (conditional) als ganze menge statt als einen unbekannten wert. das erzeugte js stimmt
 -gebundene und freie parameter-referenzen (docs/entscheidungen.md, Gebundene und freie Parameter-Referenzen), offen:
 	-typfunktionen mit einem funktionstyp als wert (MapElements, bedingte rückgabetypen) rufen den callback beim auswerten auf, statt ihn zu traversieren. prüfen, ob dort immer geöffnet wird (die prüfung auf lose referenzen schlägt in suite und yugioh nicht an)
 	-baut die traversierung einen funktionstyp neu, übernimmt sie prädikat-fakten und contract unverändert: freie referenzen auf eine umgebende funktion darin werden nicht eingesetzt (war vorher genauso)

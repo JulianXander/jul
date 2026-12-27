@@ -3445,6 +3445,7 @@ function describeOperationSource(source: CompileTimeOperationType): CompileTimeT
  * Summe ≥ Σm. Eine List zählt wie ein Argument ihres Elementtyps, denn sie ist nie leer - aber nur
  * bei m ≥ 0, sonst senkt jedes weitere Element die Summe. Ohne Grenze bleibt Integer, auch für
  * Argumente, die nicht sicher Integer sind: Den Rest deckt der catchAll von add ab.
+ * Eine Länge plus feste Zahlen behält den Bezug zur Liste, siehe withShiftedLength.
  * Bleibt stehen, solange ArgsType noch Platzhalter enthält.
  */
 export function addFromTypes(rawArgsType: CompileTimeType): CompileTimeType {
@@ -3478,7 +3479,46 @@ export function addFromTypes(rawArgsType: CompileTimeType): CompileTimeType {
 		}
 		sum += minimum;
 	}
-	return createCompileTimeBoundType('greater', 'integer', createIntegerLiteral(sum - 1n));
+	const bounds = createCompileTimeBoundType('greater', 'integer', createIntegerLiteral(sum - 1n));
+	if (argsType.julType !== 'tuple') {
+		return bounds;
+	}
+	// Länge plus Konstanten: Nur ein einziger Summand darf offen sein.
+	let openSummand: CompileTimeType | undefined;
+	let offset = 0n;
+	for (const elementType of elementTypes) {
+		const summand = resolveAlias(elementType);
+		if (summand.julType === 'integerLiteral') {
+			offset += summand.value;
+			continue;
+		}
+		if (openSummand) {
+			return bounds;
+		}
+		openSummand = summand;
+	}
+	return openSummand
+		? withShiftedLength(openSummand, offset, bounds)
+		: bounds;
+}
+
+/**
+ * Das Ergebnis der Rechnung Wert + offset mit den Zahlengrenzen bounds. Ist der Wert eine Länge, behält
+ * es den Bezug zur Liste, die Grenzen (etwa aus einer Verengung) bleiben daneben stehen
+ * (docs/backlog/laengen-terme.md, Schritt 3). Sonst bleiben nur die Grenzen.
+ */
+function withShiftedLength(rawType: CompileTimeType, offset: bigint, bounds: CompileTimeType): CompileTimeType {
+	const type = resolveAlias(rawType);
+	const length = type.julType === 'and'
+		? type.ChoiceTypes.find(choice => choice.julType === 'lengthOf')
+		: type;
+	if (length?.julType !== 'lengthOf') {
+		return bounds;
+	}
+	const shifted = createCompileTimeLengthOfType(length.Source, length.Offset + offset);
+	return type.julType === 'and'
+		? createNormalizedIntersectionType([shifted, bounds])
+		: shifted;
 }
 
 /**
@@ -3498,23 +3538,10 @@ export function subtractFromTypes(rawMinuendType: CompileTimeType, rawSubtrahend
 		return builtinInteger;
 	}
 	const bounds = subtractBounds(rawMinuendType, rawSubtrahendType);
-	// Länge minus Konstante behält den Bezug zur Liste, die Grenzen (etwa aus einer Verengung)
-	// bleiben daneben stehen (docs/backlog/laengen-terme.md, Schritt 3).
 	const subtrahend = resolveAlias(rawSubtrahendType);
-	if (subtrahend.julType !== 'integerLiteral') {
-		return bounds;
-	}
-	const minuend = resolveAlias(rawMinuendType);
-	const length = minuend.julType === 'and'
-		? minuend.ChoiceTypes.find(choice => choice.julType === 'lengthOf')
-		: minuend;
-	if (length?.julType !== 'lengthOf') {
-		return bounds;
-	}
-	const shifted = createCompileTimeLengthOfType(length.Source, length.Offset - subtrahend.value);
-	return minuend.julType === 'and'
-		? createNormalizedIntersectionType([shifted, bounds])
-		: shifted;
+	return subtrahend.julType === 'integerLiteral'
+		? withShiftedLength(rawMinuendType, -subtrahend.value, bounds)
+		: bounds;
 }
 
 /**
@@ -6470,7 +6497,7 @@ export function readAsType(type: CompileTimeType | undefined): CompileTimeType {
  * Der Typ eines Ausdrucks in Typ-Position (Kopf eines branch, TypeGuard, Ziel von assume, Argument
  * von Not, Or und And). Ein Wert steht dort für "gleich diesem Wert". Exakt ist das nur bei einem
  * Typ (TypeOf) und bei Literalen, auch als Tupel oder Record daraus. Bei einem berechneten Wert
- * ([values.length().add(1)]) ist sein statischer Typ (GreaterInteger(1)) nur die Obermenge des
+ * ([a.length().add(b.length())]) ist sein statischer Typ (GreaterInteger(1)) nur die Obermenge des
  * einen Werts. readAsType liest ihn trotzdem als die ganze Menge, so fing der Kopf zu viel, und Not
  * nahm zu viel heraus (Jul-Fund 96 in yugioh). Hier wird er zu einem Prädikat mit dieser
  * Obermenge und leerer Untermenge: Es verengt, beweist aber nichts. Sein Funktionstyp ist nicht
