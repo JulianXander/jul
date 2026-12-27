@@ -8,8 +8,8 @@ Belegen, dass ein Programm ohne Fehlermeldung zur Laufzeit nur Werte erzeugt, di
 passen. Darauf verlässt sich der Emitter: Er lässt Prüfungen weg, die der Typ ausschließt. Ist der Typ falsch,
 rechnet das Programm still falsch weiter. Fuzzer, Snapshot und Beispieltests finden das nicht allgemein.
 
-Beispiel für einen solchen Fehler: `[1 2].setElement(i §x§)` mit `i: PositiveInteger` hat laut Checker genau zwei
-Elemente, mit `i = 5` hat der Wert fünf.
+Beispiel für einen solchen Fehler (behoben): `[1 2].setElement(i §x§)` mit `i: PositiveInteger` hatte laut Checker
+genau zwei Elemente, mit `i = 5` hatte der Wert fünf.
 
 ## Prüfung
 

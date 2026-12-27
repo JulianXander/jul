@@ -10,6 +10,30 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## setElement verlangt einen Index in der Liste
+
+- **27.12.2026, angenommen** (`setElement` in `core-lib.jul`, `withElementAtFromTypes` und `fitsLengthLimit` in
+  `type-algebra.ts`).
+- **Anlass:** `setElement` verlängerte die Liste, wenn der Index hinter dem Ende lag, und füllte die Lücke mit
+  Empty. Kannte der Checker den Index nicht, stand das nicht im Typ: `[1 2].setElement(i §x§)` galt als Paar,
+  `List(Integer)` blieb `List(Integer)`.
+- **Es gilt:** `index` hat den Typ `And(PositiveInteger Not(GreaterInteger(length(values))))`, die Länge bleibt
+  gleich. Angehängt wird mit `[...values x]`. Ein sicher falscher Index ist ein Fehler am Argument, ein
+  unbewiesener eine Warnung (JUL5010). `values` ist `List(Any)`: Auf einer leeren Liste gibt es keinen gültigen
+  Index, der Fehler zeigt so auf die Liste. Die Laufzeit prüft nichts, wie bei `modulo` und `divide`.
+- **Warum nicht wie `getElement`:** Beim Lesen heißt Empty „hier steht nichts“. Beim Schreiben gibt es kein
+  Ergebnis, das für einen falschen Index richtig wäre.
+- **Verworfen:**
+  - Empty im Elementtyp (`List(Or([] X))`, verlängern wie bisher): Jedes spätere Lesen müsste mit Lücken
+    rechnen. In yugioh 49 Fehler, obwohl alle 98.907 Aufrufe der Tests innerhalb der Liste liegen.
+  - Empty als Ergebnis: nicht unterscheidbar von einer leeren Liste, ihr Inhalt ginge still verloren.
+  - Error als Ergebnis: meldet den Fehler erst, wo das Ergebnis verwendet wird.
+  - Außerhalb nichts ändern (wie Elm und Roc): Ein falscher Index bliebe still.
+  - Grenze `length + 1`: ließe keine Lücken zu, aber ein Index um eins daneben bliebe unbemerkt, und die
+    Länge stünde nicht mehr fest (`[A B].setElement(i x)` wäre ein Paar oder ein Tripel).
+- **Kosten in yugioh:** ein `assume` in `setGameCard`, das 49 Stellen ersetzt. Eine Id ist als Index nur durch
+  eine Invariante des Spiels gültig, das kann der Checker nicht beweisen.
+
 ## Gespeicherte Sichten aufgelöst, die Sicht bleibt in der Typalgebra
 
 - **27.12.2026, angenommen** (umgesetzt, `checker/type-algebra.ts`, `checker/checker.ts`,
