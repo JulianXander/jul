@@ -96,6 +96,26 @@ Stand der Lecks (1):
 - Branch-Abdeckung: kein Leck. `narrowArgumentType` schneidet jeden Teil mit dem rohen Typ des Arguments,
   das Ergebnis bleibt Teilmenge davon. Test `branch-rest-of-parameter-stays-this-parameter` als Wächter.
 
+Stand von (3), (2) und (4):
+- (3) umgesetzt: Die Relationen gegen Boolean, Import, Typguard und Funktion bekommen den rohen Typ. Integer
+  und Float im Emitter fragen `isProvenSubtype`: Ein Ja gilt dort nur ohne Invalid in der Schranke, das
+  `containsAnyType` des Emitters entfällt (Any als Quelle ist ohnehin unbekannt). Keine Regel fehlte.
+- (2) umgesetzt, soweit die Antwort kein Typ ist: Region „Antworten über einen rohen Typ“ in
+  `type-algebra.ts` (Stream ohne Ende, kann Stream enthalten, Any, Regex-Gruppen, Boolean-Literal, als Liste
+  spreadbar, Felder neben Empty, Einzelwert, sicher keine Kollektion, Feld oder Position fehlt nachweislich,
+  Prädikat in einem Typ, Integer-Hülle für den Emitter mit der Listenlänge des Targets als Parameter). Die
+  Helfer dafür zogen aus Checker, Emitter und `stream-lifetime.ts` um. Ein beendeter Stream wird über
+  `describeCollectionByAccesses` gelesen, der Sonderfall für Parameter entfällt.
+- (4) umgesetzt im Compiler: `upperBoundToString`.
+- Zähler core-lib: `upperBoundOf` 3762 → 2421, `assignabilityChecks` 6412 → 6445 (+0,5 %, rohe Quellen
+  laufen über `describeBoundByAccesses`). Beispiele (JS und Meldungen), yugioh und Language-Server-Snapshot
+  unverändert.
+- Offen, jeweils mit einem Typ aus der Schranke als Ergebnis: Branch-Abdeckung (`createBranchCoverage` mit
+  der Schranke der Argumente, `mapBoundType` als obere Näherung), die Laufzeittests in `branch-dispatch.ts`,
+  die Feldsymbole für die Navigation (`getDeclaredFieldSymbols`), `getCalledFunctionType` mit der
+  Parameterliste für die Prüfung überzähliger Argumente (blockiert, siehe oben) und im Language Server
+  `getResolvedType` (`util.ts`) und zwei Stellen in `completion.ts`.
+
 Reihenfolge: erst die Lecks (1), dann (3), (2) und (4), danach `upperBoundOf` nicht mehr exportieren. Die
 Marke `UpperBoundView` bleibt innerhalb der Typalgebra, solange sie dort Verwechslungen verhindert.
 

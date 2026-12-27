@@ -8,6 +8,7 @@ import {
 	CompileTimeComplementType,
 	CompileTimeFields,
 	RegexGroup,
+	CompileTimeLengthOfType,
 	RegexType,
 	CompileTimeOperationType,
 	getOperands,
@@ -6471,6 +6472,33 @@ export function subtypeRelation(type: CompileTimeType, superType: NoUpperBoundVi
 }
 
 /**
+ * Liegt type bewiesen in superType, so dass sich generierter Code darauf verlassen darf? Strenger als
+ * subtypeRelation: Ein schon gemeldeter Fehler (Invalid) passt dort überall, damit er nicht noch einmal
+ * gemeldet wird, über seinen Wert ist aber nichts bekannt.
+ */
+export function isProvenSubtype(type: CompileTimeType, superType: NoUpperBoundView): boolean {
+	return !containsInvalid(upperBoundOf(type), new Set())
+		&& subtypeRelation(type, superType) === 'yes';
+}
+
+function containsInvalid(rawType: CompileTimeType, visited: Set<CompileTimeType>): boolean {
+	if (visited.has(rawType)) {
+		return false;
+	}
+	visited.add(rawType);
+	const type = resolveAlias(rawType);
+	switch (type.julType) {
+		case 'invalid':
+			return true;
+		case 'or':
+		case 'and':
+			return type.ChoiceTypes.some(choiceType => containsInvalid(choiceType, visited));
+		default:
+			return false;
+	}
+}
+
+/**
  * Passt type für keinen Aufrufer zu superType? true bewiesen, false unbekannt oder passt.
  * Die Platzhalter in superType stehen für die Argumente beliebiger Aufrufer. Liegt type nicht in
  * ihrer Schranke, liegt es in keinem Argument, deshalb wird gegen die Schranke geprüft. Ein „passt“
@@ -6487,6 +6515,360 @@ export function fitsNoCaller(type: CompileTimeType, superType: CompileTimeType):
 	}
 	return checkAssignability(type, upperBoundAsTarget(upperBoundOf(superType))).assignable === 'no';
 }
+
+//#region Antworten über einen rohen Typ
+
+/*
+ * Wer etwas über die Werte eines Typs wissen will, fragt hier mit dem rohen Typ. Ein offener Typ wird
+ * dabei über seine Schranke beantwortet, die Schranke selbst verlässt die Typalgebra nicht.
+ */
+
+/** Der Text der Schranke, für Meldungen und Anzeige. */
+export function upperBoundToString(rawType: CompileTimeType, indent: number, depth: number, suppressAlias = false): string {
+	return typeToString(upperBoundOf(rawType), indent, depth, suppressAlias);
+}
+
+/** Ist jeder Wert ein Stream, der nicht endet (oder offen lässt, ob er endet)? */
+export function isInfiniteStream(rawType: CompileTimeType): boolean {
+	const bound = resolveBoundIfOpen(rawType);
+	return bound.julType === 'stream' && !bound.finite;
+}
+
+/** Kann ein Wert einen Stream enthalten, auch in einer Kollektion (`combine$(...sources)`)? */
+export function mayContainStream(rawType: CompileTimeType): boolean {
+	const bound = resolveBoundIfOpen(rawType);
+	switch (bound.julType) {
+		case 'stream':
+			return true;
+		case 'list':
+		case 'dictionary':
+			return mayContainStream(bound.ElementType);
+		case 'tuple':
+			return bound.ElementTypes.some(mayContainStream);
+		case 'dictionaryLiteral':
+			return Object.values(bound.FieldTypes).some(mayContainStream);
+		case 'or':
+		case 'and':
+			return bound.ChoiceTypes.some(mayContainStream);
+		default:
+			return false;
+	}
+}
+
+/**
+ * Die Schranke ohne Alias, aufgelöst nur, wenn der Typ einen Platzhalter enthält: Die Fragen nach
+ * Streams laufen über jeden Aufruf einer Datei, ein geschlossener Typ braucht dafür keinen Cache.
+ */
+function resolveBoundIfOpen(rawType: CompileTimeType): ResolvedType {
+	return resolveAlias(containsPlaceholder(rawType)
+		? upperBoundOf(rawType)
+		: rawType);
+}
+
+/** Ist über die Werte nichts bekannt (Any)? */
+export function isUntyped(rawType: CompileTimeType): boolean {
+	return resolveAlias(upperBoundOf(rawType)).julType === 'any';
+}
+
+/** Die Gruppen einer Regex, undefined wenn sie nicht feststehen oder es keine Regex ist. */
+export function getRegexGroups(rawType: CompileTimeType): readonly RegexGroup[] | undefined {
+	const bound = resolveAlias(upperBoundOf(rawType));
+	return bound.julType === 'regex'
+		? bound.Groups
+		: undefined;
+}
+
+/** Der Wert eines Boolean-Literals, undefined für jeden anderen Typ. */
+export function getBooleanLiteralValue(rawType: CompileTimeType): boolean | undefined {
+	const bound = resolveAlias(upperBoundOf(rawType));
+	return bound.julType === 'booleanLiteral'
+		? bound.value
+		: undefined;
+}
+
+/** Ist jeder Wert eine Liste, ein Tupel oder Empty, lässt er sich also in eine Argumentliste spreaden? */
+export function isSpreadableAsList(rawType: CompileTimeType): boolean {
+	return isBoundSpreadableAsList(upperBoundOf(rawType));
+}
+
+function isBoundSpreadableAsList(bound: CompileTimeType): boolean {
+	const type = resolveAlias(bound);
+	switch (type.julType) {
+		case 'tuple':
+		case 'list':
+		case 'empty':
+			return true;
+		case 'or':
+			return type.ChoiceTypes.every(isBoundSpreadableAsList);
+		default:
+			return false;
+	}
+}
+
+/**
+ * Wie canHaveFields, aber Empty zählt nicht mit: Aus Empty liest jeder Zugriff Empty, über den
+ * Namen wie über die Position. Or([] List(X)) trägt also ebenso wenig benannte Felder wie List(X).
+ */
+export function canHaveFieldsBesideEmpty(rawType: CompileTimeType): boolean {
+	return canBoundHaveFieldsBesideEmpty(upperBoundOf(rawType));
+}
+
+function canBoundHaveFieldsBesideEmpty(bound: CompileTimeType): boolean {
+	const type = resolveAlias(bound);
+	switch (type.julType) {
+		case 'empty':
+			return false;
+		case 'or':
+			return type.ChoiceTypes.some(canBoundHaveFieldsBesideEmpty);
+		default:
+			return canHaveFields(type);
+	}
+}
+
+/**
+ * Bezeichnet der Typ genau einen Wert? Ein Literal, oder die Länge einer Liste mit Längen-Term
+ * (plus Konstante): Der Term gehört zu einem bestimmten, unveränderlichen Wert, seine Länge steht also
+ * fest, auch wenn sie unbekannt ist. Eine Länge ohne Term gilt für jede Liste gleichen Typs. Ebenso
+ * ein Dictionary mit Term: Seine Schlüssel stehen fest (hasField), auch wenn
+ * es leer sein kann (dann hat es keine).
+ */
+export function isSingletonValue(rawType: CompileTimeType): boolean {
+	const type = resolveAlias(upperBoundOf(rawType));
+	switch (type.julType) {
+		case 'booleanLiteral':
+		case 'integerLiteral':
+		case 'floatLiteral':
+		case 'fractionLiteral':
+		case 'textLiteral':
+			return true;
+		case 'dictionary':
+			return type.Keys !== undefined;
+		case 'or': {
+			const dictionaries = type.ChoiceTypes.map(resolveAlias).filter(choice => choice.julType !== 'empty');
+			const first = dictionaries[0];
+			return first?.julType === 'dictionary'
+				&& first.Keys !== undefined
+				&& dictionaries.every(choice => choice.julType === 'dictionary' && choice.Keys === first.Keys);
+		}
+		case 'lengthOf':
+			return isLengthTermOf(type);
+		default:
+			return false;
+	}
+}
+
+export function isLengthTermOf(type: CompileTimeLengthOfType): boolean {
+	const source = resolveAlias(type.Source);
+	return source.julType === 'list'
+		&& source.Length !== undefined;
+}
+
+/**
+ * true, wenn kein Wert dieses Typs eine Argumentkollektion sein kann.
+ * Empty gehört dazu (der Aufruf ohne Argumente) und fällt daher nicht darunter.
+ * Im Zweifel false: nicht aufgelöste Typen und Never bleiben ungemeldet.
+ */
+export function isDefinitelyNotCollectionType(rawType: CompileTimeType): boolean {
+	return isBoundDefinitelyNotCollection(upperBoundOf(rawType));
+}
+
+function isBoundDefinitelyNotCollection(bound: CompileTimeType): boolean {
+	const type = resolveAlias(bound);
+	switch (type.julType) {
+		case 'blob':
+		case 'boolean':
+		case 'booleanLiteral':
+		case 'date':
+		case 'float':
+		case 'floatLiteral':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
+		case 'function':
+		case 'bound':
+		case 'integer':
+		case 'integerLiteral':
+		case 'text':
+		case 'textLiteral':
+			return true;
+		case 'or':
+			// nur wenn keiner der Choices eine Kollektion sein kann
+			return type.ChoiceTypes.every(isBoundDefinitelyNotCollection);
+		default:
+			// and bleibt bewusst draußen: ein unbewohnter Schnitt wäre sonst ein Fehler
+			return false;
+	}
+}
+
+/**
+ * Kann dieser Typ überhaupt Positionen tragen?
+ * Gegenstück zu canHaveFields, mit derselben Zweifelsregel.
+ */
+function canHaveIndexes(rawType: CompileTimeType): boolean {
+	const type = resolveAlias(rawType);
+	switch (type.julType) {
+		case 'boolean':
+		case 'booleanLiteral':
+		case 'dictionary':
+		case 'dictionaryLiteral':
+		case 'float':
+		case 'floatLiteral':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
+		case 'integer':
+		case 'integerLiteral':
+		case 'text':
+		case 'textLiteral':
+			return false;
+		default:
+			return true;
+	}
+}
+
+/**
+ * Fehlt die Position index in jedem Wert nachweislich? notList: Die Art trägt keine Positionen, outOfRange:
+ * Die Länge steht fest und reicht nicht. undefined: Die Position kann da sein.
+ */
+export function getIndexAbsence(rawSource: CompileTimeType, index: number): 'notList' | 'outOfRange' | undefined {
+	const bound = upperBoundOf(rawSource);
+	if (dereferenceIndexFromObject(index, bound) !== undefined) {
+		return undefined;
+	}
+	if (!canHaveIndexes(bound)) {
+		return 'notList';
+	}
+	return hasKnownLength(bound)
+		? 'outOfRange'
+		: undefined;
+}
+
+/**
+ * Fehlt das Feld name in jedem Wert nachweislich? notDictionary: Die Art trägt keine Felder. typeProperty:
+ * Die Feldmenge steht fest, name ist aber eine Eigenschaft des Typs (TypeOf(…)/name). missing: Die
+ * Feldmenge steht fest, name fehlt. undefined: Das Feld kann da sein.
+ */
+export function getFieldAbsence(
+	rawSource: CompileTimeType,
+	name: string,
+): 'notDictionary' | 'typeProperty' | 'missing' | undefined {
+	const bound = upperBoundOf(rawSource);
+	if (dereferenceNameFromObject(name, bound) !== undefined) {
+		return undefined;
+	}
+	if (!canHaveFields(bound)) {
+		return 'notDictionary';
+	}
+	if (!hasKnownFields(bound)) {
+		return undefined;
+	}
+	return isTypePropertyOfValue(resolveAlias(bound).julType, name)
+		? 'typeProperty'
+		: 'missing';
+}
+
+/** Die kleinste und größte ganze Zahl eines Typs, beide inklusive, undefined = offen oder nicht ablesbar. */
+export interface IntegerHull {
+	min?: bigint;
+	max?: bigint;
+}
+
+/**
+ * Die Hülle der ganzen Zahlen eines Typs, für den Emitter: Anders als getIntegerRange auch mit Grenzen, deren
+ * Wert selbst ein Typ mit Bereich ist (Not(GreaterInteger(length(values))) im Index von map), und mit Lücken
+ * (Or(1 3) ergibt 1 bis 3). Die größte Länge einer Liste gibt das Target vor (maxLength), sie steht deshalb in
+ * keinem Typ. Betrachtet nur die ganzen Zahlen des Typs: Der Aufrufer weiß schon, dass der Ausdruck ein
+ * Integer ist.
+ */
+export function getIntegerHull(rawType: CompileTimeType, maxLength: bigint): IntegerHull {
+	return getIntegerHullOfBound(upperBoundOf(rawType), maxLength, new Set());
+}
+
+function getIntegerHullOfBound(rawType: CompileTimeType, maxLength: bigint, visiting: Set<CompileTimeType>): IntegerHull {
+	if (visiting.has(rawType)) {
+		return {};
+	}
+	visiting.add(rawType);
+	const bounds = getIntegerHullUnguarded(resolveAlias(rawType), maxLength, visiting);
+	visiting.delete(rawType);
+	return bounds;
+}
+
+function getIntegerHullUnguarded(type: CompileTimeType, maxLength: bigint, visiting: Set<CompileTimeType>): IntegerHull {
+	switch (type.julType) {
+		case 'integerLiteral':
+			return { min: type.value, max: type.value };
+		case 'bound': {
+			if (type.Family !== 'integer') {
+				return {};
+			}
+			// x > V ≥ m heißt x ≥ m + 1, x < V ≤ n heißt x ≤ n - 1.
+			const valueBounds = getIntegerHullOfBound(type.Value, maxLength, visiting);
+			return type.Relation === 'greater'
+				? { min: addToHullEnd(valueBounds.min, 1n) }
+				: { max: addToHullEnd(valueBounds.max, -1n) };
+		}
+		case 'not': {
+			const source = resolveAlias(type.SourceType);
+			if (source.julType !== 'bound'
+				|| source.Family !== 'integer') {
+				return {};
+			}
+			const valueBounds = getIntegerHullOfBound(source.Value, maxLength, visiting);
+			return source.Relation === 'greater'
+				? { max: valueBounds.max }
+				: { min: valueBounds.min };
+		}
+		case 'lengthOf':
+			return { min: type.Offset, max: maxLength + type.Offset };
+		case 'and': {
+			const result: IntegerHull = {};
+			for (const choiceType of type.ChoiceTypes) {
+				const choiceBounds = getIntegerHullOfBound(choiceType, maxLength, visiting);
+				if (choiceBounds.min !== undefined
+					&& (result.min === undefined || choiceBounds.min > result.min)) {
+					result.min = choiceBounds.min;
+				}
+				if (choiceBounds.max !== undefined
+					&& (result.max === undefined || choiceBounds.max < result.max)) {
+					result.max = choiceBounds.max;
+				}
+			}
+			return result;
+		}
+		case 'or': {
+			let min: bigint | undefined;
+			let max: bigint | undefined;
+			let first = true;
+			for (const choiceType of type.ChoiceTypes) {
+				const choiceBounds = getIntegerHullOfBound(choiceType, maxLength, visiting);
+				if (first) {
+					min = choiceBounds.min;
+					max = choiceBounds.max;
+					first = false;
+					continue;
+				}
+				min = min === undefined || choiceBounds.min === undefined
+					? undefined
+					: choiceBounds.min < min ? choiceBounds.min : min;
+				max = max === undefined || choiceBounds.max === undefined
+					? undefined
+					: choiceBounds.max > max ? choiceBounds.max : max;
+			}
+			return { min: min, max: max };
+		}
+		default:
+			return {};
+	}
+}
+
+function addToHullEnd(bound: bigint | undefined, offset: bigint): bigint | undefined {
+	return bound === undefined
+		? undefined
+		: bound + offset;
+}
+
+//#endregion Antworten über einen rohen Typ
 
 /**
  * Die Schranken-Sicht als Ziel einer Relation. Verlässlich ist dann nur ein „passt nicht“, gewollt
@@ -7810,11 +8192,22 @@ function getDefaultTypeError(sourceType: CompileTimeType, targetType: CompileTim
 }
 
 /**
+ * Taugt ein Wert dieses Typs als Prädikat in einem Typ? undefined, wenn er keine Funktion ist. Regel wie
+ * bei checkAssignabilityForPredicateFunction.
+ */
+export function checkPredicateFunction(rawType: CompileTimeType): TypeAssignability | undefined {
+	const bound = resolveAlias(upperBoundOf(rawType));
+	return isFunctionType(bound)
+		? checkAssignabilityForPredicateFunction(bound)
+		: undefined;
+}
+
+/**
  * Jede Funktion ist als Typ zulässig, die true liefern kann und rein ist: Identität und Faltung
  * setzen voraus, dass sie für denselben Wert immer dasselbe liefert. Unbekannte Reinheit ist
  * keine Ablehnung, gefaltet wird dann nur nicht.
  */
-export function checkAssignabilityForPredicateFunction(functionType: CompileTimeFunctionType): TypeAssignability {
+function checkAssignabilityForPredicateFunction(functionType: CompileTimeFunctionType): TypeAssignability {
 	if (functionType.purity === 'impure') {
 		return {
 			assignable: 'no',

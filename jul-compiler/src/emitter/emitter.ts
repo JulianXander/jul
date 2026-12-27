@@ -28,7 +28,7 @@ import { extname } from '../path-util.js';
 import { getPathExpression, getPathFromImport as getImportedPath, isImportFunction, isImportFunctionCall, isNamedFunction } from '../parser/parser.js';
 import { getAssertCallArguments, getCheckedEscapableName, getJunction, getTestCallArguments, julHasDefaultExport } from '../parser/parser-utils.js';
 import { BranchDispatch, BranchTest, getAssumeTest, getBranchDispatch, JsKind, LiteralValue } from '../checker/branch-dispatch.js';
-import { containsPlaceholder, isFunctionType, isParametersType, subtypeRelation, resolveAlias, upperBoundOf, typeToString, readValueAsType } from '../checker/type-algebra.js';
+import { containsPlaceholder, getIntegerHull, isFunctionType, isParametersType, isProvenSubtype, resolveAlias, typeToString, readValueAsType, type IntegerHull } from '../checker/type-algebra.js';
 import { AssertValues, getAssertValues } from './assert-values.js';
 import { classifyCopySource, copyingBuiltinNames } from './copy-sites.js';
 
@@ -983,7 +983,7 @@ function isTsImport(importExpression: ParseFunctionCall): boolean {
 
 /** Der Typ eines Exports im Typ eines importierten Moduls (ein Record der Exporte) */
 function getModuleFieldType(moduleType: CompileTimeType, name: string): CompileTimeType | undefined {
-	const resolved = resolveAlias(upperBoundOf(moduleType));
+	const resolved = resolveAlias(moduleType);
 	return resolved.julType === 'dictionaryLiteral'
 		? resolved.FieldTypes[name]
 		: undefined;
@@ -2382,7 +2382,7 @@ function integerArithmeticCallToJs(checkResult: CheckResult, expression: ParseFu
 			isPrimary: operand.type === 'reference'
 				|| operand.type === 'access'
 				|| /^-?\d+n?$/.test(js),
-			bounds: getExpressionIntegerBounds(checkResult, operand),
+			bounds: getExpressionIntegerHull(checkResult, operand),
 		};
 	});
 	return emitted.reduce((accumulator, operand) => integerOperationToJs(operator, accumulator, operand)).js;
@@ -2415,7 +2415,7 @@ interface EmittedIntegerOperand {
 	js: string;
 	/** Braucht als Operand von + - * keine Klammern. */
 	isPrimary: boolean;
-	bounds: IntegerBounds;
+	bounds: IntegerHull;
 }
 
 /**
@@ -2428,9 +2428,9 @@ function integerOperationToJs(
 	right: EmittedIntegerOperand,
 ): EmittedIntegerOperand {
 	const bounds = getIntegerOperationBounds(operator.helperJs, left.bounds, right.bounds);
-	if (!isSafeIntegerBounds(left.bounds)
-		|| !isSafeIntegerBounds(right.bounds)
-		|| !isSafeIntegerBounds(bounds)) {
+	if (!isSafeIntegerHull(left.bounds)
+		|| !isSafeIntegerHull(right.bounds)
+		|| !isSafeIntegerHull(bounds)) {
 		return {
 			js: `${operator.helperJs}(${left.js}, ${right.js})`,
 			isPrimary: true,
@@ -2462,112 +2462,17 @@ function integerOperationToJs(
  * Die Grenzen eines Integer-Ausdrucks laut Typ, beide inklusive, undefined = offen oder nicht ablesbar
  * (docs/integer-darstellung.md).
  */
-interface IntegerBounds {
-	min?: bigint;
-	max?: bigint;
-}
-
-function getExpressionIntegerBounds(checkResult: CheckResult, expression: ParseExpression): IntegerBounds {
+function getExpressionIntegerHull(checkResult: CheckResult, expression: ParseExpression): IntegerHull {
 	const typeInfo = getTypeInfo(checkResult, expression);
 	return typeInfo
-		? getIntegerBounds(upperBoundOf(typeInfo.type), new Set())
+		? getIntegerHull(typeInfo.type, maxJsLength)
 		: {};
 }
 
 /** JS-Arrays und -Strings haben höchstens 2^32 - 1 Elemente. */
 const maxJsLength = 4294967295n;
 
-/**
- * Wie getIntegerMinimum/getIntegerMaximum der Typ-Algebra, aber mit Grenzen, deren Wert selbst ein Typ mit Bereich
- * ist (Not(GreaterInteger(length(values))) im Index von map), und mit der Obergrenze einer Länge im JS-Target. Die
- * gehört nicht in die Typ-Algebra: Sie hängt vom Target ab und stünde sonst in jedem angezeigten Typ.
- * Betrachtet nur die ganzen Zahlen des Typs: Der Aufrufer weiß schon, dass der Ausdruck ein Integer ist.
- */
-function getIntegerBounds(rawType: CompileTimeType, visiting: Set<CompileTimeType>): IntegerBounds {
-	if (visiting.has(rawType)) {
-		return {};
-	}
-	visiting.add(rawType);
-	const bounds = getIntegerBoundsUnguarded(resolveAlias(rawType), visiting);
-	visiting.delete(rawType);
-	return bounds;
-}
-
-function getIntegerBoundsUnguarded(type: CompileTimeType, visiting: Set<CompileTimeType>): IntegerBounds {
-	switch (type.julType) {
-		case 'integerLiteral':
-			return { min: type.value, max: type.value };
-		case 'bound': {
-			if (type.Family !== 'integer') {
-				return {};
-			}
-			// x > V ≥ m heißt x ≥ m + 1, x < V ≤ n heißt x ≤ n - 1.
-			const valueBounds = getIntegerBounds(type.Value, visiting);
-			return type.Relation === 'greater'
-				? { min: addBound(valueBounds.min, 1n) }
-				: { max: addBound(valueBounds.max, -1n) };
-		}
-		case 'not': {
-			const source = resolveAlias(type.SourceType);
-			if (source.julType !== 'bound'
-				|| source.Family !== 'integer') {
-				return {};
-			}
-			const valueBounds = getIntegerBounds(source.Value, visiting);
-			return source.Relation === 'greater'
-				? { max: valueBounds.max }
-				: { min: valueBounds.min };
-		}
-		case 'lengthOf':
-			return { min: type.Offset, max: maxJsLength + type.Offset };
-		case 'and': {
-			const result: IntegerBounds = {};
-			for (const choiceType of type.ChoiceTypes) {
-				const choiceBounds = getIntegerBounds(choiceType, visiting);
-				if (choiceBounds.min !== undefined
-					&& (result.min === undefined || choiceBounds.min > result.min)) {
-					result.min = choiceBounds.min;
-				}
-				if (choiceBounds.max !== undefined
-					&& (result.max === undefined || choiceBounds.max < result.max)) {
-					result.max = choiceBounds.max;
-				}
-			}
-			return result;
-		}
-		case 'or': {
-			let min: bigint | undefined;
-			let max: bigint | undefined;
-			let first = true;
-			for (const choiceType of type.ChoiceTypes) {
-				const choiceBounds = getIntegerBounds(choiceType, visiting);
-				if (first) {
-					min = choiceBounds.min;
-					max = choiceBounds.max;
-					first = false;
-					continue;
-				}
-				min = min === undefined || choiceBounds.min === undefined
-					? undefined
-					: choiceBounds.min < min ? choiceBounds.min : min;
-				max = max === undefined || choiceBounds.max === undefined
-					? undefined
-					: choiceBounds.max > max ? choiceBounds.max : max;
-			}
-			return { min: min, max: max };
-		}
-		default:
-			return {};
-	}
-}
-
-function addBound(bound: bigint | undefined, offset: bigint): bigint | undefined {
-	return bound === undefined
-		? undefined
-		: bound + offset;
-}
-
-function getIntegerOperationBounds(helperJs: string, left: IntegerBounds, right: IntegerBounds): IntegerBounds {
+function getIntegerOperationBounds(helperJs: string, left: IntegerHull, right: IntegerHull): IntegerHull {
 	switch (helperJs) {
 		case '_addInteger':
 			return {
@@ -2602,7 +2507,7 @@ function getIntegerOperationBounds(helperJs: string, left: IntegerBounds, right:
 	}
 }
 
-function isSafeIntegerBounds(bounds: IntegerBounds): boolean {
+function isSafeIntegerHull(bounds: IntegerHull): boolean {
 	return bounds.min !== undefined
 		&& bounds.max !== undefined
 		&& bounds.min >= -maxSafeBigInt
@@ -2610,39 +2515,16 @@ function isSafeIntegerBounds(bounds: IntegerBounds): boolean {
 }
 
 /** Ein Produkt ist -0, wenn ein Faktor 0 und der andere negativ ist. Nur mit bekannten Grenzen aufrufen. */
-function mayProduceNegativeZero(left: IntegerBounds, right: IntegerBounds): boolean {
-	const containsZero = (bounds: IntegerBounds) => bounds.min! <= 0n && bounds.max! >= 0n;
+function mayProduceNegativeZero(left: IntegerHull, right: IntegerHull): boolean {
+	const containsZero = (bounds: IntegerHull) => bounds.min! <= 0n && bounds.max! >= 0n;
 	return (containsZero(left) && right.min! < 0n)
 		|| (containsZero(right) && left.min! < 0n);
 }
 
-/** Laut Typ sicher ein Integer. Any und unbekannte Typen zählen nicht: Die Teilmengenprüfung ist für Any permissiv. */
+/** Laut Typ sicher ein Integer. */
 function isIntegerTyped(checkResult: CheckResult, expression: ParseExpression): boolean {
 	const typeInfo = getTypeInfo(checkResult, expression);
-	if (!typeInfo) {
-		return false;
-	}
-	const type = upperBoundOf(typeInfo.type);
-	return !containsAnyType(type, new Set())
-		&& subtypeRelation(type, builtinInteger) === 'yes';
-}
-
-function containsAnyType(rawType: CompileTimeType, visited: Set<CompileTimeType>): boolean {
-	if (visited.has(rawType)) {
-		return false;
-	}
-	visited.add(rawType);
-	const type = resolveAlias(rawType);
-	switch (type.julType) {
-		case 'any':
-		case 'invalid':
-			return true;
-		case 'or':
-		case 'and':
-			return type.ChoiceTypes.some(choiceType => containsAnyType(choiceType, visited));
-		default:
-			return false;
-	}
+	return !!typeInfo && isProvenSubtype(typeInfo.type, builtinInteger);
 }
 
 //#endregion Integer-Arithmetik
@@ -2699,12 +2581,7 @@ function getFloatOperator(expression: ParseFunctionCall) {
 /** Ist der Wert sicher ein endlicher Float (oder ein Integer im sicheren Bereich), zur Laufzeit also eine number? */
 function isFloatTyped(checkResult: CheckResult, expression: ParseExpression): boolean {
 	const typeInfo = getTypeInfo(checkResult, expression);
-	if (!typeInfo) {
-		return false;
-	}
-	const type = upperBoundOf(typeInfo.type);
-	return !containsAnyType(type, new Set())
-		&& subtypeRelation(type, builtinFloat) === 'yes';
+	return !!typeInfo && isProvenSubtype(typeInfo.type, builtinFloat);
 }
 
 //#endregion Float-Arithmetik

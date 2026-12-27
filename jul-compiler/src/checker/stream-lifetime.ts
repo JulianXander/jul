@@ -7,10 +7,9 @@ import {
 	ParseFunctionCall,
 	ParseValueExpression,
 	PositionedExpression,
-	ResolvedType,
 } from '../syntax-tree.js';
 import { last } from '../util.js';
-import { resolveAlias, upperBoundOf } from './type-algebra.js';
+import { isInfiniteStream, mayContainStream } from './type-algebra.js';
 
 /**
  * Lebensdauer von Streams, siehe docs/stream-lifetimes.md: Ein Stream aus einer Quelle, die nicht
@@ -175,14 +174,18 @@ function reportInBody(
  * Argument zu bekommen. Mit Stream-Argument ist er eine Ableitung und endet mit seinen Quellen.
  */
 function isStreamSource(checkResult: CheckResult, call: ParseFunctionCall): boolean {
-	if (!isStreamWithoutEnd(getTypeInfo(checkResult, call)?.type)) {
+	const callType = getTypeInfo(checkResult, call)?.type;
+	if (!callType || !isInfiniteStream(callType)) {
 		return false;
 	}
 	const argumentValues = [
 		...(call.prefixArgument ? [call.prefixArgument] : []),
 		...getArgumentValues(call.arguments),
 	];
-	return !argumentValues.some(argument => containsStream(getTypeInfo(checkResult, argument)?.type));
+	return !argumentValues.some(argument => {
+		const argumentType = getTypeInfo(checkResult, argument)?.type;
+		return !!argumentType && mayContainStream(argumentType);
+	});
 }
 
 function getArgumentValues(args: ParseFunctionCall['arguments']): ParseValueExpression[] {
@@ -197,57 +200,6 @@ function getArgumentValues(args: ParseFunctionCall['arguments']): ParseValueExpr
 		default:
 			return [];
 	}
-}
-
-/**
- * Aufgelöst wird nur, was noch auf etwas anderes verweist. Ein konkreter Typ wie eine Funktion
- * oder ein Text wird nie zum Stream, der Durchgang läuft über jeden Aufruf der Datei.
- */
-function resolveIfPlaceholder(type: CompileTimeType): ResolvedType {
-	switch (type.julType) {
-		case 'parameterReference':
-		case 'access':
-		case 'alias':
-			// upperBoundOf hält vor dem Ziel eines Alias an, ein Stream-Alias als Rückgabetyp
-			// wäre sonst kein Stream.
-			return resolveAlias(upperBoundOf(type));
-		default:
-			return type;
-	}
-}
-
-/**
- * Auch eine Kollektion von Streams zählt, etwa `combine$(...sources)`.
- */
-function containsStream(type: CompileTimeType | undefined): boolean {
-	if (!type) {
-		return false;
-	}
-	const resolved = resolveIfPlaceholder(type);
-	switch (resolved.julType) {
-		case 'stream':
-			return true;
-		case 'list':
-		case 'dictionary':
-			return containsStream(resolved.ElementType);
-		case 'tuple':
-			return resolved.ElementTypes.some(containsStream);
-		case 'dictionaryLiteral':
-			return Object.values(resolved.FieldTypes).some(containsStream);
-		case 'or':
-		case 'and':
-			return resolved.ChoiceTypes.some(containsStream);
-		default:
-			return false;
-	}
-}
-
-function isStreamWithoutEnd(type: CompileTimeType | undefined): boolean {
-	if (!type) {
-		return false;
-	}
-	const resolved = resolveIfPlaceholder(type);
-	return resolved.julType === 'stream' && !resolved.finite;
 }
 
 /**

@@ -9,7 +9,6 @@ import {
 	CompileTimeDictionaryLiteralType,
 	CompileTimeFields,
 	CompileTimeFunctionType,
-	CompileTimeLengthOfType,
 	CompileTimeType,
 	ResolvedType,
 	createCompileTimeConcatType,
@@ -25,7 +24,6 @@ import {
 	createCompileTimeTupleType,
 	createCompileTimeTypeOfType,
 	createCompileTimeValueAsType,
-	createCompileTimeAccessType,
 	ConditionalTypeBranch,
 	createParameterReference,
 	createParametersType,
@@ -120,7 +118,6 @@ import {
 	addFromTypes,
 	subtractFromTypes,
 	floatResultFromTypes,
-	canHaveFields,
 	concatFromTypes,
 	createConditionalType,
 	createNormalizedIntersectionType,
@@ -142,8 +139,6 @@ import {
 	hasTermChoice,
 	eraseValueTerms,
 	getNamedAccess,
-	hasKnownFields,
-	hasKnownLength,
 	asDictionaryLiteralType,
 	asParametersType,
 	getWrittenParameters,
@@ -157,7 +152,7 @@ import {
 	isUnnamedParameters,
 	isTupleType,
 	checkAssignability,
-	checkAssignabilityForPredicateFunction,
+	checkPredicateFunction,
 	checkAssignabilityUnderCondition,
 	joinTypeAssignabilities,
 	isTypePropertyOfValue,
@@ -167,6 +162,17 @@ import {
 	mapElementsFromTypes,
 	resolveAlias,
 	upperBoundOf,
+	upperBoundToString,
+	isUntyped,
+	getRegexGroups,
+	getBooleanLiteralValue,
+	isSpreadableAsList,
+	canHaveFieldsBesideEmpty,
+	isSingletonValue,
+	isLengthTermOf,
+	isDefinitelyNotCollectionType,
+	getIndexAbsence,
+	getFieldAbsence,
 	resolveValueTerms,
 	setInstanceFieldsType,
 	splitReceiver,
@@ -629,48 +635,6 @@ function dereferenceType(checkResult: CheckResult, reference: ParseReference, sc
 		foundSymbol: foundSymbol,
 		isBuiltIn: isBuiltIn,
 	};
-}
-
-/**
- * Wie canHaveFields, aber Empty zählt nicht mit: Aus Empty liest jeder Zugriff Empty, über den
- * Namen wie über die Position. Or([] List(X)) trägt also ebenso wenig benannte Felder wie List(X).
- */
-function canHaveFieldsBesideEmpty(rawType: CompileTimeType): boolean {
-	const type = resolveAlias(rawType);
-	switch (type.julType) {
-		case 'empty':
-			return false;
-		case 'or':
-			return type.ChoiceTypes.some(canHaveFieldsBesideEmpty);
-		default:
-			return canHaveFields(type);
-	}
-}
-
-/**
- * Kann dieser Typ überhaupt Positionen tragen?
- * Gegenstück zu canHaveFields, mit derselben Zweifelsregel.
- */
-function canHaveIndexes(rawType: CompileTimeType): boolean {
-	const type = resolveAlias(rawType);
-	switch (type.julType) {
-		case 'boolean':
-		case 'booleanLiteral':
-		case 'dictionary':
-		case 'dictionaryLiteral':
-		case 'float':
-		case 'floatLiteral':
-		case 'fraction':
-		case 'decimal':
-		case 'fractionLiteral':
-		case 'integer':
-		case 'integerLiteral':
-		case 'text':
-		case 'textLiteral':
-			return false;
-		default:
-			return true;
-	}
 }
 
 export function findSymbolInScopesWithBuiltIns(name: string, scopes: SymbolTable[]): {
@@ -1304,18 +1268,17 @@ function withCompletedStream(typeInfo: TypeInfo, scope: SymbolTable, name: strin
 		return typeInfo;
 	}
 	const rawType = typeInfo.type;
-	const resolved = resolveAlias(upperBoundOf(rawType));
-	if (resolved.julType !== 'stream' || resolved.finite) {
+	// Ist der Stream selbst ein Platzhalter (ein Parameter), bleibt auch sein Wertetyp einer
+	// (TypeOf(x)/ValueType) und wird erst am Aufruf konkret.
+	const stream = resolveAlias(containsPlaceholder(rawType)
+		? describeCollectionByAccesses(rawType)
+		: rawType);
+	if (stream.julType !== 'stream' || stream.finite) {
 		return typeInfo;
 	}
-	// Ist der Stream selbst ein Platzhalter (ein Parameter), bleibt auch sein Wertetyp einer
-	// (TypeOf(x)/ValueType) und wird erst am Aufruf konkret. Aufgelöst wäre er hier der deklarierte.
-	const valueType = rawType.julType === 'parameterReference' || rawType.julType === 'access'
-		? readAsType(createCompileTimeAccessType(createCompileTimeTypeOfType(rawType), 'ValueType'))
-		: resolved.ValueType;
 	return {
 		...typeInfo,
-		type: createCompileTimeStreamType(valueType, true),
+		type: createCompileTimeStreamType(stream.ValueType, true),
 	};
 }
 
@@ -2168,7 +2131,7 @@ function getPredicateFacts(
 	// auch der Error eines nicht erschöpfenden branchings matchen, für einen Wert, den kein
 	// branch nennt - ifTrue wäre dann zu klein. Steht hinter den Formprüfungen, weil es die
 	// einzige teure Bedingung ist.
-	if (subtypeRelation(upperBoundOf(returnType), builtinBoolean) !== 'yes') {
+	if (subtypeRelation(returnType, builtinBoolean) !== 'yes') {
 		return undefined;
 	}
 	const ifTrueTypes: CompileTimeType[] = [];
@@ -2248,7 +2211,7 @@ function getPredicateFactsFromCall(
 ): PredicateFacts | undefined {
 	const facts = getParameterFactsOfCall(checkResult, call, parameterName);
 	if (!facts
-		|| subtypeRelation(upperBoundOf(returnType), builtinBoolean) !== 'yes') {
+		|| subtypeRelation(returnType, builtinBoolean) !== 'yes') {
 		return undefined;
 	}
 	return facts;
@@ -2367,7 +2330,7 @@ function getPredicateCall(checkResult: CheckResult, call: ParseFunctionCall): Pr
 	const hasOnlySingletonOthers = args.every((otherArgument, index) =>
 		index === parameterIndex
 		|| (getTypeInfo(checkResult, otherArgument) !== undefined
-			&& isSingletonValue(resolveAlias(upperBoundOf(getTypeInfo(checkResult, otherArgument)!.type)))));
+			&& isSingletonValue(getTypeInfo(checkResult, otherArgument)!.type)));
 	if (!hasOnlySingletonOthers) {
 		return undefined;
 	}
@@ -2419,43 +2382,6 @@ function getConditionCall(
 		&& definition.value?.type === 'functionCall'
 		? definition.value
 		: undefined;
-}
-
-/**
- * Bezeichnet der Typ genau einen Wert? Ein Literal, oder die Länge einer Liste mit Längen-Term
- * (plus Konstante): Der Term gehört zu einem bestimmten, unveränderlichen Wert, seine Länge steht also
- * fest, auch wenn sie unbekannt ist. Eine Länge ohne Term gilt für jede Liste gleichen Typs. Ebenso
- * ein Dictionary mit Term: Seine Schlüssel stehen fest (hasField), auch wenn
- * es leer sein kann (dann hat es keine).
- */
-function isSingletonValue(type: ResolvedType): boolean {
-	switch (type.julType) {
-		case 'booleanLiteral':
-		case 'integerLiteral':
-		case 'floatLiteral':
-		case 'fractionLiteral':
-		case 'textLiteral':
-			return true;
-		case 'dictionary':
-			return type.Keys !== undefined;
-		case 'or': {
-			const dictionaries = type.ChoiceTypes.map(resolveAlias).filter(choice => choice.julType !== 'empty');
-			const first = dictionaries[0];
-			return first?.julType === 'dictionary'
-				&& first.Keys !== undefined
-				&& dictionaries.every(choice => choice.julType === 'dictionary' && choice.Keys === first.Keys);
-		}
-		case 'lengthOf':
-			return isLengthTermOf(type);
-		default:
-			return false;
-	}
-}
-
-function isLengthTermOf(type: CompileTimeLengthOfType): boolean {
-	const source = resolveAlias(type.Source);
-	return source.julType === 'list'
-		&& source.Length !== undefined;
 }
 
 /**
@@ -2988,7 +2914,7 @@ function inferType(
 				// fest (a/x), und die Position ginge verloren. Schließt der Typ der Quelle benannte
 				// Felder aus, ist jedes Argument ein Array, gelesen wird also über die Position.
 				const readsByPosition = awaitsCallSite(valueType)
-					&& !canHaveFieldsBesideEmpty(upperBoundOf(valueType));
+					&& !canHaveFieldsBesideEmpty(valueType);
 				const fieldType = (readsByPosition
 					? dereferenceKeyFromRawSource(index + 1, valueType)
 					: dereferenceKeyFromRawSource(referenceName, valueType)
@@ -2997,7 +2923,7 @@ function inferType(
 					allFieldsResolved = false;
 					errors.push({
 						code: ErrorCode.dereferenceFailed,
-						message: `Failed to dereference '${referenceName}' in type ${typeToString(upperBoundOf(valueType), 0, 0)}`,
+						message: `Failed to dereference '${referenceName}' in type ${upperBoundToString(valueType, 0, 0)}`,
 						startRowIndex: field.startRowIndex,
 						startColumnIndex: field.startColumnIndex,
 						endRowIndex: field.endRowIndex,
@@ -3234,7 +3160,7 @@ function inferType(
 			// Wie typeNotProven nur mit warnUnknown. Ein rekursiver Aufruf sieht den eigenen Typ erst nach
 			// dem Rumpf: bis dahin ist er Any, aber nicht unsicher.
 			if (checkContext.warnUnknown
-				&& resolveAlias(upperBoundOf(getTypeInfo(checkContext.result, functionExpression)!.type)).julType === 'any'
+				&& isUntyped(getTypeInfo(checkContext.result, functionExpression)!.type)
 				&& !(functionExpression.type === 'reference'
 					&& isSelfReference(functionExpression, functionExpression.name.name))) {
 				errors.push({
@@ -3783,18 +3709,18 @@ function inferType(
 					if (nestedKey.name < 1) {
 						return { type: builtinInvalid };
 					}
-					const dereferencedType = dereferenceKeyFromRawSource(nestedKey.name, getTypeInfo(checkContext.result, source)!.type)?.type;
+					const rawSourceType = getTypeInfo(checkContext.result, source)!.type;
+					const dereferencedType = dereferenceKeyFromRawSource(nestedKey.name, rawSourceType)?.type;
 					if (!dereferencedType) {
-						const sourceType = upperBoundOf(getTypeInfo(checkContext.result, source)!.type);
 						// Zwei verschiedene Aussagen: die Art passt nicht zur Quelle (beweisbar
 						// falsch, unabhängig von der Länge) oder der Index liegt daneben (nur
 						// beweisbar, wenn die Länge feststeht).
-						const kindMismatch = !canHaveIndexes(sourceType);
-						if (kindMismatch || hasKnownLength(sourceType)) {
-							const baseMessage = `Failed to dereference index ${nestedKey.name} in type ${typeToString(sourceType, 0, 0)}`;
+						const absence = getIndexAbsence(rawSourceType, nestedKey.name);
+						if (absence) {
+							const baseMessage = `Failed to dereference index ${nestedKey.name} in type ${upperBoundToString(rawSourceType, 0, 0)}`;
 							errors.push({
 								code: ErrorCode.dereferenceFailed,
-								message: kindMismatch
+								message: absence === 'notList'
 									? `${baseMessage}. An index needs a List.`
 									: baseMessage,
 								startRowIndex: nestedKey.startRowIndex,
@@ -3814,31 +3740,24 @@ function inferType(
 					if (!fieldName) {
 						return { type: builtinAny };
 					}
-					const sourceType = upperBoundOf(getTypeInfo(checkContext.result, source)!.type);
-					// Gespeichert wird der Zugriff auf den rohen Typ. Die Schranke sagt nur, ob das Feld
-					// nachweislich fehlt.
-					const dereferencedType = dereferenceKeyFromRawSource(fieldName, getTypeInfo(checkContext.result, source)!.type)?.type;
-					const resolvedDereferencedType = dereferenceNameFromObject(fieldName, sourceType);
+					// Gespeichert wird der Zugriff auf den rohen Typ.
+					const rawSourceType = getTypeInfo(checkContext.result, source)!.type;
+					const dereferencedType = dereferenceKeyFromRawSource(fieldName, rawSourceType)?.type;
+					// Ein Zugriff über einen offenen Verweis liefert immer einen aufgeschobenen Knoten, nie
+					// undefined. Das ist richtig, solange das Feld da sein kann, würde ein nachweislich
+					// fehlendes Feld aber verschleiern (die Quelle ist ein Parameter mit vollständig
+					// bekanntem Typ). Gemeldet wird nur, was nachweislich fehlt, sonst würde aus „weiß ich
+					// nicht“ ein „gibt es nicht“.
 					if (!dereferencedType
-						|| (awaitsCallSite(dereferencedType) && !resolvedDereferencedType)) {
-						// Ein Zugriff über einen unaufgelösten Verweis (parameterReference/
-						// access) liefert selbst IMMER einen aufgeschobenen Knoten, nie
-						// undefined - richtig fürs echte Generic-Warten, würde ein konkret
-						// fehlendes Feld sonst aber für immer verschleiern (die Quelle ist z.B.
-						// ein Funktionsparameter mit bereits vollständig bekanntem Typ). Deshalb
-						// zusätzlich am AUFGELÖSTEN Typ prüfen, ob das Feld dort nachweislich fehlt.
-						// Entweder passt die Art nicht zur Quelle, oder das Feld fehlt - letzteres
-						// nur melden, wenn der Quelltyp seine Feldmenge kennt. Sonst würde aus
-						// "weiß ich nicht" ein "gibt es nicht" und jeder noch unaufgelöste Typ
-						// lieferte Falschfehler.
-						const kindMismatch = !canHaveFields(sourceType);
-						if (kindMismatch || hasKnownFields(sourceType)) {
-							const baseMessage = `Failed to dereference field '${fieldName}' in type ${typeToString(sourceType, 0, 0)}`;
+						|| awaitsCallSite(dereferencedType)) {
+						const absence = getFieldAbsence(rawSourceType, fieldName);
+						if (absence) {
+							const baseMessage = `Failed to dereference field '${fieldName}' in type ${upperBoundToString(rawSourceType, 0, 0)}`;
 							errors.push({
 								code: ErrorCode.dereferenceFailed,
-								message: kindMismatch
+								message: absence === 'notDictionary'
 									? `${baseMessage}. A field name needs a Dictionary.`
-									: isTypePropertyOfValue(resolveAlias(sourceType).julType, fieldName)
+									: absence === 'typeProperty'
 										? `${baseMessage}. ${fieldName} is a property of the type: TypeOf(…)/${fieldName}.`
 										: baseMessage,
 								startRowIndex: nestedKey.startRowIndex,
@@ -3850,11 +3769,9 @@ function inferType(
 							return { type: builtinInvalid };
 						}
 						if (!dereferencedType) {
-							// Weder roh noch aufgelöst entscheidbar - abwarten wie bisher.
+							// Weder roh noch aufgelöst entscheidbar: abwarten.
 							return { type: builtinAny };
 						}
-						// Nicht entscheidbar (weder Fehler noch Erfolg bewiesen): der aufgeschobene
-						// Platzhalter bleibt stehen, genau wie vor dieser zusätzlichen Prüfung.
 					}
 					return { type: dereferencedType };
 				}
@@ -4118,8 +4035,7 @@ function inferRegexLiteralType(
 			parts.push({ groups: [] });
 			return;
 		}
-		const resolved = resolveAlias(upperBoundOf(partType));
-		parts.push({ groups: resolved.julType === 'regex' ? resolved.Groups : undefined });
+		parts.push({ groups: getRegexGroups(partType) });
 	});
 	const analysis = analyzeRegex(parts);
 	const reportAtLiteral = (code: ErrorCode, message: string) => {
@@ -4622,7 +4538,7 @@ function checkImportType(
 	const importedType = importedDocument.untyped
 		? getUntypedFileType(importedDocument)
 		: getImportedType(importedDocument);
-	const assignability = checkAssignability(upperBoundOf(importedType), declaredType);
+	const assignability = checkAssignability(importedType, declaredType);
 	if (assignability.assignable === 'yes') {
 		return;
 	}
@@ -5407,17 +5323,17 @@ function checkConstantAssert(
 	if (argTypes?.length !== 2) {
 		return;
 	}
-	const conditionType = resolveAlias(upperBoundOf(argTypes[1]!));
-	if (conditionType.julType !== 'booleanLiteral') {
+	const condition = getBooleanLiteralValue(argTypes[1]!);
+	if (condition === undefined) {
 		return;
 	}
 	if (isTestFilePath(filePath)) {
-		if (!conditionType.value) {
+		if (!condition) {
 			errors.push(getTestFailsError(checkResult, call));
 		}
 		return;
 	}
-	errors.push(conditionType.value
+	errors.push(condition
 		? {
 			code: ErrorCode.assertConditionAlwaysTrue,
 			message: 'The condition of assert is always true, the assert checks nothing.',
@@ -5559,7 +5475,7 @@ function getFoldedCallText(checkResult: CheckResult, call: ParseFunctionCall): s
 	if (!argTypes) {
 		return undefined;
 	}
-	const argsText = argTypes.map(argType => typeToString(upperBoundOf(argType), 0, 1)).join(' ');
+	const argsText = argTypes.map(argType => upperBoundToString(argType, 0, 1)).join(' ');
 	return `${functionExpression.name.name}(${argsText})`;
 }
 
@@ -5871,8 +5787,8 @@ function checkSpreadArgument(
 			? writtenArgs.fields.filter((field): field is ParseSpreadValueExpression => field.type === 'spread')
 			: [];
 	spreads.forEach(spread => {
-		const sourceType = getTypeInfo(checkResult, spread.value) && upperBoundOf(getTypeInfo(checkResult, spread.value)!.type);
-		if (sourceType && getSpreadElementTypes(sourceType)) {
+		const sourceType = getTypeInfo(checkResult, spread.value)?.type;
+		if (sourceType && isSpreadableAsList(sourceType)) {
 			return;
 		}
 		errors.push({
@@ -5900,13 +5816,13 @@ function checkParamsTypeIsCollection(
 	if (params.type === 'parameters') {
 		return;
 	}
-	const paramsType = readAsType(getTypeInfo(checkResult, params) && upperBoundOf(getTypeInfo(checkResult, params)!.type));
+	const paramsType = readAsType(getTypeInfo(checkResult, params)?.type);
 	if (!isDefinitelyNotCollectionType(paramsType)) {
 		return;
 	}
 	errors.push({
 		code: ErrorCode.paramsTypeIsNotCollection,
-		message: `Expected the params type to describe an argument collection. Did you mean [${typeToString(paramsType, 0, 0)}]?`,
+		message: `Expected the params type to describe an argument collection. Did you mean [${upperBoundToString(paramsType, 0, 0)}]?`,
 		startRowIndex: params.startRowIndex,
 		startColumnIndex: params.startColumnIndex,
 		endRowIndex: params.endRowIndex,
@@ -5931,13 +5847,10 @@ function checkTypeHeadPredicates(
 		if (value.type === 'spread') {
 			return;
 		}
-		const valueType = getTypeInfo(checkResult, value) && resolveAlias(upperBoundOf(getTypeInfo(checkResult, value)!.type));
-		if (!isFunctionType(valueType)) {
-			return;
-		}
-		const assignability = checkAssignabilityForPredicateFunction(valueType);
+		const valueType = getTypeInfo(checkResult, value)?.type;
+		const assignability = valueType && checkPredicateFunction(valueType);
 		// TODO warnen bei unbekannter assignability?
-		if (assignability.assignable === 'no') {
+		if (assignability?.assignable === 'no') {
 			errors.push({
 				code: ErrorCode.typeGuardIsNotType,
 				message: assignability.error.getMessage(),
@@ -5948,39 +5861,6 @@ function checkTypeHeadPredicates(
 			});
 		}
 	});
-}
-
-/**
- * true, wenn kein Wert dieses Typs eine Argumentkollektion sein kann.
- * Empty gehört dazu (der Aufruf ohne Argumente) und fällt daher nicht darunter.
- * Im Zweifel false: nicht aufgelöste Typen und Never bleiben ungemeldet.
- */
-function isDefinitelyNotCollectionType(rawType: CompileTimeType): boolean {
-	const type = resolveAlias(rawType);
-	switch (type.julType) {
-		case 'blob':
-		case 'boolean':
-		case 'booleanLiteral':
-		case 'date':
-		case 'float':
-		case 'floatLiteral':
-		case 'fraction':
-		case 'decimal':
-		case 'fractionLiteral':
-		case 'function':
-		case 'bound':
-		case 'integer':
-		case 'integerLiteral':
-		case 'text':
-		case 'textLiteral':
-			return true;
-		case 'or':
-			// nur wenn keiner der Choices eine Kollektion sein kann
-			return type.ChoiceTypes.every(isDefinitelyNotCollectionType);
-		default:
-			// and bleibt bewusst draußen: ein unbewohnter Schnitt wäre sonst ein Fehler
-			return false;
-	}
 }
 
 function setFunctionRefForParams(
@@ -6164,7 +6044,7 @@ function reportUnknown(
 	checkContext.file.errors.push({
 		code: ErrorCode.typeNotProven,
 		message: `${subject} type can not be verified.
-Can not prove that ${typeToString(upperBoundOf(source), 0, 1, true)} is assignable to ${typeToString(upperBoundOf(target), 0, 1)}.`,
+Can not prove that ${upperBoundToString(source, 0, 1, true)} is assignable to ${upperBoundToString(target, 0, 1)}.`,
 		startRowIndex: position.startRowIndex,
 		startColumnIndex: position.startColumnIndex,
 		endRowIndex: position.endRowIndex,
@@ -6390,7 +6270,7 @@ function checkTypeGuardIsType(
 	typeGuard: ParseValueExpression,
 	errors: CompilerError[],
 ): void {
-	const typeGuardType = upperBoundOf(getTypeInfo(checkResult, typeGuard)!.type);
+	const typeGuardType = getTypeInfo(checkResult, typeGuard)!.type;
 	const typeGuardAssignability = checkAssignability(typeGuardType, builtinType);
 	if (typeGuardAssignability.assignable === 'no') {
 		errors.push({
@@ -6475,7 +6355,7 @@ function checkIsFunction(
 	message: string,
 	errors: CompilerError[],
 ): boolean {
-	const functionAssignability = checkAssignability(upperBoundOf(getTypeInfo(checkResult, expression)!.type), anyFunctionType);
+	const functionAssignability = checkAssignability(getTypeInfo(checkResult, expression)!.type, anyFunctionType);
 	if (functionAssignability.assignable === 'no') {
 		errors.push({
 			code: code,
