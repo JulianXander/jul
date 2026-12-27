@@ -6316,14 +6316,13 @@ function checkBranchingFallback(
 			reportAt(argumentPosition, 'a cheap test needs exactly one argument without spread');
 			return;
 		case 'argumentType':
-			reportAt(argumentPosition, `the argument type ${result.whole ? 'is' : 'contains'} ${typeToString(result.uncheckable, 0, 1)}`);
+			reportAt(argumentPosition, `the argument type ${result.whole ? 'is' : 'contains'} ${result.uncheckable}`);
 			return;
 		case 'branchHead':
 			reportAt(getBranchHeadPosition(branching.branches[result.branchIndex]!), 'this branch is not a function with a single type as head');
 			return;
 		case 'branchTest': {
-			const remaining = result.remaining.map(type => typeToString(type, 0, 1)).join(' ');
-			reportAt(getBranchHeadPosition(branching.branches[result.branchIndex]!), `no cheap test separates ${typeToString(result.head, 0, 1)} from ${remaining}`);
+			reportAt(getBranchHeadPosition(branching.branches[result.branchIndex]!), `no cheap test separates ${result.head} from ${result.remaining.join(' ')}`);
 			return;
 		}
 	}

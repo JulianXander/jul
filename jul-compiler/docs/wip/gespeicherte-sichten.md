@@ -119,9 +119,14 @@ Stand von (3), (2) und (4):
   - Verworfen: jede Stelle nach den Zweigen ihrer Schranke zerlegen (`Or(And(x []) And(x Integer))`), damit
     die Abdeckung die Zweige ohne Schranke sieht. Richtig, aber in yugioh `assignabilityChecks` +21 %,
     `upperBoundOf` +75 %, Laufzeit +11 %.
-- Offen, jeweils mit einem Typ aus der Schranke als Ergebnis: die Laufzeittests in `branch-dispatch.ts`,
-  die Feldsymbole für die Navigation (`getDeclaredFieldSymbols`), `getCalledFunctionType` mit der
-  Parameterliste für die Prüfung überzähliger Argumente (blockiert, siehe oben) und im Language Server
+- Laufzeittests des Branchings umgesetzt: `branch-dispatch.ts` bekommt den rohen Typ und liest die Zweige
+  der Schranke über `getUpperBoundChoices`, mit der Marke `UpperBoundView`. Die Gründe für den Rückfall
+  auf `_branch` tragen Text statt Typen, der Kopf eines `assume` bleibt roh, das Ziel einer Relation ist
+  dort als `NoUpperBoundView` getippt. Ein Feld eines Zweigs trägt die Marke nicht mehr. Der Dispatch
+  liest daraus nur Literalwerte, das bleibt Disziplin. Zähler, Snapshots, Beispiele und das yugioh-Bundle
+  unverändert.
+- Offen, jeweils mit einem Typ aus der Schranke als Ergebnis: die Feldsymbole für die Navigation
+  (`getDeclaredFieldSymbols`), `getCalledFunctionType` mit der Parameterliste für die Prüfung überzähliger Argumente (blockiert, siehe oben) und im Language Server
   `getResolvedType` (`util.ts`) und zwei Stellen in `completion.ts`.
 
 Reihenfolge: erst die Lecks (1), dann (3), (2) und (4), danach `upperBoundOf` nicht mehr exportieren. Die

@@ -6881,6 +6881,16 @@ export function missesUncaughtChoices(rawSource: CompileTimeType, head: CompileT
 			|| subtypeRelation(choice, caught) === 'yes');
 }
 
+/**
+ * Die Zweige der Schranke, je ohne Alias, Never weggelassen. Für eine Einteilung der möglichen Werte, aus
+ * der kein Typ entsteht (die Laufzeittests des Branchings). Die Marke verhindert, dass ein Zweig als Typ
+ * gespeichert oder Ziel einer Relation wird.
+ */
+export function getUpperBoundChoices(rawType: CompileTimeType): UpperBoundView[] {
+	return getResolvedChoices(upperBoundOf(rawType))
+		.filter(choice => choice.julType !== 'never') as UpperBoundView[];
+}
+
 //#endregion Antworten über einen rohen Typ
 
 /**

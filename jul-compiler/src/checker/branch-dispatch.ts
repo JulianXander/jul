@@ -6,8 +6,10 @@ import {
 	ResolvedType,
 	ParseValueExpression,
 	getOwnField,
+	NoUpperBoundView,
+	UpperBoundView,
 } from '../syntax-tree.js';
-import { isFunctionType, isParametersType, subtypeRelation, resolveAlias, upperBoundOf } from './type-algebra.js';
+import { getUpperBoundChoices, isFunctionType, isParametersType, subtypeRelation, resolveAlias, typeToString } from './type-algebra.js';
 
 /**
  * Welcher Test zur Laufzeit reicht, um die branches eines branchings auseinanderzuhalten.
@@ -84,9 +86,9 @@ export interface BranchDispatch {
 export type BranchFallback =
 	| { reason: 'arguments'; }
 	/** whole: uncheckable ist der ganze Argumenttyp, nicht nur ein Teil davon */
-	| { reason: 'argumentType'; uncheckable: CompileTimeType; whole: boolean; }
+	| { reason: 'argumentType'; uncheckable: string; whole: boolean; }
 	| { reason: 'branchHead'; branchIndex: number; }
-	| { reason: 'branchTest'; branchIndex: number; head: CompileTimeType; remaining: CompileTimeType[]; }
+	| { reason: 'branchTest'; branchIndex: number; head: string; remaining: string[]; }
 	| { reason: 'unknown'; }
 	;
 
@@ -115,15 +117,16 @@ export function getBranchDispatchOrFallback(checkResult: CheckResult, branching:
 	if (!argument) {
 		return { reason: 'arguments' };
 	}
-	const argumentType = getTypeInfo(checkResult, argument) && upperBoundOf(getTypeInfo(checkResult, argument)!.type);
+	const argumentType = getTypeInfo(checkResult, argument)?.type;
 	if (!argumentType) {
 		return { reason: 'unknown' };
 	}
-	let remaining = getMembers(argumentType);
+	const choices = getUpperBoundChoices(argumentType);
+	let remaining = getMembers(choices);
 	if (!remaining) {
-		const uncheckable = findUndispatchableType(argumentType);
+		const uncheckable = choices.find(choice => !getJsKinds(choice));
 		return uncheckable
-			? { reason: 'argumentType', uncheckable: uncheckable, whole: uncheckable === resolveAlias(argumentType) }
+			? { reason: 'argumentType', uncheckable: typeToString(uncheckable, 0, 1), whole: choices.length === 1 }
 			: { reason: 'unknown' };
 	}
 	const tests: BranchTest[] = [];
@@ -142,7 +145,12 @@ export function getBranchDispatchOrFallback(checkResult: CheckResult, branching:
 		}
 		const step = getBranchStep(remaining, requirement.type);
 		if (!step) {
-			return { reason: 'branchTest', branchIndex: branchIndex, head: requirement.type, remaining: remaining };
+			return {
+				reason: 'branchTest',
+				branchIndex: branchIndex,
+				head: typeToString(requirement.type, 0, 1),
+				remaining: remaining.map(member => typeToString(member, 0, 1)),
+			};
 		}
 		if (!step.remaining.length) {
 			// Der branch fängt jeden noch möglichen Wert, auch wenn sein Test das allein nicht
@@ -170,11 +178,12 @@ export function getBranchDispatchOrFallback(checkResult: CheckResult, branching:
  * undefined: Die Typen geben keinen billigeren Test her als den vollen Check.
  */
 export function getAssumeTest(valueType: CompileTimeType, targetType: CompileTimeType): BranchTest | undefined {
-	const members = getMembers(upperBoundOf(valueType));
+	const members = getMembers(getUpperBoundChoices(valueType));
 	if (!members) {
 		return undefined;
 	}
-	const requirement = getRequirementForType(resolveAlias(upperBoundOf(targetType)));
+	// Der Kopf ist Ziel der Relationen und bleibt deshalb roh, wie ein Branch-Kopf.
+	const requirement = getRequirementForType(resolveAlias(targetType));
 	if (!requirement) {
 		return undefined;
 	}
@@ -254,7 +263,7 @@ function getRequirementForType(type: ResolvedType | undefined): BranchRequiremen
  * partial: Ein Glied im Rest kann zum Teil gefangen sein (Text bei Kopf Or(§a§ §b§)). Der Test ist
  * trotzdem für jeden Wert exakt, aber der Rest ist keine Teilung der Glieder, siehe getNotStep.
  */
-type BranchStep = { test: BranchTest; remaining: CompileTimeType[]; partial?: boolean; };
+type BranchStep = { test: BranchTest; remaining: UpperBoundView[]; partial?: boolean; };
 
 /**
  * Teilt die noch möglichen Glieder in die, die der branch sicher fängt, und die, die er sicher
@@ -264,7 +273,7 @@ type BranchStep = { test: BranchTest; remaining: CompileTimeType[]; partial?: bo
  * PositiveInteger reicht x !== undefined, der Vergleich wäre überflüssig.
  */
 function getBranchStep(
-	remaining: CompileTimeType[],
+	remaining: UpperBoundView[],
 	required: ResolvedType,
 ): BranchStep | undefined {
 	if (required.julType === 'not') {
@@ -283,7 +292,7 @@ function getBranchStep(
  * die folgenden branches, aber nie falsch.
  */
 function getNotStep(
-	remaining: CompileTimeType[],
+	remaining: UpperBoundView[],
 	source: CompileTimeType,
 ): BranchStep | undefined {
 	const sourceStep = getBranchStep(remaining, resolveAlias(source));
@@ -326,7 +335,7 @@ function negateBranchTest(test: BranchTest): BranchTest {
  * (GreaterInteger(count)), hat keinen Literalwert und bleibt beim vollen Check.
  */
 function getBoundStep(
-	remaining: CompileTimeType[],
+	remaining: UpperBoundView[],
 	required: ResolvedType,
 ): BranchStep | undefined {
 	if (required.julType !== 'bound') {
@@ -363,7 +372,7 @@ function getBoundStep(
  * zum Teil gefangen: Der Vergleich bekommt die Werte seiner Art, das Glied bleibt im Rest (partial).
  */
 function getSingletonStep(
-	remaining: CompileTimeType[],
+	remaining: UpperBoundView[],
 	required: CompileTimeType,
 ): BranchStep | undefined {
 	const requiredValues = getSingletonValues(required);
@@ -373,7 +382,7 @@ function getSingletonStep(
 		return undefined;
 	}
 	const caughtValues: Array<LiteralValue | undefined> = [];
-	const missed: CompileTimeType[] = [];
+	const missed: UpperBoundView[] = [];
 	// Die Laufzeitarten der Glieder, die keine Einzelwerte sind und Werte des Kopfs haben können
 	const openKinds = new Set<JsKind>();
 	let partial = false;
@@ -452,7 +461,7 @@ function getLiteralJsKind(value: LiteralValue | undefined): JsKind {
 }
 
 function getKindStep(
-	remaining: CompileTimeType[],
+	remaining: UpperBoundView[],
 	required: ResolvedType,
 ): BranchStep | undefined {
 	const literal = getLiteralValue(required);
@@ -468,8 +477,8 @@ function getKindStep(
 	if (!requiredKinds) {
 		return undefined;
 	}
-	const caught: CompileTimeType[] = [];
-	const missed: CompileTimeType[] = [];
+	const caught: UpperBoundView[] = [];
+	const missed: UpperBoundView[] = [];
 	let undecided = false;
 	for (const member of remaining) {
 		const memberKinds = getJsKinds(member);
@@ -580,7 +589,7 @@ function getKindsCost(kinds: Set<JsKind>): number | undefined {
  * im Kopf, entscheidet das Feld nicht. Glieder ohne Felder (Empty, Zahlen, Text) liefern beim Zugriff
  * undefined und sind damit sicher verfehlt, siehe isFieldlessFor.
  */
-function getFieldTest(remaining: CompileTimeType[], required: CompileTimeType): BranchTest | undefined {
+function getFieldTest(remaining: UpperBoundView[], required: CompileTimeType): BranchTest | undefined {
 	const requiredRecords = getRecordChoices(required);
 	if (!requiredRecords) {
 		return undefined;
@@ -705,59 +714,16 @@ function isFieldlessFor(type: CompileTimeType, name: string): boolean {
  * hineinschauen (Laufzeitart, Literal), bleibt es trotzdem brauchbar: Or([] List(Any)) mit Kopf
  * [Empty] wird zu x === undefined. Im Kopf schadet Any nicht, ihn erfüllt jeder Wert.
  */
-function isProvenSubtype(member: CompileTimeType, required: CompileTimeType): boolean {
+function isProvenSubtype(member: CompileTimeType, required: NoUpperBoundView): boolean {
 	return !findUncheckableType(member, new Set())
 		&& subtypeRelation(member, required) === 'yes';
 }
 
-/**
- * Die Glieder eines Or, Aliase aufgelöst, Never entfernt. undefined, wenn ein Glied keine
- * bekannte Laufzeitart hat.
- */
-function getMembers(type: CompileTimeType): CompileTimeType[] | undefined {
-	const resolved = resolveAlias(type);
-	switch (resolved.julType) {
-		case 'never':
-			return [];
-		case 'or': {
-			const members: CompileTimeType[] = [];
-			for (const choiceType of resolved.ChoiceTypes) {
-				const choiceMembers = getMembers(choiceType);
-				if (!choiceMembers) {
-					return undefined;
-				}
-				members.push(...choiceMembers);
-			}
-			return members;
-		}
-		default:
-			return getJsKinds(resolved)
-				? [resolved]
-				: undefined;
-	}
-}
-
-/**
- * Nur für den Hinweis, wenn getMembers undefined liefert: das Glied ohne bekannte Laufzeitart.
- */
-function findUndispatchableType(type: CompileTimeType): CompileTimeType | undefined {
-	const resolved = resolveAlias(type);
-	switch (resolved.julType) {
-		case 'never':
-			return undefined;
-		case 'or':
-			for (const choiceType of resolved.ChoiceTypes) {
-				const found = findUndispatchableType(choiceType);
-				if (found) {
-					return found;
-				}
-			}
-			return undefined;
-		default:
-			return getJsKinds(resolved)
-				? undefined
-				: resolved;
-	}
+/** Die Zweige der Schranke als Glieder. undefined, wenn ein Glied keine bekannte Laufzeitart hat. */
+function getMembers(choices: UpperBoundView[]): UpperBoundView[] | undefined {
+	return choices.every(choice => getJsKinds(choice))
+		? choices
+		: undefined;
 }
 
 const numberKinds = new Set<JsKind>(['number', 'bigint']);
