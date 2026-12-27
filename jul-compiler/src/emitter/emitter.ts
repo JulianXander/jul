@@ -28,7 +28,7 @@ import { extname } from '../path-util.js';
 import { getPathExpression, getPathFromImport as getImportedPath, isImportFunction, isImportFunctionCall, isNamedFunction } from '../parser/parser.js';
 import { getAssertCallArguments, getCheckedEscapableName, getJunction, getTestCallArguments, julHasDefaultExport } from '../parser/parser-utils.js';
 import { BranchDispatch, BranchTest, getAssumeTest, getBranchDispatch, JsKind, LiteralValue } from '../checker/branch-dispatch.js';
-import { containsPlaceholder, getIntegerHull, isFunctionType, isParametersType, isProvenSubtype, resolveAlias, typeToString, readValueAsType, type IntegerHull } from '../checker/type-algebra.js';
+import { containsPlaceholder, getIntegerHull, isFunctionType, isParametersType, isProvenSubtype, isTypePlaceholder, resolveAlias, typeToString, readValueAsType, type IntegerHull } from '../checker/type-algebra.js';
 import { AssertValues, getAssertValues } from './assert-values.js';
 import { classifyCopySource, copyingBuiltinNames } from './copy-sites.js';
 
@@ -3169,8 +3169,8 @@ function stringToJs(value: string): string {
  * assume ist die Identität. Unter jul test (checkAssertions) prüft es seine Behauptung, aber nur so weit,
  * wie der statische Typ des Werts sie offen lässt: Bei Or([] GameCard) und Ziel GameCard reicht
  * value !== undefined (getAssumeTest). Nur wenn der statische Typ nichts hergibt, prüft
- * _checkAssume den ganzen Typ. Ein Zieltyp, der von einem Parameter abhängt, wird nicht geprüft:
- * Sein emittierter Ausdruck ist zur Laufzeit kein verlässlicher Typwert.
+ * _checkAssume den ganzen Typ. Ein Zieltyp, dessen emittierter Ausdruck zur Laufzeit kein verlässlicher
+ * Typwert ist, wird nicht geprüft (isRuntimeTypeValue).
  */
 function assumeCallToJs(
 	checkResult: CheckResult,
@@ -3193,7 +3193,7 @@ function assumeCallToJs(
 	}
 	const targetType = readValueAsType(rawTargetType);
 	if (resolveAlias(targetType).julType === 'any'
-		|| containsPlaceholder(targetType)) {
+		|| !isRuntimeTypeValue(checkResult, typeExpression)) {
 		return valueJs;
 	}
 	const test = getAssumeTest(valueType, targetType);
@@ -3210,6 +3210,56 @@ function assumeCallToJs(
 	return test
 		? `_checkAssumeTest(${listValuesToJs([valueJs, `(_v) => ${branchTestToJs(test, '_v')}`, ...siteJs], indent)})`
 		: `_checkAssume(${listValuesToJs([valueJs, expressionToJs(checkResult, typeExpression, indent + 1), ...siteJs], indent)})`;
+}
+
+/** Typfunktionen, deren Ergebnis zur Laufzeit stimmt, wenn ihre Argumente stimmen. */
+const runtimeTypeConstructors: ReadonlySet<string> = new Set([
+	'And',
+	'Dictionary',
+	'GreaterFloat',
+	'GreaterInteger',
+	'LessFloat',
+	'LessInteger',
+	'List',
+	'Not',
+	'Or',
+]);
+
+/**
+ * Ergibt der emittierte Ausdruck zur Laufzeit den Typ, den der Checker in ihm liest? Ohne Platzhalter
+ * immer. Ein Wert, der an einem Parameter hängt (length(values)), steht zur Laufzeit fest, und ein Typ aus
+ * solchen Werten (Not(GreaterInteger(length(values)))) auch. Nicht verlässlich ist der Typ eines Arguments:
+ * TypeOf(values)/ElementType gibt es zur Laufzeit nicht.
+ */
+function isRuntimeTypeValue(checkResult: CheckResult, expression: ParseValueExpression): boolean {
+	const type = getTypeInfo(checkResult, expression)?.type;
+	if (!type) {
+		return false;
+	}
+	if (!containsPlaceholder(type)) {
+		return true;
+	}
+	if (expression.type === 'functionCall'
+		&& !expression.prefixArgument
+		&& expression.functionExpression?.type === 'reference'
+		&& runtimeTypeConstructors.has(expression.functionExpression.name.name)
+		&& expression.arguments?.type === 'list') {
+		return expression.arguments.values.every(argument =>
+			argument.type !== 'spread' && isRuntimeTypeValue(checkResult, argument));
+	}
+	switch (type.julType) {
+		// Eine Zahl oder ein Parameter
+		case 'add':
+		case 'lengthOf':
+		case 'parameterReference':
+		case 'subtract':
+			return true;
+		// Ein Feld oder Element eines Parameters, nicht aber eine Eigenschaft seines Typs
+		case 'access':
+			return !isTypePlaceholder(type);
+		default:
+			return false;
+	}
 }
 
 //#endregion assume

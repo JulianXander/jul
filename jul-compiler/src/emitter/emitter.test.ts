@@ -1326,12 +1326,26 @@ describe('Emitter assume', () => {
 	it('Zieltyp Any wird nicht geprüft', () => {
 		expectAssumeUnchecked('f = (a: Integer) => assume(a Any)', 'a');
 	});
-	// Das Ziel ist ein berechneter Wert: geprüft wird die Gleichheit mit ihm, nicht sein Typ
-	// GreaterInteger(1) (Jul-Fund 96 in yugioh).
+	// Das Ziel ist ein berechneter Wert: geprüft wird die Gleichheit mit ihm, nicht der
+	// Bereich, in dem er liegt (Jul-Fund 96 in yugioh).
 	it('berechneter Wert als Ziel wird voll geprüft', () => {
 		const body = emitCheckedFunctionBody('f = (values: List(Integer) x: PositiveInteger) => assume(x values.length().add(1))', { checkAssertions: true });
 		expect(body).to.not.contain('_v > 1');
 		expect(body).to.contain('_checkAssume(');
+	});
+	// Ein Wert, der an einem Parameter hängt, steht zur Laufzeit fest, der Typ daraus auch.
+	it('Länge eines Parameters als Ziel wird geprüft', () => {
+		const body = emitCheckedFunctionBody('f = (values: List(Integer) x: PositiveInteger) => assume(x values.length())', { checkAssertions: true });
+		expect(body).to.contain('_checkAssume(');
+	});
+	it('Grenze aus der Länge eines Parameters wird geprüft', () => {
+		const body = emitCheckedFunctionBody('f = (values: List(Integer) x: PositiveInteger) => assume(x And(PositiveInteger Not(GreaterInteger(length(values)))))', { checkAssertions: true });
+		expect(body).to.contain('_checkAssume(');
+		expect(body).to.contain('Not(GreaterInteger(length(values)))');
+	});
+	it('Zieltyp mit TypeOf eines Parameters in einer Grenze wird nicht geprüft', () => {
+		expectAssumeUnchecked('f = (values: List(Any)) => assume(1 Or(Text TypeOf(values)/ElementType))', '1');
+		expectAssumeUnchecked('f = (values: List(Any)) => assume([1] List(TypeOf(values)/ElementType))', '[1]');
 	});
 	// Der emittierte Ausdruck TypeOf(values)/ElementType wäre zur Laufzeit kein Typwert.
 	it('Zieltyp abhängig vom Parameter wird nicht geprüft', () => {
