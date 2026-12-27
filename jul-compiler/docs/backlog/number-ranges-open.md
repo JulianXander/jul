@@ -1,6 +1,6 @@
 # Zahlenbereiche: offene Teile
 
-Was von den Zahlenbereichen noch fehlt, zurückgestellt und ohne Termin. Für Integer ist alles
+Was von den Zahlenbereichen noch fehlt. Für Integer ist alles
 umgesetzt; diese Entscheidungen gelten dabei weiter:
 
 - Jede Grenze gehört zu genau einer Familie, die im Namen steht: `GreaterInteger`, `LessInteger`,
@@ -20,21 +20,7 @@ umgesetzt; diese Entscheidungen gelten dabei weiter:
 
 ## Floats
 
-Zurückgestellt, bis ein Programm Float-Grenzen braucht. Heute kommen nur Integer-Grenzen vor, in
-der core-lib wie in yugioh und jul-examples. Der Knoten `bound` trägt die Familie schon, die Arbeit
-bleibt damit lokal.
-
-- `GreaterFloat`, `LessFloat` deklarieren und falten wie die Integer-Formen.
-- `getIntegerRange` für `family: 'float'` erweitern (dann unter dem Namen `getNumberRange`), mit
-  `inclusive`-Flag an den Grenzen, denn hier gibt es keine Umrechnung `< y` → `≤ y − 1`.
-- Tests: `And(GreaterFloat(0f) LessFloat(1f))` gegen `GreaterFloat(-1f)`, Überlappung
-  `LessFloat(1f)` mit `GreaterFloat(0f)`, `GreaterFloat(0f)` gegen `GreaterInteger(0)` disjunkt.
-
-**NaN gehört nicht zu `Float`.** Die Regeln gelten also exakt, `Not(GreaterFloat(y))` ist über
-Floats dasselbe wie `Or(y LessFloat(y))`. Zur Laufzeit kann ein `Float` trotzdem NaN sein:
-`divideFloat` schließt zwar den Divisor 0 aus, aber `addFloat`/`subtractFloat` liefern NaN aus
-`Infinity - Infinity` nach einem Überlauf, und Importe aus `.ts`/`.js` können NaN liefern. Das
-auszuschließen steht in der `TODO`.
+`LessFloat` und die Bereichssicht für Floats sind geplant: [float-endlich.md](../wip/float-endlich.md).
 
 ## Anzeige
 
