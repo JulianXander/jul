@@ -55,8 +55,9 @@ Tippe hinter `numbers` einen Punkt: Der Editor schlägt die Funktionen vor, dere
 
 ## Neue Listen bilden
 
-Eine Liste ändert sich nicht. `setElement` liefert eine neue Liste, die alte bleibt gleich. `...`
-fügt die Elemente einer Liste in eine andere ein.
+Eine Liste ändert sich nicht. `setElement` ersetzt ein Element und liefert eine neue Liste, die
+alte bleibt gleich. Die Position muss es in der Liste geben. `...` fügt die Elemente einer Liste in
+eine andere ein, so wird auch angehängt.
 
 ```jul live
 numbers = [10 20 30]

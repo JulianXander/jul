@@ -35,6 +35,8 @@ einen Divisor ungleich 0 verlangen: Der Fehler wird am Argument gemeldet, das Er
    `index.greaterInteger(values.length())`, `values.length()` selbst (auch mit abgezogener Konstante) und `1` auf
    einer Liste, die nicht leer sein kann. Ein Parametertyp kennt die Typen der Parameter vor ihm, und ein falsches
    Argument wird an seiner eigenen Stelle gemeldet.
-2. **`setElement`** in `core-lib.jul` und `runtime.ts`, Tests zum Verlängern anpassen.
+2. **`setElement`: erledigt.** `values` ist jetzt `List(Any)`, nicht mehr `Or([] List(Any))`: Eine leere Liste hat
+   keinen gültigen Index, der Fehler zeigt so auf die Liste statt auf den Index. `WithElementAt` ergibt für eine
+   Position, die es nicht gibt, Never.
 3. **yugioh:** `setGameCard` mit einem `assume` auf die Id, die Aufrufe mit einer Karten-Id nutzen sie.
 4. **Abschluss:** Entscheidung nach `entscheidungen.md`, Punkt 13 in `CHECKER-AUDIT.md` und dieses Dokument löschen.

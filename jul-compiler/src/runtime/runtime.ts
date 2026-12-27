@@ -2286,8 +2286,14 @@ export const WithElementAt = /*#__PURE__*/ _createFunction(
 			&& typeof Source === 'object'
 			&& _julTypeSymbol in Source) {
 			switch (Source[_julTypeSymbol]) {
+				case 'empty':
+					return Or();
 				case 'tuple': {
 					const elementTypes = [...Source.ElementTypes];
+					if (position < 1
+						|| position > elementTypes.length) {
+						return Or();
+					}
 					elementTypes[position - 1] = Value;
 					return {
 						[_julTypeSymbol]: 'tuple',
@@ -3326,13 +3332,11 @@ export const getElement = /*#__PURE__*/ _createFunction(
 );
 export const setElement = /*#__PURE__*/ _createFunction(
 	function setElement<T>(
-		values: T[] | undefined,
+		values: T[],
 		index: RuntimeInteger,
 		value: T,
 	): T[] {
-		const copy = values
-			? [...values]
-			: [];
+		const copy = [...values];
 		copy[Number(index) - 1] = value;
 		return copy;
 	},
@@ -3340,7 +3344,7 @@ export const setElement = /*#__PURE__*/ _createFunction(
 		singleNames: [
 			{
 				name: 'values',
-				type: /*#__PURE__*/ optionalType(/*#__PURE__*/ List(Any))
+				type: /*#__PURE__*/ List(Any)
 			},
 			{
 				name: 'index',

@@ -7183,38 +7183,6 @@ f(source)`;
 		const type = getTypeInfo(parsed.checkResult!, parsed.checked?.expressions?.at(-1))?.type;
 		expect(type && typeToString(toDisplayType(type), 0, 3)).to.equal('(g: () :> Integer) :> Integer');
 	});
-	// Bug: withElementAtFromTypes ignoriert bei Source Empty den tatsächlichen Index und liefert
-	// immer ein 1-elementiges Tuple [valueType] (siehe checker.ts, case 'empty' in
-	// withElementAtFromTypes) - der Wert landet damit an Position 1 statt an der wirklichen
-	// Position (hier 2). Zur Laufzeit legt setElement auf einem leeren Array ein Array der Länge
-	// index an (core-lib.jul: copy[Number(index) - 1] = value) - bei index 2 also mit einer Lücke
-	// an Position 1 und dem Wert an Position 2. Der Zieltyp [[] Integer] bildet genau das ab (nur
-	// eine Position gesetzt), ist also selbst korrekt/sound - der Fehler zeigt trotzdem, dass die
-	// Positionen vertauscht sind: "Can not assign 5 to Empty" (Wert an Position 1 statt Position 2)
-	// und "Can not assign Empty to Integer" (Position 2 fehlt)
-	// (siehe yugioh: game-logic.jul:1332, newBoards = [].setElement(defender ...).setElement(attacker ...)).
-	it('set-element-on-empty-at-literal-index-two-keeps-value-at-correct-position', () => {
-		const code = `x: [[] Integer] = [].setElement(2 5)`;
-		const parsed = parseCode(code, 'dummy.jul');
-		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
-	});
-	// Bug: withElementAtFromTypes' case 'empty'/'tuple' setzt bei literalem Index über das
-	// bisherige Ende hinaus nur elementTypes[position - 1] = valueType - dabei bleibt ein rohes
-	// JS-Array-Loch (kein {julType: 'empty'}-Objekt) an den übersprungenen Positionen. Beim
-	// nächsten verketteten setElement wird dieses Tuple erneut per Spread kopiert
-	// ([...existingElementTypes]); Spread "verdichtet" Löcher zu echten undefined-Werten, die
-	// keine CompileTimeType-Objekte sind. Erzwingt man hier einen Typfehler (Zuweisung an
-	// Integer), baut checkAssignability die Fehlermeldung über typeToString, das jedes Element per
-	// .map() direkt anfasst - für ein derartiges undefined-Element crasht das mit
-	// "Cannot read properties of undefined (reading 'julType')" statt eine Fehlermeldung zu
-	// bilden. Trat live als Absturz beim Hovern über eine solche Stelle auf.
-	it('set-element-chained-on-empty-with-union-index-does-not-crash', () => {
-		const code = `f = (x: Or(1 2)) :> Integer =>
-	[].setElement(x true).setElement(x false)`;
-		const parsed = parseCode(code, 'dummy.jul');
-		expect(() => checkTypes(parsed, {})).not.to.throw();
-	});
 	it('union-deduplicates-function-types', () => {
 		// Zwei branches mit identischer Funktion als Rückgabetyp sollten nicht zu
 		// Or(FunctionType FunctionType) führen, sondern zu einer einzigen FunctionType.
@@ -9125,7 +9093,7 @@ R = TypeOf(f)/ReturnType`)).to.equal('TypeOf(Or(Text Empty))');
 		expect(typeOfLastDefinition('r = [1 2 3].getElement(5)')).to.equal('Empty');
 	});
 	it('setElement: gefalteter Wert stimmt mit dem abhängigen Typ überein', () => {
-		expect(typeOfLastDefinition('r = [].setElement(2 5)')).to.equal('[Empty 5]');
+		expect(typeOfLastDefinition('r = [1 2].setElement(2 5)')).to.equal('[1 5]');
 	});
 	it('getField: gefalteter Wert stimmt mit dem abhängigen Typ überein', () => {
 		expect(typeOfLastDefinition('r = [a = 1 b = 2].getField(§a§)')).to.equal('1');
@@ -11046,6 +11014,46 @@ g = (xs: List(Integer)) => xs.beforeLast(0)`, []);
 z = f(1 [a = 2])`);
 		expect(errors.map(error => [error.code, error.startRowIndex, error.startColumnIndex, error.endColumnIndex]))
 			.to.deep.equal([[ErrorCode.argumentTypeMismatch, 1, 13, 14]]);
+	});
+});
+
+// setElement ersetzt ein vorhandenes Element, die Länge bleibt gleich.
+describe('setElement verlangt einen Index in der Liste', () => {
+	const expectCodes = reportAtCaller((code: string, errorCodes: ErrorCode[]) => {
+		const parsed = parseCode(code, 'dummy.jul');
+		expect(parsed.syntax.errors).to.deep.equal([]);
+		checkTypes(parsed, {}, { warnUnknown: () => true });
+		expect(parsed.checked!.errors.map(error => error.code)).to.deep.equal(errorCodes);
+	});
+	it('ein Index hinter dem Ende eines Tupels ist ein Fehler', () => {
+		expectCodes('x = [1 2].setElement(3 5)', [ErrorCode.argumentTypeMismatch]);
+	});
+	it('auf einer leeren Liste passt kein Index', () => {
+		expectCodes('x = [].setElement(1 5)', [ErrorCode.argumentTypeMismatch]);
+	});
+	it('eine Liste, die leer sein kann, muss vorher geprüft werden', () => {
+		expectCodes('f = (xs: Or([] List(Integer))) => xs.setElement(1 5)', [ErrorCode.argumentTypeMismatch]);
+		expectCodes(`f = (xs: Or([] List(Integer))) =>
+	xs ?
+		[[]] => []
+	xs.setElement(1 5)`, []);
+	});
+	it('ein ungeprüfter Index ist unbewiesen', () => {
+		expectCodes('f = (xs: List(Integer) i: PositiveInteger) => xs.setElement(i 5)', [ErrorCode.typeNotProven]);
+	});
+	it('ein gegen die Länge geprüfter Index passt', () => {
+		expectCodes(`f = (xs: List(Integer) i: PositiveInteger) =>
+	i.greaterInteger(xs.length()) ?
+		[true] => xs
+	xs.setElement(i 5)`, []);
+	});
+	it('WithElementAt mit einer Position, die es nicht gibt, ist Never', () => {
+		expectLastTypeString('WithElementAt([1 2] 3 5)', 'TypeOf(Never)');
+		expectLastTypeString('WithElementAt([1 2] 0 5)', 'TypeOf(Never)');
+		expectLastTypeString('WithElementAt([] 1 5)', 'TypeOf(Never)');
+	});
+	it('WithElementAt auf einer Union behält nur die Zweige, die die Position haben', () => {
+		expectLastTypeString('WithElementAt(Or([1] [3 4]) 2 5)', 'TypeOf([3 5])');
 	});
 });
 

@@ -1279,6 +1279,18 @@ describe('getElement/setElement', () => {
 	it('setElement hat die Parameter values, index und value', () => {
 		expect(getParamNames(setElement)).to.deep.equal(['values', 'index', 'value']);
 	});
+	it('WithElementAt lässt an einer Position, die es nicht gibt, keinen Wert zu', () => {
+		const pair = { [_julTypeSymbol]: 'tuple', ElementTypes: [Integer, Integer] };
+		expect(runtime.WithElementAt(pair, 2, _Text)).to.deep.equal({ [_julTypeSymbol]: 'tuple', ElementTypes: [Integer, _Text] });
+		expect(runtime.WithElementAt(pair, 3, _Text)).to.deep.equal(Or());
+		expect(runtime.WithElementAt(pair, 0, _Text)).to.deep.equal(Or());
+		expect(runtime.WithElementAt(runtime.Empty, 1, _Text)).to.deep.equal(Or());
+	});
+	it('setElement ersetzt ein Element in einer Kopie', () => {
+		const values = [1, 2, 3];
+		expect(setElement(values, 2, 5)).to.deep.equal([1, 5, 3]);
+		expect(values).to.deep.equal([1, 2, 3]);
+	});
 });
 
 //#endregion List

@@ -4190,30 +4190,16 @@ function withElementAtOfSource(
 ): CompileTimeType | undefined {
 	const sourceType = resolveAlias(rawSourceType);
 	switch (sourceType.julType) {
+		// Eine Position, die es nicht gibt, lässt sich nicht ersetzen.
 		case 'empty':
+			return builtinNever;
 		case 'tuple': {
-			// Empty ist ein 0-elementiges Tuple: dieselbe Positionslogik gilt für beide.
-			const existingElementTypes = sourceType.julType === 'tuple' ? sourceType.ElementTypes : [];
+			const existingElementTypes = sourceType.ElementTypes;
 			if (indexType.julType === 'integerLiteral') {
-				// Liegt die Position hinter dem bisherigen Ende, entsteht eine Lücke - die muss
-				// explizit mit Empty gefüllt werden. Ein rohes JS-Array-Loch (durch reines
-				// Indexzuweisen über die Länge hinaus) wird beim nächsten Spread (z.B. beim
-				// nächsten verketteten setElement, das existingElementTypes erneut kopiert) zu
-				// einem echten undefined-Wert "verdichtet" - kein Loch mehr, sondern ein Element,
-				// das kein CompileTimeType ist. Code, der jedes Element direkt anfasst (z.B.
-				// typeToString), scheitert dann an undefined.julType.
 				const position = Number(indexType.value);
-				const elementTypes = [...existingElementTypes];
-				for (let i = elementTypes.length; i < position - 1; i++) {
-					elementTypes[i] = builtinEmpty;
-				}
-				elementTypes[position - 1] = valueType;
-				return createCompileTimeTupleType(elementTypes);
-			}
-			if (existingElementTypes.length === 0) {
-				// Ohne vorhandene Positionen UND ohne feste neue Position ist auch die Länge
-				// unbekannt - anders als unten darf hier nicht einfach über nichts gemappt werden.
-				return createCompileTimeListType(createNormalizedUnionType([builtinEmpty, valueType]));
+				return position >= 1 && position <= existingElementTypes.length
+					? createCompileTimeTupleType(existingElementTypes.with(position - 1, valueType))
+					: builtinNever;
 			}
 			// Ohne feste Position kann es jede vorhandene getroffen haben.
 			return createCompileTimeTupleType(existingElementTypes.map(elementType =>

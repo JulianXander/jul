@@ -225,7 +225,7 @@ LengthOf = native(
 	§
 )
 # Source, aber an Position index steht Value.
-# Steht die Position nicht fest, kann sie jede getroffen haben.
+# Steht die Position nicht fest, kann sie jede getroffen haben. Never, wenn es sie nicht gibt.
 WithElementAt = native(
 	(
 		Source: Type
@@ -910,19 +910,21 @@ getElement = native(
 		(values, index) => values?.[Number(index) - 1]
 	§
 )
-# Creates a new List without mutating the given List
+# Liefert eine neue Liste, in der an Position index value steht.
+# Die Länge bleibt gleich. Angehängt wird mit [...values value].
 setElement = native(
 	(
-		values: Or([] List(Any))
-		# 1 basiert
-		index: PositiveInteger
+		values: List(Any)
+		# 1 basiert, höchstens die Länge der Liste
+		index: And(
+			PositiveInteger
+			Not(GreaterInteger(length(values)))
+		)
 		value: Any
 	) -> WithElementAt(TypeOf(values) index TypeOf(value))
 	js§
 		(values, index, value) => {
-			const copy = values
-				? [...values]
-				: [];
+			const copy = [...values];
 			copy[Number(index) - 1] = value;
 			return copy;
 		}

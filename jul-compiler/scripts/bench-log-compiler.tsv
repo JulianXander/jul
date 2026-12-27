@@ -911,3 +911,6 @@
 2026-12-27 21:22:41	24d2a018+	-	ADV-DEV-56627	yugioh	parse+check	1	27654.67	27654.67	27654.67	Index innerhalb der Laenge beweisbar, Endstand (Eintrag davor: Rechnerrauschen)
 2026-12-27 21:22:41	24d2a018+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1706.46	1781.90	1781.90	Index innerhalb der Laenge beweisbar, Endstand (Eintrag davor: Rechnerrauschen)
 2026-12-27 21:22:41	24d2a018+	-	ADV-DEV-56627	yugioh	parse	10	117.74	136.97	136.97	Index innerhalb der Laenge beweisbar, Endstand (Eintrag davor: Rechnerrauschen)
+2026-12-27 21:39:10	9f4bf1ef+	-	ADV-DEV-56627	yugioh	parse+check	1	26779.04	26779.04	26779.04	setElement verlangt Index in der Liste
+2026-12-27 21:39:10	9f4bf1ef+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1402.02	1520.73	1520.73	setElement verlangt Index in der Liste
+2026-12-27 21:39:10	9f4bf1ef+	-	ADV-DEV-56627	yugioh	parse	10	119.24	135.08	135.08	setElement verlangt Index in der Liste
