@@ -886,12 +886,22 @@ test1 = true
 test2 = false
 ```
 
-### Integer
+### Zahlen
+
+| Typ | Werte | Beispiel |
+|---|---|---|
+| `Integer` | ganze Zahlen beliebiger Größe | `4` |
+| `Fraction` | exakte Brüche, die keine ganze Zahl sind | `0.5`, `divide(1 3)` |
+| `Decimal` | jede `Fraction`, die sich exakt als Dezimalzahl schreiben lässt | `0.5` |
+| `Rational` | `Or(Integer Fraction)` | `4`, `0.5` |
+| `Float` | 64-Bit-Fließkommazahlen | `4f`, `0.5f` |
+
+#### Integer
 ```
 test1 = 4
 ```
 
-#### Grenzen
+##### Grenzen
 `GreaterInteger(n)` ist der Typ der ganzen Zahlen größer als `n`, `LessInteger(n)` der Typ der
 ganzen Zahlen kleiner als `n`. Beide Grenzen sind strikt, `n` selbst gehört nicht dazu, und beide
 enthalten nur ganze Zahlen, kein `Float`.
@@ -910,27 +920,13 @@ Index = And(
 )
 ```
 
-#### Zur Laufzeit
+##### Zur Laufzeit
 `Integer` ist unbeschränkt. In JavaScript ist ein Integer eine `number`, solange er im sicheren
 Bereich liegt (±2^53 − 1), darüber ein `bigint`. Der Compiler wählt die Darstellung nach dem Wert,
 im Jul-Code ändert sich nichts. Liegt der Bereich einer Rechnung laut Typ sicher darin (etwa mit
 Grenzen wie oben), entfällt die Prüfung auf Überlauf.
 
-Integer und Float unterscheidet der Compiler statisch. Zur Laufzeit sind `2` und `2f` dieselbe
-`number`: Eine Verzweigung über `Or(Integer Float)` schickt einen ganzzahligen Float in den
-Integer-Zweig.
-
-Ein Integer passt überall, wo ein `Float` erwartet wird, wenn er sicher im Bereich ±(2^53 − 1)
-liegt: ein Literal oder ein Typ mit beiden Grenzen. Ein `Integer` ohne Grenzen passt nicht, er
-könnte größer sein und würde gerundet. Ein `Float` passt umgekehrt nie an `Integer` oder `Rational`.
-```
-x: Float = 6                                              # ok
-d = divideFloat(5 2)                                      # ok
-f = (a: Integer) => divideFloat(a 2f)                     # Fehler
-g = (a: And(Integer GreaterInteger(0) LessInteger(10))) => divideFloat(a 2f)   # ok
-```
-
-### Fraction
+#### Fraction
 Eine Zahl mit Dezimalpunkt und ohne `f` ist ein exakter Bruch, kein Float. Der Compiler kürzt ihn,
 ein Bruch mit Nenner 1 ist ein Integer.
 ```
@@ -947,21 +943,6 @@ aus einem Literal oder durch Rechnen, ein Record mit denselben Feldern ist keine
 half: Fraction = divide(2 4)                       # 0.5
 wrong: Fraction = [numerator = 1 denominator = 2]  # Fehler
 ```
-`Rational` ist `Or(Integer Fraction)`. Die Rechenfunktionen `add`, `subtract`, `multiply`
-und `divide` rechnen exakt mit `Rational` und liefern einen Integer, wo das Ergebnis ganzzahlig ist.
-Für Float gibt es eigene Funktionen (`addFloat`, `divideFloat`, …).
-```
-x = add(0.5 1)      # 1.5
-y = add(0.5 0.5)    # Integer 1
-z = divide(1 3)     # Zähler 1, Nenner 3
-```
-Fraction und Float sind disjunkt: `0.5` passt nicht an `Float`, `0.5f` nicht an `Fraction` oder
-`Rational`. Umwandeln mit `rationalToFloat`.
-```
-f: Float = 0.5                   # Fehler
-g: Float = 0.5f                  # ok
-h: Float = 0.5.rationalToFloat() # ok
-```
 
 #### Decimal
 `Decimal` ist jede `Fraction`, die sich exakt als Dezimalzahl schreiben lässt: Ihr Nenner hat nur die
@@ -973,29 +954,43 @@ b: Decimal = divide(1 3)    # Fehler
 `add`, `subtract` und `multiply` liefern für Integer und Decimals wieder einen Integer oder einen
 Decimal. `divide` liefert `Rational`.
 
-### JSON
-`parseJson` liest einen Text, `toJson` schreibt einen Wert. Eine JSON-Zahl mit Nachkommastellen wird
-exakt gelesen, als `Decimal`, und als Zahl geschrieben. `parseJson(toJson(x))` ist wieder `x`.
+#### Rational
+`Rational` ist `Or(Integer Fraction)`. Die Rechenfunktionen `add`, `subtract`, `multiply`
+und `divide` rechnen exakt mit `Rational` und liefern einen Integer, wo das Ergebnis ganzzahlig ist.
 ```
-parseJson(§[0.5,1]§)    # [0.5 1]
-toJson([a = 0.5])        # §{"a":0.5}§
-```
-Ein Bruch, der kein `Decimal` ist, hat in JSON keine exakte Zahl. `toJson` nimmt ihn nicht an, er wird
-vorher umgewandelt oder ausgeschlossen:
-```
-f = (x: Rational) => toJson(x)    # Fehler
-g = (x: Rational) =>
-	x ?
-		[Fraction] =>
-			toJson([numerator = x/numerator denominator = x/denominator])
-		[Integer] => toJson(x)
+x = add(0.5 1)      # 1.5
+y = add(0.5 0.5)    # Integer 1
+z = divide(1 3)     # Zähler 1, Nenner 3
 ```
 
-### Float64
+#### Float
 ```
 test1 = 4f
 test2 = 0.5f
 ```
+Für Float gibt es eigene Funktionen (`addFloat`, `divideFloat`, …).
+
+Ein Integer passt überall, wo ein `Float` erwartet wird, wenn er sicher im Bereich ±(2^53 − 1)
+liegt: ein Literal oder ein Typ mit beiden Grenzen. Ein `Integer` ohne Grenzen passt nicht, er
+könnte größer sein und würde gerundet. Ein `Float` passt umgekehrt nie an `Integer` oder `Rational`.
+```
+x: Float = 6                                              # ok
+d = divideFloat(5 2)                                      # ok
+f = (a: Integer) => divideFloat(a 2f)                     # Fehler
+g = (a: And(Integer GreaterInteger(0) LessInteger(10))) => divideFloat(a 2f)   # ok
+```
+
+Fraction und Float sind disjunkt: `0.5` passt nicht an `Float`, `0.5f` nicht an `Fraction` oder
+`Rational`. Umwandeln mit `rationalToFloat`.
+```
+f: Float = 0.5                   # Fehler
+g: Float = 0.5f                  # ok
+h: Float = 0.5.rationalToFloat() # ok
+```
+
+Integer und Float unterscheidet der Compiler statisch. Zur Laufzeit sind `2` und `2f` dieselbe
+`number`: Eine Verzweigung über `Or(Integer Float)` schickt einen ganzzahligen Float in den
+Integer-Zweig.
 
 ### Text
 
@@ -1036,7 +1031,25 @@ htmlText = html§
 Escapes und Interpolation gelten wie in jedem Text. Ein Text mit `regex` ist kein Text, sondern ein
 `Regex` (siehe unten).
 
-### Regex
+#### JSON
+`parseJson` liest einen Text, `toJson` schreibt einen Wert. Eine JSON-Zahl mit Nachkommastellen wird
+exakt gelesen, als `Decimal`, und als Zahl geschrieben. `parseJson(toJson(x))` ist wieder `x`.
+```
+parseJson(§[0.5,1]§)    # [0.5 1]
+toJson([a = 0.5])        # §{"a":0.5}§
+```
+Ein Bruch, der kein `Decimal` ist, hat in JSON keine exakte Zahl. `toJson` nimmt ihn nicht an, er wird
+vorher umgewandelt oder ausgeschlossen:
+```
+f = (x: Rational) => toJson(x)    # Fehler
+g = (x: Rational) =>
+	x ?
+		[Fraction] =>
+			toJson([numerator = x/numerator denominator = x/denominator])
+		[Integer] => toJson(x)
+```
+
+#### Regex
 Ein `regex§`-Literal ist ein regulärer Ausdruck ohne Flags, zur Laufzeit ein JavaScript-`RegExp`. Der
 Typ kennt die Gruppen des Patterns, ein ungültiges Pattern ist ein Fehler (JUL2350).
 ```
