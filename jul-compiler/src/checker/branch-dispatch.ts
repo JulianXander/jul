@@ -707,7 +707,7 @@ function isFieldlessFor(type: CompileTimeType, name: string): boolean {
  */
 function isProvenSubtype(member: CompileTimeType, required: CompileTimeType): boolean {
 	return !findUncheckableType(member, new Set())
-		&& isSubtypeOf(member, required) === true;
+		&& isSubtypeOf(member, required) === 'yes';
 }
 
 /**

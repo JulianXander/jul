@@ -35,7 +35,8 @@
 		"bench-runtime": "tsx scripts/bench-runtime.ts",
 		"fuzz": "tsx scripts/fuzz.ts",
 		"check-runtime-purity": "node scripts/check-runtime-purity.mjs",
-		"typecheck": "tsc -p tsconfig.json",
+		"check-ternary": "node scripts/check-ternary.mjs",
+		"typecheck": "tsc -p tsconfig.json && node scripts/check-ternary.mjs",
 		"install-cli": "npm i -g"
 	},
 	"dependencies": {

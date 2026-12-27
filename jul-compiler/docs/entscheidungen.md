@@ -737,6 +737,25 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   einen Catch-all allein sind es 0,9 %. Andere Köpfe entscheidet weiter die Überlappung mit dem Rest.
 - **Folgen:** In yugioh 12 neue Warnungen, alle an Catch-alls.
 
+## Dreiwertige Antworten des Checkers als Strings
+
+- **27.12.2026, angenommen** (umgesetzt, Typ `Ternary` in `checker/type-algebra.ts`).
+- **Idee:** Zuweisbarkeit, Teilmenge, Überlappung, Integer-Bereich und gefaltetes Prädikat antworten
+  mit `'yes' | 'no' | 'unknown'` statt `true | false | undefined`. Bei `boolean | undefined` kompiliert
+  `!isSubtypeOf(…)` und heißt „nein oder unbekannt“, abgesichert war das nur durch einen Kommentar.
+  Mit Strings lehnt TypeScript jeden Vergleich mit `true`/`false` ab, beim Umbau hat es so alle
+  Stellen bis auf zwei gemeldet.
+- **Verworfen: die Lint-Regel** (`strict-boolean-expressions`). Das Projekt hat kein ESLint, und der
+  Typ sichert die Regel ohne weiteres Werkzeug.
+- **Grenze:** `if (x)` und `x !== undefined` auf einem `Ternary` kompilieren weiter. Genau daran lagen
+  die zwei Stellen, die TypeScript nicht gemeldet hat (`folded` in `predicateOverlapsWith` und im
+  Prädikat-Fall von `isTypeAssignableAtDepth`). `'no'` wäre dort als ja durchgegangen. Diese Formen
+  meldet `scripts/check-ternary.mjs` über die TypeScript-API, es läuft als Teil von `npm run typecheck`.
+- **`isNeverAssignable` bleibt `boolean`:** Es kennt nur „bewiesen“ und „nicht bewiesen“, sein Name
+  sagt, wofür `true` steht.
+- **Messung:** yugioh parse+check 25,8 → 26,0 s (+1 %, im Rauschen), geteilt 1,77 → 1,61 s. Die Zähler
+  (`getTypeError`, `resolvePlaceholders`) sind unverändert, der Checker entscheidet gleich.
+
 ## Ältere Entscheidungen
 
 Bisher in den Themendokumenten verstreut, hier nur mit Kurzbegründung und Verweis.

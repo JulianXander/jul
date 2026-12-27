@@ -75,7 +75,7 @@ export function getFirstArgumentSymbolFilter(
 				if (!firstParameterType) {
 					return false;
 				}
-				return isSubtypeOf(prefixArgumentType, firstParameterType) !== false;
+				return isSubtypeOf(prefixArgumentType, firstParameterType) !== 'no';
 			}
 		}
 		return false;

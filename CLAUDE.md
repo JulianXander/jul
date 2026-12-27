@@ -25,7 +25,7 @@ maßgeblich ist die `package.json`. Einmaliges Setup steht in `jul-compiler/READ
 cd jul-compiler
 node --run test                      # Mocha über src/**/*.test.ts, kein Build nötig
 node --run test -- --grep "name"     # gefiltert
-npm run typecheck                    # Quellen und Tests, ohne Emit
+npm run typecheck                    # Quellen und Tests, ohne Emit, danach check-ternary
 npm run test-update-snapshot         # Checker-Snapshot + Zähler-Baseline neu schreiben
 
 cd jul-language-server
@@ -171,6 +171,10 @@ AST-basiertes Migrationswerkzeug (`migrate-*.mjs`), dessen Kopfkommentar das Vor
   Kopien, um eine Stelle zu umgehen, kein „vorerst“. Ist der saubere Weg unklar oder zu groß für
   die Aufgabe, erst nachfragen statt provisorisch umsetzen. Umfang ist kein Gegenargument
   (vgl. Prinzip „Endzustand“ in `design-principles.md`, hier für den Code statt für die Sprache).
+- **TS-Typen statt Disziplin.** Gilt eine Regel nur per Kommentar oder Konvention und lässt sie
+  sich mit dem TypeScript-Typsystem erzwingen (eigene Typen für Sichten wie `UpperBoundView`,
+  String-Unions statt `boolean | undefined`), wird sie eingebaut, sofern der Bench keinen
+  Performanceverlust zeigt. Disziplin ist unzuverlässig.
 - Code und Kommentare sind **deutsch**, Bezeichner englisch. Codeabschnitte mit
   `//#region ... //#endregion`.
 - Einrückung mit **Tabs** (in TS und in `.jul`), Zeilenenden `\n`.

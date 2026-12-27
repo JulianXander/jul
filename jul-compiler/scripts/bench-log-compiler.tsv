@@ -854,3 +854,9 @@
 2026-12-27 11:01:41	7e6b8ea5+	-	ADV-DEV-56627	yugioh	parse+check	5	27769.65	28611.66	28611.66	Fraction als Klasse, Decimal
 2026-12-27 11:01:41	7e6b8ea5+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1685.52	1801.39	1801.39	Fraction als Klasse, Decimal
 2026-12-27 11:01:41	7e6b8ea5+	-	ADV-DEV-56627	yugioh	parse	5	127.07	130.40	130.40	Fraction als Klasse, Decimal
+2026-12-27 11:56:03	ff04683a+	-	ADV-DEV-56627	yugioh	parse+check	5	25787.32	26895.08	26895.08	vor dreiwertiger Zuweisbarkeit als Strings
+2026-12-27 11:56:03	ff04683a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1770.02	1853.97	1853.97	vor dreiwertiger Zuweisbarkeit als Strings
+2026-12-27 11:56:03	ff04683a+	-	ADV-DEV-56627	yugioh	parse	5	125.57	127.36	127.36	vor dreiwertiger Zuweisbarkeit als Strings
+2026-12-27 12:00:33	7162b8fd+	-	ADV-DEV-56627	yugioh	parse+check	5	25958.34	26593.76	26593.76	nach dreiwertiger Zuweisbarkeit als Strings
+2026-12-27 12:00:33	7162b8fd+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1605.89	1630.15	1630.15	nach dreiwertiger Zuweisbarkeit als Strings
+2026-12-27 12:00:33	7162b8fd+	-	ADV-DEV-56627	yugioh	parse	5	126.03	143.83	143.83	nach dreiwertiger Zuweisbarkeit als Strings

@@ -347,9 +347,11 @@ Schnitt (`getLookupType`). Ein Feld zu verengen beweist auch etwas über die Que
 
 ## Fallen im Checker
 
-- **Wer aus der Zuweisbarkeit etwas folgert, fragt nur nach „yes".** `isTypeAssignable` liefert no, yes
-  oder unknown, `isSubtypeOf` liefert `true`, `false` oder `undefined` und wird immer mit `=== true`
-  bzw. `=== false` verglichen: `!isSubtypeOf(…)` hieße „nein oder unbekannt". Für `any`,
+- **Wer aus der Zuweisbarkeit etwas folgert, fragt nur nach „yes".** `isTypeAssignable`,
+  `isSubtypeOf` und `typesOverlap` liefern `Ternary` (`'yes' | 'no' | 'unknown'`), einen Vergleich mit
+  `true` oder `false` lehnt TypeScript ab. Durch kommen aber `if (x)`, `!x` und `x !== undefined`, auf
+  einem String stets gleich und damit falsch: Gemeint ist `=== 'yes'` oder `=== 'no'`. Diese Formen
+  meldet `npm run check-ternary` (Teil von `npm run typecheck`). Für `any`,
   `access`, `parameterReference` und `parameters` ist die Prüfung bewusst nachsichtig und
   liefert unknown, das ist nicht „ist zuweisbar". Wer unknown als „passt nicht“ liest, macht etwa aus
   `NonZeroInteger` ein `Never`.

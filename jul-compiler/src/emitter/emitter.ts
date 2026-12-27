@@ -2615,7 +2615,7 @@ function isIntegerTyped(checkResult: CheckResult, expression: ParseExpression): 
 	}
 	const type = resolvePlaceholders(typeInfo.type);
 	return !containsAnyType(type, new Set())
-		&& isSubtypeOf(type, builtinInteger) === true;
+		&& isSubtypeOf(type, builtinInteger) === 'yes';
 }
 
 function containsAnyType(rawType: CompileTimeType, visited: Set<CompileTimeType>): boolean {

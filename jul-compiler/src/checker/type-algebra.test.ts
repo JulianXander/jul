@@ -73,12 +73,12 @@ const choicesOf = (type: CompileTimeType) =>
 
 const expectAssignable = reportAtCaller((type: CompileTimeType, target: CompileTimeType) => {
 	const assignability = isTypeAssignable(type, target);
-	expect(assignability.assignable).to.equal(true,
+	expect(assignability.assignable).to.equal('yes',
 		`${typeToString(type, 0, 5)} sollte zu ${typeToString(target, 0, 5)} passen`);
 });
 const expectNotAssignable = reportAtCaller((type: CompileTimeType, target: CompileTimeType) => {
 	const assignability = isTypeAssignable(type, target);
-	expect(assignability.assignable).to.equal(false,
+	expect(assignability.assignable).to.equal('no',
 		`${typeToString(type, 0, 5)} sollte nicht zu ${typeToString(target, 0, 5)} passen`);
 });
 
@@ -529,27 +529,27 @@ describe('Typalgebra', () => {
 	// entscheidbar (unknown), nur ein Nicht-Integer ist sicher nicht zuweisbar.
 	const greaterThanUnknownValue = createCompileTimeBoundType('greater', 'integer', builtinInteger);
 	it('integer-to-bound-with-unknown-value-is-unknown', () => {
-		expect(isTypeAssignable(builtinInteger, greaterThanUnknownValue).assignable).to.equal(undefined);
-		expect(isTypeAssignable(integerLiteral(5), greaterThanUnknownValue).assignable).to.equal(undefined);
-		expect(isTypeAssignable(greaterInteger(1), greaterThanUnknownValue).assignable).to.equal(undefined);
+		expect(isTypeAssignable(builtinInteger, greaterThanUnknownValue).assignable).to.equal('unknown');
+		expect(isTypeAssignable(integerLiteral(5), greaterThanUnknownValue).assignable).to.equal('unknown');
+		expect(isTypeAssignable(greaterInteger(1), greaterThanUnknownValue).assignable).to.equal('unknown');
 	});
 	it('bound-with-placeholder-value-is-unknown-for-integer', () => {
 		const greaterThanParameter = createCompileTimeBoundType('greater', 'integer', createParameterReference('a', 0));
-		expect(isTypeAssignable(builtinInteger, greaterThanParameter).assignable).to.equal(undefined);
+		expect(isTypeAssignable(builtinInteger, greaterThanParameter).assignable).to.equal('unknown');
 	});
 	it('text-to-bound-with-unknown-value-is-not-assignable', () => {
-		expect(isTypeAssignable(builtinText, greaterThanUnknownValue).assignable).to.equal(false);
+		expect(isTypeAssignable(builtinText, greaterThanUnknownValue).assignable).to.equal('no');
 	});
 	it('bound-with-literal-value-is-still-decided', () => {
-		expect(isTypeAssignable(integerLiteral(5), greaterInteger(1)).assignable).to.equal(true);
-		expect(isTypeAssignable(integerLiteral(1), greaterInteger(1)).assignable).to.equal(false);
-		expect(isTypeAssignable(builtinInteger, greaterInteger(1)).assignable).to.equal(false);
+		expect(isTypeAssignable(integerLiteral(5), greaterInteger(1)).assignable).to.equal('yes');
+		expect(isTypeAssignable(integerLiteral(1), greaterInteger(1)).assignable).to.equal('no');
+		expect(isTypeAssignable(builtinInteger, greaterInteger(1)).assignable).to.equal('no');
 	});
 	it('float-to-float-bound-with-unknown-value-is-unknown', () => {
 		const greaterFloatThanUnknownValue = createCompileTimeBoundType('greater', 'float', builtinFloat);
-		expect(isTypeAssignable(builtinFloat, greaterFloatThanUnknownValue).assignable).to.equal(undefined);
-		expect(isTypeAssignable(createFloatLiteral(1.5), greaterFloatThanUnknownValue).assignable).to.equal(undefined);
-		expect(isTypeAssignable(builtinText, greaterFloatThanUnknownValue).assignable).to.equal(false);
+		expect(isTypeAssignable(builtinFloat, greaterFloatThanUnknownValue).assignable).to.equal('unknown');
+		expect(isTypeAssignable(createFloatLiteral(1.5), greaterFloatThanUnknownValue).assignable).to.equal('unknown');
+		expect(isTypeAssignable(builtinText, greaterFloatThanUnknownValue).assignable).to.equal('no');
 	});
 	//#endregion Grenze mit unbekanntem Wert
 	//#region Never
@@ -607,14 +607,14 @@ describe('Typalgebra', () => {
 	});
 	// yes statt unknown, sonst meldete warnUnknown jede Verwendung eines schon gemeldeten Fehlers.
 	it('invalid-als-quelle-ist-zuweisbar', () => {
-		expect(isTypeAssignable(builtinInvalid, builtinInteger)).to.deep.equal({ assignable: true });
+		expect(isTypeAssignable(builtinInvalid, builtinInteger)).to.deep.equal({ assignable: 'yes' });
 	});
 	it('invalid-als-ziel-ist-zuweisbar', () => {
-		expect(isTypeAssignable(builtinInteger, builtinInvalid)).to.deep.equal({ assignable: true });
+		expect(isTypeAssignable(builtinInteger, builtinInvalid)).to.deep.equal({ assignable: 'yes' });
 	});
 	// Gegenprobe: Any bleibt nachsichtig, aber unbewiesen.
 	it('any-als-quelle-bleibt-unknown', () => {
-		expect(isTypeAssignable(builtinAny, builtinInteger)).to.deep.equal({ assignable: undefined });
+		expect(isTypeAssignable(builtinAny, builtinInteger)).to.deep.equal({ assignable: 'unknown' });
 	});
 	// Ein Invalid-Operand macht Vereinigung und Schnitt ungültig, auch neben Any.
 	it('or-invalid-integer-ist-invalid', () => {
@@ -795,9 +795,9 @@ describe('Interning und Caches', () => {
 		const { symbol, result } = symbolWithoutType();
 		const alias = createCompileTimeAliasType('Pending', symbol, result);
 		// Das Symbol wird noch geprüft: der Alias steht für Any, das Ergebnis ist unbekannt.
-		expect(isTypeAssignable(alias, builtinInteger).assignable).to.equal(undefined);
+		expect(isTypeAssignable(alias, builtinInteger).assignable).to.equal('unknown');
 		setSymbolTypeInfo(result, symbol, { type: createCompileTimeTypeOfType(builtinText) });
-		expect(isTypeAssignable(alias, builtinInteger).assignable).to.equal(false);
+		expect(isTypeAssignable(alias, builtinInteger).assignable).to.equal('no');
 	});
 	it('union-mit-alias-in-pruefung-wird-nicht-gemerkt', () => {
 		const { symbol, result } = symbolWithoutType();
