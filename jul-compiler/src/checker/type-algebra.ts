@@ -3921,7 +3921,7 @@ function getElementTypeWithinLength(key: CompileTimeType, source: ResolvedType):
 		|| source.Length === undefined) {
 		return undefined;
 	}
-	if (!isAtMostLength(key, source)) {
+	if (!isAtMostLength(key, source, 0n)) {
 		return undefined;
 	}
 	const minimum = getIntegerMinimum(key);
@@ -3930,11 +3930,11 @@ function getElementTypeWithinLength(key: CompileTimeType, source: ResolvedType):
 		: undefined;
 }
 
-/** Ist jeder Wert von type höchstens die Länge von source (derselbe Längen-Term)? */
-function isAtMostLength(type: CompileTimeType, source: CompileTimeType): boolean {
+/** Ist jeder Integer von type höchstens die Länge von source (derselbe Längen-Term) plus offset? */
+function isAtMostLength(type: CompileTimeType, source: CompileTimeType, offset: bigint): boolean {
 	switch (type.julType) {
 		case 'lengthOf':
-			return type.Offset <= 0n
+			return type.Offset <= offset
 				&& typeEquals(type.Source, source);
 		case 'bound': {
 			// x < Länge + k heißt x ≤ Länge + k - 1.
@@ -3942,7 +3942,7 @@ function isAtMostLength(type: CompileTimeType, source: CompileTimeType): boolean
 			return type.Relation === 'less'
 				&& type.Family === 'integer'
 				&& value.julType === 'lengthOf'
-				&& value.Offset <= 1n
+				&& value.Offset <= offset + 1n
 				&& typeEquals(value.Source, source);
 		}
 		case 'not': {
@@ -3952,16 +3952,53 @@ function isAtMostLength(type: CompileTimeType, source: CompileTimeType): boolean
 				&& bound.Relation === 'greater'
 				&& bound.Family === 'integer'
 				&& bound.Value.julType === 'lengthOf'
-				&& bound.Value.Offset <= 0n
+				&& bound.Value.Offset <= offset
 				&& typeEquals(bound.Value.Source, source);
 		}
 		case 'or':
-			return type.ChoiceTypes.every(choice => isAtMostLength(choice, source));
+			return type.ChoiceTypes.every(choice => isAtMostLength(choice, source, offset));
 		case 'and':
-			return type.ChoiceTypes.some(choice => isAtMostLength(choice, source));
+			return type.ChoiceTypes.some(choice => isAtMostLength(choice, source, offset));
 		default:
 			return false;
 	}
+}
+
+/**
+ * Liegt der Wert sicher in Not(GreaterInteger(Länge + k)), ist er also höchstens so groß wie die Länge
+ * einer bestimmten Liste? Das Gegenstück zu integerRangeFits für eine Grenze, die keine feste Zahl ist.
+ * Beide Seiten nennen die Länge womöglich verschieden (LengthOf(TypeOf(xs)) und die Länge der Liste mit
+ * dem Term xs), resolveValueTerms bringt sie auf dieselbe Form.
+ */
+function fitsLengthLimit(sourceType: CompileTimeType, targetType: CompileTimeType): boolean {
+	if (targetType.julType !== 'not') {
+		return false;
+	}
+	const bound = resolveAlias(targetType.SourceType);
+	if (bound.julType !== 'bound'
+		|| bound.Relation !== 'greater'
+		|| bound.Family !== 'integer'
+		|| bound.Value.julType === 'integerLiteral') {
+		return false;
+	}
+	const limit = resolveValueTerms(bound.Value);
+	if (limit.julType !== 'lengthOf') {
+		return false;
+	}
+	const source = resolveValueTerms(sourceType);
+	// Die kürzeste Liste, die es an dieser Stelle geben kann. Das gilt auch ohne Längen-Term und für
+	// eine offene Quelle, deren Schranke Empty ausschließt.
+	const maximum = getIntegerMaximum(source);
+	const minimalLimit = maximum === undefined
+		? undefined
+		: getIntegerMinimum(shiftLength(getLengthFromType(upperBoundOf(limit.Source)), limit.Offset));
+	if (maximum !== undefined
+		&& minimalLimit !== undefined
+		&& maximum <= minimalLimit) {
+		return true;
+	}
+	return isExactLength(limit)
+		&& isAtMostLength(source, limit.Source, limit.Offset);
 }
 
 /**
@@ -7635,7 +7672,8 @@ function checkAssignabilityAtDepth(
 			? structureAssignability
 			: getDefaultTypeError(sourceType, targetType);
 	}
-	if (floatSetFits(sourceType, targetType) === 'yes') {
+	if (floatSetFits(sourceType, targetType) === 'yes'
+		|| fitsLengthLimit(sourceType, targetType)) {
 		return { assignable: 'yes' };
 	}
 	return checkAssignabilityByStructure(sourceType, targetType);
@@ -7811,6 +7849,16 @@ function checkAssignabilityByStructure(
 			// Dieselbe Länge liegt in sich selbst, als PositiveInteger gelesen wäre das nur unbekannt.
 			if (targetType.julType === 'lengthOf'
 				&& typeEquals(sourceType, targetType)) {
+				return { assignable: 'yes' };
+			}
+			// Erst das target zerlegen: Gegen einen Teil davon kann die Länge selbst etwas beweisen
+			// (Not(GreaterInteger(length(xs)))), als PositiveInteger gelesen ginge das verloren.
+			if (targetType.julType === 'and') {
+				break;
+			}
+			if (targetType.julType === 'or'
+				&& targetType.ChoiceTypes.some(choiceType =>
+					checkAssignability(sourceType, choiceType).assignable === 'yes')) {
 				return { assignable: 'yes' };
 			}
 			// Source ist nur dann garantiert schon der reine list-Zweig (nie Empty), wenn

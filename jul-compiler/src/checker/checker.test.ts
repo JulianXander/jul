@@ -10922,6 +10922,135 @@ f = () => make(1).mapDictionary((value key) => key)`, []);
 
 //#endregion KeyOf
 
+//#region Index innerhalb der Länge
+
+// Ein Parametertyp kann verlangen, dass ein Index in der übergebenen Liste liegt.
+describe('Index innerhalb der Länge als Parametertyp', () => {
+	const replace = `replace = (
+	values: List(Any)
+	index: And(PositiveInteger Not(GreaterInteger(length(values))))
+	value: Any
+) => values
+`;
+	// Mit warnUnknown wie die CLI: ein unbewiesener Index zeigt sich nur als typeNotProven.
+	const checkWithUnknown = (code: string): CompilerError[] => {
+		const parsed = parseCode(code, 'dummy.jul');
+		expect(parsed.syntax.errors).to.deep.equal([]);
+		checkTypes(parsed, {}, { warnUnknown: () => true });
+		return parsed.checked!.errors;
+	};
+	const expectCodes = reportAtCaller((code: string, errorCodes: ErrorCode[]) => {
+		expect(checkWithUnknown(replace + code).map(error => error.code)).to.deep.equal(errorCodes);
+	});
+	it('der Kopf kennt den Typ der Parameter davor', () => {
+		expectCodes('', []);
+	});
+	it('der Kopf kennt auch den Typ eines mittleren Parameters', () => {
+		expectCodes('f = (a: Text xs: List(Any) index: Not(GreaterInteger(length(xs)))) => xs', []);
+	});
+	it('der Kopf eines Funktionstyps kennt den Typ der Parameter davor', () => {
+		expectCodes('F = (values: List(Any) index: Not(GreaterInteger(length(values)))) :> Any', []);
+	});
+	it('gegen die Länge geprüfter Index passt', () => {
+		expectCodes(`f = (xs: List(Integer) i: PositiveInteger) =>
+	i.greaterInteger(xs.length()) ?
+		[true] => xs
+	xs.replace(i 3)`, []);
+	});
+	it('gegen die Länge eines Felds geprüfter Index passt', () => {
+		expectCodes(`f = (s: [cards: List(Integer)] i: PositiveInteger) =>
+	i.greaterInteger(s/cards.length()) ?
+		[true] => s/cards
+	s/cards.replace(i 3)`, []);
+	});
+	it('die Länge selbst passt', () => {
+		expectCodes('f = (xs: List(Integer)) => xs.replace(xs.length() 3)', []);
+	});
+	it('die Länge selbst passt auch zu einem Index, der fehlen darf', () => {
+		const slice = `cut = (
+	values: List(Any)
+	end: Or([] Not(GreaterInteger(length(values))))
+) => values
+`;
+		expectCodes(`${slice}f = (xs: List(Integer)) => xs.cut(xs.length())`, []);
+	});
+	it('1 passt nicht sicher, wenn die Liste leer sein kann', () => {
+		const pick = `pick = (
+	values: Or([] List(Any))
+	index: And(PositiveInteger Not(GreaterInteger(length(values))))
+) => values
+`;
+		expectCodes(`${pick}f = (xs: Or([] List(Integer))) => xs.pick(1)`, [ErrorCode.typeNotProven]);
+	});
+	it('1 passt zu jeder Liste, sie ist nie leer', () => {
+		expectCodes('f = (xs: List(Integer)) => xs.replace(1 3)', []);
+	});
+	it('1 passt auch zu einer Liste ohne Namen', () => {
+		expectCodes('f = (xs: List(Integer)) => xs.map((value) => value.add(1)).replace(1 3)', []);
+	});
+	it('ein als Parameter weitergereichter Index passt', () => {
+		expectCodes(`f = (
+	xs: List(Any)
+	i: And(PositiveInteger Not(GreaterInteger(length(xs))))
+) => xs.replace(i 3)`, []);
+	});
+	it('der Index im Callback von map passt', () => {
+		expectCodes('f = (xs: List(Integer)) => xs.map((value index) => xs.replace(index 3))', []);
+	});
+	it('ein ungeprüfter Index ist unbewiesen', () => {
+		expectCodes('f = (xs: List(Integer) i: PositiveInteger) => xs.replace(i 3)', [ErrorCode.typeNotProven]);
+	});
+	it('ein größeres Literal ist bei unbekannter Länge unbewiesen', () => {
+		expectCodes('f = (xs: List(Integer)) => xs.replace(2 3)', [ErrorCode.typeNotProven]);
+	});
+	it('die Länge einer anderen Liste beweist nichts', () => {
+		expectCodes(`f = (xs: List(Integer) ys: List(Integer) i: PositiveInteger) =>
+	i.greaterInteger(ys.length()) ?
+		[true] => xs
+	xs.replace(i 3)`, [ErrorCode.typeNotProven]);
+	});
+	it('die Länge selbst beweist nichts für eine andere Liste', () => {
+		expectCodes('f = (xs: List(Integer) ys: List(Integer)) => xs.replace(ys.length() 3)', [ErrorCode.typeNotProven]);
+	});
+	// Beide Listen haben den Typ List(Integer), aber keine einen Namen, unter dem ihre Länge feststeht.
+	it('die Länge einer Liste ohne Namen beweist nichts für eine andere ohne Namen', () => {
+		expectCodes(`f = (xs: List(Integer) ys: List(Integer)) =>
+	xs.map((value) => value.add(1)).replace(ys.map((value) => value.add(1)).length() 3)`, [ErrorCode.typeNotProven]);
+	});
+	it('ein Index hinter der Länge ist unbewiesen', () => {
+		expectCodes('f = (xs: List(Integer)) => xs.replace(xs.length().add(1) 3)', [ErrorCode.typeNotProven]);
+	});
+	it('ein Abstand in der Grenze zählt mit', () => {
+		const beforeLast = `beforeLast = (
+	values: List(Any)
+	index: Not(GreaterInteger(length(values).subtract(1)))
+) => values
+`;
+		expectCodes(`${beforeLast}f = (xs: List(Integer)) => xs.beforeLast(xs.length().subtract(1))
+g = (xs: List(Integer)) => xs.beforeLast(0)`, []);
+		expectCodes(`${beforeLast}f = (xs: List(Integer)) => xs.beforeLast(xs.length())`, [ErrorCode.typeNotProven]);
+		expectCodes(`${beforeLast}f = (xs: List(Integer)) => xs.beforeLast(1)`, [ErrorCode.typeNotProven]);
+	});
+	it('ein zu großes Literal wird am Argument gemeldet', () => {
+		const errors = checkWithUnknown(`${replace}x = [1 2].replace(5 3)`);
+		expect(errors.map(error => [error.code, error.startRowIndex, error.startColumnIndex, error.endColumnIndex]))
+			.to.deep.equal([[ErrorCode.argumentTypeMismatch, 5, 18, 19]]);
+	});
+	it('0 wird am Argument gemeldet', () => {
+		const errors = checkWithUnknown(`${replace}f = (xs: List(Integer)) => xs.replace(0 3)`);
+		expect(errors.map(error => [error.code, error.startRowIndex, error.startColumnIndex, error.endColumnIndex]))
+			.to.deep.equal([[ErrorCode.argumentTypeMismatch, 5, 38, 39]]);
+	});
+	it('ein Feldtyp mit Verweis auf einen anderen Parameter wird am Feld gemeldet', () => {
+		const errors = checkWithUnknown(`f = (x: Integer y: [a: TypeOf(x)]) => y
+z = f(1 [a = 2])`);
+		expect(errors.map(error => [error.code, error.startRowIndex, error.startColumnIndex, error.endColumnIndex]))
+			.to.deep.equal([[ErrorCode.argumentTypeMismatch, 1, 13, 14]]);
+	});
+});
+
+//#endregion Index innerhalb der Länge
+
 //#region Identität eines Werts mit Typ-Platzhalter
 
 // Im Rumpf hat das Ergebnis von findFirst den Typ TypeOf(values)/ElementType, einen Typ mit vielen

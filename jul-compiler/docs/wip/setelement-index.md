@@ -31,10 +31,10 @@ einen Divisor ungleich 0 verlangen: Der Fehler wird am Argument gemeldet, das Er
 
 ## Schritte
 
-1. **Beweise in der Zuweisungsprüfung.** Heute warnt der Checker auch bei richtigem Index: nach der Prüfung
-   `index.greaterInteger(values.length())`, bei `values.length()` selbst und bei `1` auf einer Liste (nie leer).
-   `getElement` erkennt das über `getElementTypeWithinLength`. Dazu ein interner Fehler: Bei einem falschen Literal
-   auf einem Tupel wird ein Teil der Signatur ohne `openWithBounds` gelesen.
+1. **Beweise in der Zuweisungsprüfung: erledigt.** Bewiesen ist ein Index nach der Prüfung
+   `index.greaterInteger(values.length())`, `values.length()` selbst (auch mit abgezogener Konstante) und `1` auf
+   einer Liste, die nicht leer sein kann. Ein Parametertyp kennt die Typen der Parameter vor ihm, und ein falsches
+   Argument wird an seiner eigenen Stelle gemeldet.
 2. **`setElement`** in `core-lib.jul` und `runtime.ts`, Tests zum Verlängern anpassen.
 3. **yugioh:** `setGameCard` mit einem `assume` auf die Id, die Aufrufe mit einer Karten-Id nutzen sie.
 4. **Abschluss:** Entscheidung nach `entscheidungen.md`, Punkt 13 in `CHECKER-AUDIT.md` und dieses Dokument löschen.

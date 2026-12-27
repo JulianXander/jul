@@ -3206,7 +3206,7 @@ function inferType(
 					const rawType = getRawType(unionFunctionChoices
 						? getParamsType(calledFunction)
 						: paramsType);
-					return calledFunction && (value.type === 'functionLiteral' || rawType?.awaitsCallSite)
+					return calledFunction && rawType && containsPlaceholder(rawType)
 						? instantiateExpectedArgument(
 							calledFunction, joinReceiver(prefixArgumentType, getProvisionalArgsType()), rawType, value)
 						: rawType;
@@ -3869,6 +3869,7 @@ function inferType(
 			expression.singleFields.forEach((field, index) => {
 				const expectedParameterType = getExpectedElementType(getExpectedType(checkContext.result, expression), index);
 				setInferredType(field, typeContext, expectedParameterType, checkContext);
+				publishParamsTypeSoFar(checkContext.result, expression.singleFields, index, scopes);
 			});
 			const rest = expression.rest;
 			if (rest) {
@@ -3876,12 +3877,7 @@ function inferType(
 				// TODO check rest type is list type
 			}
 			const rawType = createParametersType(
-				expression.singleFields.map(field => {
-					return {
-						name: field.source?.name ?? field.name.name,
-						type: getTypeInfo(checkContext.result, field)?.type
-					};
-				}),
+				getNamedParameters(checkContext.result, expression.singleFields),
 				rest && {
 					name: rest.name.name,
 					type: getTypeInfo(checkContext.result, rest)?.type
@@ -5859,6 +5855,37 @@ function checkTypeHeadPredicates(
 			});
 		}
 	});
+}
+
+/** Die Parameter mit den Namen, unter denen ein Aufruf sie nennt, und ihren geprüften Typen. */
+function getNamedParameters(checkResult: CheckResult, fields: ParseParameterField[]): Parameter[] {
+	return fields.map(field => {
+		return {
+			name: field.source?.name ?? field.name.name,
+			type: getTypeInfo(checkResult, field)?.type,
+		};
+	});
+}
+
+/**
+ * Trägt den gerade geprüften Parameter in die Identität seiner Funktion ein: Ein Parametertyp darf
+ * die Parameter davor nennen (`index: Not(GreaterInteger(length(values)))`) und braucht dafür deren
+ * Typ. Die Identität bleibt offen (sealed), die Parameter danach fehlen noch.
+ */
+function publishParamsTypeSoFar(
+	checkResult: CheckResult,
+	fields: ParseParameterField[],
+	index: number,
+	functionScopes: NonEmptyArray<SymbolTable>,
+): void {
+	const field = fields[index]!;
+	// Auf einen Parameter ohne Namen kann kein späterer verweisen.
+	if (field.name.name === discardName) {
+		return;
+	}
+	// Gesetzt von setFunctionRefForParams, bevor die Parameter geprüft werden.
+	const identity = getFunctionRef(checkResult, findParameterSymbol(field, functionScopes))!;
+	identity.ParamsType = createParametersType(getNamedParameters(checkResult, fields.slice(0, index + 1)));
 }
 
 function setFunctionRefForParams(
