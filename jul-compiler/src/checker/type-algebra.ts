@@ -4330,15 +4330,22 @@ function createNormalizedUnionTypeUncached(choiceTypes: CompileTimeType[]): Comp
 	//#region complement
 	// Or(A Not(A)) => Any: jeder Wert liegt in A oder nicht. Gilt auch für ein Prädikat, dessen
 	// Inhalt der Checker nicht kennt - nur so ist [isEven] … [Not(isEven)] erschöpfend.
+	// Ist A selbst eine Union, stehen ihre Choices hier einzeln: Or(Not(Or(1 2)) 1 2).
+	const isChoice = (type: CompileTimeType) => uniqueChoices.some(choice =>
+		!isOpaqueForNormalization(choice)
+		&& typeEquals(choice, type));
 	if (uniqueChoices.some(choice => {
 		if (isOpaqueForNormalization(choice)) {
 			return false;
 		}
 		const resolved = resolveAlias(choice);
-		return isComplementType(resolved)
-			&& uniqueChoices.some(other =>
-				!isOpaqueForNormalization(other)
-				&& typeEquals(other, resolved.SourceType));
+		if (!isComplementType(resolved)) {
+			return false;
+		}
+		const source = resolveAlias(resolved.SourceType);
+		return isUnionType(source)
+			? source.ChoiceTypes.every(isChoice)
+			: isChoice(source);
 	})) {
 		return builtinAny;
 	}
@@ -4576,19 +4583,23 @@ function createNormalizedIntersectionTypeUncached(ChoiceTypes: CompileTimeType[]
 		return booleanRemainder;
 	}
 
-	if (isComplementType(second)) {
-		const source = second.SourceType;
-		if (typeEquals(first, source)) {
+	// beide Seiten prüfen, damit die Reihenfolge der Argumente egal ist
+	for (const [index, complement, other] of [[0, second, first], [1, first, second]] as const) {
+		if (!isComplementType(complement)) {
+			continue;
+		}
+		const source = complement.SourceType;
+		if (typeEquals(other, source)) {
 			// And(A Not(A)) => Never
 			return builtinNever;
 		}
 		// And(A Not(B))
 		// Wenn B keine Schnittmenge mit A hat: nur A liefern. Dass B keine Teilmenge von A ist,
 		// reicht nicht: Or(0 §a§) liegt nicht in Integer, schließt aber die 0 aus.
-		if (typesOverlap(first, source) === 'no') {
+		if (typesOverlap(other, source) === 'no') {
 			// Der geschriebene Typ statt des aufgelösten, damit ein Alias wie PositiveInteger in
 			// der Anzeige erhalten bleibt.
-			return ChoiceTypes[0]!;
+			return ChoiceTypes[index]!;
 		}
 	}
 
@@ -4602,21 +4613,16 @@ function createNormalizedIntersectionTypeUncached(ChoiceTypes: CompileTimeType[]
 			const secondField = getOwnLiteralField(second.Fields, key);
 			const firstFieldType = firstField?.type;
 			const secondFieldType = secondField?.type;
-			// Eine vollständige Seite nennt alle ihre Felder, ein Feld, das nur die andere
-			// Seite kennt, ist dort Empty. Ein unvollständiges Gegenüber weiß nichts darüber.
+			// Eine vollständige Seite nennt alle ihre Felder, ein weiteres ist auch mit dem Wert
+			// Empty nicht erlaubt. Ein unvollständiges Gegenüber weiß nichts darüber.
 			const closedSideLacksField = (firstFieldType === undefined && first.complete)
 				|| (secondFieldType === undefined && second.complete);
 			if (closedSideLacksField) {
-				const onlyField = (firstField ?? secondField)!;
-				const fieldWithEmpty = createNormalizedIntersectionType([onlyField.type, builtinEmpty]);
-				if (fieldWithEmpty.julType === 'never') {
-					// Ein optionales Feld darf fehlen, mehr bleibt dann nicht übrig.
-					if (onlyField.optional) {
-						continue;
-					}
-					return builtinNever;
+				// Ein optionales Feld darf fehlen, mehr bleibt dann nicht übrig.
+				if ((firstField ?? secondField)!.optional) {
+					continue;
 				}
-				mergedFields[key] = { type: fieldWithEmpty, optional: onlyField.optional };
+				return builtinNever;
 			}
 			else if (firstFieldType && secondFieldType) {
 				const mergedFieldType = createNormalizedIntersectionType([firstFieldType, secondFieldType]);
@@ -5037,20 +5043,18 @@ function dictionaryLiteralsOverlap(first: ResolvedType, second: ResolvedType): '
 			&& typesOverlap(firstFieldType, secondFieldType) === 'no') {
 			return 'no';
 		}
-		// Eine vollständige Seite nennt alle ihre Felder: ein Feld, das sie nicht nennt, ist dort
-		// Empty. Kann die andere Seite es nicht leer lassen, teilen beide keinen Wert.
+		// Eine vollständige Seite nennt alle ihre Felder. Verlangt die andere ein weiteres, teilen
+		// beide keinen Wert, auch wenn es Empty sein darf.
 		if (!secondFieldType
 			&& second.complete
-			&& !firstField.optional
-			&& typesOverlap(firstFieldType, builtinEmpty) === 'no') {
+			&& !firstField.optional) {
 			return 'no';
 		}
 	}
 	for (const [name, secondField] of Object.entries(second.Fields)) {
 		if (!getOwnLiteralField(first.Fields, name)
 			&& first.complete
-			&& !secondField.optional
-			&& typesOverlap(secondField.type, builtinEmpty) === 'no') {
+			&& !secondField.optional) {
 			return 'no';
 		}
 	}
@@ -6754,7 +6758,7 @@ function isTypeAssignableAtDepth(
 	// Die Zerlegung unten geht über Or(T B) und verlangt dort einen einzelnen passenden Choice, das
 	// scheitert schon an And(Integer Not(GreaterInteger(2))) gegen Not(GreaterInteger(3)).
 	// Passt es nicht, liefert die Zerlegung die genauere Meldung, etwa gegen welchen Teil des targets.
-	if (targetType.julType === 'float'
+	if (acceptsEveryFloat(targetType)
 		&& isSafeIntegerRange(argumentsType)) {
 		return { assignable: 'yes' };
 	}
@@ -6772,6 +6776,12 @@ function isTypeAssignableAtDepth(
 		return { assignable: 'yes' };
 	}
 	return isTypeAssignableByStructure(argumentsType, targetType);
+}
+
+/** Float selbst oder eine Union damit: Neben Float zählen die Grenzen der übrigen Choices nicht. */
+function acceptsEveryFloat(type: ResolvedType): boolean {
+	return type.julType === 'float'
+		|| (type.julType === 'or' && type.ChoiceTypes.some(choiceType => resolveAlias(choiceType).julType === 'float'));
 }
 
 const maxSafeIntegerBigInt = 9007199254740991n;
@@ -6904,14 +6914,19 @@ function isTypeAssignableByStructure(
 			}
 			const subErrors = choiceAssignabilities.map(choiceAssignability =>
 				choiceAssignability.assignable === 'no' ? choiceAssignability.error : undefined);
-			if (subErrors.every(isDefined)) {
-				// Kein einzelner choice reicht. Die Schnittmenge kann trotzdem passen, sichtbar
-				// wird das aber erst nach dem Auflösen: And(value Not(Empty)) mit
-				// value: Or([] Integer) ist Integer, kein einzelner choice sagt das.
-				const dereferencedArgumentsType = resolvePlaceholders(argumentsType);
-				if (dereferencedArgumentsType !== argumentsType) {
-					return isTypeAssignable(dereferencedArgumentsType, targetType);
+			// Kein einzelner choice reicht. Die Schnittmenge kann trotzdem passen, sichtbar
+			// wird das aber erst nach dem Auflösen: And(value Not(Empty)) mit
+			// value: Or([] Integer) ist Integer, kein einzelner choice sagt das.
+			const dereferencedArgumentsType = resolvePlaceholders(argumentsType);
+			if (dereferencedArgumentsType !== argumentsType) {
+				const dereferencedAssignability = isTypeAssignable(dereferencedArgumentsType, targetType);
+				// Ist ein choice unbekannt, beweist nur ein Ja der Schranken etwas.
+				if (dereferencedAssignability.assignable === 'yes'
+					|| subErrors.every(isDefined)) {
+					return dereferencedAssignability;
 				}
+			}
+			if (subErrors.every(isDefined)) {
 				// Bleibt auch nach dem Auflösen nichts übrig: das target selbst kann sich noch
 				// zerlegen lassen (z.B. Or): And(Integer Not(0)) passt als GANZES zu
 				// Or([] And(Integer Not(0))), obwohl weder Integer noch Not(0) allein passt.

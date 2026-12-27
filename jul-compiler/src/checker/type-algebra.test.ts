@@ -4,8 +4,12 @@ import {
 	builtinAny,
 	builtinBlob,
 	builtinBoolean,
+	builtinDate,
+	builtinDecimal,
 	builtinEmpty,
+	builtinError,
 	builtinFloat,
+	builtinFraction,
 	builtinInteger,
 	builtinInvalid,
 	builtinNever,
@@ -46,6 +50,7 @@ import {
 	createNormalizedIntersectionType,
 	createNormalizedUnionType,
 	dereferenceIndexFromObject,
+	isSubtypeOf,
 	isTypeAssignable,
 	resolvePlaceholders,
 	resolveValueTerms,
@@ -303,17 +308,18 @@ describe('Typalgebra', () => {
 	//#endregion Intersection
 
 	//#region Dictionary
-	// Ein vollständiges Dictionary nennt alle seine Felder: ein Feld, das nur die andere Seite
-	// kennt, ist dort Empty. Ein Wert kann nicht a und zugleich nur b haben.
+	// Ein vollständiges Dictionary nennt alle seine Felder. Ein Wert kann nicht a und zugleich nur b haben.
 	it('intersection-of-closed-dictionaries-with-different-required-fields-is-never', () => {
 		expect(and([dictionary({ a: builtinInteger }), dictionary({ b: builtinText })])).to.equal(builtinNever);
 	});
-	// Ist das fremde Feld optional, bleibt es und wird auf der anderen Seite zu Empty.
-	it('intersection-of-closed-dictionaries-keeps-optional-field', () => {
-		const optionalText = createCompileTimeUnionType([builtinEmpty, builtinText]);
-		const type = and([dictionary({ a: builtinInteger }), dictionary({ a: builtinInteger, b: optionalText })]);
-		expect(type.julType).to.equal('dictionaryLiteral');
-		expect(Object.keys((type as ReturnType<typeof dictionary>).Fields)).to.have.members(['a', 'b']);
+	// Darf das fremde Feld fehlen (b?: Text), bleiben die Werte ohne dieses Feld.
+	it('intersection-of-closed-dictionaries-drops-optional-field', () => {
+		const withOptionalField = createCompileTimeDictionaryLiteralType({
+			a: { type: builtinInteger, optional: false },
+			b: { type: builtinText, optional: true },
+		}, true);
+		const type = and([dictionary({ a: builtinInteger }), withOptionalField]);
+		expect(typeEquals(type, dictionary({ a: builtinInteger }))).to.equal(true);
 	});
 	// Eine unvollständige Seite nennt nur einen bewiesenen Fakt, über andere Felder weiß man nichts.
 	it('intersection-merges-fields-of-incomplete-dictionaries', () => {
@@ -1084,3 +1090,214 @@ describe('Eigenschaften der Float-Bereiche', () => {
 });
 
 //#endregion Eigenschaften der Float-Bereiche
+
+//#region Gesetze der Typalgebra
+
+function createRandomTypes(seed: number) {
+	const { int, pick } = createRandomPrimitives(seed);
+	const primitives = [
+		builtinInteger, builtinFloat, builtinText, builtinBoolean, builtinBlob, builtinDate, builtinError,
+		builtinFraction, builtinDecimal,
+	];
+	const leaf = (): CompileTimeType => {
+		switch (int(7)) {
+			case 0:
+			case 1:
+				return pick(primitives);
+			case 2:
+				return pick([builtinAny, builtinNever, builtinEmpty]);
+			case 3:
+				return integerLiteral(int(4) - 2);
+			case 4:
+				return createTextLiteral(pick(['', 'a', 'b']));
+			case 5:
+				return pick([createBooleanLiteral(true), createBooleanLiteral(false), createFloatLiteral(pick([0, 0.5, 1]))]);
+			case 6:
+				return pick([greaterInteger, lessInteger])(int(4) - 2);
+			default:
+				return pick([greaterFloat, lessFloat])(int(2) - 1);
+		}
+	};
+	const type = (depth: number): CompileTimeType => {
+		const inner = () => type(depth - 1);
+		// Ein Record mit einem Pflichtfeld vom Typ Never hat keinen Wert, wird aber nicht zu Never. Der Schnitt mit
+		// sich selbst ist dann Never, also dieselbe Menge in anderer Schreibweise.
+		const field = () => {
+			const fieldType = inner();
+			return fieldType === builtinNever ? builtinEmpty : fieldType;
+		};
+		switch (depth ? int(9) : 0) {
+			case 0:
+			case 1:
+				return leaf();
+			case 2:
+				return createCompileTimeListType(inner());
+			case 3:
+				return createCompileTimeTupleType(pick([() => [inner()], () => [inner(), inner()]])());
+			case 4:
+				return createCompileTimeDictionaryType(inner());
+			case 5:
+				return dictionary(pick([() => ({ a: field() }), () => ({ b: field() }), () => ({ a: field(), b: field() })])());
+			case 6:
+				return or([inner(), inner()]);
+			case 7:
+				return and([inner(), inner()]);
+			case 8:
+				return not(inner());
+			default:
+				return callback(inner(), inner());
+		}
+	};
+	return { type: () => type(2) };
+}
+
+const callback = (parameterType: CompileTimeType, returnType: CompileTimeType) =>
+	createCompileTimeFunctionType(createParametersType([{ name: 'x', type: parameterType }]), returnType, 'pure');
+
+const expectForRandomTypes = createPropertyCheck(createRandomTypes);
+
+/**
+ * Prüft, dass eine Teilmenge nie abgelehnt wird. 'unknown' ist kein Verstoß, muss aber die Ausnahme bleiben, sonst
+ * prüfte der Test unbemerkt nichts.
+ */
+const expectSubtypeForRandomTypes = reportAtCaller((
+	getPairs: (values: ReturnType<typeof createRandomTypes>) => [type: CompileTimeType, superType: CompileTimeType][],
+) => {
+	const counts = { yes: 0, no: 0, unknown: 0 };
+	expectForRandomTypes(values =>
+		getPairs(values).every(([type, superType]) => {
+			const answer = isSubtypeOf(type, superType);
+			counts[answer]++;
+			return answer !== 'no';
+		}));
+	expect(counts.yes).to.be.greaterThan(200);
+	expect(counts.unknown).to.be.lessThan(counts.yes / 10);
+});
+
+describe('Gesetze der Typalgebra', () => {
+	it('typeEquals ist reflexiv, auch für einen gleich gebauten Typ', () => {
+		// Derselbe Seed baut jeden Typ zweimal.
+		const copies = createRandomTypes(42);
+		expectForRandomTypes(values => typeEquals(values.type(), copies.type()));
+	});
+	it('typeEquals ist symmetrisch', () => {
+		expectForRandomTypes(values => {
+			const first = values.type();
+			const second = values.type();
+			return typeEquals(first, second) === typeEquals(second, first);
+		});
+	});
+	it('Or ist idempotent', () => {
+		expectForRandomTypes(values => {
+			const first = values.type();
+			const union = or([first, values.type()]);
+			return typeEquals(or([first, first]), first)
+				&& typeEquals(or([union, union]), union)
+				&& typeEquals(or([union, first]), union);
+		});
+	});
+	it('And ist idempotent', () => {
+		expectForRandomTypes(values => {
+			const first = values.type();
+			const intersection = and([first, values.type()]);
+			return typeEquals(and([first, first]), first)
+				&& typeEquals(and([intersection, intersection]), intersection)
+				&& typeEquals(and([intersection, first]), intersection);
+		});
+	});
+	it('die Reihenfolge in Or ist egal', () => {
+		expectForRandomTypes(values => {
+			const first = values.type();
+			const second = values.type();
+			return typeEquals(or([first, second]), or([second, first]));
+		});
+	});
+	it('die Reihenfolge in And ist egal', () => {
+		expectForRandomTypes(values => {
+			const first = values.type();
+			const second = values.type();
+			return typeEquals(and([first, second]), and([second, first]));
+		});
+	});
+	it('jeder Typ ist Teilmenge von sich selbst', () => {
+		const copies = createRandomTypes(42);
+		expectSubtypeForRandomTypes(values => [[values.type(), copies.type()]]);
+	});
+	it('A und B sind Teilmenge von Or(A B)', () => {
+		expectSubtypeForRandomTypes(values => {
+			const first = values.type();
+			const second = values.type();
+			const union = or([first, second]);
+			return [[first, union], [second, union]];
+		});
+	});
+	it('And(A B) ist Teilmenge von A und B', () => {
+		expectSubtypeForRandomTypes(values => {
+			const first = values.type();
+			const second = values.type();
+			const intersection = and([first, second]);
+			return [[intersection, first], [intersection, second]];
+		});
+	});
+	it('Teilmenge ist transitiv', () => {
+		expectSubtypeForRandomTypes(values => {
+			const first = values.type();
+			const second = values.type();
+			const third = values.type();
+			// Zufällige Typen liegen selten ineinander, Or und And liefern die Ketten.
+			const chains = [
+				[first, second, third],
+				[and([first, second]), first, or([first, third])],
+				[first, or([first, second]), or([first, second, third])],
+			] as const;
+			return chains
+				.filter(([low, middle, high]) => isSubtypeOf(low, middle) === 'yes' && isSubtypeOf(middle, high) === 'yes')
+				.map(([low, , high]) => [low, high]);
+		});
+	});
+	it('an der Parameterposition kehrt sich die Teilmenge um', () => {
+		let reversedCount = 0;
+		expectForRandomTypes(values => {
+			const first = values.type();
+			const second = values.type();
+			return [[first, second], [first, or([first, second])], [and([first, second]), second]].every(([low, high]) => {
+				if (isSubtypeOf(low!, high!) !== 'yes'
+					|| isSubtypeOf(high!, low!) !== 'no') {
+					return true;
+				}
+				reversedCount++;
+				return isSubtypeOf(callback(high!, builtinText), callback(low!, builtinText)) === 'yes'
+					&& isSubtypeOf(callback(low!, builtinText), callback(high!, builtinText)) === 'no';
+			});
+		});
+		expect(reversedCount).to.be.greaterThan(200);
+	});
+	//#region Funde als Beispiele
+	it('ein Not ohne Schnittmenge fällt neben einem Record weg, auch an erster Stelle', () => {
+		const record = dictionary({ a: builtinInteger });
+		expect(and([record, not(builtinText)])).to.equal(record);
+		expect(and([not(builtinText), record])).to.equal(record);
+	});
+	it('Or aus einer Union und ihrem Not ist Any', () => {
+		const union = or([integerLiteral(1), createTextLiteral('')]);
+		expect(or([not(union), union])).to.equal(builtinAny);
+	});
+	it('ein Schnitt mit dem Not einer Union liegt in diesem Not', () => {
+		const excluded = not(or([integerLiteral(1), createTextLiteral('')]));
+		expectAssignable(and([builtinText, excluded]), excluded);
+	});
+	it('Records mit verschiedenen Feldern haben keinen gemeinsamen Wert, auch wenn ein Feld Empty zulässt', () => {
+		expect(and([dictionary({ a: builtinEmpty }), dictionary({ b: builtinEmpty })])).to.equal(builtinNever);
+	});
+	it('Records mit verschiedenen Feldern überlappen nicht, auch wenn ein Feld Empty zulässt', () => {
+		const withOptionalValue = dictionary({ a: builtinInteger, b: or([builtinEmpty, builtinText]) });
+		expect(typesOverlap(dictionary({ a: builtinInteger }), withOptionalValue)).to.equal('no');
+		expect(typesOverlap(withOptionalValue, dictionary({ a: builtinInteger }))).to.equal('no');
+	});
+	it('eine ganze Zahl passt über Float in Or(Float LessInteger(0))', () => {
+		expectAssignable(integerLiteral(1), or([builtinFloat, lessInteger(0)]));
+	});
+	//#endregion Funde als Beispiele
+});
+
+//#endregion Gesetze der Typalgebra

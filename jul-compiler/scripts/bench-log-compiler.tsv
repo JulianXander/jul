@@ -866,3 +866,9 @@
 2026-12-27 12:27:46	c173679b+	-	ADV-DEV-56627	yugioh	parse+check	5	27369.10	27961.10	27961.10	nach float-endlich
 2026-12-27 12:27:46	c173679b+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1718.02	1739.45	1739.45	nach float-endlich
 2026-12-27 12:27:46	c173679b+	-	ADV-DEV-56627	yugioh	parse	5	125.66	128.48	128.48	nach float-endlich
+2026-12-27 12:35:53	629f1bd3+	-	ADV-DEV-56627	yugioh	parse+check	5	28697.70	29552.51	29552.51	vor Typalgebra-Gesetzen
+2026-12-27 12:35:53	629f1bd3+	-	ADV-DEV-56627	yugioh	parse+check geteilt	5	1886.74	2005.27	2005.27	vor Typalgebra-Gesetzen
+2026-12-27 12:35:53	629f1bd3+	-	ADV-DEV-56627	yugioh	parse	5	137.21	150.35	150.35	vor Typalgebra-Gesetzen
+2026-12-27 12:43:19	629f1bd3+	-	ADV-DEV-56627	yugioh	parse+check	1	26948.08	26948.08	26948.08	nach Typalgebra-Gesetzen
+2026-12-27 12:43:19	629f1bd3+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1772.46	1838.35	1838.35	nach Typalgebra-Gesetzen
+2026-12-27 12:43:19	629f1bd3+	-	ADV-DEV-56627	yugioh	parse	10	126.56	128.47	128.47	nach Typalgebra-Gesetzen

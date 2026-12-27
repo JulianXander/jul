@@ -9880,6 +9880,18 @@ describe('Warnung bei unknown', () => {
 	it('unknown-reported-for-value-of-other-stream-pushed-to-receiver', () => {
 		expect(unknownMessages(`g = (s$: Stream(Integer) t$: Stream(Integer) v: TypeOf(s$)/ValueType) => t$.push(v)`)).to.have.length(1);
 	});
+	// Weder das Feld (kann Empty sein) noch die Verengung auf kind allein passt, erst der aufgelöste Schnitt.
+	it('unknown-not-reported-for-field-narrowed-by-its-own-kind', () => {
+		expect(unknownMessages(`Pending = Or([id: Integer kind: §flip§] [id: Integer kind: Or(§normal§ §special§) zone: Integer])
+getId = (pending: Pending) => pending/id
+f = (state: [pending: Or([] Pending)]) =>
+	pending = state/pending
+	pending ?
+		[Empty] => 0
+	pending/kind ?
+		[§special§] => getId(pending)
+		() => 1`)).to.deep.equal([]);
+	});
 	// Der Index im Callback von map ist höchstens die Länge des Tupels, und die steht fest: 1 oder 2.
 	it('unknown-not-reported-for-callback-index-over-tuple-against-its-positions', () => {
 		expect(unknownMessages(`P = Or(1 2)
