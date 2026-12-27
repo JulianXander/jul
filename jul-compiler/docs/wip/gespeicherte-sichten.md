@@ -137,9 +137,8 @@ Stand von (3), (2) und (4):
   gleich. Language Server gegen den letzten gespeicherten Lauf: tippen → diagnostics 412 → 395 ms,
   completion 2,37 → 2,30 ms.
 - Offen: `getCalledFunctionType` mit der Parameterliste für die Prüfung überzähliger Argumente
-  (blockiert, siehe oben), danach die Tests, die `upperBoundOf` direkt aufrufen (Anzeige in
-  `checker.test.ts` und im Checker-Snapshot über `upperBoundToString`, die Tests der Funktion selbst in
-  `type-algebra.test.ts`).
+  (blockiert, siehe oben) und die Tests der Funktion selbst in `type-algebra.test.ts`, die Typen
+  vergleichen statt Text. `checker.test.ts` und der Checker-Snapshot zeigen über `upperBoundToString` an.
 
 Reihenfolge: erst die Lecks (1), dann (3), (2) und (4), danach `upperBoundOf` nicht mehr exportieren. Die
 Marke `UpperBoundView` bleibt innerhalb der Typalgebra, solange sie dort Verwechslungen verhindert.
