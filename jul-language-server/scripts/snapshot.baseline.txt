@@ -849,10 +849,10 @@ semanticTokens
   9:37 definition: jul-core-lib:/core-lib.jul:86:1
   9:37 completion: n=143 isInteger,integersOf,allOf
   9:37 signatureHelp: kein
-  10:13 hover: ```jul ( values: Or(Empty List(Or(Integer Text))) predicate: ( value: Or(Integer Text) index: And(Po...
+  10:13 hover: ```jul ( values: Or(Empty List(Any)) predicate: ( value: Or(Integer Text) index: And(PositiveInteger...
   10:13 definition: jul-core-lib:/core-lib.jul:914:1
   10:13 completion: n=47 isInteger,integersOf,allOf
-  10:13 signatureHelp: ( values: Or(Empty List(Or(Integer Text))) predicate: ( value: Or(Integer Text) index: And(PositiveI... param=1
+  10:13 signatureHelp: ( values: Or(Empty List(Any)) predicate: ( value: Or(Integer Text) index: And(PositiveInteger Not(Gr... param=1
   13:39 hover: ```jul (...ChoiceTypes: List(Type)) ```
   13:39 definition: kein
   13:39 completion: n=24 isInteger,List,And
@@ -865,18 +865,18 @@ semanticTokens
   19:36 definition: jul-core-lib:/core-lib.jul:86:1
   19:36 completion: n=143 isInteger,integersOf,allOf
   19:36 signatureHelp: kein
-  20:15 hover: ```jul ( values: Or(Empty List(Or(Integer Text))) predicate: ( value: Or(Integer Text) index: And(Po...
+  20:15 hover: ```jul ( values: Or(Empty List(Any)) predicate: ( value: Or(Integer Text) index: And(PositiveInteger...
   20:15 definition: jul-core-lib:/core-lib.jul:1074:1
   20:15 completion: n=47 isInteger,integersOf,allOf
-  20:15 signatureHelp: ( values: Or(Empty List(Or(Integer Text))) predicate: ( value: Or(Integer Text) index: And(PositiveI... param=1
+  20:15 signatureHelp: ( values: Or(Empty List(Any)) predicate: ( value: Or(Integer Text) index: And(PositiveInteger Not(Gr... param=1
   22:35 hover: ```jul TypeOf(Integer) ``` Ganzzahl beliebiger Größe
   22:35 definition: jul-core-lib:/core-lib.jul:86:1
   22:35 completion: n=143 isInteger,integersOf,allOf
   22:35 signatureHelp: kein
-  23:14 hover: ```jul ( values: Or(Empty List(Or(Integer Text))) predicate: ( value: Or(Integer Text) index: And(Po...
+  23:14 hover: ```jul ( values: Or(Empty List(Any)) predicate: ( value: Or(Integer Text) index: And(PositiveInteger...
   23:14 definition: jul-core-lib:/core-lib.jul:1120:1
   23:14 completion: n=47 isInteger,integersOf,allOf
-  23:14 signatureHelp: ( values: Or(Empty List(Or(Integer Text))) predicate: ( value: Or(Integer Text) index: And(PositiveI... param=1
+  23:14 signatureHelp: ( values: Or(Empty List(Any)) predicate: ( value: Or(Integer Text) index: And(PositiveInteger Not(Gr... param=1
 
 === core-lib/filter/filter.test.jul
 symbols
@@ -3419,10 +3419,10 @@ semanticTokens
   19:4 definition: ui/dialog/dialog.jul:16:2
   19:4 completion: n=150 appendHtml,elementById,findElement
   19:4 signatureHelp: kein
-  22:22 hover: ```jul ( source$: Stream(Text) notifier$: Stream(Any) ) ~> FiniteStream(Text) ``` Liefert die Werte ...
+  22:22 hover: ```jul ( source$: Stream(Any) notifier$: Stream(Any) ) ~> FiniteStream(Text) ``` Liefert die Werte v...
   22:22 definition: jul-core-lib:/core-lib.jul:1699:1
   22:22 completion: n=23 findElement,onClick,onDialogClose
-  22:22 signatureHelp: ( source$: Stream(Text) notifier$: Stream(Any) ) ~> FiniteStream(Text) param=1
+  22:22 signatureHelp: ( source$: Stream(Any) notifier$: Stream(Any) ) ~> FiniteStream(Text) param=1
   30:7 hover: ```jul ( title: Or(Text Stream(Text)) question: Or(Text Stream(Text)) ) ~> FiniteStream(Or(Empty §ok...
   30:7 definition: ui/dialog/dialog.jul:30:1
   30:7 completion: n=147 appendHtml,elementById,findElement
@@ -3602,7 +3602,7 @@ semanticTokens
   18:26 hover: ```jul Stream(Any) ```
   18:26 definition: ui/dynamic-form/dynamic-form.jul:17:2
   18:26 completion: n=154 elementById,integerValue,isChecked
-  18:26 signatureHelp: ( stream$: Stream(Any) value: Any ) ~> Empty param=1
+  18:26 signatureHelp: ( stream$: Stream(Any) value: TypeOf(read)/ReturnType ) ~> Empty param=1
   21:18 hover: ```jul (id: Text) ~> Any ```
   21:18 definition: ui/dynamic-form/dom.ts:1:17
   21:18 completion: n=151 elementById,integerValue,isChecked
@@ -4143,7 +4143,7 @@ semanticTokens
   30:10 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:30:1
   30:10 completion: n=154 Player,Cell,GameBoard
   30:10 signatureHelp: kein
-  37:23 hover: ```jul ( value: Any index: And(PositiveInteger Not(GreaterInteger(LengthOf(List(Any))))) ) :> Boolea...
+  37:23 hover: ```jul ( value: TypeOf(values)/ElementType index: And(PositiveInteger Not(GreaterInteger(LengthOf(Li...
   37:23 definition: kein
   37:23 completion: n=160 (value2 = value index) =>,Player,Cell
   37:23 signatureHelp: kein

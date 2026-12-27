@@ -9843,6 +9843,25 @@ describe('Warnung bei unknown', () => {
 		checkTypes(parsed, {}, { warnUnknown: () => true });
 		expect(parsed.checked!.errors.map(error => error.code)).to.deep.equal([ErrorCode.argumentTypeMismatch]);
 	});
+	// Als Empfänger gilt dasselbe wie als Argument: x ist für jeden Aufrufer x.
+	it('receiver-parameter-against-its-own-type-is-no-error', () => {
+		expectCheck(`g = (x: List(Integer) f: (a: TypeOf(x)) :> Any) => x.f()`);
+	});
+	// v hat den Werttyp von s$, nicht den von t$: Für einen Aufrufer kann t$ engere Werte verlangen.
+	it('unknown-reported-for-value-of-other-stream-pushed-to-receiver', () => {
+		expect(unknownMessages(`g = (s$: Stream(Integer) t$: Stream(Integer) v: TypeOf(s$)/ValueType) => t$.push(v)`)).to.have.length(1);
+	});
+	// Der Index im Callback von map ist höchstens die Länge des Tupels, und die steht fest: 1 oder 2.
+	it('unknown-not-reported-for-callback-index-over-tuple-against-its-positions', () => {
+		expect(unknownMessages(`P = Or(1 2)
+h = (p: P) => p
+f = (pair: [Integer Integer]) => map(pair (value index) => h(index))`)).to.deep.equal([]);
+	});
+	it('unknown-not-reported-for-callback-index-over-tuple-receiver-against-its-positions', () => {
+		expect(unknownMessages(`P = Or(1 2)
+h = (p: P) => p
+f = (pair: [Integer Integer]) => pair.map((value index) => h(index))`)).to.deep.equal([]);
+	});
 	// Die Schranke von y ist TypeOf(x): y ist für jeden Aufrufer x.
 	it('unknown-not-reported-for-parameter-bounded-by-open-return-type', () => {
 		expect(unknownMessages(`f = (x: Integer y: TypeOf(x)) :> TypeOf(x) => y`)).to.deep.equal([]);

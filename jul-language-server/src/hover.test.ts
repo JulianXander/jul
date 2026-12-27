@@ -82,9 +82,14 @@ s$.subscri¦be((value: Integer) => log(value))`;
 	});
 
 	it('ein Parameter, auf dessen ElementType verwiesen wird, behält am Aufruf das Empty seiner Deklaration', () => {
+		const code = `[§a§].fil¦ter((value: Text) => true)`;
+		expect(hoverAt(code)).to.match(/values: Or\(Empty List\(§a§\)\)/);
+	});
+
+	it('ein Parameter, dessen Argument ein Parameter des Aufrufers ist, zeigt am Aufruf seine Deklaration', () => {
 		const code = `f = (values: Or([] List(Text))) =>
 	values.fil¦ter((value: Text) => true)`;
-		expect(hoverAt(code)).to.match(/values: Or\(Empty List\(Text\)\)/);
+		expect(hoverAt(code)).to.match(/values: Or\(Empty List\(Any\)\)/);
 	});
 
 	it('ein leeres Argument setzt in den Parameter, auf den verwiesen wird, nichts ein', () => {

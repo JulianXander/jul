@@ -52,9 +52,20 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
     einen Typ-Platzhalter und „ein disjunkter Choice macht den Schnitt unpassend“. Zurückgenommen,
     weil die Flicken die Ursache verdecken (Wert- und Typ-Platzhalter ungetrennt), offen in
     [backlog/aufruf-eines-parameters.md](backlog/aufruf-eines-parameters.md).
+  - Den Empfänger eines Aufrufs (`a` in `a.f()`) aufgelöst zu lesen, die übrigen Argumente roh. Das
+    meldete `x.f()` gegen `(a: TypeOf(x)) :> Any` als Fehler und ließ `t$.push(v)` mit dem Werttyp
+    eines anderen Streams still durch. Der Empfänger ist jetzt ein Argument wie jedes andere, auch für
+    den erwarteten Callback-Typ und den Rückgabetyp. Die damit sichtbare Lücke (der Callback-Index
+    über ein Tupel gegen `Or(1 2)`, bei Positionsargumenten schon vorher) wird an der Wurzel
+    geschlossen: Eine Integer-Grenze mit Platzhalter wird für den Bereich exakt ausgerechnet.
+  - Für die Signatur am Aufruf die Schranke eines offenen Arguments einzusetzen (der Empfänger tat das
+    bisher, `values: Or(Empty List(Text))`). An der Parameterstelle verspricht die Schranke zu viel.
+    Die Projektion roh einzusetzen zeigte `TypeOf(values)/ElementType`, wo `values` das des Aufrufers
+    meint. Es bleibt die Deklaration, wie bei Positionsargumenten.
 - **Messung** (yugioh, parse+check, HEAD und neuer Stand abwechselnd im selben Zeitraum): HEAD 26,2
   und 26,4 s, neu 26,2 und 25,8 s, neutral. Zähler-Baseline: `resolvePlaceholders` 5261 → 4616,
-  `getTypeError` 5831 → 5916.
+  `getTypeError` 5831 → 5916. Roher Empfänger: 26,3 → 25,7 s, neutral, `resolvePlaceholders`
+  4616 → 3707, `getTypeError` 5916 → 6307.
 
 ## Fallunterscheidung als Formel über `TypeOf` statt bedingtem Typ
 

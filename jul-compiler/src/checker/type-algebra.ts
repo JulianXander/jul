@@ -1792,9 +1792,7 @@ function dereferenceParameterFromArgumentType(
  *
  * Gedacht für Prüfung und Anzeige. Gespeichert wird der aufgelöste Typ nur dort, wo ein Platzhalter
  * nicht erkannt würde und der Typ sonst still auf Any fiele: Spread in Listen, Tupeln und
- * Dictionaries, Nachschlagen in einer Verengung (And) und der erwartete Callback-Typ am Aufruf.
- * Der Rückgabetyp einer aufgerufenen Funktion behält dagegen einen bloßen Platzhalter-Empfänger roh
- * (returnPrefixArgumentType), denn erst der Aufrufort kennt den konkreten Typ.
+ * Dictionaries und Nachschlagen in einer Verengung (And).
  * Zum Nachschlagen eines Feldes oder Index gibt es getLookupType.
  */
 export function resolvePlaceholders(rawType: CompileTimeType): UpperBoundView {
@@ -5004,6 +5002,17 @@ interface IntegerRange {
 }
 
 /**
+ * Der Wert einer Grenze, ein Platzhalter darin exakt ausgerechnet: Die Länge eines Tupel-Parameters
+ * steht fest, auch wenn die Grenze sie als LengthOf(TypeOf(x)) nennt.
+ */
+function getExactBoundValue(rawValue: CompileTimeType): CompileTimeType {
+	const value = resolveAlias(rawValue);
+	return value.julType === 'integerLiteral'
+		? value
+		: resolveAlias(resolveValueTerms(value));
+}
+
+/**
  * Der Typ als IntegerRange. undefined, wenn er nicht allein aus Integer, Integer-Literalen,
  * GreaterInteger, LessInteger, deren Not mit Integer-Literal, And und Or besteht, oder wenn seine
  * ganzen Zahlen eine Lücke haben: Or(1 3) und And(Integer Not(3)) sind kein Bereich.
@@ -5016,7 +5025,7 @@ function getIntegerRange(rawType: CompileTimeType): IntegerRange | undefined {
 		case 'integerLiteral':
 			return { isInteger: true, min: type.value, max: type.value };
 		case 'bound': {
-			const value = resolveAlias(type.Value);
+			const value = getExactBoundValue(type.Value);
 			if (type.Family !== 'integer'
 				|| value.julType !== 'integerLiteral') {
 				return undefined;
@@ -5032,7 +5041,7 @@ function getIntegerRange(rawType: CompileTimeType): IntegerRange | undefined {
 				|| source.Family !== 'integer') {
 				return undefined;
 			}
-			const value = resolveAlias(source.Value);
+			const value = getExactBoundValue(source.Value);
 			if (value.julType !== 'integerLiteral') {
 				return undefined;
 			}

@@ -184,6 +184,10 @@ Die Regel in `isTypeAssignable`:
   Rumpf, siehe unten), kommt der Zweig zu ihr hinzu, ein Ausschluss über mehrere Positionen kann
   einen Zweig dann unmöglich machen. Lässt sich eine Bedingung nicht als Verengung schreiben (ein
   Operand wie `LengthOf(a)`, ein Ausschluss über mehrere Positionen), wird ein Nein zu unknown.
+- Eine Integer-Grenze mit Platzhalter (`GreaterInteger(LengthOf(TypeOf(pair)))`) wird für den
+  Bereichsvergleich exakt ausgerechnet (`resolveValueTerms`). Steht der Wert fest (die Länge eines
+  Tupels), ist sie eine gewöhnliche Grenze: Der Callback-Index über `pair: [Integer Integer]` passt
+  auf `Or(1 2)`.
 - Sonst, eine offene Quelle gegen ein anderes offenes Ziel (`xs/1` gegen `TypeOf(xs)/ElementType`),
   fehlt eine Rechenregel: unknown. Die Quelle gegen ihre Schranke aufzulösen hilft nicht, die
   Schranke sagt über das offene Ziel nichts. `And` und `Or` werden weiter zerlegt, jeder Teil trifft
@@ -359,9 +363,9 @@ Schnitt (`getLookupType`). Ein Feld zu verengen beweist auch etwas über die Que
   das Auflösen, `TypeOf(a)` als freier Verweis auf einen Parameter des Rumpfs nicht. Als Ziel einer
   Relation taugt das Ergebnis deshalb nur zum Ausschließen (`isNeverAssignable`, siehe „Die
   Schranken-Sicht“). Das Ergebnis wird trotzdem gespeichert, wo ein Platzhalter sonst nicht erkannt würde (Spread in
-  Listen, Tupeln und Dictionaries, Nachschlagen nach einer Verengung, erwarteter Callback-Typ am
-  Aufruf). Nur der Rückgabetyp einer aufgerufenen Funktion behält einen bloßen
-  Platzhalter-Empfänger roh (`returnPrefixArgumentType`). Neue Stellen, die einen Typ speichern,
+  Listen, Tupeln und Dictionaries, Nachschlagen nach einer Verengung). Ein Aufruf nimmt alle
+  Argumente roh, auch den Empfänger: Geprüft, eingesetzt und für den erwarteten Callback-Typ gelesen
+  wird für jeden Aufrufer. Neue Stellen, die einen Typ speichern,
   müssen sich zwischen beiden entscheiden und nicht beides mischen. Zum Nachschlagen eines Feldes
   oder Index gibt es `getLookupType`: Es löst ein `and` oder `or` mit Platzhalter auf (die Form, in
   der eine Verengung den Parameter ablegt), ein bloßer Platzhalter bleibt roh. Wer nachschlägt,

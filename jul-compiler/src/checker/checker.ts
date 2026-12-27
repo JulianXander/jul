@@ -882,7 +882,6 @@ function createCallSiteSignature(
 	calledFunction: CompileTimeFunctionType | undefined,
 	paramsType: CompileTimeType,
 	callArgsType: CompileTimeType,
-	returnArgsType: CompileTimeType,
 	returnType: CompileTimeType,
 	isConditionallyPure: boolean,
 ): CompileTimeFunctionType {
@@ -897,7 +896,7 @@ function createCallSiteSignature(
 	return closeOverGivenArguments(
 		calledFunction,
 		substituteParameterProjections(functionType, callArgsType, givenParamsType),
-		withPurity(dereferenceGivenArgumentTypes(calledFunction, returnArgsType, returnType)),
+		withPurity(dereferenceGivenArgumentTypes(calledFunction, callArgsType, returnType)),
 		functionType.purity,
 		facts);
 }
@@ -3227,14 +3226,9 @@ function inferType(
 			// Jedes Argument erwartet seinen Parametertyp. Dafür werden die Argumente hier einzeln und
 			// in Reihenfolge inferiert, die Argumentliste setzt sie danach nur noch zusammen.
 			const argsPrefixCount = prefixArgument ? 1 : 0;
-			// Wie bei der Prüfung unten gilt der aufgelöste Empfänger. Ein roher Parameter-Platzhalter
-			// ergab den Callback-Parameter nur, solange er allein steht: nach einem Match steht er in
-			// einer Schnittmenge (And(values List(X))), und der Elementtyp des Callbacks wäre Any.
-			// Preis: im Rumpf einer generischen Funktion ist der Callback-Parameter damit der
-			// aufgelöste Typ (bei a: List(Any) also Any) statt TypeOf(a)/ElementType. Der Rückgabetyp
-			// am Aufrufort ist davon unabhängig, er wird dort aus den konkreten Argumenten berechnet.
-			const prefixArgumentTypeForArgs = getTypeInfo(checkContext.result, prefixArgument)
-				&& resolvePlaceholders(getTypeInfo(checkContext.result, prefixArgument)!.type);
+			// Der Empfänger roh wie die übrigen Argumente: Im Rumpf einer generischen Funktion ist der
+			// Callback-Parameter dann TypeOf(a)/ElementType, nicht die Schranke.
+			const prefixArgumentType = getTypeInfo(checkContext.result, prefixArgument)?.type;
 			// Bei einer aufgerufenen Union von Funktionen wird pro Zweig erwartet und instanziiert,
 			// die Ergebnisse fasst mergeExpectedArgumentTypes zusammen.
 			const unionFunctionChoices = getUnionFunctionChoices(functionType);
@@ -3249,7 +3243,7 @@ function inferType(
 						: paramsType);
 					return calledFunction && (value.type === 'functionLiteral' || rawType?.isDeferred)
 						? instantiateExpectedArgument(
-							calledFunction, joinReceiver(prefixArgumentTypeForArgs, getProvisionalArgsType()), rawType, value)
+							calledFunction, joinReceiver(prefixArgumentType, getProvisionalArgsType()), rawType, value)
 						: rawType;
 				});
 				return unionFunctionChoices
@@ -3311,18 +3305,7 @@ function inferType(
 				// Alles weitere setzt eine Funktion voraus und wäre wirkungslos.
 				return { type: builtinInvalid };
 			}
-			// Präfix-Argument (z.B. `values` in `values.slice(1)`) referenziert einen eigenen
-			// Parameter und bleibt sonst eine abstrakte parameterReference statt des konkreten
-			// deklarierten Typs - unaufgelöst in generischen Rückgabetypen der aufgerufenen
-			// Funktion (TypeOf(values)/ElementType), als unknown verschluckt von der
-			// access-Rückfallregel in isTypeAssignable. resolvePlaceholders löst über
-			// functionRef+Index auf.
-			// Nur das Präfix, nicht argsType: args kann selbst generische Typwerte enthalten
-			// (z.B. die Signatur eines native-Aufrufs) - die dürfen nicht vorschnell
-			// über den eigenen (noch generischen) Deklarationskontext aufgelöst werden.
 			const argsType = getTypeInfo(checkContext.result, args)!.type;
-			const rawPrefixArgumentType = getTypeInfo(checkContext.result, prefixArgument)?.type;
-			const prefixArgumentType = rawPrefixArgumentType && resolvePlaceholders(rawPrefixArgumentType);
 			// Die Signaturen der Callback-Parameter werden gegen die konkreten Argumente
 			// instanziiert, bevor geprüft wird: ein generischer Parametertyp darin
 			// (TypeOf(values)/ElementType) bliebe sonst ein Platzhalter, und die Prüfung liefe als
@@ -3380,13 +3363,6 @@ function inferType(
 				checkConstantAssert(checkContext.result, expression, callArgsType, checkContext.filePath, errors);
 			}
 			const returnType = getReturnTypeFromFunctionCall(expression, functionExpression, checkContext);
-			// Für den Rückgabetyp bleibt ein Platzhalter stehen, statt hier schon auf den
-			// deklarierten Parametertyp zu fallen: erst der Aufrufort kennt den konkreten Typ,
-			// und der generische Rückgabetyp der gerufenen Funktion kann ihn dort exakt
-			// weiterrechnen. Geprüft wird weiter gegen den aufgelösten Typ (siehe oben).
-			const returnPrefixArgumentType = rawPrefixArgumentType && isDeferredType(rawPrefixArgumentType)
-				? rawPrefixArgumentType
-				: prefixArgumentType;
 			// evaluate generic ReturnType
 			const outermostFunctionTypeArg = getArgValueExpressions(args)[0];
 			// :> an der äußersten Signatur eines native-Aufrufs ist eine bedingte
@@ -3396,9 +3372,8 @@ function inferType(
 				&& functionExpression.name.name === 'native'
 				&& outermostFunctionTypeArg?.type === 'functionTypeLiteral'
 				&& outermostFunctionTypeArg.arrow === 'unknown';
-			const returnArgsType = joinReceiver(returnPrefixArgumentType, argsType);
 			const unadjustedReturnType = calledFunctionType
-				? dereferenceArgumentTypesNested(calledFunctionType, returnArgsType, returnType)
+				? dereferenceArgumentTypesNested(calledFunctionType, callArgsType, returnType)
 				: returnType;
 			const dereferencedReturnType = isConditionallyPureSignature
 				? withConditionalPurity(unadjustedReturnType)
@@ -3411,7 +3386,6 @@ function inferType(
 					calledFunctionType,
 					paramsType,
 					callArgsType,
-					returnArgsType,
 					returnType,
 					isConditionallyPureSignature));
 			}

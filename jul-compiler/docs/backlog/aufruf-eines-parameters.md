@@ -19,6 +19,9 @@ f = (element read: (input: Any) :> Any) =>
 `element.read()` ist hier `Any`, nicht `TypeOf(read)/ReturnType`. Gegen das rohe Ziel
 `TypeOf(read)/ReturnType` lässt sich `Any` nicht beweisen, JUL5010. Dieselbe Lücke:
 
+- `value$.push(element.read())` in derselben Funktion, mit `value$` vom Typ
+  `Stream(TypeOf(read)/ReturnType)`: Seit der Empfänger roh gelesen wird, verlangt `push` den Werttyp
+  des rohen Streams, `element.read()` ist aber `Any` (JUL5010, Zeile 18 in dynamic-form).
 - `x: TypeOf(read)/ReturnType = read(1)` ist unbewiesen (JUL5010, auch vor der Schranken-Sicht).
 - `jul-examples/core-lib/aggregate` gibt `fn(prev values.getElement(index) index)` gegen den
   deklarierten Rückgabetyp `TypeOf(fn)/ReturnType` zurück (JUL5010 seit der rohen Rumpfprüfung). Dort
