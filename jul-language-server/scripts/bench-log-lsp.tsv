@@ -599,3 +599,15 @@
 2026-12-27 10:59:11	7e6b8ea5+	jul-compiler 7e6b8ea5+	ADV-DEV-56627	yugioh	signatureHelp	597	0.07	0.18	15.65	Fraction als Klasse, Decimal
 2026-12-27 10:59:11	7e6b8ea5+	jul-compiler 7e6b8ea5+	ADV-DEV-56627	yugioh	documentSymbol	3	9.53	9.55	9.55	Fraction als Klasse, Decimal
 2026-12-27 10:59:11	7e6b8ea5+	jul-compiler 7e6b8ea5+	ADV-DEV-56627	yugioh	semanticTokens	3	12.15	14.26	14.26	Fraction als Klasse, Decimal
+2026-12-27 16:38:05	348288ae+	jul-compiler 348288ae+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	53	12.29	344.67	2419.67	Schritt 5 gespeicherte Sichten (348288ae)
+2026-12-27 16:38:05	348288ae+	jul-compiler 348288ae+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	410.83	419.67	419.67	Schritt 5 gespeicherte Sichten (348288ae)
+2026-12-27 16:38:05	348288ae+	jul-compiler 348288ae+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	395.26	431.95	431.95	Schritt 5 gespeicherte Sichten (348288ae)
+2026-12-27 16:38:05	348288ae+	jul-compiler 348288ae+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1135.27	1209.20	1209.20	Schritt 5 gespeicherte Sichten (348288ae)
+2026-12-27 16:38:05	348288ae+	jul-compiler 348288ae+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	381.35	391.77	391.77	Schritt 5 gespeicherte Sichten (348288ae)
+2026-12-27 16:38:05	348288ae+	jul-compiler 348288ae+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	800.22	801.67	801.67	Schritt 5 gespeicherte Sichten (348288ae)
+2026-12-27 16:38:05	348288ae+	jul-compiler 348288ae+	ADV-DEV-56627	yugioh	hover	597	0.09	0.26	1.11	Schritt 5 gespeicherte Sichten (348288ae)
+2026-12-27 16:38:05	348288ae+	jul-compiler 348288ae+	ADV-DEV-56627	yugioh	definition	597	0.07	0.14	0.38	Schritt 5 gespeicherte Sichten (348288ae)
+2026-12-27 16:38:05	348288ae+	jul-compiler 348288ae+	ADV-DEV-56627	yugioh	completion	597	2.30	3.32	7.76	Schritt 5 gespeicherte Sichten (348288ae)
+2026-12-27 16:38:05	348288ae+	jul-compiler 348288ae+	ADV-DEV-56627	yugioh	signatureHelp	597	0.07	0.18	0.64	Schritt 5 gespeicherte Sichten (348288ae)
+2026-12-27 16:38:05	348288ae+	jul-compiler 348288ae+	ADV-DEV-56627	yugioh	documentSymbol	3	9.17	9.47	9.47	Schritt 5 gespeicherte Sichten (348288ae)
+2026-12-27 16:38:05	348288ae+	jul-compiler 348288ae+	ADV-DEV-56627	yugioh	semanticTokens	3	12.97	13.01	13.01	Schritt 5 gespeicherte Sichten (348288ae)

@@ -131,6 +131,11 @@ Stand von (3), (2) und (4):
   (`getResolvedUpperBound`), die Vervollständigung zeigt Typen über `upperBoundToString`. Der Filter für
   Infix-Kandidaten bekommt den Wert vor dem Cursor roh, auch hinter dem Punkt, wo der Server bisher von
   Hand den deklarierten Typ eines Parameters einsetzte. Zwei neue Wächtertests in `completion.test.ts`.
+- Messung gepaart, `511339cf` (vor Schritt 5) gegen `348288ae`, je drei Läufe abwechselnd an yugioh:
+  29,5 / 32,5 / 31,3 s gegen 31,7 / 30,2 / 29,1 s, der Unterschied liegt im Rauschen. Zähler:
+  `upperBoundOf` 5,15 → 1,84 Mio. (−64 %), `assignabilityChecks` 5,344 → 5,394 Mio. (+0,9 %), `inferType`
+  gleich. Language Server gegen den letzten gespeicherten Lauf: tippen → diagnostics 412 → 395 ms,
+  completion 2,37 → 2,30 ms.
 - Offen: `getCalledFunctionType` mit der Parameterliste für die Prüfung überzähliger Argumente
   (blockiert, siehe oben), danach die Tests, die `upperBoundOf` direkt aufrufen (Anzeige in
   `checker.test.ts` und im Checker-Snapshot über `upperBoundToString`, die Tests der Funktion selbst in
