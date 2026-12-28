@@ -42,7 +42,7 @@ entscheiden je Schritt.
 ## Integer und Float
 
 Kleine Integer und Float sind beide `number`, `2` und `2.0` sind zur Laufzeit nicht unterscheidbar. `Integer` heißt
-„`bigint` oder ganzzahlige `number` im sicheren Bereich“, `Float` „endliche `number`“. Die beiden Typen überlappen also:
+„ganzzahlige `number` im sicheren Bereich oder `bigint` außerhalb davon“, `Float` „endliche `number`“. Die beiden Typen überlappen also:
 Gemeinsam sind ihnen die ganzen Zahlen bis ±(2^53 − 1). Der Checker rechnet genauso (`getIntegerRange` liest an einem
 Float-Typ dessen ganze Zahlen ab): `1` und `1f` sind derselbe Wert und passen an beide Typen, `And(Integer Float)` ist
 nicht `Never`. Ein Property-Test vergleicht die Antworten der Typalgebra mit `_isOfType`. Ein ganzzahliger Float erfüllt
@@ -67,6 +67,9 @@ kanonische Integer, denn sie sind als Felder lesbar, und `equal` vergleicht sie.
 - TS-Typ `CanonicalInteger` (in TS als `number | bigint` zu definieren) wird auf den Corelib-Alias
   `CanonicalInteger = Integer` abgebildet und nicht umgewandelt. Für heiße Funktionen: Die Umwandlung kostet je Aufruf,
   in yugioh mehr, als der Umbau in der KI gewann. Die TS-Funktion muss die Invariante dann selbst halten.
+- Ein Wert mit dem TS-Typ `any` oder `unknown` wird nicht umgewandelt. Steckt darin ein kleines `bigint` (`1n`), ist
+  es kein `Integer`, so wie `NaN` kein `Float` ist: Branches, `assume` im Test und jede andere Laufzeitprüfung lehnen
+  es ab. Ohne Prüfung fällt es nicht auf.
 
 ## Andere Targets (LLVM, WebAssembly)
 

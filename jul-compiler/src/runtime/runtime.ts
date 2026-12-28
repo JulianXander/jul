@@ -1290,10 +1290,14 @@ const maxSafeInteger = Number.MAX_SAFE_INTEGER;
 // Tree-Shaking stehen.
 const maxSafeBigInt = 9007199254740991n;
 
-/** Ist value ein Integer-Wert (bigint oder ganzzahlige number im sicheren Bereich)? */
+/**
+ * Ist value ein Integer in kanonischer Darstellung? Ein bigint im sicheren Bereich (aus JavaScript) ist keiner:
+ * === und equal hielten 1n und 1 für verschieden.
+ */
 export function _isInteger(value: unknown): value is RuntimeInteger {
-	return typeof value === 'bigint'
-		|| Number.isSafeInteger(value);
+	return Number.isSafeInteger(value)
+		|| (typeof value === 'bigint'
+			&& (value > maxSafeBigInt || value < -maxSafeBigInt));
 }
 
 /** Stellt die kanonische Darstellung her: bigint im sicheren Bereich wird number. */
@@ -1431,7 +1435,9 @@ function isPlainRecord(value: unknown): value is { [field: string]: unknown; } {
 
 function matchesTsSpec(value: unknown, spec: TsConversionSpec): boolean {
 	if (spec === 'i') {
-		return _isInteger(value);
+		// Aus TypeScript kommt auch ein kleiner Integer als bigint, kanonisch wird er erst durch die Umwandlung.
+		return typeof value === 'bigint'
+			|| Number.isSafeInteger(value);
 	}
 	switch (spec[0]) {
 		case 'l':

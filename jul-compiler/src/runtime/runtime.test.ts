@@ -83,6 +83,23 @@ describe('kanonische Integer', () => {
 		expect(_isOfType(2, Float)).to.equal(true);
 		expect(_isOfType(2.5, Integer)).to.equal(false);
 	});
+	// Solche Werte kommen nur aus TypeScript ohne bigint in der Signatur (any). === und equal fänden sie nie.
+	it('ein bigint im sicheren Bereich ist kein Integer', () => {
+		expect(_isOfType(1n, Integer)).to.equal(false);
+		expect(_isOfType(maxSafeBig, Integer)).to.equal(false);
+		expect(_isOfType(-maxSafeBig, Integer)).to.equal(false);
+		expect(_isOfType(maxSafeBig + 1n, Integer)).to.equal(true);
+		expect(_isOfType(-maxSafeBig - 1n, Integer)).to.equal(true);
+	});
+	it('ein bigint im sicheren Bereich liegt in keinem Integer-Bereich', () => {
+		expect(_isOfType(1n, GreaterInteger(0))).to.equal(false);
+		expect(_isOfType(1, GreaterInteger(0))).to.equal(true);
+		expect(_isOfType(2n ** 60n, GreaterInteger(0))).to.equal(true);
+	});
+	it('ein bigint im sicheren Bereich passt auch in Record und Liste nicht', () => {
+		expect(_isOfType({ a: 1n }, { a: Integer })).to.equal(false);
+		expect(_isOfType([1n], runtime.List(Integer))).to.equal(false);
+	});
 	it('Listen liefern Längen und Indizes als number', () => {
 		expect(length([1, 2, 3])).to.equal(3);
 		expect(getElement([7, 8], 2)).to.equal(8);
@@ -110,6 +127,16 @@ describe('_fromTs', () => {
 		const wrapped = _fromTs((value: bigint | undefined) => value, ['f', ['i'], null, 'i']);
 		expect(wrapped(undefined)).to.equal(undefined);
 		expect(wrapped('text')).to.equal('text');
+	});
+	it('wandelt ein kleines bigint auch in einer Union', () => {
+		const wrapped = _fromTs((value: unknown) => value, ['f', [], null, ['u', ['i', ['l', 'i']]]]);
+		expect(wrapped(1n)).to.equal(1);
+		expect(wrapped([1n])).to.deep.equal([1]);
+		expect(wrapped(2n ** 60n)).to.equal(2n ** 60n);
+	});
+	it('wandelt einen kleinen Integer für TypeScript auch in einer Union', () => {
+		const wrapped = _fromTs((value: unknown) => typeof value, ['f', [['u', ['i', ['l', 'i']]]], null, null]);
+		expect(wrapped(1)).to.equal('bigint');
 	});
 	it('lässt Tupelpositionen ohne Integer unverändert', () => {
 		const wrapped = _fromTs((pair: unknown) => pair, ['f', [], null, ['t', ['i', null]]]);
@@ -916,6 +943,13 @@ describe('Eigenschaften', () => {
 		expectForRandomValues(values => {
 			JSON.parse(toJson(values.json(3) as runtime.RuntimeType) as string);
 			return true;
+		});
+	});
+	// Darauf verlassen sich === und equal: Gleiche Integer haben dieselbe Darstellung.
+	it('als Integer gilt ein bigint nur in kanonischer Darstellung', () => {
+		expectForRandomValues(values => {
+			const value = BigInt(values.integer());
+			return _isOfType(value, Integer) === (_toCanonicalInteger(value) === value);
 		});
 	});
 	it('ein Bruch als Text ist ein Literal mit demselben Wert', () => {
