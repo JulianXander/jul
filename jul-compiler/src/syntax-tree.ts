@@ -897,6 +897,11 @@ function getNameId(name: string): number {
 	}
 	return id;
 }
+/**
+ * Beginnt nie von vorn: Eine Datei, die nicht neu geprüft wurde, behält ihre Typen über clearInternedTypes hinaus, eine
+ * zweimal vergebene Id verwechselte sie in den Caches. Im Language Server wachsen die Ids deshalb über die ganze
+ * Sitzung. Genau bleiben sie bis 2^53, jenseits des Smi-Bereichs wird die Prüfung nur langsamer.
+ */
 let nextTypeId = 1;
 
 export function createTypeId(): number {
@@ -952,7 +957,8 @@ function getObjectId(value: object | undefined): number {
 	return id;
 }
 
-function getIds(types: readonly CompileTimeType[]): string {
+/** Schlüssel für eine Liste von Typen, Reihenfolge zählt. */
+export function getIds(types: readonly CompileTimeType[]): string {
 	let key = '';
 	for (let index = 0; index < types.length; index++) {
 		key += (index ? ',' : '') + types[index]!.id;

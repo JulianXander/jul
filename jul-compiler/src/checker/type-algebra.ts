@@ -83,6 +83,7 @@ import {
 	discardName,
 	createUnknownWithout,
 	forEachChildType,
+	getIds,
 	getExcludedFromUnknown,
 	getFunctionTypeFacts,
 	getOwnField,
@@ -471,11 +472,10 @@ const aliasEqualityInProgress: { first: CompileTimeType; second: CompileTimeType
  * Beim Überlaufen wird geleert: ein Cache ist nur Abkürzung.
  */
 const maxCachedResults = 500_000;
-const maxCacheableId = 2 ** 26;
 /**
- * Ergebnisse je Paar von Typen, zweistufig nach den Ids. Ein einzelner Schlüssel
- * `first.id * 2^26 + second.id` läge außerhalb des Smi-Bereichs, jeder Zugriff würde eine
- * HeapNumber anlegen und das Hashing der Map verlangsamen. Kleine Ids bleiben Smis.
+ * Ergebnisse je Paar von Typen, zweistufig nach den Ids. Ein einzelner Schlüssel aus beiden Ids läge
+ * außerhalb des Smi-Bereichs, jeder Zugriff würde eine HeapNumber anlegen und das Hashing der Map verlangsamen.
+ * Eine einzelne Id bleibt lange ein Smi (siehe nextTypeId).
  * Bei einem symmetrischen Paar (Gleichheit, Überlappung) gilt ein Eintrag für beide Richtungen.
  */
 class PairCache<Value> {
@@ -524,18 +524,6 @@ const resolvedTypes = new Map<number, CompileTimeType>();
 const lowerResolvedTypes = new Map<number, CompileTimeType>();
 /** Das Ergebnis von resolveValueTerms je Typ. */
 const valueTermTypes = new Map<number, CompileTimeType>();
-
-function getListKey(types: readonly CompileTimeType[]): string | undefined {
-	let key = '';
-	for (let index = 0; index < types.length; index++) {
-		const id = types[index]!.id;
-		if (id >= maxCacheableId) {
-			return undefined;
-		}
-		key += (index ? ',' : '') + id;
-	}
-	return key;
-}
 
 /**
  * Leert Interning und alle Caches. Zu Beginn jeder Prüfung (loadFile): Ein gemerktes Ergebnis hält
@@ -4944,15 +4932,14 @@ function containsUnknownRemainder(rawType: CompileTimeType, visited: Set<Compile
 }
 
 export function createNormalizedUnionType(choiceTypes: CompileTimeType[]): CompileTimeType {
-	const key = getListKey(choiceTypes);
-	const cached = key === undefined ? undefined : unionCache.get(key);
+	const key = getIds(choiceTypes);
+	const cached = unionCache.get(key);
 	if (cached) {
 		return cached;
 	}
 	const dependenceBefore = resultContext.dependence;
 	const result = createNormalizedUnionTypeUncached(choiceTypes);
-	if (key !== undefined
-		&& resultContext.dependence === dependenceBefore) {
+	if (resultContext.dependence === dependenceBefore) {
 		rememberResult(unionCache, key, result);
 	}
 	return result;
@@ -5229,15 +5216,14 @@ function spreadFields(left: CompileTimeFields, right: CompileTimeFields): Compil
 }
 
 export function createNormalizedIntersectionType(ChoiceTypes: CompileTimeType[]): CompileTimeType {
-	const key = getListKey(ChoiceTypes);
-	const cached = key === undefined ? undefined : intersectionCache.get(key);
+	const key = getIds(ChoiceTypes);
+	const cached = intersectionCache.get(key);
 	if (cached) {
 		return cached;
 	}
 	const dependenceBefore = resultContext.dependence;
 	const result = createNormalizedIntersectionTypeUncached(ChoiceTypes);
-	if (key !== undefined
-		&& resultContext.dependence === dependenceBefore) {
+	if (resultContext.dependence === dependenceBefore) {
 		rememberResult(intersectionCache, key, result);
 	}
 	return result;

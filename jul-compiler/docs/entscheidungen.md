@@ -10,6 +10,24 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Typ-Ids wachsen ohne Obergrenze (28.12.2026)
+
+- **Anlass:** Ab Id 2^26 merkten sich `Or` und `And` ihre Ergebnisse nicht mehr, im Language Server nach rund 2.200 Neuprüfungen
+  einer großen Datei. Die Grenze stammte von einem Zahlenschlüssel aus zwei Ids, den es nicht mehr gibt.
+- **Es gilt:** keine Grenze. Gemessen an yugioh (parse + check, Median):
+
+  | erste Id | mit Grenze | ohne Grenze |
+  |---|---|---|
+  | 1 | 1813 ms | (nie erreicht) |
+  | 2^26 | 2079 ms (ein Lauf) | 1870 ms |
+  | 2^30 | | 1820 ms |
+  | 2^31 | | 2077 ms |
+  | 2^40 | | 2008 ms |
+
+  Langsamer wird es erst jenseits des Smi-Bereichs, nach zehntausenden Neuprüfungen einer großen Datei. Die Ergebnisse bleiben gleich.
+- **Verworfen: die Ids zu Beginn jeder Prüfung zurücksetzen.** Dateien, die nicht neu geprüft werden, behalten ihre Typen. Zwei
+  verschiedene Typen hätten dann dieselbe Id, und die Caches verwechselten sie.
+
 ## Ein Bereich ganzer Zahlen hat im `And` eine Schreibweise (28.12.2026)
 
 - **Anlass:** `Or(GreaterInteger(2) And(GreaterInteger(1) Not(2)))` behielt je nach Reihenfolge die eine oder die andere Seite.

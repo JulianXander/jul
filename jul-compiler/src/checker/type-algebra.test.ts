@@ -15,6 +15,7 @@ import {
 	builtinInvalid,
 	builtinNever,
 	builtinText,
+	clearInternedTypes,
 	CompileTimeType,
 	createBooleanLiteral,
 	createCompileTimeAliasType,
@@ -992,6 +993,17 @@ describe('Interning und Caches', () => {
 		expect(after).to.not.equal(before);
 		expect(typeEquals(before, after)).to.equal(true);
 	});
+	// Im Language Server wachsen die Ids über die ganze Sitzung.
+	it('union-und-schnitt-werden-auch-bei-hohen-ids-gemerkt', () => {
+		const integer = { ...builtinInteger, id: 2 ** 40 };
+		const notZero = not(integerLiteral(0));
+		const union = or([integer, builtinText]);
+		const intersection = and([integer, notZero]);
+		// Ohne Interning entstünde ein neues Objekt, dasselbe kommt nur aus dem Ergebnis-Cache.
+		clearInternedTypes();
+		expect(or([integer, builtinText])).to.equal(union);
+		expect(and([integer, notZero])).to.equal(intersection);
+	});
 	it('zuweisbarkeit-eines-alias-in-pruefung-wird-nicht-gemerkt', () => {
 		const { symbol, result } = symbolWithoutType();
 		const alias = createCompileTimeAliasType('Pending', symbol, result);
@@ -999,6 +1011,13 @@ describe('Interning und Caches', () => {
 		expect(checkAssignability(alias, builtinInteger).assignable).to.equal('unknown');
 		setSymbolTypeInfo(result, symbol, { type: createCompileTimeTypeOfType(builtinText) });
 		expect(checkAssignability(alias, builtinInteger).assignable).to.equal('no');
+	});
+	it('schnitt-mit-alias-in-pruefung-wird-nicht-gemerkt', () => {
+		const { symbol, result } = symbolWithoutType();
+		const alias = createCompileTimeAliasType('PendingIntersection', symbol, result);
+		expect(and([alias, builtinText])).to.not.equal(builtinNever);
+		setSymbolTypeInfo(result, symbol, { type: createCompileTimeTypeOfType(builtinInteger) });
+		expect(and([alias, builtinText])).to.equal(builtinNever);
 	});
 	it('union-mit-alias-in-pruefung-wird-nicht-gemerkt', () => {
 		const { symbol, result } = symbolWithoutType();
