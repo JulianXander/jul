@@ -285,7 +285,7 @@ export function _isOfType(value: any, type: RuntimeType): boolean {
 						}
 						break;
 					case 'typeOf':
-						if (isDeepEqual(value, type.value)) {
+						if (isEqual(value, type.value)) {
 							return true;
 						}
 						break;
@@ -310,7 +310,7 @@ export function _isOfType(value: any, type: RuntimeType): boolean {
 				break;
 			}
 			if (type instanceof _Fraction) {
-				return isDeepEqual(value, type);
+				return isEqual(value, type);
 			}
 			// Dictionary
 			return isDictionaryLiteralOfType(value, type);
@@ -396,7 +396,7 @@ function isDictionaryLiteralOfType(value: any, fieldTypes: RuntimeDictionary): b
 		}
 	}
 	// Ein Record-Typ ist geschlossen: ein weiterer Schlüssel passt nicht, auch nicht mit Empty
-	// (wie im Checker, `Unexpected field`; deepEqual unterscheidet ihn von einem fehlenden).
+	// (wie im Checker, `Unexpected field`; equal unterscheidet ihn von einem fehlenden).
 	for (const key in value) {
 		if (!(key in fieldTypes)) {
 			return false;
@@ -473,7 +473,7 @@ export interface AssertDescription {
 	 */
 	tree?: [text: string, depth: number][];
 	/**
-	 * Aufrufe von equal und deepEqual, deren Unterschiede die Meldung zeigt, wenn sie false ergaben: Id des Aufrufs (-1 für
+	 * Aufrufe von equal, deren Unterschiede die Meldung zeigt, wenn sie false ergaben: Id des Aufrufs (-1 für
 	 * die Bedingung selbst) und seiner beiden Operanden.
 	 */
 	comparisons?: [callId: number, firstId: number, secondId: number][];
@@ -589,7 +589,7 @@ function getDecidingEntryText(
 const maxInlineComparisonLength = 80;
 
 /**
- * In einer Zeile steht höchstens die Bedingung selbst als equal oder deepEqual.
+ * In einer Zeile steht höchstens die Bedingung selbst als equal.
  */
 function getLineDifferences(comparisons: NonNullable<AssertDescription['comparisons']>, values: unknown[]): Difference[] {
 	const comparison = comparisons.find(([callId]) => callId === -1);
@@ -618,7 +618,7 @@ const maxAssertTreeColumn = 80;
 
 /**
  * Die Bedingung und ihre Zwischenwerte, je Zeile `ausdruck  →  wert`, eingerückt nach Tiefe. Was unter
- * einem nicht ausgewerteten Ausdruck steht, fehlt. Direkt unter einem deepEqual stehen seine Unterschiede.
+ * einem nicht ausgewerteten Ausdruck steht, fehlt. Direkt unter einem equal stehen seine Unterschiede.
  */
 function getAssertTreeRows(
 	tree: [text: string, depth: number][],
@@ -758,7 +758,7 @@ function getDifferenceRows(differences: Difference[], indent: number): string[] 
 }
 
 /**
- * Wo sich zwei Werte nach deepEqual unterscheiden, mit Pfad in JUL-Schreibweise (`2/to`). Zwei Texte haben keinen
+ * Wo sich zwei Werte nach equal unterscheiden, mit Pfad in JUL-Schreibweise (`2/to`). Zwei Texte haben keinen
  * Pfad, bei ihnen zählt die Stelle im Text, wenn sie nicht ohnehin am Anfang liegt. Sonst leer, wenn schon die
  * Werte selbst verschiedener Art oder keine Kollektionen sind: Dann gibt es keine Stelle darin zu nennen.
  */
@@ -784,7 +784,7 @@ function addDifferences(first: any, second: any, path: string, differences: Diff
 		});
 		return;
 	}
-	if (!isDeepEqual(first, second)) {
+	if (!isEqual(first, second)) {
 		const [firstText, secondText] = differingValuesToString(first, second);
 		differences.push({ path: path, firstText: firstText, secondText: secondText });
 	}
@@ -801,11 +801,11 @@ function addListDifferences(first: unknown[], second: unknown[], pathPrefix: str
 	if (first.length !== second.length) {
 		differences.push({ path: `${pathPrefix}<length>`, firstText: String(first.length), secondText: String(second.length) });
 		while (start < minLength
-			&& isDeepEqual(first[start], second[start])) {
+			&& isEqual(first[start], second[start])) {
 			start++;
 		}
 		while (equalEndCount < minLength - start
-			&& isDeepEqual(first[first.length - 1 - equalEndCount], second[second.length - 1 - equalEndCount])) {
+			&& isEqual(first[first.length - 1 - equalEndCount], second[second.length - 1 - equalEndCount])) {
 			equalEndCount++;
 		}
 	}
@@ -1120,78 +1120,84 @@ function tryAssignArgs(
 
 // TODO toString
 
-function isDeepEqual(value1: any, value2: any): boolean {
-	if (value1 === value2) {
+/**
+ * Klein, damit V8 den Aufruf einbaut: Meist sind beide Werte dasselbe Objekt oder keine Objekte, und equal steht oft im
+ * Callback einer Listenfunktion.
+ */
+function isEqual(value1: unknown, value2: unknown): boolean {
+	return value1 === value2
+		|| (typeof value1 === 'object'
+			&& typeof value2 === 'object'
+			&& areObjectsEqual(value1, value2));
+}
+
+/** null gehört nicht zu den Werten von JUL, kann aber aus fremdem Code kommen. */
+function areObjectsEqual(value1: any, value2: any): boolean {
+	if (value1 === null || value2 === null) {
+		return false;
+	}
+	if (value1 instanceof StreamClass || value2 instanceof StreamClass) {
+		return false;
+	}
+	if (value1 instanceof RegExp || value2 instanceof RegExp) {
+		return value1 instanceof RegExp
+			&& value2 instanceof RegExp
+			&& value1.source === value2.source
+			&& value1.flags === value2.flags;
+	}
+	if (Array.isArray(value1) || Array.isArray(value2)) {
+		if (!Array.isArray(value1)
+			|| !Array.isArray(value2)
+			|| value1.length !== value2.length) {
+			return false;
+		}
+		for (let index = 0; index < value1.length; index++) {
+			if (!isEqual(value1[index], value2[index])) {
+				return false;
+			}
+		}
 		return true;
 	}
-	const type1 = typeof value1;
-	switch (type1) {
-		case 'bigint':
-		case 'boolean':
-		case 'function':
-		case 'number':
-		case 'string':
-		case 'symbol':
-		case 'undefined':
+	const keys1 = Object.keys(value1);
+	const length = keys1.length;
+	if (length !== Object.keys(value2).length) {
+		return false;
+	}
+	for (let index = 0; index < length; index++) {
+		const key = keys1[index]!;
+		const fieldValue2 = value2[key];
+		// Fehlender Schlüssel ergibt ebenfalls undefined, deshalb nur dann gesondert prüfen
+		if (fieldValue2 === undefined && !(key in value2)) {
 			return false;
-		case 'object':
-			if (typeof value2 !== 'object') {
-				return false;
-			}
-			if (value1 === null || value2 === null) {
-				return false;
-			}
-			else if (value1 instanceof StreamClass || value2 instanceof StreamClass) {
-				return false;
-			}
-			else if (value1 instanceof RegExp || value2 instanceof RegExp) {
-				return value1 instanceof RegExp
-					&& value2 instanceof RegExp
-					&& value1.source === value2.source
-					&& value1.flags === value2.flags;
-			}
-			else if (Array.isArray(value1) || Array.isArray(value2)) {
-				if (!Array.isArray(value1)
-					|| !Array.isArray(value2)
-					|| value1.length !== value2.length) {
-					return false;
-				}
-				for (let index = 0; index < value1.length; index++) {
-					const elementValuesEqual = isDeepEqual(value1[index], value2[index]);
-					if (!elementValuesEqual) {
-						return false;
-					}
-				}
-				return true;
-			}
-			else {
-				// Dictionary/Function Object
-				const keys1 = Object.keys(value1);
-				const length = keys1.length;
-				if (length !== Object.keys(value2).length) {
-					return false;
-				}
-				for (let index = 0; index < length; index++) {
-					const key = keys1[index]!;
-					const fieldValue2 = value2[key];
-					// Fehlender Schlüssel ergibt ebenfalls undefined, deshalb nur dann gesondert prüfen
-					if (fieldValue2 === undefined && !(key in value2)) {
-						return false;
-					}
-					if (!isDeepEqual(value1[key], fieldValue2)) {
-						return false;
-					}
-				}
-				// Ein Bruch ist gekürzt, gleiche Zahlen haben also gleiche Felder. Ein Record mit denselben zwei Feldern
-				// ist aber kein Bruch. Geprüft erst hier und nur bei zwei Feldern: Das hier ist ein heißer Pfad.
-				return length !== 2
-					|| value1 instanceof _Fraction === value2 instanceof _Fraction;
-			}
-		default: {
-			const assertNever: never = type1;
-			throw new Error('Unexpected type for deepEqual: ' + assertNever);
+		}
+		if (!isEqual(value1[key], fieldValue2)) {
+			return false;
 		}
 	}
+	// Erst hier: Ein heißer Pfad, und meist unterscheidet sich schon ein Feld.
+	return Object.getPrototypeOf(value1) === Object.prototype && Object.getPrototypeOf(value2) === Object.prototype
+		|| haveEqualClassContent(value1, value2);
+}
+
+/**
+ * Für zwei Objekte mit gleichen Feldern, was die Felder nicht zeigen: Ein Bruch ist gekürzt, gleiche Zahlen haben also
+ * gleiche Felder, ein Record mit denselben Feldern ist aber kein Bruch. Date, Error und Blob haben keine Felder. Der
+ * Inhalt eines Blobs lässt sich nur asynchron lesen, er ist deshalb nur sich selbst gleich.
+ */
+function haveEqualClassContent(value1: object, value2: object): boolean {
+	if (value1 instanceof Date || value2 instanceof Date) {
+		return value1 instanceof Date
+			&& value2 instanceof Date
+			&& value1.getTime() === value2.getTime();
+	}
+	if (value1 instanceof Error || value2 instanceof Error) {
+		return value1 instanceof Error
+			&& value2 instanceof Error
+			&& value1.message === value2.message;
+	}
+	return !(value1 instanceof Blob)
+		&& !(value2 instanceof Blob)
+		&& value1 instanceof _Fraction === value2 instanceof _Fraction;
 }
 
 //#region Types
@@ -1220,7 +1226,7 @@ export type RuntimeType =
 
 /**
  * Ein Bruch, immer gekürzt: Zähler und Nenner teilerfremd, Nenner größer als 1, Vorzeichen im Zähler. Darauf beruhen
- * deepEqual und der Typ Decimal. Erzeugt wird er nur von normalizeRational und aus einem Literal, das der Parser
+ * equal und der Typ Decimal. Erzeugt wird er nur von normalizeRational und aus einem Literal, das der Parser
  * gekürzt hat. Eine eigene Klasse, damit ein Record mit denselben Feldern keiner ist.
  */
 export class _Fraction {
@@ -1232,7 +1238,7 @@ export class _Fraction {
 
 /**
  * Ein Integer-Wert, kanonisch dargestellt: number im sicheren Bereich (|v| ≤ 2^53 - 1), sonst bigint.
- * Derselbe Wert hat so immer dieselbe Darstellung, === und isDeepEqual bleiben korrekt.
+ * Derselbe Wert hat so immer dieselbe Darstellung, === und isEqual bleiben korrekt.
  * Siehe docs/integer-darstellung.md.
  */
 export type RuntimeInteger = number | bigint;
@@ -2510,22 +2516,7 @@ export const FiniteStream = /*#__PURE__*/ _createFunction(
 //#region Functions
 //#region Any
 export const equal = /*#__PURE__*/ _createFunction(
-	function equal(first: any, second: any) {
-		return first === second;
-	},
-	{
-		singleNames: [
-			{
-				name: 'first',
-			},
-			{
-				name: 'second',
-			}
-		]
-	}
-);
-export const deepEqual = /*#__PURE__*/ _createFunction(
-	isDeepEqual,
+	isEqual,
 	{
 		singleNames: [
 			{
@@ -2683,9 +2674,6 @@ function gcdBigInt(a: bigint, b: bigint): bigint {
  * Darstellung für ganzzahlige Brüche vor.
  */
 export function normalizeRational(numerator: bigint, denominator: bigint): RuntimeRational {
-	if (!denominator) {
-		throw new RangeError('Division by zero');
-	}
 	const sign = denominator < 0n ? -1n : 1n;
 	const signedNumerator = numerator * sign;
 	const signedDenominator = denominator * sign;
@@ -4108,7 +4096,7 @@ class StreamClass<T> {
 		if (processId === this.lastProcessId) {
 			return;
 		}
-		if (isDeepEqual(value, this.lastValue)) {
+		if (isEqual(value, this.lastValue)) {
 			return;
 		}
 		if (this.completed) {
@@ -4315,7 +4303,7 @@ function _map$<TSource, TTarget>(
 	const mapped$: StreamClass<TTarget> = createDerived$(
 		() => {
 			const currentSourceValue = source$.getValue();
-			if (isDeepEqual(currentSourceValue, lastSourceValue)) {
+			if (isEqual(currentSourceValue, lastSourceValue)) {
 				mapped$.lastProcessId = processId;
 				return mapped$.lastValue!;
 			}
@@ -4345,7 +4333,7 @@ function _combine$<T>(
 			const lastValues = combined$.lastValue!;
 			const currentValues = source$s.map(source$ =>
 				source$.getValue());
-			if (isDeepEqual(currentValues, lastValues)) {
+			if (isEqual(currentValues, lastValues)) {
 				combined$.lastProcessId = processId;
 				return lastValues;
 			}
@@ -4464,7 +4452,7 @@ function flatSwitch$<T>(source$$: StreamClass<StreamClass<T>>): StreamClass<T> {
 		() => {
 			const lastValue = flat$.lastValue!;
 			const currentValue = source$$.getValue().getValue();
-			if (isDeepEqual(currentValue, lastValue)) {
+			if (isEqual(currentValue, lastValue)) {
 				flat$.lastProcessId = processId;
 				return lastValue;
 			}

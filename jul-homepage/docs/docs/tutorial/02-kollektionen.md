@@ -88,12 +88,12 @@ log(person.toList())
 
 ## Vergleichen
 
-`equal` ist für zwei Kollektionen nur `true`, wenn es dieselbe ist. `deepEqual` vergleicht den
-Inhalt.
+`equal` vergleicht den Inhalt. Bei einer Liste zählt die Reihenfolge, bei einem Dictionary nicht.
 
 ```jul live
 log(equal([1 2] [1 2]))
-log(deepEqual([1 2] [1 2]))
+log(equal([1 2] [2 1]))
+log(equal([a = 1 b = 2] [b = 2 a = 1]))
 ```
 
 ## Destructuring

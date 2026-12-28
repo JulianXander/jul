@@ -1424,16 +1424,16 @@ describe('Emitter assert', () => {
 		);
 		return a`);
 	});
-	it('deepEqual merkt sich beide Operanden, auch ein Literal', () => {
+	it('equal merkt sich beide Operanden, auch ein Literal', () => {
 		expectAssertEmit(`f = (a: Any) =>
-	assert(§m§ deepEqual(a []))
+	assert(§m§ equal(a [1]))
 	a`, `
 		_assert(
-			(_v) => deepEqual(
+			(_v) => equal(
 				_v(0, a),
-				_v(1, undefined),
+				_v(1, [1]),
 			),
-			() => ({ message: \`m\`, line: ['deepEqual(', 0, ' [])'], comparisons: [[-1, 0, 1]], source: 'deepEqual(a [])' }),
+			() => ({ message: \`m\`, line: ['equal(', 0, ' [1])'], comparisons: [[-1, 0, 1]], source: 'equal(a [1])' }),
 			'dummy.jul',
 			2,
 			2,
@@ -1713,7 +1713,7 @@ const expectEmitChecked = reportAtCaller((code: string, result: string) => {
 
 describe('Emitter Brüche', () => {
 	it('Literal ist gleich dem gerechneten Bruch', () => {
-		expect((runEmitted('f = (a: Rational) => deepEqual(0.5 a)', 'f') as Function)(runtime.divide(1, 2))).to.equal(true);
+		expect((runEmitted('f = (a: Rational) => equal(0.5 a)', 'f') as Function)(runtime.divide(1, 2))).to.equal(true);
 	});
 	it('Feldzugriff auf ein Literal', () => {
 		expect(runEmitted('x = 0.5\ny = x/denominator', 'y')).to.equal(2);
@@ -1809,6 +1809,40 @@ describe('Emitter equal und not als Operator', () => {
 	it('equal mit Spread bleibt ein Funktionsaufruf', () => {
 		const js = emitChecked('list = [1 2]\nresult = equal(...list)');
 		expect(js).to.not.contain('===');
+	});
+	it('ein Vergleich mit einem Text reicht als Beleg für ===, auch wenn die andere Seite offen ist', () => {
+		expect(emitChecked('f = (x: Any) => equal(x §a§)')).to.contain('x === `a`');
+	});
+	it('mit einem Float, einem Boolean und Empty wird equal zu ===', () => {
+		expect(emitChecked('f = (x: Any y: Or([] Boolean Float)) => equal(x y)')).to.contain('x === y');
+	});
+	// Der Aufruf kostet in heißen Schleifen, und meist entscheidet schon die Vorprüfung.
+	it('mit offenem Typ kommt vor dem Aufruf eine Vorprüfung', () => {
+		expect(emitChecked('f = (x y) => equal(x y)')).to.contain(`return x === y || typeof x === 'object' && equal(x, y)`);
+		expect(emitChecked('f = (x: Rational y: Rational) => equal(x y)')).to.contain(`x === y || typeof x === 'object' && equal(x, y)`);
+	});
+	it('verneint steht die Vorprüfung in Klammern', () => {
+		expect(emitChecked('f = (x: List(Integer) y: List(Integer)) => not(equal(x y))'))
+			.to.contain(`!(x === y || typeof x === 'object' && equal(x, y))`);
+	});
+	it('als Operand von and steht die Vorprüfung in Klammern', () => {
+		expect(emitChecked('f = (x y) => and(equal(x y) equal(y x))'))
+			.to.contain(`(x === y || typeof x === 'object' && equal(x, y)) && (y === x || typeof y === 'object' && equal(y, x))`);
+	});
+	it('ein Feldzugriff wird für die Vorprüfung wiederholt', () => {
+		expect(emitChecked('f = (x: [a: [Integer]] y: [Integer]) => equal(x/a y)'))
+			.to.contain(`x?.['a'] === y || typeof x?.['a'] === 'object' && equal(x?.['a'], y)`);
+	});
+	it('ein Aufruf als Operand läuft nur einmal', () => {
+		const js = emitChecked('g = (a: Integer) => [a]\nf = (x: [Integer] y: Integer) => equal(x g(y))');
+		expect(js).to.contain('equal(\n');
+		expect(js.split('g(y)').length).to.equal(2);
+	});
+	it('equal vergleicht Kollektionen und Brüche nach Wert', () => {
+		expect(runEmitted(`x = [1 2]
+y = [1 2]
+result = [equal(x y) equal(x [1 3]) not(equal(x y)) equal(0.5 0.5) equal([a = x] [a = y])]`, 'result'))
+			.to.deep.equal([true, false, false, true, true]);
 	});
 	it('equal und not liefern weiterhin das richtige Ergebnis', () => {
 		expect(runEmitted('x = 1\ny = 2\nresult = [equal(x x) equal(x y) not(equal(x y)) x.equal().not() not(true)]', 'result'))

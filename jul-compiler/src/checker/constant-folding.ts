@@ -372,28 +372,27 @@ export function resetFoldBudget(): void {
 
 class FoldBudgetExhaustedError extends Error { }
 
-/** Das Ergebnis hängt davon ab, ob zwei gleiche Werte dasselbe Objekt sind. */
+/** Das Ergebnis hängt davon ab, ob zwei Funktionen dasselbe Objekt sind. */
 class UnknownIdentityError extends Error { }
 
 /**
- * equal beim Falten. equal vergleicht Referenzen, die Werte hier sind aber aus Typen nachgebaut: Zwei gleiche
- * Kollektionen oder Brüche können zur Laufzeit dasselbe Objekt sein oder nicht. Dann ist der Aufruf nicht
- * faltbar. Ungleiche Werte sind sicher verschiedene Objekte.
+ * equal beim Falten. Funktionen vergleicht es nach Identität, die Werte hier sind aber aus Typen nachgebaut: Ob zwei
+ * Funktionen zur Laufzeit dasselbe Objekt sind, ist unbekannt. Hängt das Ergebnis daran, ist der Aufruf nicht faltbar.
  */
 const foldingEqual = runtime._createFunction(
 	(first: unknown, second: unknown): boolean => {
-		const areObjects = isObject(first) && isObject(second);
-		if (areObjects
-			&& (first === second || runtime.deepEqual(first, second))) {
+		if (containsFunction(first) && containsFunction(second)) {
 			throw new UnknownIdentityError();
 		}
-		return first === second;
+		return runtime.equal(first, second);
 	},
 	{ singleNames: [{ name: 'first' }, { name: 'second' }] });
 
-function isObject(value: unknown): value is object {
-	return (typeof value === 'object' && value !== null)
-		|| typeof value === 'function';
+function containsFunction(value: unknown): boolean {
+	return typeof value === 'function'
+		|| (typeof value === 'object'
+			&& value !== null
+			&& Object.values(value).some(containsFunction));
 }
 
 /** Der Runtime-Export unter diesem Namen, wie ihn das Falten sieht. */

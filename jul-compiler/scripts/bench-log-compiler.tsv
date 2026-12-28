@@ -923,3 +923,9 @@
 2026-12-28 06:46:14	884307c4+	-	ADV-DEV-56627	yugioh	parse+check	1	31275.41	31275.41	31275.41	Not(Not(X)) ist X, Bereich mit einer Zahl ist ein Literal, leere offene Kollektionen
 2026-12-28 06:46:14	884307c4+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1944.25	2350.54	2350.54	Not(Not(X)) ist X, Bereich mit einer Zahl ist ein Literal, leere offene Kollektionen
 2026-12-28 06:46:14	884307c4+	-	ADV-DEV-56627	yugioh	parse	10	129.11	169.83	169.83	Not(Not(X)) ist X, Bereich mit einer Zahl ist ein Literal, leere offene Kollektionen
+2026-12-28 06:56:09	17cb27f6+	-	ADV-DEV-56627	yugioh	parse+check	1	30356.54	30356.54	30356.54	vor equal nach Wert
+2026-12-28 06:56:09	17cb27f6+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1829.29	2048.63	2048.63	vor equal nach Wert
+2026-12-28 06:56:09	17cb27f6+	-	ADV-DEV-56627	yugioh	parse	10	122.43	152.39	152.39	vor equal nach Wert
+2026-12-28 07:16:40	17cb27f6+	-	ADV-DEV-56627	yugioh	parse+check	1	31443.48	31443.48	31443.48	equal nach Wert, Vorprüfung an der Vergleichsstelle, fehlerhafte Funktionen werden nicht gefaltet
+2026-12-28 07:16:40	17cb27f6+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1916.47	1981.91	1981.91	equal nach Wert, Vorprüfung an der Vergleichsstelle, fehlerhafte Funktionen werden nicht gefaltet
+2026-12-28 07:16:40	17cb27f6+	-	ADV-DEV-56627	yugioh	parse	10	129.71	164.95	164.95	equal nach Wert, Vorprüfung an der Vergleichsstelle, fehlerhafte Funktionen werden nicht gefaltet

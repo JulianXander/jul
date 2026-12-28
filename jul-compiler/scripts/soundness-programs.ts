@@ -409,7 +409,6 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 						() => `greaterInteger(${integer()} ${integer()})`,
 						() => `greaterFloat(${float()} ${float()})`,
 						() => `equal(${inner(source)} ${inner(source)})`,
-						() => `deepEqual(${inner(source)} ${inner(source)})`,
 						() => `not(${boolean()})`,
 						() => `and(${boolean()} ${boolean()})`,
 						() => `or(${boolean()} ${boolean()})`,

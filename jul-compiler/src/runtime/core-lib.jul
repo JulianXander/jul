@@ -333,41 +333,36 @@ Is = native(
 #endregion Types
 #region Functions
 #region Any
-# Liefert true, wenn die beiden Werte gleich sind (Referenzgleichheit)
-# Für Wertgleichheit von Collections: stattdessen deepEqual verwenden
+# Liefert true, wenn die beiden Werte gleich sind. Listen und Dictionaries werden nach Inhalt verglichen,
+# Funktionen, Streams und Blobs sind nur sich selbst gleich.
 equal = native(
 	(first second) -> Is(first TypeOf(second))
 	js§
-		(first, second) => first === second
-	§
-)
-# Wertgleichheit
-deepEqual = native(
-	(first second) -> Boolean
-	js§
-		function deepEqual(first, second) {
+		function equal(first, second) {
 			if (first === second) {
 				return true;
 			}
 			if (typeof first !== 'object' || typeof second !== 'object'
-				|| first === null || second === null) {
+				|| first === null || second === null
+				|| Object.getPrototypeOf(first) !== Object.getPrototypeOf(second)) {
 				return false;
 			}
-			if (first instanceof StreamClass || second instanceof StreamClass) {
+			if (first instanceof StreamClass || first instanceof Blob) {
 				return false;
 			}
-			if (Array.isArray(first) || Array.isArray(second)) {
-				if (!Array.isArray(first) || !Array.isArray(second)
-					|| first.length !== second.length) {
-					return false;
-				}
-				return first.every((value, index) => deepEqual(value, second[index]));
+			if (first instanceof Date) {
+				return first.getTime() === second.getTime();
+			}
+			if (first instanceof Error) {
+				return first.message === second.message;
+			}
+			if (first instanceof RegExp) {
+				return first.source === second.source
+					&& first.flags === second.flags;
 			}
 			const firstKeys = Object.keys(first);
-			if (firstKeys.length !== Object.keys(second).length) {
-				return false;
-			}
-			return firstKeys.every(key => deepEqual(first[key], second[key]));
+			return firstKeys.length === Object.keys(second).length
+				&& firstKeys.every(key => key in second && equal(first[key], second[key]));
 		}
 	§
 )

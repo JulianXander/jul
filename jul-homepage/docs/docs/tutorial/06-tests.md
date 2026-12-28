@@ -20,7 +20,7 @@ test(
 	§mehrere Zahlen§
 	() =>
 		squares = [1 2 3].map((value: Integer) => square(value))
-		assert(§drei Quadrate§ deepEqual(squares [1 4 9]))
+		assert(§drei Quadrate§ equal(squares [1 4 9]))
 )
 test(§negative Zahl§ () => assert(§positives Quadrat§ equal(square(-2) 4)))
 ```

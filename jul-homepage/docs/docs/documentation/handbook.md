@@ -700,7 +700,7 @@ test(
 	§die ersten Zahlen§
 	() =>
 		assert(§erste Zahl§ equal(fibonacci(1) 1))
-		assert(§die ersten vier§ deepEqual(map([1 2 3 4] (value) => fibonacci(value)) [1 1 2 3]))
+		assert(§die ersten vier§ equal(map([1 2 3 4] (value) => fibonacci(value)) [1 1 2 3]))
 )
 ```
 ```jul live title="fibonacci.jul"
@@ -729,7 +729,7 @@ Stelle des `assert`. Lange Werte und Ausdrücke sind gekürzt, `message` nicht:
 ```text
 ✓ die 12. Zahl ist 144
 ✗ die ersten Zahlen (fibonacci.test.jul:4:1)
-    assert failed: die ersten vier: deepEqual([1 1 2 3] [1 1 2 4]) returned false (fibonacci.test.jul:8:3)
+    assert failed: die ersten vier: equal([1 1 2 3] [1 1 2 4]) returned false (fibonacci.test.jul:8:3)
 ```
 Haben die Argumente selbst Zwischenwerte, steht darunter die Bedingung mit allen Werten, eingerückt
 nach Verschachtelung. Bei `assert(§beide 1§ and(fibonacci(x).equal(1) fibonacci(y).equal(1)))`:
@@ -748,11 +748,11 @@ Gezeigt werden Aufrufe, Verzweigungen, Namen und Feldzugriffe, ein Pfad wie `car
 Wert. Literale, Typen und Funktionen haben keine eigene Zeile, das Innere eines Callbacks auch nicht.
 Was `and` oder `or` nicht mehr auswertet, steht als `<not evaluated>` da.
 
-Bei `equal` und `deepEqual` stehen darunter die Stellen, an denen sich die beiden Werte unterscheiden, links der
+Bei `equal` stehen darunter die Stellen, an denen sich die beiden Werte unterscheiden, links der
 erste, rechts der zweite. Passen die Werte zusammen in eine kurze Zeile, stehen sie stattdessen selbst da:
 ```text
 ✗ Zug (events.test.jul:3:1)
-    assert failed: Events: deepEqual(events expected) returned false (events.test.jul:4:2)
+    assert failed: Events: equal(events expected) returned false (events.test.jul:4:2)
       <length>:     3  ≠  2
       2/to:         §banished§  ≠  §graveyard§
       2/destroyed:  []  ≠  <missing>
@@ -884,7 +884,7 @@ weiter auf das ganze Projekt.
 Mit `--report` schreibt `jul test` zusätzlich je Ereignis eine JSON-Zeile in eine Datei, mit
 absoluten Pfaden und 1-basierten Positionen:
 ```text
-{"type":"result","file":"…/fibonacci.test.jul","name":"die ersten Zahlen","location":{"file":"…/fibonacci.test.jul","row":4,"column":1},"failure":"assert failed: die ersten vier: deepEqual([1 1 2 3] [1 1 2 4]) returned false","failureLocation":{"file":"…/fibonacci.test.jul","row":8,"column":3},"stack":"    at _assert (…)\n    at Object.$test1 (…)\n…","durationMs":0.1}
+{"type":"result","file":"…/fibonacci.test.jul","name":"die ersten Zahlen","location":{"file":"…/fibonacci.test.jul","row":4,"column":1},"failure":"assert failed: die ersten vier: equal([1 1 2 3] [1 1 2 4]) returned false","failureLocation":{"file":"…/fibonacci.test.jul","row":8,"column":3},"stack":"    at _assert (…)\n    at Object.$test1 (…)\n…","durationMs":0.1}
 {"type":"compileFailed","errors":[{"file":"…/deck.jul","row":1,"column":17,"message":"JUL3180: Import cycle: deck.jul -> card.jul -> deck.jul"}]}
 {"type":"loadFailed","file":"…/deck.test.jul","failure":"assume violated: [] is not Card","failureLocation":{"file":"…/deck.jul","row":3,"column":7},"stack":"    at …"}
 {"type":"coverage","coveredCount":4,"functionCount":4,"files":[{"file":"…/fibonacci.jul","functions":[{"name":"fibonacciHelper","start":{"row":9,"column":19},"end":{"row":16,"column":70},"count":10},{"start":{"row":15,"column":3},"end":{"row":15,"column":18},"count":10},{"start":{"row":16,"column":2},"end":{"row":16,"column":70},"count":48},…],"branchings":[{"start":{"row":14,"column":2},"end":{"row":16,"column":70},"arms":[1,2]}],"lines":[{"row":9,"count":1},{"row":14,"count":10},{"row":15,"count":10},{"row":16,"count":48},…]}]}
@@ -1328,6 +1328,17 @@ TODO
 
 #### Stream transformieren
 TODO
+
+## Vergleichen
+
+`equal` ist `true`, wenn beide Werte gleich sind:
+
+- Zahlen, Texte und Booleans nach Wert, auch Brüche: `equal(0.5 0.5)` ist `true`.
+- Listen Eintrag für Eintrag, Dictionaries Feld für Feld. Ein Feld mit dem Wert `[]` ist nicht dasselbe wie ein fehlendes Feld.
+- Dates nach Zeitpunkt, Errors nach Meldung, ein Regex nach Muster.
+- Funktionen, Streams und Blobs sind nur sich selbst gleich.
+
+Zwei große, gleiche Werte vergleicht `equal` bis zum letzten Eintrag. Ist es auf beiden Seiten derselbe Wert, steht das Ergebnis sofort fest.
 
 ## Schnellen Code schreiben
 

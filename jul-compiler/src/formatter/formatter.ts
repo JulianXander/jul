@@ -1,5 +1,6 @@
 import { parseCode } from '../parser/parser.js';
 import { forEachChild, ParseExpression, PositionedExpression } from '../syntax-tree.js';
+import { comparePositions } from '../util.js';
 
 /**
  * Bringt Klammerlisten in die Form, die das Zeichen hinter der öffnenden Klammer vorgibt:
@@ -244,12 +245,6 @@ function findBracketListAt(
 function containsStrictly(expression: PositionedExpression, position: FormatPosition): boolean {
 	return comparePositions(position.rowIndex, position.columnIndex, expression.startRowIndex, expression.startColumnIndex) > 0
 		&& comparePositions(position.rowIndex, position.columnIndex, expression.endRowIndex, expression.endColumnIndex) < 0;
-}
-
-function comparePositions(rowA: number, columnA: number, rowB: number, columnB: number): number {
-	return rowA === rowB
-		? columnA - columnB
-		: rowA - rowB;
 }
 
 /**

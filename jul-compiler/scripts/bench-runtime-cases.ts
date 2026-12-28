@@ -144,7 +144,7 @@ const createDeepValue = (): any => ({
 });
 const deepChanged = createDeepValue();
 deepChanged.nested.list[9] = 99;
-const deepEqualPairs = {
+const equalPairs = {
 	lists: [
 		{ first: [1, 2, 3, 4, 5, 6, 7, 8], second: [1, 2, 3, 4, 5, 6, 7, 8] },
 		{ first: [1, 2, 3, 4, 5, 6, 7, 8], second: [1, 2, 3, 4, 5, 6, 7, 9] },
@@ -165,7 +165,7 @@ export const benchCases: BenchCase[] = [
 		file: 'deep-equal.jul',
 		functionName: 'equalPair',
 		label: 'deep-equal/lists',
-		inputs: deepEqualPairs.lists,
+		inputs: equalPairs.lists,
 		expected: [true, false],
 		calls: 500_000,
 	},
@@ -173,7 +173,7 @@ export const benchCases: BenchCase[] = [
 		file: 'deep-equal.jul',
 		functionName: 'equalPair',
 		label: 'deep-equal/dictionaries',
-		inputs: deepEqualPairs.dictionaries,
+		inputs: equalPairs.dictionaries,
 		expected: [true, false, false, false],
 		calls: 500_000,
 	},
@@ -181,7 +181,7 @@ export const benchCases: BenchCase[] = [
 		file: 'deep-equal.jul',
 		functionName: 'equalPair',
 		label: 'deep-equal/nested',
-		inputs: deepEqualPairs.nested,
+		inputs: equalPairs.nested,
 		expected: [true, false],
 		calls: 200_000,
 	},

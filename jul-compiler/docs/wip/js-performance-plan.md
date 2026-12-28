@@ -117,7 +117,7 @@ abwechselnden Läufen nachweisen.
    - Fixture: `record-update.jul`.
 3. **Konstante Literale aus Funktionen herausziehen: höchstens etwa 1 %.**
    - Beispiel: `getController` baut bei jedem Aufruf ein neues `fieldQuery`-Objekt.
-   - **Haken:** `equal` vergleicht mit `===`, die Identität ist also beobachtbar. Zwei Aufrufe lieferten danach dasselbe Objekt.
+   - Zwei Aufrufe liefern danach dasselbe Objekt. Beobachtbar ist das nicht, `equal` vergleicht nach Wert. Nur Literale mit Funktionen, Streams oder Blobs bleiben außen vor, die sind nur sich selbst gleich.
 4. **`params` der Builtins entfernen.** Rund 540 `_createFunction`-Aufrufe in `runtime.ts`, die Vorbedingungen stehen im `TODO`. Betrifft nur Ladezeit und Bundle-Größe, im Lauf ist kein Gewinn zu erwarten.
 
 **Außerhalb des Emitters:**

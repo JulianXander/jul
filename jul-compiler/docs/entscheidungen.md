@@ -10,6 +10,35 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Ein `equal` nach Wert statt `equal` und `deepEqual` (28.12.2026)
+
+- **Anlass:** `equal` war `===`, `deepEqual` verglich den Inhalt. `equal(0.5 0.5)` und `equal([1] [1])` waren `false`, der
+  Zweigkopf `[0.5]` verglich dagegen den Wert. Die Identität war beobachtbar, obwohl Werte in JUL unveränderlich sind und
+  „dasselbe Objekt“ deshalb keine sinnvolle Frage ist.
+- **Es gilt:** `equal` vergleicht nach Wert, `deepEqual` und ein Vergleich nach Identität entfallen. Der Compiler darf
+  gleiche Werte zusammenlegen. Wer „hat sich etwas geändert?“ wissen will, lässt es sich von der Funktion sagen, die
+  geändert hat, wer „dasselbe Ding“ meint, vergleicht eine Id.
+- **Andere Sprachen:** Mit unveränderlichen Werten ist der normale Vergleich der nach Wert (Haskell, Elm, Roc, Lean, F#,
+  Clojure, auch Rust und Python). Nach Identität vergleichen Java, JavaScript und Scheme (`eqv?`), dort sind Objekte
+  veränderlich. Am nächsten ist Lean mit `withPtrEq`: Der Vergleich der Adresse ist nur eine Abkürzung, die am Ergebnis
+  nichts ändern darf.
+- **Emitter:** `===`, wenn eine Seite laut Typ kein Objekt ist. Sonst steht vor dem Aufruf eine Vorprüfung
+  (`a === b || typeof a === 'object' && equal(a, b)`), wenn beide Operanden Namen oder Feldzugriffe sind. Dass `===` und
+  `equal` dann dasselbe liefern, prüft ein Property-Test in `runtime.test.ts`.
+- **Messung (Suchzeit der KI in yugioh, `ab-search.js`):** Mit bloßem Aufruf 5,0 % langsamer (3,5 bis 6,5 %), fast allein
+  durch einen Listenhelfer mit Parametern vom Typ `Any`: 36 Mio. Vergleiche zweier Ids. Den Aufruf in der Runtime klein
+  zu machen, half nicht, V8 baut ihn in großen Funktionen trotzdem nicht ein. Mit der Vorprüfung bleiben 1,3 % (0,1 bis
+  3,1 %) gegenüber `===`. Teuer ist sonst nur, einen ganzen Spielzustand zu vergleichen (9 %).
+- **Funktionen, Streams und Blobs** sind nur sich selbst gleich, denn ihr Inhalt lässt sich nicht (sofort) vergleichen. Hier
+  bleibt die Identität beobachtbar, das Constant Folding lässt solche Vergleiche deshalb aus. Ein Fehler im Checker wie in
+  Haskell, F# oder Roc ließe sich später ergänzen, müsste aber auch Funktionen in Kollektionen erfassen.
+- **Verworfen: nur Brüche nach Wert** (wie `eqv?` in Scheme). Behebt `0.5`, die Falle `equal([1] [1])` bleibt.
+- **Verworfen: `equalsByReference` und `equalsByValue`,** auch ein zusätzliches `equalReference`. Der häufigste Vergleich
+  bekäme den längsten Namen, und die Identität bliebe beobachtbar.
+- **Verworfen: Warnung bei teuren Vergleichen.** Der Checker sieht nur Typen. Ob ein Vergleich teuer ist, hängt davon ab,
+  ob es dasselbe Objekt ist und wie früh der erste Unterschied kommt. Das zeigt der Zähler: mit `JUL_COUNT_COMPARISONS=1`
+  bauen, dann `scripts/count-comparisons.mjs`.
+
 ## Ein Schnitt mit Platzhaltern wird nicht über seine Schranken zu Never (28.12.2026)
 
 - **Anlass:** `npm run properties` fand `List(And(x y))` mit `x: Text` und `y: Or([] List(Text))`. Der Schnitt hat für
@@ -42,8 +71,8 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   - `KeyOf` eines Typs, dessen Werte verschiedene Schlüssel haben (Union, Feld mit `?`, Empty), bleibt als
     Knoten stehen. Als Quelle zählen seine möglichen Schlüssel, als Ziel die sicheren. Eine einzige Union für beide
     Richtungen war immer in einer davon falsch.
-  - `equal` faltet nicht, wenn zwei gleiche Kollektionen oder Brüche verglichen werden: Ob es dasselbe Objekt ist,
-    sagen die Typen nicht.
+  - `equal` faltet nicht, wenn das Ergebnis daran hängt, ob zwei Funktionen dasselbe Objekt sind: Das sagen die
+    Typen nicht.
 
 ## setElement verlangt einen Index in der Liste
 
@@ -239,7 +268,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **27.12.2026, angenommen** (umgesetzt, Klasse `_Fraction` in `runtime.ts`, `Fraction` und `Decimal` in der core-lib).
 - **Anlass:** `Fraction` war ein Record aus Zähler und Nenner, jeder passende Record also ein Bruch, auch ein
   ungekürzter. `subtract` versprach für `4/2 - 2` eine `Fraction` und lieferte den Integer 0, `0/5` ging als
-  `NonZeroRational` durch und ergab in `divide` den Nenner 0, und `2/4` war für `deepEqual` ungleich `0.5`. Als
+  `NonZeroRational` durch und ergab in `divide` den Nenner 0, und `2/4` war für `equal` ungleich `0.5`. Als
   Record-Typ lässt sich „gekürzt“ nicht ausdrücken, das ist eine Beziehung zwischen zwei Feldern. Außerdem schrieb
   `toJson` einen Bruch als Objekt, las eine Dezimalzahl aber als Bruch.
 - **Was gilt:** Ein Bruch ist immer gekürzt, entsteht nur aus Literal, Rechnung oder JSON-Zahl und ist kein Dictionary.
@@ -253,13 +282,13 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
     kleiner, aber `2/4` bliebe ein Bruch, und die JSON-Form hinge vom Wert ab.
   - Im Typguard auf gekürzt prüfen statt einer Klasse: Der ggT liefe bei jeder Prüfung, und ein zufällig gekürzter Record
     wäre zur Laufzeit ein Bruch, im Checker nicht.
-  - `Decimal` als eigener Datentyp neben `Fraction`: 0.5 gäbe es zweimal, für `deepEqual` verschieden, und alle
+  - `Decimal` als eigener Datentyp neben `Fraction`: 0.5 gäbe es zweimal, für `equal` verschieden, und alle
     Rechenfunktionen müssten beide kennen.
   - `toJson` für 1/3: ein `Error` (jeder Aufrufer müsste ihn behandeln, auch ohne Brüche), Runden (ändert den Wert still)
     oder ein Objekt (kommt als Dictionary zurück. Erkennt `parseJson` es als Bruch, wird umgekehrt ein Dictionary mit
     denselben Feldern zum Bruch).
   - Brüche in `toJson` ganz ablehnen: Was `parseJson` liefert, ließe sich nicht wieder schreiben.
-- **Messung:** `deepEqual` prüft die Klasse erst am Ende und nur bei zwei Feldern. Zwei `instanceof` vor dem
+- **Messung:** `equal` prüft die Klasse erst am Ende und nur bei zwei Feldern. Zwei `instanceof` vor dem
   Feldvergleich kosteten bei Dictionaries 28 % (88 auf 113 ms), so ist es kein Unterschied.
 
 ## Schranken-Sicht vom Typ getrennt, Rumpf rigid geprüft
@@ -417,20 +446,19 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   Programmcode, die ein Fuzz-Lauf bricht. Deshalb baut `runtime.ts` den Text, nicht die Test-Runtime.
 - **Eine Zeile, solange der Baum nicht mehr sagt:** Hat kein gezeigter Wert selbst Zwischenwerte,
   bleibt es bei `equal(3 4) returned false`.
-- **Unterschiede bei `deepEqual`** (Jul-Findings 5 und 91): Zwei lange, fast gleiche Werte sagen gekürzt
-  nichts. Ergab ein `deepEqual` der Bedingung `false`, nennt die Meldung die abweichenden Stellen mit Pfad.
+- **Unterschiede bei `equal`** (Jul-Findings 5 und 91): Zwei lange, fast gleiche Werte sagen gekürzt
+  nichts. Ergab ein `equal` der Bedingung `false`, nennt die Meldung die abweichenden Stellen mit Pfad.
   Dafür merkt sich die Bedingung auch Operanden, die Literale sind. Bis 80 Zeichen für beide Werte
   zusammen bleibt es bei der Zeile mit den Werten.
-- **Auch bei `equal`:** Zwei lange Texte beginnen kurz vor der ersten Abweichung. Haben sie keinen längeren
+- **Auch bei Texten:** Zwei lange Texte beginnen kurz vor der ersten Abweichung. Haben sie keinen längeren
   gemeinsamen Anfang, sagt die Zeile schon alles. Ein `equal`, dessen Operanden laut Typ Zahlen, Booleans,
-  Empty oder kurze Text-Literale sind, bekommt dafür kein JS. Bei Kollektionen vergleicht `equal` die
-  Referenz, gezeigt werden die Unterschiede im Inhalt. Gibt es keine, stehen beide Werte in der Zeile.
+  Empty oder kurze Text-Literale sind, bekommt dafür kein JS.
 - **Entscheidender Eintrag bei `exists` und `all`:** Der Treffer bzw. der erste unpassende Eintrag steht
   hinter dem Ergebnis (`true, entry 2: 8`). Beide Funktionen hören dort auf, es genügt also, den Index des
   letzten Aufrufs zu merken (`_recordIndex` um den Callback). Ohne einzelnen Verursacher (`exists` ergab
   `false`, `all` ergab `true`) steht nur die Liste da. In einem `assert` bleiben die beiden dafür ein
   Aufruf statt einer Schleife an Ort und Stelle.
-- **Verworfen: `expected` und `actual` anzeigen.** `deepEqual` ist symmetrisch und kennt die Rollen nicht,
+- **Verworfen: `expected` und `actual` anzeigen.** `equal` ist symmetrisch und kennt die Rollen nicht,
   es bleibt bei links und rechts. **Verworfen: ein eigenes `assertEqual`.** Es wäre eine zweite
   Schreibweise für dieselbe Prüfung.
 - **Verworfen: ein minimaler Listen-Diff (LCS).** Gleiche Einträge am Anfang und am Ende zu überspringen

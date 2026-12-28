@@ -10,5 +10,5 @@ test(
 test(§die 12. Zahl ist 144§ () => assert(§12. Zahl§ equal(fibonacci(12) 144)))
 test(
 	§jede Zahl ist die Summe ihrer Vorgänger§
-	() => assert(§die ersten sechs Zahlen§ deepEqual(map([1 2 3 4 5 6] (value) => fibonacci(value)) [1 1 2 3 5 8]))
+	() => assert(§die ersten sechs Zahlen§ equal(map([1 2 3 4 5 6] (value) => fibonacci(value)) [1 1 2 3 5 8]))
 )

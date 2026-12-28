@@ -13,7 +13,7 @@ import { CompileTimeType, forEachChild, ParseExpression, ParseFunctionCall, Pars
 export interface AssertValues {
 	/**
 	 * Die Ausdrücke, deren Wert die Bedingung merkt, mit ihrer Id: erst die gezeigten in Quellreihenfolge, von
-	 * außen nach innen, dann die Operanden von equal und deepEqual und die Listen von exists und all, die nur deren Anzeige
+	 * außen nach innen, dann die Operanden von equal und die Listen von exists und all, die nur deren Anzeige
 	 * braucht.
 	 */
 	readonly ids: ReadonlyMap<PositionedExpression, number>;
@@ -37,7 +37,7 @@ export interface AssertValues {
  * Hat kein gezeigter Wert selbst Zwischenwerte, sagt ein Baum nicht mehr als der Aufruf mit eingesetzten Werten:
  * Dann eine Zeile (line), sonst ein Baum (tree).
  *
- * Bei equal und deepEqual kommen die Unterschiede dazu (comparisons). Dafür merkt sich die Bedingung beide
+ * Bei equal kommen die Unterschiede dazu (comparisons). Dafür merkt sich die Bedingung beide
  * Operanden, auch Literale. Ein equal, dessen Operanden laut Typ keine Stelle zum Zeigen haben (`x.equal(4)`),
  * bleibt ohne.
  *
@@ -84,11 +84,11 @@ export function getAssertValues(checkResult: CheckResult, condition: ParseValueE
 			return;
 		}
 		const callId = ids.get(call) ?? -1;
-		const isEqual = isNamedFunction(functionExpression, 'equal');
-		if (isEqual || isNamedFunction(functionExpression, 'deepEqual')) {
+		if (isNamedFunction(functionExpression, 'equal')) {
 			const [first, second] = getArgumentsByParameter(call, ['first', 'second']);
 			if (first && second
-				&& (!isEqual || canDifferInside(checkResult, first) && canDifferInside(checkResult, second))) {
+				&& canDifferInside(checkResult, first)
+				&& canDifferInside(checkResult, second)) {
 				comparisons.push([callId, getOrAddId(first), getOrAddId(second)]);
 			}
 			return;

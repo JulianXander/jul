@@ -2760,45 +2760,82 @@ f = (x: Integer) :> Integer => getField(make(x) §b§)`, [ErrorCode.returnTypeMi
 
 	//#endregion Leere Quelle bei Länge und Schlüsseln
 
-	//#region equal vergleicht Referenzen
+	//#region equal vergleicht Werte
 
-	// Ob zwei gleiche Kollektionen oder Brüche dasselbe Objekt sind, sagen ihre Typen nicht.
-	it('equal-of-same-tuple-is-not-known-to-be-false', () => {
-		expectErrorCodes('f = (x: Integer) :> false =>\n\td = [1 2]\n\tequal(d d)', [ErrorCode.returnTypeMismatch]);
+	it('equal-of-same-tuple-is-true', () => {
+		expectErrorCodes('f = (x: Integer) :> true =>\n\td = [1 2]\n\tequal(d d)', []);
 	});
-	it('equal-of-same-fraction-is-not-known-to-be-false', () => {
-		expectErrorCodes('f = (x: Integer) :> false =>\n\td = 1.25\n\tequal(d d)', [ErrorCode.returnTypeMismatch]);
-	});
-	it('equal-of-equal-tuples-is-not-known-to-be-true', () => {
-		expectErrorCodes('f = (x: Integer) :> true => equal([1 2] [1 2])', [ErrorCode.returnTypeMismatch]);
+	it('equal-of-equal-tuples-is-true', () => {
+		expectErrorCodes('f = (x: Integer) :> true => equal([1 2] [1 2])', []);
 	});
 	it('equal-of-different-tuples-is-false', () => {
 		expectErrorCodes('f = (x: Integer) :> false => equal([1 2] [1 3])', []);
 	});
-	it('equal-in-folded-function-is-not-known-to-be-false', () => {
-		expectErrorCodes(`same = (a: [1 2] b: [1 2]) => a.equal(b)
-f = (x: Integer) :> false =>
-	d = [1 2]
-	same(d d)`, [ErrorCode.returnTypeMismatch]);
+	it('equal-of-equal-fractions-is-true', () => {
+		expectErrorCodes('f = (x: Integer) :> true => equal(1.25 1.25)', []);
 	});
-	it('not-equal-in-folded-function-is-not-known-to-be-true', () => {
-		expectErrorCodes(`differ = (a: [1 2] b: [1 2]) => a.equal(b).not()
+	it('equal-in-folded-function-compares-tuples', () => {
+		expectErrorCodes(`same = (a: [1 2] b: [1 2]) => a.equal(b)
 f = (x: Integer) :> true =>
 	d = [1 2]
-	differ(d d)`, [ErrorCode.returnTypeMismatch]);
+	same(d d)`, []);
+	});
+	it('not-equal-in-folded-function-compares-tuples', () => {
+		expectErrorCodes(`differ = (a: [1 2] b: [1 2]) => a.equal(b).not()
+f = (x: Integer) :> false =>
+	d = [1 2]
+	differ(d d)`, []);
 	});
 	it('equal-in-folded-function-still-folds-integers', () => {
 		expectErrorCodes(`same = (a: Integer b: Integer) => a.equal(b)
 f = (x: Integer) :> true => same(3 3)`, []);
 	});
-	it('unequal-fraction-can-still-have-the-same-value', () => {
+	// Funktionen vergleicht equal nach Identität, die der Typ nicht kennt.
+	it('equal-of-same-function-is-not-known-to-be-false', () => {
+		expectErrorCodes('g = (a: Integer) => a\nf = (x: Integer) :> false => equal(g g)', [ErrorCode.returnTypeMismatch]);
+	});
+	it('equal-of-function-and-list-is-false', () => {
+		expectErrorCodes('g = (a: Integer) => a\nf = (x: Integer) :> false => equal(g [1])', []);
+	});
+	it('equal-of-lists-with-functions-is-not-known-to-be-true', () => {
+		expectErrorCodes(`f = (x: Integer) :> true =>
+	g = (a: Integer) => a
+	equal([g] [g])`, [ErrorCode.returnTypeMismatch]);
+	});
+	it('unequal-fraction-has-another-value', () => {
 		expectErrorCodes(`f = (x: Or(1.25 2)) :> Or(§x§ 2) =>
 	equal(x 1.25) ?
 		[true] => §x§
+		() => x`, []);
+	});
+	it('unequal-record-is-another-variant', () => {
+		expectErrorCodes(`f = (x: Or([type: §pass§] [type: §draw§ count: Integer])) :> Integer =>
+	x.equal([type = §pass§]) ?
+		[true] => 0
+		() => x/count`, []);
+	});
+	it('unequal-tuple-is-another-variant', () => {
+		expectErrorCodes(`f = (x: Or([1 2] Integer)) :> Integer =>
+	x.equal([1 2]) ?
+		[true] => 0
+		() => x`, []);
+	});
+	// Ein solcher Typ hat keinen Wert, seine Felder enden nie.
+	it('unequal-to-a-value-of-a-recursive-type', () => {
+		expectErrorCodes(`Endless = [next: Endless]
+f = (x: Or(Endless Integer) y: Endless) :> Integer =>
+	x.equal(y) ?
+		[true] => 0
+		() => x`, [ErrorCode.returnTypeMismatch]);
+	});
+	it('unequal-to-an-open-record-says-nothing-about-its-type', () => {
+		expectErrorCodes(`f = (x: Or([a: Integer] Integer) y: [a: Integer]) :> Integer =>
+	x.equal(y) ?
+		[true] => 0
 		() => x`, [ErrorCode.returnTypeMismatch]);
 	});
 
-	//#endregion equal vergleicht Referenzen
+	//#endregion equal vergleicht Werte
 
 	//#region Verzweigung über einen toten Zweig
 
@@ -5510,7 +5547,7 @@ f(a = 1 b = 2)`, {
 		});
 	});
 	// Auch ein weiteres Feld mit dem Wert Empty passt nicht: Zur Laufzeit legt es den Schlüssel an,
-	// deepEqual unterscheidet das von einem fehlenden Feld. Typischer Fall ist ein umbenanntes oder
+	// equal unterscheidet das von einem fehlenden Feld. Typischer Fall ist ein umbenanntes oder
 	// verschobenes Feld, das im Literal mit [] stehen geblieben ist (yugioh Jul-Fund 48).
 	it('surplus-field-with-empty-is-rejected', () => {
 		expectCheck('x: [a: Integer] = [a = 1 b = []]', {
@@ -9153,6 +9190,43 @@ describe('constant folding', () => {
 		// Wie im Hover: Ein Funktionstyp zeigt seine Parameter mit ihren Schranken.
 		return type && typeToString(toDisplayType(type), 0, 5);
 	}
+
+	//#region Fehler im Rumpf
+
+	const expectLastTypeDespiteErrors = reportAtCaller((code: string, errorCode: ErrorCode, expectedType: string) => {
+		const parsed = parseCode(code, 'dummy.jul');
+		checkTypes(parsed, {});
+		expect(parsed.checked?.errors.map(error => error.code)).to.deep.equal([errorCode]);
+		const last = parsed.checked!.expressions!.at(-1) as ParseSingleDefinition;
+		expect(typeToString(getTypeInfo(parsed.checkResult!, last.value)!.type, 0, 5)).to.equal(expectedType);
+	});
+
+	// Ausgeführt käme ein Wert heraus, den der Rückgabetyp ausschließt.
+	it('eine Funktion mit falschem Rückgabewert wird nicht ausgeführt', () => {
+		expectLastTypeDespiteErrors(`f = (a: Integer) :> Text => a
+r = f(1)`, ErrorCode.returnTypeMismatch, 'Text');
+	});
+	it('ein Callback mit einem Typfehler im Rumpf wird nicht ausgeführt', () => {
+		expectLastTypeDespiteErrors(`r = map([1 2] (value: Integer) :> Text => value)`,
+			ErrorCode.returnTypeMismatch, '[Text Text]');
+	});
+	it('eine Funktion, die eine fehlerhafte aufruft, wird nicht ausgeführt', () => {
+		expectLastTypeDespiteErrors(`f = (a: Integer) :> Text => a
+g = (a: Integer) => f(a)
+r = g(1)`, ErrorCode.returnTypeMismatch, 'Text');
+	});
+	it('ein Syntaxfehler im Rumpf verhindert das Ausführen', () => {
+		expectLastTypeDespiteErrors(`f = (a: Integer) :> Integer =>
+	a 2
+r = f(1)`, ErrorCode.unparsedRestOfRow, 'Integer');
+	});
+	it('ein Fehler neben der Funktion verhindert das Ausführen nicht', () => {
+		expectLastTypeDespiteErrors(`x = add(1 §x§)
+f = (a: Integer) => add(a 1)
+r = f(1)`, ErrorCode.argumentTypeMismatch, '2');
+	});
+
+	//#endregion Fehler im Rumpf
 
 	//#region 5a Faltung greift
 

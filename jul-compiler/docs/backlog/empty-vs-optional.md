@@ -22,7 +22,7 @@ Laufzeit als Schlüssel da sein, ein fehlender Schlüssel passt nur auf `?`.
 ## Laufzeit: Schlüssel mit Empty
 
 Zur Laufzeit ist Empty `undefined`, `[a = 1 b = []]` hat also einen Schlüssel mehr als `[a = 1]`.
-Das betrifft alles, was über Schlüssel läuft: `deepEqual` (vergleicht die Schlüsselanzahl), `toList`
+Das betrifft alles, was über Schlüssel läuft: `equal` (vergleicht die Schlüsselanzahl), `toList`
 (`Object.values`), `toJson`, `mapDictionary`, `findKey`, die `Dictionary(X)`-Prüfung.
 
 Mit dem Vorschlag oben ist das kein Widerspruch mehr: „fehlt“ und „Empty“ haben verschiedene Typen, die
@@ -32,7 +32,7 @@ Laufzeit darf sie unterscheiden.
 andere weitere Feld (Test `surplus-field-with-empty-is-rejected`). Vorher war es zulässig (geschlossener
 Typ: jedes ungenannte Feld ist Empty), zur Laufzeit hatte der Wert aber einen Schlüssel mehr. Anlass war
 yugioh Jul-Fund 48: Nach Umbenennen oder Verschieben von Feldern blieben `feld = []` in Literalen still
-stehen und änderten `deepEqual`. Folge: Ein Spread kann keine Felder entfernen, ein Wechsel zwischen
+stehen und änderten `equal`. Folge: Ein Spread kann keine Felder entfernen, ein Wechsel zwischen
 Varianten einer Union kopiert die gemeinsamen Felder einzeln (yugioh `getGameUiStateBase`). Die
 Laufzeitprüfung (`isDictionaryLiteralOfType`) urteilt seitdem gleich: Ein weiterer Schlüssel passt auch
 mit `undefined` nicht (Test `does not match a surplus field with undefined`). Der früher hier verlinkte

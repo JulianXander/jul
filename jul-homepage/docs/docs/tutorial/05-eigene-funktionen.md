@@ -152,5 +152,5 @@ squares = numbers
 test(§75 Punkte bestehen§ () => assert(§Note für 75 Punkte§ equal(grade(75) §bestanden§)))
 test(§50 Punkte bestehen§ () => assert(§Grenze zählt als bestanden§ equal(grade(50) §bestanden§)))
 test(§49 Punkte fallen durch§ () => assert(§knapp unter der Grenze§ equal(grade(49) §durchgefallen§)))
-test(§quadriert die Zahlen§ () => assert(§drei Quadrate§ deepEqual(squares [1 4 9])))
+test(§quadriert die Zahlen§ () => assert(§drei Quadrate§ equal(squares [1 4 9])))
 ```

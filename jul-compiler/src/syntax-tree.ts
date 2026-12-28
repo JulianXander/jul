@@ -1759,8 +1759,8 @@ export interface CompileTimeFunctionType extends CompileTimeTypeBase {
 	readonly literalResult?: CheckResult;
 	/**
 	 * Nur gesetzt, wenn literal gesetzt ist: der Rumpf enthält kein native-
-	 * Literal (die Sicherheitsgrenze, siehe containsNativeLiteral im Checker) und stammt nicht aus
-	 * einer .ts/.js-Datei. Sagt allein noch nichts über die freien Referenzen des Rumpfs - die
+	 * Literal (die Sicherheitsgrenze, siehe containsNativeLiteral im Checker), das Literal
+	 * keinen Fehler, und es stammt nicht aus einer .ts/.js-Datei. Sagt allein noch nichts über die freien Referenzen des Rumpfs - die
 	 * prüft der Auswerter je Aufrufstelle, weil sie von der jeweiligen Umgebung abhängen
 	 * (constant-folding.ts, buildEnvironment).
 	 */

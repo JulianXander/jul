@@ -15,13 +15,13 @@ mixedValues = [
 test(
 	§filter mit Narrowing§
 	() =>
-		assert(§nur die Integer§ integersOf(mixedValues).deepEqual([1 3]))
+		assert(§nur die Integer§ integersOf(mixedValues).equal([1 3]))
 )
 
 test(
 	§filter ohne Narrowing§
 	() =>
-		assert(§alle Werte§ allOf(mixedValues).deepEqual([1 §zwei§ 3 §vier§]))
+		assert(§alle Werte§ allOf(mixedValues).equal([1 §zwei§ 3 §vier§]))
 )
 
 test(

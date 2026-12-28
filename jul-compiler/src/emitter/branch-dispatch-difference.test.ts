@@ -225,7 +225,7 @@ function getDispatchDifferences(type: string, branches: string, form: EmitForm =
 	return values.flatMap(value => {
 		const dispatchResult = describeResult(dispatch.f(value, 0));
 		const referenceResult = describeResult(reference.f(value, 0));
-		return runtime.deepEqual(dispatchResult, referenceResult)
+		return runtime.equal(dispatchResult, referenceResult)
 			? []
 			: [`${valueToText(value)}: Dispatch ${valueToText(dispatchResult)}, _branch ${valueToText(referenceResult)}`];
 	});

@@ -1,4 +1,4 @@
-import { deepEqual, _Fraction, _fractionToString, _getDecimalPlaces, _isOfType, rationalToFloat } from '../runtime/runtime.js';
+import { equal, _Fraction, _fractionToString, _getDecimalPlaces, _isOfType, rationalToFloat } from '../runtime/runtime.js';
 import { tryBuildCallable, typeToConstantValue } from './constant-folding.js';
 import { getAliasSymbolType } from './check-result.js';
 import {
@@ -6393,7 +6393,7 @@ function haveSameCapturedValues(
 	return names.length === Object.keys(second).length
 		&& names.every(name =>
 			Object.hasOwn(second, name)
-			&& deepEqual(first[name], second[name]));
+			&& equal(first[name], second[name]));
 }
 
 //#endregion Typ Arithmetik
@@ -6942,23 +6942,33 @@ function canBoundHaveFieldsBesideEmpty(bound: CompileTimeType): boolean {
 }
 
 /**
- * Bezeichnet der Typ genau einen Wert, auch für equal? Ein Literal, oder die Länge einer Liste mit Längen-Term
+ * Bezeichnet der Typ genau einen Wert? Ein Literal, eine Kollektion aus solchen Werten, oder die Länge einer Liste mit Längen-Term
  * (plus Konstante): Der Term gehört zu einem bestimmten, unveränderlichen Wert, seine Länge steht also
  * fest, auch wenn sie unbekannt ist. Eine Länge ohne Term gilt für jede Liste gleichen Typs. Ebenso
  * ein Dictionary mit Term: Seine Schlüssel stehen fest (hasField), auch wenn
  * es leer sein kann (dann hat es keine).
  */
-export function isSingletonValue(rawType: CompileTimeType): boolean {
+export function isSingletonValue(rawType: CompileTimeType, visited: ReadonlySet<CompileTimeType> = new Set()): boolean {
 	const type = resolveAlias(upperBoundOf(rawType));
+	// Ein Typ, der sich selbst enthält, bezeichnet keinen einzelnen Wert.
+	if (visited.has(type)) {
+		return false;
+	}
+	const isSingletonPart = (part: CompileTimeType) => isSingletonValue(part, new Set([...visited, type]));
 	switch (type.julType) {
 		case 'booleanLiteral':
 		case 'integerLiteral':
 		case 'floatLiteral':
 		case 'textLiteral':
-			return true;
-		// Zwei gleiche Brüche können zur Laufzeit verschiedene Objekte sein, und equal vergleicht Referenzen.
 		case 'fractionLiteral':
-			return false;
+		case 'empty':
+			return true;
+		case 'tuple':
+			return type.ElementTypes.every(isSingletonPart);
+		case 'dictionaryLiteral':
+			return type.complete
+				&& !hasOptionalField(type)
+				&& Object.values(type.Fields).every(field => isSingletonPart(field.type));
 		case 'dictionary':
 			return type.Keys !== undefined;
 		case 'or': {
@@ -8861,7 +8871,7 @@ function checkAssignabilityForDictionaryLiteral(
 				});
 			}
 			// Ein Record-Typ ist geschlossen: ein Feld, das er nicht nennt, passt nicht, auch nicht
-			// mit dem Wert Empty. Zur Laufzeit legt `b = []` den Schlüssel an, deepEqual unterscheidet
+			// mit dem Wert Empty. Zur Laufzeit legt `b = []` den Schlüssel an, equal unterscheidet
 			// das von einem fehlenden Feld (yugioh Jul-Fund 48). Eine unvollständige Seite nennt nur
 			// einen bewiesenen Fakt, dort ist das Zuviel unbekannt.
 			if (targetComplete && sourceType.complete) {

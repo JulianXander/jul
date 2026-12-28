@@ -250,3 +250,9 @@ export function isTestFilePath(path: string): boolean {
 
 //#endregion extension
 
+/** Negativ, wenn Position A vor B liegt, 0 bei derselben Position. */
+export function comparePositions(rowA: number, columnA: number, rowB: number, columnB: number): number {
+	return rowA === rowB
+		? columnA - columnB
+		: rowA - rowB;
+}

@@ -5,7 +5,7 @@ import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../
 import * as runtime from './runtime.js';
 import {
 	_assert, _branch, _checkAssume, _checkAssumeTest, _combineObject, _createFunction, _takeAssertionViolation, add, addDate, and, combine$, combineTexts, compareOrdinal, complete, slice, splitText, toLowerCase,
-	completed$, create$, deepEqual, getCurrentValue, delay$, divide, equal, findFirstIndex, findLastIndex, flatten, getElement, GreaterInteger, httpTextRequest$, Integer, LessInteger, multiply, or, parseJson, push, rationalToFloat, removeField, roundUp, floatToInteger, parseInteger, parseFloat,
+	completed$, create$, getCurrentValue, delay$, divide, equal, findFirstIndex, findLastIndex, flatten, getElement, GreaterInteger, httpTextRequest$, Integer, LessInteger, multiply, or, parseJson, push, rationalToFloat, removeField, roundUp, floatToInteger, parseInteger, parseFloat,
 	matchRegex, parseRegex, escapeRegex, _createRegex, _tryCreateRegex, setElement, sort, subscribe, subtract, take$, takeUntil$, interval$, toJson, _julTypeSymbol, _optionalField, _Text, Or,
 	_addInteger, _subtractInteger, _multiplyInteger, _toCanonicalInteger, _isInteger, _fromTs, _isOfType, Float, GreaterFloat, LessFloat, divideFloat, addFloat, subtractFloat, multiplyFloat, _checkFloat, length, range, modulo, KeyOf, hasField,
 } from './runtime.js';
@@ -227,7 +227,7 @@ describe('Record als Typ', () => {
 		expect(_branch([{ a: 1, b: 2 }], branchWithType, fallback)).to.equal('fallback');
 	});
 	// Auch ein weiterer Schlüssel mit undefined passt nicht, wie im Checker
-	// (surplus-field-with-empty-is-rejected): deepEqual unterscheidet ihn von einem fehlenden.
+	// (surplus-field-with-empty-is-rejected): equal unterscheidet ihn von einem fehlenden.
 	it('does not match a surplus field with undefined', () => {
 		expect(_branch([{ a: 1, b: undefined }], branchWithType, fallback)).to.equal('fallback');
 	});
@@ -654,8 +654,8 @@ describe('Bruch kürzen', () => {
 	it('multiply kürzt das Ergebnis', () => {
 		expect(multiply(half, fraction(2, 3))).to.deep.equal(fraction(1, 3));
 	});
-	it('deepEqual gleicher Werte ist true', () => {
-		expect(deepEqual(add(quarter, quarter), half)).to.equal(true);
+	it('equal gleicher Werte ist true', () => {
+		expect(equal(add(quarter, quarter), half)).to.equal(true);
 	});
 });
 
@@ -881,7 +881,7 @@ describe('Eigenschaften', () => {
 		expectForRandomValues(values => {
 			const value = values.json(3);
 			return _isOfType(value, runtime.JsonValue)
-				&& deepEqual(parseJson(toJson(value as runtime.RuntimeType) as string), value);
+				&& equal(parseJson(toJson(value as runtime.RuntimeType) as string), value);
 		});
 	});
 	it('toJson liefert gültiges JSON', () => {
@@ -897,7 +897,7 @@ describe('Eigenschaften', () => {
 			}
 			const { numerator, denominator } = value;
 			return BigInt(denominator) > 1n
-				&& deepEqual(divide(numerator, denominator), value);
+				&& equal(divide(numerator, denominator), value);
 		};
 		expectForRandomValues(values => {
 			const first = values.rational();
@@ -915,11 +915,32 @@ describe('Eigenschaften', () => {
 				.every(result => _isOfType(result, IntegerOrDecimal));
 		});
 	});
+	it('equal hängt nicht davon ab, ob zwei gleiche Werte dasselbe Objekt sind', () => {
+		expectForRandomValues((values, copies) => {
+			const value = values.json(3);
+			const other = values.json(3);
+			const copy = copies.json(3);
+			copies.json(3);
+			return equal(value, copy)
+				&& equal(value, value)
+				&& equal(value, other) === equal(other, copy);
+		});
+	});
+	// Darauf verlässt sich der Emitter, wenn er equal als === schreibt.
+	it('=== ist dasselbe wie equal, sobald eine Seite kein Objekt ist', () => {
+		expectForRandomValues(values => {
+			const first = values.pick([values.float(), values.json(0)]);
+			const second = values.pick([values.float(), values.json(2)]);
+			return typeof first === 'object'
+				|| (equal(first, second) === (first === second)
+					&& equal(second, first) === (first === second));
+		});
+	});
 	it('add und subtract heben sich auf', () => {
 		expectForRandomValues(values => {
 			const first = values.rational();
 			const second = values.rational();
-			return deepEqual(subtract(add(first, second), second), first);
+			return equal(subtract(add(first, second), second), first);
 		});
 	});
 	it('eine Float-Rechnung ist das Ergebnis von JavaScript, nicht endlich wird es zu Error', () => {
@@ -970,11 +991,6 @@ describe('Eigenschaften', () => {
 //#endregion Eigenschaften über zufällige Werte
 
 describe('Fraction', () => {
-	// Mit Nenner 0 hinge toJson. Aufrufen lässt es sich trotz des Fehlers im Checker, etwa beim Constant Folding.
-	it('einen Bruch mit Nenner 0 gibt es nicht', () => {
-		expect(() => divide(1, 0)).to.throw('Division by zero');
-		expect(() => divide(0, 0)).to.throw('Division by zero');
-	});
 	const half = divide(1, 2);
 	const record = { numerator: 1, denominator: 2 };
 	const isOfType = (value: unknown, typeName: string) =>
@@ -999,12 +1015,12 @@ describe('Fraction', () => {
 		expect(_isOfType(half, { numerator: Integer, denominator: Integer })).to.equal(false);
 	});
 	it('Bruch und Record sind verschieden', () => {
-		expect(deepEqual(half, record)).to.equal(false);
-		expect(deepEqual(record, half)).to.equal(false);
+		expect(equal(half, record)).to.equal(false);
+		expect(equal(record, half)).to.equal(false);
 	});
 	it('gleiche Brüche sind gleich', () => {
-		expect(deepEqual(half, divide(2, 4))).to.equal(true);
-		expect(deepEqual(half, divide(1, 3))).to.equal(false);
+		expect(equal(half, divide(2, 4))).to.equal(true);
+		expect(equal(half, divide(1, 3))).to.equal(false);
 	});
 	it('Bruch als Literaltyp', () => {
 		expect(_isOfType(divide(2, 4), half as unknown as runtime.RuntimeType)).to.equal(true);
@@ -1017,21 +1033,48 @@ describe('Fraction', () => {
 
 //#region Any
 
-describe('deepEqual', () => {
+describe('equal', () => {
 	it('compares primitives by value', () => {
-		expect(deepEqual(1, 1)).to.equal(true);
+		expect(equal(1, 1)).to.equal(true);
 	});
 	it('compares lists element-wise', () => {
-		expect(deepEqual([1, 2], [1, 2])).to.equal(true);
-		expect(deepEqual([1, 2], [1, 3])).to.equal(false);
+		expect(equal([1, 2], [1, 2])).to.equal(true);
+		expect(equal([1, 2], [1, 3])).to.equal(false);
 	});
 	it('compares dictionaries field-wise', () => {
-		expect(deepEqual({ a: 1 }, { a: 1 })).to.equal(true);
-		expect(deepEqual({ a: 1 }, { a: 2 })).to.equal(false);
-		expect(deepEqual({ a: 1 }, { a: 1, b: 2 })).to.equal(false);
+		expect(equal({ a: 1 }, { a: 1 })).to.equal(true);
+		expect(equal({ a: 1 }, { a: 2 })).to.equal(false);
+		expect(equal({ a: 1 }, { a: 1, b: 2 })).to.equal(false);
 	});
 	it('dictionaries with different keys are not equal, even if the values are undefined', () => {
-		expect(deepEqual({ a: undefined }, { b: undefined })).to.equal(false);
+		expect(equal({ a: undefined }, { b: undefined })).to.equal(false);
+	});
+	it('zwei Dates sind gleich, wenn sie denselben Zeitpunkt nennen', () => {
+		expect(equal(new Date(0), new Date(0))).to.equal(true);
+		expect(equal(new Date(0), new Date(5))).to.equal(false);
+		expect(equal([new Date(0)], [new Date(5)])).to.equal(false);
+	});
+	it('zwei Errors sind gleich, wenn sie dieselbe Meldung haben', () => {
+		expect(equal(new Error('a'), new Error('a'))).to.equal(true);
+		expect(equal(new Error('a'), new Error('b'))).to.equal(false);
+		expect(equal(Object.assign(new Error('a'), { code: 1 }), Object.assign(new Error('b'), { code: 1 }))).to.equal(false);
+	});
+	// Der Inhalt lässt sich nur asynchron lesen.
+	it('ein Blob ist nur sich selbst gleich', () => {
+		const blob = new Blob(['a']);
+		expect(equal(blob, blob)).to.equal(true);
+		expect(equal(blob, new Blob(['b']))).to.equal(false);
+	});
+	it('ein Wert mit eigener Klasse ist kein Dictionary', () => {
+		expect(equal(new Date(0), {})).to.equal(false);
+		expect(equal({}, new Error('a'))).to.equal(false);
+		expect(equal(new Date(0), new Error('a'))).to.equal(false);
+	});
+	it('eine Funktion ist nur sich selbst gleich', () => {
+		const createFunction = () => () => 1;
+		const first = createFunction();
+		expect(equal([first], [first])).to.equal(true);
+		expect(equal(first, createFunction())).to.equal(false);
 	});
 });
 
@@ -1410,9 +1453,9 @@ describe('_tryCreateRegex', () => {
 });
 
 describe('Regex als Wert', () => {
-	it('deepEqual vergleicht das Pattern', () => {
-		expect(deepEqual(/a/, /a/)).to.equal(true);
-		expect(deepEqual(/a/, /b/)).to.equal(false);
+	it('equal vergleicht das Pattern', () => {
+		expect(equal(/a/, /a/)).to.equal(true);
+		expect(equal(/a/, /b/)).to.equal(false);
 	});
 	it('toJson liefert das Pattern als Text', () => {
 		expect(toJson(/a+/ as unknown as runtime.RuntimeType)).to.equal('"a+"');

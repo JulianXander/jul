@@ -124,7 +124,7 @@ test(
 			2
 			3
 		)
-		assert(§nur Zeile 2, Spalte 3§ delta/cellChanges.deepEqual([[rowIndex = 2 columnIndex = 3 value = §x§ enabled = false]]))
+		assert(§nur Zeile 2, Spalte 3§ delta/cellChanges.equal([[rowIndex = 2 columnIndex = 3 value = §x§ enabled = false]]))
 )
 
 test(
@@ -148,7 +148,7 @@ test(
 		)
 		assert(
 			§x in Zeile 2, Spalte 3, o am Zug§
-			newState.deepEqual([
+			newState.equal([
 				gameBoard = [
 					[§§ §§ §§]
 					[§§ §§ §x§]
@@ -174,7 +174,7 @@ test(
 		])
 		assert(
 			§nur die gefüllten Zellen geleert§
-			delta.deepEqual([
+			delta.equal([
 				cellChanges = [
 					[rowIndex = 1 columnIndex = 1 value = §§ enabled = true]
 					[rowIndex = 3 columnIndex = 3 value = §§ enabled = true]
@@ -197,7 +197,7 @@ test(
 			currentPlayer = §x§
 			status = §running§
 		])
-		assert(§keine Änderungen§ delta/cellChanges.deepEqual([]))
+		assert(§keine Änderungen§ delta/cellChanges.equal([]))
 )
 
 test(
@@ -218,7 +218,7 @@ test(
 		)
 		assert(
 			§Siegzug gesetzt, leere Zellen gesperrt§
-			delta/cellChanges.deepEqual([
+			delta/cellChanges.equal([
 				[rowIndex = 1 columnIndex = 3 value = §x§ enabled = false]
 				[rowIndex = 2 columnIndex = 3 enabled = false]
 				[rowIndex = 3 columnIndex = 1 enabled = false]
@@ -242,7 +242,7 @@ test(
 		])
 		assert(
 			§alle Zellen wieder frei, nur gefüllte geleert§
-			delta/cellChanges.deepEqual([
+			delta/cellChanges.equal([
 				[rowIndex = 1 columnIndex = 1 value = §§ enabled = true]
 				[rowIndex = 1 columnIndex = 2 value = §§ enabled = true]
 				[rowIndex = 1 columnIndex = 3 value = §§ enabled = true]
@@ -292,7 +292,7 @@ test(
 				status = §win§
 			]
 		)
-		assert(§Brett unverändert§ newState.deepEqual(gameState))
+		assert(§Brett unverändert§ newState.equal(gameState))
 )
 
 test(

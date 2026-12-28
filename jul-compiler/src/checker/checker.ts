@@ -96,9 +96,9 @@ import {
 	getOwnLiteralField,
 	toRequiredFields,
 } from '../syntax-tree.js';
-import { Extension, NonEmptyArray, elementsEqual, escapeReservedJsVariableName, forEach, isDefined, isNonEmpty, isTestFilePath, last, mapDictionary } from '../util.js';
+import { Extension, NonEmptyArray, comparePositions, elementsEqual, escapeReservedJsVariableName, forEach, isDefined, isNonEmpty, isTestFilePath, last, mapDictionary } from '../util.js';
 import { coreLibFileName, getPathFromImport, isCoreLibPath, isImportFunctionCall, isTopLevelImport, parseCode } from '../parser/parser.js';
-import { CompilerError, ErrorCode, Positioned } from '../compiler-errors.js';
+import { CompilerError, ErrorCode, errorInfos, Positioned } from '../compiler-errors.js';
 import { getCheckedEscapableName, getAssertCallArguments, getExportedSymbols, getJunction, getTestCallArguments, getNameFromValue, getTestName, isInsideFunctionLiteral } from '../parser/parser-utils.js';
 import { FieldSymbolLocation, getFieldSymbolsFromDictionaryType, ReferenceIndex, ReferenceLocation, resolveCanonicalSymbol, resolveImportBinding } from './reference-index.js';
 import { collectCompletedNames, collectCompletedNamesByBody, reportStreamsWithoutEnd } from './stream-lifetime.js';
@@ -3525,20 +3525,6 @@ function inferType(
 				}
 			}
 			//#endregion Purity-Inferenz
-			//#region Faltbarkeit
-			// Ein Funktionsliteral ist faltbar, wenn sein Rumpf kein native-
-			// Literal enthält (containsNativeLiteral, die Sicherheitsgrenze) und es nicht aus einer
-			// .ts/.js-Datei stammt (deren Rumpf ist ein Emitter-Artefakt, keine Aussage über das
-			// tatsächliche JS dahinter). Beides wird hier beim Prüfen des Literals berechnet, nicht
-			// erst beim Falten: eine Aufrufstelle in einer anderen Datei kennt filePath nicht mehr.
-			// Die dritte Bedingung - jede freie Referenz des Rumpfs lässt sich auflösen - hängt von
-			// der Umgebung an der jeweiligen Aufrufstelle ab und wird deshalb nicht hier, sondern
-			// im Auswerter geprüft (constant-folding.ts, buildEnvironment).
-			// Ein leerer Rumpf ist ungültig und wertet zu Empty aus: gefaltet verdeckte das den Fehler.
-			const foldable = !isTypeScriptFile(filePath)
-				&& expression.body.length > 0
-				&& !expression.body.some(containsNativeLiteral);
-			//#endregion Faltbarkeit
 			// Ein leerer body ist ungültig, nicht leer (Empty). Invalid als Ergebnis, damit sich der
 			// Fehler nicht kaskadierend fortsetzt - beim Tippen ist der Zustand der Normalfall.
 			const inferredReturnType: CompileTimeType = getTypeInfo(checkContext.result, last(expression.body))?.type ?? builtinInvalid;
@@ -3586,6 +3572,24 @@ function inferType(
 				// Auch bei einem Fehler: Er gehört an die Rückgabe, nicht zusätzlich an jeden Aufrufer.
 				returnType = rawDeclaredReturnType;
 			}
+			//#region Faltbarkeit
+			// Ein Funktionsliteral ist faltbar, wenn sein Rumpf kein native-
+			// Literal enthält (containsNativeLiteral, die Sicherheitsgrenze) und es nicht aus einer
+			// .ts/.js-Datei stammt (deren Rumpf ist ein Emitter-Artefakt, keine Aussage über das
+			// tatsächliche JS dahinter). Beides wird hier beim Prüfen des Literals berechnet, nicht
+			// erst beim Falten: eine Aufrufstelle in einer anderen Datei kennt filePath nicht mehr.
+			// Die dritte Bedingung - jede freie Referenz des Rumpfs lässt sich auflösen - hängt von
+			// der Umgebung an der jeweiligen Aufrufstelle ab und wird deshalb nicht hier, sondern
+			// im Auswerter geprüft (constant-folding.ts, buildEnvironment).
+			// Mit einem Fehler darin liefe Code, dessen Annahmen nicht gelten: Er lieferte Werte, die der
+			// Rückgabetyp ausschließt, oder hinge (Division durch 0). Darum steht das hinter allen
+			// Prüfungen des Literals.
+			// Ein leerer Rumpf ist ungültig und wertet zu Empty aus: gefaltet verdeckte das den Fehler.
+			const foldable = !isTypeScriptFile(filePath)
+				&& expression.body.length > 0
+				&& !expression.body.some(containsNativeLiteral)
+				&& !hasErrorInside(errors, expression);
+			//#endregion Faltbarkeit
 			const functionType = createClosedFunctionType(identity, paramsTypeValue, returnType, purity, {
 				literal: expression,
 				literalResult: checkContext.result,
@@ -4903,6 +4907,14 @@ function containsNativeLiteral(expression: PositionedExpression): boolean {
 		}
 	}
 	return forEachChild(expression, child => containsNativeLiteral(child) ? true : undefined) ?? false;
+}
+
+/** Ob ein Fehler (keine Warnung) innerhalb des Ausdrucks gemeldet ist, auch ein Syntaxfehler. */
+function hasErrorInside(errors: readonly CompilerError[], expression: PositionedExpression): boolean {
+	return errors.some(error =>
+		errorInfos[error.code].severity === 'error'
+		&& comparePositions(error.startRowIndex, error.startColumnIndex, expression.startRowIndex, expression.startColumnIndex) >= 0
+		&& comparePositions(error.endRowIndex, error.endColumnIndex, expression.endRowIndex, expression.endColumnIndex) <= 0);
 }
 
 /**

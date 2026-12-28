@@ -13,8 +13,11 @@ import {
 	ParseReference,
 	PositionedExpression,
 	SimpleExpression,
+	builtinBoolean,
+	builtinEmpty,
 	builtinFloat,
 	builtinInteger,
+	builtinText,
 	CompileTimeType,
 	discardName,
 	forEachChild,
@@ -28,7 +31,7 @@ import { extname } from '../path-util.js';
 import { getPathExpression, getPathFromImport as getImportedPath, isImportFunction, isImportFunctionCall, isNamedFunction } from '../parser/parser.js';
 import { getAssertCallArguments, getCheckedEscapableName, getJunction, getTestCallArguments, julHasDefaultExport } from '../parser/parser-utils.js';
 import { BranchDispatch, BranchTest, getAssumeTest, getBranchDispatch, JsKind, LiteralValue } from '../checker/branch-dispatch.js';
-import { containsPlaceholder, getIntegerHull, isFunctionType, isParametersType, isProvenSubtype, isTypePlaceholder, resolveAlias, typeToString, readValueAsType, type IntegerHull } from '../checker/type-algebra.js';
+import { containsPlaceholder, getIntegerHull, isFunctionType, isParametersType, isProvenSubtype, isTypePlaceholder, resolveAlias, typeToString, readValueAsType, createNormalizedUnionType, type IntegerHull } from '../checker/type-algebra.js';
 import { AssertValues, getAssertValues } from './assert-values.js';
 import { classifyCopySource, copyingBuiltinNames } from './copy-sites.js';
 
@@ -107,6 +110,11 @@ const functionNameScopes: string[][] = [];
  */
 const countCopies = typeof process !== 'undefined'
 	&& process.env['JUL_COUNT_COPIES'] === '1';
+/**
+ * Messinstrument, siehe countedEqualToJs.
+ */
+const countComparisons = typeof process !== 'undefined'
+	&& process.env['JUL_COUNT_COMPARISONS'] === '1';
 //#region source map
 
 /**
@@ -442,12 +450,6 @@ function coverageCounterJs(literal: ParseFunctionLiteral): string {
 }
 
 /**
- * Beim Falten bleibt equal ein Aufruf statt ===: Die Werte dort sind aus Typen nachgebaut, und ob zwei
- * gleiche Kollektionen dasselbe Objekt sind, weiß nur die Bindung des Auswerters (foldingEqual).
- */
-let keepsEqualCalls = false;
-
-/**
  * Für constant folding von Nutzerfunktionen (siehe tryBuildCallable in constant-folding.ts):
  * emittiert ein Funktionsliteral ohne Modul-Header, aufrufbar über new Function(...bindingNames,
  * js). Anders als
@@ -460,14 +462,15 @@ let keepsEqualCalls = false;
  */
 export function functionLiteralToEvaluableJs(checkResult: CheckResult, literal: ParseFunctionLiteral): string {
 	const indent = 1;
-	const previousKeepsEqualCalls = keepsEqualCalls;
-	keepsEqualCalls = true;
+	// Auch wenn gerade eine Datei emittiert wird: Gefaltet wird ohne die Optimierungen, die Typen brauchen.
+	const previousUseTypeInfo = useTypeInfo;
+	useTypeInfo = false;
 	let parts: ReturnType<typeof functionLiteralToJsParts>;
 	try {
 		parts = functionLiteralToJsParts(checkResult, literal, indent);
 	}
 	finally {
-		keepsEqualCalls = previousKeepsEqualCalls;
+		useTypeInfo = previousUseTypeInfo;
 	}
 	const { functionJs, paramsJs, delimiterJs } = parts;
 	// Eine Selbstreferenz im Rumpf nennt sich beim ursprünglichen Definitionsnamen (referenceToJs
@@ -2194,8 +2197,8 @@ function shortCircuitCallToJs(checkResult: CheckResult, expression: ParseFunctio
 		return junctionStatementsToJs(checkResult, firstJs, rest, junction.jsOperator, context);
 	}
 	// Die weiteren Operanden werden nur bedingt ausgewertet: kein Sammelpunkt (siehe HoistContext).
-	const restJs = withHoistContext(undefined, () => rest.map(operand => operandToJs(operand, expressionToJs(checkResult, operand, indent))));
-	return [operandToJs(first, firstJs), ...restJs].join(` ${junction.jsOperator} `);
+	const restJs = withHoistContext(undefined, () => rest.map(operand => operandToJs(checkResult, operand, expressionToJs(checkResult, operand, indent))));
+	return [operandToJs(checkResult, first, firstJs), ...restJs].join(` ${junction.jsOperator} `);
 }
 
 /**
@@ -2237,7 +2240,7 @@ function junctionStatementsToJs(
  * equal oder not, der zum JS-Operator wird, oder eine Verzweigung). Referenzen, Zugriffe, Zahl- und
  * Textliterale und normale Aufrufe brauchen keine Klammern.
  */
-function operandToJs(operand: ParseExpression, operandJs: string): string {
+function operandToJs(checkResult: CheckResult, operand: ParseExpression, operandJs: string): string {
 	if (assertValues?.ids.has(operand)) {
 		// Steht schon in einem Aufruf (_v).
 		return operandJs;
@@ -2251,7 +2254,7 @@ function operandToJs(operand: ParseExpression, operandJs: string): string {
 			return operandJs;
 		case 'functionCall':
 			return getJunction(operand)
-				|| getBuiltinOperands(operand, 'equal', 2)
+				|| getEqualForm(checkResult, operand)
 				|| getBuiltinOperands(operand, 'not', 1)
 				? `(${operandJs})`
 				: operandJs;
@@ -2265,19 +2268,22 @@ function operandToJs(operand: ParseExpression, operandJs: string): string {
 //#region equal/not
 
 /**
- * equal vergleicht in der Runtime mit ===, not verneint mit !. Ein direkter Aufruf wird deshalb zum
- * JS-Operator und not(equal(…)) zu !==: Das spart je Vergleich zwei Funktionsaufrufe und hält das
- * erzeugte JS kurz. Ein weggelassenes Argument ist Empty, also undefined. Bei Spread, benannten und
- * überzähligen Argumenten bleibt es beim Aufruf. Builtins lassen sich nicht überdecken (JUL3203), der
- * Name genügt.
+ * not verneint in der Runtime mit !, ein direkter Aufruf wird deshalb zum JS-Operator, equal nur nach getEqualForm.
+ * Das spart je Vergleich zwei Funktionsaufrufe und hält das erzeugte JS kurz. Ein weggelassenes Argument ist Empty,
+ * also undefined. Bei Spread, benannten und überzähligen Argumenten bleibt es beim Aufruf. Builtins lassen sich nicht
+ * überdecken (JUL3203), der Name genügt.
  */
 function equalOrNotCallToJs(checkResult: CheckResult, expression: ParseFunctionCall, indent: number): string | undefined {
-	const equalOperands = getBuiltinOperands(expression, 'equal', 2);
-	if (equalOperands && keepsEqualCalls) {
-		return undefined;
+	const equalForm = getEqualForm(checkResult, expression);
+	if (equalForm) {
+		return equalityToJs(checkResult, equalForm, false, indent);
 	}
-	if (equalOperands) {
-		return equalityToJs(checkResult, equalOperands, '===', indent);
+	if (countComparisons
+		&& useTypeInfo) {
+		const countedOperands = getBuiltinOperands(expression, 'equal', 2);
+		if (countedOperands) {
+			return countedEqualToJs(checkResult, expression, countedOperands, indent);
+		}
 	}
 	const notOperands = getBuiltinOperands(expression, 'not', 1);
 	if (!notOperands) {
@@ -2289,25 +2295,90 @@ function equalOrNotCallToJs(checkResult: CheckResult, expression: ParseFunctionC
 	}
 	// In einem assert wird das Ergebnis von equal gemerkt, es muss also entstehen.
 	if (operand.type === 'functionCall'
-		&& !keepsEqualCalls
 		&& !assertValues?.ids.has(operand)) {
-		const negatedOperands = getBuiltinOperands(operand, 'equal', 2);
-		if (negatedOperands) {
-			return equalityToJs(checkResult, negatedOperands, '!==', indent);
+		const negatedForm = getEqualForm(checkResult, operand);
+		if (negatedForm) {
+			return equalityToJs(checkResult, negatedForm, true, indent);
 		}
 	}
-	return `!${operandToJs(operand, expressionToJs(checkResult, operand, indent))}`;
+	return `!${operandToJs(checkResult, operand, expressionToJs(checkResult, operand, indent))}`;
 }
 
-function equalityToJs(checkResult: CheckResult, operands: ParseValueExpression[], jsOperator: '===' | '!==', indent: number): string {
+/**
+ * Wie ein equal ohne Funktionsaufruf auskommt:
+ * - strict: Eine Seite ist sicher kein Objekt, === liefert dasselbe Ergebnis.
+ * - guarded: Die Typen lassen Objekte zu, die Operanden darf man wiederholen. Vor dem Aufruf entscheidet meist schon
+ *   === bzw. typeof. V8 baut den Aufruf in großen Funktionen nicht ein, das kostete in yugioh 5 % der Suchzeit
+ *   (docs/entscheidungen.md).
+ */
+interface EqualForm {
+	readonly kind: 'strict' | 'guarded';
+	readonly operands: ParseValueExpression[];
+}
+
+/** undefined, wenn es beim Aufruf bleibt. */
+function getEqualForm(checkResult: CheckResult, call: ParseFunctionCall): EqualForm | undefined {
+	const operands = getBuiltinOperands(call, 'equal', 2);
+	if (!operands) {
+		return undefined;
+	}
+	if (operands.length < 2
+		|| operands.some(operand => isPrimitiveTyped(checkResult, operand))) {
+		return { kind: 'strict', operands: operands };
+	}
+	// Beim Falten entscheidet foldingEqual, ob das Ergebnis feststeht.
+	return useTypeInfo
+		&& !countComparisons
+		&& operands.every(isRepeatable)
+		? { kind: 'guarded', operands: operands }
+		: undefined;
+}
+
+/** Zur Laufzeit kein Objekt und keine Funktion: Zwei Werte sind genau dann gleich, wenn === es sagt. */
+const primitiveType = createNormalizedUnionType([builtinEmpty, builtinBoolean, builtinText, builtinInteger, builtinFloat]);
+
+/** Laut Typ sicher Empty, Boolean, Text, Integer oder Float. */
+function isPrimitiveTyped(checkResult: CheckResult, expression: ParseExpression): boolean {
+	const typeInfo = getTypeInfo(checkResult, expression);
+	return !!typeInfo && isProvenSubtype(typeInfo.type, primitiveType);
+}
+
+/** Ein Name oder ein Feldzugriff darauf: billig, ohne Wirkung, und kein Zwischenwert, den ein assert merkt. */
+function isRepeatable(expression: ParseExpression): boolean {
+	if (assertValues?.ids.has(expression)) {
+		return false;
+	}
+	return expression.type === 'reference'
+		|| (expression.type === 'access' && isRepeatable(expression.source));
+}
+
+function equalityToJs(checkResult: CheckResult, { kind, operands }: EqualForm, negated: boolean, indent: number): string {
 	const [first, second] = operands;
 	const firstJs = first
-		? operandToJs(first, expressionToJs(checkResult, first, indent))
+		? operandToJs(checkResult, first, expressionToJs(checkResult, first, indent))
 		: 'undefined';
 	const secondJs = second
-		? operandToJs(second, expressionToJs(checkResult, second, indent))
+		? operandToJs(checkResult, second, expressionToJs(checkResult, second, indent))
 		: 'undefined';
-	return `${firstJs} ${jsOperator} ${secondJs}`;
+	if (kind === 'strict') {
+		return negated
+			? `${firstJs} !== ${secondJs}`
+			: `${firstJs} === ${secondJs}`;
+	}
+	const guardedJs = `${firstJs} === ${secondJs} || typeof ${firstJs} === 'object' && equal(${firstJs}, ${secondJs})`;
+	return negated
+		? `!(${guardedJs})`
+		: guardedJs;
+}
+
+/**
+ * Mit JUL_COUNT_COMPARISONS=1 beim Build laufen die Operanden jedes Vergleichs nach Inhalt durch einen Zähler, den
+ * scripts/count-comparisons.mjs setzt.
+ */
+function countedEqualToJs(checkResult: CheckResult, call: ParseFunctionCall, operands: ParseValueExpression[], indent: number): string {
+	const operandsJs = operands.map(operand => expressionToJs(checkResult, operand, indent)).join(', ');
+	const site = `${sourceFilePath}:${call.startRowIndex + 1}`;
+	return `equal(...globalThis._julCountComparison(${stringToJs(site)}, ${operandsJs}))`;
 }
 
 /**

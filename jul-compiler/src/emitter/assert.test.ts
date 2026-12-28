@@ -71,7 +71,7 @@ describe('Meldung eines assert: eine Zeile', () => {
 	});
 	it('Namen in einem Listenliteral', () => {
 		expectFailure(`f = (x: Integer) =>
-	assert(§Liste§ deepEqual([x 2] [3 4]))`, [3], 'assert failed: Liste: deepEqual([3 2] [3 4]) returned false');
+	assert(§Liste§ equal([x 2] [3 4]))`, [3], 'assert failed: Liste: equal([3 2] [3 4]) returned false');
 	});
 	it('Bedingung ohne Aufruf: nur die Meldung', () => {
 		expectFailure(`f = (a: Boolean) =>
@@ -144,12 +144,12 @@ describe('Meldung eines assert: Baum', () => {
 	});
 	it('Teile eines Listenliterals', () => {
 		expectFailure(`f = (x: Integer) =>
-	assert(§Liste§ deepEqual([x x.add(1)] [3 5]))`, [3], `assert failed: Liste
-  deepEqual([x x.add(1)] [3 5])  →  false
+	assert(§Liste§ equal([x x.add(1)] [3 5]))`, [3], `assert failed: Liste
+  equal([x x.add(1)] [3 5])  →  false
     2:  4  ≠  5
-    x                            →  3
-    x.add(1)                     →  4
-      x                          →  3`);
+    x                        →  3
+    x.add(1)                 →  4
+      x                      →  3`);
 	});
 	it('Typen werden nicht gezeigt', () => {
 		expectFailure(`f = (x: Any) =>
@@ -185,31 +185,31 @@ function createEvent(id: number, to = 'graveyard'): object {
 	return { type: 'move', gameCardId: id, from: 'monsterZone', to: to };
 }
 
-const deepEqualCode = `f = (a: Any b: Any) =>
-	assert(§m§ deepEqual(a b))`;
+const equalAnyCode = `f = (a: Any b: Any) =>
+	assert(§m§ equal(a b))`;
 
-describe('Meldung eines assert: Unterschiede bei deepEqual', () => {
+describe('Meldung eines assert: Unterschiede bei equal', () => {
 	it('kurze Werte bleiben in einer Zeile', () => {
-		expectFailure(deepEqualCode, [[1, 2], [1, 3]], 'assert failed: m: deepEqual([1 2] [1 3]) returned false');
+		expectFailure(equalAnyCode, [[1, 2], [1, 3]], 'assert failed: m: equal([1 2] [1 3]) returned false');
 	});
 	it('nur die abweichenden Felder, mit Pfad', () => {
-		expectFailure(deepEqualCode, [[createEvent(1), createEvent(2)], [createEvent(1), createEvent(3, 'banished')]], `assert failed: m: deepEqual(a b) returned false
+		expectFailure(equalAnyCode, [[createEvent(1), createEvent(2)], [createEvent(1), createEvent(3, 'banished')]], `assert failed: m: equal(a b) returned false
   2/gameCardId:  2  ≠  3
   2/to:          §graveyard§  ≠  §banished§`);
 	});
 	it('ein fehlendes Feld ist etwas anderes als Empty', () => {
-		expectFailure(deepEqualCode, [{ ...createEvent(1), costs: undefined }, createEvent(1)], `assert failed: m: deepEqual(a b) returned false
+		expectFailure(equalAnyCode, [{ ...createEvent(1), costs: undefined }, createEvent(1)], `assert failed: m: equal(a b) returned false
   costs:  []  ≠  <missing>`);
 	});
 	it('ein vorn fehlender Eintrag verschiebt die übrigen nicht', () => {
 		const event = createEvent(1);
 		const others = [createEvent(2), createEvent(3)];
-		expectFailure(deepEqualCode, [others, [event, ...others]], `assert failed: m: deepEqual(a b) returned false
+		expectFailure(equalAnyCode, [others, [event, ...others]], `assert failed: m: equal(a b) returned false
   <length>:  2  ≠  3
   1:         <missing>  ≠  [type = §move§ gameCardId = 1 from = §monsterZone§ to = §graveyard§]`);
 	});
 	it('verschieden lange Listen mit abweichendem Eintrag', () => {
-		expectFailure(deepEqualCode, [{ events: [createEvent(1), createEvent(2)] }, { events: [createEvent(3)] }], `assert failed: m: deepEqual(a b) returned false
+		expectFailure(equalAnyCode, [{ events: [createEvent(1), createEvent(2)] }, { events: [createEvent(3)] }], `assert failed: m: equal(a b) returned false
   events/<length>:      2  ≠  1
   events/1/gameCardId:  1  ≠  3
   events/2:             [type = §move§ gameCardId = 2 from = §monsterZone§ to = §graveyard§]  ≠  <missing>`);
@@ -217,45 +217,45 @@ describe('Meldung eines assert: Unterschiede bei deepEqual', () => {
 	it('höchstens zehn Unterschiede', () => {
 		const createNumbers = (offset: number): number[] => Array.from({ length: 30 }, (_, index) => 100 + index + offset);
 		const rows = Array.from({ length: 10 }, (_, index) => `  ${`${index + 1}:`.padEnd(3)}  ${100 + index}  ≠  ${150 + index}`);
-		expectFailure(deepEqualCode, [createNumbers(0), createNumbers(50)], `assert failed: m: deepEqual(a b) returned false
+		expectFailure(equalAnyCode, [createNumbers(0), createNumbers(50)], `assert failed: m: equal(a b) returned false
 ${rows.join('\n')}
   … and 20 more`);
 	});
 	it('lange Texte ab der ersten Abweichung', () => {
 		const start = 'x'.repeat(300);
-		expectFailure(deepEqualCode, [[start + 'a'], [start + 'b']], `assert failed: m: deepEqual(a b) returned false
+		expectFailure(equalAnyCode, [[start + 'a'], [start + 'b']], `assert failed: m: equal(a b) returned false
   1:  §…${'x'.repeat(20)}a§  ≠  §…${'x'.repeat(20)}b§`);
 	});
 	it('verschiedene Arten von Werten stehen als Ganzes da', () => {
-		expectFailure(deepEqualCode, [{ long: 'x'.repeat(80), a: [1] }, { long: 'x'.repeat(80), a: { b: 1 } }], `assert failed: m: deepEqual(a b) returned false
+		expectFailure(equalAnyCode, [{ long: 'x'.repeat(80), a: [1] }, { long: 'x'.repeat(80), a: { b: 1 } }], `assert failed: m: equal(a b) returned false
   a:  [1]  ≠  [b = 1]`);
 	});
 	it('ein Feldname, der kein Name ist, steht als Text da', () => {
-		expectFailure(deepEqualCode, [{ long: 'x'.repeat(80), 'a b': 1 }, { long: 'x'.repeat(80), 'a b': 2 }], `assert failed: m: deepEqual(a b) returned false
+		expectFailure(equalAnyCode, [{ long: 'x'.repeat(80), 'a b': 1 }, { long: 'x'.repeat(80), 'a b': 2 }], `assert failed: m: equal(a b) returned false
   §a b§:  1  ≠  2`);
 	});
 	it('im Baum unter dem Aufruf, auch bei Literalen als Argument', () => {
 		expectFailure(`f = (x: Integer) =>
-	assert(§m§ and(x.equal(1) deepEqual([x.add(1) 5] [2 6])))`, [1], `assert failed: m
-  and(x.equal(1) deepEqual([x.add(1) 5] [2 6]))  →  false
-    x.equal(1)                                   →  true
-      x                                          →  1
-    deepEqual([x.add(1) 5] [2 6])                →  false
+	assert(§m§ and(x.equal(1) equal([x.add(1) 5] [2 6])))`, [1], `assert failed: m
+  and(x.equal(1) equal([x.add(1) 5] [2 6]))  →  false
+    x.equal(1)                               →  true
+      x                                      →  1
+    equal([x.add(1) 5] [2 6])                →  false
       2:  5  ≠  6
-      x.add(1)                                   →  2
-        x                                        →  1`);
+      x.add(1)                               →  2
+        x                                    →  1`);
 	});
 	it('kein Unterschied bei einem Aufruf, der true ergab', () => {
 		expectFailure(`f = (a: Any b: Any) =>
-	assert(§m§ deepEqual(a b).not())`, [[1], [1]], `assert failed: m
-  deepEqual(a b).not()  →  false
-    deepEqual(a b)      →  true
-      a                 →  [1]
-      b                 →  [1]`);
+	assert(§m§ equal(a b).not())`, [[1], [1]], `assert failed: m
+  equal(a b).not()  →  false
+    equal(a b)      →  true
+      a             →  [1]
+      b             →  [1]`);
 	});
 	it('benannte Argumente', () => {
 		expectFailure(`f = (a: Any b: Any) =>
-	assert(§m§ deepEqual(first = a second = b))`, [createEvent(1), createEvent(2)], `assert failed: m: deepEqual(first = a second = b) returned false
+	assert(§m§ equal(first = a second = b))`, [createEvent(1), createEvent(2)], `assert failed: m: equal(first = a second = b) returned false
   gameCardId:  1  ≠  2`);
 	});
 });
@@ -271,8 +271,8 @@ describe('Meldung eines assert: Unterschiede bei Texten und equal', () => {
 		expectFailure(equalTextCode, [start + 'a', start + 'b'], `assert failed: m: a.equal(b) returned false
   §${shownStart}a§  ≠  §${shownStart}b§`);
 	});
-	it('auch bei deepEqual mit zwei Texten', () => {
-		expectFailure(deepEqualCode, [start + 'a', start + 'b'], `assert failed: m: deepEqual(a b) returned false
+	it('auch bei zwei Texten ohne Typ', () => {
+		expectFailure(equalAnyCode, [start + 'a', start + 'b'], `assert failed: m: equal(a b) returned false
   §${shownStart}a§  ≠  §${shownStart}b§`);
 	});
 	it('ein Text ist der Anfang des anderen', () => {
@@ -304,17 +304,13 @@ describe('Meldung eines assert: Unterschiede bei Texten und equal', () => {
       b                 →  §${start}b§`);
 	});
 	it('ein Feld mit langem Text', () => {
-		expectFailure(deepEqualCode, [{ a: start + 'a' }, { a: start + 'b' }], `assert failed: m: deepEqual(a b) returned false
+		expectFailure(equalAnyCode, [{ a: start + 'a' }, { a: start + 'b' }], `assert failed: m: equal(a b) returned false
   a:  §${shownStart}a§  ≠  §${shownStart}b§`);
 	});
 	it('equal mit Kollektionen nennt die abweichenden Stellen', () => {
 		expectFailure(`f = (a: Any b: Any) =>
 	assert(§m§ a.equal(b))`, [createEvent(1), createEvent(2)], `assert failed: m: a.equal(b) returned false
   gameCardId:  1  ≠  2`);
-	});
-	it('equal mit inhaltsgleichen Kollektionen hat keine', () => {
-		expectFailure(`f = (a: Any b: Any) =>
-	assert(§m§ a.equal(b))`, [[start, start], [start, start]], `assert failed: m: equal([§${start}§ §${start}§] [§${start}§ §${start}§]) returned false`);
 	});
 });
 
