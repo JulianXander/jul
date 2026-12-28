@@ -90,7 +90,10 @@ export function _combineObject(...parts: (Collection | undefined)[]): Collection
 	for (let partIndex = firstIndex + 1; partIndex < parts.length; partIndex++) {
 		const part = parts[partIndex];
 		if (part !== undefined) {
-			Object.assign(combined, part);
+			// So schnell wie Object.assign, das bei __proto__ den Prototyp setzte
+			for (const key in part) {
+				setOwnField(combined as RuntimeDictionary, key, (part as RuntimeDictionary)[key]);
+			}
 		}
 	}
 	return combined;
@@ -107,6 +110,24 @@ export function _createFunction<F extends Function>(fn: F, params: Params): F & 
 }
 
 //#endregion internals
+
+/**
+ * Schreibt ein Feld, dessen Name erst zur Laufzeit feststeht. Eine Zuweisung an __proto__ setzte den Prototyp statt
+ * eines Felds.
+ */
+function setOwnField(target: { [key: string]: unknown; }, key: string, value: unknown): void {
+	if (key === '__proto__') {
+		Object.defineProperty(target, key, {
+			value: value,
+			writable: true,
+			enumerable: true,
+			configurable: true,
+		});
+	}
+	else {
+		target[key] = value;
+	}
+}
 
 //#region check type
 
@@ -266,8 +287,9 @@ export function _isOfType(value: any, type: RuntimeType): boolean {
 							case 'undefined':
 								return true;
 							case 'object':
-								if (_julTypeSymbol in value
-									|| value instanceof _Fraction) {
+								if (value !== null
+									&& (_julTypeSymbol in value
+										|| value instanceof _Fraction)) {
 									return true;
 								}
 								break;
@@ -413,7 +435,7 @@ function isDictionaryLiteralOfType(value: any, fieldTypes: RuntimeDictionary): b
 	// Ein Record-Typ ist geschlossen: ein weiterer Schlüssel passt nicht, auch nicht mit Empty
 	// (wie im Checker, `Unexpected field`; equal unterscheidet ihn von einem fehlenden).
 	for (const key in value) {
-		if (!(key in fieldTypes)) {
+		if (!Object.hasOwn(fieldTypes, key)) {
 			return false;
 		}
 	}
@@ -426,18 +448,24 @@ function isOptionalFieldType(type: unknown): type is OptionalFieldType {
 		&& (type as { [_julTypeSymbol]?: string; })[_julTypeSymbol] === 'optionalField';
 }
 
-function isRealObject(value: any): value is Collection {
-	return typeof value === 'object'
-		&& value !== null;
-}
-
-// TODO check empty prototype?
-function isDictionary(value: any): value is RuntimeDictionary {
-	return isRealObject(value)
-		&& !(_julTypeSymbol in value)
-		&& !(value instanceof Error)
-		&& !(value instanceof _Fraction)
-		&& !Array.isArray(value);
+/**
+ * Ein Objekt ohne eigene Art in JUL. Das Objekt einer Klasse aus TypeScript gehört dazu.
+ */
+function isDictionary(value: unknown): value is RuntimeDictionary {
+	if (typeof value !== 'object'
+		|| value === null
+		|| _julTypeSymbol in value) {
+		return false;
+	}
+	// Der Prototyp zuerst: Fast alle Werte sind einfache Objekte, die Klassen einzeln zu prüfen ist teurer.
+	return Object.getPrototypeOf(value) === Object.prototype
+		|| !(Array.isArray(value)
+			|| value instanceof Error
+			|| value instanceof _Fraction
+			|| value instanceof Date
+			|| value instanceof RegExp
+			|| value instanceof Blob
+			|| value instanceof StreamClass);
 }
 
 //#endregion check type
@@ -730,6 +758,9 @@ function valueToString(value: unknown): string {
 	if (value instanceof RegExp) {
 		return `regex§${value.source.replaceAll('§', '§§')}§`;
 	}
+	if (value instanceof Blob) {
+		return 'Blob';
+	}
 	if (value instanceof StreamClass) {
 		return 'Stream';
 	}
@@ -744,7 +775,7 @@ function valueToString(value: unknown): string {
 		&& !(_julTypeSymbol in value)) {
 		return `[${Object.entries(value).map(([key, fieldValue]) => `${key} = ${valueToString(fieldValue)}`).join(' ')}]`;
 	}
-	return typeToString(value as RuntimeType, 0);
+	return typeToString(value as RuntimeType);
 }
 
 //#region Unterschiede zweier Werte
@@ -888,7 +919,7 @@ function fieldNameToString(name: string): string {
 
 //#region Typen und Skalare als Text
 
-function typeToString(type: RuntimeType, indent: number): string {
+function typeToString(type: RuntimeType): string {
 	switch (typeof type) {
 		case 'bigint':
 		case 'boolean':
@@ -907,12 +938,12 @@ function typeToString(type: RuntimeType, indent: number): string {
 				return '[]';
 			}
 			if (Array.isArray(type)) {
-				return arrayTypeToString(type, indent);
+				return arrayTypeToString(type);
 			}
 			if (_julTypeSymbol in type) {
 				switch (type[_julTypeSymbol]) {
 					case 'and':
-						return `And${arrayTypeToString(type.ChoiceTypes, indent, 'round')}`;
+						return `And${arrayTypeToString(type.ChoiceTypes, 'round')}`;
 					case 'any':
 						return 'Any';
 					case 'blob':
@@ -922,11 +953,11 @@ function typeToString(type: RuntimeType, indent: number): string {
 					case 'date':
 						return 'Date';
 					case 'dictionary':
-						return `Dictionary(${typeToString(type.ElementType, indent)})`;
+						return `Dictionary(${typeToString(type.ElementType)})`;
 					case 'dictionaryLiteral':
-						return dictionaryTypeToString(type.Fields, ': ', indent);
+						return dictionaryTypeToString(type.Fields, ': ');
 					case 'optionalField':
-						return typeToString(type.Type, indent);
+						return typeToString(type.Type);
 					case 'empty':
 						return 'Empty';
 					case 'error':
@@ -942,25 +973,25 @@ function typeToString(type: RuntimeType, indent: number): string {
 					case 'function':
 						return 'Function';
 					case 'bound':
-						return `${type.Relation === 'greater' ? 'Greater' : 'Less'}${type.Family === 'integer' ? 'Integer' : 'Float'}(${typeToString(type.Value, indent)})`;
+						return `${type.Relation === 'greater' ? 'Greater' : 'Less'}${type.Family === 'integer' ? 'Integer' : 'Float'}(${typeToString(type.Value)})`;
 					case 'integer':
 						return 'Integer';
 					case 'list':
-						return `List(${typeToString(type.ElementType, indent)})`;
+						return `List(${typeToString(type.ElementType)})`;
 					case 'not':
-						return `Not(${typeToString(type.SourceType, indent)})`;
+						return `Not(${typeToString(type.SourceType)})`;
 					case 'or':
-						return `Or${arrayTypeToString(type.ChoiceTypes, indent, 'round')}`;
+						return `Or${arrayTypeToString(type.ChoiceTypes, 'round')}`;
 					case 'stream':
 						return 'Stream';
 					case 'text':
 						return 'Text';
 					case 'tuple':
-						return arrayTypeToString(type.ElementTypes, indent);
+						return arrayTypeToString(type.ElementTypes);
 					case 'type':
 						return 'Type';
 					case 'typeOf':
-						return `TypeOf(${typeToString(type.value, indent)})`;
+						return `TypeOf(${valueToString(type.value)})`;
 					// Die Schlüssel ausgeschrieben wären bei card-data.json zehntausende.
 					case 'keyOf':
 						return 'KeyOf(…)';
@@ -977,7 +1008,7 @@ function typeToString(type: RuntimeType, indent: number): string {
 				return _fractionToString(type);
 			}
 			// Dictionary
-			return dictionaryTypeToString(type, ' = ', indent);
+			return dictionaryTypeToString(type, ' = ');
 		}
 		case 'string':
 			return `§${type.replaceAll('§', '§§')}§`;
@@ -990,68 +1021,21 @@ function typeToString(type: RuntimeType, indent: number): string {
 	}
 }
 
-const maxElementsPerLine = 5;
-function arrayTypeToString(
-	array: RuntimeType[],
-	indent: number,
-	kind: 'round' | 'square' = 'square',
-): string {
-	const multiline = array.length > maxElementsPerLine;
-	const newIndent = multiline
-		? indent + 1
-		: indent;
-	return bracketedExpressionToString(
-		array.map(element =>
-			typeToString(element, newIndent)),
-		multiline,
-		indent,
-		kind);
-}
-
-function dictionaryTypeToString(
-	dictionary: RuntimeDictionary,
-	nameSeparator: string,
-	indent: number,
-): string {
-	const multiline = Object.keys(dictionary).length > 1;
-	const newIndent = multiline
-		? indent + 1
-		: indent;
-	return bracketedExpressionToString(
-		Object.entries(dictionary).map(([key, element]) => {
-			const optional = typeof element === 'object'
-				&& element !== null
-				&& (element as { [_julTypeSymbol]?: string; })[_julTypeSymbol] === 'optionalField';
-			return `${key}${optional ? '?' : ''}${nameSeparator}${typeToString(element, newIndent)}`;
-		}),
-		multiline,
-		indent);
-}
-
 /**
  * @param kind Daten werden eckig geschrieben, die Argumentliste eines Typaufrufs
  * wie Or/And rund.
  */
-function bracketedExpressionToString(
-	elements: string[],
-	multiline: boolean,
-	indent: number,
-	kind: 'round' | 'square' = 'square',
-): string {
-	const indentString = '\t'.repeat(indent + 1);
-	const openingBracketSeparator = multiline
-		? '\n' + indentString
-		: '';
-	const elementSeparator = multiline
-		? '\n' + indentString
-		: ' ';
-	const closingBracketSeparator = multiline
-		? '\n' + '\t'.repeat(indent)
-		: '';
-	const [opening, closing] = kind === 'round'
-		? ['(', ')']
-		: ['[', ']'];
-	return `${opening}${openingBracketSeparator}${elements.join(elementSeparator)}${closingBracketSeparator}${closing}`;
+function arrayTypeToString(array: RuntimeType[], kind: 'round' | 'square' = 'square'): string {
+	const elements = array.map(typeToString).join(' ');
+	return kind === 'round'
+		? `(${elements})`
+		: `[${elements}]`;
+}
+
+function dictionaryTypeToString(dictionary: RuntimeDictionary, nameSeparator: string): string {
+	const fields = Object.entries(dictionary).map(([key, element]) =>
+		`${key}${isOptionalFieldType(element) ? '?' : ''}${nameSeparator}${typeToString(element)}`);
+	return `[${fields.join(' ')}]`;
 }
 
 //#endregion Typen und Skalare als Text
@@ -1422,17 +1406,6 @@ export type TsConversionSpec =
 	| readonly ['u', readonly TsConversionSpec[]]
 	;
 
-function isPlainRecord(value: unknown): value is { [field: string]: unknown; } {
-	return typeof value === 'object'
-		&& value !== null
-		&& !Array.isArray(value)
-		&& !(value instanceof Error)
-		&& !(value instanceof Date)
-		&& !(value instanceof RegExp)
-		&& !(value instanceof _Fraction)
-		&& !(_julTypeSymbol in value);
-}
-
 function matchesTsSpec(value: unknown, spec: TsConversionSpec): boolean {
 	if (spec === 'i') {
 		// Aus TypeScript kommt auch ein kleiner Integer als bigint, kanonisch wird er erst durch die Umwandlung.
@@ -1445,7 +1418,7 @@ function matchesTsSpec(value: unknown, spec: TsConversionSpec): boolean {
 			return Array.isArray(value);
 		case 'm':
 		case 'd':
-			return isPlainRecord(value);
+			return isDictionary(value);
 		case 'f':
 			return typeof value === 'function';
 		case 'u':
@@ -1478,17 +1451,17 @@ function convertAtTsBoundary(value: any, spec: TsConversionSpec | null | undefin
 				? value.map((element, index) => convertAtTsBoundary(element, spec[1][index], toTs))
 				: value;
 		case 'm': {
-			if (!isPlainRecord(value)) {
+			if (!isDictionary(value)) {
 				return value;
 			}
 			const converted: { [field: string]: unknown; } = {};
 			for (const field in value) {
-				converted[field] = convertAtTsBoundary(value[field], spec[1], toTs);
+				setOwnField(converted, field, convertAtTsBoundary(value[field], spec[1], toTs));
 			}
 			return converted;
 		}
 		case 'd': {
-			if (!isPlainRecord(value)) {
+			if (!isDictionary(value)) {
 				return value;
 			}
 			const converted: { [field: string]: unknown; } = { ...value };
@@ -1924,18 +1897,7 @@ function parseJsonValue(json: string, startIndex: number): ParserResult<JsonValu
 						object = {};
 					}
 					const key = keyResult.parsed;
-					if (key === '__proto__') {
-						// Die Zuweisung würde den Prototyp setzen statt eines Felds
-						Object.defineProperty(object, key, {
-							value: valueResult.parsed,
-							writable: true,
-							enumerable: true,
-							configurable: true,
-						});
-					}
-					else {
-						object[key] = valueResult.parsed;
-					}
+					setOwnField(object, key, valueResult.parsed);
 					isSeparator = true;
 					index = valueResult.endIndex;
 				}
@@ -2274,22 +2236,49 @@ export const LessFloat = /*#__PURE__*/ _createFunction(
 	}
 );
 export const PositiveInteger = /*#__PURE__*/ GreaterInteger(0);
+/**
+ * Der Typ, in dessen Positionen ElementAt, LengthOf und WithElementAt schauen, undefined bei einer Quelle ohne
+ * Positionen. Ein Tupel steht im JS als Array, Empty auch als undefined.
+ */
+function toSequenceType(source: any): EmptyType | TupleType | ListType | undefined {
+	if (source === undefined) {
+		return Empty;
+	}
+	if (Array.isArray(source)) {
+		return { [_julTypeSymbol]: 'tuple', ElementTypes: source };
+	}
+	if (typeof source !== 'object'
+		|| source === null) {
+		return undefined;
+	}
+	switch (source[_julTypeSymbol]) {
+		case 'lazy':
+			return toSequenceType(source.getType());
+		case 'empty':
+		case 'tuple':
+		case 'list':
+			return source;
+		default:
+			return undefined;
+	}
+}
 export const ElementAt = /*#__PURE__*/ _createFunction(
 	function ElementAt(Source: any, index: RuntimeInteger): RuntimeType {
-		const position = Number(index);
-		if (Source !== null
-			&& typeof Source === 'object'
-			&& _julTypeSymbol in Source) {
-			switch (Source[_julTypeSymbol]) {
-				case 'tuple':
-					return Source.ElementTypes[position - 1] ?? Empty;
-				case 'list':
-					return Or(Empty, Source.ElementType);
-				default:
-					break;
-			}
+		if (!_isInteger(index)) {
+			// Ein Bereich (IndexRange) oder eine Position, die nicht feststeht
+			return Any;
 		}
-		return Any;
+		const sequence = toSequenceType(Source);
+		switch (sequence?.[_julTypeSymbol]) {
+			case 'empty':
+				return Empty;
+			case 'tuple':
+				return sequence.ElementTypes[Number(index) - 1] ?? Empty;
+			case 'list':
+				return Or(Empty, sequence.ElementType);
+			case undefined:
+				return Any;
+		}
 	},
 	{
 		singleNames: [
@@ -2306,21 +2295,17 @@ export const ElementAt = /*#__PURE__*/ _createFunction(
 );
 export const LengthOf = /*#__PURE__*/ _createFunction(
 	function LengthOf(Source: any): RuntimeType {
-		if (Source !== null
-			&& typeof Source === 'object'
-			&& _julTypeSymbol in Source) {
-			switch (Source[_julTypeSymbol]) {
-				case 'empty':
-					return 0;
-				case 'tuple':
-					return Source.ElementTypes.length;
-				case 'list':
-					return PositiveInteger;
-				default:
-					break;
-			}
+		const sequence = toSequenceType(Source);
+		switch (sequence?.[_julTypeSymbol]) {
+			case 'empty':
+				return 0;
+			case 'tuple':
+				return sequence.ElementTypes.length;
+			case 'list':
+				return PositiveInteger;
+			case undefined:
+				return Integer;
 		}
-		return Integer;
 	},
 	{
 		singleNames: [
@@ -2333,32 +2318,25 @@ export const LengthOf = /*#__PURE__*/ _createFunction(
 );
 export const WithElementAt = /*#__PURE__*/ _createFunction(
 	function WithElementAt(Source: any, index: RuntimeInteger, Value: RuntimeType): RuntimeType {
-		const position = Number(index);
-		if (Source !== null
-			&& typeof Source === 'object'
-			&& _julTypeSymbol in Source) {
-			switch (Source[_julTypeSymbol]) {
-				case 'empty':
+		const sequence = toSequenceType(Source);
+		switch (sequence?.[_julTypeSymbol]) {
+			case 'empty':
+				return Or();
+			case 'tuple': {
+				const position = Number(index);
+				const elementTypes = [...sequence.ElementTypes];
+				if (position < 1
+					|| position > elementTypes.length) {
 					return Or();
-				case 'tuple': {
-					const elementTypes = [...Source.ElementTypes];
-					if (position < 1
-						|| position > elementTypes.length) {
-						return Or();
-					}
-					elementTypes[position - 1] = Value;
-					return {
-						[_julTypeSymbol]: 'tuple',
-						ElementTypes: elementTypes,
-					};
 				}
-				case 'list':
-					return List(Or(Source.ElementType, Value));
-				default:
-					break;
+				elementTypes[position - 1] = Value;
+				return elementTypes;
 			}
+			case 'list':
+				return List(Or(sequence.ElementType, Value));
+			case undefined:
+				return Any;
 		}
-		return Any;
 	},
 	{
 		singleNames: [
@@ -3855,7 +3833,7 @@ export const toDictionary = /*#__PURE__*/ _createFunction(
 			const oldValue = values[index];
 			const key = getKey(oldValue, position);
 			const newValue = getValue(oldValue, position);
-			dictionary[key] = newValue;
+			setOwnField(dictionary, key, newValue);
 			position++;
 		}
 		return dictionary;
@@ -3919,7 +3897,9 @@ export const getField = /*#__PURE__*/ _createFunction(
 		dictionary: { [key: string]: T; } | undefined,
 		key: string,
 	): T | undefined {
-		return dictionary?.[key];
+		return dictionary != null && Object.hasOwn(dictionary, key)
+			? dictionary[key]
+			: undefined;
 	},
 	{
 		singleNames: [
@@ -4028,7 +4008,7 @@ export const toList = /*#__PURE__*/ _createFunction(
 	{
 		singleNames: [
 			{
-				name: 'values',
+				name: 'dictionary',
 				type: /*#__PURE__*/ optionalType(/*#__PURE__*/ Dictionary(Any))
 			},
 		]
@@ -4044,7 +4024,7 @@ export const mapDictionary = /*#__PURE__*/ _createFunction(
 		}
 		const mappedDictionary: { [key: string]: U; } = {};
 		for (const key in dictionary) {
-			mappedDictionary[key] = transform(dictionary[key]!, key);
+			setOwnField(mappedDictionary, key, transform(dictionary[key]!, key));
 		}
 		return mappedDictionary;
 	},
@@ -4836,7 +4816,7 @@ export const combine$ = /*#__PURE__*/ _createFunction(
 	_combine$,
 	{
 		rest: {
-			name: 'args',
+			name: 'sources',
 			type: /*#__PURE__*/ optionalType(/*#__PURE__*/ List(_StreamType))
 		}
 	}

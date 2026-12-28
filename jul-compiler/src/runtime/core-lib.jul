@@ -1383,7 +1383,9 @@ getField = native(
 				[KeyOf(dictionary)] => TypeOf(dictionary)/ElementType
 				() => Or([] TypeOf(dictionary)/ElementType)
 	js§
-		(dictionary, key) => dictionary?.[key]
+		(dictionary, key) => dictionary != null && Object.hasOwn(dictionary, key)
+			? dictionary[key]
+			: undefined
 	§
 )
 # Liefert ein neues Dictionary, in dem das Feld key den Wert value hat. Das übergebene bleibt unverändert.

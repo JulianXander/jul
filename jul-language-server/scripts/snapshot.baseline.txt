@@ -53,7 +53,7 @@ semanticTokens
   4:7 completion: n=142 a,MyType,myFn
   4:7 signatureHelp: kein
   6:5 hover: ```jul (...args: Or(Empty List(Any))) ~> Empty ``` Gibt die args in der Konsole aus.
-  6:5 definition: jul-core-lib:/core-lib.jul:1773:1
+  6:5 definition: jul-core-lib:/core-lib.jul:1775:1
   6:5 completion: n=142 a,MyType,myFn
   6:5 signatureHelp: (...args: Or(Empty List(Any))) ~> Empty param=0
   8:1 hover: ```jul [ f1: 4 f2: §asdf§ f3: () ~> 4 ] ```
@@ -264,7 +264,7 @@ semanticTokens
   63:7 completion: n=144 inlineObj,inlineList,someVar
   63:7 signatureHelp: kein
   66:5 hover: ```jul (...args: Or(Empty List(Any))) ~> Empty ``` Gibt die args in der Konsole aus.
-  66:5 definition: jul-core-lib:/core-lib.jul:1773:1
+  66:5 definition: jul-core-lib:/core-lib.jul:1775:1
   66:5 completion: n=143 inlineObj,inlineList,someVar
   66:5 signatureHelp: (...args: Or(Empty List(Any))) ~> Empty param=0
   70:8 hover: ```jul TypeOf(Text) ``` sequence of characters (String)
@@ -345,7 +345,7 @@ semanticTokens
   5:5 completion: n=142 myVal,myEmpty,myList
   5:5 signatureHelp: kein
   10:10 hover: ```jul (...args: Or(Empty List(Any))) ~> Empty ``` Gibt die args in der Konsole aus.
-  10:10 definition: jul-core-lib:/core-lib.jul:1773:1
+  10:10 definition: jul-core-lib:/core-lib.jul:1775:1
   10:10 completion: n=142 myVal,myEmpty,myList
   10:10 signatureHelp: (...args: Or(Empty List(Any))) ~> Empty param=0
   12:14 hover: kein
@@ -417,7 +417,7 @@ semanticTokens
   1: 1+12 variable(declaration,readonly) 16+5 function(defaultLibrary,impure)
   2: 1+3 function(defaultLibrary,impure) 5+12 variable(readonly)
   1:19 hover: ```jul (js: Text) ~> Any ``` Führt den gegebenen Text als JavaScript aus und liefert dessen Rückgabe...
-  1:19 definition: jul-core-lib:/core-lib.jul:1794:1
+  1:19 definition: jul-core-lib:/core-lib.jul:1796:1
   1:19 completion: n=139 cliArguments,true,false
   1:19 signatureHelp: (js: Text) ~> Any param=0
   2:9 hover: ```jul Any ```
@@ -452,7 +452,7 @@ semanticTokens
   18: 31+5 parameter(readonly) 37+8 function(defaultLibrary)
   19: 31+5 parameter(readonly)
   1:13 hover: ```jul ( delayMs: Float count: Or(Empty 0 PositiveInteger) ) ~> Stream(Or(0 PositiveInteger)) ``` St...
-  1:13 definition: jul-core-lib:/core-lib.jul:1646:1
+  1:13 definition: jul-core-lib:/core-lib.jul:1648:1
   1:13 completion: n=140 timer1$,progress$,true
   1:13 signatureHelp: ( delayMs: Float count: Or(Empty 0 PositiveInteger) ) ~> Stream(Or(0 PositiveInteger)) param=0
   2:28 hover: ```jul Or(0 PositiveInteger) ```
@@ -460,7 +460,7 @@ semanticTokens
   2:28 completion: n=141 timer1$,progress$,value
   2:28 signatureHelp: kein
   3:11 hover: ```jul ( stream$: Stream(Integer) listener: (value: Integer) :> Any ) ~> Empty ```
-  3:11 definition: jul-core-lib:/core-lib.jul:1533:1
+  3:11 definition: jul-core-lib:/core-lib.jul:1535:1
   3:11 completion: n=13 TypeOf,Is,equal
   3:11 signatureHelp: ( stream$: Stream(Integer) listener: (value: Integer) :> Any ) ~> Empty param=1
   4:6 hover: ```jul Integer ```
@@ -500,7 +500,7 @@ semanticTokens
   12:10 completion: n=143 timer1$,progress$,value
   12:10 signatureHelp: kein
   13:6 hover: ```jul (js: Text) ~> Any ``` Führt den gegebenen Text als JavaScript aus und liefert dessen Rückgabe...
-  13:6 definition: jul-core-lib:/core-lib.jul:1794:1
+  13:6 definition: jul-core-lib:/core-lib.jul:1796:1
   13:6 completion: n=143 timer1$,progress$,value
   13:6 signatureHelp: (js: Text) ~> Any param=0
   14:4 hover: ```jul (js: Text) ```
@@ -685,7 +685,7 @@ semanticTokens
   16: 6+3 parameter(declaration,readonly) 10+3 parameter(declaration,readonly) 18+3 parameter(readonly) 22+3 function(defaultLibrary) 26+3 parameter(readonly)
   19: 6+5 function(defaultLibrary)
   1:25 hover: ```jul ( path: Text ValueType: Type ) ~> [ aggregateRecursive: ( values: List(Any) init: Any fn: ( a...
-  1:25 definition: jul-core-lib:/core-lib.jul:1763:1
+  1:25 definition: jul-core-lib:/core-lib.jul:1765:1
   1:25 completion: n=140 aggregateRecursive,testValues,true
   1:25 signatureHelp: ( path: Text ValueType: Type ) ~> [ aggregateRecursive: ( values: List(Any) init: Any fn: ( acc: Any... param=0
   3:8 hover: ```jul [1 2 3] ```
@@ -709,7 +709,7 @@ semanticTokens
   7:1 completion: n=140 aggregateRecursive,testValues,true
   7:1 signatureHelp: kein
   9:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  9:3 definition: jul-core-lib:/core-lib.jul:1816:1
+  9:3 definition: jul-core-lib:/core-lib.jul:1818:1
   9:3 completion: n=140 aggregateRecursive,testValues,true
   9:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   10:5 hover: ```jul Text ```
@@ -721,7 +721,7 @@ semanticTokens
   11:4 completion: n=0 
   11:4 signatureHelp: kein
   12:5 hover: ```jul ( message: Text condition: Boolean ) -> Empty ``` Prüft, dass condition gilt, und wirft sonst...
-  12:5 definition: jul-core-lib:/core-lib.jul:1837:1
+  12:5 definition: jul-core-lib:/core-lib.jul:1839:1
   12:5 completion: n=140 aggregateRecursive,testValues,true
   12:5 signatureHelp: ( message: Text condition: Boolean ) -> Empty param=0
   13:12 hover: ```jul Text ```
@@ -792,11 +792,11 @@ semanticTokens
   4: 66+5 function(defaultLibrary) 72+6 function
   6: 84+5 function(defaultLibrary) 90+6 function
   2:17 hover: ```jul ( path: Text ValueType: Type ) ~> [second: (values: List(Integer)) -> Integer] ``` Supported ...
-  2:17 definition: jul-core-lib:/core-lib.jul:1763:1
+  2:17 definition: jul-core-lib:/core-lib.jul:1765:1
   2:17 completion: n=139 second,true,false
   2:17 signatureHelp: ( path: Text ValueType: Type ) ~> [second: (values: List(Integer)) -> Integer] param=0
   4:46 hover: ```jul ( message: Text condition: Boolean ) -> Empty ``` Prüft, dass condition gilt, und wirft sonst...
-  4:46 definition: jul-core-lib:/core-lib.jul:1837:1
+  4:46 definition: jul-core-lib:/core-lib.jul:1839:1
   4:46 completion: n=139 second,true,false
   4:46 signatureHelp: ( message: Text condition: Boolean ) -> Empty param=0
   6:53 hover: ```jul Text ```
@@ -931,7 +931,7 @@ semanticTokens
   12:4 completion: n=143 integersOf,allOf,firstIntegerOf
   12:4 signatureHelp: kein
   15:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  15:3 definition: jul-core-lib:/core-lib.jul:1816:1
+  15:3 definition: jul-core-lib:/core-lib.jul:1818:1
   15:3 completion: n=143 integersOf,allOf,firstIntegerOf
   15:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   17:4 hover: ```jul () ```
@@ -951,7 +951,7 @@ semanticTokens
   24:35 completion: n=144 integersOf,allOf,firstIntegerOf
   24:35 signatureHelp: kein
   27:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  27:3 definition: jul-core-lib:/core-lib.jul:1816:1
+  27:3 definition: jul-core-lib:/core-lib.jul:1818:1
   27:3 completion: n=143 integersOf,allOf,firstIntegerOf
   27:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   29:4 hover: ```jul () ```
@@ -1150,7 +1150,7 @@ semanticTokens
   12:2 completion: n=144 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   12:2 signatureHelp: kein
   15:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  15:3 definition: jul-core-lib:/core-lib.jul:1816:1
+  15:3 definition: jul-core-lib:/core-lib.jul:1818:1
   15:3 completion: n=144 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   15:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   17:4 hover: ```jul () ```
@@ -1170,7 +1170,7 @@ semanticTokens
   24:31 completion: n=144 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   24:31 signatureHelp: ( values: List(Integer) index: PositiveInteger ) -> Integer param=0
   27:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  27:3 definition: jul-core-lib:/core-lib.jul:1816:1
+  27:3 definition: jul-core-lib:/core-lib.jul:1818:1
   27:3 completion: n=144 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   27:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   29:4 hover: ```jul () ```
@@ -1194,7 +1194,7 @@ semanticTokens
   38:34 completion: n=144 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   38:34 signatureHelp: ( values: List(Integer) index: Integer ) -> Integer param=0
   41:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  41:3 definition: jul-core-lib:/core-lib.jul:1816:1
+  41:3 definition: jul-core-lib:/core-lib.jul:1818:1
   41:3 completion: n=144 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   41:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   43:4 hover: ```jul () ```
@@ -1206,7 +1206,7 @@ semanticTokens
   45:33 completion: n=144 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   45:33 signatureHelp: ( values: List(Integer) index: PositiveInteger ) -> Integer param=0
   48:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  48:3 definition: jul-core-lib:/core-lib.jul:1816:1
+  48:3 definition: jul-core-lib:/core-lib.jul:1818:1
   48:3 completion: n=144 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   48:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   50:4 hover: ```jul () ```
@@ -1340,7 +1340,7 @@ semanticTokens
   52: 1+16 variable(declaration,readonly)
   53: 1+3 function(defaultLibrary,impure) 5+16 variable(readonly)
   4:18 hover: ```jul ( path: Text ValueType: Type ) ~> 15 ``` Supported file types: .jul .js .json .yaml Mit Value...
-  4:18 definition: jul-core-lib:/core-lib.jul:1763:1
+  4:18 definition: jul-core-lib:/core-lib.jul:1765:1
   4:18 completion: n=149 valueImport,file2,someText
   4:18 signatureHelp: ( path: Text ValueType: Type ) ~> 15 param=0
   5:9 hover: ```jul 15 ``` value import the last expression is imported
@@ -1348,7 +1348,7 @@ semanticTokens
   5:9 completion: n=150 valueImport,file2,someText
   5:9 signatureHelp: kein
   9:15 hover: ```jul ( path: Text ValueType: Type ) ~> [ someText: §test token 1§ logText: (value: Text) ~> Empty ...
-  9:15 definition: jul-core-lib:/core-lib.jul:1763:1
+  9:15 definition: jul-core-lib:/core-lib.jul:1765:1
   9:15 completion: n=149 valueImport,file2,someText
   9:15 signatureHelp: ( path: Text ValueType: Type ) ~> [ someText: §test token 1§ logText: (value: Text) ~> Empty MyType:... param=0
   10:10 hover: ```jul [ someText: §test token 1§ logText: (value: Text) ~> Empty MyType: TypeOf(MyType) ] ``` defin...
@@ -1400,7 +1400,7 @@ semanticTokens
   23:1 completion: n=0 
   23:1 signatureHelp: kein
   27:20 hover: ```jul ( path: Text ValueType: Type ) ~> §hello yaml§ ``` Supported file types: .jul .js .json .yaml...
-  27:20 definition: jul-core-lib:/core-lib.jul:1763:1
+  27:20 definition: jul-core-lib:/core-lib.jul:1765:1
   27:20 completion: n=149 valueImport,file2,someText
   27:20 signatureHelp: ( path: Text ValueType: Type ) ~> §hello yaml§ param=0
   28:8 hover: ```jul §hello yaml§ ``` yaml
@@ -1408,7 +1408,7 @@ semanticTokens
   28:8 completion: n=150 valueImport,file2,someText
   28:8 signatureHelp: kein
   31:20 hover: ```jul ( path: Text ValueType: Type ) ~> §hello json§ ``` Supported file types: .jul .js .json .yaml...
-  31:20 definition: jul-core-lib:/core-lib.jul:1763:1
+  31:20 definition: jul-core-lib:/core-lib.jul:1765:1
   31:20 completion: n=149 valueImport,file2,someText
   31:20 signatureHelp: ( path: Text ValueType: Type ) ~> §hello json§ param=0
   32:8 hover: ```jul §hello json§ ``` json
@@ -1424,7 +1424,7 @@ semanticTokens
   41:15 completion: n=149 valueImport,file2,someText
   41:15 signatureHelp: kein
   48:21 hover: ```jul ( path: Text ValueType: Type ) ~> [ greeting: §hello ts§ test2: 4f testfn1: (par1: Text) ~> A...
-  48:21 definition: jul-core-lib:/core-lib.jul:1763:1
+  48:21 definition: jul-core-lib:/core-lib.jul:1765:1
   48:21 completion: n=149 valueImport,file2,someText
   48:21 signatureHelp: ( path: Text ValueType: Type ) ~> [ greeting: §hello ts§ test2: 4f testfn1: (par1: Text) ~> Any test... param=0
   49:11 hover: ```jul [ greeting: §hello ts§ test2: 4f testfn1: (par1: Text) ~> Any testfn2: (par1: Text) ~> Any ] ...
@@ -1432,7 +1432,7 @@ semanticTokens
   49:11 completion: n=150 valueImport,file2,someText
   49:11 signatureHelp: kein
   52:21 hover: ```jul ( path: Text ValueType: Type ) ~> [ testfn1: (par1: Any) ~> Any testfn2: (par1: Any) ~> Any g...
-  52:21 definition: jul-core-lib:/core-lib.jul:1763:1
+  52:21 definition: jul-core-lib:/core-lib.jul:1765:1
   52:21 completion: n=149 valueImport,file2,someText
   52:21 signatureHelp: ( path: Text ValueType: Type ) ~> [ testfn1: (par1: Any) ~> Any testfn2: (par1: Any) ~> Any greeting... param=0
   53:11 hover: ```jul [ testfn1: (par1: Any) ~> Any testfn2: (par1: Any) ~> Any greeting: §hello js§ test2: 4f ] ``...
@@ -1612,7 +1612,7 @@ semanticTokens
   12:32 completion: n=143 beforeHash,date,noMatch
   12:32 signatureHelp: ( first: Any second: Any ) -> Boolean param=1
   15:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  15:3 definition: jul-core-lib:/core-lib.jul:1816:1
+  15:3 definition: jul-core-lib:/core-lib.jul:1818:1
   15:3 completion: n=143 beforeHash,date,noMatch
   15:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   17:4 hover: ```jul () ```
@@ -1632,7 +1632,7 @@ semanticTokens
   24:27 completion: n=143 beforeHash,date,noMatch
   24:27 signatureHelp: kein
   27:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  27:3 definition: jul-core-lib:/core-lib.jul:1816:1
+  27:3 definition: jul-core-lib:/core-lib.jul:1818:1
   27:3 completion: n=143 beforeHash,date,noMatch
   27:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   29:4 hover: ```jul () ```
@@ -1740,11 +1740,11 @@ semanticTokens
   10: 53+5 function(defaultLibrary) 59+9 function
   13: 41+5 function(defaultLibrary) 47+3 function(defaultLibrary) 66+5 parameter(declaration,readonly) 76+9 function 86+5 parameter(readonly)
   2:20 hover: ```jul ( path: Text ValueType: Type ) ~> [ fibonacciHelper: ( countdown: Integer current: Integer pr...
-  2:20 definition: jul-core-lib:/core-lib.jul:1763:1
+  2:20 definition: jul-core-lib:/core-lib.jul:1765:1
   2:20 completion: n=139 fibonacci,true,false
   2:20 signatureHelp: ( path: Text ValueType: Type ) ~> [ fibonacciHelper: ( countdown: Integer current: Integer previous:... param=0
   4:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  4:3 definition: jul-core-lib:/core-lib.jul:1816:1
+  4:3 definition: jul-core-lib:/core-lib.jul:1818:1
   4:3 completion: n=139 fibonacci,true,false
   4:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   5:18 hover: ```jul Text ```
@@ -1768,11 +1768,11 @@ semanticTokens
   9:1 completion: n=140 () =>,fibonacci,true
   9:1 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   10:40 hover: ```jul ( message: Text condition: Boolean ) -> Empty ``` Prüft, dass condition gilt, und wirft sonst...
-  10:40 definition: jul-core-lib:/core-lib.jul:1837:1
+  10:40 definition: jul-core-lib:/core-lib.jul:1839:1
   10:40 completion: n=139 fibonacci,true,false
   10:40 signatureHelp: ( message: Text condition: Boolean ) -> Empty param=0
   11:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  11:3 definition: jul-core-lib:/core-lib.jul:1816:1
+  11:3 definition: jul-core-lib:/core-lib.jul:1818:1
   11:3 completion: n=139 fibonacci,true,false
   11:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   12:22 hover: ```jul Text ```
@@ -1975,7 +1975,7 @@ semanticTokens
   5:18 completion: n=37 List,And,Or
   5:18 signatureHelp: ( dividend: Integer divisor: NonZeroInteger ) -> Integer param=1
   7:4 hover: ```jul ( count: Integer iteratee: (index: Or(100 And(GreaterInteger(0) LessInteger(100)))) ~> Any ) ...
-  7:4 definition: jul-core-lib:/core-lib.jul:1780:1
+  7:4 definition: jul-core-lib:/core-lib.jul:1782:1
   7:4 completion: n=139 divisibleBy,true,false
   7:4 signatureHelp: ( count: Integer iteratee: (index: Or(100 And(GreaterInteger(0) LessInteger(100)))) ~> Any ) ~> Empt... param=0
   8:3 hover: ```jul Integer ```
@@ -2385,11 +2385,11 @@ semanticTokens
   17: 1+7 variable(readonly,stream) 9+8 function(defaultLibrary,impure)
   18: 1+8 variable(readonly,stream) 10+8 function(defaultLibrary,impure)
   1:13 hover: ```jul ( delayMs: Float count: Or(Empty 0 PositiveInteger) ) ~> Stream(Or(0 PositiveInteger)) ``` St...
-  1:13 definition: jul-core-lib:/core-lib.jul:1646:1
+  1:13 definition: jul-core-lib:/core-lib.jul:1648:1
   1:13 completion: n=142 source$,mapped1$,mapped2$
   1:13 signatureHelp: ( delayMs: Float count: Or(Empty 0 PositiveInteger) ) ~> Stream(Or(0 PositiveInteger)) param=0
   2:10 hover: ```jul ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Any ) ~>...
-  2:10 definition: jul-core-lib:/core-lib.jul:1533:1
+  2:10 definition: jul-core-lib:/core-lib.jul:1535:1
   2:10 completion: n=13 TypeOf,Is,equal
   2:10 signatureHelp: ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Any ) ~> Empty param=1
   3:4 hover: ```jul Or(0 PositiveInteger) ```
@@ -2397,7 +2397,7 @@ semanticTokens
   3:4 completion: n=143 source$,mapped1$,mapped2$
   3:4 signatureHelp: kein
   4:14 hover: ```jul (...args: Or(Empty List(Any))) ~> Empty ``` Gibt die args in der Konsole aus.
-  4:14 definition: jul-core-lib:/core-lib.jul:1773:1
+  4:14 definition: jul-core-lib:/core-lib.jul:1775:1
   4:14 completion: n=107 List,And,Or
   4:14 signatureHelp: (...args: Or(Empty List(Any))) ~> Empty param=1
   5:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Any ) ```
@@ -2433,11 +2433,11 @@ semanticTokens
   15:31 completion: n=142 source$,mapped1$,mapped2$
   15:31 signatureHelp: (...args: Or(Empty List(Any))) ~> Empty param=1
   17:10 hover: ```jul (stream$: Stream(Any)) ~> Empty ``` Beendet den Stream.
-  17:10 definition: jul-core-lib:/core-lib.jul:1525:1
+  17:10 definition: jul-core-lib:/core-lib.jul:1527:1
   17:10 completion: n=13 TypeOf,Is,equal
   17:10 signatureHelp: (stream$: Stream(Any)) ~> Empty param=1
   18:10 hover: ```jul (stream$: Stream(Any)) ~> Empty ``` Beendet den Stream.
-  18:10 definition: jul-core-lib:/core-lib.jul:1525:1
+  18:10 definition: jul-core-lib:/core-lib.jul:1527:1
   18:10 completion: n=13 TypeOf,Is,equal
   18:10 signatureHelp: (stream$: Stream(Any)) ~> Empty param=1
 
@@ -2996,7 +2996,7 @@ semanticTokens
   19:23 completion: n=147 BlubType,typeFnShort,typeFnLong
   19:23 signatureHelp: kein
   21:4 hover: ```jul (...args: Or(Empty List(Any))) ~> Empty ``` Gibt die args in der Konsole aus.
-  21:4 definition: jul-core-lib:/core-lib.jul:1773:1
+  21:4 definition: jul-core-lib:/core-lib.jul:1775:1
   21:4 completion: n=147 BlubType,typeFnShort,typeFnLong
   21:4 signatureHelp: (...args: Or(Empty List(Any))) ~> Empty param=0
   26:6 hover: kein
@@ -3067,7 +3067,7 @@ semanticTokens
   8:7 completion: n=140 someVar,a,true
   8:7 signatureHelp: kein
   9:5 hover: ```jul (...args: Or(Empty List(Any))) ~> Empty ``` Gibt die args in der Konsole aus.
-  9:5 definition: jul-core-lib:/core-lib.jul:1773:1
+  9:5 definition: jul-core-lib:/core-lib.jul:1775:1
   9:5 completion: n=140 someVar,a,true
   9:5 signatureHelp: (...args: Or(Empty List(Any))) ~> Empty param=0
   10:2 hover: kein
@@ -3261,11 +3261,11 @@ semanticTokens
   6: 3+5 function(defaultLibrary,impure)
   7: 32+5 parameter(readonly)
   2:16 hover: ```jul ( delayMs: Float count: Or(Empty 0 PositiveInteger) ) ~> FiniteStream(Or(0 PositiveInteger)) ...
-  2:16 definition: jul-core-lib:/core-lib.jul:1646:1
+  2:16 definition: jul-core-lib:/core-lib.jul:1648:1
   2:16 completion: n=139 counter$,true,false
   2:16 signatureHelp: ( delayMs: Float count: Or(Empty 0 PositiveInteger) ) ~> FiniteStream(Or(0 PositiveInteger)) param=0
   3:10 hover: ```jul ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Any ) ~>...
-  3:10 definition: jul-core-lib:/core-lib.jul:1533:1
+  3:10 definition: jul-core-lib:/core-lib.jul:1535:1
   3:10 completion: n=13 TypeOf,Is,equal
   3:10 signatureHelp: ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Any ) ~> Empty param=1
   4:6 hover: ```jul Or(0 PositiveInteger) ```
@@ -3277,7 +3277,7 @@ semanticTokens
   5:7 completion: n=141 counter$,value,true
   5:7 signatureHelp: kein
   6:6 hover: ```jul (js: Text) ~> Any ``` Führt den gegebenen Text als JavaScript aus und liefert dessen Rückgabe...
-  6:6 definition: jul-core-lib:/core-lib.jul:1794:1
+  6:6 definition: jul-core-lib:/core-lib.jul:1796:1
   6:6 completion: n=140 counter$,value,true
   6:6 signatureHelp: (js: Text) ~> Any param=0
   7:19 hover: ```jul Text ```
@@ -3418,7 +3418,7 @@ semanticTokens
   19:4 completion: n=151 appendHtml,elementById,findElement
   19:4 signatureHelp: kein
   22:22 hover: ```jul ( source$: Stream(Any) notifier$: Stream(Any) ) ~> FiniteStream(Text) ``` Liefert die Werte v...
-  22:22 definition: jul-core-lib:/core-lib.jul:1745:1
+  22:22 definition: jul-core-lib:/core-lib.jul:1747:1
   22:22 completion: n=21 findElement,onClick,onDialogClose
   22:22 signatureHelp: ( source$: Stream(Any) notifier$: Stream(Any) ) ~> FiniteStream(Text) param=1
   30:7 hover: ```jul ( title: Or(Text Stream(Text)) question: Or(Text Stream(Text)) ) ~> FiniteStream(Or(Empty §ok...
@@ -3474,7 +3474,7 @@ semanticTokens
   68:37 completion: n=151 appendHtml,elementById,findElement
   68:37 signatureHelp: kein
   71:11 hover: ```jul ( stream$: Stream(Or(Empty §ok§ §cancel§)) listener: (value: Or(Empty §ok§ §cancel§)) :> Any ...
-  71:11 definition: jul-core-lib:/core-lib.jul:1533:1
+  71:11 definition: jul-core-lib:/core-lib.jul:1535:1
   71:11 completion: n=20 findElement,onClick,onDialogClose
   71:11 signatureHelp: ( stream$: Stream(Or(Empty §ok§ §cancel§)) listener: (value: Or(Empty §ok§ §cancel§)) :> Any ) ~> Em... param=1
   74:18 hover: ```jul Type ```
@@ -3640,7 +3640,7 @@ semanticTokens
   43:2 completion: n=156 elementById,integerValue,isChecked
   43:2 signatureHelp: kein
   45:9 hover: ```jul ( stream$: Stream([ name: Text age: Or(Empty Integer) ]) listener: ( value: [ name: Text age:...
-  45:9 definition: jul-core-lib:/core-lib.jul:1533:1
+  45:9 definition: jul-core-lib:/core-lib.jul:1535:1
   45:9 completion: n=20 integerValue,isChecked,onInput
   45:9 signatureHelp: ( stream$: Stream([ name: Text age: Or(Empty Integer) ]) listener: ( value: [ name: Text age: Or(Emp... param=1
   47:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Any ) ```
@@ -3716,7 +3716,7 @@ semanticTokens
   4:13 completion: n=150 body,stackPanel,label
   4:13 signatureHelp: kein
   6:9 hover: ```jul (...sources: Or(Empty List(Stream(Any)))) ~> FiniteStream(Empty) ``` Wie RxJS combineLatest L...
-  6:9 definition: jul-core-lib:/core-lib.jul:1719:1
+  6:9 definition: jul-core-lib:/core-lib.jul:1721:1
   6:9 completion: n=150 body,stackPanel,label
   6:9 signatureHelp: (...sources: Or(Empty List(Stream(Any)))) ~> FiniteStream(Empty) param=0
   8:12 hover: ```jul Invalid ```
@@ -3788,7 +3788,7 @@ semanticTokens
   5: 3+5 parameter(declaration,readonly)
   6: 3+10 function(impure) 33+5 parameter(readonly)
   1:17 hover: ```jul ( path: Text ValueType: Type ) ~> [addMessage: (message: Text) ~> Any] ``` Supported file typ...
-  1:17 definition: jul-core-lib:/core-lib.jul:1763:1
+  1:17 definition: jul-core-lib:/core-lib.jul:1765:1
   1:17 completion: n=139 addMessage,true,false
   1:17 signatureHelp: ( path: Text ValueType: Type ) ~> [addMessage: (message: Text) ~> Any] param=0
   4:14 hover: ```jul Float ```
@@ -4580,7 +4580,7 @@ semanticTokens
   1:1 completion: n=10 Player,Cell,GameBoard
   1:1 signatureHelp: kein
   16:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  16:3 definition: jul-core-lib:/core-lib.jul:1816:1
+  16:3 definition: jul-core-lib:/core-lib.jul:1818:1
   16:3 completion: n=145 allEqual,applyDelta,checkWinner
   16:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   30:3 hover: ```jul [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] ```
@@ -4596,7 +4596,7 @@ semanticTokens
   58:8 completion: n=3 ,x,o
   58:8 signatureHelp: kein
   72:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  72:3 definition: jul-core-lib:/core-lib.jul:1816:1
+  72:3 definition: jul-core-lib:/core-lib.jul:1818:1
   72:3 completion: n=145 allEqual,applyDelta,checkWinner
   72:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   85:3 hover: ```jul ( gameState: GameState rowIndex: Or(1 2 3) columnIndex: Or(1 2 3) ) ```

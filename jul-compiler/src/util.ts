@@ -82,7 +82,9 @@ const reservedJsNames: string[] = [
 
 	'Blob',
 	'Boolean',
+	'Date',
 	'Error',
+	'Regex',
 	'String',
 	'Text',
 ];

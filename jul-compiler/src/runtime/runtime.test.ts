@@ -1,9 +1,11 @@
 import { expect } from 'chai';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import typescript from 'typescript';
 import { inspect } from 'util';
 import { parseCode } from '../parser/parser.js';
 import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../test-util.js';
+import { escapeReservedJsVariableName } from '../util.js';
 import * as runtime from './runtime.js';
 import {
 	_assert, _branch, _checkAssume, _checkAssumeTest, _combineObject, _createFunction, _takeAssertionViolation, add, addDate, and, combine$, combineTexts, compareOrdinal, complete, slice, splitText, toLowerCase,
@@ -360,20 +362,6 @@ describe('Type als Typ', () => {
 	});
 });
 
-describe('ElementAt', () => {
-	const elementAt = runtime.ElementAt as unknown as (source: unknown, index: number) => unknown;
-	it('liest die Position eines Tupels, dahinter Empty', () => {
-		const tuple = { [_julTypeSymbol]: 'tuple', ElementTypes: [Integer, _Text] };
-		expect(elementAt(tuple, 2)).to.equal(_Text);
-		expect(elementAt(tuple, 3)).to.equal(runtime.Empty);
-	});
-	it('eine Quelle ohne Positionen ergibt Any', () => {
-		for (const source of [undefined, null, 'a', 1, {}, Integer]) {
-			expect(elementAt(source, 1), String(source)).to.equal(runtime.Any);
-		}
-	});
-});
-
 //#endregion Any und Type als Typ
 
 //#region assume und assert
@@ -461,6 +449,541 @@ describe('_assert', () => {
 });
 
 //#endregion assume und assert
+
+//#region Laufzeitwerte je Art
+
+describe('Art eines Werts', () => {
+	/** Je Art ein Wert und der Typ, der genau diese Art beschreibt. */
+	const kinds: { [kind: string]: { value: unknown; type: unknown; } } = {
+		Empty: { value: undefined, type: runtime.Empty },
+		Boolean: { value: false, type: runtime._Boolean },
+		Integer: { value: 2n ** 60n, type: Integer },
+		Float: { value: 1.5, type: Float },
+		Text: { value: 'a', type: _Text },
+		Date: { value: new Date(0), type: runtime._Date },
+		Blob: { value: new Blob(['a']), type: runtime._Blob },
+		Error: { value: new Error('a'), type: runtime._Error },
+		Regex: { value: /a/, type: runtime._Regex },
+		Fraction: { value: fraction(1, 3), type: runtime.Fraction },
+		List: { value: [1], type: runtime.List(runtime.Any) },
+		Dictionary: { value: { a: 1 }, type: runtime.Dictionary(runtime.Any) },
+		Stream: { value: completed$(1), type: runtime.Stream(runtime.Any) },
+		Function: { value: () => 1, type: runtime._Function },
+	};
+	// Eine Verzweigung über Or(Date Dictionary(Any)) nähme sonst den falschen Zweig.
+	it('ein Wert passt nur auf den Typ seiner Art', () => {
+		for (const [valueKind, { value }] of Object.entries(kinds)) {
+			const matching = Object.keys(kinds).filter(kind => _isOfType(value, kinds[kind]!.type as any));
+			expect(matching, valueKind).to.deep.equal([valueKind]);
+		}
+	});
+	it('ein Objekt einer Klasse aus TypeScript ist ein Dictionary', () => {
+		class Point {
+			x = 1;
+		}
+		expect(_isOfType(new Point(), runtime.Dictionary(Integer))).to.equal(true);
+	});
+	it('jedes Feld eines Dictionary muss passen', () => {
+		expect(_isOfType({ a: 1, b: 2 }, runtime.Dictionary(Integer))).to.equal(true);
+		expect(_isOfType({ a: 1, b: 'x' }, runtime.Dictionary(Integer))).to.equal(false);
+	});
+	it('jedes Element einer List muss passen', () => {
+		expect(_isOfType([1, 'x'], runtime.List(Integer))).to.equal(false);
+	});
+	// Eine leere Liste ist Empty. Ein leeres Array kann nur aus fremdem Code kommen.
+	it('ein leeres Array ist keine List', () => {
+		expect(_isOfType([], runtime.List(runtime.Any))).to.equal(false);
+	});
+	// null kommt nur aus fremdem Code.
+	it('null ist kein Type', () => {
+		expect(_isOfType(null, runtime.Type)).to.equal(false);
+	});
+	it('null als Typ passt nur auf null', () => {
+		expect(_isOfType(null, null as any)).to.equal(true);
+		expect(_isOfType(undefined, null as any)).to.equal(false);
+	});
+	it('ein Symbol aus JavaScript ist kein Type', () => {
+		expect(_isOfType(Symbol('a'), runtime.Type)).to.equal(false);
+	});
+	it('FiniteStream passt wie Stream auf jeden Stream', () => {
+		expect(_isOfType(completed$(1), runtime.FiniteStream(Integer))).to.equal(true);
+		expect(_isOfType(1, runtime.FiniteStream(Integer))).to.equal(false);
+	});
+	it('TypeOf passt nur auf einen gleichen Wert', () => {
+		expect(_isOfType({ a: [1] }, runtime.TypeOf({ a: [1] }))).to.equal(true);
+		expect(_isOfType({ a: [2] }, runtime.TypeOf({ a: [1] }))).to.equal(false);
+	});
+	it('Not passt auf alles andere', () => {
+		expect(_isOfType('a', runtime.Not(Integer))).to.equal(true);
+		expect(_isOfType(1, runtime.Not(Integer))).to.equal(false);
+	});
+	it('And verlangt jeden Teil', () => {
+		const range = runtime.And(GreaterInteger(0), LessInteger(3));
+		expect(_isOfType(2, range)).to.equal(true);
+		expect(_isOfType(3, range)).to.equal(false);
+	});
+	it('ein Bruch als Typ passt nur auf denselben Bruch', () => {
+		expect(_isOfType(fraction(1, 3), fraction(1, 3) as any)).to.equal(true);
+		expect(_isOfType(fraction(2, 3), fraction(1, 3) as any)).to.equal(false);
+	});
+	it('ein rekursiver Typ prüft jede Ebene', () => {
+		const Tree: runtime.RuntimeType = runtime.List(Or(Integer, runtime._lazyType('Tree', () => Tree)));
+		expect(_isOfType([1, [2, [3]]], Tree)).to.equal(true);
+		expect(_isOfType([1, [2, ['a']]], Tree)).to.equal(false);
+	});
+	it('ein rekursiver Typ wird nur einmal gebaut', () => {
+		let buildCount = 0;
+		const type = runtime._lazyType('A', () => {
+			buildCount++;
+			return Integer;
+		});
+		expect(_isOfType(1, type)).to.equal(true);
+		expect(_isOfType('a', type)).to.equal(false);
+		expect(buildCount).to.equal(1);
+	});
+	// toString erbt jedes JS-Objekt, der Record-Typ nennt es trotzdem nicht.
+	it('ein überzähliges Feld fällt auch auf, wenn es wie eine JS-Eigenschaft heißt', () => {
+		expect(_isOfType({ a: 1, toString: 2 }, { a: Integer })).to.equal(false);
+	});
+});
+
+//#endregion Laufzeitwerte je Art
+
+//#region Typfunktionen
+
+describe('Typfunktionen über Folgen', () => {
+	const tuple = [Integer, _Text];
+	const list = runtime.List(Integer);
+	const lazyTuple = runtime._lazyType('Pair', () => tuple);
+	const isNever = (type: runtime.RuntimeType) => equal(type, Or());
+	it('ElementAt liest die Position eines Tupels', () => {
+		expect(runtime.ElementAt(tuple, 1)).to.equal(Integer);
+		expect(runtime.ElementAt(tuple, 2)).to.equal(_Text);
+		expect(runtime.ElementAt(lazyTuple, 2)).to.equal(_Text);
+	});
+	it('ElementAt hinter dem Ende ist Empty', () => {
+		expect(runtime.ElementAt(tuple, 3)).to.equal(runtime.Empty);
+		expect(runtime.ElementAt(undefined, 1)).to.equal(runtime.Empty);
+		expect(runtime.ElementAt(runtime.Empty, 1)).to.equal(runtime.Empty);
+	});
+	it('ElementAt einer List kann Empty sein', () => {
+		expect(runtime.ElementAt(list, 1)).to.deep.equal(Or(runtime.Empty, Integer));
+	});
+	// Eine Teilfolge oder eine Position, die nicht feststeht: Any ist ungenau, Empty wäre falsch.
+	it('ElementAt mit einem Bereich als Index ist Any', () => {
+		expect(runtime.ElementAt(tuple, runtime.IndexRange(1, 2) as any)).to.equal(runtime.Any);
+		expect(runtime.ElementAt(list, runtime.IndexRange(1, undefined) as any)).to.equal(runtime.Any);
+	});
+	it('ElementAt einer Quelle ohne Positionen ist Any', () => {
+		for (const source of [null, 'a', 1, {}, Integer]) {
+			expect(runtime.ElementAt(source, 1), String(source)).to.equal(runtime.Any);
+		}
+	});
+	it('LengthOf zählt die Positionen', () => {
+		expect(runtime.LengthOf(tuple)).to.equal(2);
+		expect(runtime.LengthOf(lazyTuple)).to.equal(2);
+		expect(runtime.LengthOf(undefined)).to.equal(0);
+		expect(runtime.LengthOf(runtime.Empty)).to.equal(0);
+	});
+	it('LengthOf einer List ist positiv', () => {
+		expect(runtime.LengthOf(list)).to.equal(runtime.PositiveInteger);
+	});
+	it('LengthOf einer Quelle ohne Positionen ist Integer', () => {
+		for (const source of [null, 'a', 1, {}, _Text]) {
+			expect(runtime.LengthOf(source), String(source)).to.equal(Integer);
+		}
+	});
+	it('WithElementAt ersetzt die Position eines Tupels', () => {
+		const result = runtime.WithElementAt(tuple, 1, _Text);
+		expect(_isOfType(['a', 'b'], result)).to.equal(true);
+		expect(_isOfType([1, 'b'], result)).to.equal(false);
+		expect(tuple).to.deep.equal([Integer, _Text]);
+	});
+	it('WithElementAt an einer Position, die es nicht gibt, ist Never', () => {
+		expect(isNever(runtime.WithElementAt(tuple, 0, _Text))).to.equal(true);
+		expect(isNever(runtime.WithElementAt(tuple, 3, _Text))).to.equal(true);
+		expect(isNever(runtime.WithElementAt(undefined, 1, _Text))).to.equal(true);
+	});
+	it('WithElementAt einer List lässt an jeder Position beides zu', () => {
+		const result = runtime.WithElementAt(list, 1, _Text);
+		expect(_isOfType([1, 'a'], result)).to.equal(true);
+		expect(_isOfType([true], result)).to.equal(false);
+	});
+	it('WithElementAt einer Quelle ohne Positionen ist Any', () => {
+		expect(runtime.WithElementAt(Integer, 1, _Text)).to.equal(runtime.Any);
+	});
+});
+
+//#endregion Typfunktionen
+
+//#region Laufzeitwerte als Text
+
+const expectValueText = reportAtCaller((value: unknown, text: string) => {
+	expect(runtime._shortValueToString(value)).to.equal(text);
+});
+
+describe('_shortValueToString', () => {
+	it('Skalare', () => {
+		expectValueText(undefined, '[]');
+		expectValueText(null, '[]');
+		expectValueText(true, 'true');
+		expectValueText(2n ** 60n, '1152921504606846976');
+		expectValueText(2, '2');
+		expectValueText(1.5, '1.5f');
+		expectValueText('a§b', '§a§§b§');
+		expectValueText(fraction(1, 3), '1/3');
+	});
+	it('Kollektionen, auch verschachtelt', () => {
+		expectValueText([1, ['a']], '[1 [§a§]]');
+		expectValueText({ a: 1, b: { c: undefined } }, '[a = 1 b = [c = []]]');
+	});
+	it('Objekte ohne Literal', () => {
+		expectValueText(() => 1, 'Function');
+		expectValueText(new Error('kaputt'), 'Error(§kaputt§)');
+		expectValueText(new Date(0), '1970-01-01T00:00:00.000Z');
+		expectValueText(/a§b/, 'regex§a§§b§');
+		expectValueText(completed$(1), 'Stream');
+		expectValueText(new Blob(['a']), 'Blob');
+	});
+	it('Typen ohne Argument', () => {
+		expectValueText(runtime.Any, 'Any');
+		expectValueText(runtime.Empty, 'Empty');
+		expectValueText(runtime._Boolean, 'Boolean');
+		expectValueText(Integer, 'Integer');
+		expectValueText(Float, 'Float');
+		expectValueText(runtime.Fraction, 'Fraction');
+		expectValueText(runtime.Decimal, 'Decimal');
+		expectValueText(_Text, 'Text');
+		expectValueText(runtime._Date, 'Date');
+		expectValueText(runtime._Blob, 'Blob');
+		expectValueText(runtime._Error, 'Error');
+		expectValueText(runtime._Regex, 'Regex');
+		expectValueText(runtime._Function, 'Function');
+		expectValueText(runtime.Type, 'Type');
+		expectValueText(runtime.Stream(Integer), 'Stream');
+	});
+	it('Typen mit Argument', () => {
+		expectValueText(runtime.List(Integer), 'List(Integer)');
+		expectValueText(runtime.Dictionary(_Text), 'Dictionary(Text)');
+		expectValueText(Or(undefined, 'a', [Integer, _Text], { a: Integer }), 'Or([] §a§ [Integer Text] [a = Integer])');
+		expectValueText(runtime.And(Integer, runtime.Not(0)), 'And(Integer Not(0))');
+		expectValueText(GreaterInteger(2), 'GreaterInteger(2)');
+		expectValueText(LessInteger(2), 'LessInteger(2)');
+		expectValueText(GreaterFloat(1.5), 'GreaterFloat(1.5f)');
+		expectValueText(LessFloat(1.5), 'LessFloat(1.5f)');
+		expectValueText(KeyOf({ a: 1 }), 'KeyOf(…)');
+		expectValueText(Or(fraction(1, 3) as any), 'Or(1/3)');
+	});
+	// Der Name statt des Typs: ausgeschrieben endete ein rekursiver Typ nicht.
+	it('ein rekursiver Typ steht mit seinem Namen da', () => {
+		const Tree: runtime.RuntimeType = runtime.List(runtime._lazyType('Tree', () => Tree));
+		expectValueText(Tree, 'List(Tree)');
+	});
+	// Das Argument von TypeOf ist ein Wert, kein Typ.
+	it('TypeOf zeigt seinen Wert', () => {
+		expectValueText(runtime.TypeOf([1]), 'TypeOf([1])');
+		expectValueText(runtime.TypeOf(new Date(0)), 'TypeOf(1970-01-01T00:00:00.000Z)');
+		expectValueText(runtime.TypeOf(() => 1), 'TypeOf(Function)');
+	});
+	it('auch ein Typ mit vielen Teilen steht in einer Zeile', () => {
+		expectValueText({ [_julTypeSymbol]: 'dictionaryLiteral', Fields: { a: Integer, b: _optionalField(_Text) } }, '[a: Integer b?: Text]');
+		expectValueText(Or(1, 2, 3, 4, 5, 6), 'Or(1 2 3 4 5 6)');
+	});
+	it('ein langer Text wird gekürzt', () => {
+		expect(runtime._shortenViolationText('a'.repeat(200))).to.equal('a'.repeat(200));
+		expect(runtime._shortenViolationText('a'.repeat(201))).to.equal('a'.repeat(200) + '…');
+		expect(runtime._shortValueToString('a'.repeat(300))).to.equal('§' + 'a'.repeat(199) + '…');
+	});
+	it('_fractionToString', () => {
+		expect(runtime._fractionToString(fraction(-3, 8))).to.equal('-0.375');
+		expect(runtime._fractionToString(fraction(-1, 3))).to.equal('-1/3');
+	});
+});
+
+//#endregion Laufzeitwerte als Text
+
+//#region Grenze zu TypeScript
+
+describe('_fromTs nach Form des Werts', () => {
+	/** Was Jul bekommt, wenn TypeScript value liefert */
+	const toJul = (value: unknown, spec: runtime.TsConversionSpec) => _fromTs(value, spec);
+	/** Was TypeScript bekommt, wenn Jul value übergibt */
+	const toTs = (value: unknown, spec: runtime.TsConversionSpec) => _fromTs((arg: unknown) => arg, ['f', [spec], null, null])(value);
+	it('Liste', () => {
+		expect(toJul([1n, 2n], ['l', 'i'])).to.deep.equal([1, 2]);
+		expect(toTs([1, 2], ['l', 'i'])).to.deep.equal([1n, 2n]);
+	});
+	it('Dictionary', () => {
+		expect(toJul({ a: 1n, b: 2n }, ['m', 'i'])).to.deep.equal({ a: 1, b: 2 });
+		expect(toTs({ a: 1 }, ['m', 'i'])).to.deep.equal({ a: 1n });
+	});
+	it('Record, ein fehlendes Feld bleibt weg', () => {
+		expect(toJul({ a: 1n, c: 1n }, ['d', { a: 'i', b: 'i' }])).to.deep.equal({ a: 1, c: 1n });
+	});
+	it('übrige Argumente folgen dem Rest', () => {
+		const wrapped = _fromTs((...args: unknown[]) => args.map(arg => typeof arg), ['f', [null], 'i', null]);
+		expect(wrapped(1, 2, 3)).to.deep.equal(['number', 'bigint', 'bigint']);
+	});
+	it('ein Wert anderer Form bleibt unverändert', () => {
+		expect(toJul(undefined, ['l', 'i'])).to.equal(undefined);
+		expect(toJul(undefined, ['t', ['i']])).to.equal(undefined);
+		expect(toJul(undefined, ['m', 'i'])).to.equal(undefined);
+		expect(toJul(undefined, ['d', { a: 'i' }])).to.equal(undefined);
+		expect(toJul(undefined, ['f', ['i'], null, 'i'])).to.equal(undefined);
+	});
+	it('Union wählt nach der Form', () => {
+		const spec: runtime.TsConversionSpec = ['u', [['t', ['i']], ['d', { a: 'i' }], ['f', [], null, 'i']]];
+		expect(toJul([1n], spec)).to.deep.equal([1]);
+		expect(toJul({ a: 1n }, spec)).to.deep.equal({ a: 1 });
+		expect(toJul(() => 1n, spec)()).to.equal(1);
+		expect(toJul('a', spec)).to.equal('a');
+		expect(toJul(1n, ['u', [['u', ['i']]]])).to.equal(1);
+	});
+	// Als Record kopiert verlöre das Objekt seine Klasse.
+	it('ein Objekt mit eigenem Typ ist kein Record', () => {
+		for (const value of [new Date(0), /a/, new Error('a'), new Blob(['a']), completed$(1), fraction(1, 3), Integer]) {
+			expect(toJul(value, ['u', [['d', { a: 'i' }]]])).to.equal(value);
+			expect(toJul(value, ['m', 'i'])).to.equal(value);
+		}
+	});
+});
+
+//#endregion Grenze zu TypeScript
+
+//#region kleine Builtins
+
+describe('Vergleich und Maximum', () => {
+	it('greaterInteger ist strikt, auch über die Grenze zu bigint', () => {
+		expect(runtime.greaterInteger(2, 1)).to.equal(true);
+		expect(runtime.greaterInteger(1, 1)).to.equal(false);
+		expect(runtime.greaterInteger(2n ** 60n, 1)).to.equal(true);
+		expect(runtime.greaterInteger(1, 2n ** 60n)).to.equal(false);
+	});
+	it('greaterFloat ist strikt', () => {
+		expect(runtime.greaterFloat(1.5, 1.25)).to.equal(true);
+		expect(runtime.greaterFloat(1.5, 1.5)).to.equal(false);
+	});
+	it('maxInteger findet das Maximum an jeder Stelle', () => {
+		expect(runtime.maxInteger(3, 1, 2)).to.equal(3);
+		expect(runtime.maxInteger(1, 3, 2)).to.equal(3);
+		expect(runtime.maxInteger(1, 2n ** 60n)).to.equal(2n ** 60n);
+		expect(runtime.maxInteger(-2, -1)).to.equal(-1);
+	});
+	it('maxFloat', () => {
+		expect(runtime.maxFloat(-1.5, 2.5, 0.5)).to.equal(2.5);
+	});
+	it('not', () => {
+		expect(runtime.not(true)).to.equal(false);
+		expect(runtime.not(false)).to.equal(true);
+	});
+	it('modulo mit bigint', () => {
+		expect(modulo(2n ** 60n, 7)).to.equal(Number(2n ** 60n % 7n));
+		expect(modulo(-7, 4)).to.equal(-3);
+	});
+	it('add und multiply ohne Argumente liefern das neutrale Element', () => {
+		expect(add()).to.equal(0);
+		expect(multiply()).to.equal(1);
+	});
+	it('normalizeRational kürzt und hält das Vorzeichen im Zähler', () => {
+		expect(runtime.normalizeRational(2n, -6n)).to.deep.equal(fraction(-1, 3));
+		expect(runtime.normalizeRational(6n, 3n)).to.equal(2);
+	});
+	it('_getDecimalPlaces zählt die Nachkommastellen', () => {
+		expect(runtime._getDecimalPlaces(8n)).to.equal(3);
+		expect(runtime._getDecimalPlaces(3n)).to.equal(undefined);
+	});
+	it('_toBigInt', () => {
+		expect(runtime._toBigInt(5)).to.equal(5n);
+		expect(runtime._toBigInt(2n ** 60n)).to.equal(2n ** 60n);
+	});
+});
+
+describe('Dictionary-Funktionen', () => {
+	const dictionary = { a: 1, b: 2, c: 3 };
+	it('getField', () => {
+		expect(runtime.getField(dictionary, 'b')).to.equal(2);
+		expect(runtime.getField(dictionary, 'x')).to.equal(undefined);
+		expect(runtime.getField(undefined, 'a')).to.equal(undefined);
+	});
+	// Wie hasField: Was jedes JS-Objekt erbt, ist kein Feld.
+	it('getField liefert keine geerbte JS-Eigenschaft', () => {
+		expect(runtime.getField(dictionary, 'toString')).to.equal(undefined);
+		expect(runtime.getField(dictionary, '__proto__')).to.equal(undefined);
+	});
+	it('setField setzt oder ergänzt, ohne die Eingabe zu ändern', () => {
+		expect(runtime.setField(dictionary, 'a', 9)).to.deep.equal({ a: 9, b: 2, c: 3 });
+		expect(runtime.setField(undefined, 'a', 9)).to.deep.equal({ a: 9 });
+		expect(dictionary).to.deep.equal({ a: 1, b: 2, c: 3 });
+	});
+	it('toList liefert die Werte', () => {
+		expect(runtime.toList(dictionary)).to.deep.equal([1, 2, 3]);
+		expect(runtime.toList(undefined)).to.equal(undefined);
+	});
+	it('mapDictionary übergibt Wert und Key', () => {
+		expect(runtime.mapDictionary({ a: 1, b: 2 }, (value, key) => `${key}${value}`)).to.deep.equal({ a: 'a1', b: 'b2' });
+		expect(runtime.mapDictionary(undefined, () => 1)).to.equal(undefined);
+	});
+	it('toDictionary übergibt den 1-basierten Index, der letzte Wert je Key gewinnt', () => {
+		expect(runtime.toDictionary(['a', 'b'], value => value, (value, index) => `${value}${index}`)).to.deep.equal({ a: 'a1', b: 'b2' });
+		expect(runtime.toDictionary([1, 2], () => 'k', value => value)).to.deep.equal({ k: 2 });
+		expect(runtime.toDictionary(undefined, () => 'k', () => 1)).to.equal(undefined);
+	});
+	// Eine Zuweisung an diesen Namen setzt in JS den Prototyp statt eines Felds.
+	it('__proto__ ist ein gewöhnlicher Key', () => {
+		const expected = parseJson('{"__proto__":[1]}');
+		expect(equal(runtime.toDictionary(['__proto__'], key => key, () => [1]), expected)).to.equal(true);
+		expect(equal(runtime.mapDictionary(expected as any, value => value), expected)).to.equal(true);
+		expect(equal(runtime.setField(undefined, '__proto__', [1]), expected)).to.equal(true);
+		expect(equal(_combineObject({ a: 1 }, expected as any), runtime.setField({ a: 1 }, '__proto__', [1] as any))).to.equal(true);
+		expect(Object.keys(_fromTs(parseJson('{"__proto__":1}'), ['m', 'i']))).to.deep.equal(['__proto__']);
+	});
+	it('findField und findKey liefern den ersten Treffer', () => {
+		expect(runtime.findField(dictionary, value => value > 1)).to.equal(2);
+		expect(runtime.findField(dictionary, (_value, key) => key === 'c')).to.equal(3);
+		expect(runtime.findKey(dictionary, value => value > 1)).to.equal('b');
+		expect(runtime.findKey(dictionary, (_value, key) => key === 'c')).to.equal('c');
+	});
+	it('findField und findKey ohne Treffer liefern Empty', () => {
+		expect(runtime.findField(dictionary, () => false)).to.equal(undefined);
+		expect(runtime.findField(undefined, () => true)).to.equal(undefined);
+		expect(runtime.findKey(dictionary, () => false)).to.equal(undefined);
+		expect(runtime.findKey(undefined, () => true)).to.equal(undefined);
+	});
+});
+
+describe('Listenfunktionen auf Empty', () => {
+	it('liefern Empty', () => {
+		expect(runtime.map(undefined, () => 1)).to.equal(undefined);
+		expect(runtime.filterMap(undefined, () => 1)).to.equal(undefined);
+		expect(slice(undefined, 1, undefined)).to.equal(undefined);
+		expect(runtime.lastElement(undefined)).to.equal(undefined);
+	});
+	it('forEach ruft den Callback nicht auf', () => {
+		runtime.forEach(undefined, () => {
+			throw new Error('aufgerufen');
+		});
+	});
+	// Ein leeres Array kann nur aus fremdem Code kommen, das Ergebnis ist trotzdem Empty.
+	it('map macht aus einem leeren Array Empty', () => {
+		expect(runtime.map([], () => 1)).to.equal(undefined);
+	});
+	it('lastElement', () => {
+		expect(runtime.lastElement([1, 2, 3])).to.equal(3);
+	});
+});
+
+describe('Text, Datum und Konsole', () => {
+	it('combineTexts mit und ohne Separator', () => {
+		expect(combineTexts(['a', 'b'], ', ')).to.equal('a, b');
+		expect(combineTexts(['a', 'b'], undefined)).to.equal('ab');
+		expect(combineTexts(undefined, ',')).to.equal('');
+	});
+	it('error', () => {
+		const result = runtime.error('kaputt');
+		expect(result).to.be.instanceOf(Error);
+		expect(result.message).to.equal('kaputt');
+	});
+	it('currentDate liegt zwischen den Zeitpunkten davor und danach', () => {
+		const before = Date.now();
+		const current = runtime.currentDate().getTime();
+		expect(current).to.be.within(before, Date.now());
+	});
+	it('toIsoDateText', () => {
+		expect(runtime.toIsoDateText(new Date(0))).to.equal('1970-01-01T00:00:00.000Z');
+	});
+	it('addDate ohne Angaben ändert nichts', () => {
+		const date = new Date(2020, 1, 3, 4, 5, 6, 7);
+		expect(addDate(date, undefined, undefined, undefined, undefined, undefined, undefined, undefined)).to.deep.equal(date);
+	});
+	it('addDate rechnet jede Angabe an ihrer Stelle', () => {
+		expect(addDate(new Date(2020, 0, 1), 1, 2, 3, 4, 5, 6, 7)).to.deep.equal(new Date(2021, 2, 4, 4, 5, 6, 7));
+	});
+	it('log gibt alle Argumente aus', () => {
+		const originalLog = console.log;
+		const calls: unknown[][] = [];
+		console.log = (...args: unknown[]) => {
+			calls.push(args);
+		};
+		try {
+			runtime.log(1, 'a');
+		}
+		finally {
+			console.log = originalLog;
+		}
+		expect(calls).to.deep.equal([[1, 'a']]);
+	});
+	it('repeat zählt ab 1', () => {
+		const indices: number[] = [];
+		runtime.repeat(3, index => indices.push(index));
+		runtime.repeat(0, index => indices.push(index));
+		expect(indices).to.deep.equal([1, 2, 3]);
+	});
+	it('runJs liefert den Wert des Ausdrucks und sieht keine lokalen Namen', () => {
+		expect(runtime.runJs('1 + 2')).to.equal(3);
+		expect(runtime.runJs('typeof _createFunction')).to.equal('undefined');
+	});
+	it('_noBranchMatched ist ein Error', () => {
+		expect(runtime._noBranchMatched([1, 2]).message).to.equal('1,2 did not match any branch');
+	});
+	it('_recordIndex merkt sich nur das zuletzt übergebene Element', () => {
+		const recorded: [number, unknown][] = [];
+		const wrapped = runtime._recordIndex((id, value) => {
+			recorded.push([id, value]);
+			return value;
+		}, 4, (value, index) => (value as number) * index);
+		expect(wrapped(5, 2)).to.equal(10);
+		expect(recorded).to.deep.equal([[4, 2]]);
+	});
+});
+
+const expectJsonError = reportAtCaller((json: string) => {
+	expect(runtime._parseJson(json)).to.be.instanceOf(Error);
+});
+
+describe('parseJson bei ungültigem JSON', () => {
+	it('ohne Wert oder mit unbekanntem Zeichen', () => {
+		expectJsonError('');
+		expectJsonError('x');
+		expectJsonError('-');
+		expectJsonError('nul');
+		expectJsonError('1 2');
+	});
+	it('in einer Liste', () => {
+		expectJsonError('[1 2]');
+		expectJsonError('[x]');
+		expectJsonError('[1');
+	});
+	it('in einem Objekt', () => {
+		expectJsonError('{a:1}');
+		expectJsonError('{"a" 1}');
+		expectJsonError('{"a":x}');
+		expectJsonError('{"a":1 "b":2}');
+		expectJsonError('{"a');
+	});
+	it('in einem Text', () => {
+		expectJsonError('"a');
+		expectJsonError('"\\');
+		expectJsonError('"\\u12');
+		expectJsonError('"\\u12x4"');
+		expectJsonError('"\\q"');
+		expectJsonError('"\n"');
+	});
+	it('jedes Escape wird gelesen', () => {
+		expect(parseJson('"\\"\\\\\\/\\b\\f\\n\\r\\t\\u00e4"')).to.equal('"\\/\b\f\n\r\tä');
+	});
+});
+
+describe('toJson bei Werten außerhalb von JSON', () => {
+	it('ein Bruch ohne Dezimaldarstellung wirft', () => {
+		expect(() => toJson(fraction(1, 3) as any)).to.throw('Can not convert 1/3 to JSON');
+	});
+	it('null wie Empty', () => {
+		expect(toJson(null as any)).to.equal('null');
+		expect(toJson(undefined)).to.equal('null');
+	});
+});
+
+//#endregion kleine Builtins
 
 //#region parseJson
 
@@ -1420,7 +1943,7 @@ describe('getElement/setElement', () => {
 	});
 	it('WithElementAt lässt an einer Position, die es nicht gibt, keinen Wert zu', () => {
 		const pair = { [_julTypeSymbol]: 'tuple', ElementTypes: [Integer, Integer] };
-		expect(runtime.WithElementAt(pair, 2, _Text)).to.deep.equal({ [_julTypeSymbol]: 'tuple', ElementTypes: [Integer, _Text] });
+		expect(runtime.WithElementAt(pair, 2, _Text)).to.deep.equal([Integer, _Text]);
 		expect(runtime.WithElementAt(pair, 3, _Text)).to.deep.equal(Or());
 		expect(runtime.WithElementAt(pair, 0, _Text)).to.deep.equal(Or());
 		expect(runtime.WithElementAt(runtime.Empty, 1, _Text)).to.deep.equal(Or());
@@ -1961,6 +2484,147 @@ describe('flatMergeMap$', () => {
 	});
 });
 
+describe('subscribe und complete', () => {
+	it('nach dem Ende meldet subscribe nur noch den letzten Wert', () => {
+		const values: number[] = [];
+		const unsubscribe = subscribe(completed$(5) as any, (value: number) => values.push(value));
+		unsubscribe();
+		expect(values).to.deep.equal([5]);
+	});
+	it('nach dem Abmelden kommt nichts mehr', () => {
+		const { value$, push } = createSource(1);
+		const values: number[] = [];
+		const unsubscribe = subscribe(value$, (value: number) => values.push(value));
+		unsubscribe();
+		push(2);
+		expect(values).to.deep.equal([1]);
+	});
+	it('zweimal abmelden wirft', () => {
+		const unsubscribe = subscribe(createSource(1).value$, () => { });
+		unsubscribe();
+		expect(unsubscribe).to.throw('listener was not subscribed');
+	});
+	it('abmelden nach dem Ende ist erlaubt', () => {
+		const { value$ } = createSource(1);
+		const unsubscribe = subscribe(value$, () => { });
+		complete(value$);
+		unsubscribe();
+	});
+	it('zweimal beenden meldet das Ende nur einmal', () => {
+		const { value$ } = createSource(1);
+		let completedCount = 0;
+		value$.onCompleted(() => completedCount++);
+		complete(value$);
+		complete(value$);
+		expect(completedCount).to.equal(1);
+	});
+	it('ein gleicher Wert wird nicht gemeldet', () => {
+		const { value$, push } = createSource([1]);
+		const values: unknown[] = [];
+		subscribe(value$, (value: unknown) => values.push(value));
+		push([1]);
+		push([2]);
+		expect(values).to.deep.equal([[1], [2]]);
+	});
+});
+
+describe('map$', () => {
+	it('bildet jeden Wert ab und endet mit der Quelle', () => {
+		const { value$: source$, push } = createSource(1);
+		const mapped$: any = runtime.map$(source$, (value: any) => value * 10);
+		const values: unknown[] = [];
+		subscribe(mapped$, (value: unknown) => values.push(value));
+		push(2);
+		complete(source$);
+		expect(values).to.deep.equal([10, 20]);
+		expect(mapped$.completed).to.equal(true);
+	});
+});
+
+describe('Ende abgeleiteter Streams', () => {
+	it('take$ endet mit der Quelle, auch vor dem letzten Wert', () => {
+		const { value$: source$ } = createSource(1);
+		const taken$: any = take$(source$, 5);
+		complete(source$);
+		expect(taken$.completed).to.equal(true);
+	});
+	it('ein beendetes combine$ hört nicht mehr auf seine Quellen', () => {
+		const { value$: first$, push } = createSource(1);
+		const combined$: any = combine$(first$, createSource('a').value$);
+		complete(combined$);
+		push(2);
+		expect(first$.listeners).to.deep.equal([]);
+		expect(combined$.lastValue).to.deep.equal([1, 'a']);
+	});
+});
+
+describe('flatSwitchMap$', () => {
+	const createSwitch = () => {
+		const outer = createSource(1);
+		const first = createSource('a1');
+		const second = createSource('b1');
+		const flat$: any = runtime.flatSwitchMap$(outer.value$, ((value: number) => value === 1 ? first.value$ : second.value$) as any);
+		const values: unknown[] = [];
+		subscribe(flat$, (value: unknown) => values.push(value));
+		return { outer, first, second, flat$, values };
+	};
+	it('gibt nur Werte des zuletzt gewählten Streams weiter', () => {
+		const { outer, first, second, values } = createSwitch();
+		first.push('a2');
+		outer.push(2);
+		first.push('a3');
+		second.push('b2');
+		expect(values).to.deep.equal(['a1', 'a2', 'b1', 'b2']);
+	});
+	it('endet, wenn der äußere und der zuletzt gewählte Stream enden', () => {
+		const { outer, first, second, flat$ } = createSwitch();
+		outer.push(2);
+		complete(outer.value$);
+		complete(first.value$);
+		expect(flat$.completed).to.equal(false);
+		complete(second.value$);
+		expect(flat$.completed).to.equal(true);
+	});
+	it('beendet hört er auf keinen Stream mehr', () => {
+		const { outer, first, flat$, values } = createSwitch();
+		complete(flat$);
+		expect(first.value$.listeners).to.deep.equal([]);
+		first.push('a2');
+		outer.push(2);
+		expect(values).to.deep.equal(['a1']);
+	});
+});
+
+describe('httpBlobRequest$', () => {
+	const { getActiveCount } = useManualTimers();
+	const originalFetch = globalThis.fetch;
+	afterEach(() => {
+		globalThis.fetch = originalFetch;
+	});
+	const request = async (answer: Response) => {
+		const calls: unknown[][] = [];
+		globalThis.fetch = async (url, init) => {
+			calls.push([url, init?.method, init?.headers, init?.body]);
+			return answer;
+		};
+		const response$: any = runtime.httpBlobRequest$('https://example.org', 'post', 1000, { a: 'b' }, 'body');
+		await new Promise<void>(resolve => response$.onCompleted(resolve));
+		return { value: response$.lastValue, calls };
+	};
+	it('liefert die Antwort als Blob und reicht die Anfrage durch', async () => {
+		const { value, calls } = await request(new Response('answer'));
+		expect(value).to.be.instanceOf(Blob);
+		expect(await value.text()).to.equal('answer');
+		expect(calls).to.deep.equal([['https://example.org', 'post', { a: 'b' }, 'body']]);
+		expect(getActiveCount()).to.equal(0);
+	});
+	it('ein Fehlerstatus wird zu Error', async () => {
+		const { value } = await request(new Response('x', { status: 404, statusText: 'Not Found' }));
+		expect(value).to.be.instanceOf(Error);
+		expect(value.message).to.equal('Not Found');
+	});
+});
+
 //#endregion Stream
 
 //#region core-lib.jul und Runtime
@@ -1975,17 +2639,42 @@ describe('core-lib.jul und Runtime', () => {
 		// TODO Without (runtime.ts)
 		'Without',
 	]);
+	const coreLib = readFileSync(join(import.meta.dirname, 'core-lib.jul'), 'utf8');
+	const definitions = parseCode(coreLib, 'core-lib.jul').syntax.expressions!
+		.filter(expression => expression.type === 'definition');
+	const exports = runtime as Record<string, unknown>;
+	// Über die Abbildung des Emitters: Mit einem anderen Namen fände das JS den Export nicht, bei Date sogar still
+	// das gleichnamige JS-Objekt.
+	const getExport = (name: string) => exports[escapeReservedJsVariableName(name)];
 	it('hat zu jeder Definition in core-lib.jul einen Export', () => {
-		const coreLib = readFileSync(join(import.meta.dirname, 'core-lib.jul'), 'utf8');
-		const definitions = [...coreLib.matchAll(/^([A-Za-z_$][\w$]*)\s*(?::[^=\n]*)?=/gm)].map(match => match[1]!);
-		const exports = runtime as Record<string, unknown>;
-		// Namen, die in JS reserviert wären oder mit globalen Objekten kollidieren, exportiert die Runtime mit _ (z.B. _Text)
-		const missing = definitions.filter(name =>
-			!compiledByEmitter.has(name)
-			&& !knownMissing.has(name)
-			&& exports[name] === undefined
-			&& exports[`_${name}`] === undefined);
+		const missing = definitions
+			.map(definition => definition.name.name)
+			.filter(name => !compiledByEmitter.has(name)
+				&& !knownMissing.has(name)
+				&& getExport(name) === undefined);
 		expect(missing).to.deep.equal([]);
+	});
+	// Benannte Argumente ordnet die Laufzeit nach diesen Namen zu.
+	it('jeder Export hat die Parameternamen aus core-lib.jul', () => {
+		const different = definitions.flatMap(({ name: { name }, value }) => {
+			const functionType = value?.type === 'functionCall'
+				&& value.functionExpression?.type === 'reference'
+				&& value.functionExpression.name.name === 'native'
+				&& value.arguments?.type === 'list'
+				&& value.arguments.values[0];
+			if (!functionType || functionType.type !== 'functionTypeLiteral' || functionType.params.type !== 'parameters'
+				|| compiledByEmitter.has(name)) {
+				return [];
+			}
+			const { singleFields, rest } = functionType.params;
+			const declared = [...singleFields.map(field => field.name.name), ...rest ? [`...${rest.name.name}`] : []].join(' ');
+			const { params } = getExport(name) as { params: { singleNames?: { name: string; }[]; rest?: { name: string; }; }; };
+			const actual = [...params.singleNames?.map(param => param.name) ?? [], ...params.rest ? [`...${params.rest.name}`] : []].join(' ');
+			return declared === actual
+				? []
+				: [`${name}: (${declared}) in core-lib.jul, (${actual}) in runtime.ts`];
+		});
+		expect(different).to.deep.equal([]);
 	});
 	it('JsonValue prüft verschachtelte Werte', () => {
 		expect(_isOfType({ a: [1, 'x', true, undefined], b: { c: divide(1, 2) } }, runtime.JsonValue)).to.equal(true);
@@ -2009,3 +2698,44 @@ describe('core-lib.jul und Runtime', () => {
 });
 
 //#endregion core-lib.jul und Runtime
+
+//#region Testabdeckung
+
+describe('Testabdeckung der Runtime', () => {
+	/** Exporte, die kein Test aufruft, mit Grund */
+	const untested: { [name: string]: string; } = {
+		MapElements: 'nur für den Checker, wirft zur Laufzeit',
+		Concat: 'nur für den Checker, wirft zur Laufzeit',
+		Add: 'nur für den Checker, wirft zur Laufzeit',
+		FloatResult: 'nur für den Checker, wirft zur Laufzeit',
+		Subtract: 'nur für den Checker, wirft zur Laufzeit',
+		Is: 'nur für den Checker, wirft zur Laufzeit',
+	};
+	// Der Aufruf allein sagt nicht, dass der Test etwas prüft. Das zeigt nur der Mutationstest.
+	it('diese Datei ruft jede exportierte Funktion auf', () => {
+		const source = readFileSync(import.meta.filename, 'utf8');
+		const calledNames = new Set<string>();
+		const visit = (node: typescript.Node): void => {
+			if (typescript.isCallExpression(node) || typescript.isNewExpression(node)) {
+				const { expression } = node;
+				if (typescript.isIdentifier(expression)) {
+					calledNames.add(expression.text);
+				}
+				else if (typescript.isPropertyAccessExpression(expression)
+					&& typescript.isIdentifier(expression.expression)
+					&& expression.expression.text === 'runtime') {
+					calledNames.add(expression.name.text);
+				}
+			}
+			typescript.forEachChild(node, visit);
+		};
+		visit(typescript.createSourceFile('runtime.test.ts', source, typescript.ScriptTarget.Latest));
+		const uncalledNames = Object.entries(runtime)
+			.filter(([name, value]) => typeof value === 'function' && !calledNames.has(name))
+			.map(([name]) => name);
+		// Gleichheit statt Teilmenge: Eine Ausnahme, die ein Test inzwischen aufruft, muss weg.
+		expect(uncalledNames.sort()).to.deep.equal(Object.keys(untested).sort());
+	});
+});
+
+//#endregion Testabdeckung

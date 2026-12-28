@@ -3081,6 +3081,22 @@ describe('Emitter regex', () => {
 
 //#endregion Regex
 
+//#region Builtin-Namen, die es auch in JS gibt
+
+describe('Emitter Typnamen aus JS', () => {
+	it('Date ist der Typ, nicht der Konstruktor aus JS', () => {
+		expect(runEmitted('isDate = (x: Any) =>\n\tx ?\n\t\t[List(Date)] => true\n\tfalse\nresult = isDate([currentDate()])', 'result')).to.equal(true);
+	});
+	it('Regex als Typ eines Parameters', () => {
+		expect(runEmitted('getOne = (x: Regex) => 1\nresult = getOne(regex§a§)', 'result')).to.equal(1);
+	});
+	it('ein Date nimmt nicht den Zweig für Dictionary', () => {
+		expect(runEmitted('getKind = (x: Or(Date Dictionary(Any))) =>\n\tx ?\n\t\t[Dictionary(Any)] => §dictionary§\n\t§date§\nresult = getKind(currentDate())', 'result')).to.equal('date');
+	});
+});
+
+//#endregion Builtin-Namen, die es auch in JS gibt
+
 //#region Coverage
 
 interface CoverageEmit {
