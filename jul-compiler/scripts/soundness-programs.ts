@@ -10,6 +10,9 @@ import {
 	createTextLiteral,
 	toRequiredFields,
 } from '../src/syntax-tree.js';
+import { getSymbolTypeInfo } from '../src/checker/check-result.js';
+import { builtInSymbols, coreLibCheckResult } from '../src/checker/checker.js';
+import { asParametersType, resolveAlias } from '../src/checker/type-algebra.js';
 import { divide } from '../src/runtime/runtime.js';
 import { createRandom } from '../src/test-util.js';
 
@@ -50,11 +53,31 @@ interface Variable {
 	kind: Kind;
 }
 
+interface ParameterNames {
+	singleNames: string[];
+	restName: string | undefined;
+}
+
+/** Eine Funktion mit Rest-Parameter, die vor `f` steht und darin aufgerufen wird */
+interface Helper extends ParameterNames {
+	singleKinds: Kind[];
+	restElement: Kind;
+	result: Kind;
+	lines: string[];
+}
+
 export interface GeneratedProgram {
+	/** Definitionen vor `f`, meist keine */
+	helperLines: string[];
 	/** Kopfzeile und Rumpf getrennt, damit sich der Rumpf zeilenweise verkleinern lässt */
 	head: string;
 	body: string[];
+	/** Je Aufruf die Argumente der Reihe nach, die des Rest-Parameters einzeln */
 	argumentSets: TypedValue[][];
+}
+
+export function programToCode({ helperLines, head, body }: GeneratedProgram): string {
+	return [...helperLines, head, ...body.map(line => `\t${line}`)].join('\n');
 }
 
 //#endregion Typen
@@ -67,6 +90,9 @@ const booleanKind: Kind = { name: 'boolean' };
 const scalarKinds = [integerKind, integerKind, floatKind, rationalKind, textKind, booleanKind];
 const sampleTexts = ['', 'a', 'b', 'c', 'A', '12', '-3', 'x1', '1.5'];
 const parameterNames = ['p', 'q', 'r'];
+
+/** Skalare Typen ohne Einschränkung: Auf sie passt fast jeder Ausdruck ihrer Art. */
+const plainTypeCodes = ['Integer', 'Float', 'Rational', 'Text', 'Boolean'];
 
 const accumulatorTypes: { [kind in ScalarKind]: string; } = {
 	integer: 'Integer',
@@ -115,6 +141,23 @@ function recordValue(fields: [name: string, value: TypedValue][]): TypedValue {
 
 //#endregion Werte
 
+/** Die Parameternamen eines Builtins aus seiner Signatur in der core-lib */
+function getBuiltinParameterNames(name: string): ParameterNames {
+	const symbol = builtInSymbols[name];
+	const type = symbol && getSymbolTypeInfo(coreLibCheckResult, symbol)?.type;
+	const functionType = type && resolveAlias(type);
+	const paramsType = functionType?.julType === 'function'
+		? asParametersType(functionType.ParamsType)
+		: undefined;
+	if (!paramsType) {
+		throw new Error(`${name} ist kein Builtin mit Parameterliste.`);
+	}
+	return {
+		singleNames: paramsType.singleNames.map(parameter => parameter.name),
+		restName: paramsType.rest?.name,
+	};
+}
+
 export function createProgramGenerator(seed: number): () => GeneratedProgram {
 	const random = createRandom(seed);
 	const int = (max: number): number => Math.floor(random() * (max + 1));
@@ -130,6 +173,8 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 	let allowsLargeNumbers = true;
 	/** Fortlaufende Nummer für die Parameter der Callbacks, Überdecken ist in JUL ein Fehler. */
 	let callbackParameterCount = 0;
+	/** Die Hilfsfunktion des Programms, in ihrem eigenen Rumpf noch nicht gesetzt */
+	let helper: Helper | undefined;
 
 	//#region Parametertypen
 
@@ -240,7 +285,73 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		])();
 	}
 
+	/** Der Typ eines Rest-Parameters mit Elementen dieses Typs. Meist darf er Empty sein, sonst fehlt ein Element nie. */
+	function createRestType(element: GeneratedType): GeneratedType & { createElements: () => TypedValue[]; } {
+		const createElements = (minimum: number) => times(minimum + int(3 - minimum), element.createValue);
+		const listType: GeneratedType = {
+			code: `List(${element.code})`,
+			kind: listOf(element.kind),
+			createValue: () => tupleValue(createElements(1)),
+		};
+		if (chance(0.2)) {
+			return { ...listType, createElements: () => createElements(1) };
+		}
+		const emptyType: GeneratedType = { code: '[]', kind: { name: 'empty' }, createValue: () => emptyValue };
+		const choices = [emptyType, listType];
+		return {
+			code: `Or(${choices.map(choice => choice.code).join(' ')})`,
+			kind: { name: 'or', choices: choices },
+			createValue: () => pick(choices).createValue(),
+			createElements: () => createElements(0),
+		};
+	}
+
+	function createPlainType(): GeneratedType {
+		for (; ;) {
+			const type = createScalarType();
+			if (plainTypeCodes.includes(type.code)) {
+				return type;
+			}
+		}
+	}
+
 	//#endregion Parametertypen
+
+	//#region Aufrufe
+
+	/**
+	 * Ein Aufruf, meist positional, sonst mit Namen, auch hinter einem Empfänger. Was über die einzelnen Parameter
+	 * hinausgeht, sammelt der Rest. Unter seinem Namen steht es als Liste.
+	 */
+	function writeCall(functionName: string, { singleNames, restName }: ParameterNames, args: string[]): string {
+		if (chance(0.7)) {
+			return `${functionName}(${args.join(' ')})`;
+		}
+		// Nur wo der Ausdruck ohne Klammern als Empfänger taugt
+		const hasReceiver = singleNames.length > 0
+			&& args.length > 0
+			&& /^[a-z[]/.test(args[0]!)
+			&& chance(0.3);
+		const named = singleNames
+			.slice(0, args.length)
+			.map((name, index) => `${name} = ${args[index]!}`)
+			.slice(hasReceiver ? 1 : 0);
+		const restArgs = args.slice(singleNames.length);
+		if (restName !== undefined && restArgs.length) {
+			const isSingleSpread = restArgs.length === 1 && restArgs[0]!.startsWith('...');
+			named.push(`${restName} = ${isSingleSpread ? restArgs[0]!.slice(3) : `[${restArgs.join(' ')}]`}`);
+		}
+		// Ein unbekannter Name wird verworfen, der Aufruf rechnet ohne ihn.
+		if (chance(0.1)) {
+			named.push(`unknown = ${int(3)}`);
+		}
+		return `${hasReceiver ? `${args[0]!}.` : ''}${functionName}(${named.join(' ')})`;
+	}
+
+	const call = (functionName: string, ...args: string[]): string =>
+		writeCall(functionName, getBuiltinParameterNames(functionName), args);
+
+	//#endregion Aufrufe
 
 	//#region Ausdrücke
 
@@ -279,7 +390,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 	}
 
 	function findReference(variables: Variable[], kind: Kind): string | undefined {
-		for (let attempt = 0; attempt < 8; attempt++) {
+		for (let attempt = 0; variables.length && attempt < 8; attempt++) {
 			const path = createPath(pick(variables));
 			if (path.kind.name === kind.name
 				|| (kind.name === 'rational' && path.kind.name === 'integer')) {
@@ -318,11 +429,24 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		}
 	}
 
+	function createHelperCall({ singleKinds, restElement, ...names }: Helper, createArgument: (kind: Kind) => string): string {
+		return writeCall('g', names, [
+			...singleKinds.map(createArgument),
+			...chance(0.3)
+				? [`...${createArgument(listOf(restElement))}`]
+				: times(int(2), () => createArgument(restElement)),
+		]);
+	}
+
 	function createExpression(variables: Variable[], kind: Kind, depth: number): string {
 		if (depth <= 0 || chance(0.25)) {
 			return (chance(0.85) ? findReference(variables, kind) : undefined) ?? createLiteral(kind);
 		}
 		const inner = (innerKind: Kind): string => createExpression(variables, innerKind, depth - 1);
+		if (helper?.result.name === kind.name
+			&& chance(0.4)) {
+			return createHelperCall(helper, inner);
+		}
 		const integer = () => inner(integerKind);
 		const float = () => inner(floatKind);
 		const rational = () => inner(rationalKind);
@@ -350,99 +474,99 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 
 		/** Aufrufe, die einen Wert beliebiger Art aus einer Kollektion holen */
 		const selections = [
-			() => `getElement(${inner(listOf(kind))} ${integer()})`,
-			() => `lastElement(${inner(listOf(kind))})`,
-			() => `findFirst(${inner(listOf(kind))} ${overElements(kind, booleanKind)})`,
-			() => `findLast(${inner(listOf(kind))} ${overElements(kind, booleanKind)})`,
-			() => `getField(${inner(dictionaryOf(kind))} ${text()})`,
-			() => `findField(${inner(dictionaryOf(kind))} ${overFields(kind, booleanKind)})`,
+			() => call('getElement', inner(listOf(kind)), integer()),
+			() => call('lastElement', inner(listOf(kind))),
+			() => call('findFirst', inner(listOf(kind)), overElements(kind, booleanKind)),
+			() => call('findLast', inner(listOf(kind)), overElements(kind, booleanKind)),
+			() => call('getField', inner(dictionaryOf(kind)), text()),
+			() => call('findField', inner(dictionaryOf(kind)), overFields(kind, booleanKind)),
 			// Any als Akkumulatortyp macht jeden folgenden Zugriff unprüfbar, deshalb nur mit einem genauen Typ
 			...isScalarKind(kind)
-				? [() => `aggregate(${list()} ${accumulatorTypes[kind.name]} ${inner(kind)} ${callback({ accumulator: kind, value: source, index: integerKind }, kind)})`]
+				? [() => call('aggregate', list(), accumulatorTypes[kind.name], inner(kind), callback({ accumulator: kind, value: source, index: integerKind }, kind))]
 				: [],
 		];
 		const getConstructions = (): (() => string)[] => {
 			switch (kind.name) {
 				case 'integer':
 					return [
-						() => `add(${integer()} ${integer()})`,
-						() => `subtract(${integer()} ${integer()})`,
-						() => `multiply(${integer()} ${integer()})`,
-						() => `modulo(${integer()} ${integer()})`,
-						() => `roundUp(${rational()})`,
-						() => `floatToInteger(${float()} ${pick(['§down§', '§up§', '§nearest§', '§towardZero§'])})`,
-						() => `maxInteger(${integer()} ${integer()})`,
-						() => `length(${list()})`,
-						() => `length(${list()})`,
-						() => `parseInteger(${text()})`,
-						() => `findFirstIndex(${list()} ${overElements(source, booleanKind)})`,
-						() => `findLastIndex(${list()} ${overElements(source, booleanKind)})`,
+						() => call('add', integer(), integer()),
+						() => call('subtract', integer(), integer()),
+						() => call('multiply', integer(), integer()),
+						() => call('modulo', integer(), integer()),
+						() => call('roundUp', rational()),
+						() => call('floatToInteger', float(), pick(['§down§', '§up§', '§nearest§', '§towardZero§'])),
+						() => call('maxInteger', integer(), integer()),
+						() => call('length', list()),
+						() => call('length', list()),
+						() => call('parseInteger', text()),
+						() => call('findFirstIndex', list(), overElements(source, booleanKind)),
+						() => call('findLastIndex', list(), overElements(source, booleanKind)),
 					];
 				case 'float':
 					return [
-						() => `addFloat(${float()} ${float()})`,
-						() => `subtractFloat(${float()} ${float()})`,
-						() => `multiplyFloat(${float()} ${float()})`,
-						() => `divideFloat(${float()} ${float()})`,
-						() => `maxFloat(${float()} ${float()})`,
-						() => `rationalToFloat(${rational()})`,
-						() => `parseFloat(${text()})`,
+						() => call('addFloat', float(), float()),
+						() => call('subtractFloat', float(), float()),
+						() => call('multiplyFloat', float(), float()),
+						() => call('divideFloat', float(), float()),
+						() => call('maxFloat', float(), float()),
+						() => call('rationalToFloat', rational()),
+						() => call('parseFloat', text()),
 					];
 				case 'rational':
 					return [
-						() => `add(${rational()} ${rational()})`,
-						() => `subtract(${rational()} ${rational()})`,
-						() => `multiply(${rational()} ${rational()})`,
-						() => `divide(${rational()} ${rational()})`,
+						() => call('add', rational(), rational()),
+						() => call('subtract', rational(), rational()),
+						() => call('multiply', rational(), rational()),
+						() => call('divide', rational(), rational()),
 					];
 				case 'text':
 					return [
-						() => `combineTexts(${inner(listOf(textKind))} ${text()})`,
-						() => `toLowerCase(${text()})`,
-						() => `toJson(${inner(createKind())})`,
-						() => `compareOrdinal(${text()} ${text()})`,
-						() => `findKey(${dictionary()} ${overFields(source, booleanKind)})`,
+						() => call('combineTexts', inner(listOf(textKind)), text()),
+						() => call('toLowerCase', text()),
+						() => call('toJson', inner(createKind())),
+						() => call('compareOrdinal', text(), text()),
+						() => call('findKey', dictionary(), overFields(source, booleanKind)),
 						() => `§a(${text()})§`,
 					];
 				case 'boolean':
 					return [
-						() => `greaterInteger(${integer()} ${integer()})`,
-						() => `greaterFloat(${float()} ${float()})`,
-						() => `equal(${inner(source)} ${inner(source)})`,
-						() => `not(${boolean()})`,
-						() => `and(${boolean()} ${boolean()})`,
-						() => `or(${boolean()} ${boolean()})`,
-						() => `exists(${list()} ${overElements(source, booleanKind)})`,
-						() => `all(${list()} ${overElements(source, booleanKind)})`,
-						() => `hasField(${dictionary()} ${text()})`,
+						() => call('greaterInteger', integer(), integer()),
+						() => call('greaterFloat', float(), float()),
+						() => call('equal', inner(source), inner(source)),
+						() => call('not', boolean()),
+						() => call('and', boolean(), boolean()),
+						() => call('or', boolean(), boolean()),
+						() => call('exists', list(), overElements(source, booleanKind)),
+						() => call('all', list(), overElements(source, booleanKind)),
+						() => call('hasField', dictionary(), text()),
 					];
 				case 'list':
 					return [
 						() => `[${inner(element)} ${inner(element)}]`,
 						() => `[...${inner(kind)} ${inner(element)}]`,
 						() => `[${inner(element)} ...${inner(kind)}]`,
-						() => `setElement(${inner(kind)} ${integer()} ${inner(element)})`,
-						() => `map(${list()} ${overElements(source, element)})`,
-						() => `filter(${inner(kind)} ${overElements(element, booleanKind)})`,
-						() => `filterMap(${list()} ${overElements(source, element)})`,
-						() => `flatten([${inner(kind)} ${inner(kind)}])`,
-						() => `slice(${inner(kind)} ${integer()}${chance(0.6) ? ` ${integer()}` : ''})`,
-						() => `toList(${inner(dictionaryOf(element))})`,
-						() => `sort(${inner(kind)} (first second) => ${pick(['§less§', '§greater§', '§equal§'])})`,
+						() => call('setElement', inner(kind), integer(), inner(element)),
+						() => call('map', list(), overElements(source, element)),
+						() => call('filter', inner(kind), overElements(element, booleanKind)),
+						() => call('filterMap', list(), overElements(source, element)),
+						() => call('flatten', `[${inner(kind)} ${inner(kind)}]`),
+						() => call('slice', inner(kind), integer(), ...chance(0.6) ? [integer()] : []),
+						() => call('toList', inner(dictionaryOf(element))),
+						() => call('sort', inner(kind), `(first second) => ${pick(['§less§', '§greater§', '§equal§'])}`),
 						...element.name === 'integer'
-							? [() => `range(${integer()} ${integer()})`]
+							? [() => call('range', integer(), integer())]
 							: [],
 						...element.name === 'text'
-							? [() => `splitText(${text()} ${text()})`]
+							? [() => call('splitText', text(), text())]
 							: [],
 					];
 				case 'dictionary':
 					return [
-						() => `setField(${inner(kind)} ${text()} ${inner(element)})`,
-						() => `removeField(${inner(kind)} ${text()})`,
-						() => `mapDictionary(${dictionary()} ${overFields(source, element)})`,
+						() => call('setField', inner(kind), text(), inner(element)),
+						() => call('removeField', inner(kind), text()),
+						() => call('mapDictionary', dictionary(), overFields(source, element)),
 						() => `[...${inner(kind)} b = ${inner(element)}]`,
-						() => `toDictionary(${list()} ${overElements(source, textKind)} ${overElements(source, element)})`,
+						() => call('toDictionary', list(), overElements(source, textKind), overElements(source, element)),
 					];
 				case 'empty':
 				case 'record':
@@ -512,6 +636,11 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 	function createBody(parameters: Variable[]): string[] {
 		const lines: string[] = [];
 		const definitions: Variable[] = [];
+		if (helper) {
+			// Sonst kommt die Hilfsfunktion in den meisten Programmen nicht vor.
+			lines.push(`h = ${createHelperCall(helper, kind => createExpression(parameters, kind, 1))}`);
+			definitions.push({ code: 'h', kind: helper.result });
+		}
 		times(1 + int(2), index => {
 			const variables = [...parameters, ...definitions];
 			const kind = createKind();
@@ -535,17 +664,68 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		return lines;
 	}
 
+	/** `g` mit einem Rest-Parameter, über den der Rumpf verzweigt oder rechnet */
+	function createHelper(): Helper {
+		const singleTypes = times(int(1), createPlainType);
+		const element = createPlainType();
+		const restType = createRestType(element);
+		const result = pick(scalarKinds);
+		const singleNames = singleTypes.map((_type, index) => `s${index}`);
+		const rest: Variable = { code: 'rest', kind: restType.kind };
+		const variables = [...singleTypes.map((type, index) => ({ code: singleNames[index]!, kind: type.kind })), rest];
+		const createResult = (own: Variable[]) => createExpression(own, result, 1);
+		const body = pick([
+			() => [
+				'rest ?',
+				`\t[[]] => ${createResult(variables.slice(0, -1))}`,
+				`\t() => ${createResult([...variables.slice(0, -1), { code: rest.code, kind: listOf(element.kind) }])}`,
+			],
+			() => createBranching('', [rest], variables, createResult, false),
+			() => [createExpression(variables, result, 2)],
+		])();
+		const singlesCode = singleTypes.map((type, index) => `${singleNames[index]!}: ${type.code} `).join('');
+		return {
+			singleNames: singleNames,
+			restName: rest.code,
+			singleKinds: singleTypes.map(type => type.kind),
+			restElement: element.kind,
+			result: result,
+			lines: [`g = (${singlesCode}...${rest.code}: ${restType.code}) =>`, ...body.map(line => `\t${line}`)],
+		};
+	}
+
 	//#endregion Rumpf
 
 	return () => {
 		callbackParameterCount = 0;
+		helper = undefined;
+		helper = chance(0.3)
+			? createHelper()
+			: undefined;
 		const parameters = times(1 + int(2), index => ({ code: parameterNames[index]!, type: createType(2) }));
-		const body = createBody(parameters.map(parameter => ({ code: parameter.code, kind: parameter.type.kind })));
-		allowsLargeNumbers = !body.some(line => line.includes('range('));
+		const rest = chance(0.2)
+			? { code: 'rest', type: createRestType(createType(1)) }
+			: undefined;
+		// Mit Rest-Parameter fällt der letzte einzelne weg, auch der einzige.
+		if (rest) {
+			parameters.pop();
+		}
+		const body = createBody([...parameters, ...rest ? [rest] : []]
+			.map(parameter => ({ code: parameter.code, kind: parameter.type.kind })));
+		const helperLines = helper?.lines ?? [];
+		allowsLargeNumbers = ![...helperLines, ...body].some(line => line.includes('range('));
+		const params = [
+			...parameters.map(parameter => `${parameter.code}: ${parameter.type.code}`),
+			...rest ? [`...${rest.code}: ${rest.type.code}`] : [],
+		];
 		return {
-			head: `f = (${parameters.map(parameter => `${parameter.code}: ${parameter.type.code}`).join(' ')}) =>`,
+			helperLines: helperLines,
+			head: `f = (${params.join(' ')}) =>`,
 			body: body,
-			argumentSets: times(12, () => parameters.map(parameter => parameter.type.createValue())),
+			argumentSets: times(12, () => [
+				...parameters.map(parameter => parameter.type.createValue()),
+				...rest?.type.createElements() ?? [],
+			]),
 		};
 	};
 }

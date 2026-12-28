@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 
 import { checkSoundness, fitsType, SoundnessResult } from '../scripts/soundness-check.js';
-import { createProgramGenerator, TypedValue } from '../scripts/soundness-programs.js';
+import { createProgramGenerator, programToCode, TypedValue } from '../scripts/soundness-programs.js';
 import { createNormalizedUnionType } from './checker/type-algebra.js';
 import {
 	builtinEmpty,
@@ -20,9 +20,9 @@ describe('Soundness', () => {
 		const createProgram = createProgramGenerator(1);
 		const states = { rejected: 0, sound: 0 };
 		for (let index = 0; index < 150; index++) {
-			const { head, body, argumentSets } = createProgram();
-			const code = [head, ...body.map(line => `\t${line}`)].join('\n');
-			const result = checkSoundness(code, argumentSets);
+			const program = createProgram();
+			const code = programToCode(program);
+			const result = checkSoundness(code, program.argumentSets);
 			if (result.state === 'found') {
 				expect.fail(`${code}\n${result.finding.kind}: ${result.finding.detail}`);
 			}

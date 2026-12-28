@@ -210,8 +210,6 @@
 	npm run properties -- --seed 98022
 -checkAssignabilityForParametersWithLeading meldet "not implemented yet" für argumente, die weder kollektion
 	noch offen sind. vermutlich unerreichbar, kein repro bekannt
--soundness-generator (scripts/soundness-programs.ts) erzeugt keine rest-parameter und keine benannten argumente.
-	dass ein leerer rest als leeres array statt Empty ankam, hat er deshalb nicht gefunden
 -verzweigung über benannte argumente gegen einen rest ohne typ: (args = 5) ? (...args) => 1 gilt als
 	abgedeckt (branch-coverage.ts kennt bei Any im rest nur positionen), zur laufzeit passt der zweig nicht,
 	weil 5 keine liste ist, und es kommt Error

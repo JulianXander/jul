@@ -1,5 +1,5 @@
 import { checkSoundness, SoundnessFinding } from './soundness-check.js';
-import { createProgramGenerator, TypedValue } from './soundness-programs.js';
+import { createProgramGenerator, GeneratedProgram, programToCode } from './soundness-programs.js';
 
 /**
  * Sucht Programme, die der Checker ohne Fehler annimmt und die trotzdem ein Ergebnis liefern, das nicht zu ihrem
@@ -66,21 +66,28 @@ function* getSmallerBodies(body: string[]): Generator<string[]> {
 	}
 }
 
+/** Kleinere Programme: ohne Hilfsfunktion oder mit kleinerem Rumpf */
+function* getSmallerPrograms(program: GeneratedProgram): Generator<GeneratedProgram> {
+	if (program.helperLines.length) {
+		yield { ...program, helperLines: [] };
+	}
+	for (const body of getSmallerBodies(program.body)) {
+		yield { ...program, body: body };
+	}
+}
+
 /**
- * Verkleinert den Rumpf, solange ein Fund gleicher Art bleibt. Die Ursache kann dabei wechseln, auch das ist
+ * Verkleinert das Programm, solange ein Fund gleicher Art bleibt. Die Ursache kann dabei wechseln, auch das ist
  * dann ein Fund.
  */
-function shrink(head: string, body: string[], argumentSets: TypedValue[][], finding: SoundnessFinding): Found {
-	let best: Found = { code: [head, ...body.map(line => `\t${line}`)].join('\n'), finding: finding };
-	let current = body;
+function shrink(program: GeneratedProgram, finding: SoundnessFinding): Found {
+	let best: Found = { program: program, finding: finding };
 	for (let isSmaller = true; isSmaller;) {
 		isSmaller = false;
-		for (const candidate of getSmallerBodies(current)) {
-			const code = [head, ...candidate.map(line => `\t${line}`)].join('\n');
-			const result = checkSoundness(code, argumentSets);
+		for (const candidate of getSmallerPrograms(best.program)) {
+			const result = checkSoundness(programToCode(candidate), candidate.argumentSets);
 			if (result.state === 'found' && result.finding.kind === finding.kind) {
-				best = { code: code, finding: result.finding };
-				current = candidate;
+				best = { program: candidate, finding: result.finding };
 				isSmaller = true;
 				break;
 			}
@@ -92,14 +99,13 @@ function shrink(head: string, body: string[], argumentSets: TypedValue[][], find
 //#endregion Verkleinern
 
 interface Found {
-	code: string;
+	program: GeneratedProgram;
 	finding: SoundnessFinding;
 }
 
 /** Bei einem falschen Typ die beteiligten Aufrufe und Operatoren, sonst die Exception */
-function getSignature({ code, finding }: Found): string {
-	const body = code.slice(code.indexOf('\n'));
-	const operations = body.match(/\w+(?=\()|\/|\?|\.\.\./g) ?? [];
+function getSignature({ program, finding }: Found): string {
+	const operations = [...program.helperLines.slice(1), ...program.body].join('\n').match(/\w+(?=\()|\/|\?|\.\.\./g) ?? [];
 	return `${finding.kind} ${finding.cause || [...new Set(operations)].sort().join(' ')}`;
 }
 
@@ -116,7 +122,7 @@ let undecided = 0;
 while (performance.now() - start < seconds * 1000) {
 	const program = createProgram();
 	programs++;
-	const result = checkSoundness([program.head, ...program.body.map(line => `\t${line}`)].join('\n'), program.argumentSets);
+	const result = checkSoundness(programToCode(program), program.argumentSets);
 	if (result.state === 'rejected') {
 		continue;
 	}
@@ -126,20 +132,20 @@ while (performance.now() - start < seconds * 1000) {
 		undecided += result.undecided;
 		continue;
 	}
-	const found = shrink(program.head, program.body, program.argumentSets, result.finding);
+	const found = shrink(program, result.finding);
 	const signature = getSignature(found);
 	const group = groups.get(signature);
 	groups.set(signature, {
 		count: (group?.count ?? 0) + 1,
-		smallest: group && group.smallest.code.length <= found.code.length
+		smallest: group && programToCode(group.smallest.program).length <= programToCode(found.program).length
 			? group.smallest
 			: found,
 	});
 }
 [...groups.values()]
 	.sort((first, second) => second.count - first.count)
-	.forEach(({ count, smallest: { code, finding } }) => {
-		console.log(`\n${count}x ${finding.kind}\n${code}\n${finding.detail.replace(/^/gm, '  ')}`);
+	.forEach(({ count, smallest: { program, finding } }) => {
+		console.log(`\n${count}x ${finding.kind}\n${programToCode(program)}\n${finding.detail.replace(/^/gm, '  ')}`);
 	});
 console.log(`\n${programs} Programme, davon ${accepted} ohne Fehlermeldung, ${calls} Aufrufe geprüft, ${undecided} nicht entscheidbar`);
 console.log(`${groups.size} Ursachen gefunden`);

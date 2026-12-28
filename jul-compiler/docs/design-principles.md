@@ -45,6 +45,14 @@ Realer Nutzen heißt konkret:
 - **Editierbarkeit:** wie lokal eine Änderung bleibt; eine kleine Änderung soll keine
   Umformatierung an anderer Stelle erzwingen.
 
+Schreibaufwand steht nicht auf der Liste. Code schreibt heute meist ein LLM, Tippen kostet fast nichts. Teuer
+bleibt, ihn zu lesen und zu prüfen, auch als Diff. Daraus folgt:
+
+- **Mehr Zeichen sind kein Gegenargument**, wenn sie an der Stelle etwas sagen, das man sonst nachschlagen müsste.
+- **Mehr Zeichen sind eines**, wenn sie nur wiederholen, was schon dasteht: Auch sie müssen gelesen werden.
+- **Eine kleine Änderung soll ein kleiner Diff bleiben.** Eine Regel, nach der eine Umbenennung oder ein neuer
+  Parameter viele andere Stellen anfasst, kostet bei jedem Review.
+
 #### Details
 
 - **Realer Anlass:** Ein Konstrukt wird eingeführt, verboten oder umgebaut, weil ein realer Fall
@@ -154,7 +162,7 @@ Umstellung der gesamten Codebasis (die Klammer-Regel brauchte ein Migrationswerk
 
 ### 5. Endzustand
 
-Umstellungskosten sind kein Kriterium. Zu bewerten ist allein, welche Sprache dauerhaft besser zu schreiben und zu erklären ist.
+Umstellungskosten sind kein Kriterium. Zu bewerten ist allein, welche Sprache dauerhaft besser zu lesen, zu ändern und zu erklären ist.
 
 #### Details
 
