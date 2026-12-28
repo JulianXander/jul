@@ -1964,36 +1964,109 @@ function dereferenceParameterFromArgumentType(
 	if (prefixArgumentType && paramIndex === 0) {
 		return prefixArgumentType;
 	}
-	if (argsType.julType === 'empty') {
-		return undefined;
+	return getArgumentFromCollection(
+		argsType,
+		parameterReference.name,
+		prefixArgumentType ? paramIndex - 1 : paramIndex);
+}
+
+/**
+ * Der Teil einer Argumentliste, der zu einem Parameter gehört: bei Positionen der an seiner Stelle, bei
+ * benannten Argumenten der unter seinem Namen. undefined, wenn er sicher fehlt. Kann er je nach Länge
+ * oder Zweig fehlen, enthält der Typ Empty. Hat eine Quelle keine Positionen, ist er Any (der Spread
+ * eines Dictionaries, gemeldet an der Aufrufstelle).
+ */
+function getArgumentFromCollection(
+	argsType: ResolvedType,
+	name: string,
+	index: number,
+): CompileTimeType | undefined {
+	if (argsType.julType === 'tuple') {
+		return argsType.ElementTypes[index];
 	}
-	switch (argsType.julType) {
-		case 'dictionaryLiteral': {
-			const referenceName = parameterReference.name;
-			// Das Argument selbst ist der Wert des Parameters, wie beim Tuple.
-			return getOwnField(argsType.FieldTypes, referenceName);
-		}
-		case 'tuple': {
-			// TODO dereference nested path
-			// const referenceName = parameterReference.path[0].name;
-			const argIndex = prefixArgumentType
-				? paramIndex - 1
-				: paramIndex;
-			return argsType.ElementTypes[argIndex];
-		}
-		case 'function':
-			// Wenn der Parameter ein Callback ist und sein Typ dereferenziert wird (z. B. TypeOf(callback)/ReturnType),
-			// muss der ReturnType der Funktion extrahiert werden, nicht die Funktion selbst.
-			return argsType.ReturnType;
-		case 'list':
-			// Eine List hat keine bekannte Länge, aber alle Elemente haben denselben Typ.
-			// Wenn Argumente als Spread hereinkommen (...values), hat jedes Argument den ElementType.
-			// Der erste Parameterindex (0) ist nach prefixArgument (falls vorhanden), alle anderen
-			// sind Spread-Elemente und haben also den ElementType.
-			return argsType.ElementType;
-		default:
-			return argsType;
+	if (argsType.julType === 'dictionaryLiteral') {
+		return getOwnField(argsType.FieldTypes, name);
 	}
+	// Ein Spread ist eine Aneinanderreihung. Eine Quelle mit offener Form wird über die Zugriffe auf
+	// sie beschrieben, so bleibt der Teil an ihren Parameter gebunden.
+	const sources = argsType.julType === 'concat'
+		? argsType.Sources
+		: [argsType];
+	return getPositionalArgumentFromSources(
+		sources.map(source => hasOpenShape(source)
+			? resolveAlias(describeCollectionByAccesses(source))
+			: resolveConcatSource(source)),
+		index);
+}
+
+/**
+ * Abgezählt wird über die Quellen hinweg. Eine List hat mindestens ein Element, die Position dahinter
+ * liegt also in ihr oder, je nach ihrer Länge, an einer früheren Stelle der folgenden Quellen.
+ */
+function getPositionalArgumentFromSources(
+	sources: ResolvedType[],
+	index: number,
+): CompileTimeType | undefined {
+	const known = new Map<string, CompileTimeType | undefined>();
+	const getFrom = (sourceIndex: number, remainingIndex: number): CompileTimeType | undefined => {
+		const source = sources[sourceIndex];
+		if (!source) {
+			return undefined;
+		}
+		// Mehrere Wege führen zur selben Stelle, ohne Merken wüchse ihre Zahl mit jeder Quelle.
+		const key = `${sourceIndex} ${remainingIndex}`;
+		if (known.has(key)) {
+			return known.get(key);
+		}
+		const result = getFromSource(source, sourceIndex, remainingIndex);
+		known.set(key, result);
+		return result;
+	};
+	const getFromSource = (
+		source: ResolvedType,
+		sourceIndex: number,
+		remainingIndex: number,
+	): CompileTimeType | undefined => {
+		switch (source.julType) {
+			case 'empty':
+				return getFrom(sourceIndex + 1, remainingIndex);
+			case 'tuple': {
+				const length = source.ElementTypes.length;
+				return remainingIndex < length
+					? source.ElementTypes[remainingIndex]
+					: getFrom(sourceIndex + 1, remainingIndex - length);
+			}
+			case 'list': {
+				const behindList = Array.from(
+					{ length: remainingIndex },
+					(_, nextIndex) => getFrom(sourceIndex + 1, nextIndex));
+				return unionOfArguments([source.ElementType, ...behindList]);
+			}
+			case 'or':
+				return unionOfArguments(source.ChoiceTypes.map(choice =>
+					getFromSource(resolveAlias(choice), sourceIndex, remainingIndex)));
+			case 'and': {
+				// Jeder Operand beschreibt denselben Wert, sein Teil liegt also in jedem Ergebnis.
+				const parts = source.ChoiceTypes.map(operand =>
+					getFromSource(resolveAlias(operand), sourceIndex, remainingIndex));
+				return parts.every(part => part === undefined)
+					? undefined
+					: createNormalizedIntersectionType(parts.map(part => part ?? builtinEmpty));
+			}
+			case 'never':
+				return builtinNever;
+			default:
+				return builtinAny;
+		}
+	};
+	return getFrom(0, index);
+}
+
+/** Die Union der Teile, ein fehlender ist Empty. undefined, wenn er überall fehlt. */
+function unionOfArguments(parts: (CompileTimeType | undefined)[]): CompileTimeType | undefined {
+	return parts.some(isDefined)
+		? createNormalizedUnionType(parts.map(part => part ?? builtinEmpty))
+		: undefined;
 }
 
 /**

@@ -6432,6 +6432,32 @@ r: [1] = 1.f(args = [2])`, [ErrorCode.discardedValue]);
 		expectCheck(`f = (a: Integer ...args: Or([] List(Any))) => args
 r: [2 3] = 1.f(args = [2 3])`, { errors: [] });
 	});
+	// Bei einem Spread bekommt jeder Parameter das Element an seiner Stelle, nicht die Kollektion.
+	it('spread-of-list-gives-first-element', () => {
+		expectCheck(`g = (a: Any) => a
+f = (xs: List(Integer)) => g(...xs)
+r: Integer = f([1 2])`, { errors: [] });
+		expectErrorCodes(`g = (a: Any) => a
+f = (xs: List(Integer)) => length(g(...xs))`, [ErrorCode.argumentTypeMismatch]);
+	});
+	it('spread-of-list-gives-optional-second-element', () => {
+		expectErrorCodes(`g = (a: Any b: Any) => b
+f = (xs: List(Integer)) :> Integer => g(...xs)`, [ErrorCode.returnTypeMismatch]);
+		expectCheck(`g = (a: Any b: Any) => b
+f = (xs: List(Integer)) :> Or([] Integer) => g(...xs)`, { errors: [] });
+	});
+	it('spread-of-tuple-gives-element-at-position', () => {
+		expectCheck(`g = (a: Any b: Any) => b
+f = (xs: [Integer Text]) :> Text => g(...xs)`, { errors: [] });
+	});
+	it('spread-behind-argument-shifts-positions', () => {
+		expectCheck(`g = (a: Any b: Any) => b
+f = (xs: List(Integer)) :> Integer => g(§a§ ...xs)`, { errors: [] });
+	});
+	it('spread-of-union-distributes-over-choices', () => {
+		expectCheck(`g = (a: Any b: Any) => b
+f = (xs: Or([Integer] [Text Text])) :> Or([] Text) => g(...xs)`, { errors: [] });
+	});
 	// Positionen hat nur ein Tupeltyp.
 	it('index-on-type-without-positions', () => {
 		expectErrorCodes('r = Integer/1', [ErrorCode.dereferenceFailed]);

@@ -58,12 +58,11 @@ interface ParameterNames {
 	restName: string | undefined;
 }
 
-/** Eine Funktion mit Rest-Parameter, die vor `f` steht und darin aufgerufen wird */
-interface Helper extends ParameterNames {
-	singleKinds: Kind[];
-	restElement: Kind;
+/** Eine Funktion, die vor `f` steht und darin aufgerufen wird */
+interface Helper {
 	result: Kind;
 	lines: string[];
+	writeCall: (createArgument: (kind: Kind) => string) => string;
 }
 
 export interface GeneratedProgram {
@@ -429,15 +428,6 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		}
 	}
 
-	function createHelperCall({ singleKinds, restElement, ...names }: Helper, createArgument: (kind: Kind) => string): string {
-		return writeCall('g', names, [
-			...singleKinds.map(createArgument),
-			...chance(0.3)
-				? [`...${createArgument(listOf(restElement))}`]
-				: times(int(2), () => createArgument(restElement)),
-		]);
-	}
-
 	function createExpression(variables: Variable[], kind: Kind, depth: number): string {
 		if (depth <= 0 || chance(0.25)) {
 			return (chance(0.85) ? findReference(variables, kind) : undefined) ?? createLiteral(kind);
@@ -445,7 +435,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		const inner = (innerKind: Kind): string => createExpression(variables, innerKind, depth - 1);
 		if (helper?.result.name === kind.name
 			&& chance(0.4)) {
-			return createHelperCall(helper, inner);
+			return helper.writeCall(inner);
 		}
 		const integer = () => inner(integerKind);
 		const float = () => inner(floatKind);
@@ -638,7 +628,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		const definitions: Variable[] = [];
 		if (helper) {
 			// Sonst kommt die Hilfsfunktion in den meisten Programmen nicht vor.
-			lines.push(`h = ${createHelperCall(helper, kind => createExpression(parameters, kind, 1))}`);
+			lines.push(`h = ${helper.writeCall(kind => createExpression(parameters, kind, 1))}`);
 			definitions.push({ code: 'h', kind: helper.result });
 		}
 		times(1 + int(2), index => {
@@ -665,7 +655,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 	}
 
 	/** `g` mit einem Rest-Parameter, über den der Rumpf verzweigt oder rechnet */
-	function createHelper(): Helper {
+	function createRestHelper(): Helper {
 		const singleTypes = times(int(1), createPlainType);
 		const element = createPlainType();
 		const restType = createRestType(element);
@@ -685,12 +675,36 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		])();
 		const singlesCode = singleTypes.map((type, index) => `${singleNames[index]!}: ${type.code} `).join('');
 		return {
-			singleNames: singleNames,
-			restName: rest.code,
-			singleKinds: singleTypes.map(type => type.kind),
-			restElement: element.kind,
 			result: result,
 			lines: [`g = (${singlesCode}...${rest.code}: ${restType.code}) =>`, ...body.map(line => `\t${line}`)],
+			writeCall: createArgument => writeCall('g', { singleNames: singleNames, restName: rest.code }, [
+				...singleTypes.map(type => createArgument(type.kind)),
+				...chance(0.3)
+					? [`...${createArgument(listOf(element.kind))}`]
+					: times(int(2), () => createArgument(element.kind)),
+			]),
+		};
+	}
+
+	/**
+	 * `g`, das einen seiner Parameter zurückgibt: Der Rückgabetyp hängt vom Argument ab. Aufgerufen meist mit
+	 * einem Spread, der auch zu kurz oder zu lang sein kann, deshalb darf jeder Parameter Empty sein.
+	 */
+	function createSelectingHelper(): Helper {
+		const element = createPlainType();
+		const singleNames = times(1 + int(2), index => `s${index}`);
+		const typeCode = pick(['Any', `Or([] ${element.code})`]);
+		const selected = pick(singleNames);
+		const createSpread = (createArgument: (kind: Kind) => string) => `...${createArgument(listOf(element.kind))}`;
+		return {
+			result: element.kind,
+			lines: [`g = (${singleNames.map(name => `${name}: ${typeCode}`).join(' ')}) => ${selected}`],
+			writeCall: createArgument => chance(0.2)
+				? writeCall('g', { singleNames: singleNames, restName: undefined }, singleNames.map(() => createArgument(element.kind)))
+				: `g(${[
+					...times(int(singleNames.length - 1), () => createArgument(element.kind)),
+					...times(1 + int(1), () => createSpread(createArgument)),
+				].join(' ')})`,
 		};
 	}
 
@@ -700,7 +714,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		callbackParameterCount = 0;
 		helper = undefined;
 		helper = chance(0.3)
-			? createHelper()
+			? pick([createRestHelper, createSelectingHelper])()
 			: undefined;
 		const parameters = times(1 + int(2), index => ({ code: parameterNames[index]!, type: createType(2) }));
 		const rest = chance(0.2)

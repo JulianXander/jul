@@ -43,7 +43,9 @@ globales Budget pro Check-Lauf (`resetFoldBudget`), das ein erschöpftes Budget 
 gefaltet" übersetzt, ohne Diagnose.
 
 Bewusst nicht enthalten: **keine Durchsetzung von Purity in der Zuweisbarkeit** — `pure` ist Anzeige
-und Faltungsbedingung, keine Anforderung, die einen Aufruf ablehnen könnte.
+und Faltungsbedingung, keine Anforderung, die einen Aufruf ablehnen könnte. Eine unreine Funktion passt also auf einen
+Parameter `(x: Integer) -> Integer`. Geprüft am 28.12.2026: Der Emitter führt solche Aufrufe trotzdem alle aus, auch wenn
+ihr Ergebnis ungenutzt oder ein Literaltyp ist.
 
 ## Offen
 

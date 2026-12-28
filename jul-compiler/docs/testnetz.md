@@ -88,7 +88,8 @@ der Bereiche und nur bei gleicher Stichprobengröße.
   werden miteinander verglichen. Manche Fälle sind einzeln deutlich schneller (`float-arithmetic/scale` etwa
   2 statt 7 ms), der Alarm ist dann falsch. Vor einem Schluss daraus abwechselnd alt gegen neu messen.
 - **Soundness:** Der Test findet nur, was der Generator erzeugt. Es fehlen Streams, Regex, Error-Werte als
-  Argument, Prädikate als Typ, Imports, `assume` und eigene generische Funktionen. Bei Funktionen als Ergebnis und bei
+  Argument, Prädikate als Typ, Imports, `assume` und eigene generische Funktionen,
+  abgedeckt ist davon nur, dass eine Funktion einen ihrer Parameter zurückgibt. Bei Funktionen als Ergebnis und bei
   offenen Längen entscheidet der Wert allein nicht über den Typ, solche Aufrufe zählt das Skript als „nicht
   entscheidbar“.
 - **Branching über einen Typ, der `Any` enthält** (`List(Any)` mit dem Kopf `[List(Integer)]`): gilt ohne

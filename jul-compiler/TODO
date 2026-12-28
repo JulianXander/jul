@@ -61,7 +61,7 @@
 	-tipp-simulation: eine datei zeichen für zeichen aufbauen und jedes präfix prüfen (wirft nicht, wird fertig), billig und nah am tippen im editor
 	-language server: hover, vervollständigung, definition und umbenennen an zufälligen stellen gültiger und veränderter dateien
 -soundness-test (docs/testnetz.md), offen:
-	-generator um streams, regex, error-werte, prädikate als typ, assume und eigene generische funktionen erweitern
+	-generator um streams, regex, error-werte, prädikate als typ, assume und eigene generische funktionen (mehr als einen parameter zurückgeben) erweitern
 	-branching über einen typ, der Any enthält (List(Any) mit dem kopf [List(Integer)]), gilt ohne auffangzweig als erschöpfend, der mögliche Error fehlt im typ. bei Any selbst steht er darin
 -formatter:
 	-roundtrip-test: umbrechen, signal entfernen, zusammenziehen ergibt den ausgangstext
@@ -206,8 +206,6 @@
 -unerreichbar: ein kopf mit Any an einer stelle gilt dort nie als disjunkt (areTypesDisjoint), nach
 	erschöpfenden köpfen ist (first second) ? [Empty Text] [Integer Text] [Any Any] deshalb nicht
 	unerreichbar, mit first: Or([] Integer), second: Text. nur ein catchAll fragt, ob der rest leer ist
--Or(And(Any Not(false)) Not(false)) hängt von der reihenfolge ab, gefunden von
-	npm run properties -- --seed 98022
 -checkAssignabilityForParametersWithLeading meldet "not implemented yet" für argumente, die weder kollektion
 	noch offen sind. vermutlich unerreichbar, kein repro bekannt
 -verzweigung über benannte argumente gegen einen rest ohne typ: (args = 5) ? (...args) => 1 gilt als

@@ -1,69 +1,51 @@
 # Audit des Typsystems
 
-Stand 2026-10-25. Grundlage: `syntax-tree.ts` (Typdarstellung) und `checker/type-algebra.ts`
-(Platzhalter, Normalisierung, `typeEquals`, Zuweisbarkeit, Caches), `checker.ts` nur stichprobenartig.
-Was [kritische-bewertung.md](../backlog/kritische-bewertung.md) schon festhält, steht hier nicht noch einmal. Jedes Repro ist gegen den Stand dieses Datums geprüft.
-
-Aus dem Audit bereits umgesetzt: offene Typen als
-Ziel rigid (`TypeOf(x)` im Rumpf ist nicht seine Schranke), Prüfung der Argumente beim Aufruf
-einer übergebenen Funktion, einheitliches Aufschieben von Zugriffen auf offene Rechnungen,
-`valueAsType` statt `deferValueOf`. `And` mit mehr als zwei Operanden wird inzwischen normalisiert.
-Ein Feld eines `Dictionary(X)` hat den Typ `Or([] X)`.
-Die Tiefenbremse in `checkAssignability` liefert seit dem 27.12.2026 `'unknown'` statt eines Fehlers.
+Erhoben am 25.10.2026, jeder Punkt am 28.12.2026 neu geprüft. Grundlage: `syntax-tree.ts` (Typdarstellung),
+`checker/type-algebra.ts` (Platzhalter, Normalisierung, `typeEquals`, Zuweisbarkeit, Caches), `checker.ts` stichprobenartig.
+Abgearbeitet wird in der Reihenfolge der Abschnitte, je Punkt zuerst ein roter Test.
 
 ## Soundness-Lücken
 
-Falscher Code geht ohne Meldung durch, oder der Checker behauptet einen Typ, den die Laufzeit nicht
-liefert.
+Falscher Code geht ohne Meldung durch, oder der Checker behauptet einen Typ, den die Laufzeit nicht liefert.
 
-| # | Repro | Ursache |
-|---|---|---|
-| 1 | `f = (g: (x: Integer) -> Integer) => g(1)` und `f((x: Integer) => [currentDate() x]/2)`: keine Meldung | Die Reinheit (`->`, `~>`, `:>`) zählt in der Zuweisbarkeit von Funktionen nicht (`checkAssignabilityByStructure`, Fall `function`), nur in `typeEquals`. Eine unreine Funktion passt auf einen reinen Parameter. Ungeprüft: ob das Constant Folding sie dann zur Compilezeit auswertet. |
-| 2 | `first = (a: Integer ...rest: Any) :> TypeOf(a) => a`, `pick = (xs: [Integer Text]) => first(...xs)`: Rückgabetyp `Concat(TypeOf(xs))`, also die ganze Kollektion statt ihres ersten Elements | `dereferenceParameterFromArgumentType` gibt im `default`-Zweig die ganze Argumentkollektion als Typ des Parameters zurück, etwa wenn sie ein `concat` aus einem Spread ist. Mit konstanten Argumenten verdeckt das Constant Folding den Fehler (`pick([1 2])` ergibt `1`). Derselbe Zweig behandelt auch `or` falsch: Eine Union von Kollektionen müsste sich über ihre Choices verteilen. |
-| 4 | `Or(Stream(1) Stream(2))` wird zu `Stream(Or(1 2))` | Das Zusammenfassen in `createNormalizedUnionTypeUncached` ist laut eigenem Kommentar inhaltlich falsch. Wer liest, bekommt eine Obermenge, das ist harmlos. Zusammen mit Punkt 5 ist es nur deshalb harmlos, weil ein offener Werttyp als Ziel jetzt rigid ist. |
-| 5 | `Stream` wird kovariant geprüft (Fall `stream` in `checkAssignabilityByStructure`), obwohl `push` in ihn schreibt | Geschlossen, seit offene Ziele rigid sind, soweit gemessen: `push(s$ §a§)` mit `s$: Stream(Or(Integer Text))` meldet jetzt, dass `§a§` nicht zu `TypeOf(s$)/ValueType` passt. Folge: In einen Stream-Parameter lässt sich nur ein Wert vom Typ `TypeOf(s$)/ValueType` schieben, nicht einer seiner Schranke. Offen ist, ob eine andere schreibende Stelle die Kovarianz noch ausnutzt. |
+1. **Ein Stream lässt sich über einen weiteren Typ falsch beschreiben.** `s$: Stream(Or(Integer Text)) = t$` mit
+   `t$: Stream(Integer)`, danach `push(s$ §a§)`: keine Meldung, in `t$` steht ein Text. Ebenso über einen
+   Rückgabetyp. `Stream` ist kovariant, obwohl `push` hineinschreibt. Bei Parametern, Feldern und Listenelementen
+   fängt es der offene Werttyp ab (`TypeOf(s$)/ValueType`). Das Zusammenfassen von `Or(Stream(1) Stream(2))` zu
+   `Stream(Or(1 2))` hängt an derselben Frage. Braucht eine Entscheidung: invariant prüfen, oder Lesen und Schreiben im Typ
+   trennen.
+
+## Absturz
+
+2. **Ein Parameter mit sich selbst als Typ wirft einen Stapelüberlauf,** sobald auf ihn zugegriffen wird: `g = (x: x) =>` mit
+   `x/h` im Rumpf. Die Schranke von `x` verweist wieder auf `x`, `upperBoundOf` steigt endlos ab. `(x: TypeOf(x))` und
+   `(x: x) => x` laufen durch. Gefunden vom Fuzzer (Seed 371).
 
 ## Inkonsistenzen
 
-- **Eine Rechenregel fehlt zwischen offenen Typen.** `xs/1` gegen `TypeOf(xs)/ElementType` ist für
-  eine List dasselbe Element, gilt aber nur als unbekannt. Solange das so bleibt, bleibt auch die
-  Prüfung im Rumpf an solchen Stellen stumm.
-- **„Offen“ hat zwei Antworten.** `awaitsCallSite` fragt „wartet der Typ als Ganzes?“, `containsPlaceholder`
-  „enthält er etwas, das ein Aufruf ersetzt?“. Ein Dictionary-Literal setzt `awaitsCallSite` bewusst nie,
-  auch wenn ein Feld offen ist. Wer das Flag liest, muss wissen, welche Frage er stellt.
-
-## Architektur
-
-- **Die Typalgebra hängt am Codegenerator und an der Runtime.** `type-algebra.ts` importiert
-  `constant-folding.ts`, das `emitter.ts` und `runtime.ts` importiert. `tryFoldPredicate` führt während
-  einer Zuweisbarkeitsprüfung Nutzercode aus. Damit hängt die Antwort auf „passt A zu B?“ am
-  erzeugten JS.
-- **Cachebarkeit über einen globalen Zähler.** `resultContext.dependence` wird an über 20 Stellen
-  erhöht, dazu kommen Tiefenzähler, Alias-Stapel und Expansionsbudgets als Modulvariablen. Fehlt ein
-  `++`, landet still ein falscher Eintrag im Cache, und kein Test bemerkt es zuverlässig.
-- **Anzeigedaten stecken im Schlüssel fürs Interning.** `aliasName` und `declaration` gehören zum
-  Schlüssel. Strukturell gleiche Typen sind deshalb verschiedene Objekte, `===` und die Caches nach
-  Id treffen nicht, und `typeEquals` bleibt überall nötig. Funktionstypen werden gar nicht interniert.
+3. **`Or(And(Any Not(false)) Not(false))` hängt von der Reihenfolge ab:** einmal `And(Any Not(false))`, einmal `Not(false)`.
+   Gefunden von `npm run properties -- --seed 98022`.
+4. **`xs/1` passt nicht nachweislich auf `TypeOf(xs)/ElementType`,** obwohl es für eine List dasselbe Element ist. Gemeldet
+   wird JUL5010 mit dem unverständlichen Text „Can not prove that Integer is assignable to Integer“.
 
 ## Performance
 
-- **Die Deduplizierung einer Union ist ohne Obergrenze quadratisch.** `subtypeReductionLimit` begrenzt
-  nur `removeSubtypes`, nicht die paarweisen `typeEquals` davor. An dieser Stelle lag der Vorfall
-  3,6 s → 14,4 s. Die Choices werden zudem nicht sortiert: `Or(1 2)` und `Or(2 1)`
-  sind verschiedene Objekte mit verschiedenen Cache-Schlüsseln. Mit Interning ohne Anzeigedaten und
-  sortierten Choices ginge die Deduplizierung über ein Set in linearer Zeit.
-- **Vergleiche rekursiver Typen werden nie gecacht.** Jede koinduktive Annahme erhöht `dependence`,
-  damit fällt auch der ganze äußere Vergleich aus dem Cache. Typen wie ein Baum oder JSON werden bei
-  jedem Vergleich neu durchgerechnet. TypeScript merkt sich solche Ergebnisse, sobald der äußerste
-  Vergleich fertig ist.
-- **Die Ids wachsen im Language Server ohne Ende.** `nextTypeId` wird nie zurückgesetzt, ab
-  `maxCacheableId = 2^26` schalten sich Union- und Intersection-Cache still ab. Gemessen an yugioh:
-  81.627 Ids je vollem Lauf, 6.004 je Neuprüfung von `main.jul`. Das reicht für rund 800 volle Läufe
-  oder grob 11.000 Änderungen in einer Sitzung.
-- **Jeder `loadFile` leert alle Caches.** Im Language Server beginnt damit jeder Tastendruck mit
-  leerem Cache, und die Typen der core-lib sind danach nicht mehr dieselben Objekte wie neu gebaute.
+5. **Die Ids wachsen im Language Server ohne Ende,** ab `maxCacheableId = 2^26` schalten sich Union- und Intersection-Cache
+   still ab. Gemessen an yugioh: 128.600 Ids je vollem Lauf, 30.000 je Neuprüfung von `game-logic.jul`, 5.800 je
+   Neuprüfung von `main.jul`. Das sind rund 2.200 Änderungen an `game-logic.jul` in einer Sitzung.
+6. **Die Deduplizierung einer Union ist quadratisch.** `subtypeReductionLimit` begrenzt nur `removeSubtypes`, nicht die paarweisen
+   `typeEquals` davor: 47 ms bei 500 Tupeln, 2,9 s bei 4000.
+7. **Jeder `loadFile` und `recheckFile` leert alle Caches.** Eine Neuprüfung von `main.jul` dauert rund 95 ms, von
+   `game-logic.jul` rund 310 ms.
+8. **Vergleiche rekursiver Typen werden nicht gecacht,** jede koinduktive Annahme erhöht `dependence`. Bei einem kleinen
+   Baumtyp kostet jeder Vergleich 13 Schritte statt einem Nachschlagen, das ist bisher nicht spürbar.
 
-## Nebenbei
+## Architektur
 
-[kritische-bewertung.md](../backlog/kritische-bewertung.md) nennt für `checker.ts` noch rund 8.900 Zeilen.
-Am Stand dieses Audits waren es rund 5.000, dazu rund 5.650 in `type-algebra.ts`. Am 19.12.2026: 6.366 in `checker.ts`, 6.804 in `type-algebra.ts`.
+9. **Die Zuweisbarkeit führt Nutzercode aus.** `tryFoldPredicate` baut in der Typalgebra über `constant-folding.ts` einen
+   JS-Callable. Den Emitter importiert sie nicht mehr, er wird hereingereicht, die Antwort auf „passt A zu B?“ hängt aber
+   weiter am erzeugten JS.
+10. **Cachebarkeit über einen globalen Zähler.** `resultContext.dependence` wird an über 20 Stellen erhöht. Fehlt ein `++`,
+    landet still ein falscher Eintrag im Cache, und kein Test bemerkt es zuverlässig.
+11. **Anzeigedaten stecken im Schlüssel fürs Interning** (`aliasName`, `declaration`). Strukturell gleiche Typen sind deshalb
+    verschiedene Objekte, und `typeEquals` bleibt überall nötig. Hängt mit der Deduplizierung einer Union zusammen.
