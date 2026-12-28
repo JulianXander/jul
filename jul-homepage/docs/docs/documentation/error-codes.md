@@ -2024,6 +2024,21 @@ Gemeint war das Float-Literal:
 NonHalf = And(Float Not(0.5f))
 ```
 
+### JUL5158 — Typfunktion wird ausgewertet {#jul5158}
+
+`type` · `error` · `'Concat' is computed by the checker only. It is allowed in a return type and in the type of a definition.`
+
+`Concat`, `MapElements`, `Add`, `Subtract` und `FloatResult` gibt es zur Laufzeit nicht. Sie stehen im
+Rückgabetyp einer Funktion oder im Typ einer Definition, nicht als Wert, Parametertyp oder Zweigkopf.
+
+```jul
+Pair = Concat([Integer] [Text])                                     # Fehler
+f = (x: Concat([Integer] [Text])) => x                              # Fehler
+join = (a: List(Any) b: List(Any)) :> Concat(TypeOf(a) TypeOf(b)) =>
+	[...a ...b]
+pair: Concat([Integer] [Text]) = [1 §a§]
+```
+
 ### JUL5160 — Zugriff im Typ nicht gefunden {#jul5160}
 
 `type` · `error` · `Failed to dereference … in type …`

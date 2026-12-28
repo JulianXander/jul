@@ -938,3 +938,6 @@
 2026-12-28 07:50:46	2b9c0c9b+	-	ADV-DEV-56627	yugioh	parse+check	1	29549.65	29549.65	29549.65	Typwert-Zugriff, Grenzen, Never in Spreads, abdeckende Zahlbereiche
 2026-12-28 07:50:46	2b9c0c9b+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1547.37	1666.98	1666.98	Typwert-Zugriff, Grenzen, Never in Spreads, abdeckende Zahlbereiche
 2026-12-28 07:50:46	2b9c0c9b+	-	ADV-DEV-56627	yugioh	parse	10	119.04	128.92	128.92	Typwert-Zugriff, Grenzen, Never in Spreads, abdeckende Zahlbereiche
+2026-12-28 08:19:13	ed21bdb4+	-	ADV-DEV-56627	yugioh	parse+check	1	29249.95	29249.95	29249.95	Error bei Any ohne Auffangzweig, JUL5158
+2026-12-28 08:19:13	ed21bdb4+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1701.89	1853.52	1853.52	Error bei Any ohne Auffangzweig, JUL5158
+2026-12-28 08:19:13	ed21bdb4+	-	ADV-DEV-56627	yugioh	parse	10	131.59	164.29	164.29	Error bei Any ohne Auffangzweig, JUL5158

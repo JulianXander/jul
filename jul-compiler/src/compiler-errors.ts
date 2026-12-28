@@ -402,6 +402,11 @@ export enum ErrorCode {
 	 * (And(Float Not(0.5)), 0.5 ist eine Fraction). Meist ein Versehen im Typ.
 	 */
 	ineffectiveNot = 5157,
+	/**
+	 * Eine Typfunktion, die nur der Checker rechnet (Concat, MapElements, Add, Subtract, FloatResult), steht an
+	 * einer Stelle, die zur Laufzeit ausgewertet wird. Dort wirft sie.
+	 */
+	typeFunctionEvaluated = 5158,
 	dereferenceFailed = 5160,
 	/**
 	 * Eine Definition nennt sich selbst, ohne dass ein datentragender Konstruktor dazwischenliegt.
@@ -567,6 +572,7 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.isOutsideNativeSignature]: { type: 'type', severity: 'error' },
 	[ErrorCode.branchingFallback]: { type: 'type', severity: 'hint' },
 	[ErrorCode.ineffectiveNot]: { type: 'type', severity: 'warning' },
+	[ErrorCode.typeFunctionEvaluated]: { type: 'type', severity: 'error' },
 	[ErrorCode.dereferenceFailed]: { type: 'type', severity: 'error' },
 	[ErrorCode.circularTypeDefinition]: { type: 'type', severity: 'error' },
 	[ErrorCode.regexInterpolationNotRegex]: { type: 'type', severity: 'error' },

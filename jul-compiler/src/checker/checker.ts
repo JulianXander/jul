@@ -332,6 +332,11 @@ const directCallOnlyBuiltins = new Map<string, ErrorCode>([
 	['assume', ErrorCode.assumeNotCalled],
 	['assert', ErrorCode.assertNotCalled],
 ]);
+/**
+ * Typfunktionen ohne Implementierung in der Runtime: Der Checker rechnet sie, ausgewertet werfen sie. Is ist
+ * noch enger begrenzt, siehe isOutsideNativeSignature.
+ */
+const checkerOnlyTypeFunctions: ReadonlySet<string> = new Set(['Add', 'Concat', 'FloatResult', 'MapElements', 'Subtract']);
 
 /**
  * Stream(ValueType) und FiniteStream(ValueType): dieselbe Typfunktion, nur das Merkmal finite
@@ -3867,6 +3872,18 @@ function inferType(
 					endColumnIndex: expression.endColumnIndex,
 				});
 			}
+			if (isBuiltIn
+				&& checkerOnlyTypeFunctions.has(name)
+				&& !isInErasedType(expression)) {
+				errors.push({
+					code: ErrorCode.typeFunctionEvaluated,
+					message: `'${name}' is computed by the checker only. It is allowed in a return type and in the type of a definition.`,
+					startRowIndex: expression.startRowIndex,
+					startColumnIndex: expression.startColumnIndex,
+					endRowIndex: expression.endRowIndex,
+					endColumnIndex: expression.endColumnIndex,
+				});
+			}
 			if (!found) {
 				errors.push({
 					code: ErrorCode.notDefined,
@@ -5344,6 +5361,38 @@ function isCalledFunction(reference: ParseReference): boolean {
 	const parent = reference.parent;
 	return parent?.type === 'functionCall'
 		&& parent.functionExpression === reference;
+}
+
+/**
+ * Steht der Ausdruck in einem Typ, den der Emitter weglässt? Das sind der Rückgabetyp, der Typ einer Definition
+ * und ein Funktionstyp, der im JS nur als „ist eine Funktion“ ankommt, dazu ein bedingter Typ (`:?`), den es
+ * nur im Rückgabetyp gibt. Ein Parametertyp und ein Zweigkopf
+ * werden dagegen zur Laufzeit ausgewertet.
+ */
+function isInErasedType(expression: ParseExpression): boolean {
+	let child: unknown = expression;
+	for (let parent = expression.parent; parent; child = parent, parent = parent.parent) {
+		switch (parent.type) {
+			case 'functionTypeLiteral':
+			case 'typeBranching':
+				return true;
+			case 'functionLiteral':
+				if (parent.returnType === child) {
+					return true;
+				}
+				// Ein Zweig von :? ist auch ein Funktionsliteral, sein Rumpf ist ein Typ.
+				if (parent.parent?.type !== 'typeBranching') {
+					return false;
+				}
+				break;
+			case 'definition':
+			case 'destructuringField':
+				return parent.typeGuard === child;
+			default:
+				break;
+		}
+	}
+	return false;
 }
 
 /**

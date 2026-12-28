@@ -17,6 +17,7 @@ import {
 	resolveAlias,
 	awaitsCallSite,
 	describeCollectionByAccesses,
+	getResolvedUpperBound,
 	missesUncaughtChoices,
 	typeEquals,
 	upperBoundsOverlap,
@@ -102,6 +103,8 @@ export interface BranchCoverage {
 	 * nur mit einem Kopf, der alles fängt.
 	 */
 	readonly checkable: boolean;
+	/** Ein Argument hat schon einen gemeldeten Fehler. Dass es kein Kopf fängt, wäre ein Folgefehler. */
+	readonly hasReportedError: boolean;
 	/** Ein vorheriger branch fängt syntaktisch alles (() oder Any) */
 	readonly afterCatchAll: boolean;
 }
@@ -151,13 +154,14 @@ export function createBranchCoverage(argsType: CompileTimeType | undefined): Bra
 	// Die Stellen der Argumente bleiben roh: Ein Rest, der in die Verengung eingeht, ist so ein Teil
 	// genau dieser Werte. Ist die Kollektion selbst offen (ein Spread), beschreiben Zugriffe ihre Stellen.
 	const startBoxes = argsType
-		? getCollectionBoxes(awaitsCallSite(argsType) ? describeCollectionByAccesses(argsType) : argsType).boxes
+		? getRawCollectionBoxes(awaitsCallSite(argsType) ? describeCollectionByAccesses(argsType) : argsType).boxes
 		: [[builtinAny]];
-	const start = startBoxes.map(box => box.map(createRestType));
+	const start = startBoxes.map(box => replaceInvalidTypes(box).map(createRestType));
 	return {
 		start: start,
 		rest: start,
 		checkable: !!argsType,
+		hasReportedError: startBoxes.some(box => box.some(isInvalidType)),
 		afterCatchAll: false,
 	};
 }
@@ -209,12 +213,16 @@ function getCollectionBoxes(rawType: CompileTimeType): CollectionBoxes {
 			return box;
 		}
 		exact = false;
-		return box.map(type => isInvalidType(type) ? builtinAny : type);
+		return replaceInvalidTypes(box);
 	});
 	return {
 		boxes: boxes,
 		exact: exact,
 	};
+}
+
+function replaceInvalidTypes(box: Box): Box {
+	return box.map(type => isInvalidType(type) ? builtinAny : type);
 }
 
 function getRawCollectionBoxes(rawType: CompileTimeType): CollectionBoxes {
@@ -277,9 +285,14 @@ function getRawCollectionBoxes(rawType: CompileTimeType): CollectionBoxes {
 				exact: exact,
 			};
 		}
+		case 'invalid':
+			return {
+				boxes: [[builtinInvalid]],
+				exact: false,
+			};
 		default:
-			// Dictionary (benannte Argumente), Prädikat über die Kollektion, Invalid: Über die
-			// einzelnen Stellen ist nichts bekannt.
+			// Dictionary (benannte Argumente), Prädikat über die Kollektion: Über die einzelnen
+			// Stellen ist nichts bekannt.
 			return {
 				boxes: [[builtinAny]],
 				exact: false,
@@ -354,11 +367,13 @@ export function applyBranchHead(coverage: BranchCoverage, head: BranchHead): Bra
 /**
  * Ob kein Wert durchrutschen kann: Jede übrige Box ist an einer Stelle leer. Nicht erschöpfend
  * bringt Error in den Rückgabetyp, und das darf nur ein Beweis auslösen. Eine Stelle, deren Leere
- * sich nicht entscheiden lässt (Any als Argument), zählt deshalb als leer.
+ * sich nicht entscheiden lässt (List(Any) gegen [List(Integer)]), zählt deshalb als leer. Any selbst ist
+ * entschieden, solange die Köpfe nicht jeden Wert fangen.
  */
 export function isCoverageExhausted(coverage: BranchCoverage): boolean {
 	const rest = coverage.rest;
-	if (!rest) {
+	if (!rest
+		|| coverage.hasReportedError) {
 		return true;
 	}
 	return coverage.checkable
@@ -566,9 +581,13 @@ function subtract(restType: RestType, headType: CompileTimeType): RestType | und
 /**
  * Ob die Stelle beweisbar keinen Wert mehr hat: Die abgezogenen Köpfe fangen die Quelle sicher
  * ab, oder es bleibt nach dem Abziehen nichts übrig. Dort greift die Identität, sodass isEven im
- * Kopf den isEven-Anteil des Arguments abdeckt. Unbekannt zählt als leer.
+ * Kopf den isEven-Anteil des Arguments abdeckt. Unbekannt zählt als leer, außer bei Any: Es kann jeder Wert
+ * sein, also auch einer, den kein Kopf nennt.
  */
 function isRestTypeEmpty(restType: RestType): boolean {
+	if (getResolvedUpperBound(restType.source).julType === 'any') {
+		return isRestTypeProvablyEmpty(restType);
+	}
 	if (!restType.subtracted.length) {
 		return isNeverType(restType.source);
 	}

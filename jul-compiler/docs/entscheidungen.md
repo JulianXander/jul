@@ -1080,6 +1080,22 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   trägt nur noch der andere Teil des Schnitts Wissen. `mapDictionary` schreibt seinen Rückgabetyp deshalb so
   und ergab mit einem Argument vom Typ `Any` danach eine `List` statt eines `Dictionary`.
 
+## Verzweigung über Any ohne Auffangzweig enthält Error
+
+- **28.12.2026.** `(x: Any) => x ?` mit nur `[1] => 2` hat den Typ `Or(2 Error)`, wie bei einem Wert mit
+  bekanntem Typ. Vorher zählte `Any` als abgedeckt, weil nichts entschieden sei. Entschieden ist es aber: `Any`
+  kann jeder Wert sein, auch einer, den kein Kopf nennt.
+- **Kosten:** keine neue Meldung in yugioh und jul-examples.
+- **Ausnahme:** Hat ein Argument schon einen gemeldeten Fehler, kommt kein `Error` dazu, das wäre ein Folgefehler.
+
+## Typfunktionen ohne Laufzeitfassung sind ausgewertet ein Fehler
+
+- **28.12.2026.** `Concat`, `MapElements`, `Add`, `Subtract` und `FloatResult` rechnet nur der Checker. Wo der
+  Emitter den Typ ausschreibt (Definition, Parametertyp, Zweigkopf), meldet der Checker JUL5158. Erlaubt sind sie,
+  wo der Typ im JS nicht vorkommt: im Rückgabetyp, im Typ einer Definition und in einem Funktionstyp.
+- **Verworfen: eine Laufzeitfassung.** Sie müsste die Rechnung des Checkers ein zweites Mal pflegen, und für
+  `MapElements` fehlen der Runtime die Rückgabetypen der Funktionen.
+
 ## Ältere Entscheidungen
 
 Bisher in den Themendokumenten verstreut, hier nur mit Kurzbegründung und Verweis.

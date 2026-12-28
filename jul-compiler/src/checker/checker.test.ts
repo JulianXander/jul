@@ -4852,6 +4852,46 @@ y: Text = [1 §a§].second()`);
 	it('concat-in-type-position', () => {
 		expectCheck(`x: Concat([Integer Text] [Boolean]) = [1 §a§ true]`);
 	});
+	//#region Typfunktionen, die nur der Checker rechnet
+	it('Concat als Wert ist ein Fehler', () => {
+		expectCheck('T = Concat([Integer] [Text])', {
+			errors: [
+				{
+					code: ErrorCode.typeFunctionEvaluated,
+					message: "'Concat' is computed by the checker only. It is allowed in a return type and in the type of a definition.",
+					startRowIndex: 0,
+					startColumnIndex: 4,
+					endRowIndex: 0,
+					endColumnIndex: 10,
+				},
+			],
+		});
+	});
+	it('Concat als Zweigkopf ist ein Fehler', () => {
+		expectErrorCodes(`f = (x: Any) => x ?
+	[Concat([Integer] [Text])] => 1
+	() => 2`, [ErrorCode.typeFunctionEvaluated]);
+	});
+	it('Concat als Parametertyp ist ein Fehler', () => {
+		expectErrorCodes('f = (x: Concat([Integer] [Text])) => x', [ErrorCode.typeFunctionEvaluated]);
+	});
+	it('MapElements, Add, Subtract und FloatResult als Wert sind ein Fehler', () => {
+		expectErrorCodes('T = MapElements([Integer] TypeOf((value: Any) => 1))', [ErrorCode.typeFunctionEvaluated]);
+		expectErrorCodes('T = Add([1 2])', [ErrorCode.typeFunctionEvaluated]);
+		expectErrorCodes('T = Subtract(1 2)', [ErrorCode.typeFunctionEvaluated]);
+		expectErrorCodes('T = FloatResult(§add§ [1f 2f])', [ErrorCode.typeFunctionEvaluated]);
+	});
+	it('Concat im Rumpf einer Funktion ist ein Fehler', () => {
+		expectErrorCodes(`f = () :> Any =>
+	Concat([Integer] [Text])`, [ErrorCode.typeFunctionEvaluated]);
+	});
+	it('Concat verschachtelt im Rückgabetyp ist erlaubt', () => {
+		expectCheck('f = (a: List(Any)) :> Or([] Concat(TypeOf(a) [Integer])) => [...a 1]');
+	});
+	it('Concat in einem Funktionstyp eines Parameters ist erlaubt', () => {
+		expectCheck('f = (callback: () :> Concat([Integer] [Text])) => callback()');
+	});
+	//#endregion Typfunktionen, die nur der Checker rechnet
 	// Der eigentliche Fund: über die Funktionsgrenze geht die Zusammensetzung verloren.
 	// Der Rumpf wird einmal mit den deklarierten Parametertypen inferiert, hier also zu
 	// List(Any); nur ein deklarierter Rückgabetyp aus aufschiebbaren Konstruktoren wird
@@ -7673,6 +7713,30 @@ f(source)`;
 		expect(choiceTypes.some(choice => choice?.julType === 'error')).to.equal(true,
 			'Fall 3 fehlt, Error muss im Rückgabetyp stehen: ' + choiceTypes.map(choice => choice?.julType).join(', '));
 	});
+	// Ein Any kann jeder Wert sein, auch einer, den kein Kopf nennt.
+	it('Verzweigung über Any ohne Auffangzweig hat Error im Typ', () => {
+		expectResolvedReturnType(`f = (x: Any) => x ?
+	[1] => 2`, 'Or(2 Error)');
+	});
+	it('Verzweigung über einen Parameter ohne Typ und ohne Auffangzweig hat Error im Typ', () => {
+		expectResolvedReturnType(`f = (x) => x ?
+	[1] => 2
+	[Text] => 3`, 'Or(2 3 Error)');
+	});
+	it('Verzweigung über Any neben einer abgedeckten Stelle hat Error im Typ', () => {
+		expectResolvedReturnType(`f = (x: Any b: Boolean) => (x b) ?
+	[1 Boolean] => 2`, 'Or(2 Error)');
+	});
+	it('Verzweigung über Any mit einem Kopf und seinem Gegenteil hat kein Error im Typ', () => {
+		expectResolvedReturnType(`f = (x: Any) => x ?
+	[Integer] => 1
+	[Not(Integer)] => 2`, 'Or(1 2)');
+	});
+	it('Verzweigung über Any mit Auffangzweig hat kein Error im Typ', () => {
+		expectResolvedReturnType(`f = (x: Any) => x ?
+	[1] => 2
+	() => 3`, 'Or(2 3)');
+	});
 	// functionType.ReturnType wird beim functionLiteral immer auf inferredReturnType gesetzt,
 	// auch wenn ein deklarierter Rückgabetyp vorhanden und die Prüfung fehlerfrei ist (die
 	// Prüfung vergleicht nur, sie ersetzt nichts). Ist der inferierte Typ Any (weil irgendwo im
@@ -9068,16 +9132,16 @@ r`, 'Or(1 2)', [
 		expectTypeWithUndefinedName('IndexRange(1 undefinedName)', 'TypeOf(Invalid)');
 	});
 	it('typfunktion-mapelements-invalid-ist-invalid', () => {
-		expectTypeWithUndefinedName('MapElements(undefinedName Integer)', 'TypeOf(Invalid)');
+		expectTypeWithUndefinedName('x: MapElements(undefinedName Integer) = 1\nx', 'Invalid');
 	});
 	it('typfunktion-concat-invalid-ist-invalid', () => {
-		expectTypeWithUndefinedName('Concat(undefinedName)', 'TypeOf(Invalid)');
+		expectTypeWithUndefinedName('x: Concat(undefinedName) = 1\nx', 'Invalid');
 	});
 	it('typfunktion-concat-zweiter-operand-invalid-ist-invalid', () => {
-		expectTypeWithUndefinedName('Concat([1] undefinedName)', 'TypeOf(Invalid)');
+		expectTypeWithUndefinedName('x: Concat([1] undefinedName) = 1\nx', 'Invalid');
 	});
 	it('typfunktion-add-invalid-ist-invalid', () => {
-		expectTypeWithUndefinedName('Add(undefinedName)', 'TypeOf(Invalid)');
+		expectTypeWithUndefinedName('x: Add(undefinedName) = 1\nx', 'Invalid');
 	});
 	it('typfunktion-greaterinteger-invalid-ist-invalid', () => {
 		expectTypeWithUndefinedName('GreaterInteger(undefinedName)', 'TypeOf(Invalid)');

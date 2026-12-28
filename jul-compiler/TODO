@@ -62,7 +62,7 @@
 	-language server: hover, vervollständigung, definition und umbenennen an zufälligen stellen gültiger und veränderter dateien
 -soundness-test (docs/testnetz.md), offen:
 	-generator um streams, regex, error-werte, prädikate als typ, assume und eigene generische funktionen erweitern
-	-branching über Any gilt ohne auffangzweig als erschöpfend, der mögliche Error fehlt im typ. absicht oder lücke?
+	-branching über einen typ, der Any enthält (List(Any) mit dem kopf [List(Integer)]), gilt ohne auffangzweig als erschöpfend, der mögliche Error fehlt im typ. bei Any selbst steht er darin
 -formatter:
 	-roundtrip-test: umbrechen, signal entfernen, zusammenziehen ergibt den ausgangstext
 	-formatter über fuzz und alle dateien in yugioh laufen lassen
