@@ -1065,12 +1065,14 @@ f = (a: Integer) => assume(a Integer)   # Warnung: a ist schon ein Integer
 g = (a: Any) => assume(a Integer)       # ok: nicht bewiesen, dafür ist assume gedacht
 ```
 
-Nicht gemeldet wird ein Literal als Wert und das Verbreitern auf `Any`, beides verändert den
-Typ absichtlich:
+Nicht gemeldet wird das Verbreitern eines Literals und das Verbreitern auf `Any`, beides verändert
+den Typ absichtlich. Hat das Literal schon genau den behaupteten Typ, wird es gemeldet:
 
 ```jul
 x = assume(5 Integer)                   # ok
 h = (a: Integer) => assume(a Any)       # ok
+i = (list: List(Integer) a: Integer) =>
+	assume([...list a] List(Integer))   # Warnung: das Literal ist schon eine List(Integer)
 ```
 
 ### JUL2504 — `assume` nicht direkt aufgerufen {#jul2504}

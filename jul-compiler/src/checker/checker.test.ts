@@ -6225,6 +6225,79 @@ f = (a: Integer) => assume(a Unknown)`);
 	it('assume-of-written-literal-is-not-redundant', () => {
 		expectCheck(`x = assume(5 Integer)`);
 	});
+	// Ein Literal ist nur ausgenommen, wenn assume seinen Typ verbreitert.
+	it('assume-of-list-literal-with-spread-of-same-type-is-redundant', () => {
+		expectCheck(`T = [a: Integer]
+f = (list: List(T) x: T) => assume([...list x] List(T))`, {
+			errors: [
+				{
+					code: ErrorCode.redundantAssume,
+					message: 'Redundant assume: the value is already known to be List(T).',
+					startRowIndex: 1,
+					startColumnIndex: 28,
+					endRowIndex: 1,
+					endColumnIndex: 55,
+				},
+			],
+		});
+	});
+	it('assume-with-prefix-list-literal-of-same-type-is-redundant', () => {
+		expectCheck(`T = [a: Integer]
+f = (list: List(T) x: T) => [...list x].assume(List(T))`, {
+			errors: [
+				{
+					code: ErrorCode.redundantAssume,
+					message: 'Redundant assume: the value is already known to be List(T).',
+					startRowIndex: 1,
+					startColumnIndex: 28,
+					endRowIndex: 1,
+					endColumnIndex: 55,
+				},
+			],
+		});
+	});
+	it('assume-of-dictionary-literal-of-same-type-is-redundant', () => {
+		expectCheck(`T = [a: Integer]
+f = (x: Integer) => assume([a = x] T)`, {
+			errors: [
+				{
+					code: ErrorCode.redundantAssume,
+					message: 'Redundant assume: the value is already known to be T.',
+					startRowIndex: 1,
+					startColumnIndex: 20,
+					endRowIndex: 1,
+					endColumnIndex: 37,
+				},
+			],
+		});
+	});
+	it('assume-of-literal-with-its-own-type-is-redundant', () => {
+		expectCheck(`x = assume(5 5)`, {
+			errors: [
+				{
+					code: ErrorCode.redundantAssume,
+					message: 'Redundant assume: the value is already known to be 5.',
+					startRowIndex: 0,
+					startColumnIndex: 4,
+					endRowIndex: 0,
+					endColumnIndex: 15,
+				},
+			],
+		});
+	});
+	it('assume-widening-list-literal-is-not-redundant', () => {
+		expectCheck(`f = (x: Integer) => assume([x 1] List(Integer))`);
+	});
+	it('assume-widening-list-literal-with-spread-is-not-redundant', () => {
+		expectCheck(`f = (list: List(Integer) x: Integer) => assume([...list x] List(Or(Integer Text)))`);
+	});
+	// Der Typ des Literals kennt den festen Teil des Textes, Text ist weiter.
+	it('assume-widening-text-literal-with-interpolation-is-not-redundant', () => {
+		expectCheck(`f = (x: Text) => assume(§a(x)§ Text)`);
+	});
+	it('assume-widening-dictionary-literal-is-not-redundant', () => {
+		expectCheck(`x = assume([a = 1] [a: Integer])`);
+	});
 	// Weggelassene Argumente sind Empty: assume() ist assume([] []) und behauptet nichts Neues.
 	it('assume-without-arguments-is-redundant', () => {
 		expectCheck(`x = assume()`, {

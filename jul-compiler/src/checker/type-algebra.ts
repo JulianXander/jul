@@ -7486,7 +7486,7 @@ function getDeclaredUpperBound(rawType: CompileTimeType): CompileTimeType | unde
 
 /**
  * Passt die Schranke von type auf die von superType? Ein Ja beweist nichts, es gilt nur für irgendeinen
- * Aufrufer. Nur für die Wahl eines Meldungstexts.
+ * Aufrufer. Nur für die Wahl eines Meldungstexts und die Frage, ob ein assume verbreitert (checkAssume).
  */
 export function upperBoundsFit(type: CompileTimeType, superType: CompileTimeType): boolean {
 	return checkAssignability(upperBoundOf(type), upperBoundAsTarget(upperBoundOf(superType))).assignable === 'yes';
@@ -7994,7 +7994,7 @@ export function getUpperBoundChoices(rawType: CompileTimeType): UpperBoundView[]
 
 /**
  * Die Schranken-Sicht als Ziel einer Relation. Verlässlich ist dann nur ein „passt nicht“, gewollt
- * ist das in fitsNoCaller, und für einen Meldungstext in upperBoundsFit. Jeder weitere Aufruf ist eine bekannte Lücke: Er fragt
+ * ist das in fitsNoCaller, und für Warnungen und Meldungstexte in upperBoundsFit. Jeder weitere Aufruf ist eine bekannte Lücke: Er fragt
  * „passt für jeden Aufrufer?“ und meldet dann nur einen Teil der Fehler.
  */
 function upperBoundAsTarget(view: UpperBoundView): NoUpperBoundView {

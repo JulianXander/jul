@@ -5246,7 +5246,7 @@ function captureArguments(
  *
  * Beweist der Checker den Typ schon, ist die Behauptung überflüssig und verdeckt nur, dass sie
  * nicht mehr gebraucht wird (z. B. nach einer verbesserten Typinferenz). Ausgenommen ist das
- * bewusste Verbreitern auf Any und ein Literal als Wert.
+ * bewusste Verbreitern, auf Any oder von einem Literal auf einen weiteren Typ.
  */
 function checkAssume(
 	call: ParseFunctionCall,
@@ -5280,7 +5280,9 @@ function checkAssume(
 		return;
 	}
 	// Ein hingeschriebenes Literal zu verbreitern (`assume(5 Integer)`) ist die Art, einen
-	// Wert undurchsichtig zu machen, kein Leerlauf.
+	// Wert undurchsichtig zu machen, kein Leerlauf. Hat das Literal schon genau den Zieltyp
+	// (`assume([...list x] List(T))`), verbreitert assume nichts. Gefragt sind die Schranken: x als
+	// Element ist TypeOf(x), und diesen Bezug vergisst auch `assume(x Integer)`.
 	switch (valueExpression?.type) {
 		case 'integer':
 		case 'float':
@@ -5288,7 +5290,10 @@ function checkAssume(
 		case 'text':
 		case 'list':
 		case 'dictionary':
-			return;
+			if (!upperBoundsFit(targetType, valueType)) {
+				return;
+			}
+			break;
 		default:
 			break;
 	}
