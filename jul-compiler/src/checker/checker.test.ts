@@ -1781,13 +1781,13 @@ h = (n: And(Integer Not(0))) => g(n)`, {
 			errors: [
 				{
 					code: ErrorCode.returnTypeMismatch,
-					message: 'Return type mismatch.\nCan not assign And(Integer Not(GreaterInteger(3))) to Not(GreaterInteger(2)).',
+					message: 'Return type mismatch.\nCan not assign LessInteger(4) to LessInteger(3).',
 					startRowIndex: 1,
 					startColumnIndex: 1,
 					endRowIndex: 1,
 					endColumnIndex: 2,
 					relatedInformation: {
-						message: 'Declared as And(Integer Not(GreaterInteger(2))) here.',
+						message: 'Declared as LessInteger(3) here.',
 						startRowIndex: 0,
 						startColumnIndex: 48,
 						endRowIndex: 0,
@@ -1885,7 +1885,7 @@ h = (n: And(Integer Not(0))) => g(n)`, {
 			errors: [
 				{
 					code: ErrorCode.returnTypeMismatch,
-					message: 'Return type mismatch.\nCan not assign And(Integer Not(Or(GreaterInteger(5) 3))) to Not(GreaterInteger(4)).',
+					message: 'Return type mismatch.\nCan not assign And(LessInteger(6) Not(3)) to Not(GreaterInteger(4)).',
 					startRowIndex: 1,
 					startColumnIndex: 1,
 					endRowIndex: 1,
@@ -1907,7 +1907,7 @@ h = (n: And(Integer Not(0))) => g(n)`, {
 			errors: [
 				{
 					code: ErrorCode.returnTypeMismatch,
-					message: 'Return type mismatch.\nCan not assign GreaterInteger(0) to 1.\nCan not assign LessInteger(4) to 1.\nCan not assign GreaterInteger(0) to 3.\nCan not assign LessInteger(4) to 3.',
+					message: 'Return type mismatch.\nCan not assign And(GreaterInteger(0) LessInteger(4)) to 1.\nCan not assign And(GreaterInteger(0) LessInteger(4)) to 3.',
 					startRowIndex: 1,
 					startColumnIndex: 1,
 					endRowIndex: 1,
@@ -2101,7 +2101,7 @@ sliced = values.slice(3 end)`, 'Empty');
 					code: ErrorCode.returnTypeMismatch,
 					endColumnIndex: 15,
 					endRowIndex: 1,
-					message: 'Return type mismatch.\nCan not assign List(Or(\n  And(5 start)\n  And(LessInteger(5) start)\n  And(5 GreaterInteger(start))\n  And(LessInteger(5) GreaterInteger(start))\n)) to Or(Empty List(GreaterInteger(1))).\n  Can not assign List(Or(\n    And(5 start)\n    And(LessInteger(5) start)\n    And(5 GreaterInteger(start))\n    And(LessInteger(5) GreaterInteger(start))\n  )) to List(GreaterInteger(1)).\n    Can not assign LessInteger(5) to GreaterInteger(1).\n    Can not assign GreaterInteger(0) to GreaterInteger(1).',
+					message: 'Return type mismatch.\nCan not assign List(Or(\n  And(5 start)\n  And(LessInteger(5) start)\n  And(5 GreaterInteger(start))\n  And(LessInteger(5) GreaterInteger(start))\n)) to Or(Empty List(GreaterInteger(1))).\n  Can not assign List(Or(\n    And(5 start)\n    And(LessInteger(5) start)\n    And(5 GreaterInteger(start))\n    And(LessInteger(5) GreaterInteger(start))\n  )) to List(GreaterInteger(1)).\n    Can not assign And(PositiveInteger LessInteger(5)) to GreaterInteger(1).',
 					relatedInformation: {
 						endColumnIndex: 62,
 						endRowIndex: 0,
@@ -2123,7 +2123,7 @@ sliced = values.slice(3 end)`, 'Empty');
 					code: ErrorCode.returnTypeMismatch,
 					endColumnIndex: 11,
 					endRowIndex: 1,
-					message: 'Return type mismatch.\nCan not assign List(Or(And(n 0) And(LessInteger(n) 0) n And(LessInteger(n) GreaterInteger(0)))) to Or(Empty List(PositiveInteger)).\n  Can not assign List(Or(And(n 0) And(LessInteger(n) 0) n And(LessInteger(n) GreaterInteger(0)))) to List(PositiveInteger).\n    Can not assign LessInteger(PositiveInteger) to GreaterInteger(0).\n    Can not assign 0 to GreaterInteger(0).',
+					message: 'Return type mismatch.\nCan not assign List(Or(And(n 0) And(LessInteger(n) 0) n And(LessInteger(n) GreaterInteger(0)))) to Or(Empty List(PositiveInteger)).\n  Can not assign List(Or(And(n 0) And(LessInteger(n) 0) n And(LessInteger(n) GreaterInteger(0)))) to List(PositiveInteger).\n    Can not assign And(LessInteger(PositiveInteger) 0) to GreaterInteger(0).',
 					relatedInformation: {
 						endColumnIndex: 56,
 						endRowIndex: 0,
@@ -2167,7 +2167,7 @@ sliced = values.slice(3 end)`, 'Empty');
 			errors: [
 				{
 					code: ErrorCode.argumentTypeMismatch,
-					message: 'Argument type mismatch.\nInvalid value for parameter \'callback\'\n  Invalid type for parameter \'index\'\n    Can not assign And(PositiveInteger Not(GreaterInteger(3))) to Not(GreaterInteger(2)).',
+					message: 'Argument type mismatch.\nInvalid value for parameter \'callback\'\n  Invalid type for parameter \'index\'\n    Can not assign And(PositiveInteger LessInteger(4)) to Not(GreaterInteger(2)).',
 					startRowIndex: 0,
 					startColumnIndex: 16,
 					endRowIndex: 0,
@@ -4071,6 +4071,12 @@ app = make()
 		});
 		expectCheck(`${make}app/ui/counter/value$.complete()`);
 	});
+	// Beide beschreiben dieselben Werte, die Wahl der einfacheren Schreibweise steigt in beide ab.
+	it('zwei rekursive Typen mit derselben Menge in verschiedener Schreibweise in einem Or', () => {
+		expectCheck(`First = [value: Or(1 LessInteger(1)) next: Or([] First)]
+Second = [value: LessInteger(2) next: Or([] Second)]
+f = (x: Or(First Second)) :> Integer => x/value`);
+	});
 	// Ein rekursiver Typ hat kein Ende, die Suche nach Streams darin schon.
 	it('rekursiver Typ als Argument einer Quelle', () => {
 		expectCheck(`Tree = [value: Integer children: Or([] List(Tree))]
@@ -4625,7 +4631,7 @@ f = (l: Or([] List(Integer))) =>
 			errors: [
 				{
 					code: ErrorCode.definitionTypeMismatch,
-					message: "Definition type mismatch.\nCan not assign List(Or(\n  And(n 0)\n  And(LessInteger(n) 0)\n  And(n GreaterInteger(0))\n  And(LessInteger(n) GreaterInteger(0))\n)) to Or(Empty List(PositiveInteger)).\n  Can not assign List(Or(\n    And(n 0)\n    And(LessInteger(n) 0)\n    And(n GreaterInteger(0))\n    And(LessInteger(n) GreaterInteger(0))\n  )) to List(PositiveInteger).\n    Can not assign 0 to GreaterInteger(0).\n    Can not assign LessInteger(Integer) to GreaterInteger(0).\n    Can not assign 0 to GreaterInteger(0).",
+					message: "Definition type mismatch.\nCan not assign List(Or(\n  And(n 0)\n  And(LessInteger(n) 0)\n  And(n GreaterInteger(0))\n  And(LessInteger(n) GreaterInteger(0))\n)) to Or(Empty List(PositiveInteger)).\n  Can not assign List(Or(\n    And(n 0)\n    And(LessInteger(n) 0)\n    And(n GreaterInteger(0))\n    And(LessInteger(n) GreaterInteger(0))\n  )) to List(PositiveInteger).\n    Can not assign 0 to GreaterInteger(0).\n    Can not assign And(LessInteger(Integer) 0) to GreaterInteger(0).",
 					startRowIndex: 1,
 					startColumnIndex: 1,
 					endRowIndex: 1,
@@ -7633,7 +7639,7 @@ f = (a: History b: History) :> Integer =>
 			errors: [
 				{
 					code: ErrorCode.argumentTypeMismatch,
-					message: 'Argument type mismatch.\nInvalid value for parameter \'index\'\n  Can not assign GreaterInteger(-2) to GreaterInteger(0).\n  Can not assign GreaterInteger(-1) to GreaterInteger(0).',
+					message: 'Argument type mismatch.\nInvalid value for parameter \'index\'\n  Can not assign And(Subtract(LengthOf(List(Integer)) 2) GreaterInteger(-1)) to GreaterInteger(0).',
 					startRowIndex: 3,
 					startColumnIndex: 43,
 					endRowIndex: 3,
@@ -9779,7 +9785,7 @@ R = TypeOf(f)/ReturnType`)).to.equal('TypeOf(Or(Text Empty))');
 		expect(typeOfLastDefinition('r = range(3 1)')).to.equal('Empty');
 	});
 	it('range über die Tuple-Grenze bleibt beim deklarierten Typ', () => {
-		expect(typeOfLastDefinition('r = range(1 1001)')).to.equal('Or(Empty List(Or(1 1001 And(LessInteger(1001) GreaterInteger(1)))))');
+		expect(typeOfLastDefinition('r = range(1 1001)')).to.equal('Or(Empty List(Or(1 1001 And(GreaterInteger(1) LessInteger(1001)))))');
 	});
 	it('filter faltet mit predicate', () => {
 		expect(typeOfLastDefinition(`x = [1 2 3 [] §asdf§].filter(

@@ -10,6 +10,18 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Ein Bereich ganzer Zahlen hat im `And` eine Schreibweise (28.12.2026)
+
+- **Anlass:** `Or(GreaterInteger(2) And(GreaterInteger(1) Not(2)))` behielt je nach Reihenfolge die eine oder die andere Seite.
+- **Es gilt:** Ein `And`, das nur ganze Zahlen beschreibt, wird zu unterer Grenze, oberer Grenze und den Lücken im Inneren. Treffen
+  sonst zwei Schreibweisen derselben Menge aufeinander, bleibt nach fester Rangfolge die einfachere.
+- **Preis:** Eine Meldung nennt `LessInteger(4)`, auch wenn `And(Integer Not(GreaterInteger(3)))` dasteht. Eine geschriebene Grenze
+  behält ihren Namen (`And(PositiveInteger LessInteger(4))`).
+- **Verworfen: nur die Rangfolge.** Sie sieht zwei ganze Typen. Verteilt sich ein `And` über ein `Or`, stehen die Schreibweisen
+  einzeln darin, und das Ergebnis hängt weiter an der Reihenfolge.
+- **Verworfen: auch `Or` zusammenziehen** (`Or(0 PositiveInteger)` zu `GreaterInteger(-1)`). Die core-lib und Nutzer schreiben die
+  Aufzählung, weil sie besser lesbar ist, und die Rangfolge genügt dort.
+
 ## Ein Branch-Kopf verlangt nur, was die Laufzeit prüft (28.12.2026)
 
 - **Anlass:** `x ? [Stream(Text)] => …` nahm bei `x: Or(Stream(Text) Stream(Integer))` auch den `Stream(Integer)`. Die Laufzeit

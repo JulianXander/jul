@@ -42,7 +42,7 @@ f(1 ¦ §x§)`);
 	// Am Aufruf stehen die Argumente fest: Der Index im Callback von repeat liegt dann zwischen 1 und 3.
 	it('die Signatur setzt die Argumente des Aufrufs ein', () => {
 		const help = signatureHelpAt(`¦repeat(3 (index) => [])`);
-		expect(help?.signatures[0]?.label).to.match(/iteratee: \(index: Or\(3 And\(LessInteger\(3\) GreaterInteger\(0\)\)\)\)/);
+		expect(help?.signatures[0]?.label).to.match(/iteratee: \(index: Or\(3 And\(GreaterInteger\(0\) LessInteger\(3\)\)\)\)/);
 	});
 	// Ein Argument, das noch nicht dasteht, setzt nichts ein: Der Parameter steht wie im Hover.
 	it('ein fehlendes Argument lässt seinen Parameter stehen', () => {

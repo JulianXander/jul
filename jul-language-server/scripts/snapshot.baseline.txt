@@ -1848,10 +1848,10 @@ semanticTokens
   9:4 definition: fizz-buzz/fizz-buzz-functional.jul:4:23
   9:4 completion: n=143 divisibleBy,getFizzBuzzMessage,numbers
   9:4 signatureHelp: kein
-  11:12 hover: ```jul ( start: Integer end: Integer ) -> Or(Empty List(Or(1 100 And(LessInteger(100) GreaterInteger...
+  11:12 hover: ```jul ( start: Integer end: Integer ) -> Or(Empty List(Or(1 100 And(GreaterInteger(1) LessInteger(1...
   11:12 definition: jul-core-lib:/core-lib.jul:1094:1
   11:12 completion: n=142 divisibleBy,getFizzBuzzMessage,numbers
-  11:12 signatureHelp: ( start: Integer end: Integer ) -> Or(Empty List(Or(1 100 And(LessInteger(100) GreaterInteger(1))))) param=0
+  11:12 signatureHelp: ( start: Integer end: Integer ) -> Or(Empty List(Or(1 100 And(GreaterInteger(1) LessInteger(100))))) param=0
   12:26 hover: ```jul [ 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 3...
   12:26 definition: fizz-buzz/fizz-buzz-functional.jul:11:1
   12:26 completion: n=142 divisibleBy,getFizzBuzzMessage,numbers
@@ -1906,10 +1906,10 @@ semanticTokens
   6:6 definition: kein
   6:6 completion: n=41 List,And,Or
   6:6 signatureHelp: kein
-  7:19 hover: ```jul And(PositiveInteger Not(1)) ```
+  7:19 hover: ```jul GreaterInteger(1) ```
   7:19 definition: fizz-buzz/fizz-buzz-recursive.jul:4:13
   7:19 completion: n=142 divisibleBy,fizzBuzz,index
-  7:19 signatureHelp: ( minuend: Rational subtrahend: Rational ) -> GreaterInteger(-1) param=1
+  7:19 signatureHelp: ( minuend: Rational subtrahend: Rational ) -> GreaterInteger(0) param=1
   8:10 hover: kein
   8:10 definition: kein
   8:10 completion: n=142 divisibleBy,fizzBuzz,index
@@ -1974,19 +1974,19 @@ semanticTokens
   5:18 definition: jul-core-lib:/core-lib.jul:568:1
   5:18 completion: n=37 List,And,Or
   5:18 signatureHelp: ( dividend: Integer divisor: NonZeroInteger ) -> Integer param=1
-  7:4 hover: ```jul ( count: Integer iteratee: (index: Or(100 And(LessInteger(100) GreaterInteger(0)))) ~> Any ) ...
+  7:4 hover: ```jul ( count: Integer iteratee: (index: Or(100 And(GreaterInteger(0) LessInteger(100)))) ~> Any ) ...
   7:4 definition: jul-core-lib:/core-lib.jul:1780:1
   7:4 completion: n=139 divisibleBy,true,false
-  7:4 signatureHelp: ( count: Integer iteratee: (index: Or(100 And(LessInteger(100) GreaterInteger(0)))) ~> Any ) ~> Empt... param=0
+  7:4 signatureHelp: ( count: Integer iteratee: (index: Or(100 And(GreaterInteger(0) LessInteger(100)))) ~> Any ) ~> Empt... param=0
   8:3 hover: ```jul Integer ```
   8:3 definition: kein
   8:3 completion: n=139 divisibleBy,true,false
   8:3 signatureHelp: kein
-  9:6 hover: ```jul Or(100 And(LessInteger(100) GreaterInteger(0))) ```
+  9:6 hover: ```jul Or(100 And(GreaterInteger(0) LessInteger(100))) ```
   9:6 definition: fizz-buzz/fizz-buzz.jul:9:3
   9:6 completion: n=141 divisibleBy,index,message
   9:6 signatureHelp: kein
-  10:10 hover: ```jul Or( §FizzBuzz§ §Buzz§ §Fizz§ And( LessInteger(100) GreaterInteger(0) Not(Or(divisibleBy(15) d...
+  10:10 hover: ```jul Or( §FizzBuzz§ §Buzz§ §Fizz§ And( GreaterInteger(0) LessInteger(100) Not(Or(divisibleBy(15) d...
   10:10 definition: fizz-buzz/fizz-buzz.jul:10:3
   10:10 completion: n=141 divisibleBy,index,message
   10:10 signatureHelp: kein
@@ -2006,14 +2006,14 @@ semanticTokens
   14:8 definition: kein
   14:8 completion: n=141 divisibleBy,index,message
   14:8 signatureHelp: kein
-  15:8 hover: ```jul Or( §FizzBuzz§ §Buzz§ §Fizz§ And( LessInteger(100) GreaterInteger(0) Not(Or(divisibleBy(15) d...
+  15:8 hover: ```jul Or( §FizzBuzz§ §Buzz§ §Fizz§ And( GreaterInteger(0) LessInteger(100) Not(Or(divisibleBy(15) d...
   15:8 definition: fizz-buzz/fizz-buzz.jul:10:3
   15:8 completion: n=142 divisibleBy,index,message
   15:8 signatureHelp: kein
   16:1 hover: ```jul ( count: Integer iteratee: (index: GreaterInteger(0)) ~> Any ) ```
   16:1 definition: kein
   16:1 completion: n=140 (index) =>,divisibleBy,true
-  16:1 signatureHelp: ( count: Integer iteratee: (index: Or(100 And(LessInteger(100) GreaterInteger(0)))) ~> Any ) ~> Empt... param=0
+  16:1 signatureHelp: ( count: Integer iteratee: (index: Or(100 And(GreaterInteger(0) LessInteger(100)))) ~> Any ) ~> Empt... param=0
 
 === function-call.jul
 symbols
@@ -4867,7 +4867,7 @@ semanticTokens
   84:28 definition: ui/tic-tac-toe/tic-tac-toe.jul:81:1
   84:28 completion: n=158 elementById,setEnabled,setText
   84:28 signatureHelp: ( element: Any enabled: Boolean ) ~> Empty param=1
-  92:23 hover: ```jul And(PositiveInteger Not(GreaterInteger(3))) ```
+  92:23 hover: ```jul And(PositiveInteger LessInteger(4)) ```
   92:23 definition: ui/tic-tac-toe/tic-tac-toe.jul:92:22
   92:23 completion: n=161 elementById,setEnabled,setText
   92:23 signatureHelp: kein

@@ -1358,6 +1358,71 @@ const expectForRandomNumberTypes = createPropertyCheck(seed => {
 	};
 }, formatType);
 
+/** Or, And und Not aus Zahlen und Grenzen: Manche Mengen entstehen dabei in mehreren Schreibweisen. */
+const expectForRandomNumberSets = createPropertyCheck(seed => {
+	const { int, pick } = createRandomPrimitives(seed);
+	const leaves = [
+		() => builtinInteger,
+		() => builtinFloat,
+		() => integerLiteral(int(4) - 2),
+		() => createFloatLiteral(pick([-1.5, -1, 0, 0.5, 2])),
+		() => pick([greaterInteger, lessInteger])(int(4) - 2),
+		() => pick([greaterFloat, lessFloat])(int(4) - 2),
+	];
+	const type = (depth: number): CompileTimeType => {
+		const inner = () => type(depth - 1);
+		return depth
+			? pick([
+				() => pick(leaves)(),
+				() => not(inner()),
+				() => or([inner(), inner()]),
+				() => and([inner(), inner()]),
+				() => and([inner(), inner()]),
+			])()
+			: pick(leaves)();
+	};
+	return { type: () => type(2) };
+}, formatType);
+
+/** Ein Bereich ganzer Zahlen und mehrere Listen von Bedingungen, deren Schnitt er ist. */
+const expectForRandomIntegerRanges = createPropertyCheck(seed => {
+	const { int, pick } = createRandomPrimitives(seed);
+	const createSpelling = (min: number | undefined, max: number | undefined) => {
+		const isBounded = min !== undefined && max !== undefined;
+		const lower = min === undefined ? [] : pick([
+			() => [greaterInteger(min - 1)],
+			() => [greaterInteger(min - 2), not(integerLiteral(min - 1))],
+			() => [greaterInteger(min - 3), not(or([integerLiteral(min - 1), integerLiteral(min - 2)]))],
+			() => [not(lessInteger(min))],
+			// Float lässt die ganzen Zahlen jenseits des sicheren Bereichs weg, das gilt nur mit beiden Grenzen als dieselbe Menge.
+			...isBounded ? [() => [greaterFloat(min - 0.5)], () => [not(lessFloat(min)), builtinFloat]] : [],
+		])();
+		const upper = max === undefined ? [] : pick([
+			() => [lessInteger(max + 1)],
+			() => [lessInteger(max + 2), not(integerLiteral(max + 1))],
+			() => [not(greaterInteger(max))],
+			...isBounded ? [() => [lessFloat(max + 1)], () => [not(greaterFloat(max)), builtinFloat]] : [],
+		])();
+		const conditions = [builtinInteger, ...lower, ...upper];
+		return pick([conditions, [...conditions].reverse(), [and(lower), builtinInteger, and(upper)]]);
+	};
+	return {
+		range: () => {
+			const min = pick([undefined, int(6) - 3]);
+			const max = pick([undefined, (min ?? 0) + int(4)]);
+			return {
+				expected: and([
+					builtinInteger,
+					...min === undefined ? [] : [greaterInteger(min - 1)],
+					...max === undefined ? [] : [lessInteger(max + 1)],
+				]),
+				spellings: Array.from({ length: 4 }, () => createSpelling(min, max)),
+			};
+		},
+	};
+}, ({ expected, spellings }: { expected: CompileTimeType; spellings: CompileTimeType[][]; }) =>
+	`${formatType(expected)}: ${spellings.map(spelling => spelling.map(formatType).join(' ')).join(' | ')}`);
+
 const expectForRandomNumbers = createPropertyCheck(seed => {
 	const { int, pick, float } = createRandomPrimitives(seed);
 	const kinds: (() => number | bigint)[] = [
@@ -1576,6 +1641,62 @@ describe('Gesetze der Typalgebra', () => {
 			const first = values.type();
 			const second = values.type();
 			return typeEquals(and([first, second]), and([second, first]));
+		});
+	});
+	it('eine ausgeschlossene Zahl am Rand verschiebt die Grenze', () => {
+		expect(formatType(and([greaterInteger(1), not(integerLiteral(2))]))).to.equal('GreaterInteger(2)');
+		expect(formatType(and([not(integerLiteral(2)), greaterInteger(1)]))).to.equal('GreaterInteger(2)');
+		expect(formatType(and([lessInteger(3), not(or([integerLiteral(1), integerLiteral(2)]))]))).to.equal('LessInteger(1)');
+	});
+	it('eine ausgeschlossene Zahl im Inneren bleibt stehen', () => {
+		expect(formatType(and([greaterInteger(1), not(integerLiteral(3))]))).to.equal('And(GreaterInteger(1) Not(3))');
+	});
+	it('ganze Zahlen ohne die ab einer Grenze sind die unter der Grenze', () => {
+		expect(formatType(and([builtinInteger, not(greaterInteger(3))]))).to.equal('LessInteger(4)');
+		expect(formatType(and([not(lessInteger(3)), builtinInteger]))).to.equal('GreaterInteger(2)');
+	});
+	it('ganze Zahlen, die auch Float sind, haben ganzzahlige Grenzen', () => {
+		expect(formatType(and([builtinInteger, greaterFloat(1.5)]))).to.equal('And(GreaterInteger(1) Float)');
+		expect(formatType(and([greaterFloat(1), greaterInteger(-2)]))).to.equal('And(GreaterInteger(1) Float)');
+		expect(formatType(and([lessFloat(3), greaterInteger(0)]))).to.equal('And(GreaterInteger(0) LessInteger(3))');
+		expect(formatType(and([and([builtinInteger, builtinFloat]), not(greaterFloat(0))]))).to.equal('And(LessInteger(1) Float)');
+	});
+	it('ein ausgeschlossener Float-Bereich gilt für ganze Zahlen im sicheren Bereich', () => {
+		const floatsFromOne = and([greaterInteger(0), builtinFloat]);
+		expect(formatType(and([floatsFromOne, not(greaterFloat(1))]))).to.equal('1');
+		expect(formatType(and([and([greaterInteger(1), builtinFloat]), not(greaterFloat(1))]))).to.equal('Never');
+		expect(formatType(and([greaterInteger(-1), lessInteger(2), not(greaterFloat(-1))]))).to.equal('Never');
+		// Die ganzen Zahlen ab 2^53 sind keine Floats und bleiben übrig.
+		expect(formatType(and([greaterInteger(-1), not(greaterFloat(-1))]))).to.equal('And(GreaterInteger(-1) Not(GreaterFloat(-1f)))');
+	});
+	it('von Not(Or(Float LessInteger(1))) und Not(LessInteger(2)) bleibt unabhängig von der Reihenfolge dasselbe', () => {
+		const first = not(or([builtinFloat, lessInteger(1)]));
+		const second = not(lessInteger(2));
+		expect(typeEquals(and([first, second]), and([second, first]))).to.equal(true);
+	});
+	it('eine ganze Zahl zwischen zwei Float-Bereichen schließt die Lücke', () => {
+		expect(formatType(or([lessFloat(0), integerLiteral(0), greaterFloat(0)]))).to.equal('Float');
+		expect(formatType(or([lessFloat(0), greaterFloat(0), integerLiteral(1)]))).to.equal('Or(LessFloat(0f) GreaterFloat(0f))');
+	});
+	it('jede Schreibweise eines Bereichs ganzer Zahlen ergibt denselben Typ', () => {
+		expectForRandomIntegerRanges(values => {
+			const { expected, spellings } = values.range();
+			return spellings.every(spelling => typeEquals(and(spelling), expected));
+		});
+	});
+	it('von zwei Schreibweisen derselben Zahlen bleibt die einfachere', () => {
+		const range = createCompileTimeTupleType([and([greaterInteger(-1), lessInteger(2)])]);
+		const listed = createCompileTimeTupleType([or([integerLiteral(0), integerLiteral(1)])]);
+		expect(formatType(and([range, listed]))).to.equal('[Or(0 1)]');
+		expect(formatType(or([listed, range]))).to.equal('[Or(0 1)]');
+	});
+	it('von zwei Schreibweisen derselben Zahlen bleibt immer dieselbe', () => {
+		expectForRandomNumberSets(values => {
+			// Zwei zufällige Mengen sind selten gleich, deshalb je Runde alle Paare aus mehreren.
+			const types = Array.from({ length: 6 }, () => values.type());
+			return types.every((first, index) => types.slice(index + 1).every(second =>
+				typeEquals(or([first, second]), or([second, first]))
+				&& typeEquals(and([first, second]), and([second, first]))));
 		});
 	});
 	it('jeder Typ ist Teilmenge von sich selbst', () => {

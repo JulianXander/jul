@@ -977,3 +977,9 @@
 2026-12-28 12:30:15	11d3bf5f+	-	ADV-DEV-56627	yugioh	parse+check	1	31294.66	31294.66	31294.66	Zugriff als Element, Not(Or) als einzelne Bedingungen, Grenzen nach unten
 2026-12-28 12:30:15	11d3bf5f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1786.55	1890.51	1890.51	Zugriff als Element, Not(Or) als einzelne Bedingungen, Grenzen nach unten
 2026-12-28 12:30:15	11d3bf5f+	-	ADV-DEV-56627	yugioh	parse	10	129.32	187.90	187.90	Zugriff als Element, Not(Or) als einzelne Bedingungen, Grenzen nach unten
+2026-12-28 17:43:26	c5c23aa3+	-	ADV-DEV-56627	yugioh	parse+check	1	30061.33	30061.33	30061.33	Zahlenbereiche mit einer Schreibweise
+2026-12-28 17:43:26	c5c23aa3+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1767.15	1894.74	1894.74	Zahlenbereiche mit einer Schreibweise
+2026-12-28 17:43:26	c5c23aa3+	-	ADV-DEV-56627	yugioh	parse	10	127.06	180.29	180.29	Zahlenbereiche mit einer Schreibweise
+2026-12-28 17:48:50	c5c23aa3+	-	ADV-DEV-56627	yugioh	parse+check	1	29404.02	29404.02	29404.02	Zahlenbereiche mit einer Schreibweise, Endstand
+2026-12-28 17:48:50	c5c23aa3+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1857.79	1900.30	1900.30	Zahlenbereiche mit einer Schreibweise, Endstand
+2026-12-28 17:48:50	c5c23aa3+	-	ADV-DEV-56627	yugioh	parse	10	119.37	123.27	123.27	Zahlenbereiche mit einer Schreibweise, Endstand

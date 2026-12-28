@@ -4780,11 +4780,22 @@ function collapseCoveringNumberRanges(choices: CompileTimeType[]): CompileTimeTy
 	if (collapsedIntegers) {
 		return collapsedIntegers;
 	}
-	const floatChoices = transparentChoices.filter(choice => {
-		const set = getFloatSet(choice);
-		return set?.isFloat && set.isExact;
-	});
-	const [firstInterval, ...otherIntervals] = uniteFloatIntervals(floatChoices.flatMap(choice => getFloatSet(choice)!.intervals));
+	// Eine ganze Zahl ist auch als Integer geschrieben ein Float: Or(LessFloat(0f) 0 GreaterFloat(0f)) ist Float.
+	const getFloatIntervals = (choice: CompileTimeType) => {
+		const type = resolveAlias(choice);
+		if (type.julType === 'integerLiteral') {
+			const value = Number(type.value);
+			return Number.isSafeInteger(value)
+				? [{ min: value, max: value }]
+				: undefined;
+		}
+		const set = getFloatSet(type);
+		return set?.isFloat && set.isExact
+			? set.intervals
+			: undefined;
+	};
+	const floatChoices = transparentChoices.filter(getFloatIntervals);
+	const [firstInterval, ...otherIntervals] = uniteFloatIntervals(floatChoices.flatMap(choice => getFloatIntervals(choice)!));
 	return firstInterval
 		&& !otherIntervals.length
 		&& firstInterval.min === allFloats.min
@@ -4841,6 +4852,7 @@ function removeSubtypes(choices: CompileTimeType[]): CompileTimeType[] {
  * Or(Any X) bleibt das Unbekannte. Das verlangt auch das Distributivgesetz: And(Or(Any Not(X)) Not(X))
  * ist And(Any Not(X)), ausverteilt Or(And(Any Not(X)) Not(X)).
  * 'both': Beide enthalten Unbekanntes, womöglich an verschiedenen Stellen, keiner ersetzt den anderen.
+ * Sonst bleibt die einfachere Schreibweise. 'either': Es ist derselbe Typ, höchstens anders benannt.
  */
 function chooseSameSet(first: CompileTimeType, second: CompileTimeType): 'first' | 'second' | 'either' | 'both' {
 	const firstIsUnknown = containsUnknownRemainder(first, new Set());
@@ -4853,9 +4865,64 @@ function chooseSameSet(first: CompileTimeType, second: CompileTimeType): 'first'
 	if (firstIsUnknown) {
 		return 'first';
 	}
-	return secondIsUnknown
+	if (secondIsUnknown) {
+		return 'second';
+	}
+	if (typeEquals(first, second)) {
+		return 'either';
+	}
+	const order = compareSpelling(first, second);
+	return order === 0
+		? 'either'
+		: order < 0
+			? 'first'
+			: 'second';
+}
+
+/** Welche Seite eines And bleibt, wenn eine in der anderen liegt? 'both', wenn keine die andere ersetzt. */
+function chooseSubtype(
+	first: CompileTimeType,
+	second: CompileTimeType,
+	firstIsSubtype: boolean,
+	secondIsSubtype: boolean,
+): 'first' | 'second' | 'either' | 'both' {
+	if (firstIsSubtype && secondIsSubtype) {
+		return chooseSameSet(first, second);
+	}
+	if (firstIsSubtype) {
+		return 'first';
+	}
+	return secondIsSubtype
 		? 'second'
-		: 'either';
+		: 'both';
+}
+
+/** Feste Rangfolge zweier Schreibweisen: zuerst die mit weniger Bestandteilen, sonst nach der Anzeige ohne Aliase. */
+function compareSpelling(first: CompileTimeType, second: CompileTimeType): number {
+	const sizeDifference = countTypeNodes(first, new Set()) - countTypeNodes(second, new Set());
+	if (sizeDifference !== 0) {
+		return sizeDifference;
+	}
+	const firstText = typeToString(resolveAlias(first), 0, 0, true);
+	const secondText = typeToString(resolveAlias(second), 0, 0, true);
+	return firstText === secondText
+		? 0
+		: firstText < secondText ? -1 : 1;
+}
+
+function countTypeNodes(rawType: CompileTimeType, visiting: Set<CompileTimeType>): number {
+	// Ein rekursiver Typ zählt an der Stelle, an der er sich selbst nennt, wie ein Blatt.
+	if (visiting.has(rawType)
+		|| isOpaqueForNormalization(rawType)) {
+		return 1;
+	}
+	visiting.add(rawType);
+	let count = 1;
+	forEachChildType(resolveAlias(rawType), child => {
+		count += countTypeNodes(child, visiting);
+	});
+	visiting.delete(rawType);
+	return count;
 }
 
 /** Steht irgendwo im Typ ein And(Any Not(X)), also ein bis auf X unbekannter Wert? */
@@ -5229,14 +5296,14 @@ function createNormalizedIntersectionTypeUncached(ChoiceTypes: CompileTimeType[]
 		// Liegt die Union schon ganz in der anderen Seite, ändert der Schnitt nichts: die
 		// geschriebene Union (mit ihrem Alias) statt einer neu gebauten. Dictionaries sind
 		// ausgenommen, dort führt die Distribution unvollständige Felder zusammen.
-		if (otherIntersectionType.julType !== 'dictionaryLiteral'
-			&& subtypeRelation(unionType, otherIntersectionType) === 'yes') {
-			return ChoiceTypes[unionIndex]!;
-		}
+		const unionIsSubtype = otherIntersectionType.julType !== 'dictionaryLiteral'
+			&& subtypeRelation(unionType, otherIntersectionType) === 'yes';
 		// Ebenso umgekehrt, wenn beide Seiten Unions sind.
-		if (isUnionType(otherIntersectionType)
-			&& subtypeRelation(otherIntersectionType, unionType) === 'yes') {
-			return ChoiceTypes[1 - unionIndex]!;
+		const otherIsSubtype = isUnionType(otherIntersectionType)
+			&& subtypeRelation(otherIntersectionType, unionType) === 'yes';
+		const keptUnion = chooseSubtype(unionType, otherIntersectionType, unionIsSubtype, otherIsSubtype);
+		if (keptUnion !== 'both') {
+			return ChoiceTypes[keptUnion === 'second' ? 1 - unionIndex : unionIndex]!;
 		}
 		const distributedChoices = unionType.ChoiceTypes.map(choice => {
 			return createNormalizedIntersectionType([choice, otherIntersectionType]);
@@ -5255,7 +5322,9 @@ function createNormalizedIntersectionTypeUncached(ChoiceTypes: CompileTimeType[]
 
 	// beide Seiten prüfen, damit die Reihenfolge der Argumente egal ist
 	for (const [index, complement, other] of [[0, second, first], [1, first, second]] as const) {
-		if (!isComplementType(complement)) {
+		// Zwei Not fasst die Regel für And(Not(A) Not(B)) unten zusammen.
+		if (!isComplementType(complement)
+			|| isComplementType(other)) {
 			continue;
 		}
 		const source = complement.SourceType;
@@ -5355,13 +5424,7 @@ function createNormalizedIntersectionTypeUncached(ChoiceTypes: CompileTimeType[]
 		// Der geschriebene Typ statt des aufgelösten, damit ein Alias in der Anzeige erhalten bleibt.
 		const firstIsSubtype = subtypeRelation(first, second) === 'yes';
 		const secondIsSubtype = subtypeRelation(second, first) === 'yes';
-		const kept = firstIsSubtype && secondIsSubtype
-			? chooseSameSet(first, second)
-			: firstIsSubtype
-				? 'first'
-				: secondIsSubtype
-					? 'second'
-					: 'both';
+		const kept = chooseSubtype(first, second, firstIsSubtype, secondIsSubtype);
 		if (kept !== 'both') {
 			return ChoiceTypes[kept === 'second' ? 1 : 0]!;
 		}
@@ -5443,16 +5506,15 @@ function finishIntersection(ChoiceTypes: CompileTimeType[]): CompileTimeType {
 	// Grenzen ohne gemeinsame ganze Zahl, auch über mehr als zwei Choices:
 	// And(Integer GreaterInteger(2) LessInteger(2)) => Never
 	const range = getIntegerRange(intersectionType);
-	if (range?.isInteger) {
-		if (isEmptyIntegerRange(range)) {
-			return builtinNever;
-		}
-		// Bleibt genau eine Zahl, ist der Schnitt diese Zahl. Sonst gäbe es zwei Schreibweisen desselben Typs, und
-		// welche ein Or behält, hinge von der Reihenfolge ab.
-		if (range.min !== undefined
-			&& range.min === range.max) {
-			return createIntegerLiteral(range.min);
-		}
+	const collapsed = range?.isInteger
+		? collapseIntegerRange(range)
+		: undefined;
+	if (collapsed) {
+		return collapsed;
+	}
+	const integerIntersection = createIntersectionOfIntegerBounds(getConditions(intersectionType));
+	if (integerIntersection) {
+		return integerIntersection;
 	}
 	const floatSet = getFloatSet(intersectionType);
 	if (floatSet?.isFloat
@@ -5460,6 +5522,133 @@ function finishIntersection(ChoiceTypes: CompileTimeType[]): CompileTimeType {
 		return builtinNever;
 	}
 	return intersectionType;
+}
+
+/**
+ * Never für einen leeren Bereich, die Zahl selbst für einen mit genau einer. Sonst gäbe es mehrere Schreibweisen
+ * desselben Typs, und welche ein Or behält, hinge von der Reihenfolge ab.
+ */
+function collapseIntegerRange(range: IntegerRange): CompileTimeType | undefined {
+	if (isEmptyIntegerRange(range)) {
+		return builtinNever;
+	}
+	return range.min !== undefined && range.min === range.max
+		? createIntegerLiteral(range.min)
+		: undefined;
+}
+
+/**
+ * Ein And, das nur ganze Zahlen beschreibt, in seiner einen Schreibweise: untere Grenze, obere Grenze, Float, wenn
+ * nur die ganzen Zahlen im sicheren Bereich gemeint sind, dann die Zahlen, die im Inneren fehlen. Eine
+ * ausgeschlossene Zahl am Rand verschiebt die Grenze, Not(GreaterInteger(3)) wird zu LessInteger(4),
+ * And(Integer GreaterFloat(1f)) zu And(GreaterInteger(1) Float).
+ * undefined, wenn eine andere Bedingung dabei ist oder eine Grenze nicht als Zahl dasteht: LengthOf(x) nennt die
+ * Länge eines bestimmten Werts, das ginge mit der ausgerechneten Zahl verloren.
+ */
+function createIntersectionOfIntegerBounds(conditions: readonly CompileTimeType[]): CompileTimeType | undefined {
+	const isFloat = conditions.some(condition => getTypeFamily(resolveAlias(condition)) === 'float');
+	const excluded: bigint[] = [];
+	const excludedFloats: IntegerRange[] = [];
+	let range: IntegerRange = { isInteger: false };
+	for (const condition of conditions) {
+		const read = readIntegerCondition(resolveAlias(condition));
+		if (read === undefined) {
+			return undefined;
+		}
+		if (typeof read === 'bigint') {
+			excluded.push(read);
+		}
+		else if ('safeRange' in read) {
+			excludedFloats.push(read.safeRange);
+		}
+		else {
+			range = intersectIntegerRanges(range, read);
+		}
+	}
+	if (!range.isInteger) {
+		return undefined;
+	}
+	if (excludedFloats.length) {
+		if (!isEmptyIntegerRange(range)
+			&& !liesInIntegerRange(range, integerRangeOfAllFloats)) {
+			return undefined;
+		}
+		range = excludedFloats.reduce(intersectIntegerRanges, range);
+	}
+	const { range: trimmed, holes } = trimIntegerRange(range, excluded);
+	const collapsed = collapseIntegerRange(trimmed);
+	if (collapsed) {
+		return collapsed;
+	}
+	const { min, max } = trimmed;
+	// Eine schon geschriebene Bedingung bleibt, damit ein Alias wie PositiveInteger in der Anzeige erhalten bleibt.
+	const reuseWritten = (type: CompileTimeType) =>
+		conditions.find(condition => typeEquals(condition, type)) ?? type;
+	const createBound = (relation: CompileTimeBoundType['Relation'], value: bigint) =>
+		reuseWritten(createCompileTimeBoundType(relation, 'integer', createIntegerLiteral(value)));
+	// Das Ende des sicheren Bereichs steckt schon in Float.
+	const hasLowerBound = min !== undefined && !(isFloat && min === integerRangeOfAllFloats.min);
+	const hasUpperBound = max !== undefined && !(isFloat && max === integerRangeOfAllFloats.max);
+	const choices: CompileTimeType[] = [];
+	if (hasLowerBound) {
+		choices.push(createBound('greater', min - 1n));
+	}
+	if (hasUpperBound) {
+		choices.push(createBound('less', max + 1n));
+	}
+	if (!choices.length) {
+		choices.push(reuseWritten(builtinInteger));
+	}
+	if (isFloat
+		&& !(hasLowerBound && hasUpperBound)) {
+		choices.push(reuseWritten(builtinFloat));
+	}
+	if (holes.length) {
+		choices.push(createCompileTimeComplementType(createNormalizedUnionType(holes.map(createIntegerLiteral))));
+	}
+	return choices.length === 1
+		? choices[0]!
+		: createCompileTimeIntersectionType(choices);
+}
+
+/**
+ * Die ganzen Zahlen, die eine einzelne Bedingung zulässt, oder die eine, die sie ausschließt. Als safeRange, wenn
+ * die Antwort nur im sicheren Bereich gilt: Not(GreaterFloat(1f)) enthält auch die ganzen Zahlen jenseits davon.
+ * undefined, wenn sie etwas anderes beschreibt oder ihre Grenze nicht als Zahl dasteht.
+ */
+function readIntegerCondition(condition: ResolvedType): IntegerRange | { safeRange: IntegerRange; } | bigint | undefined {
+	const type = isComplementType(condition)
+		? resolveAlias(condition.SourceType)
+		: condition;
+	if (type.julType === 'bound') {
+		const value = resolveAlias(type.Value);
+		if (value.julType !== 'integerLiteral'
+			&& value.julType !== 'floatLiteral') {
+			return undefined;
+		}
+	}
+	if (!isComplementType(condition)) {
+		return type.julType === 'integer' || type.julType === 'float' || type.julType === 'bound'
+			? getIntegerRange(type)
+			: undefined;
+	}
+	switch (type.julType) {
+		case 'integerLiteral':
+			return type.value;
+		case 'floatLiteral':
+			return Number.isSafeInteger(type.value)
+				? BigInt(type.value)
+				: { isInteger: false };
+		case 'bound': {
+			if (type.Family === 'integer') {
+				return getIntegerRange(condition);
+			}
+			const [interval] = getFloatSet(condition)!.intervals;
+			return interval && { safeRange: { ...getIntegerRangeOfFloats(interval), isInteger: false } };
+		}
+		default:
+			return undefined;
+	}
 }
 
 /**
@@ -5490,11 +5679,11 @@ function reduceIntersectionOperands(ChoiceTypes: CompileTimeType[]): CompileTime
 			if (pair.julType === 'never') {
 				return builtinNever;
 			}
-			// Unverändert, wenn das Paar mit denselben beiden Operanden zurückkommt.
+			// Unverändert, wenn das Paar mit denselben beiden Operanden zurückkommt, auch vertauscht.
 			const unchanged = pair.julType === 'and'
 				&& pair.ChoiceTypes.length === 2
-				&& pair.ChoiceTypes[0] === other
-				&& pair.ChoiceTypes[1] === operand;
+				&& pair.ChoiceTypes.includes(other)
+				&& pair.ChoiceTypes.includes(operand);
 			if (!unchanged) {
 				reducedWith = index;
 				reduced = pair;
@@ -5936,13 +6125,20 @@ function getIntegerRangeOfConditions(conditions: readonly CompileTimeType[]): In
 		if (!conditionRange) {
 			return undefined;
 		}
-		range = {
-			isInteger: range.isInteger || conditionRange.isInteger,
-			min: maxBound(range.min, conditionRange.min),
-			max: minBound(range.max, conditionRange.max),
-		};
+		range = intersectIntegerRanges(range, conditionRange);
 	}
-	return excludeFromIntegerRange(range, excluded);
+	const { range: trimmed, holes } = trimIntegerRange(range, excluded);
+	return holes.length
+		? undefined
+		: trimmed;
+}
+
+function intersectIntegerRanges(first: IntegerRange, second: IntegerRange): IntegerRange {
+	return {
+		isInteger: first.isInteger || second.isInteger,
+		min: maxBound(first.min, second.min),
+		max: minBound(first.max, second.max),
+	};
 }
 
 /**
@@ -5969,9 +6165,9 @@ function isEmptyIntegerRange(range: IntegerRange): boolean {
 
 /**
  * Nimmt einzelne Zahlen aus dem Bereich heraus. Am Rand verschiebt das die Grenze, so lange, bis
- * der Rand nicht mehr ausgenommen ist. Liegt eine Zahl im Inneren, hat der Bereich eine Lücke.
+ * der Rand nicht mehr ausgenommen ist. Liegt eine Zahl im Inneren, hat der Bereich dort eine Lücke (holes).
  */
-function excludeFromIntegerRange(range: IntegerRange, excluded: bigint[]): IntegerRange | undefined {
+function trimIntegerRange(range: IntegerRange, excluded: bigint[]): { range: IntegerRange; holes: bigint[]; } {
 	let { min, max } = range;
 	let remaining = excluded;
 	let changed = true;
@@ -5991,14 +6187,12 @@ function excludeFromIntegerRange(range: IntegerRange, excluded: bigint[]): Integ
 			return true;
 		});
 	}
-	const result = { isInteger: range.isInteger, min, max };
-	if (isEmptyIntegerRange(result)) {
-		return result;
-	}
-	const hasHole = remaining.some(value =>
-		(min === undefined || value > min)
-		&& (max === undefined || value < max));
-	return hasHole ? undefined : result;
+	return {
+		range: { isInteger: range.isInteger, min, max },
+		holes: remaining.filter(value =>
+			(min === undefined || value > min)
+			&& (max === undefined || value < max)),
+	};
 }
 
 /**
@@ -8654,12 +8848,17 @@ function checkAssignabilityByStructure(
 				if (targetType.julType === 'or') {
 					break;
 				}
-				// Choices, die sich zum selben Typ auflösen, liefern dieselbe Meldung
+				// Choices, die sich zum selben Typ auflösen, liefern dieselbe Meldung. Sonst scheitert nicht ein
+				// einzelner Teil, sondern der Schnitt.
 				return {
 					assignable: 'no',
 					// TODO error struktur überdenken
-					error: new TypeError(() =>
-						[...new Set(subErrors.map(typeErrorToString))].join('\n')),
+					error: new TypeError(() => {
+						const messages = new Set(subErrors.map(typeErrorToString));
+						return messages.size === 1
+							? [...messages][0]!
+							: getDefaultTypeErrorMessage(sourceType, targetType);
+					}),
 				};
 			}
 			// Ein Zweig des Or kann den Schnitt als Ganzes nennen, auch wenn ein Teil allein unbekannt ist.
@@ -9247,9 +9446,12 @@ function withDefaultTypeError(
 function getDefaultTypeError(sourceType: CompileTimeType, targetType: CompileTimeType): TypeAssignability {
 	return {
 		assignable: 'no',
-		error: new TypeError(() =>
-			`Can not assign ${typeToString(sourceType, 0, 0)} to ${typeToString(targetType, 0, 0)}.`),
+		error: new TypeError(() => getDefaultTypeErrorMessage(sourceType, targetType)),
 	}
+}
+
+function getDefaultTypeErrorMessage(sourceType: CompileTimeType, targetType: CompileTimeType): string {
+	return `Can not assign ${typeToString(sourceType, 0, 0)} to ${typeToString(targetType, 0, 0)}.`;
 }
 
 /**

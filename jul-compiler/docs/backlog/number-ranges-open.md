@@ -16,7 +16,8 @@ diese Entscheidungen gelten dabei weiter:
   und alle Regeln fragen nur diese Funktion. Ein Knoten bräuchte Fälle in rund fünfzehn Switches.
   Bereiche mit Löchern bleiben unlesbar, ein leerer Bereich wird `Never`.
 - Ändert eine Normalisierung die Menge nicht, gibt sie den geschriebenen Typ zurück statt des
-  aufgelösten, damit der Alias in der Anzeige bleibt (`And(Pos Integer)` zeigt `Pos`).
+  aufgelösten, damit der Alias in der Anzeige bleibt (`And(Pos Integer)` zeigt `Pos`). Ein `And` nur aus Grenzen
+  ganzer Zahlen wird vereinheitlicht, eine geschriebene Grenze behält dabei ihren Namen.
 
 ## Anzeige
 
@@ -26,7 +27,7 @@ Der Alias überlebt die Normalisierung, wo die Menge gleich bleibt. Was bleibt, 
 - `And(Integer GreaterInteger(0))` zeigt `GreaterInteger(0)`, nicht `PositiveInteger`, weil der
   Name nie geschrieben wurde. Das ist der TODO-Punkt „And(Integer Greater(0)) als
   PositiveInteger wiedererkennen".
-- `And(PositiveInteger Or(5 LessInteger(5)))` zeigt `Or(5 And(LessInteger(5) GreaterInteger(0)))`.
+- `And(PositiveInteger Or(5 LessInteger(5)))` zeigt `Or(5 And(PositiveInteger LessInteger(5)))`.
   Als Bereich gelesen wäre das `[1, 5]`.
 - Eine Fehlermeldung zeigt `LessInteger(PositiveInteger)`, also einen Typ als Grenzwert, wenn die
   Grenze aus einer noch unbekannten Zahl folgt (`range(0 n)` mit `n: PositiveInteger`).

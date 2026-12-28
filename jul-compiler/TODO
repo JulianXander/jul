@@ -175,6 +175,9 @@
 	dessen nächstes push wirft dann. wer einen abgeleiteten stream bekommt, muss ihn aber beenden können
 -ganze zahlen außerhalb von ±2^53 und Float: And(LessInteger(-2) Not(LessFloat(1f))) gegen Not(Float) wird abgelehnt,
 	obwohl jeder solche wert kein Float ist (die prüfung sieht Not(Float) und LessFloat(1f) nur einzeln)
+-Or(GreaterInteger(-2) LessInteger(-2) And(LessFloat(0f) Not(GreaterFloat(-1f)))) enthält alle ganzen zahlen, die -2 kommt
+	aber aus dem float-bereich. es wird nicht zu Or(Integer ...), ein And damit hängt deshalb noch an der reihenfolge
+	(2 von 490.000 zufälligen paaren)
 -core-lib: der js-text von slice prüft typeof end === 'bigint', die implementierung in runtime.ts nicht mehr. prüfen,
 	ob die js-texte der core-lib noch gebraucht werden, sonst entfernen, damit sie nicht veralten
 -fuzzer meldet "hang" bei dateien, die viel importieren (yugioh/src): jede eingabe prüft alle importe neu, das
