@@ -1780,7 +1780,7 @@ describe('Gesetze der Typalgebra', () => {
 		expect(formatType(and([and([greaterInteger(1), builtinFloat]), not(greaterFloat(1))]))).to.equal('Never');
 		expect(formatType(and([greaterInteger(-1), lessInteger(2), not(greaterFloat(-1))]))).to.equal('Never');
 		// Die ganzen Zahlen ab 2^53 sind keine Floats und bleiben übrig.
-		expect(formatType(and([greaterInteger(-1), not(greaterFloat(-1))]))).to.equal('And(GreaterInteger(-1) Not(GreaterFloat(-1f)))');
+		expect(formatType(and([greaterInteger(-1), not(greaterFloat(-1))]))).to.equal('GreaterInteger(9007199254740991)');
 	});
 	it('von Not(Or(Float LessInteger(1))) und Not(LessInteger(2)) bleibt unabhängig von der Reihenfolge dasselbe', () => {
 		const first = not(or([builtinFloat, lessInteger(1)]));
@@ -1796,6 +1796,35 @@ describe('Gesetze der Typalgebra', () => {
 			const { expected, spellings } = values.range();
 			return spellings.every(spelling => typeEquals(and(spelling), expected));
 		});
+	});
+	// Ein Float ist nur im sicheren Bereich auch eine ganze Zahl. Not(GreaterFloat(2f)) lässt die ganzen Zahlen darüber stehen.
+	it('ganze Zahlen ohne einen Float-Bereich haben in jeder Reihenfolge dieselbe Schreibweise', () => {
+		const withoutTwo = and([builtinInteger, not(integerLiteral(2))]);
+		const conditions = [greaterInteger(0), not(greaterFloat(2)), withoutTwo];
+		expect(formatType(and(conditions))).to.equal('And(GreaterInteger(0) Not(GreaterFloat(1f)))');
+		expect(formatType(and([...conditions].reverse()))).to.equal('And(GreaterInteger(0) Not(GreaterFloat(1f)))');
+	});
+	it('bleibt nur die Seite über dem sicheren Bereich, ist sie eine Grenze', () => {
+		const range = and([greaterInteger(1), not(greaterFloat(2))]);
+		const withoutTwo = and([builtinInteger, not(integerLiteral(2))]);
+		expect(formatType(and([withoutTwo, range]))).to.equal('GreaterInteger(9007199254740991)');
+		expect(formatType(and([range, withoutTwo]))).to.equal('GreaterInteger(9007199254740991)');
+	});
+	it('ganze Zahlen ohne Float haben in jeder Reihenfolge dieselbe Schreibweise', () => {
+		const conditions = [builtinInteger, not(greaterFloat(2)), not(lessFloat(3))];
+		expect(formatType(and(conditions))).to.equal('And(Integer Not(Float))');
+		expect(formatType(and([...conditions].reverse()))).to.equal('And(Integer Not(Float))');
+	});
+	it('ganze Zahlen passen auf ein Or, das ihren Float-Teil und den Rest getrennt abdeckt', () => {
+		const target = or([not(lessFloat(1)), lessFloat(0)]);
+		expect(subtypeRelation(lessInteger(-1), target)).to.equal('yes');
+		expect(subtypeRelation(builtinInteger, target)).to.equal('no');
+	});
+	it('ausgeschlossene Zahlen und Float-Bereiche stehen der Größe nach', () => {
+		const conditions = [not(greaterFloat(5)), not(integerLiteral(2)), not(lessFloat(0)), not(integerLiteral(1)), builtinInteger];
+		const expected = 'And(Integer Not(Or(LessFloat(0f) 1 2 GreaterFloat(5f))))';
+		expect(formatType(and(conditions))).to.equal(expected);
+		expect(formatType(and([...conditions].reverse()))).to.equal(expected);
 	});
 	it('von zwei Schreibweisen derselben Zahlen bleibt die einfachere', () => {
 		const range = createCompileTimeTupleType([and([greaterInteger(-1), lessInteger(2)])]);

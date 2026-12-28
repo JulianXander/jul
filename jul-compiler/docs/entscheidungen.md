@@ -57,6 +57,10 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   einzeln darin, und das Ergebnis hängt weiter an der Reihenfolge.
 - **Verworfen: auch `Or` zusammenziehen** (`Or(0 PositiveInteger)` zu `GreaterInteger(-1)`). Die core-lib und Nutzer schreiben die
   Aufzählung, weil sie besser lesbar ist, und die Rangfolge genügt dort.
+- **Verworfen: nur an der Grenze des sicheren Bereichs zusammenziehen** (`Or(LessInteger(-9007199254740991) And(LessInteger(-1) Float))`
+  zu `LessInteger(-1)`). Die neue Schreibweise trifft auf andere, die sich überlappen, und das Ergebnis hing wieder an der
+  Reihenfolge (25 bis 43 Funde je Property-Lauf). Stattdessen beweist die Zuweisbarkeit, dass ganze Zahlen auf ein `Or` passen, das
+  ihren Float-Teil und den Rest in verschiedenen Choices abdeckt (`integerPartsFit`).
 
 ## Ein Branch-Kopf verlangt nur, was die Laufzeit prüft (28.12.2026)
 

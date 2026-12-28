@@ -77,6 +77,7 @@ import {
 	clearInternedTypes,
 	createCompileTimeValueAsType,
 	createCompileTimeWithElementAtType,
+	createFloatLiteral,
 	createIntegerLiteral,
 	createCompileTimeAccessType,
 	createParametersType,
@@ -5658,9 +5659,12 @@ function collapseIntegerRange(range: IntegerRange): CompileTimeType | undefined 
 
 /**
  * Ein And, das nur ganze Zahlen beschreibt, in seiner einen Schreibweise: untere Grenze, obere Grenze, Float, wenn
- * nur die ganzen Zahlen im sicheren Bereich gemeint sind, dann die Zahlen, die im Inneren fehlen. Eine
+ * nur die ganzen Zahlen im sicheren Bereich gemeint sind, dann der Größe nach, was im Inneren fehlt. Eine
  * ausgeschlossene Zahl am Rand verschiebt die Grenze, Not(GreaterInteger(3)) wird zu LessInteger(4),
  * And(Integer GreaterFloat(1f)) zu And(GreaterInteger(1) Float).
+ * Not(GreaterFloat(2f)) nimmt nur ganze Zahlen im sicheren Bereich weg. Reicht der Bereich darüber hinaus, bleibt es
+ * deshalb als Bedingung stehen, und auch seine Grenze verschiebt sich um eine ausgeschlossene Zahl am Rand. Fehlt der
+ * ganze sichere Bereich, bleibt die Seite daneben als Grenze oder, wenn es beide gibt, And(Integer Not(Float)).
  * undefined, wenn eine andere Bedingung dabei ist oder eine Grenze nicht als Zahl dasteht: LengthOf(x) nennt die
  * Länge eines bestimmten Werts, das ginge mit der ausgerechneten Zahl verloren.
  */
@@ -5687,14 +5691,27 @@ function createIntersectionOfIntegerBounds(conditions: readonly CompileTimeType[
 	if (!range.isInteger) {
 		return undefined;
 	}
-	if (excludedFloats.length) {
-		if (!isEmptyIntegerRange(range)
-			&& !liesInIntegerRange(range, integerRangeOfAllFloats)) {
-			return undefined;
-		}
-		range = excludedFloats.reduce(intersectIntegerRanges, range);
-	}
-	const { range: trimmed, holes } = trimIntegerRange(range, excluded);
+	const outer = trimIntegerRange(range, excluded).range;
+	const safe = trimIntegerRange(excludedFloats.reduce(intersectIntegerRanges, intersectIntegerRanges(outer, integerRangeOfAllFloats)), excluded);
+	const isSafeEmpty = isEmptyIntegerRange(safe.range);
+	const safeMin = safe.range.min!;
+	const safeMax = safe.range.max!;
+	const { min: firstSafe, max: lastSafe } = integerRangeOfAllFloats as Required<IntegerRange>;
+	const reachesBelow = outer.min === undefined || outer.min < firstSafe;
+	const reachesAbove = outer.max === undefined || outer.max > lastSafe;
+	const { range: trimmed, holes } = trimIntegerRange({
+		isInteger: true,
+		min: reachesBelow
+			? outer.min
+			: isSafeEmpty
+				? maxBound(outer.min, lastSafe + 1n)
+				: safeMin,
+		max: reachesAbove
+			? outer.max
+			: isSafeEmpty
+				? minBound(outer.max, firstSafe - 1n)
+				: safeMax,
+	}, excluded);
 	const collapsed = collapseIntegerRange(trimmed);
 	if (collapsed) {
 		return collapsed;
@@ -5722,8 +5739,22 @@ function createIntersectionOfIntegerBounds(conditions: readonly CompileTimeType[
 		&& !(hasLowerBound && hasUpperBound)) {
 		choices.push(reuseWritten(builtinFloat));
 	}
-	if (holes.length) {
-		choices.push(createCompileTimeComplementType(createNormalizedUnionType(holes.map(createIntegerLiteral))));
+	const missing: CompileTimeType[] = [];
+	if (isSafeEmpty && reachesBelow && reachesAbove) {
+		missing.push(builtinFloat);
+	}
+	if (!isSafeEmpty && reachesBelow && safeMin > firstSafe) {
+		missing.push(createCompileTimeBoundType('less', 'float', createFloatLiteral(Number(safeMin))));
+	}
+	missing.push(...holes
+		.filter(value => value < firstSafe || value > lastSafe || safe.holes.includes(value))
+		.sort((first, second) => first < second ? -1 : 1)
+		.map(createIntegerLiteral));
+	if (!isSafeEmpty && reachesAbove && safeMax < lastSafe) {
+		missing.push(createCompileTimeBoundType('greater', 'float', createFloatLiteral(Number(safeMax))));
+	}
+	if (missing.length) {
+		choices.push(reuseWritten(createCompileTimeComplementType(createNormalizedUnionType(missing))));
 	}
 	return choices.length === 1
 		? choices[0]!
@@ -5758,6 +5789,8 @@ function readIntegerCondition(condition: ResolvedType): IntegerRange | { safeRan
 			return Number.isSafeInteger(type.value)
 				? BigInt(type.value)
 				: { isInteger: false };
+		case 'float':
+			return { safeRange: { isInteger: false, min: 1n, max: 0n } };
 		case 'bound': {
 			if (type.Family === 'integer') {
 				return getIntegerRange(condition);
@@ -8764,7 +8797,54 @@ function checkAssignabilityAtDepth(
 		|| fitsLengthLimit(sourceType, targetType)) {
 		return { assignable: 'yes' };
 	}
-	return checkAssignabilityByStructure(sourceType, targetType);
+	const structureAssignability = checkAssignabilityByStructure(sourceType, targetType);
+	return structureAssignability.assignable !== 'yes'
+		&& integerPartsFit(sourceType, targetType)
+		? { assignable: 'yes' }
+		: structureAssignability;
+}
+
+/**
+ * Passen ganze Zahlen auf ein Or, das nur einen Teil von ihnen über Float beschreibt? LessInteger(-1) liegt in
+ * Or(Not(LessFloat(1f)) LessFloat(0f)), aber in keinem Choice allein: Die Zahlen im sicheren Bereich sind Floats und
+ * liegen im zweiten, die darunter im ersten. Deshalb wird jeder der beiden Teile für sich geprüft, und zwar gegen die
+ * einzelnen Choices: Gegen das ganze Or zerlegte sich And(Integer Not(Float)) über sein Integer endlos weiter.
+ * false heißt nur, dass diese Zerlegung es nicht zeigt.
+ */
+function integerPartsFit(sourceType: CompileTimeType, targetType: ResolvedType): boolean {
+	// Die Quelle zuerst: Das Or kann viele Choices haben, und meist ist die Quelle keine ganze Zahl.
+	if (!isUnionType(targetType)
+		|| !isIntegerSet(sourceType)
+		|| !targetType.ChoiceTypes.some(mentionsFloat)) {
+		return false;
+	}
+	const floatPart = createNormalizedIntersectionType([sourceType, builtinFloat]);
+	const otherPart = createNormalizedIntersectionType([sourceType, createCompileTimeComplementType(builtinFloat)]);
+	// Liegt schon die ganze Quelle auf einer Seite, gibt es nichts zu zerlegen.
+	if (floatPart.julType === 'never'
+		|| otherPart.julType === 'never') {
+		return false;
+	}
+	return [floatPart, otherPart].every(part =>
+		targetType.ChoiceTypes.some(choice => checkAssignability(part, choice).assignable === 'yes'));
+}
+
+/** Ist jeder Wert des Typs eine ganze Zahl? */
+function isIntegerSet(rawType: CompileTimeType): boolean {
+	const type = resolveAlias(rawType);
+	return type.julType === 'and'
+		? type.ChoiceTypes.some(isIntegerSet)
+		: getTypeFamily(type) === 'integer';
+}
+
+/** Ist der Typ ein Bereich von Floats oder schließt er einen aus? */
+function mentionsFloat(rawType: CompileTimeType): boolean {
+	const type = resolveAlias(rawType);
+	return isComplementType(type)
+		? getExcludedTypes(type).some(mentionsFloat)
+		: type.julType === 'and'
+			? type.ChoiceTypes.some(mentionsFloat)
+			: getTypeFamily(type) === 'float';
 }
 
 /**

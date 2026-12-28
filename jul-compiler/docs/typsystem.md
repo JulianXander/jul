@@ -114,7 +114,9 @@ Drei Paare werden leicht verwechselt:
   bleibt: `And(Not(A) Not(B))` wird zu `Not(Or(A B))`, ein Bereich mit genau einer Zahl zu dieser Zahl. Ein `And`,
   das nur ganze Zahlen beschreibt, nennt untere Grenze, obere Grenze und die Lücken im Inneren
   (`createIntersectionOfIntegerBounds`): `And(GreaterInteger(1) Not(2))` wird zu `GreaterInteger(2)`,
-  `And(Integer Not(GreaterInteger(3)))` zu `LessInteger(4)`. Eine Grenze, die erst der Aufrufer kennt, bleibt
+  `And(Integer Not(GreaterInteger(3)))` zu `LessInteger(4)`. `Not(GreaterFloat(2f))` nimmt nur ganze Zahlen im
+  sicheren Bereich weg, denn die darüber sind keine Floats: `And(GreaterInteger(0) Not(GreaterFloat(2f)))` bleibt
+  deshalb stehen, `And(GreaterInteger(2) Not(GreaterFloat(2f)))` ist `GreaterInteger(9007199254740991)`. Eine Grenze, die erst der Aufrufer kennt, bleibt
   stehen. Schreibweisen, die sich nicht zusammenfassen lassen (`Or(1 LessInteger(1))` und `LessInteger(2)`),
   bleiben wie geschrieben. Treffen sie aufeinander, bleibt nach fester Rangfolge die einfachere
   (`compareSpelling`).
