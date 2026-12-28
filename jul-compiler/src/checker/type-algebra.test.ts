@@ -298,10 +298,7 @@ describe('Typalgebra', () => {
 	it('intersection-flattens-nested-intersections', () => {
 		const inner = and([builtinInteger, not(integerLiteral(0))]);
 		const type = and([inner, not(integerLiteral(1))]);
-		expect(type.julType).to.equal('and');
-		const choices = (type as { ChoiceTypes: CompileTimeType[] }).ChoiceTypes;
-		expect(choices).to.have.length(3);
-		expect(choices.some(choice => choice.julType === 'and')).to.equal(false);
+		expect(formatType(type)).to.equal('And(Integer Not(Or(0 1)))');
 	});
 	it('intersection-is-independent-of-nesting', () => {
 		const left = and([and([builtinInteger, not(integerLiteral(0))]), not(integerLiteral(1))]);
@@ -1303,10 +1300,13 @@ function createRandomTypes(seed: number, openLeaves?: readonly CompileTimeType[]
 	};
 	const type = (depth: number): CompileTimeType => {
 		const inner = () => type(depth - 1);
-		switch (depth ? int(9) : 0) {
+		switch (depth ? int(10) : 0) {
 			case 0:
 			case 1:
 				return leaf();
+			case 10:
+				// Unbekannt bis auf einen ausgeschlossenen Teil, wie nach dem Verengen eines Any.
+				return and([builtinAny, not(inner())]);
 			case 2:
 				return createCompileTimeListType(inner());
 			case 3:
@@ -1431,6 +1431,40 @@ describe('Gesetze der Typalgebra', () => {
 			const second = values.type();
 			return typeEquals(or([first, second]), or([second, first]));
 		});
+	});
+	it('Or behält neben derselben Menge die unbekannte Seite', () => {
+		const known = not(createBooleanLiteral(false));
+		const unknown = and([builtinAny, known]);
+		expect(formatType(or([unknown, known]))).to.equal('And(Any Not(false))');
+		expect(formatType(or([known, unknown]))).to.equal('And(Any Not(false))');
+	});
+	it('Or behält die unbekannte Seite auch in einem Tupel', () => {
+		const known = not(createBooleanLiteral(false));
+		const unknown = and([builtinAny, known]);
+		expect(formatType(or([createCompileTimeTupleType([unknown]), createCompileTimeTupleType([known])]))).to.equal('[And(Any Not(false))]');
+		expect(formatType(or([createCompileTimeTupleType([known]), createCompileTimeTupleType([unknown])]))).to.equal('[And(Any Not(false))]');
+	});
+	it('And behält neben derselben Menge die unbekannte Seite', () => {
+		const known = not(createBooleanLiteral(false));
+		const unknown = and([builtinAny, known]);
+		expect(formatType(and([unknown, known]))).to.equal('And(Any Not(false))');
+		expect(formatType(and([known, unknown]))).to.equal('And(Any Not(false))');
+	});
+	it('das Not eines Unbekannten ohne X ist X', () => {
+		expect(formatType(not(and([builtinAny, not(builtinText)])))).to.equal('Text');
+		expect(formatType(not(and([not(builtinText), builtinAny])))).to.equal('Text');
+	});
+	it('ein Unbekanntes ohne X ist mit X zusammen Any', () => {
+		expect(or([and([builtinAny, not(integerLiteral(1))]), builtinInteger])).to.equal(builtinAny);
+		expect(or([builtinInteger, and([builtinAny, not(integerLiteral(1))])])).to.equal(builtinAny);
+	});
+	it('zwei Unbekannte mit verschiedenen Ausnahmen sind zusammen Any', () => {
+		expect(or([and([builtinAny, not(integerLiteral(0))]), and([builtinAny, not(integerLiteral(1))])])).to.equal(builtinAny);
+	});
+	it('ein And aus zwei Not ist das Not der Vereinigung', () => {
+		const first = not(integerLiteral(1));
+		const second = not(builtinText);
+		expect(typeEquals(and([first, second]), not(or([integerLiteral(1), builtinText])))).to.equal(true);
 	});
 	it('die Reihenfolge in And ist egal', () => {
 		expectForRandomTypes(values => {

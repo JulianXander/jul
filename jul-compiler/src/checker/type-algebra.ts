@@ -80,7 +80,9 @@ import {
 	createParametersType,
 	createTextLiteral,
 	discardName,
+	createUnknownWithout,
 	forEachChildType,
+	getExcludedFromUnknown,
 	getFunctionTypeFacts,
 	getOwnField,
 	createBoundParameterReference,
@@ -4738,9 +4740,8 @@ function collapseCoveringNumberRanges(choices: CompileTimeType[]): CompileTimeTy
 
 /**
  * Entfernt Choices, die bereits Teilmenge eines anderen Choice in derselben Liste sind:
- * Or(Boolean False) => [Boolean]. Bei struktureller Gleichwertigkeit (a Teilmenge von b und b
- * Teilmenge von a) gewinnt der frühere Index - sollte durch die Duplikat-Entfernung davor aber
- * ohnehin nicht mehr vorkommen.
+ * Or(Boolean False) => [Boolean]. Beschreiben zwei Choices dieselbe Menge, entscheidet
+ * chooseSameSet, damit das Ergebnis nicht an der Reihenfolge hängt.
  */
 function removeSubtypes(choices: CompileTimeType[]): CompileTimeType[] {
 	const isDisjointByDiscriminant = createDisjointByDiscriminantCheck();
@@ -4762,12 +4763,62 @@ function removeSubtypes(choices: CompileTimeType[]): CompileTimeType[] {
 			if (subtypeRelation(choice, otherChoice) !== 'yes') {
 				return false;
 			}
-			const otherIsAlsoSubtype = subtypeRelation(otherChoice, choice) === 'yes';
-			return otherIsAlsoSubtype
-				? otherIndex < index
-				: true;
+			if (subtypeRelation(otherChoice, choice) !== 'yes') {
+				return true;
+			}
+			switch (chooseSameSet(choice, otherChoice)) {
+				case 'first':
+					return false;
+				case 'second':
+					return true;
+				case 'either':
+					return otherIndex < index;
+				case 'both':
+					return false;
+			}
 		});
 	});
+}
+
+/**
+ * Welcher von zwei Typen bleibt, die dieselbe Menge beschreiben (gegenseitig Teilmenge)?
+ * And(Any Not(X)) hat dieselben Werte wie Not(X), ist aber unbekannt und deshalb nachgiebig. Wie bei
+ * Or(Any X) bleibt das Unbekannte. Das verlangt auch das Distributivgesetz: And(Or(Any Not(X)) Not(X))
+ * ist And(Any Not(X)), ausverteilt Or(And(Any Not(X)) Not(X)).
+ * 'both': Beide enthalten Unbekanntes, womöglich an verschiedenen Stellen, keiner ersetzt den anderen.
+ */
+function chooseSameSet(first: CompileTimeType, second: CompileTimeType): 'first' | 'second' | 'either' | 'both' {
+	const firstIsUnknown = containsUnknownRemainder(first, new Set());
+	const secondIsUnknown = containsUnknownRemainder(second, new Set());
+	if (firstIsUnknown && secondIsUnknown) {
+		return typeEquals(first, second)
+			? 'either'
+			: 'both';
+	}
+	if (firstIsUnknown) {
+		return 'first';
+	}
+	return secondIsUnknown
+		? 'second'
+		: 'either';
+}
+
+/** Steht irgendwo im Typ ein And(Any Not(X)), also ein bis auf X unbekannter Wert? */
+function containsUnknownRemainder(rawType: CompileTimeType, visited: Set<CompileTimeType>): boolean {
+	if (visited.has(rawType)
+		|| isOpaqueForNormalization(rawType)) {
+		return false;
+	}
+	visited.add(rawType);
+	const type = resolveAlias(rawType);
+	if (getExcludedFromUnknown(type)) {
+		return true;
+	}
+	let found = false;
+	forEachChildType(type, child => {
+		found ||= containsUnknownRemainder(child, visited);
+	});
+	return found;
 }
 
 export function createNormalizedUnionType(choiceTypes: CompileTimeType[]): CompileTimeType {
@@ -4872,6 +4923,7 @@ function createNormalizedUnionTypeUncached(choiceTypes: CompileTimeType[]): Comp
 	// Inhalt der Checker nicht kennt - nur so ist [isEven] … [Not(isEven)] erschöpfend.
 	// Ebenso Or(A Not(B)), wenn B in A liegt: Or(GreaterInteger(0) Not(2)).
 	// Ist B selbst eine Union, können ihre Choices in verschiedenen liegen: Or(Not(Or(1 2)) 1 2).
+	// Ein Unbekanntes ohne B zählt wie Not(B): Or(And(Any Not(1)) Integer) => Any.
 	const isCovered = (type: CompileTimeType) => uniqueChoices.some(choice =>
 		!isOpaqueForNormalization(choice)
 		&& (typeEquals(choice, type)
@@ -4881,10 +4933,13 @@ function createNormalizedUnionTypeUncached(choiceTypes: CompileTimeType[]): Comp
 			return false;
 		}
 		const resolved = resolveAlias(choice);
-		if (!isComplementType(resolved)) {
+		const excluded = isComplementType(resolved)
+			? resolved.SourceType
+			: getExcludedFromUnknown(resolved);
+		if (!excluded) {
 			return false;
 		}
-		const source = resolveAlias(resolved.SourceType);
+		const source = resolveAlias(excluded);
 		return isUnionType(source)
 			? source.ChoiceTypes.every(isCovered)
 			: isCovered(source);
@@ -5098,13 +5153,15 @@ function createNormalizedIntersectionTypeUncached(ChoiceTypes: CompileTimeType[]
 	// Außer neben einem Not: And(Any Not(Integer)) ist ein unbekannter Wert, der nur kein Integer
 	// ist, etwa nach dem Verengen eines Any. Not(Integer) allein hieße "alles außer Integer" und
 	// wäre damit keinem engeren Typ zuweisbar, das Unwissen ginge verloren.
-	if (first.julType === 'any'
-		&& !isComplementType(second)) {
-		return ChoiceTypes[1]!;
+	if (first.julType === 'any') {
+		return isComplementType(second)
+			? createUnknownWithout(second)
+			: ChoiceTypes[1]!;
 	}
-	if (second.julType === 'any'
-		&& !isComplementType(first)) {
-		return ChoiceTypes[0]!;
+	if (second.julType === 'any') {
+		return isComplementType(first)
+			? createUnknownWithout(first)
+			: ChoiceTypes[0]!;
 	}
 
 	// Distributivgesetz anwenden:
@@ -5224,22 +5281,31 @@ function createNormalizedIntersectionTypeUncached(ChoiceTypes: CompileTimeType[]
 	// Teilmenge liefern:
 	// And(A B) => A, wenn A Teilmenge von B ist
 	// z.B. And(Integer Rational) => Integer, And(Integer Integer) => Integer
-	// Any hat die Regel für das neutrale Element oben schon entschieden. Neben einem Not bleibt es
-	// stehen und darf hier nicht als Obermenge wegfallen.
 	// Dictionaries sind Strukturen, keine Wertemengen: bei einer unvollständigen Seite
 	// (complete: false) heißt "zuweisbar" nur "widerspricht nicht nachweisbar", nicht "enthält schon
 	// alles". Der Shortcut würde Felder verlieren, die nur die andere Seite kennt.
-	if (first.julType !== 'any'
-		&& second.julType !== 'any'
-		&& first.julType !== 'dictionaryLiteral'
+	if (first.julType !== 'dictionaryLiteral'
 		&& second.julType !== 'dictionaryLiteral') {
 		// Der geschriebene Typ statt des aufgelösten, damit ein Alias in der Anzeige erhalten bleibt.
-		if (subtypeRelation(first, second) === 'yes') {
-			return ChoiceTypes[0]!;
+		const firstIsSubtype = subtypeRelation(first, second) === 'yes';
+		const secondIsSubtype = subtypeRelation(second, first) === 'yes';
+		const kept = firstIsSubtype && secondIsSubtype
+			? chooseSameSet(first, second)
+			: firstIsSubtype
+				? 'first'
+				: secondIsSubtype
+					? 'second'
+					: 'both';
+		if (kept !== 'both') {
+			return ChoiceTypes[kept === 'second' ? 1 : 0]!;
 		}
-		if (subtypeRelation(second, first) === 'yes') {
-			return ChoiceTypes[1]!;
-		}
+	}
+
+	// And(Not(A) Not(B)) => Not(Or(A B)): sonst gäbe es zwei Schreibweisen derselben Menge, und welche
+	// ein Or behält, hinge von der Reihenfolge ab.
+	if (isComplementType(first)
+		&& isComplementType(second)) {
+		return createCompileTimeComplementType(createNormalizedUnionType([first.SourceType, second.SourceType]));
 	}
 
 	// leere Schnittmenge:

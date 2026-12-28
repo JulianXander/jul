@@ -965,3 +965,9 @@
 2026-12-28 11:44:51	0fd2ad92+	-	ADV-DEV-56627	yugioh	parse+check	1	28428.30	28428.30	28428.30	Kopf nur, was die Laufzeit prüft (JUL5159)
 2026-12-28 11:44:51	0fd2ad92+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1784.19	1814.58	1814.58	Kopf nur, was die Laufzeit prüft (JUL5159)
 2026-12-28 11:44:51	0fd2ad92+	-	ADV-DEV-56627	yugioh	parse	10	127.74	140.22	140.22	Kopf nur, was die Laufzeit prüft (JUL5159)
+2026-12-28 11:53:54	3b3685c1+	-	ADV-DEV-56627	yugioh	parse+check	1	31175.28	31175.28	31175.28	vor Or-Reihenfolge
+2026-12-28 11:53:54	3b3685c1+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1912.03	1949.40	1949.40	vor Or-Reihenfolge
+2026-12-28 11:53:54	3b3685c1+	-	ADV-DEV-56627	yugioh	parse	10	131.86	141.29	141.29	vor Or-Reihenfolge
+2026-12-28 12:00:04	3b3685c1+	-	ADV-DEV-56627	yugioh	parse+check	1	31254.43	31254.43	31254.43	Or-Reihenfolge, And(Any Not) in fester Form
+2026-12-28 12:00:04	3b3685c1+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1744.23	1886.72	1886.72	Or-Reihenfolge, And(Any Not) in fester Form
+2026-12-28 12:00:04	3b3685c1+	-	ADV-DEV-56627	yugioh	parse	10	125.07	147.71	147.71	Or-Reihenfolge, And(Any Not) in fester Form

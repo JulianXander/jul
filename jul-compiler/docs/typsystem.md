@@ -110,6 +110,12 @@ Drei Paare werden leicht verwechselt:
   (`Or(Boolean true)` ist `Boolean`), oberhalb einer gemessenen Grenze nur die Duplikate. Ein Choice,
   der auf den Aufrufort wartet, wird nie verworfen und verwirft nichts, sonst ginge Information
   verloren, bevor sie bekannt ist. Schnitte normalisiert `createNormalizedIntersectionType` ebenso.
+- **Dieselbe Menge hat eine Schreibweise**, sonst hinge an der Reihenfolge der Operanden, welche übrig
+  bleibt: `And(Not(A) Not(B))` wird zu `Not(Or(A B))`, ein Bereich mit genau einer Zahl zu dieser Zahl.
+- **`And(Any Not(X))` ist die Ausnahme:** Es hat dieselben Werte wie `Not(X)`, bleibt aber unbekannt und damit
+  nachgiebig, `Not(X)` ist es nicht. So sieht ein `Any` nach dem Verengen aus. Treffen beide in einem `Or` oder
+  `And` aufeinander, bleibt das Unbekannte, das Distributivgesetz verlangt es. Gebaut und erkannt wird diese
+  Form nur über `createUnknownWithout` und `getExcludedFromUnknown`.
 - **Ein Alias ist ein Knoten, kein Name am Typ.** Nur so bleiben rekursive Typen endlich
   (`Node = [left: Or([] Node)]`, `Tree(T)`), und ein Alias, dessen Definition gerade geprüft wird,
   kann schon verwendet werden: Er hält das Symbol und liest dessen Typ erst beim Zugriff.

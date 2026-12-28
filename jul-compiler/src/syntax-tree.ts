@@ -1247,6 +1247,14 @@ export function createCompileTimeComplementType(SourceType: CompileTimeType): Co
 			return builtinNever;
 		case 'never':
 			return builtinAny;
+		case 'and': {
+			// Not(And(Any Not(X))) => X, so wie Not(Any) => Never.
+			const excluded = getExcludedFromUnknown(SourceType);
+			if (excluded) {
+				return excluded;
+			}
+			break;
+		}
 		default:
 			break;
 	}
@@ -1256,6 +1264,26 @@ export function createCompileTimeComplementType(SourceType: CompileTimeType): Co
 		awaitsCallSite: SourceType.awaitsCallSite,
 		id: id,
 	}));
+}
+
+/**
+ * And(Any Not(X)): ein unbekannter Wert, der nur kein X ist, etwa nach dem Verengen eines Any. Er hat
+ * dieselben Werte wie Not(X), bleibt aber nachgiebig wie Any. Any steht immer vorn.
+ */
+export function createUnknownWithout(complement: CompileTimeComplementType): CompileTimeType {
+	return createCompileTimeIntersectionType([builtinAny, complement]);
+}
+
+/** X, wenn type And(Any Not(X)) ist, siehe createUnknownWithout. */
+export function getExcludedFromUnknown(type: CompileTimeType): CompileTimeType | undefined {
+	if (type.julType !== 'and'
+		|| type.ChoiceTypes[0]?.julType !== 'any') {
+		return undefined;
+	}
+	const complement = type.ChoiceTypes[1];
+	return complement?.julType === 'not'
+		? complement.SourceType
+		: undefined;
 }
 
 /**

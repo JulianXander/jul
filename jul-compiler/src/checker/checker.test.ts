@@ -1885,7 +1885,7 @@ h = (n: And(Integer Not(0))) => g(n)`, {
 			errors: [
 				{
 					code: ErrorCode.returnTypeMismatch,
-					message: 'Return type mismatch.\nCan not assign And(Integer Not(GreaterInteger(5)) Not(3)) to Not(GreaterInteger(4)).',
+					message: 'Return type mismatch.\nCan not assign And(Integer Not(Or(GreaterInteger(5) 3))) to Not(GreaterInteger(4)).',
 					startRowIndex: 1,
 					startColumnIndex: 1,
 					endRowIndex: 1,
