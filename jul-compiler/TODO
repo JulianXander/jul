@@ -206,6 +206,8 @@
 -unerreichbar: ein kopf mit Any an einer stelle gilt dort nie als disjunkt (areTypesDisjoint), nach
 	erschöpfenden köpfen ist (first second) ? [Empty Text] [Integer Text] [Any Any] deshalb nicht
 	unerreichbar, mit first: Or([] Integer), second: Text. nur ein catchAll fragt, ob der rest leer ist
+-emitter: ein parametertyp, der einen früheren parameter nennt, wird als freier name ausgegeben. eine datei mit
+	f = (T: Type x: T) => x wirft beim laden "ReferenceError: T is not defined", der checker meldet nichts
 -checkAssignabilityForParametersWithLeading meldet "not implemented yet" für argumente, die weder kollektion
 	noch offen sind. vermutlich unerreichbar, kein repro bekannt
 -verzweigung über benannte argumente gegen einen rest ohne typ: (args = 5) ? (...args) => 1 gilt als
