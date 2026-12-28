@@ -4727,10 +4727,12 @@ function createNormalizedUnionTypeUncached(choiceTypes: CompileTimeType[]): Comp
 	//#region complement
 	// Or(A Not(A)) => Any: jeder Wert liegt in A oder nicht. Gilt auch für ein Prädikat, dessen
 	// Inhalt der Checker nicht kennt - nur so ist [isEven] … [Not(isEven)] erschöpfend.
-	// Ist A selbst eine Union, stehen ihre Choices hier einzeln: Or(Not(Or(1 2)) 1 2).
-	const isChoice = (type: CompileTimeType) => uniqueChoices.some(choice =>
+	// Ebenso Or(A Not(B)), wenn B in A liegt: Or(GreaterInteger(0) Not(2)).
+	// Ist B selbst eine Union, können ihre Choices in verschiedenen liegen: Or(Not(Or(1 2)) 1 2).
+	const isCovered = (type: CompileTimeType) => uniqueChoices.some(choice =>
 		!isOpaqueForNormalization(choice)
-		&& typeEquals(choice, type));
+		&& (typeEquals(choice, type)
+			|| subtypeRelation(type, choice) === 'yes'));
 	if (uniqueChoices.some(choice => {
 		if (isOpaqueForNormalization(choice)) {
 			return false;
@@ -4741,8 +4743,8 @@ function createNormalizedUnionTypeUncached(choiceTypes: CompileTimeType[]): Comp
 		}
 		const source = resolveAlias(resolved.SourceType);
 		return isUnionType(source)
-			? source.ChoiceTypes.every(isChoice)
-			: isChoice(source);
+			? source.ChoiceTypes.every(isCovered)
+			: isCovered(source);
 	})) {
 		return builtinAny;
 	}
@@ -4965,6 +4967,11 @@ function createNormalizedIntersectionTypeUncached(ChoiceTypes: CompileTimeType[]
 			&& subtypeRelation(unionType, otherIntersectionType) === 'yes') {
 			return ChoiceTypes[unionIndex]!;
 		}
+		// Ebenso umgekehrt, wenn beide Seiten Unions sind.
+		if (isUnionType(otherIntersectionType)
+			&& subtypeRelation(otherIntersectionType, unionType) === 'yes') {
+			return ChoiceTypes[1 - unionIndex]!;
+		}
 		const distributedChoices = unionType.ChoiceTypes.map(choice => {
 			return createNormalizedIntersectionType([choice, otherIntersectionType]);
 		});
@@ -5150,9 +5157,16 @@ function finishIntersection(ChoiceTypes: CompileTimeType[]): CompileTimeType {
 	// Grenzen ohne gemeinsame ganze Zahl, auch über mehr als zwei Choices:
 	// And(Integer GreaterInteger(2) LessInteger(2)) => Never
 	const range = getIntegerRange(intersectionType);
-	if (range?.isInteger
-		&& isEmptyIntegerRange(range)) {
-		return builtinNever;
+	if (range?.isInteger) {
+		if (isEmptyIntegerRange(range)) {
+			return builtinNever;
+		}
+		// Bleibt genau eine Zahl, ist der Schnitt diese Zahl. Sonst gäbe es zwei Schreibweisen desselben Typs, und
+		// welche ein Or behält, hinge von der Reihenfolge ab.
+		if (range.min !== undefined
+			&& range.min === range.max) {
+			return createIntegerLiteral(range.min);
+		}
 	}
 	const floatSet = getFloatSet(intersectionType);
 	if (floatSet?.isFloat
@@ -7263,6 +7277,11 @@ export function checkAssignability(
 	let result: TypeAssignability;
 	try {
 		result = checkAssignabilityAtDepth(sourceType, targetType);
+		// Eine leere Quelle liegt in jedem Typ, wie Never.
+		if (result.assignable === 'no'
+			&& isOpenCollectionWithoutValue(sourceType)) {
+			result = { assignable: 'yes' };
+		}
 	}
 	finally {
 		typeComparisonDepth--;
@@ -7271,6 +7290,31 @@ export function checkAssignability(
 		assignabilityCache.set(sourceType, targetType, result);
 	}
 	return result;
+}
+
+/**
+ * Eine Kollektion, die für keinen Aufrufer einen Wert hat, weil ein Element oder Pflichtfeld keinen hat:
+ * List(And(x y)) mit x: Text und y: Integer. Ohne Platzhalter wäre sie schon beim Bauen zu Never geworden, mit
+ * ihnen zeigen es erst die Schranken.
+ */
+function isOpenCollectionWithoutValue(rawType: CompileTimeType): boolean {
+	if (!containsPlaceholder(rawType)) {
+		return false;
+	}
+	const hasNoValue = (type: CompileTimeType) => type.julType === 'and'
+		? containsPlaceholder(type) && upperBoundOf(type).julType === 'never'
+		: isOpenCollectionWithoutValue(type);
+	switch (rawType.julType) {
+		case 'list':
+		case 'dictionary':
+			return hasNoValue(rawType.ElementType);
+		case 'tuple':
+			return rawType.ElementTypes.some(hasNoValue);
+		case 'dictionaryLiteral':
+			return Object.values(rawType.Fields).some(field => !field.optional && hasNoValue(field.type));
+		default:
+			return false;
+	}
 }
 
 //#region Offene Quelle gegen offenes Ziel
@@ -7878,6 +7922,13 @@ function checkAssignabilityByStructure(
 		&& (sourceType.julType === 'parameterReference' || isOperationType(sourceType))
 		&& targetType.ChoiceTypes.some(choiceType =>
 			checkAssignability(sourceType, choiceType).assignable === 'yes')) {
+		return { assignable: 'yes' };
+	}
+	// Ebenso gegen ein offenes Not: x liegt in Not(And(Not(TypeOf(x)) Integer)), seine Schranke Integer nicht.
+	if (targetType.julType === 'not'
+		&& containsPlaceholder(targetType)
+		&& (sourceType.julType === 'parameterReference' || isOperationType(sourceType))
+		&& typesOverlap(sourceType, targetType.SourceType) === 'no') {
 		return { assignable: 'yes' };
 	}
 	// Eine offene Rechnung als Quelle: beschrieben neu versuchen (describeOperationSource), denn ihre

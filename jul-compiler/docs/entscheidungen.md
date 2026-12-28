@@ -10,6 +10,17 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Ein Schnitt mit Platzhaltern wird nicht über seine Schranken zu Never (28.12.2026)
+
+- **Anlass:** `npm run properties` fand `List(And(x y))` mit `x: Text` und `y: Or([] List(Text))`. Der Schnitt hat für
+  keinen Aufrufer einen Wert, die Liste davon also auch nicht, und trotzdem hieß es, sie passe nicht zu `Text`.
+- **Was gilt:** Der Schnitt bleibt stehen, wie er geschrieben ist. Erst wenn eine offene Kollektion nicht passt, prüft die
+  Zuweisbarkeit über die Schranken, ob sie überhaupt einen Wert hat (`isOpenCollectionWithoutValue`).
+- **Verworfen: den Schnitt schon beim Bauen zu Never machen,** wenn sich die Schranken nicht überlappen. Die Schranke
+  einer Länge ist `PositiveInteger`, auch wenn die Liste leer sein kann. Der Vergleich mit 0 galt dadurch als unmöglich
+  (falsches JUL5152). Außerdem antwortete die Typalgebra öfter „unbekannt“ (116 statt höchstens 88 Fälle im Test für
+  `[A ...t]`), und Schranken wurden 13 bis 23 % öfter gelesen.
+
 ## Soundness-Test: erzeugte Programme, Gate und Skript
 
 - **27.12.2026, angenommen** (`src/soundness.test.ts`, `npm run soundness`, `scripts/soundness-*.ts`).
@@ -44,7 +55,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Es gilt:** `index` hat den Typ `And(PositiveInteger Not(GreaterInteger(length(values))))`, die Länge bleibt
   gleich. Angehängt wird mit `[...values x]`. Ein sicher falscher Index ist ein Fehler am Argument, ein
   unbewiesener eine Warnung (JUL5010). `values` ist `List(Any)`: Auf einer leeren Liste gibt es keinen gültigen
-  Index, der Fehler zeigt so auf die Liste. Die Laufzeit prüft nichts, wie bei `modulo` und `divide`.
+  Index, der Fehler zeigt so auf die Liste. Die Laufzeit prüft nichts, wie bei `modulo`.
 - **Warum nicht wie `getElement`:** Beim Lesen heißt Empty „hier steht nichts“. Beim Schreiben gibt es kein
   Ergebnis, das für einen falschen Index richtig wäre.
 - **Verworfen:**

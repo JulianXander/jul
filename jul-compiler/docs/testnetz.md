@@ -13,7 +13,7 @@ Language Servers zusammen, `typecheck` und `check-runtime-purity` laufen getrenn
 | Prüfung | Findet | Aufruf |
 |---|---|---|
 | Beispieltests | falsches Verhalten in einem bekannten Fall | `node --run test` |
-| Property-Tests | Verstöße gegen eine Regel, die für alle Werte gilt (Typalgebra-Gesetze, JSON hin und zurück, Rechnen) | in der Suite |
+| Property-Tests | Verstöße gegen eine Regel, die für alle Werte gilt (Typalgebra-Gesetze, JSON hin und zurück, Rechnen), an 500 erzeugten Fällen je Eigenschaft mit festem Seed | in der Suite |
 | Differenztest | ein `branching`, das der Emitter vereinfacht und das anders entscheidet als `_branch` | in der Suite |
 | Soundness-Test | ein fehlerfrei geprüftes Programm, dessen Ergebnis nicht zu seinem Typ passt oder das wirft, an 150 erzeugten Programmen | in der Suite |
 | Checker-Snapshot | geänderte Typen und Meldungen auf `jul-examples` | in der Suite |
@@ -33,6 +33,7 @@ Gate.
 | Werkzeug | Beantwortet | Wann |
 |---|---|---|
 | `npm run fuzz` | Werfen oder hängen Parser und Checker bei kaputtem Code, liegen Positionen in der Datei? | nach einem Umbau an Parser oder Checker, mit mehreren Seeds |
+| `npm run properties` | Halten die Eigenschaften der Property-Tests auch für andere Werte? Dieselben Tests wie in der Suite, mit immer neuen Seeds | nach einem Umbau an Typalgebra oder Runtime und nach einer neuen Eigenschaft, mit mehreren neuen Seeds |
 | `npm run soundness` | Passt das Ergebnis fehlerfrei geprüfter Programme zu ihrem Typ? Dieselbe Prüfung wie in der Suite, mit Tausenden Programmen | nach einem Umbau an Checker, Emitter, Runtime oder core-lib, mit mehreren neuen Seeds |
 | `npm run mutate` | Merkt die Suite einen Fehler im Compiler? | nach neuen Tests oder einem Umbau mit `--changed`, sonst als Stichprobe |
 | `npm run bench` | Sind Parser und Checker auf yugioh langsamer geworden? | vor und nach einem Umbau daran |
@@ -40,10 +41,15 @@ Gate.
 | `npm run bench` in `jul-language-server` | Antwortet der Server langsamer? | vor und nach einem Umbau an Server oder Checker, nach `build-all` |
 | `jul-examples`, yugioh | Hält eine Änderung echten Projekten stand? | bei Änderungen an Parser, Checker oder Emitter |
 
-**Fuzzer, Soundness und Mutationstest ergänzen sich.** Der Fuzzer verändert echten Code, meist zu fehlerhaftem,
-und prüft, ob der Compiler das übersteht. Der Soundness-Test erzeugt gültigen Code und prüft, ob die Antwort
-des Checkers stimmt. Beide ändern die Eingabe und prüfen den Compiler. Der Mutationstest ändert den Compiler und lässt die Tests, wie sie sind, er
-prüft die Tests.
+**Die Werkzeuge ergänzen sich.** Der Fuzzer verändert echten Code, meist zu fehlerhaftem, und prüft, ob der
+Compiler das übersteht. Der Soundness-Test erzeugt gültigen Code und prüft, ob die Antwort des Checkers stimmt.
+`properties` prüft einzelne Funktionen mit erzeugten Werten und Typen, auch mit solchen, die in Code kaum
+vorkommen. Alle drei ändern die Eingabe und prüfen den Compiler. Der Mutationstest ändert den Compiler und lässt
+die Tests, wie sie sind, er prüft die Tests.
+
+**Fester Seed in der Suite, neue Seeds im Werkzeug.** In der Suite wird ein Test so nur rot, wenn sich der Code
+geändert hat. Dafür findet er in unverändertem Code nichts Neues mehr, das übernehmen `properties` und
+`soundness`. Ein Fund kommt als Beispiel in die Suite.
 
 ## Überlebende Mutanten lesen
 

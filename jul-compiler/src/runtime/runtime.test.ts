@@ -970,6 +970,11 @@ describe('Eigenschaften', () => {
 //#endregion Eigenschaften über zufällige Werte
 
 describe('Fraction', () => {
+	// Mit Nenner 0 hinge toJson. Aufrufen lässt es sich trotz des Fehlers im Checker, etwa beim Constant Folding.
+	it('einen Bruch mit Nenner 0 gibt es nicht', () => {
+		expect(() => divide(1, 0)).to.throw('Division by zero');
+		expect(() => divide(0, 0)).to.throw('Division by zero');
+	});
 	const half = divide(1, 2);
 	const record = { numerator: 1, denominator: 2 };
 	const isOfType = (value: unknown, typeName: string) =>

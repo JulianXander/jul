@@ -8854,7 +8854,7 @@ x`, 'Any');
 			errors: [
 				{
 					code: ErrorCode.definitionTypeMismatch,
-					message: 'Definition type mismatch.\nCan not assign 1 to Not(Any).',
+					message: 'Definition type mismatch.\nCan not assign 1 to Never.',
 					startRowIndex: 0,
 					startColumnIndex: 0,
 					endRowIndex: 0,

@@ -1,3 +1,5 @@
+import { inspect } from 'util';
+
 import { expect } from 'chai';
 
 import { CheckResult, getTypeInfo } from './checker/check-result.js';
@@ -95,14 +97,39 @@ export function createRandomPrimitives(seed: number) {
 }
 
 /**
- * Liefert einen Helfer, der eine Eigenschaft für viele zufällige Werte prüft. Die Runde steht in der Meldung,
- * damit sich der Wert wiederfinden lässt.
+ * Der Seed der Property-Tests. In der Suite ist er fest, `npm run properties` setzt neue. useCount zählt die
+ * Prüfungen, daran erkennt das Skript, welche Tests eine Eigenschaft prüfen.
  */
-export function createPropertyCheck<T>(createValues: (seed: number) => T) {
-	return reportAtCaller((check: (values: T) => boolean) => {
-		const values = createValues(42);
+export const propertyRun = { seed: 42, useCount: 0 };
+
+type RandomValues = { readonly [name: string]: (...args: never[]) => unknown; };
+
+/**
+ * Liefert einen Helfer, der eine Eigenschaft für viele zufällige Werte prüft. Seed, Runde und die gezogenen
+ * Werte stehen in der Meldung. copies liefert dieselbe Folge noch einmal, je Wert ein gleich gebautes, eigenes
+ * Exemplar.
+ */
+export function createPropertyCheck<T extends RandomValues>(
+	createValues: (seed: number) => T,
+	formatValue: (value: never) => string = value => inspect(value, { depth: null }),
+) {
+	return reportAtCaller((check: (values: T, copies: T) => boolean) => {
+		const { seed } = propertyRun;
+		propertyRun.useCount++;
+		let drawnValues: unknown[] = [];
+		const values = Object.fromEntries(Object.entries(createValues(seed)).map(([name, createValue]) =>
+			[name, (...args: never[]) => {
+				const value = createValue(...args);
+				drawnValues.push(value);
+				return value;
+			}])) as unknown as T;
+		const copies = createValues(seed);
 		for (let round = 0; round < 500; round++) {
-			expect(check(values), `Runde ${round}`).to.equal(true);
+			drawnValues = [];
+			if (!check(values, copies)) {
+				const formattedValues = drawnValues.map(value => `\n  ${formatValue(value as never).replace(/\s+/g, ' ')}`);
+				expect.fail(`Seed ${seed}, Runde ${round}, Werte:${formattedValues.join('')}`);
+			}
 		}
 	});
 }

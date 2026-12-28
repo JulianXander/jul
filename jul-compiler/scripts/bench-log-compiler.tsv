@@ -920,3 +920,6 @@
 2026-12-27 22:32:43	3ca1cd0a+	-	ADV-DEV-56627	yugioh	parse+check	1	30325.31	30325.31	30325.31	Soundness-Funde behoben
 2026-12-27 22:32:43	3ca1cd0a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1825.76	1867.56	1867.56	Soundness-Funde behoben
 2026-12-27 22:32:43	3ca1cd0a+	-	ADV-DEV-56627	yugioh	parse	10	126.90	175.19	175.19	Soundness-Funde behoben
+2026-12-28 06:46:14	884307c4+	-	ADV-DEV-56627	yugioh	parse+check	1	31275.41	31275.41	31275.41	Not(Not(X)) ist X, Bereich mit einer Zahl ist ein Literal, leere offene Kollektionen
+2026-12-28 06:46:14	884307c4+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1944.25	2350.54	2350.54	Not(Not(X)) ist X, Bereich mit einer Zahl ist ein Literal, leere offene Kollektionen
+2026-12-28 06:46:14	884307c4+	-	ADV-DEV-56627	yugioh	parse	10	129.11	169.83	169.83	Not(Not(X)) ist X, Bereich mit einer Zahl ist ein Literal, leere offene Kollektionen

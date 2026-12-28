@@ -1232,7 +1232,18 @@ export interface CompileTimeComplementType extends CompileTimeTypeBase {
 	SourceType: CompileTimeType;
 }
 
-export function createCompileTimeComplementType(SourceType: CompileTimeType): CompileTimeComplementType {
+/** Not(Not(X)) ist X, Not(Any) ist Never und Not(Never) ist Any. */
+export function createCompileTimeComplementType(SourceType: CompileTimeType): CompileTimeType {
+	switch (SourceType.julType) {
+		case 'not':
+			return SourceType.SourceType;
+		case 'any':
+			return builtinNever;
+		case 'never':
+			return builtinAny;
+		default:
+			break;
+	}
 	return internType(`not:${SourceType.id}`, id => ({
 		julType: 'not',
 		SourceType: SourceType,

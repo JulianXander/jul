@@ -147,9 +147,9 @@ describe('Typalgebra', () => {
 	it('union-with-own-complement-is-any', () => {
 		expect(or([builtinInteger, not(builtinInteger)])).to.equal(builtinAny);
 	});
-	// Gegenprobe: Not(0) deckt nicht alles ab, und keiner der beiden Choices ist Teilmenge des anderen.
+	// Gegenprobe: Text fehlt nicht, aber jede ganze Zahl außer 1.
 	it('union-with-foreign-complement-stays', () => {
-		expect(or([builtinInteger, not(integerLiteral(0))]).julType).to.equal('or');
+		expect(or([integerLiteral(1), not(builtinInteger)]).julType).to.equal('or');
 	});
 	// Integer liegt ganz in Not(Text): die Teilmengen-Reduktion lässt nur Not(Text) übrig.
 	it('union-reduces-subtype-of-complement', () => {
@@ -1151,7 +1151,10 @@ function createRandomFloatTypes(seed: number) {
 	return { int, pick, float, range, nested };
 }
 
-const expectForRandomFloatTypes = createPropertyCheck(createRandomFloatTypes);
+const expectForRandomFloatTypes = createPropertyCheck(createRandomFloatTypes, (value: unknown) =>
+	typeof value === 'object' && value && 'type' in value
+		? typeToString(value.type as CompileTimeType, 0, 0)
+		: String(value));
 
 const floatOperations = {
 	add: (a: number, b: number) => a + b,
@@ -1310,7 +1313,9 @@ function createRandomTypes(seed: number, openLeaves?: readonly CompileTimeType[]
 const callback = (parameterType: CompileTimeType, returnType: CompileTimeType) =>
 	createCompileTimeFunctionType(createParametersType([{ name: 'x', type: parameterType }]), returnType, 'pure');
 
-const expectForRandomTypes = createPropertyCheck(createRandomTypes);
+const formatType = (type: CompileTimeType) => typeToString(type, 0, 0);
+
+const expectForRandomTypes = createPropertyCheck(createRandomTypes, formatType);
 
 const expectForRandomNumbers = createPropertyCheck(seed => {
 	const { int, pick, float } = createRandomPrimitives(seed);
@@ -1352,19 +1357,19 @@ const openParameters = (() => {
 	return { references, leaves, elementTypeOf };
 })();
 
-const expectForRandomOpenTypes = createPropertyCheck(seed => createRandomTypes(seed, openParameters.leaves));
+const expectForRandomOpenTypes = createPropertyCheck(seed => createRandomTypes(seed, openParameters.leaves), formatType);
 
 /**
  * Prüft, dass eine Teilmenge nie abgelehnt wird. 'unknown' ist kein Verstoß, muss aber die Ausnahme bleiben, sonst
  * prüfte der Test unbemerkt nichts.
  */
 const expectSubtypeForRandomTypes = reportAtCaller((
-	getPairs: (values: ReturnType<typeof createRandomTypes>) => [type: CompileTimeType, superType: CompileTimeType][],
+	getPairs: (values: ReturnType<typeof createRandomTypes>, copies: ReturnType<typeof createRandomTypes>) => [type: CompileTimeType, superType: CompileTimeType][],
 	expectForValues: typeof expectForRandomTypes = expectForRandomTypes,
 ) => {
 	const counts = { yes: 0, no: 0, unknown: 0 };
-	expectForValues(values =>
-		getPairs(values).every(([type, superType]) => {
+	expectForValues((values, copies) =>
+		getPairs(values, copies).every(([type, superType]) => {
 			const answer = subtypeRelation(type, superType);
 			counts[answer]++;
 			return answer !== 'no';
@@ -1375,9 +1380,7 @@ const expectSubtypeForRandomTypes = reportAtCaller((
 
 describe('Gesetze der Typalgebra', () => {
 	it('typeEquals ist reflexiv, auch für einen gleich gebauten Typ', () => {
-		// Derselbe Seed baut jeden Typ zweimal.
-		const copies = createRandomTypes(42);
-		expectForRandomTypes(values => typeEquals(values.type(), copies.type()));
+		expectForRandomTypes((values, copies) => typeEquals(values.type(), copies.type()));
 	});
 	it('typeEquals ist symmetrisch', () => {
 		expectForRandomTypes(values => {
@@ -1419,8 +1422,7 @@ describe('Gesetze der Typalgebra', () => {
 		});
 	});
 	it('jeder Typ ist Teilmenge von sich selbst', () => {
-		const copies = createRandomTypes(42);
-		expectSubtypeForRandomTypes(values => [[values.type(), copies.type()]]);
+		expectSubtypeForRandomTypes((values, copies) => [[values.type(), copies.type()]]);
 	});
 	it('A und B sind Teilmenge von Or(A B)', () => {
 		expectSubtypeForRandomTypes(values => {
@@ -1505,6 +1507,13 @@ describe('Gesetze der Typalgebra', () => {
 		const union = or([integerLiteral(1), createTextLiteral('')]);
 		expect(or([not(union), union])).to.equal(builtinAny);
 	});
+	it('Or aus einem Not und einer Obermenge des Ausgeschlossenen ist Any', () => {
+		expect(or([not(integerLiteral(2)), greaterFloat(0)])).to.equal(builtinAny);
+		expect(or([not(or([integerLiteral(2), createTextLiteral('a')])), builtinText, greaterInteger(0)])).to.equal(builtinAny);
+	});
+	it('Or aus einem Not und einem Teil des Ausgeschlossenen ist nicht Any', () => {
+		expect(or([not(builtinInteger), integerLiteral(2)]).julType).to.equal('or');
+	});
 	it('ein Schnitt mit dem Not einer Union liegt in diesem Not', () => {
 		const excluded = not(or([integerLiteral(1), createTextLiteral('')]));
 		expectAssignable(and([builtinText, excluded]), excluded);
@@ -1532,6 +1541,29 @@ describe('Gesetze der Typalgebra', () => {
 	it('ein Dictionary mit Werten vom Typ Never hat keinen Wert', () => {
 		expect(createCompileTimeDictionaryType(builtinNever)).to.equal(builtinNever);
 	});
+	it('ein doppeltes Not hebt sich auf', () => {
+		expect(not(not(builtinInteger))).to.equal(builtinInteger);
+	});
+	it('Not(Any) ist Never und Not(Never) ist Any', () => {
+		expect(not(builtinAny)).to.equal(builtinNever);
+		expect(not(builtinNever)).to.equal(builtinAny);
+	});
+	it('And aus zwei Unions ist die engere, egal an welcher Stelle', () => {
+		const narrow = or([builtinEmpty, greaterInteger(0)]);
+		const wide = or([not(lessInteger(2)), createFloatLiteral(1)]);
+		expect(and([narrow, wide])).to.equal(narrow);
+		expect(and([wide, narrow])).to.equal(narrow);
+	});
+	it('ein Bereich mit genau einer ganzen Zahl ist diese Zahl', () => {
+		expect(and([lessInteger(1), greaterInteger(-1)])).to.equal(integerLiteral(0));
+		expect(and([and([builtinInteger, not(greaterInteger(3))]), greaterInteger(2)])).to.equal(integerLiteral(3));
+	});
+	it('ein Schnitt aus ganzen Zahlen und einer Float-Grenze liegt in beiden', () => {
+		const integers = and([greaterInteger(-2), not(greaterInteger(1))]);
+		const intersection = and([integers, not(not(lessFloat(0)))]);
+		expectAssignable(intersection, integers);
+		expectAssignable(intersection, lessFloat(0));
+	});
 	it('ein optionales Feld vom Typ Never lässt den Record bestehen', () => {
 		const record = createCompileTimeDictionaryLiteralType({ a: { type: builtinNever, optional: true } }, true);
 		expect(record.julType).to.equal('dictionaryLiteral');
@@ -1541,8 +1573,7 @@ describe('Gesetze der Typalgebra', () => {
 
 describe('Gesetze der Typalgebra mit offenen Typen', () => {
 	it('jeder offene Typ ist Teilmenge von sich selbst', () => {
-		const copies = createRandomTypes(42, openParameters.leaves);
-		expectSubtypeForRandomTypes(values => [[values.type(), copies.type()]], expectForRandomOpenTypes);
+		expectSubtypeForRandomTypes((values, copies) => [[values.type(), copies.type()]], expectForRandomOpenTypes);
 	});
 	it('offene A und B sind Teilmenge von Or(A B)', () => {
 		expectSubtypeForRandomTypes(values => {
@@ -1603,6 +1634,25 @@ describe('Gesetze der Typalgebra mit offenen Typen', () => {
 		const { p, u, w } = openParameters.references;
 		const intersection = and([createCompileTimeAccessType(u, 1), p]);
 		expectAssignable(intersection, or([w, intersection]));
+	});
+	// Not(And(Not(p) X)) ist Or(p Not(X)).
+	it('ein Parameter liegt im Not eines Schnitts, der ihn ausschließt', () => {
+		const { p } = openParameters.references;
+		expectAssignable(p, not(and([not(p), or([builtinInteger, builtinText])])));
+	});
+	it('ein Schnitt mit einem Parameter liegt im doppelten Not des Parameters', () => {
+		const { s, w } = openParameters.references;
+		expectAssignable(and([not(w), s]), not(not(s)));
+	});
+	// Text und Or([] List(Text)) haben keinen gemeinsamen Wert, die Liste davon hat also auch keinen.
+	it('ein offener Typ ohne Wert für irgendeinen Aufrufer liegt in jedem Typ', () => {
+		const { q, w } = openParameters.references;
+		const listWithoutValue = createCompileTimeListType(and([q, w]));
+		expectAssignable(and([q, w]), builtinInteger);
+		expectAssignable(listWithoutValue, builtinText);
+		expectAssignable(createCompileTimeTupleType([builtinInteger, and([q, w])]), builtinText);
+		expectAssignable(createCompileTimeDictionaryType(and([q, w])), builtinText);
+		expectAssignable(dictionary({ a: and([q, w]) }), builtinText);
 	});
 	it('[x ...t] liegt in der Liste aus x und den Elementen von t', () => {
 		const { q, t } = openParameters.references;

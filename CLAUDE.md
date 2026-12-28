@@ -68,6 +68,13 @@ nicht, dafür sind Tests da. Er ist kein Test-Gate: nach einem Umbau an Parser o
 mehreren Seeds. Funde liegen verkleinert in `scripts/fuzz-findings/` (nicht im Git), ein behobener Fund
 kommt als Test in die Suite (Regel „Bugfix per Test“ unter „Tests“).
 
+### Property-Tests mit neuen Seeds
+
+`npm run properties -- --seed 42 --seconds 20` in `jul-compiler` lässt die Property-Tests der Suite mit immer
+neuen Seeds laufen und nennt je verletzter Eigenschaft Seed, Runde und Werte des kürzesten Funds. In der Suite
+ist der Seed fest. Nach einem Umbau an Typalgebra oder Runtime und nach einer neuen Eigenschaft aufrufen. Ein
+neuer Property-Test läuft von selbst mit, wenn er `createPropertyCheck` verwendet.
+
 ### Soundness
 
 `npm run soundness -- --seed 42 --seconds 20` in `jul-compiler` erzeugt nach Typen gesteuerte Programme,
@@ -233,7 +240,7 @@ sind, steht in `jul-compiler/docs/testnetz.md`.
   über Skripte im Scratchpad belegt.
 - **Gates:** In der Suite laufen zwei deterministische Gates, der Checker-Snapshot und das Zähler-Gate
   (`checker-snapshot.test.ts`). Eine neu geschriebene Baseline ist anzusehen, nicht blind zu übernehmen.
-  Benches, Fuzzer und Mutationstest sind kein Gate.
+  Benches, Fuzzer, Mutationstest und `properties` sind kein Gate.
 
 ### Welches Dokument wofür
 

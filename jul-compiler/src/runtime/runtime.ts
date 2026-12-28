@@ -2683,12 +2683,15 @@ function gcdBigInt(a: bigint, b: bigint): bigint {
  * Darstellung für ganzzahlige Brüche vor.
  */
 export function normalizeRational(numerator: bigint, denominator: bigint): RuntimeRational {
+	if (!denominator) {
+		throw new RangeError('Division by zero');
+	}
 	const sign = denominator < 0n ? -1n : 1n;
 	const signedNumerator = numerator * sign;
 	const signedDenominator = denominator * sign;
 	const divisor = gcdBigInt(signedNumerator < 0n ? -signedNumerator : signedNumerator, signedDenominator);
-	const reducedNumerator = divisor ? signedNumerator / divisor : signedNumerator;
-	const reducedDenominator = divisor ? signedDenominator / divisor : signedDenominator;
+	const reducedNumerator = signedNumerator / divisor;
+	const reducedDenominator = signedDenominator / divisor;
 	return reducedDenominator === 1n
 		? _toCanonicalInteger(reducedNumerator)
 		: new _Fraction(_toCanonicalInteger(reducedNumerator), _toCanonicalInteger(reducedDenominator));

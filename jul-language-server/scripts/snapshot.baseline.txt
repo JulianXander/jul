@@ -4163,10 +4163,10 @@ semanticTokens
   64:12 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:51:2
   64:12 completion: n=166 Player,Cell,GameBoard
   64:12 signatureHelp: kein
-  72:15 hover: ```jul ( start: Integer end: Integer ) -> Or(Empty List(Or(1 3 And(LessInteger(3) GreaterInteger(1))...
+  72:15 hover: ```jul ( start: Integer end: Integer ) -> Or(Empty List(Or(1 3 2))) ``` Die ganzen Zahlen von start ...
   72:15 definition: jul-core-lib:/core-lib.jul:1099:1
   72:15 completion: n=159 Player,Cell,GameBoard
-  72:15 signatureHelp: ( start: Integer end: Integer ) -> Or(Empty List(Or(1 3 And(LessInteger(3) GreaterInteger(1))))) param=0
+  72:15 signatureHelp: ( start: Integer end: Integer ) -> Or(Empty List(Or(1 3 2))) param=0
   78:3 hover: kein
   78:3 definition: kein
   78:3 completion: n=161 Player,Cell,GameBoard
