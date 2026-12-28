@@ -22,7 +22,6 @@ someVar: [1 2 1 4 4 5]
   error 5005 at 27:5 Can not spread [ |   a: 1 |   b: 4 | ] into a List.
   error 3201 at 69:6 'a' is not defined.
   error 3201 at 69:8 'b' is not defined.
-  warning 5152 at 71:2 Unreachable branch detected.
 === branching.jul ===
 myEmpty: Empty
 myFunction: (a: Integer) ~> Empty
@@ -319,6 +318,7 @@ myVarIsText: Invalid
   error 1050 at 37:1 Expected a bracket, number, text or reference.
   error 1050 at 38:1 Expected a bracket, number, text or reference.
   error 1050 at 45:4 Expected a bracket, number, text or reference.
+  error 2106 at 48:13 An argument is a value, not a type of a field. Write 'name = value'.
   error 1102 at 50:14 Unexpected '<'. Expected end of row.
   error 2103 at 48:1 definition not allowed for valueExpression
   error 1120 at 59:19 A function call in a chain needs an argument list, e.g. .length().

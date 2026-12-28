@@ -146,6 +146,12 @@ symbols
     keine
   b kind=13 48:4
     keine
+  a kind=13 52:2
+    keine
+  rest kind=13 52:4
+    keine
+  b kind=13 52:12
+    keine
   a kind=13 56:2
     keine
   d kind=13 57:2
@@ -178,7 +184,7 @@ semanticTokens
   42: 2+1 parameter(declaration,readonly) 5+4 type(defaultLibrary) 10+1 variable(declaration,readonly) 13+4 type(defaultLibrary) 20+1 parameter(readonly) 26+1 parameter(readonly)
   45: 2+1 parameter(declaration,readonly) 5+4 type(defaultLibrary) 10+1 parameter(declaration,readonly) 13+2 typeConstructor(defaultLibrary) 19+7 type(defaultLibrary) 32+1 parameter(readonly)
   48: 2+1 parameter(declaration,readonly) 4+1 parameter(declaration,readonly) 9+4 parameter(declaration,readonly) 18+1 parameter(readonly)
-  52: 2+1 variable(readonly) 7+4 variable(readonly) 12+1 variable(readonly) 18+1 variable(readonly)
+  52: 2+1 parameter(declaration,readonly) 7+4 parameter(declaration,readonly) 12+1 parameter(declaration,readonly) 18+1 parameter(readonly)
   56: 2+1 parameter(declaration,readonly) 5+4 type(defaultLibrary)
   57: 2+1 parameter(declaration,readonly) 5+5 type(defaultLibrary)
   58: 2+1 variable(declaration,readonly) 5+5 type(defaultLibrary) 13+1 parameter(readonly)

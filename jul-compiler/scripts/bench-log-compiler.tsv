@@ -953,3 +953,6 @@
 2026-12-28 10:31:53	ee5b7a78+	-	ADV-DEV-56627	yugioh	parse+check	1	31693.12	31693.12	31693.12	Parametertyp mit früherem Parameter
 2026-12-28 10:31:53	ee5b7a78+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1603.82	1810.94	1810.94	Parametertyp mit früherem Parameter
 2026-12-28 10:31:53	ee5b7a78+	-	ADV-DEV-56627	yugioh	parse	10	138.66	177.82	177.82	Parametertyp mit früherem Parameter
+2026-12-28 11:04:46	f8771362+	-	ADV-DEV-56627	yugioh	parse+check	1	27845.37	27845.37	27845.37	Emitter: gültiges JS bei Fehlern, neue Meldungen im Parser
+2026-12-28 11:04:46	f8771362+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1779.06	1837.73	1837.73	Emitter: gültiges JS bei Fehlern, neue Meldungen im Parser
+2026-12-28 11:04:46	f8771362+	-	ADV-DEV-56627	yugioh	parse	10	121.54	130.38	130.38	Emitter: gültiges JS bei Fehlern, neue Meldungen im Parser

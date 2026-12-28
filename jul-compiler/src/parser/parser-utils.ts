@@ -59,9 +59,8 @@ export function createParseFunctionLiteral(
 ): ParseFunctionLiteral {
 	const body = checkAndSplitBody(writtenBody, errors);
 	const symbols = createSymbolTable();
-	if (params.type === 'binding'
-		|| params.type === 'parameters') {
-		fillSymbolTableWithParams(symbols, errors, params);
+	if (params.type === 'parameters') {
+		Object.assign(symbols, params.symbols);
 	}
 	fillSymbolTableWithExpressions(symbols, errors, body);
 	const functionLiteral: ParseFunctionLiteral = {
@@ -114,6 +113,18 @@ function checkAndSplitBody(body: ParseExpression[], errors: CompilerError[]): Pa
 						startColumnIndex: statement.name.startColumnIndex,
 						endRowIndex: statement.name.endRowIndex,
 						endColumnIndex: statement.name.endColumnIndex,
+					});
+				}
+				break;
+			case 'destructuring':
+				if (index === lastIndex) {
+					errors.push({
+						code: ErrorCode.destructuringAsResult,
+						message: 'A destructuring has no value and can not be the result. The last expression of a function is its result.',
+						startRowIndex: statement.fields.startRowIndex,
+						startColumnIndex: statement.fields.startColumnIndex,
+						endRowIndex: statement.fields.endRowIndex,
+						endColumnIndex: statement.fields.endColumnIndex,
 					});
 				}
 				break;
@@ -191,9 +202,8 @@ export function createParseFunctionTypeLiteral(
 	errors: CompilerError[],
 ): ParseFunctionTypeLiteral {
 	const symbols = createSymbolTable();
-	if (params.type === 'binding'
-		|| params.type === 'parameters') {
-		fillSymbolTableWithParams(symbols, errors, params);
+	if (params.type === 'parameters') {
+		Object.assign(symbols, params.symbols);
 	}
 	return {
 		type: 'functionTypeLiteral',
@@ -272,25 +282,6 @@ export function isExportedSymbol(fileSymbol: SymbolDefinition): boolean {
 	return fileSymbol.definition?.type === 'definition';
 }
 
-function fillSymbolTableWithParams(
-	symbolTable: SymbolTable,
-	errors: CompilerError[],
-	params: ParseBindingExpression | ParseParameterFields,
-): void {
-	if (params.type === 'binding') {
-		fillSymbolTableWithFields(
-			symbolTable,
-			errors,
-			params.fields,
-			true);
-	}
-	else {
-		forEach(params.symbols, (symbol, name) => {
-			symbolTable[name] = symbol;
-		});
-	}
-}
-
 export function fillSymbolTableWithFields(
 	symbolTable: SymbolTable,
 	errors: CompilerError[],
@@ -303,7 +294,7 @@ export function fillSymbolTableWithFields(
 			return;
 		}
 		const name = getCheckedEscapableName(field.name);
-		if (!name) {
+		if (name === undefined) {
 			// TODO error?
 			return;
 		}
@@ -344,6 +335,11 @@ function defineSymbol(
 			endRowIndex: namePosition.endRowIndex,
 			endColumnIndex: namePosition.endColumnIndex,
 		});
+		if (definition.type === 'definition'
+			|| definition.type === 'destructuringField'
+			|| definition.type === 'parameter') {
+			definition.repeatsName = true;
+		}
 	}
 	symbolTable[name] = {
 		definition: definition,
@@ -359,6 +355,9 @@ function defineSymbol(
 
 //#endregion SymbolTable
 
+/**
+ * undefined, wenn der Ausdruck kein gültiger Name ist. Der leere Name `§§` ist gültig, JSON kennt ihn auch.
+ */
 export function getCheckedEscapableName(parseName: PositionedExpression): string | undefined {
 	switch (parseName.type) {
 		case 'reference':
@@ -370,10 +369,12 @@ export function getCheckedEscapableName(parseName: PositionedExpression): string
 				return undefined;
 			}
 			const value = parseName.values[0];
-			if (value?.type !== 'textToken') {
-				return undefined;
+			if (!value) {
+				return '';
 			}
-			return value.value;
+			return value.type === 'textToken'
+				? value.value
+				: undefined;
 		default:
 			return undefined;
 	}

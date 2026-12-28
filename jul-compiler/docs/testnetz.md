@@ -18,6 +18,7 @@ Language Servers zusammen, `typecheck` und `check-runtime-purity` laufen getrenn
 | Soundness-Test | ein fehlerfrei geprüftes Programm, dessen Ergebnis nicht zu seinem Typ passt oder das wirft, an 150 erzeugten Programmen | in der Suite |
 | Checker-Snapshot | geänderte Typen und Meldungen auf `jul-examples` | in der Suite |
 | Zähler-Gate | mehr Rechenschritte im Checker, unabhängig von der Uhr | in der Suite |
+| Erzeugtes JS | ungültiges JS, in fehlerfreiem Code auch einen Namen, den niemand definiert, ohne es auszuführen, für die Codebeispiele von `expectCheck` und `expectErrorCodes` und für `jul-examples` | in der Suite |
 | Bench-Fixtures | eine Fixture von `bench-runtime`, die nicht mehr kompiliert oder etwas anderes liefert, ohne Messung | in der Suite |
 | Typprüfung | Typfehler im Compiler, ein `Ternary` als Wahrheitswert | `npm run typecheck` |
 | Browser-Bündel | Node-Builtins in Code, der im Playground läuft | Teil von `build-all` |
@@ -32,7 +33,7 @@ Gate.
 
 | Werkzeug | Beantwortet | Wann |
 |---|---|---|
-| `npm run fuzz` | Werfen oder hängen Parser und Checker bei kaputtem Code, liegen Positionen in der Datei? | nach einem Umbau an Parser oder Checker, mit mehreren Seeds |
+| `npm run fuzz` | Werfen oder hängen Parser, Checker und Emitter bei kaputtem Code, liegen Positionen in der Datei, ist das erzeugte JS gültig und in fehlerfreiem Code ohne undefinierte Namen? | nach einem Umbau an Parser, Checker oder Emitter, mit mehreren Seeds |
 | `npm run properties` | Halten die Eigenschaften der Property-Tests auch für andere Werte? Dieselben Tests wie in der Suite, mit immer neuen Seeds | nach einem Umbau an Typalgebra oder Runtime und nach einer neuen Eigenschaft, mit mehreren neuen Seeds |
 | `npm run soundness` | Passt das Ergebnis fehlerfrei geprüfter Programme zu ihrem Typ? Dieselbe Prüfung wie in der Suite, mit Tausenden Programmen | nach einem Umbau an Checker, Emitter, Runtime oder core-lib, mit mehreren neuen Seeds |
 | `npm run mutate` | Merkt die Suite einen Fehler im Compiler? | nach neuen Tests oder einem Umbau mit `--changed`, sonst als Stichprobe |
@@ -92,8 +93,11 @@ der Bereiche und nur bei gleicher Stichprobengröße.
   abgedeckt ist davon nur, dass eine Funktion einen ihrer Parameter zurückgibt oder in einem Parametertyp nennt. Bei Funktionen als Ergebnis und bei
   offenen Längen entscheidet der Wert allein nicht über den Typ, solche Aufrufe zählt das Skript als „nicht
   entscheidbar“.
-- **Erzeugtes JS wird nur im Soundness-Test und in Einzelfällen ausgeführt.** Der Fuzzer prüft Parser und Checker, aber
-  nicht den Emitter. Ein Programmteil, den kein Generator schreibt, kann also beim Laden werfen, ohne dass es auffällt.
+- **Erzeugtes JS wird nur im Soundness-Test und in Einzelfällen ausgeführt.** Sonst wird nur geprüft, ob es gültig ist
+  und jeder Name definiert (`scripts/emitted-js-check.ts`). Greift ein Name vor seiner Definition zu oder rechnet das JS
+  etwas Falsches, fällt das in einem Programmteil, den kein Generator schreibt, nicht auf.
+- **Lücken im Emitter werden zu `undefined`.** Trifft er einen Knoten, den der Checker hätte melden müssen, ist das JS
+  gültig, und keine Prüfung schlägt an. `import` im Rumpf einer Funktion war so ein Fall.
 - **Kopf, der an einem Parameter hängt** (`[GreaterInteger(a)]`): gilt ohne Auffangzweig als erschöpfend, der mögliche
   `Error` fehlt im Typ.
 - **Branching über einen Typ, der `Any` enthält** (`List(Any)` mit dem Kopf `[List(Integer)]`): gilt ohne

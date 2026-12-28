@@ -1,3 +1,4 @@
+import { getEmittedJsProblem } from '../../scripts/emitted-js-check.js';
 import { expect } from 'chai';
 import { parseCode } from '../parser/parser.js';
 import { checkTypes } from '../checker/checker.js';
@@ -2863,9 +2864,12 @@ function emitWithErrors(code: string, otherFiles: { [fileName: string]: string; 
  * Der Emitter läuft durch und erzeugt syntaktisch gültiges JS, was es tut, ist offen.
  */
 const expectValidJs = reportAtCaller((code: string, fileName?: string) => {
-	const js = emitWithErrors(code, {}, fileName);
-	const syntaxErrors = typescript.transpileModule(js, { reportDiagnostics: true }).diagnostics ?? [];
-	expect(syntaxErrors.map(error => typescript.flattenDiagnosticMessageText(error.messageText, '\n'))).to.deep.equal([]);
+	const filePath = join(errorRoot, fileName ?? 'main.jul');
+	const documents: ParsedDocuments = {};
+	const parsed = loadFile(filePath, documents, createInMemoryHost({ [filePath]: code }), code);
+	const errors = [...parsed.syntax.errors, ...parsed.checked?.errors ?? []];
+	const withoutErrors = errors.every(error => errorInfos[error.code].severity !== 'error');
+	expect(getEmittedJsProblem(parsed, code, documents, withoutErrors)).to.equal(undefined);
 });
 
 describe('Emitter mit Fehlern im Code', () => {
@@ -2893,6 +2897,81 @@ describe('Emitter mit Fehlern im Code', () => {
 	it('test ohne Callback', () => {
 		expectValidJs('test(§a§)', 'main.test.jul');
 	});
+	it('import an nicht unterstützter Stelle wird undefined', () => {
+		expect(emitWithErrors('log(import(§./a.jul§))')).to.equal('var $$m0 = log(undefined);');
+	});
+	it('import als Wert', () => {
+		expect(emitWithErrors('x = import')).to.equal('const x = undefined;\nvar $$m0 = { x };');
+	});
+	it('Destructuring ohne Wert', () => {
+		expect(emitWithErrors('(a b) = ')).to.equal('const a = undefined;\nconst b = undefined;\nvar $$m0 = {};');
+	});
+	it('Destructuring ohne Felder und Wert', () => {
+		expectValidJs('() = ');
+	});
+	it('Destructuring als Ergebnis', () => {
+		expectValidJs('f = (v: Any) =>\n\t(n) = v');
+	});
+	it('Destructuring als Ergebnis eines Zweigs', () => {
+		expectValidJs('f = (v: Integer) =>\n\tv ?\n\t\t[1] =>\n\t\t\t(a) = [1]\n\t\t() => 3');
+	});
+	it('Argumente mit und ohne Namen gemischt', () => {
+		expectValidJs('log(1 b = 2)');
+	});
+	it('Argumentliste aus Feldtypen', () => {
+		expectValidJs('log(a: Integer)');
+	});
+	it('Funktionskopf, der kein Kopf ist', () => {
+		expectValidJs('(a.)=>');
+	});
+	it('Datenliteral, das weder List noch Dictionary ist', () => {
+		expectValidJs('x = [1 b = 2]');
+	});
+	it('Feld ohne gültigen Namen fällt weg', () => {
+		expectValidJs('M=[\n\t(a:I:g]');
+	});
+	it('Feld eines Record-Typs ohne gültigen Namen fällt weg', () => {
+		expectValidJs('f=(x:P i?');
+	});
+	it('Name doppelt definiert: die erste Definition bleibt', () => {
+		expect(emitWithErrors('x = 1\nx = 2\nlog(x)')).to.equal('const x = 1;\nlog(x);\nvar $$m0 = { x };');
+	});
+	it('Name im Destructuring doppelt', () => {
+		expectValidJs('(a a) = [1 2]');
+	});
+	it('Name im Destructuring schon definiert', () => {
+		expectValidJs('a = 1\n(a b) = [1 2]\nlog(b)');
+	});
+	it('Parameter doppelt', () => {
+		expectValidJs('f = (a a ...a) => a');
+	});
+	it('Name eines Parameters im Rumpf definiert', () => {
+		expectValidJs('f = (a: Integer) =>\n\ta = 2\n\ta');
+	});
+	it('Name eines Parameters als Ergebnis definiert', () => {
+		expectValidJs('f = (a: Integer) =>\n\ta = 2');
+	});
+	it('Name im Zweig doppelt definiert', () => {
+		expectValidJs('f = (a: Integer) =>\n\ta ?\n\t\t[1] =>\n\t\t\tb = 1\n\t\t\tb = 2\n\t\t\tb\n\t\t() => 3');
+	});
+	it('branching unter einem schon definierten Namen', () => {
+		expectValidJs('g = (a: Integer) =>\n\tx = 1\n\tx = a ?\n\t\t[1] => 2\n\t\t() => 3\n\tx');
+	});
+	it('Name des äußeren Scopes im Rest eines Rumpfs definiert', () => {
+		expectValidJs('f = (a: Integer) =>\n\tb = 1\n\ta ?\n\t\t[1] => 3\n\tb = 2\n\tb');
+	});
+	it('Name des äußeren Scopes als Parameter des Auffangzweigs', () => {
+		expectValidJs('f = (a: Integer) =>\n\tb = 1\n\ta ?\n\t\t[1] => 3\n\t\t(b) => b');
+	});
+	it('_ als Ergebnis liefert undefined', () => {
+		expect(emitWithErrors('f = () =>\n\t_ = 1')).to.equal('const f = () => {\n\t\t1;\n\t\treturn undefined;\n\t};\nvar $$m0 = { f };');
+	});
+	it('Parameter eines inline erzeugten Callbacks doppelt', () => {
+		expectValidJs('x = [1 2].map((a a) => a)');
+	});
+	it('Parameter eines inline erzeugten Callbacks im Rumpf definiert', () => {
+		expectValidJs('x = [1 2].map(\n\t(a) =>\n\t\ta = 3\n\t\ta\n)');
+	});
 	it('Dictionary-Feld ohne Wert wird undefined', () => {
 		expect(emitWithErrors('d = [a = ]\nlog(d)')).to.equal('const d = {\'a\': undefined};\nlog(d);\nvar $$m0 = { d };');
 	});
@@ -2904,6 +2983,50 @@ describe('Emitter mit Fehlern im Code', () => {
 	});
 	it('Destructuring-Import einer fehlenden Datei wird undefined', () => {
 		expect(emitWithErrors('(a b) = import(§./fehlt.jul§)\nlog(a b)')).to.equal('const a = undefined;\nconst b = undefined;\nvar $$m0 = log(\n\ta,\n\tb,\n);');
+	});
+});
+
+describe('Verzweigung ohne erreichbaren Zweig', () => {
+	it('in einem Ausdruck', () => {
+		expectValidJs('f = (x: And(Integer Text)) =>\n\ty = [\n\t\tx ?\n\t\t\t[1] => 1\n\t]\n\ty');
+	});
+	it('in einem unerreichbaren Zweig', () => {
+		expectValidJs('f = (x: Integer) =>\n\tx ?\n\t\t() => 1\n\t\t() =>\n\t\t\ty = [\n\t\t\t\tx ?\n\t\t\t\t\t[1] => 1\n\t\t\t]\n\t\t\ty');
+	});
+	it('ohne Zweige', () => {
+		expectValidJs('(\n\td=>\n\t\t(\n\t\t\t(cellChange )=>\n\t\t\t\t_=cellChange?\n\t\t\t\t\t()=>\n\t\t\t\t\t()=>[cellChange/e?\n\t\t)\n)');
+	});
+});
+
+it('Namen anonymer Funktionen, deren Art auf eine Ziffer endet, bleiben eindeutig', () => {
+	expectValidJs(`fn = (f: Any) => f\nfn1 = (f: Any) => f\nrun = () =>${'\n\tfn(() => 1)'.repeat(11)}\n\tfn1(() => 1)`);
+});
+
+describe('Record als Rumpf eines Arrows', () => {
+	it('Bedingung eines assert', () => {
+		expectValidJs('f = () =>\n\tassert([a = ])\n\t1');
+	});
+	it('Parametertyp mit früherem Parameter', () => {
+		expectValidJs('f = (m: Integer x: [a: GreaterInteger(m)]) => x');
+	});
+});
+
+describe('Record als Anweisung', () => {
+	// Ein { am Anfang einer Anweisung ist in JS ein Block.
+	it('im Rumpf', () => {
+		expectValidJs('f = () =>\n\t[a = 1]\n\t2');
+	});
+	it('auf oberster Ebene', () => {
+		expectValidJs('[a = 1]\nx = 2');
+	});
+	it('als Quelle eines Zugriffs', () => {
+		expectValidJs('[a = 1]/a\nx = 2');
+	});
+	it('Record-Typ', () => {
+		expectValidJs('[a: Integer]\nx = 2');
+	});
+	it('mit _ verworfen', () => {
+		expectValidJs('_ = [a = 1]\nx = 2');
 	});
 });
 
@@ -3208,6 +3331,10 @@ const expectValue = reportAtCaller((code: string, value: unknown) => {
 	const runtimeNames = Object.keys(runtime);
 	const run = new Function(...runtimeNames, `${js}\nreturn $$m0;`);
 	expect(run(...runtimeNames.map(name => (runtime as { [name: string]: unknown; })[name])).r).to.deep.equal(value);
+});
+
+it('leerer Feldname', () => {
+	expectValue('x = [§§ = 1]\nr = x/§§', 1);
 });
 
 // Die Parametertypen stehen neben der Funktion und werden beim Laden ausgewertet, ein früherer Parameter

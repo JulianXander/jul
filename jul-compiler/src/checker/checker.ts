@@ -118,6 +118,7 @@ import {
 } from './branch-coverage.js';
 import { getBranchDispatchOrFallback } from './branch-dispatch.js';
 import {
+	getResolvedUpperBound,
 	addFromTypes,
 	subtractFromTypes,
 	floatResultFromTypes,
@@ -208,7 +209,7 @@ function recordFieldReference(
 	filePath: string,
 ): void {
 	const fieldName = getCheckedEscapableName(nestedKey);
-	if (!fieldName || !sourceType) {
+	if (fieldName === undefined || !sourceType) {
 		return;
 	}
 	getDeclaredFieldSymbols(sourceType, fieldName).forEach(fieldSymbol => {
@@ -292,7 +293,7 @@ function recordContextualFieldReferences(
 		const literalFieldSymbol = fieldName === undefined
 			? undefined
 			: dictionary.symbols[fieldName];
-		if (!fieldName || !literalFieldSymbol) {
+		if (fieldName === undefined || !literalFieldSymbol) {
 			return;
 		}
 		getDeclaredFieldSymbols(expectedType, fieldName).forEach(typeField => {
@@ -326,7 +327,7 @@ const typeCombinatorNames = ['Or', 'And', 'Not', 'TypeOf', 'Greater'];
 const invalidAbsorbingTypeFunctionNames = ['ElementAt', 'LengthOf', 'KeyOf', 'WithElementAt', 'IndexRange', 'MapElements', 'Concat', 'Add', 'Subtract', 'FloatResult', 'GreaterInteger', 'LessInteger', 'GreaterFloat', 'LessFloat'];
 /**
  * Builtins, die wie ein Keyword nur direkt aufgerufen werden dürfen, mit dem Fehlercode für eine
- * andere Verwendung. import fehlt, es meldet JUL3140 schon im Parser.
+ * andere Verwendung. import ist noch enger begrenzt, siehe checkImportPosition.
  */
 const directCallOnlyBuiltins = new Map<string, ErrorCode>([
 	['test', ErrorCode.testNotCalled],
@@ -1636,10 +1637,10 @@ function withNarrowedPath(
 		const key = nestedKey && nestedKey.type !== 'index'
 			? getCheckedEscapableName(nestedKey)
 			: undefined;
-		const sourcePath = key
+		const sourcePath = key !== undefined
 			? getAccessPath(source, scopes)
 			: undefined;
-		if (!key
+		if (key === undefined
 			|| !sourcePath) {
 			break;
 		}
@@ -2710,7 +2711,8 @@ function inferType(
 				const isRestOfBlock = branch.type === 'functionLiteral' && !!branch.isRestOfBlock;
 				const step = applyBranchHead(coverage, head);
 				coverage = step.coverage;
-				if (step.unreachable) {
+				if (step.unreachable
+					&& !hasInvalidArgument(checkContext.result, args)) {
 					errors.push({
 						code: ErrorCode.unreachableBranch,
 						message: isRestOfBlock
@@ -2849,6 +2851,10 @@ function inferType(
 			if (name in coreBuiltInSymbolTypes) {
 				const rawType = coreBuiltInSymbolTypes[name]!;
 				typeInfo = { type: rawType };
+			}
+			else if (circularReference) {
+				// Der Typ enthielte sich selbst ohne Datenebene, sein Auflösen endete nie.
+				typeInfo = { type: builtinInvalid };
 			}
 			else {
 				if (getTypeInfo(checkContext.result, value)) {
@@ -3074,7 +3080,7 @@ function inferType(
 				switch (field.type) {
 					case 'singleDictionaryField': {
 						const fieldName = getCheckedEscapableName(field.name);
-						if (!fieldName) {
+						if (fieldName === undefined) {
 							return;
 						}
 						const fieldType = getTypeInfo(checkContext.result, field.value)?.type ?? builtinAny;
@@ -3127,7 +3133,7 @@ function inferType(
 						setInferredType(typeGuard, typeContext, undefined, checkContext);
 						checkTypeGuardIsType(checkContext.result, typeGuard, errors);
 						const fieldName = getCheckedEscapableName(field.name);
-						if (!fieldName) {
+						if (fieldName === undefined) {
 							return;
 						}
 						const fieldType = readValueAsType(getTypeInfo(checkContext.result, typeGuard)?.type);
@@ -3789,7 +3795,7 @@ function inferType(
 				case 'name':
 				case 'text': {
 					const fieldName = getCheckedEscapableName(nestedKey);
-					if (!fieldName) {
+					if (fieldName === undefined) {
 						return { type: builtinAny };
 					}
 					// Gespeichert wird der Zugriff auf den rohen Typ.
@@ -3920,6 +3926,10 @@ function inferType(
 			} = dereferenceType(checkContext.result, expression, scopes);
 			// Name statt Symbol wie bei den übrigen Builtins: `test`, `assume` und `assert` zu überschatten ist
 			// JUL3203.
+			if (name === 'import'
+				&& isBuiltIn) {
+				checkImportPosition(expression, errors);
+			}
 			const notCalledCode = directCallOnlyBuiltins.get(name);
 			if (notCalledCode !== undefined
 				&& isBuiltIn
@@ -4258,14 +4268,12 @@ function getReturnTypeFromFunctionCall(
 		}
 		switch (functionName) {
 			case 'import': {
-				const { path, error } = getPathFromImport(functionCall, folder);
-				// Für einen Top-Level-Import hat der Parser den Fehler schon gemeldet
-				// (getImportedPaths), und checked.errors enthält die Fehler aus syntax - sonst stünde er
-				// doppelt da.
-				if (error
-					&& !isTopLevelImport(functionCall)) {
-					errors.push(error);
+				// Schon gemeldet, siehe checkImportPosition.
+				if (!isTopLevelImport(functionCall)) {
+					return builtinInvalid;
 				}
+				// Einen Fehler im Pfad hat der Parser schon gemeldet (getImportedPaths).
+				const { path, error } = getPathFromImport(functionCall, folder);
 				if (!path) {
 					// Der Pfad ist nicht bestimmbar, der Fehler ist schon gemeldet.
 					return error
@@ -5412,6 +5420,40 @@ function checkTestCall(
 /**
  * Die Referenz ist selbst die aufgerufene Funktion eines Aufrufs, auch in der Präfixform.
  */
+/**
+ * Hat ein Argument des branchings einen schon gemeldeten Fehler? Zu welchem Zweig sein Wert gehört, lässt sich
+ * dann nicht sagen.
+ */
+function hasInvalidArgument(result: CheckResult, args: ParseBranching['args']): boolean {
+	return args?.type === 'list'
+		&& args.values.some(value => {
+			const type = getTypeInfo(result, value)?.type;
+			return !!type && getResolvedUpperBound(type).julType === 'invalid';
+		});
+}
+
+/**
+ * Nur ein Import als direkter Wert auf oberster Ebene wird als Abhängigkeit geladen (getImportedPaths).
+ * An jeder anderen Stelle gäbe es das Modul nicht.
+ */
+function checkImportPosition(reference: ParseReference, errors: CompilerError[]): void {
+	const call = isCalledFunction(reference)
+		? reference.parent as ParseFunctionCall
+		: undefined;
+	if (call && isTopLevelImport(call)) {
+		return;
+	}
+	const position = call ?? reference;
+	errors.push({
+		code: ErrorCode.unsupportedImportPosition,
+		message: 'import(...) is only supported as the direct value of a top-level definition or destructuring.',
+		startRowIndex: position.startRowIndex,
+		startColumnIndex: position.startColumnIndex,
+		endRowIndex: position.endRowIndex,
+		endColumnIndex: position.endColumnIndex,
+	});
+}
+
 function isCalledFunction(reference: ParseReference): boolean {
 	const parent = reference.parent;
 	return parent?.type === 'functionCall'
@@ -5597,7 +5639,7 @@ function checkDiscardedFields(
 			return;
 		}
 		const fieldName = getCheckedEscapableName(field.name);
-		if (!fieldName) {
+		if (fieldName === undefined) {
 			return;
 		}
 		// Prüfe ZUERST ob der Name vom Prefix-Argument bereits gebunden ist

@@ -786,6 +786,19 @@ leer = []
 
 Ein rundes Datenliteral wie `werte = (1 2 3)` ist deshalb ein Fehler.
 
+### JUL2106 — Argument ist ein Feldtyp {#jul2106}
+
+`semantic` · `error` · `An argument is a value, not a type of a field. Write 'name = value'.`
+
+Eine Argumentliste enthält Werte. Mit `:` geschrieben nennt sie Typen von Feldern.
+
+```jul
+log(value: Integer)    # Fehler
+log(value = 1)
+```
+
+Ein Record-Typ als Argument steht in eckigen Klammern: `f([value: Integer])`.
+
 ---
 
 ## Dictionary-Felder
@@ -929,6 +942,18 @@ Ein Rest-Parameter sammelt alle übrigen Werte ein und muss deshalb an letzter S
 ```jul
 f = (erster ...weitere) => erster
 ```
+
+### JUL2402 — Ungültiger Parametername {#jul2402}
+
+`semantic` · `error` · `… is not a valid expression for parameter name.`
+
+In einer Parameterliste steht an jeder Stelle ein Name. Ein Wert ist dort nicht erlaubt.
+
+```jul
+f = (a 1) => a    # Fehler
+```
+
+Eine Funktion, die nur bestimmte Werte annimmt, nennt sie als Typ: `(a b: 1) => a`.
 
 ---
 
@@ -1701,6 +1726,25 @@ Richtig ist:
 ```jul
 f = () =>
 	log(§ende§)
+```
+
+### JUL3207 — Destructuring als Ergebnis einer Funktion {#jul3207}
+
+`semantic` · `error` · `A destructuring has no value and can not be the result. The last expression of a function is its result.`
+
+Ein Destructuring bindet Namen und hat selbst keinen Wert. Es kann deshalb nicht der letzte Ausdruck eines Rumpfs sein.
+
+```jul
+f = (pair: [Integer Integer]) =>
+	(first second) = pair
+```
+
+Richtig ist:
+
+```jul
+f = (pair: [Integer Integer]) =>
+	(first second) = pair
+	first.add(second)
 ```
 
 ---

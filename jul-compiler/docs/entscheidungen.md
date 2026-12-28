@@ -10,6 +10,16 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Ein Destructuring ist kein Ergebnis (28.12.2026)
+
+- **Entschieden:** `(a b) = wert` als letzter Ausdruck eines Rumpfs ist ein Fehler (JUL3207), wie `_ = …`
+  (JUL3206).
+- **Begründung:** Ein Destructuring bindet Namen und hat keinen Wert, auf Dateiebene galt das schon
+  (`julHasDefaultExport`). Der Checker gab ihm im Rumpf still `Any`, der Emitter erzeugte `return let a;`, also
+  ungültiges JS. Bestand gab es deshalb nicht.
+- **Verworfen:** Den ganzen rechten Wert zurückgeben, wie eine einfache Definition ihren Wert. Die gebundenen Namen
+  wären dann immer ungenutzt, `wert` allein sagt dasselbe.
+
 ## Ein Rest-Parameter sammelt nur Positionen (28.12.2026)
 
 - **Anlass:** Jeder Aufruf mit Namen scheiterte an einer Funktion mit Rest-Parameter, auch der eindeutige `f(a = 1)`

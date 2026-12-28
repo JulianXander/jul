@@ -127,7 +127,7 @@ export function getDeclaredType(checkResult: CheckResult, expression: Positioned
 				case 'name':
 				case 'text': {
 					const fieldName = getCheckedEscapableName(nestedKey);
-					if (!fieldName) {
+					if (fieldName === undefined) {
 						return undefined;
 					}
 					const dereferencedType = dereferenceNameFromObject(fieldName, sourceType);

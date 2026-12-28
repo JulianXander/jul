@@ -9,6 +9,7 @@ import { checkTypes } from './checker.js';
 import { getSymbolTypeInfo, setTypeInfo } from './check-result.js';
 import { upperBoundToString } from './type-algebra.js';
 import { errorInfos } from '../compiler-errors.js';
+import { getEmittedJsProblem } from '../../scripts/emitted-js-check.js';
 import { createInMemoryHost, loadFile } from '../project/project-loader.js';
 import { createFileSystemHost } from '../project/node-host.js';
 import { builtinInvalid, ParsedFile } from '../syntax-tree.js';
@@ -62,9 +63,10 @@ function parseAndCheck(filePath: string, parsedDocuments: ParsedDocuments): Pars
 function snapshotFile(filePath: string): string[] {
 	const relativePath = relative(examplesFolder, filePath).replaceAll('\\', '/');
 	const lines = [`=== ${relativePath} ===`];
+	const documents: ParsedDocuments = {};
 	let parsed: ParsedFile;
 	try {
-		parsed = parseAndCheck(filePath, {});
+		parsed = parseAndCheck(filePath, documents);
 	}
 	catch (error) {
 		lines.push(`THREW ${error instanceof Error ? error.message : error}`);
@@ -87,6 +89,11 @@ function snapshotFile(filePath: string): string[] {
 		const severity = errorInfos[error.code].severity;
 		lines.push(`  ${severity} ${error.code} at ${position} ${error.message.replaceAll('\n', ' | ')}`);
 	});
+	const withoutErrors = checked.errors.every(error => errorInfos[error.code].severity !== 'error');
+	const jsProblem = getEmittedJsProblem(parsed, readFileSync(filePath, { encoding: 'utf8' }), documents, withoutErrors);
+	if (jsProblem) {
+		lines.push(`  JS: ${jsProblem}`);
+	}
 	return lines;
 }
 

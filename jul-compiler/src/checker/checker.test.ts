@@ -12,6 +12,7 @@ import {
 	createParameterReference,
 	type FunctionIdentity,
 	forEachChild,
+	ParsedFile,
 	ParseExpression,
 	ParseFunctionCall,
 	ParseFunctionLiteral,
@@ -21,12 +22,22 @@ import {
 	TypePurity,
 } from '../syntax-tree.js';
 import { CompilerError, ErrorCode, errorInfos } from '../compiler-errors.js';
+import { getEmittedJsProblem } from '../../scripts/emitted-js-check.js';
 import { reportAtCaller } from '../test-util.js';
 import { parseCode } from '../parser/parser.js';
 import { coreLibPath, parseFile } from '../project/node-host.js';
 import { checkTypes } from './checker.js';
 import { joinReceiver, builtInSymbols, coreLibCheckResult, getCallPurity, getCallPurityInfo, getNativeFieldsType, inferBodyPurity } from './checker.js';
 import { asFunctionType, openWithBounds, toDisplayType, typeToString, upperBoundToString } from './type-algebra.js';
+
+/**
+ * Jeder Fall ist zugleich einer für den Emitter: Sein JS muss gültig sein und ohne Fehler im Code nur Namen
+ * verwenden, die jemand definiert.
+ */
+function expectUsableJs(parsed: ParsedFile, code: string): void {
+	const withoutErrors = parsed.checked!.errors.every(error => errorInfos[error.code].severity !== 'error');
+	expect(getEmittedJsProblem(parsed, code, {}, withoutErrors)).to.equal(undefined);
+}
 
 const expectCheck = reportAtCaller((code: string, { result, errors, filePath }: {
 	result?: ParseExpression[];
@@ -41,6 +52,7 @@ const expectCheck = reportAtCaller((code: string, { result, errors, filePath }: 
 	expect(parserResult.syntax.errors.filter(error => errorInfos[error.code].severity === 'error')).to.deep.equal([]);
 	checkTypes(parserResult, {});
 	expect(parserResult.checked?.errors).to.deep.equal(errors ?? []);
+	expectUsableJs(parserResult, code);
 	if (result) {
 		expect(parserResult.checked?.expressions).to.deep.equal(result);
 	}
@@ -79,6 +91,7 @@ const expectErrorCodes = reportAtCaller((code: string, errorCodes: ErrorCode[], 
 	expect(parserResult.syntax.errors.filter(error => errorInfos[error.code].severity === 'error')).to.deep.equal([]);
 	checkTypes(parserResult, {});
 	expect(parserResult.checked?.errors.map(error => error.code)).to.deep.equal(errorCodes);
+	expectUsableJs(parserResult, code);
 });
 
 /** Mit warnUnknown wie die CLI: Ein Any oder ein unbewiesener Index zeigt sich nur als typeNotProven. */
@@ -7172,14 +7185,6 @@ y: 2 = f(1)`);
 		checkTypes(parsed, {});
 		expect(parsed.checked?.errors.map(error => error.code)).to.deep.equal([ErrorCode.invalidImportExtension]);
 	});
-	// Ein verschachtelter Import ist keine Abhängigkeit, getImportedPaths meldet ihn nicht - hier
-	// bleibt die Meldung des Checkers die einzige.
-	it('nested-import-error-reported-by-checker', () => {
-		const parsed = parseCode('a = [import(§./datei.txt§)]', 'dummy.jul');
-		checkTypes(parsed, {});
-		expect(parsed.checked?.errors.map(error => error.code)).to.include(ErrorCode.invalidImportExtension);
-		expect(parsed.checked?.errors.filter(error => error.code === ErrorCode.invalidImportExtension)).to.have.lengthOf(1);
-	});
 	//#region Mehrzeiliger Funktionskopf
 	// Eigene Tests, weil nur Code und Position der Meldungen geprüft werden, nicht ihr Wortlaut.
 	const expectMultilineHead = reportAtCaller((
@@ -8519,6 +8524,12 @@ Target = [
 		expect(parsed.checked?.errors).to.have.lengthOf(1);
 		expect(parsed.checked?.errors[0]?.message).to.equal(
 			'Circular type definition \'Bad\'. A type can only refer to itself through a field, list, tuple, stream or function.');
+	});
+	it('Verzweigung über einen Typ, der sich ohne Datenebene selbst nennt', () => {
+		expectErrorCodes('P = Or(§x§ P)\nf = (p: P) =>\n\tp ?\n\t\t[§x§] => 1\n\t\t() => 2', [ErrorCode.circularTypeDefinition]);
+	});
+	it('Typfunktion, die sich ohne Datenebene selbst aufruft, in einer Verzweigung', () => {
+		expectErrorCodes('P = (T: Type) => Or(T P(T))\nf = (p: P(Text)) =>\n\tp ?\n\t\t[§x§] => 1\n\t\t() => 2', [ErrorCode.circularTypeDefinition]);
 	});
 	// Ein rekursiver Typ macht den Typ zum Graph mit Zyklus. Werden zwei davon verglichen, landet
 	// jeder Schritt über die Alias-Knoten wieder beim selben Paar - ohne Besuchsmenge endet das im
@@ -10427,10 +10438,6 @@ describe('ungenutzte Definitionen', () => {
 	it('teilweise genutztes Destructuring', () => {
 		expectUnused('f = () =>\n\t(a b) = [a = 1 b = 2]\n\ta', [['b', 1, 4]]);
 	});
-	// Zurückgegeben wird der ganze Wert, nicht die Felder.
-	it('Destructuring am Ende des Rumpfs', () => {
-		expectUnused('f = () =>\n\t(a b) = [a = 1 b = 2]', [['a', 1, 2], ['b', 1, 4]]);
-	});
 	it('Top-Level-Destructuring ist nicht exportiert', () => {
 		expectUnused('(a b) = [a = 1 b = 2]\nc = a', [['b', 0, 3]]);
 	});
@@ -11784,13 +11791,13 @@ describe('Regex', () => {
 	it('ein Tippfehler im Gruppennamen ist ein Fehler', () => {
 		expectErrorCodes(`p = regex§^(?<year>[0-9]{4})$§
 f = (text: Text) => matchRegex(text p) ?
-	([]) => §§
+	[[]] => §§
 	(captures: Any) => captures/namedCaptures/yaer`, [ErrorCode.dereferenceFailed]);
 	});
 	it('die Captures nach Position sind ein Tupel aus Match und Gruppen', () => {
 		expectLastTypeString(`p = regex§^(a)(b)?$§
 f = (text: Text) => matchRegex(text p) ?
-	([]) => []
+	[[]] => []
 	(captures: Any) => captures/unnamedCaptures`, '(text: Text) -> Or(Empty [Text Text Or(Empty Text)])');
 	});
 	it('ein interpolierter Text ist ein Fehler', () => {
@@ -12349,3 +12356,48 @@ describe('Fraction', () => {
 });
 
 //#endregion Fraction
+
+describe('import an nicht unterstützter Stelle', () => {
+	it('ohne Zuweisung', () => {
+		expectCheck('import(§./some-file.jul§)', {
+			errors: [{
+				code: ErrorCode.unsupportedImportPosition,
+				message: 'import(...) is only supported as the direct value of a top-level definition or destructuring.',
+				startRowIndex: 0,
+				startColumnIndex: 0,
+				endRowIndex: 0,
+				endColumnIndex: 25,
+			}],
+		});
+	});
+	it('als Argument', () => {
+		expectErrorCodes('log(import(§./a.jul§))', [ErrorCode.unsupportedImportPosition]);
+	});
+	it('als Definition in einem Rumpf', () => {
+		expectErrorCodes('f = () =>\n\tx = import(§./a.jul§)\n\tx', [ErrorCode.unsupportedImportPosition]);
+	});
+	it('als Ergebnis eines Rumpfs', () => {
+		expectErrorCodes('f = () => import(§./a.jul§)', [ErrorCode.unsupportedImportPosition]);
+	});
+	it('ohne Aufruf', () => {
+		expectErrorCodes('x = import', [ErrorCode.unsupportedImportPosition]);
+	});
+});
+
+describe('leerer Feldname', () => {
+	it('im Literal', () => {
+		expectLastTypeString('[§§ = 1]', '[: 1]');
+	});
+	it('beim Zugriff', () => {
+		expectLastTypeString('x = [§§ = 1]\nx/§§', '1');
+	});
+	it('im Record-Typ', () => {
+		expectErrorCodes('x: [§§: Text] = [§§ = 1]', [ErrorCode.definitionTypeMismatch]);
+	});
+});
+
+describe('Folgefehler einer Verzweigung', () => {
+	it('kein unerreichbarer Zweig, wenn der Typ des Arguments ein Fehler ist', () => {
+		expectErrorCodes('f = (p: Foo) =>\n\tp ?\n\t\t[§x§] => 1\n\t\t() => 2', [ErrorCode.notDefined]);
+	});
+});

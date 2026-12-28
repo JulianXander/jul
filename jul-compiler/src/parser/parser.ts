@@ -2367,6 +2367,16 @@ function functionArgumentsParser(
 	}
 	const errors = result.errors ?? [];
 	const args = bracketedExpressionToValueExpression(parsed, errors, true);
+	if (args.type === 'dictionaryType') {
+		errors.push({
+			code: ErrorCode.argumentIsFieldType,
+			message: 'An argument is a value, not a type of a field. Write \'name = value\'.',
+			startRowIndex: args.startRowIndex,
+			startColumnIndex: args.startColumnIndex,
+			endRowIndex: args.endRowIndex,
+			endColumnIndex: args.endColumnIndex,
+		});
+	}
 	return {
 		...result,
 		parsed: args,
@@ -4261,7 +4271,7 @@ function bracketedParamsToParams(
 function bindingToParameters(
 	bracketedExpression: ParseBindingExpression,
 	errors: CompilerError[],
-): ParseBindingExpression | ParseParameterFields {
+): ParseParameterFields {
 	const baseFields = bracketedExpression.fields;
 	let rest: ParseParameterField | undefined;
 	const singleFields: ParseParameterField[] = [];
@@ -4285,8 +4295,16 @@ function bindingToParameters(
 		}
 		const checkedName = checkName(baseField.name);
 		if (!checkedName) {
-			// TODO collect all errors before returning?
-			return bracketedExpression;
+			const baseName = baseField.name;
+			errors.push({
+				code: ErrorCode.invalidParameterName,
+				message: `${baseName.type} is not a valid expression for parameter name.`,
+				startRowIndex: baseName.startRowIndex,
+				startColumnIndex: baseName.startColumnIndex,
+				endRowIndex: baseName.endRowIndex,
+				endColumnIndex: baseName.endColumnIndex,
+			});
+			continue;
 		}
 		const parameterField: ParseParameterField = {
 			type: 'parameter',
@@ -4309,8 +4327,9 @@ function bindingToParameters(
 					endRowIndex: baseField.endRowIndex,
 					endColumnIndex: baseField.endColumnIndex,
 				});
-				// TODO collect all errors before returning?
-				return bracketedExpression;
+				// Wie ein einzelner Parameter, damit sein Name im Rumpf gilt.
+				singleFields.push(parameterField);
+				continue;
 			}
 			rest = parameterField;
 		}
@@ -4672,23 +4691,6 @@ function getImportedPaths(
 	const errors: CompilerError[] = [];
 	expressions?.forEach(expression => {
 		switch (expression.type) {
-			case 'functionCall':
-				// import(...) wird nur als direkter Wert einer Top-Level-Definition/Destructuring
-				// aufgelöst (siehe unten) - ein bloßer Aufruf ohne Zuweisung würde sonst
-				// stillschweigend keine Abhängigkeit erzeugen und der Checker später lautlos auf
-				// Any zurückfallen.
-				if (isImportFunctionCall(expression)) {
-					errors.push({
-						code: ErrorCode.unsupportedImportPosition,
-						message: 'import(...) is only supported as the direct value of a top-level definition or destructuring.',
-						startRowIndex: expression.startRowIndex,
-						startColumnIndex: expression.startColumnIndex,
-						endRowIndex: expression.endRowIndex,
-						endColumnIndex: expression.endColumnIndex,
-					});
-				}
-				return;
-
 			case 'definition':
 			case 'destructuring':
 				const value = expression.value;

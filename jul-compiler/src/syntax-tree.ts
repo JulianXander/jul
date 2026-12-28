@@ -247,6 +247,8 @@ export interface ParseSingleDefinition extends ParseExpressionBase {
 	 * undefined bei unvollständiger Expression
 	 */
 	readonly value?: ParseValueExpression;
+	/** Der Name ist im selben Scope schon definiert (JUL3200). Der Emitter lässt diese Definition weg. */
+	repeatsName?: true;
 }
 
 export interface ParseDestructuringDefinition extends ParseExpressionBase {
@@ -273,6 +275,8 @@ export interface ParseDestructuringField extends ParseExpressionBase {
 	readonly name: Name;
 	readonly typeGuard?: ParseValueExpression;
 	readonly source?: Name;
+	/** Der Name ist im selben Scope schon definiert (JUL3200). Der Emitter lässt diese Definition weg. */
+	repeatsName?: true;
 }
 
 //#region Bracketed
@@ -561,6 +565,8 @@ export interface ParseParameterField extends ParseExpressionBase {
 	readonly name: Name;
 	readonly typeGuard?: ParseValueExpression;
 	readonly source?: Name;
+	/** Der Name ist im selben Scope schon definiert (JUL3200). Der Emitter lässt diese Definition weg. */
+	repeatsName?: true;
 }
 
 export interface ParseFunctionTypeLiteral extends ParseExpressionBase {

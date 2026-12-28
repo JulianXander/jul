@@ -99,6 +99,10 @@ export enum ErrorCode {
 	definitionNotAllowedForValueExpression = 2103,
 	invalidBracketedExpression = 2104,
 	dataLiteralMustUseSquareBrackets = 2105,
+	/**
+	 * `f(a: Integer)`: Ein Argument ist ein Wert, eine Argumentliste aus Feldtypen gibt es nicht.
+	 */
+	argumentIsFieldType = 2106,
 	// Dictionary- und DictionaryType-Felder
 	typeGuardNotAllowedForSpreadDictionaryField = 2200,
 	definitionNotAllowedForSpreadDictionaryField = 2201,
@@ -122,6 +126,8 @@ export enum ErrorCode {
 	// Parameter
 	invalidParameterSource = 2400,
 	restArgumentNotLast = 2401,
+	/** An der Stelle eines Parameters steht etwas anderes als ein Name: `(a 1) => a`. */
+	invalidParameterName = 2402,
 	/**
 	 * Ein Wert steht im Quelltext und kommt nirgends an, weil das Ziel ihn nicht aufnimmt.
 	 * Keine Typverletzung: Längere Werte sind zulässig, ein Typ nennt Anforderungen.
@@ -335,6 +341,10 @@ export enum ErrorCode {
 	 * nicht verworfen.
 	 */
 	discardAsResult = 3206,
+	/**
+	 * `(a b) = …` als letzter Ausdruck eines Rumpfs. Ein Destructuring bindet Namen und hat keinen Wert.
+	 */
+	destructuringAsResult = 3207,
 	//#endregion 3200 Namensauflösung und Scopes
 	//#endregion 2000 semantic
 
@@ -492,6 +502,7 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.definitionNotAllowedForValueExpression]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.invalidBracketedExpression]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.dataLiteralMustUseSquareBrackets]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.argumentIsFieldType]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.typeGuardNotAllowedForSpreadDictionaryField]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.definitionNotAllowedForSpreadDictionaryField]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.assignedValueMissingForDictionaryField]: { type: 'semantic', severity: 'error' },
@@ -507,6 +518,7 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.duplicateRegexGroupName]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.invalidParameterSource]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.restArgumentNotLast]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.invalidParameterName]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.discardedValue]: { type: 'semantic', severity: 'warning' },
 	[ErrorCode.argumentsOutOfOrder]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.spreadArgumentNotList]: { type: 'semantic', severity: 'error' },
@@ -553,6 +565,7 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.unusedDefinition]: { type: 'semantic', severity: 'hint' },
 	[ErrorCode.discardRead]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.discardAsResult]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.destructuringAsResult]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.definitionTypeMismatch]: { type: 'type', severity: 'error' },
 	[ErrorCode.typeNotProven]: { type: 'type', severity: 'warning' },
 	[ErrorCode.callOfAny]: { type: 'type', severity: 'warning' },

@@ -7,6 +7,7 @@ import {
 	ParseFunctionCall,
 	ParseFunctionLiteral,
 	ParseListValue,
+	BracketedExpression,
 	ParseParameterField,
 	ParseParameterFields,
 	ParseTextLiteral,
@@ -359,10 +360,12 @@ export function syntaxTreeToJsWithMappings(
 			const isModuleValue = expression === lastExpression
 				&& isValueFile;
 			if (!isModuleValue
-				&& isRemovedAssert(expression)) {
+				&& isRemovedStatement(expression)) {
 				return [];
 			}
-			const expressionJs = terminateStatementJs(expressionToJs(checkResult, expression, 0));
+			const expressionJs = isModuleValue
+				? terminateStatementJs(expressionToJs(checkResult, expression, 0))
+				: statementToJs(checkResult, expression, 0);
 			const markerJs = sourcePositionMarkerJs(expression);
 			return [isModuleValue
 				? `${markerJs}var ${bundleOptions.moduleJs} = ${expressionJs}`
@@ -425,7 +428,7 @@ function isImportStatement(expression: ParseExpression): boolean {
  */
 function bundleDefinitionsJs(moduleJs: string, expressions: ParseExpression[]): string {
 	const namesJs = expressions.flatMap(expression =>
-		expression.type === 'definition' && expression.name.name !== discardName
+		expression.type === 'definition' && expression.name.name !== discardName && !expression.repeatsName
 			? [escapeReservedJsVariableName(expression.name.name)]
 			: []);
 	return namesJs.length
@@ -729,18 +732,21 @@ function expressionToJsUnhoisted(
 			// _ bindet nichts: nur auswerten. Als letzter Ausdruck eines Rumpfs ist es ein Fehler,
 			// der Emitter sieht es dort nie.
 			if (expression.name.name === discardName) {
-				return `${valueJs};`;
+				return `${withoutLeadingBraceJs(valueJs)};`;
 			}
 			return getDefinitionJs(nameJs, valueJs);
 		}
 		case 'destructuring': {
-			// _ überspringt eine Position. index bleibt die Position im geschriebenen Ziel.
+			// _ überspringt eine Position, ein schon definierter Name (JUL3200) ebenso. index bleibt die
+			// Position im geschriebenen Ziel.
 			const fields = expression.fields.fields
 				.map((field, index) => ({ ...field, index: index }))
-				.filter(field => field.name.name !== discardName);
+				.filter(field => field.name.name !== discardName && !field.repeatsName);
 			const value = expression.value;
 			if (!value) {
-				throw new Error('value missing in destructuring');
+				return fields
+					.map(field => getDefinitionJs(escapeReservedJsVariableName(field.name.name), 'undefined'))
+					.join(getRowDelimiterJs(indent));
 			}
 			if (isImportFunctionCall(value)) {
 				return importFieldsJs(checkResult, value, fields, indent);
@@ -765,7 +771,7 @@ function expressionToJsUnhoisted(
 		case 'dictionary': {
 			const newIndent = indent + 1;
 			// TODO mit Object.create(null), damit leerer prototype? Oder Persistent Data Structure?
-			return dictionaryToJs(expression.fields.map(field => {
+			return dictionaryToJs(expression.fields.flatMap(field => {
 				const valueJs = field.value
 					? expressionToJs(checkResult, field.value, newIndent)
 					: 'undefined';
@@ -780,7 +786,7 @@ function expressionToJsUnhoisted(
 		case 'dictionaryType': {
 			const newIndent = indent + 1;
 			const fieldsIndent = newIndent + 1;
-			const fieldsJs = dictionaryToJs(expression.fields.map(field => {
+			const fieldsJs = dictionaryToJs(expression.fields.flatMap(field => {
 				if (field.type === 'singleDictionaryTypeField') {
 					const typeGuardJs = field.typeGuard
 						? expressionToJs(checkResult, field.typeGuard, fieldsIndent)
@@ -860,8 +866,9 @@ function expressionToJsUnhoisted(
 				case 'name':
 				case 'text':
 					const field = getCheckedEscapableName(nestedKey);
-					if (!field) {
-						throw new Error(`Invalid field.`);
+					if (field === undefined) {
+						// Kein gültiger Name, der Parser hat ihn gemeldet.
+						return 'undefined';
 					}
 					return `${expressionToJs(checkResult, expression.source, indent)}?.[${stringToJs(field)}]`;
 				default: {
@@ -879,13 +886,13 @@ function expressionToJsUnhoisted(
 			return referenceToJs(expression);
 		case 'text':
 			return textLiteralToJs(checkResult, expression, indent);
+		// Eine Klammer, deren Inhalt nichts Gültiges ergibt, der Parser hat sie gemeldet.
 		case 'binding':
 		case 'data':
 		case 'field':
 		// Nur im Rückgabetyp erlaubt, und der wird nicht emittiert.
-		case 'typeBranching': {
-			throw new Error(`Unexpected expression.type: ${expression.type}`);
-		}
+		case 'typeBranching':
+			return 'undefined';
 		default: {
 			const assertNever: never = expression;
 			throw new Error(`Unexpected expression.type: ${(assertNever as ParseExpression).type}`);
@@ -1174,7 +1181,7 @@ function functionBodyToJs(checkResult: CheckResult, expressions: ParseExpression
 		const isLast = index === expressions.length - 1;
 		// Als letzte Zeile bleibt es stehen und liefert undefined (Empty) als Rückgabewert.
 		if (!isLast
-			&& isRemovedAssert(expression)) {
+			&& isRemovedStatement(expression)) {
 			return [];
 		}
 		// Jede Anweisung hat ihren eigenen Sammelpunkt oder keinen, auch keinen von außen (siehe HoistContext).
@@ -1214,7 +1221,17 @@ function resultStatementToJs(checkResult: CheckResult, expression: ParseExpressi
 		}
 	}
 	if (expression.type === 'definition') {
-		return `${bodyStatementToJs(checkResult, expression, indent)}${delimiter}${exitToJs(exit, escapeReservedJsVariableName(expression.name.name), indent)}`;
+		const exitJs = exitToJs(exit, expression.name.name === discardName
+			// Hat keinen Namen, den man zurückgeben könnte (JUL3206)
+			? 'undefined'
+			: escapeReservedJsVariableName(expression.name.name), indent);
+		return expression.repeatsName
+			? exitJs
+			: `${bodyStatementToJs(checkResult, expression, indent)}${delimiter}${exitJs}`;
+	}
+	if (expression.type === 'destructuring') {
+		// Kein Wert (JUL3207)
+		return `${bodyStatementToJs(checkResult, expression, indent)}${delimiter}${exitToJs(exit, 'undefined', indent)}`;
 	}
 	const expressionJs = expressionToJs(checkResult, expression, indent);
 	// Der Rückgabewert eines Ausdrucks steht wie bisher ohne Semikolon.
@@ -1251,10 +1268,10 @@ function functionLiteralToJsPartsWithoutHoisting(
 	let argsJs: string;
 	let paramsJs: string;
 	if (params.type === 'parameters') {
-		argsJs = params.singleFields.map((field, index) => parameterNameToJs(field.name.name, index)).join(', ');
+		argsJs = params.singleFields.map(parameterNameToJs).join(', ');
 		const rest = params.rest;
 		if (rest) {
-			argsJs += (argsJs ? ', ' : '') + '...' + parameterNameToJs(rest.name.name, params.singleFields.length);
+			argsJs += (argsJs ? ', ' : '') + '...' + parameterNameToJs(rest, params.singleFields.length);
 		}
 		paramsJs = parametersToJs(checkResult, params, indent);
 	}
@@ -1303,18 +1320,24 @@ function emptyRestToJs(checkResult: CheckResult, params: ParseParameterFields): 
 		&& typesOverlap(restType, builtinEmpty) === 'no') {
 		return undefined;
 	}
-	const nameJs = parameterNameToJs(rest.name.name, params.singleFields.length);
+	const nameJs = parameterNameToJs(rest, params.singleFields.length);
 	return `if (!${nameJs}.length) { ${nameJs} = undefined; }`;
 }
 
 /**
  * `_` bindet nichts, steht in JS aber trotzdem als Parameter. Mehrere gleichnamige Parameter sind
- * dort ein Syntaxfehler, deshalb nach Position benannt. Ein JUL-Name beginnt nie mit `_`.
+ * dort ein Syntaxfehler, deshalb nach Position benannt, ebenso ein doppelter Name (JUL3200). Ein
+ * JUL-Name beginnt nie mit `_`.
  */
-function parameterNameToJs(name: string, index: number): string {
-	return name === discardName
-		? `_${index}`
-		: escapeReservedJsVariableName(name);
+function parameterNameToJs(parameter: ParseParameterField, index: number): string {
+	return bindsParameterName(parameter)
+		? escapeReservedJsVariableName(parameter.name.name)
+		: `_${index}`;
+}
+
+function bindsParameterName(parameter: ParseParameterField): boolean {
+	return parameter.name.name !== discardName
+		&& !parameter.repeatsName;
 }
 
 /**
@@ -1380,7 +1403,12 @@ function reserveFunctionName(expression: PositionedExpression, kind: string): Re
 	const prefix = `${getEnclosingDefinitionNameJs(expression) ?? ''}$${kind}`;
 	const count = (anonymousFunctionCounts.get(prefix) ?? 0) + 1;
 	anonymousFunctionCounts.set(prefix, count);
-	return { nameJs: prefix + count, prefix: prefix, count: count, scope: scope };
+	// Endet die Art auf eine Ziffer, trennt $$ den Zähler ab: Sonst hießen test, elfter Aufruf, und test1, erster
+	// Aufruf, beide test11.
+	const separatorJs = /\d$/.test(kind)
+		? '$$'
+		: '';
+	return { nameJs: prefix + separatorJs + count, prefix: prefix, count: count, scope: scope };
 }
 
 /**
@@ -1441,7 +1469,7 @@ function expressionArrowJs(argsJs: string, emitBody: () => string, indent: numbe
 	const { js, declarationJs } = withFunctionNameScope(() => withHoistContext(undefined, emitBody));
 	return declarationJs
 		? `(${argsJs}) => {${getRowDelimiterJs(indent + 1)}${declarationJs}${getRowDelimiterJs(indent + 1)}return ${js};${getRowDelimiterJs(indent)}}`
-		: `(${argsJs}) => ${js}`;
+		: `(${argsJs}) => ${withoutLeadingBraceJs(js)}`;
 }
 
 function getEnclosingDefinitionNameJs(expression: PositionedExpression): string | undefined {
@@ -1584,7 +1612,7 @@ function analyzeTailCalls(checkResult: CheckResult, literal: ParseFunctionLitera
 		}
 	}
 	return {
-		paramNamesJs: parameterNames.map(parameterNameToJs),
+		paramNamesJs: params.singleFields.map(parameterNameToJs),
 		calls: calls,
 		branchings: branchings,
 	};
@@ -1659,6 +1687,23 @@ function getInlinableDispatch(checkResult: CheckResult, branching: ParseBranchin
 		: undefined;
 }
 
+/** Definiert das Funktionsliteral einen Namen, den eine Funktion darum herum schon definiert (JUL3203)? */
+function repeatsOuterName(literal: ParseFunctionLiteral): boolean {
+	const names = Object.keys(literal.symbols);
+	if (!names.length) {
+		return false;
+	}
+	for (let current: PositionedExpression | undefined = literal.parent; current; current = current.parent) {
+		if (current.type === 'functionLiteral') {
+			const { symbols } = current;
+			if (names.some(name => symbols[name])) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 /**
  * Ein branching mit Dispatch als Folge von if-Blöcken, die branches inline statt als Arrow, der an
  * Ort und Stelle aufgerufen wird: keine Closure je Aufruf, und ein Profil ordnet die Zeit der
@@ -1666,8 +1711,9 @@ function getInlinableDispatch(checkResult: CheckResult, branching: ParseBranchin
  * einem Selbstaufruf in Tail-Position, mit continue (siehe analyzeTailCalls).
  * Weil jeder Block die Anweisungsfolge verlässt, steht der Catch-all ohne else und ohne eigenen Block
  * dahinter. Seine Definitionen teilen sich damit den Scope mit denen davor, das ist sicher, weil JUL
- * keinen Namen verdecken lässt (JUL3203). Ein JUL-Name beginnt mit einem Buchstaben, er verdeckt also
- * auch keinen Hilfsnamen des Emitters (`_argN`, `_listResult` …).
+ * keinen Namen verdecken lässt. Tut es der Code trotzdem (JUL3203), bekommt er doch einen Block. Ein
+ * JUL-Name beginnt mit einem Buchstaben, er verdeckt also auch keinen Hilfsnamen des Emitters
+ * (`_argN`, `_listResult` …).
  * Das Hilfsargument trägt die Zeile des branchings im Namen: Mehrere branchings hintereinander auf
  * derselben Ebene deklarierten sonst dasselbe _arg.
  */
@@ -1704,10 +1750,12 @@ function branchingStatementsToJs(
 		if (test.kind === 'always') {
 			// functionBodyToJs beginnt mit einem Zeilenumbruch, auf dieser Ebene steht er schon davor.
 			const bodyJs = functionBodyToJs(checkResult, branch.body, indent, tail, coverageCounterJs(branch), exit).slice(delimiterJs.length);
-			if (bindsArgument) {
-				statementsJs.push(`const ${parameterName} = ${argumentJs};`);
-			}
-			statementsJs.push(bodyJs);
+			const catchAllJs = bindsArgument
+				? `const ${parameterName} = ${argumentJs};${delimiterJs}${bodyJs}`
+				: bodyJs;
+			statementsJs.push(repeatsOuterName(branch)
+				? `{${delimiterJs}${catchAllJs}${delimiterJs}}`
+				: catchAllJs);
 			return statementsJs.join(delimiterJs);
 		}
 		const bindingJs = bindsArgument
@@ -1831,7 +1879,8 @@ function branchDispatchToJs(checkResult: CheckResult, branching: ParseBranching,
 		if (!dispatch.exhaustive) {
 			chainJs += `_noBranchMatched(${argumentJs})`;
 		}
-		return chainJs;
+		// Kein Zweig ist erreichbar: Den Wert, über den verzweigt wird, gibt es nicht.
+		return chainJs || 'undefined';
 	};
 	if (!inArrow) {
 		return emitChain();
@@ -2080,8 +2129,8 @@ function functionCallToJs(checkResult: CheckResult, expression: ParseFunctionCal
 		return 'undefined';
 	}
 	if (isImportFunction(functionExpression)) {
-		// TODO dynamic import/parser error?
-		throw new Error('import at unexpected location.');
+		// Kein direkter Wert auf oberster Ebene (JUL3140), das Modul ist nicht geladen.
+		return 'undefined';
 	}
 	// Vor dem Präfix-Argument: not(equal(…)) emittiert die Operanden von equal selbst.
 	const equalOrNotJs = equalOrNotCallToJs(checkResult, expression, indent);
@@ -2185,14 +2234,20 @@ function functionCallToJs(checkResult: CheckResult, expression: ParseFunctionCal
 			return `${functionJs}(${listValuesToJs(jsArguments, indent)})`;
 		}
 		case undefined:
-		case 'empty': {
+		case 'empty':
+		// Keine gültige Argumentliste, der Parser hat sie gemeldet (JUL2104, JUL2106).
+		case 'binding':
+		case 'data':
+		case 'dictionaryType': {
 			if (prefixArgument) {
 				return `${functionJs}(${prefixArgJs})`;
 			}
 			return `${functionJs}()`;
 		}
-		default:
-			throw new Error('unexpected arguments.type for functionCall: ' + args?.type);
+		default: {
+			const assertNever: never = args;
+			throw new Error(`Unexpected arguments.type for functionCall: ${(assertNever as BracketedExpression).type}`);
+		}
 	}
 }
 
@@ -2992,7 +3047,7 @@ function definitionStatementsToJs(checkResult: CheckResult, expression: ParseExp
  */
 function bodyStatementToJs(checkResult: CheckResult, expression: ParseExpression, indent: number): string {
 	return definitionStatementsToJs(checkResult, expression, indent)
-		?? terminateStatementJs(expressionToJs(checkResult, expression, indent));
+		?? statementToJs(checkResult, expression, indent);
 }
 
 /**
@@ -3069,9 +3124,9 @@ function inlinedListStatementsToJs(checkResult: CheckResult, expression: ParseFu
 	const bodyIndent = indent + 1;
 	const bodyDelimiterJs = getRowDelimiterJs(bodyIndent);
 	const bindings = callback.params.singleFields
-		.map((field, index) => field.name.name === discardName
-			? undefined
-			: `const ${escapeReservedJsVariableName(field.name.name)} = ${inlinedListParameterJs[inlined.parameters[index]!]};`)
+		.map((field, index) => bindsParameterName(field)
+			? `const ${escapeReservedJsVariableName(field.name.name)} = ${inlinedListParameterJs[inlined.parameters[index]!]};`
+			: undefined)
 		.filter(isDefined);
 	// Der step im Callback und die Prüfung auf eine leere Liste verlassen die Schleife vorzeitig, nie als letzte
 	// Anweisung. finish steht am Ende.
@@ -3095,6 +3150,10 @@ function inlinedListStatementsToJs(checkResult: CheckResult, expression: ParseFu
 //#endregion inlined list functions
 
 function referenceToJs(reference: ParseReference): string {
+	if (isImportFunction(reference)) {
+		// import gibt es zur Laufzeit nicht, ohne Aufruf ist es ein Fehler (JUL3140).
+		return 'undefined';
+	}
 	const name = reference.name.name;
 	const nameJs = escapeReservedJsVariableName(name);
 	// Die Selbstreferenz eines rekursiven Typs würde ausgewertet, bevor die Konstante fertig ist.
@@ -3145,7 +3204,7 @@ function parameterTypeToJs(
 		? escapeReservedJsVariableName(name)
 		: '');
 	return usedNames.some(name => name)
-		? singleDictionaryFieldToJsInternal('getType', `([${usedNames.join(', ').replace(/[, ]+$/, '')}]) => ${typeJs}`)
+		? singleDictionaryFieldToJsInternal('getType', `([${usedNames.join(', ').replace(/[, ]+$/, '')}]) => ${withoutLeadingBraceJs(typeJs)}`)
 		: singleDictionaryFieldToJsInternal('type', typeJs);
 }
 
@@ -3264,15 +3323,17 @@ function dictionaryToJs(fieldsJs: string[], indent: number): string {
 	return `{${listValuesToJs(fieldsJs, indent)}}`;
 }
 
+/**
+ * Leer, wenn der Name nicht gültig ist (JUL2302): Das Feld fällt weg.
+ */
 function singleDictionaryFieldToJs(
 	name: ParseValueExpression | Name,
 	valueJs: string,
-): string {
+): string[] {
 	const checkedName = getCheckedEscapableName(name);
-	if (checkedName === undefined) {
-		throw new Error('checkedName mising for DictionaryField');
-	}
-	return singleDictionaryFieldToJsInternal(stringToJs(checkedName), valueJs);
+	return checkedName === undefined
+		? []
+		: [singleDictionaryFieldToJsInternal(stringToJs(checkedName), valueJs)];
 }
 
 function singleDictionaryFieldToJsInternal(
@@ -3499,6 +3560,15 @@ function isRemovedAssert(expression: ParseExpression): boolean {
 		&& isNamedFunction(expression.functionExpression, 'assert');
 }
 
+/**
+ * Eine Anweisung, von der im JS nichts bleibt: ein weggelassenes assert oder die Definition eines schon
+ * definierten Namens (JUL3200), dann gilt die erste.
+ */
+function isRemovedStatement(expression: ParseExpression): boolean {
+	return isRemovedAssert(expression)
+		|| (expression.type === 'definition' && !!expression.repeatsName);
+}
+
 //#endregion assert
 
 //#region test
@@ -3525,6 +3595,21 @@ function testCallToJs(checkResult: CheckResult, call: ParseFunctionCall, functio
 function callCreateFunctionJs(functionJs: string, paramsJs: string, indent: number): string {
 	const argsJs = listValuesToJs([functionJs, paramsJs], indent);
 	return `_createFunction(${argsJs})`;
+}
+
+/** Ein Ausdruck, eine Definition oder ein Destructuring als eigene Anweisung, deren Wert niemand nimmt. */
+function statementToJs(checkResult: CheckResult, expression: ParseExpression, indent: number): string {
+	const js = expressionToJs(checkResult, expression, indent);
+	return terminateStatementJs(expression.type === 'definition' || expression.type === 'destructuring'
+		? js
+		: withoutLeadingBraceJs(js));
+}
+
+/** Ein `{` am Anfang einer Anweisung oder eines Arrow-Rumpfs ist in JS ein Block, ein Objektliteral braucht dort Klammern. */
+function withoutLeadingBraceJs(js: string): string {
+	return js.startsWith('{')
+		? `(${js})`
+		: js;
 }
 
 /**

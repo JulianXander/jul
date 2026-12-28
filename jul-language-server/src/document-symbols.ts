@@ -145,7 +145,8 @@ function createDocumentSymbol(
 	}
 	const documentSymbol: DocumentSymbol = {
 		kind: kind,
-		name: nameString,
+		// VSCode verwirft eine Gliederung mit leerem Namen.
+		name: nameString || '§§',
 		range: positionedToRange(definitionPosition),
 		selectionRange: positionedToRange(nameExpression),
 		children: children,

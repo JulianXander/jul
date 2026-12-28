@@ -6,14 +6,16 @@ import { checkerStats, resetCheckerStats } from '../src/checker/checker-stats.js
 import { initialFoldBudget } from '../src/checker/constant-folding.js';
 import { createInMemoryHost, loadFile } from '../src/project/project-loader.js';
 import '../src/project/node-host.js';
-import type { CompilerError } from '../src/compiler-errors.js';
+import { CompilerError, errorInfos } from '../src/compiler-errors.js';
+import { getEmittedJsProblem } from './emitted-js-check.js';
 import { createRandom, getPositionProblem } from '../src/test-util.js';
 
 /**
- * Mutations-Fuzzer für Parser und Checker. Kein Test-Gate, sondern eine Suche nach Eingaben, bei
- * denen parse + check eine Exception werfen, nicht in endlicher Zeit fertig werden oder
- * Fehlerpositionen außerhalb der Datei melden. Die Zusage "nur Diagnostics, nie ein Throw" trägt
- * den Language Server beim Tippen.
+ * Mutations-Fuzzer für Parser, Checker und Emitter. Kein Test-Gate, sondern eine Suche nach Eingaben,
+ * bei denen parse + check + emit eine Exception werfen, nicht in endlicher Zeit fertig werden,
+ * Fehlerpositionen außerhalb der Datei melden, ungültiges JS erzeugen oder in fehlerfreiem Code einen
+ * Namen verwenden, den niemand definiert. Die Zusage "nur Diagnostics, nie ein Throw" trägt den
+ * Language Server beim Tippen, emittiert wird auch bei Fehlern (jul, jul test, Playground).
  * Aufruf: npm run fuzz [-- --seed 42 --seconds 20 --timeout 1000 ordner]
  * Gleicher Seed, gleiche Eingaben (solange der Korpus gleich bleibt). Funde landen verkleinert
  * unter scripts/fuzz-findings, Exit-Code 1 bei Funden.
@@ -21,7 +23,7 @@ import { createRandom, getPositionProblem } from '../src/test-util.js';
 
 //#region Typen
 
-type FindingKind = 'exception' | 'hang' | 'position' | 'budget';
+type FindingKind = 'exception' | 'hang' | 'position' | 'budget' | 'emit';
 
 interface Finding {
 	kind: FindingKind;
@@ -73,6 +75,16 @@ function checkInput(files: { [path: string]: string; }, request: WorkerRequest):
 				kind: 'budget',
 				signature: 'budget',
 				detail: `${checkerStats.foldableCall} Faltungen, Grenze ${foldLimit}`,
+			};
+		}
+		const withoutErrors = errors.every(error => errorInfos[error.code].severity !== 'error');
+		const jsProblem = getEmittedJsProblem(parsed, request.code, documents, withoutErrors);
+		if (jsProblem) {
+			return {
+				kind: 'emit',
+				// Ohne die Namen: Dieselbe Ursache trifft in jeder Datei andere
+				signature: `emit ${jsProblem.replace(/'[^']*'|(?<=im JS: ).*/, '…')}`,
+				detail: jsProblem,
 			};
 		}
 		return undefined;

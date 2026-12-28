@@ -50,6 +50,9 @@ answer = 42`;
 		]);
 	});
 
+	it('ein Feld ohne Namen bekommt einen sichtbaren Namen', () => {
+		expect(JSON.stringify(symbolsOf('T = [§§: Integer]'))).to.contain('"name":"§§"');
+	});
 	it('die Felder eines Dictionary-Typs stehen unter seiner Definition', () => {
 		const code = `Person = [
 	name: Text

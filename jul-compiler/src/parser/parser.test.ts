@@ -797,26 +797,6 @@ describe('Parser', () => {
 	});
 	//#endregion Datenklammer
 	//#region Import
-	// getImportedPaths sammelt Abhängigkeiten nur von der direkten Zuweisung
-	// `x = import(...)` - ein bloßer Aufruf ohne Zuweisung wird laut TODO in
-	// getImportedPaths (case 'functionCall': return;) heute stillschweigend übersprungen:
-	// die Zieldatei landet nie in dependencies/parsedDocuments, der Checker fällt beim
-	// Typchecken later lautlos auf Any zurück (checker.ts case 'import'). Das soll
-	// stattdessen gemeldet werden, statt lautlos zu verpuffen.
-	it('import-without-assignment-is-reported', () => {
-		expectParse('import(§./some-file.jul§)', {
-			errors: [
-				{
-					code: ErrorCode.unsupportedImportPosition,
-					message: 'import(...) is only supported as the direct value of a top-level definition or destructuring.',
-					startRowIndex: 0,
-					startColumnIndex: 0,
-					endRowIndex: 0,
-					endColumnIndex: 25,
-				},
-			],
-		});
-	});
 	// Sonst gelangten die Tests über den Import in den normalen Build.
 	it('test-file-import-outside-test-file-is-reported', () => {
 		expectParse('a = import(§./a.test.jul§)', {
@@ -2160,11 +2140,24 @@ describe('_', () => {
 			[ErrorCode.discardAsResult, 1, 1],
 		]);
 	});
+	it('Destructuring als letzter Ausdruck eines Rumpfs', () => {
+		expectErrorStarts('f = () =>\n\t(a) = [1]', [
+			[ErrorCode.destructuringAsResult, 1, 1],
+		]);
+	});
+	it('Destructuring als letzter Ausdruck der Datei', () => {
+		expectErrorStarts('(a) = [1]', []);
+	});
 	it('_ = … als letzter Ausdruck der Datei', () => {
 		expectErrorStarts('_ = log(1)', []);
 	});
 	it('_a ist kein gültiger Name', () => {
 		expect(parseCode('_a = 1', 'dummy.jul').syntax.errors.map(error => error.code)).to.include(ErrorCode.invalidName);
+	});
+	it('leerer Feldname doppelt', () => {
+		expectErrorStarts('x = [§§ = 1 §§ = 2]', [
+			[ErrorCode.alreadyDefined, 0, 12],
+		]);
 	});
 	it('ein Dictionary-Feld _ ist ein Schlüssel', () => {
 		expectErrorStarts('x = [_ = 1]', []);
@@ -2172,6 +2165,51 @@ describe('_', () => {
 });
 
 //#endregion Branching als Anweisung und _
+
+describe('ungültige Parameterliste', () => {
+	function getParameterNames(code: string): string[] {
+		const definition = parseCode(code, 'dummy.jul').syntax.expressions![0] as ParseSingleDefinition;
+		return Object.keys((definition.value as ParseFunctionLiteral).symbols);
+	}
+	it('Aufruf statt Name', () => {
+		expectErrorStarts('f = (a: Integer t(Text)) => a', [
+			[ErrorCode.invalidParameterName, 0, 16],
+		]);
+	});
+	it('jede Stelle wird gemeldet', () => {
+		expectErrorStarts('f = (1 a §x§) => a', [
+			[ErrorCode.invalidParameterName, 0, 5],
+			[ErrorCode.invalidParameterName, 0, 9],
+		]);
+	});
+	it('im Funktionstyp', () => {
+		expectErrorStarts('F = (a 1) :> Integer', [
+			[ErrorCode.invalidParameterName, 0, 7],
+		]);
+	});
+	it('die übrigen Parameter gelten', () => {
+		expect(getParameterNames('f = (a 1 b) => b')).to.deep.equal(['a', 'b']);
+	});
+	it('Parameter hinter einem Rest-Parameter gelten', () => {
+		expect(getParameterNames('f = (a ...b c) => c')).to.deep.equal(['a', 'b', 'c']);
+	});
+});
+
+describe('Argumentliste aus Feldtypen', () => {
+	it('ist ein Fehler', () => {
+		expectErrorStarts('g = (f: Any) => f(a: Integer)', [
+			[ErrorCode.argumentIsFieldType, 0, 17],
+		]);
+	});
+	it('auch hinter einem Präfix-Argument', () => {
+		expectErrorStarts('g = (f: Any) => 1.f(a: Integer)', [
+			[ErrorCode.argumentIsFieldType, 0, 19],
+		]);
+	});
+	it('ein Record-Typ als Argument ist ein Wert', () => {
+		expectErrorStarts('g = (f: Any) => f([a: Integer])', []);
+	});
+});
 
 //#region Leerzeichen um : und =
 
