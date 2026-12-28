@@ -178,6 +178,13 @@ a = 5`, {
 			],
 		});
 	});
+	// Ob n größer als m ist, entscheidet erst der Wert: Der Zweig ist erreichbar und der nächste auch.
+	it('branch-parameter-type-with-earlier-parameter', () => {
+		expectCheck(`f = (a: Integer b: Integer) :> Or(1 2) =>
+	(a b) ?
+		(m: Integer n: GreaterInteger(m)) => 1
+		() => 2`, { errors: [] });
+	});
 	// Ein Name gilt erst nach seinem eigenen Typ, sonst wäre seine Schranke er selbst.
 	it('parameter-in-own-type-error', () => {
 		expectErrorCodes(`g = (x: x) =>

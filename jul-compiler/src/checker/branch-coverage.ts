@@ -17,6 +17,7 @@ import {
 	resolveAlias,
 	awaitsCallSite,
 	describeCollectionByAccesses,
+	getOpenedParamsType,
 	getResolvedUpperBound,
 	missesUncaughtChoices,
 	typeEquals,
@@ -175,7 +176,7 @@ export function getBranchHeadOfFunction(possibleFunctionType: CompileTimeType | 
 	if (!isFunctionType(functionType)) {
 		return unknownHead;
 	}
-	return getBranchHead(functionType.ParamsType);
+	return getBranchHead(getOpenedParamsType(functionType));
 }
 
 /** paramsType: der Parametertyp des branches, eine Parameterliste oder ein Typ-Kopf */

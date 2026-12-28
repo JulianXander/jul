@@ -61,7 +61,9 @@
 	-tipp-simulation: eine datei zeichen für zeichen aufbauen und jedes präfix prüfen (wirft nicht, wird fertig), billig und nah am tippen im editor
 	-language server: hover, vervollständigung, definition und umbenennen an zufälligen stellen gültiger und veränderter dateien
 -soundness-test (docs/testnetz.md), offen:
-	-generator um streams, regex, error-werte, prädikate als typ, assume und eigene generische funktionen (mehr als einen parameter zurückgeben) erweitern
+	-generator um streams, regex, error-werte, prädikate als typ, assume und eigene generische funktionen (mehr als einen parameter zurückgeben oder im parametertyp nennen) erweitern
+	-ein kopf, der an einem parameter hängt ([GreaterInteger(a)]), gilt ohne auffangzweig ebenso als erschöpfend, f(2 1) liefert trotzdem Error
+	-freie namen im erzeugten js prüfen (fuzzer): ein fehlerfreies programm darf nur eigene definitionen und runtime-namen verwenden. fände fehler wie "T is not defined" unabhängig davon, was der soundness-generator erzeugt
 	-branching über einen typ, der Any enthält (List(Any) mit dem kopf [List(Integer)]), gilt ohne auffangzweig als erschöpfend, der mögliche Error fehlt im typ. bei Any selbst steht er darin
 -formatter:
 	-roundtrip-test: umbrechen, signal entfernen, zusammenziehen ergibt den ausgangstext
@@ -206,8 +208,8 @@
 -unerreichbar: ein kopf mit Any an einer stelle gilt dort nie als disjunkt (areTypesDisjoint), nach
 	erschöpfenden köpfen ist (first second) ? [Empty Text] [Integer Text] [Any Any] deshalb nicht
 	unerreichbar, mit first: Or([] Integer), second: Text. nur ein catchAll fragt, ob der rest leer ist
--emitter: ein parametertyp, der einen früheren parameter nennt, wird als freier name ausgegeben. eine datei mit
-	f = (T: Type x: T) => x wirft beim laden "ReferenceError: T is not defined", der checker meldet nichts
+-kopf eines branches mit TypeOf(n)/ElementType: der checker verengt darauf, zur laufzeit gibt es den typ nicht, der
+	kopf trifft dann nur Empty. melden wie JUL-codes für typen, die nur der checker rechnet?
 -checkAssignabilityForParametersWithLeading meldet "not implemented yet" für argumente, die weder kollektion
 	noch offen sind. vermutlich unerreichbar, kein repro bekannt
 -verzweigung über benannte argumente gegen einen rest ohne typ: (args = 5) ? (...args) => 1 gilt als

@@ -19,7 +19,7 @@ state/value$.getCurrentValue()
 
 ## Schritte
 
-1. Emitter: Ein Parametertyp darf einen früheren Parameter nennen, ohne dass die Datei beim Laden wirft.
+1. Emitter: Ein Parametertyp darf einen früheren Parameter nennen, ohne dass die Datei beim Laden wirft. **Erledigt.**
 2. `createStream` in core-lib und Runtime, `create$` und `push` entfernen, Tests und Soundness-Lücke als roter Test.
 3. JUL2800 (Stream wird nie beendet) erkennt die Quelle im Record und hinter dem Destructuring.
 4. Migrationswerkzeug, Beispiele und yugioh umstellen, Bench vorher und nachher.

@@ -89,9 +89,13 @@ der Bereiche und nur bei gleicher Stichprobengröße.
   2 statt 7 ms), der Alarm ist dann falsch. Vor einem Schluss daraus abwechselnd alt gegen neu messen.
 - **Soundness:** Der Test findet nur, was der Generator erzeugt. Es fehlen Streams, Regex, Error-Werte als
   Argument, Prädikate als Typ, Imports, `assume` und eigene generische Funktionen,
-  abgedeckt ist davon nur, dass eine Funktion einen ihrer Parameter zurückgibt. Bei Funktionen als Ergebnis und bei
+  abgedeckt ist davon nur, dass eine Funktion einen ihrer Parameter zurückgibt oder in einem Parametertyp nennt. Bei Funktionen als Ergebnis und bei
   offenen Längen entscheidet der Wert allein nicht über den Typ, solche Aufrufe zählt das Skript als „nicht
   entscheidbar“.
+- **Erzeugtes JS wird nur im Soundness-Test und in Einzelfällen ausgeführt.** Der Fuzzer prüft Parser und Checker, aber
+  nicht den Emitter. Ein Programmteil, den kein Generator schreibt, kann also beim Laden werfen, ohne dass es auffällt.
+- **Kopf, der an einem Parameter hängt** (`[GreaterInteger(a)]`): gilt ohne Auffangzweig als erschöpfend, der mögliche
+  `Error` fehlt im Typ.
 - **Branching über einen Typ, der `Any` enthält** (`List(Any)` mit dem Kopf `[List(Integer)]`): gilt ohne
   Auffangzweig als erschöpfend. Der `Error` eines Werts, den kein Zweig nimmt, fehlt dann im Typ. Bei `Any` selbst
   steht er darin.

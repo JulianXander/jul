@@ -708,13 +708,43 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		};
 	}
 
+	/**
+	 * `g`, in dem ein Parametertyp einen früheren Parameter nennt: über einen Typparameter oder im Kopf eines
+	 * branches, der erst mit dem Wert des früheren entscheidet.
+	 */
+	function createDependentHelper(): Helper {
+		if (chance(0.4)) {
+			const type = createPlainType();
+			return {
+				result: type.kind,
+				lines: ['g = (T: Type s0: T) => s0'],
+				writeCall: createArgument => writeCall('g', { singleNames: ['T', 's0'], restName: undefined }, [type.code, createArgument(type.kind)]),
+			};
+		}
+		const limit = pick(['GreaterInteger(m)', 'LessInteger(m)', 'Not(GreaterInteger(m))', 'Or(m 1)']);
+		const [head, results] = pick<[string, string[]]>([
+			[`(m: Integer n: ${limit})`, ['m', 'n', 'n.subtract(m)']],
+			[`(m: Integer ...others: List(${limit}))`, ['m', 'others/1', 'others.length()']],
+		]);
+		return {
+			result: integerKind,
+			lines: [
+				'g = (s0: Integer s1: Integer) =>',
+				'\t(s0 s1) ?',
+				`\t\t${head} => ${pick(results)}`,
+				`\t\t() => ${pick(['s0', 's1', '0'])}`,
+			],
+			writeCall: createArgument => writeCall('g', { singleNames: ['s0', 's1'], restName: undefined }, [createArgument(integerKind), createArgument(integerKind)]),
+		};
+	}
+
 	//#endregion Rumpf
 
 	return () => {
 		callbackParameterCount = 0;
 		helper = undefined;
 		helper = chance(0.3)
-			? pick([createRestHelper, createSelectingHelper])()
+			? pick([createRestHelper, createSelectingHelper, createDependentHelper])()
 			: undefined;
 		const parameters = times(1 + int(2), index => ({ code: parameterNames[index]!, type: createType(2) }));
 		const rest = chance(0.2)

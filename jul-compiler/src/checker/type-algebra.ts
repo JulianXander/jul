@@ -1729,6 +1729,17 @@ export function openWithBounds(functionType: CompileTimeFunctionType, type: Comp
 }
 
 /**
+ * Die Parameterliste ohne ihren Funktionstyp, für einen Vergleich Stelle für Stelle: Ein Parametertyp, der einen
+ * früheren Parameter nennt (`(m: Integer n: GreaterInteger(m))`), ist darin offen und behält beide Grenzen.
+ * Die Schranke allein (openWithBounds) taugt nur als Obergrenze.
+ */
+export function getOpenedParamsType(functionType: CompileTimeFunctionType): CompileTimeType {
+	return containsPlaceholder(functionType.ParamsType)
+		? getOpeningIdentity(functionType).ParamsType!
+		: functionType.ParamsType;
+}
+
+/**
  * Öffnet einen Teil einer Signatur mit Variablen: Die Referenzen auf ihren Binder werden zu freien
  * Referenzen auf identity, deren Schranken in identity.ParamsType stehen. Zwei Signaturen, die mit
  * derselben identity geöffnet sind, sprechen danach von denselben Parametern und lassen sich Teil für

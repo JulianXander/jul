@@ -238,6 +238,12 @@ sind, steht in `jul-compiler/docs/testnetz.md`.
   Tippfehler), erst dann kommt der Fix, ohne Pause dazwischen. Der rote Output gehört in den
   Bericht an den Nutzer. Produktivcode wird nicht vorab zum Ausprobieren geändert, Machbarkeit wird
   über Skripte im Scratchpad belegt.
+- **Zufallsfund: Fehlerklasse schließen.** Findet kein Test und kein Generator einen Fehler, sondern der
+  Zufall (beim Lesen, beim Bauen von etwas anderem, durch den Nutzer), gehört zum Fix die Frage, warum das
+  Testnetz ihn nicht fand und was die ganze Klasse künftig abfängt. Mittel in dieser Reihenfolge: unmöglich
+  machen (TS-Typ, Datenmodell, Modulgrenze), automatisch finden (Generator, Property-Test, Fuzzer, Gate),
+  sonst die Lücke in `docs/testnetz.md` eintragen. Gegenprobe: Die neue Prüfung findet den Fehler am
+  ungefixten Stand. Ist die Maßnahme größer als der Fix, kommt sie in die TODO und in den Bericht.
 - **Gates:** In der Suite laufen zwei deterministische Gates, der Checker-Snapshot und das Zähler-Gate
   (`checker-snapshot.test.ts`). Eine neu geschriebene Baseline ist anzusehen, nicht blind zu übernehmen.
   Benches, Fuzzer, Mutationstest und `properties` sind kein Gate.

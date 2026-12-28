@@ -13,15 +13,29 @@ export interface Params {
 	 * Argumente der Reihe nach, lässt weitere zu und bindet nichts.
 	 */
 	head?: RuntimeType[];
-	singleNames?: {
+	singleNames?: (ParamType & {
 		name: string;
-		type?: RuntimeType;
 		source?: string;
-	}[];
-	rest?: {
+	})[];
+	rest?: ParamType & {
 		name: string;
-		type?: RuntimeType;
 	};
+}
+
+interface ParamType {
+	type?: RuntimeType;
+	/**
+	 * Statt type, wenn der Typ einen früheren Parameter nennt (`(m: Integer n: GreaterInteger(m))`). Er steht erst
+	 * mit den Argumenten fest, values sind die der Parameter davor.
+	 */
+	getType?: (values: any[]) => RuntimeType;
+}
+
+function isOfParamType(value: any, param: ParamType, previousValues: any[]): boolean {
+	if (param.getType) {
+		return _isOfType(value, param.getType(previousValues));
+	}
+	return !param.type || _isOfType(value, param.type);
 }
 
 type JulFunction = Function & { params: Params; };
@@ -1093,7 +1107,7 @@ function tryAssignArgs(
 	if (singleNames) {
 		for (; paramIndex < singleNames.length; paramIndex++) {
 			const param = singleNames[paramIndex]!;
-			const { name, type, source } = param;
+			const { name, source } = param;
 			const sourceWithFallback = source ?? name;
 			let arg;
 			if (hasPrefixArg && !paramIndex) {
@@ -1105,7 +1119,7 @@ function tryAssignArgs(
 					: args?.[sourceWithFallback];
 				argIndex++;
 			}
-			if (type && !_isOfType(arg, type)) {
+			if (!isOfParamType(arg, param, assignedValues)) {
 				return undefined;
 			}
 			assignedValues.push(arg);
@@ -1114,14 +1128,14 @@ function tryAssignArgs(
 	if (rest) {
 		const remainingArgs = getRestValue(rest.name, hasPrefixArg && !paramIndex, prefixArg, isArray ? args.slice(argIndex) : args);
 		if (remainingArgs === undefined) {
-			if (rest.type && !_isOfType(undefined, rest.type)) {
+			if (!isOfParamType(undefined, rest, assignedValues)) {
 				return undefined;
 			}
 		}
 		else {
 			// Unter dem Namen des Rests kann auch etwas anderes als eine Liste stehen.
 			if (!Array.isArray(remainingArgs)
-				|| rest.type && !_isOfType(remainingArgs, rest.type)) {
+				|| !isOfParamType(remainingArgs, rest, assignedValues)) {
 				return undefined;
 			}
 			assignedValues.push(...remainingArgs);

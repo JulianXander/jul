@@ -7,6 +7,7 @@ import {
 	ParseFunctionCall,
 	ParseFunctionLiteral,
 	ParseListValue,
+	ParseParameterField,
 	ParseParameterFields,
 	ParseTextLiteral,
 	ParseValueExpression,
@@ -3125,19 +3126,53 @@ function isEvaluatedDuringOwnDefinition(reference: ParseReference, name: string)
 	return false;
 }
 
+/**
+ * Der Typ eines Parameters steht neben der Funktion und wird mit ihr angelegt. Nennt er einen früheren Parameter,
+ * hat der dort noch keinen Wert, dann wird er eine Funktion der früheren Argumente:
+ * ```js
+ * getType: ([m]) => GreaterInteger(m)
+ * ```
+ */
+function parameterTypeToJs(
+	checkResult: CheckResult,
+	typeGuard: ParseValueExpression,
+	previousFields: readonly ParseParameterField[],
+	indent: number,
+): string {
+	const typeJs = expressionToJs(checkResult, typeGuard, indent);
+	const names = previousFields.map(field => field.name.name);
+	const usedNames = names.map(name => isNameEvaluatedIn(typeGuard, name)
+		? escapeReservedJsVariableName(name)
+		: '');
+	return usedNames.some(name => name)
+		? singleDictionaryFieldToJsInternal('getType', `([${usedNames.join(', ').replace(/[, ]+$/, '')}]) => ${typeJs}`)
+		: singleDictionaryFieldToJsInternal('type', typeJs);
+}
+
+/** Kommt der Name im JS des Typs vor? Ein Funktionstyp wird nur zu „ist eine Funktion“, sein Inhalt fällt weg. */
+function isNameEvaluatedIn(expression: PositionedExpression, name: string): boolean {
+	if (expression.type === 'functionTypeLiteral') {
+		return false;
+	}
+	if (expression.type === 'reference') {
+		return expression.name.name === name;
+	}
+	return !!forEachChild(expression, child => isNameEvaluatedIn(child, name) || undefined);
+}
+
 function parametersToJs(checkResult: CheckResult, parameters: ParseParameterFields, indent: number): string {
 	const innerIndent = indent + 1;
 	const innerIndent2 = indent + 2;
 	const innerIndent3 = indent + 3;
 	const parametersFieldsJs: string[] = [];
 	if (parameters.singleFields.length) {
-		const singleNamesValuesJs = parameters.singleFields.map(field => {
+		const singleNamesValuesJs = parameters.singleFields.map((field, index) => {
 			const fieldsJs: string[] = [singleDictionaryFieldToJsInternal('name', stringToJs(field.name.name))];
 			if (field.source) {
 				fieldsJs.push(singleDictionaryFieldToJsInternal('source', stringToJs(field.source.name)));
 			}
 			if (field.typeGuard) {
-				fieldsJs.push(singleDictionaryFieldToJsInternal('type', expressionToJs(checkResult, field.typeGuard, innerIndent3)));
+				fieldsJs.push(parameterTypeToJs(checkResult, field.typeGuard, parameters.singleFields.slice(0, index), innerIndent3));
 			}
 			return dictionaryToJs(fieldsJs, innerIndent2);
 		});
@@ -3147,7 +3182,7 @@ function parametersToJs(checkResult: CheckResult, parameters: ParseParameterFiel
 	if (parameters.rest) {
 		const restFieldsJs: string[] = [singleDictionaryFieldToJsInternal('name', stringToJs(parameters.rest.name.name))];
 		if (parameters.rest.typeGuard) {
-			restFieldsJs.push(singleDictionaryFieldToJsInternal('type', expressionToJs(checkResult, parameters.rest.typeGuard, innerIndent2)));
+			restFieldsJs.push(parameterTypeToJs(checkResult, parameters.rest.typeGuard, parameters.singleFields, innerIndent2));
 		}
 		const restJs = dictionaryToJs(restFieldsJs, innerIndent);
 		parametersFieldsJs.push(singleDictionaryFieldToJsInternal('rest', restJs));

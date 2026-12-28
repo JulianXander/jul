@@ -950,3 +950,6 @@
 2026-12-28 09:06:40	4ca8fe76+	-	ADV-DEV-56627	yugioh	parse+check	1	30445.13	30445.13	30445.13	Name gilt nicht im eigenen Typ
 2026-12-28 09:06:40	4ca8fe76+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1762.76	1877.19	1877.19	Name gilt nicht im eigenen Typ
 2026-12-28 09:06:40	4ca8fe76+	-	ADV-DEV-56627	yugioh	parse	10	123.06	173.36	173.36	Name gilt nicht im eigenen Typ
+2026-12-28 10:31:53	ee5b7a78+	-	ADV-DEV-56627	yugioh	parse+check	1	31693.12	31693.12	31693.12	Parametertyp mit früherem Parameter
+2026-12-28 10:31:53	ee5b7a78+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1603.82	1810.94	1810.94	Parametertyp mit früherem Parameter
+2026-12-28 10:31:53	ee5b7a78+	-	ADV-DEV-56627	yugioh	parse	10	138.66	177.82	177.82	Parametertyp mit früherem Parameter

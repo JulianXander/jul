@@ -3199,3 +3199,53 @@ var $$m0 = { x };`);
 });
 
 //#endregion Namen anonymer Funktionen
+
+/** Führt den Code aus und vergleicht den Wert der Definition r. */
+const expectValue = reportAtCaller((code: string, value: unknown) => {
+	const parsed = parseCode(code, 'dummy.jul');
+	checkTypes(parsed, {});
+	const js = syntaxTreeToJs(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule);
+	const runtimeNames = Object.keys(runtime);
+	const run = new Function(...runtimeNames, `${js}\nreturn $$m0;`);
+	expect(run(...runtimeNames.map(name => (runtime as { [name: string]: unknown; })[name])).r).to.deep.equal(value);
+});
+
+// Die Parametertypen stehen neben der Funktion und werden beim Laden ausgewertet, ein früherer Parameter
+// hat dort noch keinen Wert.
+describe('Parametertyp mit früherem Parameter', () => {
+	it('Typ aus einem Typparameter', () => {
+		expectValue('f = (T: Type x: T) => x\nr = f(Integer 1)', 1);
+	});
+	it('TypeOf eines Parameters', () => {
+		expectValue('f = (x: Integer y: TypeOf(x)) => y\nr = f(1 1)', 1);
+	});
+	it('Rest-Parameter', () => {
+		expectValue('f = (T: Type ...xs: Or([] List(T))) => xs\nr = f(Integer 1 2)', [1, 2]);
+	});
+	it('Branch prüft gegen den Wert des früheren Parameters', () => {
+		const code = `f = (a: Integer b: Integer) =>
+	(a b) ?
+		(_ m: Integer n: GreaterInteger(m)) => §nie§
+		(m: Integer n: GreaterInteger(m)) => §größer§
+		() => §sonst§
+`;
+		expectValue(`${code}r = f(1 2)`, 'größer');
+		expectValue(`${code}r = f(2 1)`, 'sonst');
+	});
+	it('Branch prüft den Rest gegen den früheren Parameter', () => {
+		const code = `f = (...args: List(Integer)) =>
+	(...args) ?
+		(m: Integer ...rest: List(GreaterInteger(m))) => §größer§
+		() => §sonst§
+`;
+		expectValue(`${code}r = f(1 2 3)`, 'größer');
+		expectValue(`${code}r = f(2 3 1)`, 'sonst');
+	});
+	it('umbenannter und reservierter Name', () => {
+		expectValue(`f = (a: Integer b: Integer) =>
+	(first = a second = b) ?
+		(class: Integer = first n: GreaterInteger(class) = second) => n
+		() => 0
+r = f(1 2)`, 2);
+	});
+});
