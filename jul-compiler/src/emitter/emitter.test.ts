@@ -1711,6 +1711,41 @@ const expectEmitChecked = reportAtCaller((code: string, result: string) => {
 	expect(emitChecked(code)).to.equal(result);
 });
 
+describe('Emitter benannte Argumente mit Rest-Parameter', () => {
+	const f = 'f = (a: Integer ...args: Or([] List(Any))) => [a args]\n';
+	it('ohne seinen Namen ist der Rest Empty', () => {
+		expect(runEmitted(f + 'r = f(a = 1)', 'r')).to.deep.equal([1, undefined]);
+	});
+	it('über seinen Namen bekommt der Rest die Elemente', () => {
+		expect(runEmitted(f + 'r = f(a = 1 args = [2 3])', 'r')).to.deep.equal([1, [2, 3]]);
+	});
+	it('ein Wert, der Empty sein kann, ergibt einen leeren Rest', () => {
+		const g = runEmitted(f + 'g = (values: Or([] List(Integer))) => f(a = 1 args = values)', 'g') as Function;
+		expect(g(undefined)).to.deep.equal([1, undefined]);
+		expect(g([2])).to.deep.equal([1, [2]]);
+	});
+	it('ohne übrige Argumente nimmt der Rumpf den Zweig für Empty', () => {
+		expect(runEmitted(`f = (...args: Or([] List(Integer))) =>
+	args ?
+		[[]] => §leer§
+		[List(Integer)] => §liste§
+r = [f() f(1)]`, 'r')).to.deep.equal(['leer', 'liste']);
+	});
+	it('ein Rest, der nie Empty ist, wird nicht umgewandelt', () => {
+		expect(emitChecked('f = (...args: List(Integer)) => args')).to.not.contain('undefined');
+	});
+	it('ein Empfänger belegt den ersten Parameter', () => {
+		expect(runEmitted(f + 'r = 1.f(args = [2 3])', 'r')).to.deep.equal([1, [2, 3]]);
+	});
+	it('rekursiver Aufruf', () => {
+		expect(runEmitted(`count = (n: Integer ...args: Or([] List(Integer))) :> Or([] List(Integer)) =>
+	n ?
+		[0] => args
+		() => count(n = subtract(n 1) args = [n])
+r = count(2)`, 'r')).to.deep.equal([1]);
+	});
+});
+
 describe('Emitter Brüche', () => {
 	it('Literal ist gleich dem gerechneten Bruch', () => {
 		expect((runEmitted('f = (a: Rational) => equal(0.5 a)', 'f') as Function)(runtime.divide(1, 2))).to.equal(true);

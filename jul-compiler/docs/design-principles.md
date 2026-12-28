@@ -114,7 +114,8 @@ Wo der Checker etwas nicht auflösen kann, fällt er zugunsten des Programms aus
 
 - **Bedingte Typen:** nicht auflösbarer Typ ⇒ Union aller Zweigergebnisse.
 - **Branching-Folding:** nur falten, wenn das Matching entscheidbar ist, sonst Union.
-- **Index auf Wert:** `1/2` wird still zu `Any`, weil `dereferenceIndexFromObject` `integerLiteral` nicht kennt und `hasKnownLength` false ist.
+- **Index auf eine Liste:** `liste/5` ergibt `Or([] X)`, weil die Länge nicht feststeht. Gemeldet wird nur, was
+  nachweislich falsch ist: `1/2`, denn eine Zahl hat keine Positionen, und `[1 2]/3`.
 - **Branching ohne catchAll:** Exhaustive Pattern Matching wird **nicht erzwungen** — das würde bedingte Ausführung (if-ohne-else) verbieten und zu unsinnigen `() => undefined`-Fallbacks zwingen, wie in Rust, wo der Programmierer gegen die Sprache kämpft statt mit ihr zu arbeiten. Stattdessen gehört `Error` in den Rückgabetyp: ehrlich statt repressiv.
 
 #### Kosten
@@ -211,6 +212,32 @@ Sie tun es regelmäßig. Die bisher praktizierte Rangfolge (daraus ergibt sich d
    Auto-Spread hat die fehlende Verengung für Feldpfade fast alle typbezogenen Argumente
    aufgelöst.
 7. **Empfehlung mit Begründung**, und benennen, welches Prinzip den Ausschlag gab.
+
+### Vergleich mit anderen Sprachen
+
+Ein Vergleich zeigt, welche Optionen es gibt und was sie dort gekostet haben. Er entscheidet nicht:
+„Andere machen es so“ ist kein Argument (Klarheit schlägt Vertrautheit). Aussagekräftig ist eine
+Sprache nur, wenn sie in der gefragten Sache dieselbe Randbedingung hat wie JUL. JS ist dabei ein Ziel
+unter mehreren möglichen: Was nur wegen der JS-Laufzeit gilt, begründet keine Regel der Sprache.
+
+| Frage | Sprachen | Warum gerade diese |
+|---|---|---|
+| Gleichheit, unveränderliche Werte, Fehler als Werte | Elm, Roc, Haskell, Clojure | Werte sind unveränderlich, Identität spielt kaum eine Rolle |
+| Unions, Verengung, strukturelle Typen | TypeScript, Flow | strukturelle Typen mit Verengung im Kontrollfluss |
+| Ziel JS: Einbindung, Form des erzeugten Codes | TypeScript, Elm, ReScript, Gleam | übersetzen ebenfalls nach JS |
+| Ziele LLVM und WebAssembly: Speicher, Darstellung der Werte | Roc, Koka, Lean, Zig, Jai, Fil-C | Roc, Koka und Lean zählen Verweise, Zig und Jai überlassen den Speicher dem Programm, Fil-C (ein Compiler für C und C++) fängt Speicherfehler zur Laufzeit ab |
+| Wertebereiche, Beweise über Index und Länge | Ada, Lean, Liquid Haskell | Ada prüft Bereiche zur Laufzeit, wo der Beweis fehlt, Lean und Liquid Haskell verlangen ihn beim Übersetzen |
+| Typen als Werte, abhängige Typen | Lean, Idris | Werte und Typen in einem Namensraum |
+| Auswertung beim Übersetzen | Zig, Jai | gewöhnlicher Code läuft im Compiler und rechnet dort auch mit Typen |
+| Reinheit und Effekte im Typ | Koka, Haskell | der Effekt steht in der Signatur |
+| Ändern an Ort und Stelle bei unveränderlichen Werten | Koka, Lean, Roc | sparen die Kopie, wenn es nur einen Verweis gibt |
+| Benannte Argumente, Rest-Parameter | C#, Kotlin, Python, Julia | haben beides zugleich |
+| Zahlen: große Integer, Brüche | Scheme/Racket, Clojure, Python | Integer ohne Überlauf, Brüche in Sprache oder Standardbibliothek |
+
+- **Gegenbeispiele zählen mit.** Java zeigt bei der Gleichheit, was es kostet, wenn `==` bei
+  Zahlobjekten die Referenz vergleicht.
+- **Fehlt ein Konstrukt in einer Sprache, ist das auch eine Antwort:** Elm und Roc kommen ohne
+  benannte Argumente und Rest-Parameter aus und übergeben einen Record oder eine Liste.
 
 Große Fragen bekommen ein eigenes Dokument neben diesem, kleine bleiben in [TODO](../TODO). Die
 Grenze ist praktisch: sobald es Optionen mit Kosten auf beiden Seiten gibt, lohnt das Dokument.

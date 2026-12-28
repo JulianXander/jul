@@ -962,6 +962,15 @@ g = (...alle: Or([] List(Integer))) => alle
 g(1 2 3)                # keine Warnung
 ```
 
+Ein Rest-Parameter nimmt nur Positionen auf. Ein Name, zu dem es keinen Parameter gibt, wird auch
+neben ihm verworfen:
+
+```jul
+h = (a: Integer ...alle: Or([] List(Integer))) => a
+h(a = 1 alle = [2 3])   # keine Warnung
+h(a = 1 b = 2)          # b = 2 wird verworfen
+```
+
 Eine Zuweisung verwirft nichts, dort gibt es die Warnung also nicht. Der TypeGuard prüft den
 Wert, er schneidet ihn nicht zurecht:
 

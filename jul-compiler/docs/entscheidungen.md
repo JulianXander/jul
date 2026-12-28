@@ -10,6 +10,22 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Ein Rest-Parameter sammelt nur Positionen (28.12.2026)
+
+- **Anlass:** Jeder Aufruf mit Namen scheiterte an einer Funktion mit Rest-Parameter, auch der eindeutige `f(a = 1)`
+  gegen `(a: Integer ...args)`.
+- **Es gilt:** Neben Namen ist der Rest Empty wie jedes weggelassene Argument. Unter seinem eigenen Namen bekommt er die
+  ganze Liste: `f(a = 1 args = [2 3])` ist `f(1 2 3)`. Ein unbekannter Name wird verworfen und gewarnt (JUL2500), wie bei
+  einer Funktion ohne Rest-Parameter.
+- **Vorbild:** C# und Kotlin. Auch dort ist der Rest immer ein Array und lässt sich über seinen Namen übergeben. Ein
+  unbekannter Name ist dort ein Fehler, in JUL eine Warnung, weil überzählige Argumente zulässig sind.
+- **Verworfen: der Rest wird bei Namen zum Dictionary** (`args = [b = 2]`). Er wäre je nach Aufruf eine Liste oder ein
+  Dictionary, und jeder Rumpf müsste beides behandeln.
+- **Verworfen: ein zweiter Rest für Namen** (`**kwargs` in Python, ähnlich in Ruby und Julia). Neue Syntax ohne
+  Anwendungsfall, ein Parameter mit Dictionary-Typ leistet dasselbe. Ließe sich später ergänzen.
+- **Leerer Rest:** Ohne übrige Argumente ist der Rest Empty. JS liefert ein leeres Array, der Emitter wandelt es am Anfang
+  des Rumpfs um, außer der Typ schließt Empty aus.
+
 ## Ein `equal` nach Wert statt `equal` und `deepEqual` (28.12.2026)
 
 - **Anlass:** `equal` war `===`, `deepEqual` verglich den Inhalt. `equal(0.5 0.5)` und `equal([1] [1])` waren `false`, der

@@ -2,8 +2,7 @@
 
 Stand 2026-10-25. Grundlage: `syntax-tree.ts` (Typdarstellung) und `checker/type-algebra.ts`
 (Platzhalter, Normalisierung, `typeEquals`, Zuweisbarkeit, Caches), `checker.ts` nur stichprobenartig.
-Was [kritische-bewertung.md](../backlog/kritische-bewertung.md) und [CHECKER-AUDIT.md](CHECKER-AUDIT.md)
-schon festhalten, steht hier nicht noch einmal. Jedes Repro ist gegen den Stand dieses Datums geprüft.
+Was [kritische-bewertung.md](../backlog/kritische-bewertung.md) schon festhält, steht hier nicht noch einmal. Jedes Repro ist gegen den Stand dieses Datums geprüft.
 
 Aus dem Audit bereits umgesetzt: offene Typen als
 Ziel rigid (`TypeOf(x)` im Rumpf ist nicht seine Schranke), Prüfung der Argumente beim Aufruf
@@ -50,7 +49,7 @@ liefert.
 
 - **Die Deduplizierung einer Union ist ohne Obergrenze quadratisch.** `subtypeReductionLimit` begrenzt
   nur `removeSubtypes`, nicht die paarweisen `typeEquals` davor. An dieser Stelle lag der Vorfall
-  3,6 s → 14,4 s (CHECKER-AUDIT). Die Choices werden zudem nicht sortiert: `Or(1 2)` und `Or(2 1)`
+  3,6 s → 14,4 s. Die Choices werden zudem nicht sortiert: `Or(1 2)` und `Or(2 1)`
   sind verschiedene Objekte mit verschiedenen Cache-Schlüsseln. Mit Interning ohne Anzeigedaten und
   sortierten Choices ginge die Deduplizierung über ein Set in linearer Zeit.
 - **Vergleiche rekursiver Typen werden nie gecacht.** Jede koinduktive Annahme erhöht `dependence`,

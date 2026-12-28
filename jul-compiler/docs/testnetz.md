@@ -51,6 +51,18 @@ die Tests, wie sie sind, er prüft die Tests.
 geändert hat. Dafür findet er in unverändertem Code nichts Neues mehr, das übernehmen `properties` und
 `soundness`. Ein Fund kommt als Beispiel in die Suite.
 
+## Einen Fehler des Checkers eingrenzen
+
+1. Ein minimales Repro bauen und auch gegen den Stand vor der Änderung prüfen. Melden beide Stände dasselbe, trifft es
+   den Fall nicht.
+2. Bewerten, ob die Meldung berechtigt oder falsch ist. Erst dann folgen roter Test und Fix.
+3. Am echten Projekt nachsehen, ob der Fall dort weg ist.
+
+- **Das erste Repro trifft oft nicht die Ursache.** `slice` verlor den Elementtyp. Der Fehler war echt und wurde behoben,
+  yugioh blieb trotzdem unverändert, die eigentliche Stelle lag woanders.
+- **Eine grüne Suite reicht nicht.** Eine Änderung an der Meldung für fehlende Felder ließ alle Tests grün und erzeugte in
+  yugioh zwölf falsche Fehler: Nachgeschlagen wurde auf dem rohen Typ, entschieden am aufgelösten.
+
 ## Überlebende Mutanten lesen
 
 Ein Mutant, den kein Test bemerkt, ist eine Frage und noch keine Lücke:
@@ -76,7 +88,8 @@ der Bereiche und nur bei gleicher Stichprobengröße.
   werden miteinander verglichen. Manche Fälle sind einzeln deutlich schneller (`float-arithmetic/scale` etwa
   2 statt 7 ms), der Alarm ist dann falsch. Vor einem Schluss daraus abwechselnd alt gegen neu messen.
 - **Soundness:** Der Test findet nur, was der Generator erzeugt. Es fehlen Streams, Regex, Error-Werte als
-  Argument, Prädikate als Typ, Imports, `assume` und eigene generische Funktionen. Bei Funktionen als Ergebnis und bei
+  Argument, Prädikate als Typ, Imports, `assume`,
+  Rest-Parameter, benannte Argumente und eigene generische Funktionen. Bei Funktionen als Ergebnis und bei
   offenen Längen entscheidet der Wert allein nicht über den Typ, solche Aufrufe zählt das Skript als „nicht
   entscheidbar“.
 - **Branching über einen Typ, der `Any` enthält** (`List(Any)` mit dem Kopf `[List(Integer)]`): gilt ohne

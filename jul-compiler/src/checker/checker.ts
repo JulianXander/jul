@@ -105,7 +105,8 @@ import { collectCompletedNames, collectCompletedNamesByBody, reportStreamsWithou
 import { applyIgnoreComments } from '../parser/comment-directives.js';
 import { checkerStats } from './checker-stats.js';
 import { analyzeRegex, InvalidInterpolationReason, RegexPart } from './regex-analysis.js';
-import { CheckResult, createCheckResult, getAliasSymbolType, getDeclaredSignature, getExpectedType, getFunctionRef, getSymbolTypeInfo, getSymbolUse, getTypeInfo, markSymbolUsed, setCalledFunctionType, setCalledParameterNames, setDeclaredSignature, setExpectedType, setFunctionRef, setSymbolTypeInfo, setTypeInfo } from './check-result.js';
+import {
+	type CalledParameterNames, CheckResult, createCheckResult, getAliasSymbolType, getDeclaredSignature, getExpectedType, getFunctionRef, getSymbolTypeInfo, getSymbolUse, getTypeInfo, markSymbolUsed, setCalledFunctionType, setCalledParameterNames, setDeclaredSignature, setExpectedType, setFunctionRef, setSymbolTypeInfo, setTypeInfo } from './check-result.js';
 import {
 	applyBranchHead,
 	createBranchCoverage,
@@ -1025,6 +1026,44 @@ export function joinReceiver(
 	}
 }
 
+/**
+ * Benannte Argumente als die Positionen, an denen sie der Emitter übergibt: ausgelassene in der Mitte sind
+ * Empty, am Ende fallen sie weg, unbekannte Namen auch. Die Liste unter dem Namen des Rests liefert seine
+ * Elemente. Mit Empfänger ist der erste Parameter schon belegt und fehlt im Ergebnis.
+ */
+function toPositionalArguments(
+	rawArgsType: CompileTimeType,
+	paramsType: ResolvedType,
+	hasReceiver: boolean,
+): CompileTimeType {
+	const argsType = resolveAlias(rawArgsType);
+	if (argsType.julType !== 'dictionaryLiteral'
+		|| !isParametersType(paramsType)) {
+		return rawArgsType;
+	}
+	const fieldTypes = argsType.FieldTypes;
+	const { singleNames, rest } = paramsType;
+	const singleTypes = singleNames
+		.slice(hasReceiver ? 1 : 0)
+		.map(parameter => getOwnField(fieldTypes, parameter.name));
+	const isRestFree = !hasReceiver || singleNames.length > 0;
+	const restType = rest && isRestFree
+		? getOwnField(fieldTypes, rest.name)
+		: undefined;
+	if (!restType) {
+		while (singleTypes.length
+			&& singleTypes[singleTypes.length - 1] === undefined) {
+			singleTypes.pop();
+		}
+	}
+	const singleArgsType = singleTypes.length
+		? createCompileTimeTupleType(singleTypes.map(type => type ?? builtinEmpty))
+		: builtinEmpty;
+	return restType
+		? concatFromTypes([singleArgsType, restType])
+		: singleArgsType;
+}
+
 //#endregion dereference
 
 export interface CheckOptions {
@@ -1905,7 +1944,8 @@ function getExpectedFieldType(
 		case 'dictionary':
 			return toExpectedType(type.ElementType);
 		case 'parameters':
-			return toExpectedType(type.singleNames.find(parameter => parameter.name === fieldName)?.type);
+			return toExpectedType(type.singleNames.find(parameter => parameter.name === fieldName)?.type
+				?? (type.rest?.name === fieldName ? type.rest.type : undefined));
 		case 'or':
 			return getExpectedChildTypeOfUnion(type.ChoiceTypes, choiceType =>
 				getExpectedFieldType(choiceType, fieldName));
@@ -3307,10 +3347,15 @@ function inferType(
 			else {
 				reportUnknown(argsAssignability, checkContext, 'Argument', callArgsType, dereferencedParamsType, expression);
 			}
+			// Ab hier zählen nur noch Positionen, damit ein Aufruf mit Namen genau wie der positionale rechnet.
+			// Passen die Argumente nicht, bleibt es bei den Namen: Unter dem des Rests steht vielleicht keine Liste.
+			const positionalArgsType = hasArgsError
+				? callArgsType
+				: joinReceiver(prefixArgumentType, toPositionalArguments(argsType, paramsType, !!prefixArgumentType));
 			checkDiscardedArguments(args, paramsType, !!prefixArgument, errors);
 			// Ein rekursiver Aufruf sieht den eigenen Typ erst nach dem Rumpf: Seine Parameternamen stehen
 			// dann nur am Funktionsliteral.
-			const calledParameterNames = getKnownFieldNames(paramsType)
+			const calledParameterNames = getKnownParameterNames(paramsType)
 				?? getSelfReferenceParameterNames(functionExpression);
 			checkArgumentOrder(args, calledParameterNames, !!prefixArgument, errors);
 			checkSpreadArgument(checkContext.result, args, errors);
@@ -3323,15 +3368,15 @@ function inferType(
 			if (functionExpression.type === 'reference'
 				&& functionExpression.name.name === 'assume'
 				&& !hasArgsError) {
-				checkAssume(expression, prefixArgument ?? getArgValueExpressions(args)[0], callArgsType, checkContext.filePath, errors);
+				checkAssume(expression, prefixArgument ?? getArgValueExpressions(args)[0], positionalArgsType, checkContext.filePath, errors);
 			}
 			// Wie `test`: Name statt Symbol.
 			if (functionExpression.type === 'reference'
 				&& functionExpression.name.name === 'assert'
 				&& !hasArgsError) {
-				checkConstantAssert(checkContext.result, expression, callArgsType, checkContext.filePath, errors);
+				checkConstantAssert(checkContext.result, expression, positionalArgsType, checkContext.filePath, errors);
 			}
-			const returnType = getReturnTypeFromFunctionCall(expression, functionExpression, checkContext);
+			const returnType = getReturnTypeFromFunctionCall(expression, functionExpression, positionalArgsType, checkContext);
 			// evaluate generic ReturnType
 			const outermostFunctionTypeArg = getArgValueExpressions(args)[0];
 			// :> an der äußersten Signatur eines native-Aufrufs ist eine bedingte
@@ -3342,7 +3387,7 @@ function inferType(
 				&& outermostFunctionTypeArg?.type === 'functionTypeLiteral'
 				&& outermostFunctionTypeArg.arrow === 'unknown';
 			const unadjustedReturnType = calledFunctionType
-				? dereferenceArgumentTypesNested(calledFunctionType, callArgsType, returnType)
+				? dereferenceArgumentTypesNested(calledFunctionType, positionalArgsType, returnType)
 				: returnType;
 			const boundReturnType = isConditionallyPureSignature
 				? withConditionalPurity(unadjustedReturnType)
@@ -3357,7 +3402,7 @@ function inferType(
 					resolvedFunctionType,
 					calledFunctionType,
 					paramsType,
-					callArgsType,
+					positionalArgsType,
 					returnType,
 					isConditionallyPureSignature));
 			}
@@ -3366,9 +3411,9 @@ function inferType(
 				setCalledParameterNames(checkContext.result, expression, calledParameterNames);
 			}
 			const foldedType = tryFoldCall(
-				functionExpression, functionType, callArgsType, hasArgsError);
+				functionExpression, functionType, positionalArgsType, hasArgsError);
 			const closureReturnType = !foldedType && !hasArgsError
-				? captureArguments(functionExpression, functionType, callArgsType, dereferencedReturnType)
+				? captureArguments(functionExpression, functionType, positionalArgsType, dereferencedReturnType)
 				: undefined;
 			return { type: foldedType ?? closureReturnType ?? dereferencedReturnType };
 		}
@@ -4173,12 +4218,11 @@ function getWrittenArgumentExpressions(functionCall: ParseFunctionCall): Positio
 function getReturnTypeFromFunctionCall(
 	functionCall: ParseFunctionCall,
 	functionExpression: SimpleExpression,
+	callArgsType: CompileTimeType,
 	checkContext: CheckContext,
 ): CompileTimeType {
 	const { documents: parsedDocuments, folder } = checkContext;
 	const errors = checkContext.file.errors;
-	const argsType = getTypeInfo(checkContext.result, functionCall.arguments)?.type ?? builtinAny;
-	const callArgsType = joinReceiver(getTypeInfo(checkContext.result, functionCall.prefixArgument)?.type, argsType);
 	// TODO statt functionname functionref value/inferred type prüfen?
 	if (functionExpression.type === 'reference') {
 		const functionName = functionExpression.name.name;
@@ -4460,20 +4504,12 @@ function getImportedType(importedDocument: ParsedFile | undefined): CompileTimeT
  * oder als `ValueType = …`.
  */
 function getImportTypeArgument(callArgsType: CompileTimeType): CompileTimeType | undefined {
-	const typeArgument = getAllArgTypes(callArgsType)?.[1]
-		?? getNamedImportArgument(callArgsType, 'ValueType');
+	const typeArgument = getAllArgTypes(callArgsType)?.[1];
 	if (!typeArgument
 		|| resolveAlias(typeArgument).julType === 'empty') {
 		return undefined;
 	}
 	return readAsType(typeArgument);
-}
-
-function getNamedImportArgument(callArgsType: CompileTimeType, name: string): CompileTimeType | undefined {
-	const argsType = resolveAlias(callArgsType);
-	return argsType.julType === 'dictionaryLiteral'
-		? argsType.FieldTypes[name]
-		: undefined;
 }
 
 /**
@@ -5063,8 +5099,8 @@ function typeMayContainFloat(rawType: CompileTimeType, visited: Set<CompileTimeT
 
 /**
  * Ruft callable mit konstanten Argumenten auf, wie der Emitter es für denselben Aufruf schreibt:
- * Eine List gibt die Argumente der Reihe nach, ein Dictionary ordnet nach den Parameternamen, das
- * Prefix-Argument belegt den ersten Parameter (ein Name für ihn fällt weg). Wirft, wenn die
+ * Eine List gibt die Argumente der Reihe nach. Ein Dictionary bleibt nur bei einem Typ-Kopf übrig (siehe
+ * toPositionalArguments) und ordnet nach dessen Feldern, das Prefix-Argument belegt den ersten Parameter (ein Name für ihn fällt weg). Wirft, wenn die
  * Parameternamen unbekannt sind: Der Aufruf bleibt dann ungefaltet.
  */
 function callWithConstantArguments(
@@ -5077,11 +5113,11 @@ function callWithConstantArguments(
 	if (args === undefined || Array.isArray(args)) {
 		return callable(...(hasPrefix ? [prefixValue] : []), ...(args ?? []));
 	}
-	const parameterNames = getKnownFieldNames(paramsType);
+	const parameterNames = getKnownParameterNames(paramsType);
 	if (!parameterNames) {
 		throw new Error('Parameter names are unknown.');
 	}
-	return callable(...parameterNames.map((name, index) =>
+	return callable(...parameterNames.singleNames.map((name, index) =>
 		hasPrefix && !index
 			? prefixValue
 			: (args as { [name: string]: unknown; })[name]));
@@ -5466,23 +5502,21 @@ function checkDiscardedArguments(
 	errors: CompilerError[],
 ): void {
 	const prefixArgumentCount = hasReceiver ? 1 : 0;
-	// Die Parameter-Namen, die bereits vom Prefix gebunden sind
-	const prefixParameterNames = prefixArgumentCount > 0
-		? getKnownFieldNames(paramsType)?.slice(0, prefixArgumentCount)
-		: undefined;
 	switch (writtenArgs.type) {
 		case 'list':
 			checkDiscardedElements(writtenArgs, paramsType, prefixArgumentCount, errors);
 			return;
 		case 'dictionary': {
-			const knownNames = getKnownFieldNames(paramsType);
-			if (knownNames) {
+			const parameterNames = getKnownParameterNames(paramsType);
+			if (parameterNames) {
+				const knownNames = toNameList(parameterNames);
 				checkDiscardedFields(
 					writtenArgs,
 					knownNames,
 					fieldName => `There is no parameter named '${fieldName}'.`,
 					errors,
-					prefixParameterNames,
+					// Die Parameter-Namen, die bereits vom Prefix gebunden sind
+					knownNames.slice(0, prefixArgumentCount),
 				);
 			}
 			return;
@@ -5530,7 +5564,7 @@ function checkDiscardedElements(
 
 function checkDiscardedFields(
 	writtenDictionary: ParseDictionaryLiteral,
-	knownNames: string[],
+	knownNames: readonly string[],
 	getMessage: (fieldName: string) => string,
 	errors: CompilerError[],
 	prefixParameterNames?: string[],
@@ -5615,20 +5649,31 @@ function getKnownArity(paramsType: ResolvedType): number | undefined {
 }
 
 /**
- * Welche Namen die Parameterliste aufnimmt.
- * undefined heißt "nicht entscheidbar" - ein rest nimmt beliebige, und bei Dictionary, Any oder
- * einem Platzhalter ist die Feldmenge unbekannt.
+ * Welche Namen die Parameterliste aufnimmt. Ein rest sammelt nur Positionen und nimmt neben seinem
+ * eigenen keinen weiteren Namen auf.
+ * undefined heißt "nicht entscheidbar" - bei Dictionary, Any oder einem Platzhalter ist die Feldmenge
+ * unbekannt.
  */
-function getKnownFieldNames(paramsType: ResolvedType): string[] | undefined {
+function getKnownParameterNames(paramsType: ResolvedType): CalledParameterNames | undefined {
 	if (isParametersType(paramsType)) {
-		return paramsType.rest
-			? undefined
-			: paramsType.singleNames.map(parameter => parameter.name);
+		return {
+			singleNames: paramsType.singleNames.map(parameter => parameter.name),
+			restName: paramsType.rest?.name,
+		};
 	}
 	if (isDictionaryLiteralType(paramsType)) {
-		return Object.keys(paramsType.FieldTypes);
+		return {
+			singleNames: Object.keys(paramsType.FieldTypes),
+			restName: undefined,
+		};
 	}
 	return undefined;
+}
+
+function toNameList(names: CalledParameterNames): readonly string[] {
+	return names.restName === undefined
+		? names.singleNames
+		: [...names.singleNames, names.restName];
 }
 
 //#endregion verworfene Werte
@@ -5667,7 +5712,7 @@ function setDeclaredSignatureOfDefinition(
 	setDeclaredSignature(checkResult, ownSymbol, createClosedFunctionType(identity, paramsType, returnType, 'unknown'));
 }
 
-function getSelfReferenceParameterNames(functionExpression: SimpleExpression): string[] | undefined {
+function getSelfReferenceParameterNames(functionExpression: SimpleExpression): CalledParameterNames | undefined {
 	if (functionExpression.type !== 'reference') {
 		return undefined;
 	}
@@ -5679,8 +5724,10 @@ function getSelfReferenceParameterNames(functionExpression: SimpleExpression): s
 			const literal = current.value;
 			return literal?.type === 'functionLiteral'
 				&& literal.params.type === 'parameters'
-				&& !literal.params.rest
-				? literal.params.singleFields.map(field => field.source?.name ?? field.name.name)
+				? {
+					singleNames: literal.params.singleFields.map(field => field.source?.name ?? field.name.name),
+					restName: literal.params.rest?.name.name,
+				}
 				: undefined;
 		}
 		current = current.parent;
@@ -5696,14 +5743,15 @@ function getSelfReferenceParameterNames(functionExpression: SimpleExpression): s
  */
 function checkArgumentOrder(
 	writtenArgs: BracketedExpression,
-	knownNames: string[] | undefined,
+	parameterNames: CalledParameterNames | undefined,
 	hasReceiver: boolean,
 	errors: CompilerError[],
 ): void {
 	if (writtenArgs.type !== 'dictionary'
-		|| !knownNames) {
+		|| !parameterNames) {
 		return;
 	}
+	const knownNames = toNameList(parameterNames);
 	const prefixParameterName = hasReceiver
 		? knownNames[0]
 		: undefined;

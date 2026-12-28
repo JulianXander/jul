@@ -1,4 +1,4 @@
-import { CheckResult, getCalledParameterNames, getTypeInfo } from '../checker/check-result.js';
+import { type CalledParameterNames, CheckResult, getCalledParameterNames, getTypeInfo } from '../checker/check-result.js';
 import {
 	Name,
 	ParseBranching,
@@ -31,7 +31,7 @@ import { extname } from '../path-util.js';
 import { getPathExpression, getPathFromImport as getImportedPath, isImportFunction, isImportFunctionCall, isNamedFunction } from '../parser/parser.js';
 import { getAssertCallArguments, getCheckedEscapableName, getJunction, getTestCallArguments, julHasDefaultExport } from '../parser/parser-utils.js';
 import { BranchDispatch, BranchTest, getAssumeTest, getBranchDispatch, JsKind, LiteralValue } from '../checker/branch-dispatch.js';
-import { containsPlaceholder, getIntegerHull, isFunctionType, isParametersType, isProvenSubtype, isTypePlaceholder, resolveAlias, typeToString, readValueAsType, createNormalizedUnionType, type IntegerHull } from '../checker/type-algebra.js';
+import { containsPlaceholder, getIntegerHull, isFunctionType, isParametersType, isProvenSubtype, isTypePlaceholder, resolveAlias, typesOverlap, typeToString, readValueAsType, createNormalizedUnionType, type IntegerHull } from '../checker/type-algebra.js';
 import { AssertValues, getAssertValues } from './assert-values.js';
 import { classifyCopySource, copyingBuiltinNames } from './copy-sites.js';
 
@@ -1277,8 +1277,33 @@ function functionLiteralToJsPartsWithoutHoisting(
 	const declarationLineJs = declarationJs
 		? getRowDelimiterJs(indent + 2) + declarationJs
 		: '';
-	const functionJs = `(${argsJs}) => {${declarationLineJs}${bodyJs}${delimiterJs}}`;
+	const emptyRestJs = params.type === 'parameters'
+		? emptyRestToJs(checkResult, params)
+		: undefined;
+	const emptyRestLineJs = emptyRestJs
+		? getRowDelimiterJs(indent + 2) + emptyRestJs
+		: '';
+	const functionJs = `(${argsJs}) => {${declarationLineJs}${emptyRestLineJs}${bodyJs}${delimiterJs}}`;
 	return { functionJs, paramsJs, delimiterJs };
+}
+
+/**
+ * JS gibt einem Rest-Parameter ohne übrige Argumente ein leeres Array, in JUL ist er dann Empty (undefined).
+ * undefined, wenn der Rest nichts bindet oder sein Typ Empty ausschließt: Dann hat er mindestens ein Element.
+ */
+function emptyRestToJs(checkResult: CheckResult, params: ParseParameterFields): string | undefined {
+	const rest = params.rest;
+	if (!rest
+		|| rest.name.name === discardName) {
+		return undefined;
+	}
+	const restType = getTypeInfo(checkResult, rest)?.type;
+	if (restType
+		&& typesOverlap(restType, builtinEmpty) === 'no') {
+		return undefined;
+	}
+	const nameJs = parameterNameToJs(rest.name.name, params.singleFields.length);
+	return `if (!${nameJs}.length) { ${nameJs} = undefined; }`;
 }
 
 /**
@@ -1938,7 +1963,7 @@ function literalValueToJs(value: LiteralValue | undefined): string {
  */
 function namedArgumentsToDirectCallJs(
 	checkResult: CheckResult,
-	parameterNames: string[] | undefined,
+	parameterNames: CalledParameterNames | undefined,
 	functionJs: string,
 	prefixArgument: SimpleExpression | undefined,
 	args: ParseDictionaryLiteral,
@@ -1947,6 +1972,13 @@ function namedArgumentsToDirectCallJs(
 	if (!parameterNames) {
 		return undefined;
 	}
+	const { singleNames, restName } = parameterNames;
+	const allNames = restName === undefined
+		? singleNames
+		: [...singleNames, restName];
+	const restIndex = restName === undefined
+		? -1
+		: singleNames.length;
 	// Das prefixArgument steht vorn und belegt den ersten Parameter. Ein benanntes Argument für
 	// denselben Parameter ignoriert assignArgs, es fällt also weg.
 	const written: { value: ParseValueExpression; parameterIndex: number; }[] = [];
@@ -1962,7 +1994,7 @@ function namedArgumentsToDirectCallJs(
 		if (name === undefined) {
 			return undefined;
 		}
-		const parameterIndex = parameterNames.indexOf(name);
+		const parameterIndex = allNames.indexOf(name);
 		written.push({
 			value: field.value,
 			parameterIndex: prefixArgument && !parameterIndex
@@ -1977,12 +2009,17 @@ function namedArgumentsToDirectCallJs(
 	const needsTemporaries = written.some(argument =>
 		argument.parameterIndex < 0
 		&& !isTrivialArgument(argument.value));
-	const slotsJs: (string | undefined)[] = parameterNames.map(() => undefined);
+	const slotsJs: (string | undefined)[] = allNames.map(() => undefined);
 	written.forEach((argument, index) => {
 		if (argument.parameterIndex >= 0) {
-			slotsJs[argument.parameterIndex] = needsTemporaries
+			const valueJs = needsTemporaries
 				? `_arg${index}`
 				: expressionToJs(checkResult, argument.value, innerIndent);
+			// Unter seinem Namen bekommt der Rest eine Liste, ein Empfänger ist dagegen ein einzelnes Element.
+			slotsJs[argument.parameterIndex] = argument.parameterIndex === restIndex
+				&& argument.value !== prefixArgument
+				? `...${valueJs} ?? []`
+				: valueJs;
 		}
 	});
 	// Fehlende Parameter am Ende brauchen kein undefined, JS füllt sie selbst auf.
@@ -3108,7 +3145,7 @@ function parametersToJs(checkResult: CheckResult, parameters: ParseParameterFiel
 		parametersFieldsJs.push(singleDictionaryFieldToJsInternal('singleNames', singleNamesJs));
 	}
 	if (parameters.rest) {
-		const restFieldsJs: string[] = [];
+		const restFieldsJs: string[] = [singleDictionaryFieldToJsInternal('name', stringToJs(parameters.rest.name.name))];
 		if (parameters.rest.typeGuard) {
 			restFieldsJs.push(singleDictionaryFieldToJsInternal('type', expressionToJs(checkResult, parameters.rest.typeGuard, innerIndent2)));
 		}

@@ -116,14 +116,28 @@ describe('_fromTs', () => {
 //#region _branch
 
 describe('_branch', () => {
-	// Ein rest ohne Typ darf nicht wie ein Typfehler behandelt werden (CHECKER-AUDIT.md #4).
+	// Ein rest ohne Typ darf nicht wie ein Typfehler behandelt werden.
 	it('matches a branch with an untyped rest parameter', () => {
 		const branch = _createFunction(
 			(...args: unknown[]) => args,
-			{ rest: {} },
+			{ rest: { name: 'args' } },
 		);
 		const result = _branch([1, 2], branch);
 		expect(result).to.deep.equal([1, 2]);
+	});
+	const restBranch = _createFunction(
+		(a: unknown, ...args: unknown[]) => [a, args],
+		{ singleNames: [{ name: 'a' }], rest: { name: 'args' } },
+	);
+	it('neben Namen ist der Rest leer', () => {
+		expect(_branch({ a: 1, b: 2 }, restBranch)).to.deep.equal([1, []]);
+	});
+	it('der Rest nimmt die Liste unter seinem Namen', () => {
+		expect(_branch({ a: 1, args: [2, 3] }, restBranch)).to.deep.equal([1, [2, 3]]);
+	});
+	it('ein einzelner Wert unter dem Namen des Rests passt nicht', () => {
+		const fallback = _createFunction(() => 'fallback', {});
+		expect(_branch({ a: 1, args: 2 }, restBranch, fallback)).to.equal('fallback');
 	});
 });
 

@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { checkTypes, ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
-import { CheckResult, getSymbolTypeInfo } from 'jul-compiler/out/checker/check-result.js';
+import { CheckResult, getCalledFunctionType, getSymbolTypeInfo } from 'jul-compiler/out/checker/check-result.js';
 import { ReferenceIndex } from 'jul-compiler/out/checker/reference-index.js';
 import { parseCode } from 'jul-compiler/out/parser/parser.js';
 import { builtinInteger, builtinInvalid, ParsedFile, ParseFunctionCall, PositionedExpression } from 'jul-compiler/out/syntax-tree.js';
@@ -323,6 +323,19 @@ x: MyType = []
 		}
 		const completionItems = getDictionaryLiteralFieldCompletionItems(parsed.checkResult!, definition.value);
 		expect(completionItems?.map(item => item.label)).to.include('f1');
+	});
+
+	it('schlägt bei einem Aufruf auch den Namen des Rest-Parameters vor', () => {
+		const parsed = parse(`f = (a: Integer ...args: Or([] List(Integer))) => a
+f(1)
+`);
+		const call = parsed.checked!.expressions![1];
+		if (call?.type !== 'functionCall') {
+			throw new Error('Erwartet functionCall');
+		}
+		const paramsType = getCalledFunctionType(parsed.checkResult!, call)!.ParamsType;
+		const completionItems = getDictionaryFieldCompletionItemsFromType(paramsType);
+		expect(completionItems?.map(item => item.label)).to.deep.equal(['a', 'args']);
 	});
 
 	// Bei List(X) verlangt jedes Element dasselbe, auch hinter einem Spread.

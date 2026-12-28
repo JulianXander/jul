@@ -46,15 +46,12 @@ restFunction(...[1 2])
 # nicht äquivalent
 restFunction([1 2])
 
-#TODO mit Parameternamen nicht erlaubt?
-restFunction(
-	a = 1
-	b = 2
-)
+# äquivalent, der Rest bekommt die Liste unter seinem Namen
+restFunction(restParameter = [1 2])
 
 # Rest Parameter getypt
-#TODO rest type nur List oder auch Dictionary? bei rest Dictionary Parameternamen spreaden?
-# bei rest type Tuple/DictionaryLiteral: feste Anzahl Argumente erzwingen?
+#TODO rest type nur List? Ein Dictionary nimmt er nicht auf.
+# bei rest type Tuple: feste Anzahl Argumente erzwingen?
 restFunction2 = (...restParameter: MyType) => log(§hi§)
 # äquivalent?
 myFunction4 = (a: 1 b: 2) => log(§hi§)

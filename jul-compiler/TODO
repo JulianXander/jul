@@ -206,6 +206,15 @@
 -unerreichbar: ein kopf mit Any an einer stelle gilt dort nie als disjunkt (areTypesDisjoint), nach
 	erschöpfenden köpfen ist (first second) ? [Empty Text] [Integer Text] [Any Any] deshalb nicht
 	unerreichbar, mit first: Or([] Integer), second: Text. nur ein catchAll fragt, ob der rest leer ist
+-Or(And(Any Not(false)) Not(false)) hängt von der reihenfolge ab, gefunden von
+	npm run properties -- --seed 98022
+-checkAssignabilityForParametersWithLeading meldet "not implemented yet" für argumente, die weder kollektion
+	noch offen sind. vermutlich unerreichbar, kein repro bekannt
+-soundness-generator (scripts/soundness-programs.ts) erzeugt keine rest-parameter und keine benannten argumente.
+	dass ein leerer rest als leeres array statt Empty ankam, hat er deshalb nicht gefunden
+-verzweigung über benannte argumente gegen einen rest ohne typ: (args = 5) ? (...args) => 1 gilt als
+	abgedeckt (branch-coverage.ts kennt bei Any im rest nur positionen), zur laufzeit passt der zweig nicht,
+	weil 5 keine liste ist, und es kommt Error
 -branch verengung auch für benannte argumente
 	-getWrittenArguments liefert nur bei args.type === 'list', bei (a = someVar) ? ist es
 	 'dictionary' und es wird gar nicht verengt
@@ -301,13 +310,6 @@
 	 geschlossen ist. richtig wäre "text nicht geschlossen" bzw. "] erwartet"
 	-vgl indexParser: erst großzügig konsumieren, dann prüfen. eine strenge regex lehnt
 	 korrekt ab, hinterlässt aber restzeichen, und die erzeugen genau diese sammelmeldung
--1/2 wird still zu Any
-	-parst als index zugriff 2 auf die ganzzahl 1, kein fehler, kein hinweis
-	-sieht wie eine zahl aus und ist damit eine plausible eingabe. 1.5 liefert dagegen
-	 einen bruch
-	-gehört zum Any fallback: dereferenceIndexFromObject kennt integerLiteral nicht,
-	 hasKnownLength ist false, also wird nichts gemeldet
-	?soll 1/2 ein bruch sein oder ein fehler?
 -examples sortieren, aufräumen, organisieren?
 -homepage
 	?deutsch vs englisch

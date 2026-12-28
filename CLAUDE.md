@@ -258,8 +258,7 @@ Backlog-Dokument später gelöscht wird. Wird eine Idee verworfen oder ein Umbau
 sie sofort dorthin. Vor einem neuen Entwurf dort nachsehen, ob er schon verworfen wurde.
 
 Flüchtiges gehört in Dateien, die sich ohnehin ändern: `jul-compiler/TODO` für offene Punkte,
-`jul-compiler/docs/wip/CHECKER-AUDIT.md` für offene Checker-Lücken, `jul-compiler/docs/backlog/` für
-Ideen und Entwürfe ohne Entscheidung (je Thema ein Dokument, nie in `design-principles.md`).
+auch für Checker-Lücken, `jul-compiler/docs/backlog/` für Ideen und Entwürfe ohne Entscheidung (je Thema ein Dokument, nie in `design-principles.md`).
 Verlinkt wird von dort auf die Prinzipien, nicht umgekehrt.
 
 Pläne in Arbeit (entschieden, aber noch nicht fertig umgesetzt, auch laufende Audits) liegen in

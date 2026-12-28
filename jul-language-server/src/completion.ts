@@ -341,6 +341,10 @@ export function getDictionaryFieldCompletionItemsFromType(declaredType: CompileT
 			const allCompletionItems = resolvedType.singleNames.map((singleName, index) => {
 				return withFieldAssignmentInsertText(parameterToCompletionItem(singleName, index, false));
 			});
+			if (resolvedType.rest) {
+				allCompletionItems.push(withFieldAssignmentInsertText(
+					parameterToCompletionItem(resolvedType.rest, resolvedType.singleNames.length, false)));
+			}
 			return allCompletionItems;
 		}
 		default:

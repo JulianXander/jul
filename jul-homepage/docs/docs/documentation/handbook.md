@@ -84,6 +84,13 @@ Wer eine beliebige Anzahl fordern will, schreibt `List(X)`. Bei Funktionen nimmt
 ```
 f = (...args: Or([] List(Integer))) => args
 ```
+Ohne übrige Argumente ist er Empty. Bei einem Aufruf mit Namen bekommt er die Liste, die unter seinem Namen steht:
+```
+g = (a: Integer ...args: Or([] List(Integer))) => args
+g(1 2 3)                # [2 3]
+g(a = 1 args = [2 3])   # [2 3]
+g(a = 1)                # []
+```
 Beim Aufruf werden überzählige Argumente verworfen. Ein Kopf eines Zweigs (`[Integer] => …`) prüft nur die Positionen, die er nennt, weitere Argumente sind zulässig.
 
 #### Anwendungen von Typen

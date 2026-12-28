@@ -1940,6 +1940,12 @@ function dereferenceParameterFromArgumentType(
 		// TODO?
 		: false;
 	if (isRest) {
+		if (argsType.julType === 'dictionaryLiteral') {
+			return getRestArgumentType(
+				parameterReference.name,
+				paramIndex === 0 ? prefixArgumentType : undefined,
+				argsType.FieldTypes);
+		}
 		const allArgTypes = getAllArgTypes(rawCallArgsType);
 		if (allArgTypes === undefined) {
 			// Ist der Rest der einzige Parameter, sammelt er die ganze Argumentkollektion, auch
@@ -1948,12 +1954,12 @@ function dereferenceParameterFromArgumentType(
 				&& !prefixArgumentType) {
 				return rawArgsType;
 			}
-			// Ohne bekannte Positionen (benannte Argumente, Spread) lässt sich nicht bestimmen, was der
+			// Ohne bekannte Positionen (Spread) lässt sich nicht bestimmen, was der
 			// Rest-Parameter hinter den einzelnen sammelt: unbekannt. Ein Fall, in dem das etwas
 			// Sichtbares verdeckt, ist nicht gefunden (die Proben melden vorher einen anderen Fehler).
 			return builtinAny;
 		}
-		return createCompileTimeTupleType(allArgTypes.slice(paramIndex));
+		return getRestArgumentType(parameterReference.name, undefined, allArgTypes.slice(paramIndex));
 	}
 	if (prefixArgumentType && paramIndex === 0) {
 		return prefixArgumentType;
@@ -7124,6 +7130,10 @@ function canHaveIndexes(rawType: CompileTimeType): boolean {
 		// Der Zugriff ist nur sicher, wenn ihn jeder Choice erlaubt.
 		case 'or':
 			return type.ChoiceTypes.every(canHaveIndexes);
+		// Ein Typ als Wert: Positionen hat ein Tupeltyp, ein Listentyp nur seinen ElementType.
+		case 'typeOf':
+			return resolveAlias(type.value).julType !== 'list'
+				&& canHaveIndexes(type.value);
 		default:
 			return true;
 	}
@@ -9238,6 +9248,34 @@ function checkAssignabilityForParametersWithLeading(
 	}
 }
 
+/** Was ein Rest-Parameter ohne Typ aufnimmt */
+const emptyOrAnyList = createCompileTimeUnionType([builtinEmpty, createCompileTimeListType(builtinAny)]);
+
+/**
+ * Was der Rest-Parameter bekommt: die übrigen Positionen oder, bei benannten Argumenten, den Wert unter
+ * seinem Namen. Ohne beides ist er Empty wie jedes weggelassene Argument. Ein Empfänger, den kein einzelner
+ * Parameter aufnimmt, steht vorn und verdrängt wie bei jedem ersten Parameter den Wert unter dem Namen.
+ */
+function getRestArgumentType(
+	restName: string,
+	leadingArgumentType: CompileTimeType | undefined,
+	remainingArguments: CompileTimeCollection | undefined,
+): CompileTimeType {
+	if (!Array.isArray(remainingArguments)
+		&& !leadingArgumentType) {
+		return remainingArguments && getOwnField(remainingArguments, restName) || builtinEmpty;
+	}
+	const elementTypes = Array.isArray(remainingArguments)
+		? remainingArguments.slice()
+		: [];
+	if (leadingArgumentType) {
+		elementTypes.unshift(leadingArgumentType);
+	}
+	return elementTypes.length
+		? createCompileTimeTupleType(elementTypes)
+		: builtinEmpty;
+}
+
 function checkAssignabilityForParametersWithCollectionArgs(
 	leadingArgumentType: CompileTimeType | undefined,
 	argumentsType: CompileTimeCollection | undefined,
@@ -9273,41 +9311,20 @@ function checkAssignabilityForParametersWithCollectionArgs(
 		isProven &&= !assignability || assignability.assignable === 'yes';
 	}
 	if (rest) {
-		const restType = rest.type;
-		if (!argumentsType) {
-			const remainingArgs: CompileTimeType = hasLeadingArgument && !paramIndex
-				? createCompileTimeTupleType([leadingArgumentType])
-				: builtinEmpty;
-			const assignability = restType
-				? checkAssignabilityForParameter(rest.name, restType, remainingArgs)
-				: undefined;
-			if (assignability?.assignable === 'no') {
-				return assignability;
-			}
-			isProven &&= !assignability || assignability.assignable === 'yes';
-			return { assignable: isProven ? 'yes' : 'unknown' };
+		const remainingArgs = getRestArgumentType(
+			rest.name,
+			hasLeadingArgument && !paramIndex ? leadingArgumentType : undefined,
+			isArray ? argumentsType.slice(argumentIndex) : argumentsType);
+		// Auch ohne Typ sammelt der Rest eine Liste. Nur unter seinem Namen kann etwas anderes stehen.
+		const assignability = checkAssignabilityForParameter(
+			rest.name,
+			rest.type && resolveAlias(rest.type).julType !== 'any' ? rest.type : emptyOrAnyList,
+			remainingArgs);
+		if (assignability.assignable === 'no') {
+			// TODO collect inner errors
+			return assignability;
 		}
-		if (isArray) {
-			const remainingArgs = argumentsType.slice(argumentIndex);
-			if (hasLeadingArgument && !paramIndex) {
-				remainingArgs.unshift(leadingArgumentType);
-			}
-			const assignability = restType
-				? checkAssignabilityForParameter(rest.name, restType, createCompileTimeTupleType(remainingArgs))
-				: undefined;
-			if (assignability?.assignable === 'no') {
-				// TODO collect inner errors
-				return assignability;
-			}
-			isProven &&= !assignability || assignability.assignable === 'yes';
-		}
-		else {
-			// TODO rest dictionary??
-			return {
-				assignable: 'no',
-				error: new TypeError('Can not assign dictionary to rest parameter'),
-			};
-		}
+		isProven &&= assignability.assignable === 'yes';
 	}
 	return { assignable: isProven ? 'yes' : 'unknown' };
 }

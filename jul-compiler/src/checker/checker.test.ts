@@ -5475,10 +5475,8 @@ f(1 2 3)`, {
 f = (a: Integer) => a
 f(...values)`);
 	});
-	// War CHECKER-AUDIT.md #6: eine reine Spread-Argumentliste (kein Feld/Element daneben)
-	// parst zu 'object' statt zu 'list' (ParseUnknownObjectLiteral - Liste oder
-	// Dictionary, je nach Typ der Quelle), und case 'object' löste das nie auf, sondern
-	// gab immer Any zurück. Fix: Auflösung wie in case 'list' über getSpreadElementTypes.
+	// Eine reine Spread-Argumentliste parst zu 'object' statt zu 'list': Ob Liste oder Dictionary,
+	// sagt erst der Typ der Quelle.
 	it('spread-argument-is-not-type-checked', () => {
 		expectCheck(`values = [§x§]
 f = (a: Integer) => a
@@ -6381,23 +6379,78 @@ f(a = 1 ...rest)`, {
 			],
 		});
 	});
-	// Benannte Argumente gegen einen rest-Parameter sind nicht umgesetzt: der Checker
-	// meldet es, und tryAssignArgs wirft zur Laufzeit. Der Test hält den Zustand fest -
-	// verschwindet die Meldung, ist die Lücke geschlossen.
-	it('named-arguments-with-rest-parameter-are-not-supported', () => {
+	// Ein Rest-Parameter sammelt nur Positionen. Neben Namen ist er Empty, wenn sein eigener fehlt.
+	it('named-arguments-leave-rest-parameter-empty', () => {
+		expectCheck(`f = (a: Integer ...args: Or([] List(Any))) => args
+r: [] = f(a = 1)`, { errors: [] });
+	});
+	it('rest-parameter-without-remaining-arguments-is-empty', () => {
+		expectCheck(`f = (a: Integer ...args: Or([] List(Any))) => args
+r: [] = f(1)`, { errors: [] });
+	});
+	it('rest-parameter-is-passed-by-its-name', () => {
+		expectCheck(`f = (a: Integer ...args: Or([] List(Any))) => args
+r: [2 3] = f(a = 1 args = [2 3])`, { errors: [] });
+	});
+	it('unknown-name-next-to-rest-parameter-is-discarded', () => {
 		expectCheck(`f = (a: Integer ...args: Or([] List(Any))) => a
 f(a = 1 b = 2)`, {
 			errors: [
 				{
-					"code": ErrorCode.argumentTypeMismatch,
-					"endColumnIndex": 14,
+					"code": ErrorCode.discardedValue,
+					"endColumnIndex": 13,
 					"endRowIndex": 1,
-					"message": "Argument type mismatch.\nCan not assign dictionary to rest parameter",
-					"startColumnIndex": 0,
+					"message": "This value is discarded. There is no parameter named 'b'.",
+					"startColumnIndex": 8,
 					"startRowIndex": 1,
 				},
 			],
 		});
+	});
+	it('named-arguments-without-required-rest-parameter', () => {
+		expectErrorCodes(`f = (a: Integer ...args: List(Any)) => a
+f(a = 1)`, [ErrorCode.argumentTypeMismatch]);
+	});
+	it('named-rest-parameter-is-checked-against-its-type', () => {
+		expectErrorCodes(`f = (...args: Or([] List(Integer))) => args
+f(args = [§a§])`, [ErrorCode.argumentTypeMismatch]);
+	});
+	// Ohne Typ nimmt der Rest jede Liste auf, einen einzelnen Wert auch über seinen Namen nicht.
+	it('untyped-named-rest-parameter-needs-a-list', () => {
+		expectErrorCodes(`f = (...args) => 1
+f(args = 5)`, [ErrorCode.argumentTypeMismatch]);
+	});
+	it('named-rest-parameter-before-other-parameter-is-out-of-order', () => {
+		expectErrorCodes(`f = (a: Integer ...args: Or([] List(Any))) => a
+f(args = [2] a = 1)`, [ErrorCode.argumentsOutOfOrder]);
+	});
+	it('receiver-in-rest-parameter-next-to-its-name', () => {
+		expectErrorCodes(`f = (...args: Or([] List(Any))) => args
+r: [1] = 1.f(args = [2])`, [ErrorCode.discardedValue]);
+	});
+	it('receiver-before-named-rest-parameter', () => {
+		expectCheck(`f = (a: Integer ...args: Or([] List(Any))) => args
+r: [2 3] = 1.f(args = [2 3])`, { errors: [] });
+	});
+	// Positionen hat nur ein Tupeltyp.
+	it('index-on-type-without-positions', () => {
+		expectErrorCodes('r = Integer/1', [ErrorCode.dereferenceFailed]);
+	});
+	it('index-on-list-type', () => {
+		expectErrorCodes('r = List(Integer)/1', [ErrorCode.dereferenceFailed]);
+	});
+	it('index-on-tuple-type', () => {
+		expectErrorCodes('R = [Integer Text]/1\nx: R = 1', []);
+	});
+	// Ein benannter Aufruf rechnet mit denselben Argumenten wie der positionale.
+	it('type-function-with-named-rest-parameter', () => {
+		expectErrorCodes('x: Or(ChoiceTypes = [Integer Text]) = 1.5f', [ErrorCode.definitionTypeMismatch]);
+	});
+	it('type-function-with-named-argument', () => {
+		expectErrorCodes('x: Not(T = Integer) = 1', [ErrorCode.definitionTypeMismatch]);
+	});
+	it('constant-call-with-named-rest-parameter-is-folded', () => {
+		expectCheck('r: 6 = add(args = [1 2 3])', { errors: [] });
 	});
 	// Beim Destructuring hält keine Variable den ganzen Wert: _temp ist blocklokal, nur
 	// die gebundenen Namen kommen heraus. b ist danach unerreichbar.

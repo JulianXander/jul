@@ -19,6 +19,7 @@ export interface Params {
 		source?: string;
 	}[];
 	rest?: {
+		name: string;
 		type?: RuntimeType;
 	};
 }
@@ -1044,6 +1045,27 @@ function bracketedExpressionToString(
 //#endregion Laufzeitwerte als Text
 
 /**
+ * Was der Rest-Parameter bekommt: die übrigen Positionen oder, bei benannten Argumenten, den Wert unter
+ * seinem Namen. Ein Empfänger, den kein einzelner Parameter aufnimmt, steht vorn und verdrängt wie bei
+ * jedem ersten Parameter den Wert unter dem Namen.
+ */
+function getRestValue(
+	restName: string,
+	hasLeadingArg: boolean,
+	leadingArg: any,
+	remainingArgs: Collection | undefined,
+): any {
+	if (Array.isArray(remainingArgs)) {
+		return hasLeadingArg
+			? [leadingArg, ...remainingArgs]
+			: remainingArgs;
+	}
+	return hasLeadingArg
+		? [leadingArg]
+		: remainingArgs?.[restName];
+}
+
+/**
  * Mit type check. Liefert die zugewiesenen Werte, oder undefined, wenn die Argumente nicht passen.
  */
 function tryAssignArgs(
@@ -1090,29 +1112,19 @@ function tryAssignArgs(
 		}
 	}
 	if (rest) {
-		const restType = rest.type;
-		if (args === undefined) {
-			const remainingArgs = hasPrefixArg && !paramIndex
-				? [prefixArg]
-				: undefined;
-			if (restType && !_isOfType(remainingArgs, restType)) {
+		const remainingArgs = getRestValue(rest.name, hasPrefixArg && !paramIndex, prefixArg, isArray ? args.slice(argIndex) : args);
+		if (remainingArgs === undefined) {
+			if (rest.type && !_isOfType(undefined, rest.type)) {
 				return undefined;
 			}
-			assignedValues.push(...remainingArgs ?? []);
 		}
-		else if (isArray) {
-			const remainingArgs = args.slice(argIndex);
-			if (hasPrefixArg && !paramIndex) {
-				remainingArgs.unshift(prefixArg);
-			}
-			if (restType && !_isOfType(remainingArgs, restType)) {
+		else {
+			// Unter dem Namen des Rests kann auch etwas anderes als eine Liste stehen.
+			if (!Array.isArray(remainingArgs)
+				|| rest.type && !_isOfType(remainingArgs, rest.type)) {
 				return undefined;
 			}
 			assignedValues.push(...remainingArgs);
-		}
-		else {
-			// TODO rest dictionary??
-			throw new Error('tryAssignArgs not implemented yet for rest dictionary');
 		}
 	}
 	return assignedValues;
@@ -2083,6 +2095,7 @@ export const And = /*#__PURE__*/ _createFunction(
 	},
 	{
 		rest: {
+			name: 'ChoiceTypes',
 			type: /*#__PURE__*/ List(Type)
 		}
 	}
@@ -2097,6 +2110,7 @@ export const Or = /*#__PURE__*/ _createFunction(
 	},
 	{
 		rest: {
+			name: 'ChoiceTypes',
 			type: /*#__PURE__*/ List(Type)
 		}
 	}
@@ -2378,7 +2392,7 @@ export const Concat = /*#__PURE__*/ _createFunction(
 		throw new Error('Concat() is only for type-level computation and should never be called at runtime');
 	},
 	{
-		rest: { type: Type },
+		rest: { name: 'Sources', type: Type },
 	}
 );
 export const Add = /*#__PURE__*/ _createFunction(
@@ -2407,7 +2421,7 @@ export const FloatResult = /*#__PURE__*/ _createFunction(
 				type: /*#__PURE__*/ Or('add', 'subtract', 'multiply', 'divide', 'fromRational'),
 			},
 		],
-		rest: { type: Type },
+		rest: { name: 'Operands', type: Type },
 	}
 );
 export const Subtract = /*#__PURE__*/ _createFunction(
@@ -2549,6 +2563,7 @@ export const and = /*#__PURE__*/ _createFunction(
 	},
 	{
 		rest: {
+			name: 'args',
 			type: /*#__PURE__*/ List(_Boolean)
 		}
 	}
@@ -2559,6 +2574,7 @@ export const or = /*#__PURE__*/ _createFunction(
 	},
 	{
 		rest: {
+			name: 'args',
 			type: /*#__PURE__*/ List(_Boolean)
 		}
 	}
@@ -2629,6 +2645,7 @@ export const maxInteger = /*#__PURE__*/ _createFunction(
 	},
 	{
 		rest: {
+			name: 'args',
 			type: /*#__PURE__*/ List(Integer)
 		}
 	}
@@ -2639,6 +2656,7 @@ export const maxFloat = /*#__PURE__*/ _createFunction(
 	},
 	{
 		rest: {
+			name: 'args',
 			type: /*#__PURE__*/ List(Float)
 		}
 	}
@@ -2767,6 +2785,7 @@ export const multiply = /*#__PURE__*/ _createFunction(
 	},
 	{
 		rest: {
+			name: 'args',
 			type: /*#__PURE__*/ List(Rational)
 		}
 	}
@@ -2803,6 +2822,7 @@ export const multiplyFloat = /*#__PURE__*/ _createFunction(
 	},
 	{
 		rest: {
+			name: 'args',
 			type: /*#__PURE__*/ List(Float)
 		}
 	}
@@ -2935,6 +2955,7 @@ export const add = /*#__PURE__*/ _createFunction(
 	},
 	{
 		rest: {
+			name: 'args',
 			type: /*#__PURE__*/ List(Rational)
 		}
 	}
@@ -2948,6 +2969,7 @@ export const addFloat = /*#__PURE__*/ _createFunction(
 	},
 	{
 		rest: {
+			name: 'args',
 			type: /*#__PURE__*/ List(Float)
 		}
 	}
@@ -4782,6 +4804,7 @@ export const combine$ = /*#__PURE__*/ _createFunction(
 	_combine$,
 	{
 		rest: {
+			name: 'args',
 			type: /*#__PURE__*/ optionalType(/*#__PURE__*/ List(_StreamType))
 		}
 	}
@@ -4824,7 +4847,7 @@ export const log = /*#__PURE__*/ _createFunction(
 		console.log(...args);
 	},
 	{
-		rest: {}
+		rest: { name: 'args' }
 	}
 );
 export const repeat = /*#__PURE__*/ _createFunction(
