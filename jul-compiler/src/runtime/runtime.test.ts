@@ -4,7 +4,7 @@ import { join } from 'path';
 import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../test-util.js';
 import * as runtime from './runtime.js';
 import {
-	_assert, _branch, _checkAssume, _checkAssumeTest, _combineObject, _createFunction, _takeAssertionViolation, add, addDate, and, combine$, combineTexts, compareOrdinal, complete, splitText, toLowerCase,
+	_assert, _branch, _checkAssume, _checkAssumeTest, _combineObject, _createFunction, _takeAssertionViolation, add, addDate, and, combine$, combineTexts, compareOrdinal, complete, slice, splitText, toLowerCase,
 	completed$, create$, deepEqual, getCurrentValue, delay$, divide, equal, findFirstIndex, findLastIndex, flatten, getElement, GreaterInteger, httpTextRequest$, Integer, LessInteger, multiply, or, parseJson, push, rationalToFloat, removeField, roundUp, floatToInteger, parseInteger, parseFloat,
 	matchRegex, parseRegex, escapeRegex, _createRegex, _tryCreateRegex, setElement, sort, subscribe, subtract, take$, takeUntil$, interval$, toJson, _julTypeSymbol, _optionalField, _Text, Or,
 	_addInteger, _subtractInteger, _multiplyInteger, _toCanonicalInteger, _isInteger, _fromTs, _isOfType, Float, GreaterFloat, LessFloat, divideFloat, addFloat, subtractFloat, multiplyFloat, _checkFloat, length, range, modulo, KeyOf, hasField,
@@ -1192,7 +1192,25 @@ describe('Listenfunktionen mit Callback', () => {
 	});
 });
 
+describe('slice', () => {
+	it('beginnt frühestens beim ersten Element', () => {
+		expect(slice([1, 2, 3], 0, undefined)).to.deep.equal([1, 2, 3]);
+	});
+	it('zählt einen negativen Start nicht vom Ende', () => {
+		expect(slice([1, 2, 3], -1, 2)).to.deep.equal([1, 2]);
+	});
+	it('ergibt Empty bei einem Ende vor dem ersten Element', () => {
+		expect(slice([1, 2, 3], 1, -1)).to.equal(undefined);
+	});
+	it('endet spätestens beim letzten Element', () => {
+		expect(slice([1, 2, 3], 2, 9)).to.deep.equal([2, 3]);
+	});
+});
+
 describe('splitText', () => {
+	it('liefert bei leerem Text und leerem Separator den leeren Text', () => {
+		expect(splitText('', '')).to.deep.equal(['']);
+	});
 	it('zerlegt am Separator', () => {
 		expect(splitText('a-b-c', '-')).to.deep.equal(['a', 'b', 'c']);
 	});

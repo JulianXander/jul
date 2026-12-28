@@ -442,6 +442,12 @@ function coverageCounterJs(literal: ParseFunctionLiteral): string {
 }
 
 /**
+ * Beim Falten bleibt equal ein Aufruf statt ===: Die Werte dort sind aus Typen nachgebaut, und ob zwei
+ * gleiche Kollektionen dasselbe Objekt sind, weiß nur die Bindung des Auswerters (foldingEqual).
+ */
+let keepsEqualCalls = false;
+
+/**
  * Für constant folding von Nutzerfunktionen (siehe tryBuildCallable in constant-folding.ts):
  * emittiert ein Funktionsliteral ohne Modul-Header, aufrufbar über new Function(...bindingNames,
  * js). Anders als
@@ -454,7 +460,16 @@ function coverageCounterJs(literal: ParseFunctionLiteral): string {
  */
 export function functionLiteralToEvaluableJs(checkResult: CheckResult, literal: ParseFunctionLiteral): string {
 	const indent = 1;
-	const { functionJs, paramsJs, delimiterJs } = functionLiteralToJsParts(checkResult, literal, indent);
+	const previousKeepsEqualCalls = keepsEqualCalls;
+	keepsEqualCalls = true;
+	let parts: ReturnType<typeof functionLiteralToJsParts>;
+	try {
+		parts = functionLiteralToJsParts(checkResult, literal, indent);
+	}
+	finally {
+		keepsEqualCalls = previousKeepsEqualCalls;
+	}
+	const { functionJs, paramsJs, delimiterJs } = parts;
 	// Eine Selbstreferenz im Rumpf nennt sich beim ursprünglichen Definitionsnamen (referenceToJs
 	// emittiert ihn wörtlich) - die Bindung hier muss also genauso heißen, sonst läuft die
 	// Rekursion an dieser Closure vorbei in einen ReferenceError.
@@ -2258,6 +2273,9 @@ function operandToJs(operand: ParseExpression, operandJs: string): string {
  */
 function equalOrNotCallToJs(checkResult: CheckResult, expression: ParseFunctionCall, indent: number): string | undefined {
 	const equalOperands = getBuiltinOperands(expression, 'equal', 2);
+	if (equalOperands && keepsEqualCalls) {
+		return undefined;
+	}
 	if (equalOperands) {
 		return equalityToJs(checkResult, equalOperands, '===', indent);
 	}
@@ -2271,6 +2289,7 @@ function equalOrNotCallToJs(checkResult: CheckResult, expression: ParseFunctionC
 	}
 	// In einem assert wird das Ergebnis von equal gemerkt, es muss also entstehen.
 	if (operand.type === 'functionCall'
+		&& !keepsEqualCalls
 		&& !assertValues?.ids.has(operand)) {
 		const negatedOperands = getBuiltinOperands(operand, 'equal', 2);
 		if (negatedOperands) {

@@ -15,6 +15,7 @@ Language Servers zusammen, `typecheck` und `check-runtime-purity` laufen getrenn
 | Beispieltests | falsches Verhalten in einem bekannten Fall | `node --run test` |
 | Property-Tests | Verstöße gegen eine Regel, die für alle Werte gilt (Typalgebra-Gesetze, JSON hin und zurück, Rechnen) | in der Suite |
 | Differenztest | ein `branching`, das der Emitter vereinfacht und das anders entscheidet als `_branch` | in der Suite |
+| Soundness-Test | ein fehlerfrei geprüftes Programm, dessen Ergebnis nicht zu seinem Typ passt oder das wirft, an 150 erzeugten Programmen | in der Suite |
 | Checker-Snapshot | geänderte Typen und Meldungen auf `jul-examples` | in der Suite |
 | Zähler-Gate | mehr Rechenschritte im Checker, unabhängig von der Uhr | in der Suite |
 | Bench-Fixtures | eine Fixture von `bench-runtime`, die nicht mehr kompiliert oder etwas anderes liefert, ohne Messung | in der Suite |
@@ -32,14 +33,16 @@ Gate.
 | Werkzeug | Beantwortet | Wann |
 |---|---|---|
 | `npm run fuzz` | Werfen oder hängen Parser und Checker bei kaputtem Code, liegen Positionen in der Datei? | nach einem Umbau an Parser oder Checker, mit mehreren Seeds |
+| `npm run soundness` | Passt das Ergebnis fehlerfrei geprüfter Programme zu ihrem Typ? Dieselbe Prüfung wie in der Suite, mit Tausenden Programmen | nach einem Umbau an Checker, Emitter, Runtime oder core-lib, mit mehreren neuen Seeds |
 | `npm run mutate` | Merkt die Suite einen Fehler im Compiler? | nach neuen Tests oder einem Umbau mit `--changed`, sonst als Stichprobe |
 | `npm run bench` | Sind Parser und Checker auf yugioh langsamer geworden? | vor und nach einem Umbau daran |
 | `npm run bench-runtime` | Ist der erzeugte Code langsamer geworden? | vor und nach einem Umbau an Emitter oder Runtime |
 | `npm run bench` in `jul-language-server` | Antwortet der Server langsamer? | vor und nach einem Umbau an Server oder Checker, nach `build-all` |
 | `jul-examples`, yugioh | Hält eine Änderung echten Projekten stand? | bei Änderungen an Parser, Checker oder Emitter |
 
-**Fuzzer und Mutationstest ergänzen sich.** Der Fuzzer ändert die Eingabe und lässt den Compiler, wie er
-ist, er prüft den Compiler. Der Mutationstest ändert den Compiler und lässt die Tests, wie sie sind, er
+**Fuzzer, Soundness und Mutationstest ergänzen sich.** Der Fuzzer verändert echten Code, meist zu fehlerhaftem,
+und prüft, ob der Compiler das übersteht. Der Soundness-Test erzeugt gültigen Code und prüft, ob die Antwort
+des Checkers stimmt. Beide ändern die Eingabe und prüfen den Compiler. Der Mutationstest ändert den Compiler und lässt die Tests, wie sie sind, er
 prüft die Tests.
 
 ## Überlebende Mutanten lesen
@@ -66,6 +69,11 @@ der Bereiche und nur bei gleicher Stichprobengröße.
 - **Bench-Protokoll:** Einzelne Fixtures und der Gesamtlauf von `bench-runtime` stehen im selben Protokoll und
   werden miteinander verglichen. Manche Fälle sind einzeln deutlich schneller (`float-arithmetic/scale` etwa
   2 statt 7 ms), der Alarm ist dann falsch. Vor einem Schluss daraus abwechselnd alt gegen neu messen.
-- **Soundness:** Kein Test prüft allgemein, ob der Laufzeitwert eines fehlerfrei geprüften Programms zu
-  seinem Typ passt. Property- und Differenztest decken Ausschnitte ab, der Entwurf dafür steht in
-  [backlog/soundness-test.md](backlog/soundness-test.md).
+- **Soundness:** Der Test findet nur, was der Generator erzeugt. Es fehlen Streams, Regex, Error-Werte als
+  Argument, Prädikate als Typ, Imports, `assume` und eigene generische Funktionen. Bei Funktionen als Ergebnis und bei
+  offenen Längen entscheidet der Wert allein nicht über den Typ, solche Aufrufe zählt das Skript als „nicht
+  entscheidbar“.
+- **Branching über `Any`:** gilt ohne Auffangzweig als erschöpfend. Der `Error` eines Werts, den kein Zweig nimmt,
+  fehlt dann im Typ. Der Generator vermeidet solche Programme.
+- **Bekannte falsche Typen,** die der Generator ebenfalls auslässt, stehen unter „Soundness-Lücken“ in
+  [wip/typsystem-audit.md](wip/typsystem-audit.md).

@@ -68,6 +68,14 @@ nicht, dafür sind Tests da. Er ist kein Test-Gate: nach einem Umbau an Parser o
 mehreren Seeds. Funde liegen verkleinert in `scripts/fuzz-findings/` (nicht im Git), ein behobener Fund
 kommt als Test in die Suite (Regel „Bugfix per Test“ unter „Tests“).
 
+### Soundness
+
+`npm run soundness -- --seed 42 --seconds 20` in `jul-compiler` erzeugt nach Typen gesteuerte Programme,
+führt die fehlerfreien aus und meldet Ergebnisse, die nicht zu ihrem geprüften Typ passen, verkleinert und
+nach Ursache gruppiert. Nach einem Umbau an Checker, Emitter, Runtime oder core-lib mit mehreren neuen Seeds
+aufrufen, in der Suite laufen nur 150 Programme mit festem Seed (`src/soundness.test.ts`). Ein neues Builtin
+kommt in den Generator (`scripts/soundness-programs.ts`).
+
 ### Mutationstest
 
 `npm run mutate` in `jul-compiler` baut kleine Fehler in Kopien des Compilers ein und meldet die, die

@@ -81,6 +81,14 @@ const expectErrorCodes = reportAtCaller((code: string, errorCodes: ErrorCode[], 
 	expect(parserResult.checked?.errors.map(error => error.code)).to.deep.equal(errorCodes);
 });
 
+/** Mit warnUnknown wie die CLI: Ein Any oder ein unbewiesener Index zeigt sich nur als typeNotProven. */
+const expectErrorCodesWithUnknown = reportAtCaller((code: string, errorCodes: ErrorCode[]) => {
+	const parserResult = parseCode(code, 'dummy.jul');
+	expect(parserResult.syntax.errors).to.deep.equal([]);
+	checkTypes(parserResult, {}, { warnUnknown: () => true });
+	expect(parserResult.checked?.errors.map(error => error.code)).to.deep.equal(errorCodes);
+});
+
 /**
  * Prüft die Art des ParamsType der ersten Definition. Mit branchIndex stattdessen der des
  * Branch-Arms in deren erstem Branching (die Definition ist dann eine Funktion).
@@ -2678,6 +2686,207 @@ f = (state: State) :> Integer =>
 	getElement(values add(values.length() values.length()).subtract(1))`, [ErrorCode.returnTypeMismatch]);
 	});
 	//#endregion Verengung über Längen-Terme
+	//#region Leere Quelle bei Länge und Schlüsseln
+
+	// Eine Liste, die empty sein kann, hat womöglich die Länge 0.
+	it('length-of-maybe-empty-sum-starts-at-zero', () => {
+		expectErrorCodes('f = (p: Or([] List(Integer))) :> GreaterInteger(1) => add(p.length() p.length())', [ErrorCode.returnTypeMismatch]);
+	});
+	it('length-of-list-sum-starts-at-two', () => {
+		expectErrorCodes('f = (p: List(Integer)) :> GreaterInteger(1) => add(p.length() p.length())', []);
+	});
+	it('slice-to-length-of-maybe-empty-other-list-can-be-empty', () => {
+		expectErrorCodes('f = (p: List(Integer) q: Or([] List(Integer))) :> List(Integer) => p.slice(1 q.length())', [ErrorCode.returnTypeMismatch]);
+	});
+	it('slice-to-length-of-other-list-is-not-empty', () => {
+		expectErrorCodes('f = (p: List(Integer) q: List(Integer)) :> List(Integer) => p.slice(1 q.length())', []);
+	});
+	it('slice-to-length-minus-one-can-be-empty', () => {
+		expectErrorCodes('f = (p: List(Integer)) :> List(Integer) => p.slice(1 p.length().subtract(1))', [ErrorCode.returnTypeMismatch]);
+	});
+	it('zero-can-be-the-length-of-a-maybe-empty-list', () => {
+		expectErrorCodes('f = (p: Or([] List(Integer)) x: 0) =>\n\tx ?\n\t\t[LengthOf(p)] => 1\n\t\t() => 2', []);
+	});
+	// Der Feldname eines Records ist nur vorhanden, wenn der Record es ist.
+	it('field-name-is-no-key-of-maybe-empty-record', () => {
+		expectErrorCodes(`make = (x: Integer) :> Or([] [a: 1]) => []
+f = (x: Integer) :> 1 => getField(make(x) §a§)`, [ErrorCode.returnTypeMismatch]);
+	});
+	it('field-name-is-key-of-record', () => {
+		expectErrorCodes(`make = (x: Integer) :> [a: 1] => [a = 1]
+f = (x: Integer) :> 1 => getField(make(x) §a§)`, []);
+	});
+	it('key-branch-of-maybe-empty-record-leaves-rest-reachable', () => {
+		expectErrorCodes(`make = (x: Integer) :> Or([] [a: 1]) => []
+f = (x: Integer key: §a§) =>
+	record = make(x)
+	key ?
+		[KeyOf(record)] => 1
+		() => 2`, []);
+	});
+	it('key-in-callback-of-maybe-empty-record-is-field-name', () => {
+		expectErrorCodes(`make = (x: Integer) :> Or([] [a: 1]) => []
+f = (x: Integer) => mapDictionary(make(x) (value: 1 key: §a§) => key)`, []);
+	});
+	it('found-key-of-maybe-empty-record-is-field-name', () => {
+		expectErrorCodes(`make = (x: Integer) :> Or([] [a: 1]) => []
+f = (x: Integer) :> Or([] §a§) => findKey(make(x) (value) => true)`, []);
+	});
+	it('key-fits-into-union-with-its-key-type', () => {
+		// Unrein, sonst steht der Schlüssel durch Constant Folding als Text fest.
+		expectErrorCodes(`make = () ~> Dictionary(Integer) => [a = 1]
+numbers = make()
+Id = KeyOf(numbers)
+f = (x: Integer) :> Or([] Id) => findKey(numbers (value) => true)`, []);
+	});
+	it('found-key-of-union-can-be-field-of-either', () => {
+		expectErrorCodes(`make = (x: Integer) :> Or([a: 1] [b: 2]) => [a = 1]
+f = (x: Integer) :> [] => findKey(make(x) (value) => true)`, [ErrorCode.returnTypeMismatch]);
+		expectErrorCodes(`make = (x: Integer) :> Or([a: 1] [b: 2]) => [a = 1]
+f = (x: Integer) :> Or([] §a§ §b§) => findKey(make(x) (value) => true)`, []);
+	});
+	it('found-key-can-be-optional-field', () => {
+		expectErrorCodes(`make = (x: Integer) :> [a: 1 b?: 2] => [a = 1]
+f = (x: Integer) :> Or([] §a§) => findKey(make(x) (value) => true)`, [ErrorCode.returnTypeMismatch]);
+	});
+	it('common-field-of-union-is-key', () => {
+		expectErrorCodes(`make = (x: Integer) :> Or([a: 1] [a: 2 b: 3]) => [a = 1]
+f = (x: Integer) :> Integer => getField(make(x) §a§)`, []);
+	});
+	it('optional-field-is-no-sure-key', () => {
+		expectErrorCodes(`make = (x: Integer) :> [a: 1 b?: 2] => [a = 1]
+f = (x: Integer) :> Integer => getField(make(x) §b§)`, [ErrorCode.returnTypeMismatch]);
+	});
+
+	//#endregion Leere Quelle bei Länge und Schlüsseln
+
+	//#region equal vergleicht Referenzen
+
+	// Ob zwei gleiche Kollektionen oder Brüche dasselbe Objekt sind, sagen ihre Typen nicht.
+	it('equal-of-same-tuple-is-not-known-to-be-false', () => {
+		expectErrorCodes('f = (x: Integer) :> false =>\n\td = [1 2]\n\tequal(d d)', [ErrorCode.returnTypeMismatch]);
+	});
+	it('equal-of-same-fraction-is-not-known-to-be-false', () => {
+		expectErrorCodes('f = (x: Integer) :> false =>\n\td = 1.25\n\tequal(d d)', [ErrorCode.returnTypeMismatch]);
+	});
+	it('equal-of-equal-tuples-is-not-known-to-be-true', () => {
+		expectErrorCodes('f = (x: Integer) :> true => equal([1 2] [1 2])', [ErrorCode.returnTypeMismatch]);
+	});
+	it('equal-of-different-tuples-is-false', () => {
+		expectErrorCodes('f = (x: Integer) :> false => equal([1 2] [1 3])', []);
+	});
+	it('equal-in-folded-function-is-not-known-to-be-false', () => {
+		expectErrorCodes(`same = (a: [1 2] b: [1 2]) => a.equal(b)
+f = (x: Integer) :> false =>
+	d = [1 2]
+	same(d d)`, [ErrorCode.returnTypeMismatch]);
+	});
+	it('not-equal-in-folded-function-is-not-known-to-be-true', () => {
+		expectErrorCodes(`differ = (a: [1 2] b: [1 2]) => a.equal(b).not()
+f = (x: Integer) :> true =>
+	d = [1 2]
+	differ(d d)`, [ErrorCode.returnTypeMismatch]);
+	});
+	it('equal-in-folded-function-still-folds-integers', () => {
+		expectErrorCodes(`same = (a: Integer b: Integer) => a.equal(b)
+f = (x: Integer) :> true => same(3 3)`, []);
+	});
+	it('unequal-fraction-can-still-have-the-same-value', () => {
+		expectErrorCodes(`f = (x: Or(1.25 2)) :> Or(§x§ 2) =>
+	equal(x 1.25) ?
+		[true] => §x§
+		() => x`, [ErrorCode.returnTypeMismatch]);
+	});
+
+	//#endregion equal vergleicht Referenzen
+
+	//#region Verzweigung über einen toten Zweig
+
+	// Ein Zweig, den kein Wert erreicht, trägt keinen Wert bei, auch nicht über eine Rechnung mit Never.
+	it('unreachable-branch-with-access-adds-nothing', () => {
+		expectErrorCodesWithUnknown('f = (p: PositiveInteger) =>\n\td = p ?\n\t\t[§a§] => lastElement(p)\n\td/3', [ErrorCode.unreachableBranch, ErrorCode.dereferenceFailed]);
+		expectErrorCodesWithUnknown('f = (p: PositiveInteger) =>\n\td = p ?\n\t\t[§a§] => slice(p p/2 p/2)\n\td/3', [ErrorCode.unreachableBranch, ErrorCode.dereferenceFailed]);
+	});
+
+	//#endregion Verzweigung über einen toten Zweig
+
+	//#region Ganzzahliger Float gegen offene Grenze
+
+	it('whole-float-index-is-not-proven-within-length', () => {
+		expectErrorCodesWithUnknown('f = (p: And(Float PositiveInteger) q: List(Integer)) => setElement(q p p)', [ErrorCode.typeNotProven]);
+	});
+
+	//#endregion Ganzzahliger Float gegen offene Grenze
+
+	//#region Tupel, Positionen und Spread
+	it('ein kürzeres Tupel passt nicht, auch wenn die fehlende Position Empty zulässt', () => {
+		expectErrorCodes(`a: [Integer Or([] Integer)] = [1]`, [ErrorCode.definitionTypeMismatch]);
+	});
+	it('Tupel verschiedener Länge bleiben in einer Union getrennt', () => {
+		expectResolvedReturnType(`f = (p: Integer) => p ?
+	[1] => [1]
+	() => [1 []]`, 'Or([1] [1 Empty])');
+	});
+	it('eine Position, die nur ein Tupel der Union hat, kann Empty sein', () => {
+		expectErrorCodes(`f = (p: Or([1] [2 3])) :> Integer => p/2`, [ErrorCode.returnTypeMismatch]);
+	});
+	it('eine Position, die kein Tupel der Union hat, ist ein Fehler', () => {
+		expectErrorCodes(`f = (p: Or([1] [2 3])) => p/3`, [ErrorCode.dereferenceFailed]);
+	});
+	it('Index auf einem Parameter ohne Positionen ist ein Fehler', () => {
+		expectErrorCodes(`f = (p: Integer) => p/1`, [ErrorCode.dereferenceFailed]);
+	});
+	it('Index auf einer Union, von der ein Teil keine Positionen hat, ist ein Fehler', () => {
+		expectErrorCodes(`f = (p: Or(List(Integer) Error)) => p/1`, [ErrorCode.dereferenceFailed]);
+	});
+	it('Index auf Any ergibt Any', () => {
+		expectResolvedReturnType(`f = (p: List(Any)) =>
+	x = p/1
+	x/2`, 'Any');
+	});
+	it('Spread einer Union von Tupeln in eine Liste behält die Fälle getrennt', () => {
+		expectResolvedReturnType(`f = (p: Integer) =>
+	d = p ?
+		[1] => [1]
+		() => [2]
+	[§x§ ...d]`, 'Or([§x§ 1] [§x§ 2])');
+	});
+	it('Spread eines Werts ohne Positionen in eine Liste ist ein Fehler', () => {
+		expectErrorCodes(`f = (p: Integer) => [...p 5]`, [ErrorCode.spreadTypeMismatch]);
+	});
+	it('Spread eines Dictionarys in eine Liste ist ein Fehler', () => {
+		expectErrorCodes(`f = (p: Dictionary(Integer)) => [1 ...p]`, [ErrorCode.spreadTypeMismatch]);
+	});
+	it('Spread eines Texts in eine Liste ist ein Fehler', () => {
+		expectErrorCodes(`[...§ab§ 1]`, [ErrorCode.spreadTypeMismatch]);
+	});
+	it('Spread einer Liste in ein Dictionary ist ein Fehler', () => {
+		expectErrorCodes(`f = (p: List(Integer)) => [...p b = 1]`, [ErrorCode.spreadTypeMismatch]);
+	});
+	it('Spread von Any in eine Liste ergibt eine Liste unbekannter Länge', () => {
+		expectResolvedReturnType('f = (p: Any) => [1 ...p]', 'List(Any)');
+	});
+	it('das letzte Element einer Aneinanderreihung kann aus jeder Quelle kommen', () => {
+		expectErrorCodes(`f = (p: List(Text)) => lastElement([5 ...p])
+g = (q: Text) :> Or([] 5) => f([q q])`, [ErrorCode.returnTypeMismatch]);
+	});
+	it('setField behält leere Felder', () => {
+		expectErrorCodes(`f = (p: Dictionary([])) :> Dictionary(Integer) => setField(p §c§ 0)`, [ErrorCode.returnTypeMismatch]);
+	});
+	it('Spread eines geschriebenen Dictionarys in ein Dictionary', () => {
+		expectLastTypeString('[...[a = 1] b = 2]', '[\n  a: 1\n  b: 2\n]');
+	});
+	it('Spread einer geschriebenen Liste in ein Dictionary ist ein Fehler', () => {
+		expectErrorCodes('[...[1] b = 2]', [ErrorCode.spreadTypeMismatch]);
+	});
+	it('Spread eines geschriebenen Dictionary-Typs in einen Dictionary-Typ', () => {
+		expectCheck(`f = (p: [...[a: Integer] b: Text]) :> Integer => p/a`);
+	});
+	it('ElementType eines Records ist die Union seiner Feldtypen', () => {
+		expectErrorCodes(`f = (p: [a: Integer b: Text]) :> List(Integer) => toList(p)`, [ErrorCode.returnTypeMismatch]);
+		expectCheck(`f = (p: [a: Integer b?: Text]) :> List(Or(Integer Text)) => toList(p)`);
+	});
+	//#endregion Tupel, Positionen und Spread
 	it('Destructuring mit passender Typangabe ist fehlerfrei', () => {
 		expectCheck(`(a: Integer) = [1]
 a`);
@@ -6573,21 +6782,17 @@ y: 2 = f(1)`);
 			],
 		});
 	});
-	// Fund in jul-examples/yugioh/game-logic.jul: fehlende Tupel-Elemente werden alle als
-	// Empty behandelt (getTupleTypeError2, `argumentElementTypes[index] ?? { julType:
-	// 'empty' }`) - bei mehreren fehlenden Elementen mit demselben Zieltyp entsteht so
-	// dieselbe Meldung mehrfach hintereinander, ohne neue Information je Wiederholung.
-	// Deduplikation nach demselben Muster wie beim 'and'-Fall in checkAssignability
-	// (`new Set(subErrors.map(typeErrorToString))`).
+	// Mehrere Elemente mit demselben Fehler melden ihn einmal. Ein Funktionsergebnis, weil ein geschriebenes
+	// Element den Fehler an seiner eigenen Stelle bekommt.
 	it('duplicate-tuple-element-errors-are-deduplicated', () => {
-		expectCheck('x: [Integer Integer Integer] = [1]', {
+		expectCheck('f = () => [1 § § § §]\nx: [Integer Integer Integer] = f()', {
 			errors: [
 				{
 					code: ErrorCode.definitionTypeMismatch,
-					message: 'Definition type mismatch.\nCan not assign Empty to Integer.',
-					startRowIndex: 0,
+					message: 'Definition type mismatch.\nCan not assign § § to Integer.',
+					startRowIndex: 1,
 					startColumnIndex: 0,
-					endRowIndex: 0,
+					endRowIndex: 1,
 					endColumnIndex: 34,
 				},
 			],

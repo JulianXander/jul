@@ -301,7 +301,12 @@ export const typePropertyAccess: NamedAccessTable = {
 			: undefined,
 	},
 	dictionaryLiteral: {
-		get: (type, name) => getOwnField(type.FieldTypes, name),
+		// Als Dictionary gelesen (toList, getField) sind die Elemente eines Records die Werte seiner Felder. Ein Feld,
+		// das selbst ElementType heißt, geht vor.
+		get: (type, name) => getOwnField(type.FieldTypes, name)
+			?? (name === 'ElementType' && type.complete
+				? createNormalizedUnionType(Object.values(type.FieldTypes))
+				: undefined),
 		set: withDictionaryLiteralField,
 	},
 	list: {
@@ -744,6 +749,9 @@ function dereferenceUnknownKeyFromObject(
 			return builtinAny;
 		case 'invalid':
 			return builtinInvalid;
+		// Einen Wert vom Typ Never gibt es nicht, also auch keine Position (wie dereferenceIndexFromObject).
+		case 'never':
+			return builtinNever;
 		case 'tuple':
 			return createNormalizedUnionType([builtinEmpty, ...source.ElementTypes]);
 		case 'list':
@@ -756,8 +764,10 @@ function dereferenceUnknownKeyFromObject(
 				? createCompileTimeAccessType(source, nestedKey)
 				: distributeOverChoices(source, choice => dereferenceUnknownKeyFromObject(nestedKey, choice));
 		case 'concat': {
+			// Der Schlüssel zählt über alle Quellen. In einer einzelnen Quelle kann er jede Position treffen, für
+			// eine offene Quelle bleibt deshalb nicht dieser Schlüssel stehen, sondern irgendeine Position.
 			const dereferencedSources = source.Sources
-				.map(sourceType => dereferenceUnknownKeyFromObject(nestedKey, sourceType))
+				.map(sourceType => dereferenceUnknownKeyFromObject(positionIndexType, sourceType))
 				.filter((type): type is CompileTimeType => !!type);
 			return createNormalizedUnionType(dereferencedSources);
 		}
@@ -793,7 +803,6 @@ function dereferenceUnknownKeyFromObject(
 		case 'floatResult':
 		case 'lengthOf':
 		case 'keyOf':
-		case 'never':
 		case 'not':
 		case 'parameters':
 		case 'indexRange':
@@ -932,10 +941,20 @@ function hasKnownTypeProperties(rawType: CompileTimeType): boolean {
 /**
  * Kennt dieser Typ seine Länge?
  * Nur dann heißt ein fehlgeschlagenes dereferenceIndexFromObject "der Index liegt daneben".
- * Eine List hat keine bekannte Länge, dort ist kein Index zu weit.
+ * Eine List hat keine bekannte Länge, dort ist kein Index zu weit. Bei einer Union muss jeder Choice seine
+ * Länge kennen.
  */
 export function hasKnownLength(type: CompileTimeType): boolean {
-	return resolveAlias(type).julType === 'tuple';
+	const resolved = resolveAlias(type);
+	switch (resolved.julType) {
+		case 'empty':
+		case 'tuple':
+			return true;
+		case 'or':
+			return resolved.ChoiceTypes.every(hasKnownLength);
+		default:
+			return false;
+	}
 }
 
 /**
@@ -1416,10 +1435,23 @@ export function dereferenceIndexFromObject(
 				? sourceObjectType.ElementType
 				: createNormalizedUnionType([builtinEmpty, sourceObjectType.ElementType]);
 		case 'or': {
-			const dereferencedChoices = sourceObjectType.ChoiceTypes.map(choiceType => {
-				return dereferenceIndexFromObject(index, choiceType);
-			}).filter((type): type is CompileTimeType => !!type);
-			return createNormalizedUnionType(dereferencedChoices);
+			// Wie bei den Feldern einer Union (dereferenceNameFromObject): Hat ein Choice die Position, ist sie
+			// für ein kürzeres Tupel Empty. Hat sie keiner, liegt der Index daneben, Empty zählt dafür nicht. Trägt
+			// ein Choice keine Positionen, ist der Zugriff für die ganze Union unsicher.
+			const dereferencedChoices: CompileTimeType[] = [];
+			let isPositionOfSomeChoice = false;
+			for (const choiceType of sourceObjectType.ChoiceTypes) {
+				const dereferenced = dereferenceIndexFromObject(index, choiceType);
+				if (!dereferenced
+					&& !hasKnownLength(choiceType)) {
+					return undefined;
+				}
+				isPositionOfSomeChoice ||= !!dereferenced && resolveAlias(choiceType).julType !== 'empty';
+				dereferencedChoices.push(dereferenced ?? builtinEmpty);
+			}
+			return isPositionOfSomeChoice
+				? createNormalizedUnionType(dereferencedChoices)
+				: undefined;
 		}
 		case 'and':
 			return dereferenceFromIntersection(
@@ -1467,10 +1499,12 @@ export function dereferenceIndexFromObject(
 			}
 			return deferred;
 		}
+		case 'any':
+			return builtinAny;
+		case 'invalid':
+			return builtinInvalid;
 		// Keine Position mit diesem Index bekannt - unverändertes Verhalten wie vor der
 		// Exhaustivitätsprüfung.
-		case 'any':
-		case 'invalid':
 		case 'blob':
 		case 'boolean':
 		case 'booleanLiteral':
@@ -3097,7 +3131,7 @@ function dereferenceIndexRangeFromObject(
 /**
  * Trifft der Bereich garantiert mindestens eine Position? Nur dann darf Empty entfallen.
  * Beweisbar, wenn er bei 1 beginnt und bis zum Ende läuft - offen geschrieben oder über die
- * Länge einer Quelle, die selbst nie Empty ist (siehe getLengthFromType).
+ * Länge einer Quelle, die nicht Empty sein kann (siehe getMinimalLength).
  */
 function rangeCoversFirstPosition(rawStart: CompileTimeType, rawEnd: CompileTimeType): boolean {
 	const start = resolveAlias(rawStart);
@@ -3110,7 +3144,7 @@ function rangeCoversFirstPosition(rawStart: CompileTimeType, rawEnd: CompileTime
 		case 'empty':
 			return true;
 		case 'lengthOf':
-			return end.Offset >= 0n;
+			return getMinimalLength(end) + end.Offset >= 1n;
 		case 'integerLiteral':
 			return end.value >= 1n;
 		default:
@@ -3378,6 +3412,14 @@ export function concatFromTypes(sourceTypes: CompileTimeType[]): CompileTimeType
 			// Über eine List-Quelle ist die Länge unbekannt, das Ergebnis bleibt List.
 			hasListSource = true;
 			elementTypes.push(source.ElementType);
+		} else if (source.julType === 'any') {
+			// Steht eine andere Quelle als Liste fest, kann auch diese nur eine sein, sonst kann es ebenso ein
+			// Dictionary sein.
+			if (!resolvedSources.some(other => other.julType === 'tuple' || other.julType === 'list')) {
+				return builtinAny;
+			}
+			hasListSource = true;
+			elementTypes.push(builtinAny);
 		} else {
 			// Unknown: nicht entscheidbar, bleibt aufschiebbar.
 			return createCompileTimeConcatType(sourceTypes);
@@ -3665,9 +3707,8 @@ function getIntegerMinimum(rawType: CompileTimeType): bigint | undefined {
 				? value.value + 1n
 				: undefined;
 		}
-		// Eine Länge ist nie 0 (siehe getLengthFromType).
 		case 'lengthOf':
-			return 1n + type.Offset;
+			return getMinimalLength(type) + type.Offset;
 		case 'and': {
 			let maximum: bigint | undefined;
 			for (const choiceType of type.ChoiceTypes) {
@@ -3695,6 +3736,21 @@ function getIntegerMinimum(rawType: CompileTimeType): bigint | undefined {
 		default:
 			return undefined;
 	}
+}
+
+/**
+ * Die kleinste Länge, die der Knoten ohne Abstand haben kann. Eine Liste ist nie leer, ein Or mit Empty
+ * zerlegt getLengthFromType. Nur eine noch offene Quelle (Parameter, Feldzugriff) kann Empty noch
+ * enthalten, das sagt ihre Schranke.
+ */
+function getMinimalLength(type: CompileTimeLengthOfType): 0n | 1n {
+	const source = type.Source;
+	if (source.julType === 'list') {
+		return 1n;
+	}
+	return typesOverlap(builtinEmpty, upperBoundOf(source)) === 'no'
+		? 1n
+		: 0n;
 }
 
 export function getLengthFromType(rawArgType: CompileTimeType | undefined): CompileTimeType {
@@ -3757,10 +3813,11 @@ function isTypePropertyPath(type: CompileTimeType): boolean {
 }
 
 /**
- * Die Schlüssel, die jeder Wert von rawType sicher hat (KeyOf). Ein Wert
- * aus Or(A B) liegt in A oder in B, sicher sind also nur die Schlüssel beider: der Schnitt. Ein Wert
- * aus And(A B) liegt in beiden, er hat die Schlüssel von A und die von B. Empty und alles ohne
- * Schlüssel tragen Never bei.
+ * Die Schlüssel eines Werts vom Typ rawType (KeyOf). Für ein Dictionary bleibt der Knoten stehen, für einen
+ * Record sind es seine Feldnamen, sofern jeder Wert genau diese hat. Kann ein Schlüssel fehlen (ein Feld
+ * mit `?`, eine Union, Empty), bezeichnet kein Text die Schlüssel genau dieses Werts: Der Knoten bleibt
+ * stehen, und die Zuweisbarkeit fragt als Quelle, welche Schlüssel möglich sind (getPossibleKeys), und als
+ * Ziel, welche sicher sind (getCertainKeys).
  */
 export function getKeyOfFromType(rawType: CompileTimeType): CompileTimeType {
 	const type = getLookupType(resolveAlias(rawType));
@@ -3769,23 +3826,38 @@ export function getKeyOfFromType(rawType: CompileTimeType): CompileTimeType {
 			return type.Keys
 				? createCompileTimeKeyOfType(type)
 				: createCompileTimeKeyOfType(type, createFreshLengthTerm(''));
-		// Ein Record-Typ nennt seine Schlüssel: Jedes Pflichtfeld ist in jedem Wert vorhanden. Ein
-		// weiterer Schlüssel mit leerem Wert gilt im Typsystem wie ein fehlender (geschlossener Record).
 		case 'dictionaryLiteral':
-			return getRecordKeys(type);
+			return type.complete && !hasOptionalField(type)
+				? getRecordKeys(type)
+				: createCompileTimeKeyOfType(type, createFreshLengthTerm(''));
 		case 'any':
 			return builtinText;
 		case 'invalid':
 			return builtinInvalid;
 		case 'or': {
-			// Empty trägt nichts bei: Ein Schlüssel vom Typ KeyOf(d) beweist, dass d nicht leer ist.
-			// Jeder Weg zu ihm (hasField, ein Callback, findKey, die Prüfung zur Laufzeit) setzt einen
-			// nicht leeren Wert voraus, und eine Bindung bleibt, wie sie ist. Sonst wäre KeyOf eines
-			// optionalen Dictionary Never und der Schlüssel im Callback von mapDictionary unbrauchbar.
-			const choices = type.ChoiceTypes.filter(choice => resolveAlias(choice).julType !== 'empty');
-			return choices.length
-				? createNormalizedIntersectionType(choices.map(getKeyOfFromType))
-				: builtinNever;
+			const choices = getNonEmptyChoices(type);
+			if (!choices.length) {
+				return builtinNever;
+			}
+			const [firstKeys, ...otherKeys] = choices.map(getKeyOfFromType) as [CompileTimeType, ...CompileTimeType[]];
+			// Dieselben Schlüssel in jedem Choice. Ein Schlüssel vom Typ KeyOf(d) beweist, dass d nicht leer
+			// ist: Jeder Weg zu ihm (hasField, ein Callback, findKey, die Prüfung zur Laufzeit) setzt einen
+			// nicht leeren Wert voraus, und eine Bindung bleibt, wie sie ist. Empty trägt dort also nichts
+			// bei. Ein Feldname beweist das dagegen nicht.
+			if (firstKeys.julType === 'keyOf') {
+				const term = getKeysTerm(firstKeys);
+				if (term && otherKeys.every(keys => keys.julType === 'keyOf' && getKeysTerm(keys) === term)) {
+					return firstKeys;
+				}
+			}
+			else if (choices.length === type.ChoiceTypes.length
+				&& otherKeys.every(keys => typeEquals(keys, firstKeys))) {
+				return firstKeys;
+			}
+			const isOpen = [firstKeys, ...otherKeys].some(keys => keys.julType === 'keyOf' && !getKeysTerm(keys));
+			return createCompileTimeKeyOfType(type, isOpen
+				? undefined
+				: createFreshLengthTerm(''));
 		}
 		case 'and': {
 			// Ein Typ-Platzhalter trägt keine Schlüssel bei: Er hat keine Identität, und ein Wert des
@@ -3799,7 +3871,7 @@ export function getKeyOfFromType(rawType: CompileTimeType): CompileTimeType {
 			// Mit Platzhalter wartet der Schnitt als Ganzes, wie beim Feldzugriff.
 			return awaitsCallSite(type)
 				? createCompileTimeKeyOfType(type)
-				: createNormalizedUnionType(type.ChoiceTypes.map(getKeyOfFromType));
+				: getCertainKeys(type);
 		}
 		case 'predicate':
 			return getKeyOfFromType(type.UpperBound);
@@ -3811,6 +3883,59 @@ export function getKeyOfFromType(rawType: CompileTimeType): CompileTimeType {
 			return awaitsCallSite(type)
 				? createCompileTimeKeyOfType(type)
 				: builtinNever;
+	}
+}
+
+function getNonEmptyChoices(type: CompileTimeUnionType): CompileTimeType[] {
+	return type.ChoiceTypes.filter(choice => resolveAlias(choice).julType !== 'empty');
+}
+
+function hasOptionalField(type: CompileTimeDictionaryLiteralType): boolean {
+	for (const name in type.Fields) {
+		if (type.Fields[name]!.optional) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Die Schlüssel, die jeder Wert von rawType sicher hat: Nur sie dürfen in KeyOf dieses Typs hinein. Ein Wert
+ * aus Or(A B) liegt in A oder in B, sicher sind also nur die Schlüssel beider: der Schnitt. Ein Wert
+ * aus And(A B) liegt in beiden, er hat die Schlüssel von A und die von B. Empty und alles ohne
+ * Schlüssel tragen Never bei.
+ */
+function getCertainKeys(rawType: CompileTimeType): CompileTimeType {
+	const type = getLookupType(resolveAlias(rawType));
+	switch (type.julType) {
+		case 'dictionaryLiteral':
+			return getRecordKeys(type);
+		case 'or':
+			return createNormalizedIntersectionType(type.ChoiceTypes.map(getCertainKeys));
+		case 'and':
+			return createNormalizedUnionType(type.ChoiceTypes.map(getCertainKeys));
+		default:
+			return getKeyOfFromType(type);
+	}
+}
+
+/**
+ * Die Texte, die ein Schlüssel eines Werts von rawType sein kann: die Feldnamen jedes Records, auch die mit `?`.
+ * Von einem Dictionary und einem unvollständigen Record ist nur bekannt, dass es ein Text ist.
+ */
+function getPossibleKeys(rawType: CompileTimeType): CompileTimeType {
+	const type = getLookupType(resolveAlias(rawType));
+	switch (type.julType) {
+		case 'dictionaryLiteral':
+			return type.complete
+				? createNormalizedUnionType(Object.keys(type.Fields).map(createTextLiteral))
+				: builtinText;
+		case 'or':
+			return createNormalizedUnionType(getNonEmptyChoices(type).map(getPossibleKeys));
+		case 'and':
+			return createNormalizedIntersectionType(type.ChoiceTypes.map(getPossibleKeys));
+		default:
+			return builtinText;
 	}
 }
 
@@ -3937,7 +4062,7 @@ function hasValueTerm(type: CompileTimeType): boolean {
 /**
  * Liegt der Index beweisbar zwischen 1 und der Länge genau dieser Liste? Er enthält dafür die Länge
  * derselben Quelle mit einem Abstand ≤ 0 (derselbe Längen-Term, typeEquals vergleicht ihn mit) und
- * ist mindestens 1: lengthOf selbst ist es immer (die Quelle ist nie Empty, siehe getLengthFromType),
+ * ist mindestens 1: Die Länge einer Liste ist es immer (siehe getMinimalLength),
  * Länge - k nur mit einer Untergrenze aus einem Schnitt, etwa der Verengung count > 1. Ebenso der
  * Index im Callback von map/forEach: Or(length(values) LessInteger(length(values))).
  * Ohne Längen-Term an der Liste gälte die Länge jeder Liste gleichen Typs als Beweis
@@ -5254,7 +5379,15 @@ function typesOverlapUncached(rawFirst: CompileTimeType, rawSecond: CompileTimeT
 		return 'unknown';
 	}
 	if (firstFamily !== secondFamily) {
-		return 'no';
+		// Integer und Float überlappen in den ganzzahligen Floats. Hierher kommt ein solches Paar nur, wenn
+		// eine Grenze nicht feststeht (GreaterInteger(length(xs))). Ohne ganze Zahl bleibt es disjunkt.
+		const canShareIntegers = (firstFamily === 'integer' && secondFamily === 'float')
+			|| (firstFamily === 'float' && secondFamily === 'integer');
+		return canShareIntegers
+			&& !(firstRange && isEmptyIntegerRange(firstRange))
+			&& !(secondRange && isEmptyIntegerRange(secondRange))
+			? 'unknown'
+			: 'no';
 	}
 	//#region gleiche Familie
 	// Innerhalb der Familie beantwortet eine Grenze nur die Bereichssicht oben. Konnte sie es nicht
@@ -5335,15 +5468,17 @@ function dictionaryLiteralsOverlap(first: ResolvedType, second: ResolvedType): '
 
 /**
  * Überlappung zweier Tuples oder Lists, Position für Position. Beide schließen das Leere aus, und
- * ein Tuple nennt nur Mindestpositionen: [Integer] und [Integer Text] teilen sich [1 §x§].
- * Gemeinsam ist ein Wert daher genau dann, wenn jede Position, die beide festlegen, überlappt.
+ * ein Tuple nennt alle seine Positionen: [Integer] und [Integer Text] haben keinen gemeinsamen Wert.
+ * Bei gleicher Länge gibt es einen genau dann, wenn jede Position überlappt.
  * Eine List legt jede Position auf ihren Elementtyp fest.
  */
 function sequencesOverlap(first: ResolvedType, second: ResolvedType): Ternary {
 	let pairs: [CompileTimeType, CompileTimeType][];
 	if (first.julType === 'tuple' && second.julType === 'tuple') {
-		const length = Math.min(first.ElementTypes.length, second.ElementTypes.length);
-		pairs = first.ElementTypes.slice(0, length).map((element, index) =>
+		if (first.ElementTypes.length !== second.ElementTypes.length) {
+			return 'no';
+		}
+		pairs = first.ElementTypes.map((element, index) =>
 			[element, second.ElementTypes[index]!]);
 	}
 	else if (first.julType === 'tuple' && second.julType === 'list') {
@@ -6793,7 +6928,7 @@ function canBoundHaveFieldsBesideEmpty(bound: CompileTimeType): boolean {
 }
 
 /**
- * Bezeichnet der Typ genau einen Wert? Ein Literal, oder die Länge einer Liste mit Längen-Term
+ * Bezeichnet der Typ genau einen Wert, auch für equal? Ein Literal, oder die Länge einer Liste mit Längen-Term
  * (plus Konstante): Der Term gehört zu einem bestimmten, unveränderlichen Wert, seine Länge steht also
  * fest, auch wenn sie unbekannt ist. Eine Länge ohne Term gilt für jede Liste gleichen Typs. Ebenso
  * ein Dictionary mit Term: Seine Schlüssel stehen fest (hasField), auch wenn
@@ -6805,9 +6940,11 @@ export function isSingletonValue(rawType: CompileTimeType): boolean {
 		case 'booleanLiteral':
 		case 'integerLiteral':
 		case 'floatLiteral':
-		case 'fractionLiteral':
 		case 'textLiteral':
 			return true;
+		// Zwei gleiche Brüche können zur Laufzeit verschiedene Objekte sein, und equal vergleicht Referenzen.
+		case 'fractionLiteral':
+			return false;
 		case 'dictionary':
 			return type.Keys !== undefined;
 		case 'or': {
@@ -6874,20 +7011,32 @@ function isBoundDefinitelyNotCollection(bound: CompileTimeType): boolean {
 function canHaveIndexes(rawType: CompileTimeType): boolean {
 	const type = resolveAlias(rawType);
 	switch (type.julType) {
+		case 'blob':
 		case 'boolean':
 		case 'booleanLiteral':
+		case 'bound':
+		case 'date':
 		case 'dictionary':
 		case 'dictionaryLiteral':
+		case 'error':
 		case 'float':
 		case 'floatLiteral':
 		case 'fraction':
 		case 'decimal':
 		case 'fractionLiteral':
+		case 'function':
 		case 'integer':
 		case 'integerLiteral':
+		case 'keyOf':
+		case 'lengthOf':
+		case 'regex':
+		case 'stream':
 		case 'text':
 		case 'textLiteral':
 			return false;
+		// Der Zugriff ist nur sicher, wenn ihn jeder Choice erlaubt.
+		case 'or':
+			return type.ChoiceTypes.every(canHaveIndexes);
 		default:
 			return true;
 	}
@@ -7944,23 +8093,26 @@ function checkAssignabilityByStructure(
 				// Erst zerlegen, damit dieselben Schlüssel darin gefunden werden.
 				case 'and':
 				case 'not':
-				case 'or':
 				case 'predicate':
+					break;
+				// Ebenso, aber feste Namen können sich auf mehrere Choices verteilen.
+				case 'or':
+					if (getPossibleKeys(sourceType.Source) !== builtinText
+						&& checkPossibleKeys(sourceType, targetType).assignable === 'yes') {
+						return { assignable: 'yes' };
+					}
 					break;
 				case 'keyOf':
 					if (hasSameKeys(sourceType, targetType)) {
 						return { assignable: 'yes' };
 					}
-					return awaitsCallSite(sourceType) || awaitsCallSite(targetType)
-						? { assignable: 'unknown' }
-						: getDefaultTypeError(sourceType, targetType);
-				// Ein Schlüssel ist ein Text, mehr ist über ihn nicht bekannt.
-				default: {
-					const textAssignability = checkAssignability(builtinText, targetType);
-					return textAssignability.assignable === 'no'
-						? getDefaultTypeError(sourceType, targetType)
-						: textAssignability;
-				}
+					if (awaitsCallSite(sourceType)
+						|| awaitsCallSite(targetType)) {
+						return { assignable: 'unknown' };
+					}
+					return checkPossibleKeys(sourceType, targetType);
+				default:
+					return checkPossibleKeys(sourceType, targetType);
 			}
 			break;
 		default:
@@ -8364,11 +8516,12 @@ function checkAssignabilityByStructure(
 		case 'typeOf':
 			break;
 		case 'lengthOf': {
-			// Eine noch offene Länge ist eine bestimmte, nur unbekannte Zahl, nicht jede positive ganze
-			// Zahl, wie ein abstrakter Typ mit oberer Schranke PositiveInteger. Hinein passt sicher nur
-			// dieselbe Länge (oben bei der Quelle), sicher nicht, was keine positive ganze Zahl sein kann.
+			// Eine noch offene Länge ist eine bestimmte, nur unbekannte Zahl, nicht jede ganze Zahl ab der
+			// kleinsten Länge. Hinein passt sicher nur dieselbe Länge (oben bei der Quelle), sicher nicht,
+			// was unter der kleinsten Länge liegt oder keine ganze Zahl ist.
 			// Entsteht etwa aus length(values) in einem Parametertyp.
-			const overlaps = typesOverlap(sourceType, CompileTimePositiveInteger);
+			const minimum = getMinimalLength(targetType) + targetType.Offset;
+			const overlaps = typesOverlap(sourceType, createCompileTimeBoundType('greater', 'integer', createIntegerLiteral(minimum - 1n)));
 			return overlaps === 'no'
 				? getDefaultTypeError(sourceType, targetType)
 				: { assignable: 'unknown' };
@@ -8376,11 +8529,16 @@ function checkAssignabilityByStructure(
 		case 'indexRange':
 			// Nur als Schlüssel sinnvoll, nie als Zieltyp einer Zuweisung.
 			return { assignable: 'unknown' };
-		// Nur dieselbe Herkunft beweist etwas (oben bei der Quelle). Ein beliebiger Text verlangt eine
-		// Verengung, etwa mit hasField oder x ? [KeyOf(d)]. Die Schlüssel eines Record-Typs sind kein
-		// keyOf, sondern die Union seiner Feldnamen (getKeyOfFromType).
-		case 'keyOf':
-			break;
+		// Bei einem Dictionary beweist nur dieselbe Herkunft etwas (oben bei der Quelle). Ein beliebiger Text
+		// verlangt eine Verengung, etwa mit hasField oder x ? [KeyOf(d)]. Bei Records genügt ein Feldname,
+		// den jeder Wert hat.
+		case 'keyOf': {
+			if (awaitsCallSite(targetType)
+				|| getLookupType(resolveAlias(targetType.Source)).julType === 'dictionary') {
+				break;
+			}
+			return withDefaultTypeError(checkAssignability(sourceType, getCertainKeys(targetType.Source)), sourceType, targetType);
+		}
 		case 'predicate': {
 			if (sourceType.julType === 'predicate'
 				&& isSamePredicate(sourceType, targetType)) {
@@ -8406,6 +8564,22 @@ function checkAssignabilityByStructure(
 		}
 	}
 	return getDefaultTypeError(sourceType, targetType);
+}
+
+/** Ein Schlüssel ist einer der möglichen Texte, mehr ist über ihn nicht bekannt. */
+function checkPossibleKeys(sourceType: CompileTimeKeyOfType, targetType: CompileTimeType): TypeAssignability {
+	return withDefaultTypeError(checkAssignability(getPossibleKeys(sourceType.Source), targetType), sourceType, targetType);
+}
+
+/** Das Ergebnis einer Ersatzfrage, ein Fehler darin nennt die ursprünglichen Typen. */
+function withDefaultTypeError(
+	assignability: TypeAssignability,
+	sourceType: CompileTimeType,
+	targetType: CompileTimeType,
+): TypeAssignability {
+	return assignability.assignable === 'no'
+		? getDefaultTypeError(sourceType, targetType)
+		: assignability;
 }
 
 function getDefaultTypeError(sourceType: CompileTimeType, targetType: CompileTimeType): TypeAssignability {
@@ -8501,15 +8675,15 @@ function checkAssignabilityForTuple(
 ): TypeAssignability {
 	const targetElementTypes = targetType.ElementTypes;
 	switch (sourceType.julType) {
-		// Ein Tupeltyp ist geschlossen: Er hat genau so viele
-		// Elemente, wie er nennt. Eine List kann jede Länge haben, ein längeres Tupel hat zu viele.
+		// Ein Tupeltyp ist geschlossen: Er hat genau so viele Elemente, wie er nennt, auch wo ein Element
+		// Empty sein darf. Eine List kann jede Länge haben.
 		case 'list':
 			return {
 				assignable: 'no',
 				error: new TypeError(`Expected ${targetElementTypes.length} elements, but List can have any length.`)
 			};
 		case 'tuple':
-			if (sourceType.ElementTypes.length > targetElementTypes.length) {
+			if (sourceType.ElementTypes.length !== targetElementTypes.length) {
 				return {
 					assignable: 'no',
 					error: new TypeError(`Expected ${targetElementTypes.length} elements, but got ${sourceType.ElementTypes.length}.`)
@@ -8880,7 +9054,8 @@ function checkAssignabilityForParametersWithLeading(
 				return checkAssignabilityForParametersWithLeading(leadingArgumentType, described, targetType);
 			}
 			if (awaitsCallSite(argumentsType)
-				|| argumentsType.julType === 'concat') {
+				|| argumentsType.julType === 'concat'
+				|| argumentsType.julType === 'any') {
 				return { assignable: 'unknown' };
 			}
 			return {

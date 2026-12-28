@@ -69,9 +69,15 @@ export function typeToConstantValue(type: CompileTimeType): { value: unknown; } 
 			return { value: values };
 		}
 		case 'dictionaryLiteral': {
+			// Mit weiteren, unbekannten Feldern oder einem Feld, das fehlen darf, steht der Wert nicht fest.
+			if (!type.complete) {
+				return undefined;
+			}
 			const fields: { [key: string]: unknown; } = {};
-			for (const [fieldName, fieldType] of Object.entries(type.FieldTypes)) {
-				const fieldValue = typeToConstantValue(fieldType);
+			for (const [fieldName, field] of Object.entries(type.Fields)) {
+				const fieldValue = field.optional
+					? undefined
+					: typeToConstantValue(field.type);
 				if (!fieldValue) {
 					return undefined;
 				}
@@ -366,6 +372,37 @@ export function resetFoldBudget(): void {
 
 class FoldBudgetExhaustedError extends Error { }
 
+/** Das Ergebnis hängt davon ab, ob zwei gleiche Werte dasselbe Objekt sind. */
+class UnknownIdentityError extends Error { }
+
+/**
+ * equal beim Falten. equal vergleicht Referenzen, die Werte hier sind aber aus Typen nachgebaut: Zwei gleiche
+ * Kollektionen oder Brüche können zur Laufzeit dasselbe Objekt sein oder nicht. Dann ist der Aufruf nicht
+ * faltbar. Ungleiche Werte sind sicher verschiedene Objekte.
+ */
+const foldingEqual = runtime._createFunction(
+	(first: unknown, second: unknown): boolean => {
+		const areObjects = isObject(first) && isObject(second);
+		if (areObjects
+			&& (first === second || runtime.deepEqual(first, second))) {
+			throw new UnknownIdentityError();
+		}
+		return first === second;
+	},
+	{ singleNames: [{ name: 'first' }, { name: 'second' }] });
+
+function isObject(value: unknown): value is object {
+	return (typeof value === 'object' && value !== null)
+		|| typeof value === 'function';
+}
+
+/** Der Runtime-Export unter diesem Namen, wie ihn das Falten sieht. */
+export function getFoldingRuntimeExport(name: string): unknown {
+	return name === 'equal'
+		? foldingEqual
+		: (runtime as { [name: string]: unknown; })[name];
+}
+
 /**
  * Wie runtime._createFunction, aber statt in-place zu mutieren gibt sie eine neue Closure zurück,
  * die pro Aufruf das Budget dekrementiert und bei Erschöpfung wirft. Eine Selbstreferenz im Rumpf
@@ -586,7 +623,7 @@ export function tryBuildCallable(functionType: CompileTimeFunctionType): Functio
 	// Emittierte Parameter-Typangaben (z.B. `a: Integer`) referenzieren Runtime-Exporte, die selbst keine
 	// aufrufbaren Funktionen sind (kein `params`) und deshalb im Sammler oben nicht gebunden werden.
 	const bindingNames = [...runtimeKeys, ...environment.map(entry => entry.name)];
-	const bindingValues: unknown[] = [...runtimeKeys.map(key => key === '_createFunction' ? createBudgetedCreateFunction() : (runtime as { [key: string]: unknown; })[key]), ...environment.map(entry => entry.value)];
+	const bindingValues: unknown[] = [...runtimeKeys.map(key => key === '_createFunction' ? createBudgetedCreateFunction() : getFoldingRuntimeExport(key)), ...environment.map(entry => entry.value)];
 	try {
 		const factory = new Function(...bindingNames, functionLiteralToJs(literalResult, literal));
 		return factory(...bindingValues) as Function;

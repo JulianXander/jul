@@ -33,6 +33,7 @@ import {
 	createCompileTimeTypeOfType,
 	createCompileTimeUnionType,
 	createFloatLiteral,
+	createFreshLengthTerm,
 	createFunctionIdentity,
 	createIntegerLiteral,
 	createCompileTimeAccessType,
@@ -72,6 +73,7 @@ import {
 	valueFieldAccess,
 	floatResultFromTypes,
 	getFloatSet,
+	getKeyOfFromType,
 	getIntegerHull,
 	nextFloat,
 	previousFloat,
@@ -610,6 +612,26 @@ describe('Typalgebra', () => {
 	});
 	it('whole-number-is-not-in-not-float', () => {
 		expectNotAssignable(integerLiteral(1), not(builtinFloat));
+	});
+	it('key-of-union-with-record-is-no-key-of-the-dictionary', () => {
+		const numbers = createCompileTimeDictionaryType(builtinInteger, undefined, createFreshLengthTerm('numbers'));
+		const record = dictionary({ a: builtinText });
+		const keys = getKeyOfFromType(createNormalizedUnionType([numbers, record]));
+		expectNotAssignable(keys, getKeyOfFromType(numbers));
+		expectAssignable(getKeyOfFromType(createNormalizedUnionType([builtinEmpty, numbers])), getKeyOfFromType(numbers));
+	});
+	it('key-of-either-dictionary-is-no-key-of-the-first', () => {
+		const first = createCompileTimeDictionaryType(builtinInteger, undefined, createFreshLengthTerm('first'));
+		const second = createCompileTimeDictionaryType(builtinText, undefined, createFreshLengthTerm('second'));
+		const keys = getKeyOfFromType(createNormalizedUnionType([first, second]));
+		expectNotAssignable(keys, getKeyOfFromType(first));
+		expectNotAssignable(keys, getKeyOfFromType(second));
+	});
+	it('tuples-of-different-length-are-disjoint', () => {
+		const single = createCompileTimeTupleType([builtinInteger]);
+		const pair = createCompileTimeTupleType([builtinInteger, builtinInteger]);
+		expect(typesOverlap(single, pair)).to.equal('no');
+		expect(typesOverlap(pair, pair)).to.equal('yes');
 	});
 	it('whole-float-literal-is-an-integer', () => {
 		expectAssignable(createFloatLiteral(1), builtinInteger);

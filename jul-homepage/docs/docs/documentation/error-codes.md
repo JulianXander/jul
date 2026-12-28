@@ -1762,6 +1762,22 @@ x: [...Base b: Text] = [a = 1 b = §§]   # ok
 y: [a: Integer ...Any] = [a = 1]        # Fehler
 ```
 
+### JUL5005 — Spread passt nicht zur Kollektion {#jul5005}
+
+`type` · `error` · `Can not spread [1 2] into a Dictionary.` bzw. `Can not spread [a: 1] into a List.`
+
+Ein Spread in einer List übernimmt Elemente, einer in einem Dictionary übernimmt Felder. In eine List
+passt eine List oder Empty, in ein Dictionary ein Dictionary oder Empty.
+
+```jul
+numbers = [1 2]
+user = [name = §Ada§]
+a = [0 ...numbers]           # ok
+b = [age = 36 ...user]       # ok
+c = [0 ...user]              # Fehler
+d = [age = 36 ...numbers]    # Fehler
+```
+
 ### JUL5010 — Typ nicht beweisbar {#jul5010}
 
 `type` · `warning` · `Definition type can not be verified.` bzw. `Argument type can not be verified.` bzw. `Return type can not be verified.`

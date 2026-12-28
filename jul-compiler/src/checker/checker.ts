@@ -1,6 +1,6 @@
 import { extname, join } from '../path-util.js';
 import * as runtime from '../runtime/runtime.js';
-import { constantValueToType, FunctionLiteralToJs, resetFoldBudget, setFunctionLiteralToJs, typeToConstantValue, tryBuildCallable } from './constant-folding.js';
+import { constantValueToType, FunctionLiteralToJs, getFoldingRuntimeExport, resetFoldBudget, setFunctionLiteralToJs, typeToConstantValue, tryBuildCallable } from './constant-folding.js';
 import {
 	FloatOperation,
 	floatOperations,
@@ -3034,6 +3034,10 @@ function inferType(
 							? describeCollectionByAccesses(rawValueType)
 							: rawValueType);
 						mergePendingFields();
+						if (value && !checkSpreadSource(value, 'Dictionary', checkContext)) {
+							literalType = builtinInvalid;
+							return;
+						}
 						literalType = literalType
 							&& valueType
 							&& spreadDictionaryTypes(literalType, valueType, createDictionary);
@@ -3624,7 +3628,6 @@ function inferType(
 			return { type: rawType };
 		}
 		case 'list': {
-			// TODO error when spread dictionary
 			// Ein Spread verschiebt alle folgenden Positionen unbekannt weit.
 			let firstSpreadIndex: number | undefined;
 			expression.values.forEach((element, index) => {
@@ -3639,50 +3642,21 @@ function inferType(
 				setInferredType(element, typeContext, expectedElementType, checkContext);
 			});
 
-			// Bleibt eine Spread-Quelle bis zum Aufruf offen (z.B. ein eigener Parameter), muss
-			// die Aneinanderreihung ebenso offen bleiben - sonst fällt sie hier schon auf den
-			// deklarierten Parametertyp zurück, obwohl Concat sie am Aufrufort exakt berechnen
-			// könnte (docs/generic-types-through-function-body.md).
-			const hasDeferredSpread = expression.values.some(element =>
-				element.type === 'spread' && awaitsCallSite(getTypeInfo(checkContext.result, element.value)!.type));
-			if (hasDeferredSpread) {
-				const sources = expression.values.map(element =>
-					element.type === 'spread'
+			if (firstSpreadIndex === undefined) {
+				return { type: createCompileTimeTupleType(expression.values.map(element => getTypeInfo(checkContext.result, element)!.type)) };
+			}
+			const areSpreadsValid = expression.values
+				.map(element => element.type !== 'spread' || checkSpreadSource(element.value, 'List', checkContext))
+				.every(isValid => isValid);
+			// Bleibt eine Quelle bis zum Aufruf offen (z.B. ein eigener Parameter), bleibt es die Aneinanderreihung
+			// ebenso, statt auf den deklarierten Parametertyp zurückzufallen.
+			return {
+				type: areSpreadsValid
+					? concatFromTypes(expression.values.map(element => element.type === 'spread'
 						? getTypeInfo(checkContext.result, element.value)!.type
-						: createCompileTimeTupleType([getTypeInfo(checkContext.result, element)!.type]));
-				return { type: concatFromTypes(sources) };
-			}
-
-			// Akkumuliere Element-Typen, handle Spreads durch Flattening/Collapsing
-			const tupleElements: CompileTimeType[] = [];
-			let hasListSpread = false;
-			let mayBeEmpty = true;
-
-			for (const element of expression.values) {
-				if (element.type !== 'spread') {
-					mayBeEmpty = false;
-					tupleElements.push(getTypeInfo(checkContext.result, element)!.type);
-					continue;
-				}
-				// Eine Quelle mit Platzhalter-Marke hat oben eine offene Aneinanderreihung ergeben.
-				const sourceType = getTypeInfo(checkContext.result, element.value)!.type;
-				const spreadResult = getSpreadElementTypes(sourceType);
-				if (!spreadResult) {
-					// Nicht auflösbare Quelle (z.B. Any): fallback zu any
-					mayBeEmpty = false;
-					tupleElements.push(builtinAny);
-					continue;
-				}
-				if (spreadResult.isListSpread) {
-					hasListSpread = true;
-				}
-				if (!spreadResult.mayBeEmpty) {
-					mayBeEmpty = false;
-				}
-				tupleElements.push(...spreadResult.elementTypes);
-			}
-
-			return { type: createSpreadLiteralType(tupleElements, hasListSpread, mayBeEmpty) };
+						: createCompileTimeTupleType([getTypeInfo(checkContext.result, element)!.type])))
+					: builtinInvalid,
+			};
 		}
 		case 'access': {
 			const source = expression.source;
@@ -3712,7 +3686,10 @@ function inferType(
 					}
 					const rawSourceType = getTypeInfo(checkContext.result, source)!.type;
 					const dereferencedType = dereferenceKeyFromRawSource(nestedKey.name, rawSourceType)?.type;
-					if (!dereferencedType) {
+					// Wie bei einem Feld: Ein aufgeschobener Zugriff auf einen Parameter verschleiert eine Position,
+					// die es nach dessen Typ nachweislich nicht gibt.
+					if (!dereferencedType
+						|| awaitsCallSite(dereferencedType)) {
 						// Zwei verschiedene Aussagen: die Art passt nicht zur Quelle (beweisbar
 						// falsch, unabhängig von der Länge) oder der Index liegt daneben (nur
 						// beweisbar, wenn die Länge feststeht).
@@ -3729,9 +3706,13 @@ function inferType(
 								endRowIndex: nestedKey.endRowIndex,
 								endColumnIndex: nestedKey.endColumnIndex,
 							});
+							// Invalid als Ergebnis, damit sich der Fehler nicht kaskadierend fortsetzt
+							return { type: builtinInvalid };
 						}
-						// Invalid als Ergebnis, damit sich der Fehler nicht kaskadierend fortsetzt
-						return { type: builtinInvalid };
+						if (!dereferencedType) {
+							// Weder roh noch aufgelöst entscheidbar: abwarten.
+							return { type: builtinAny };
+						}
 					}
 					return { type: dereferencedType };
 				}
@@ -3783,59 +3764,22 @@ function inferType(
 			}
 		}
 		case 'object': {
-			// TODO error when List/Dictionary mixed
 			expression.values.forEach(element => {
 				setInferredType(element.value, typeContext, undefined, checkContext);
 			});
-
-			// Bleibt eine Spread-Quelle bis zum Aufruf offen, muss die Aneinanderreihung ebenso
-			// offen bleiben (dieselbe Begründung wie bei case 'list').
-			const hasDeferredSpread = expression.values.some(element =>
-				awaitsCallSite(getTypeInfo(checkContext.result, element.value)!.type));
-			if (hasDeferredSpread) {
-				return { type: concatFromTypes(expression.values.map(element => getTypeInfo(checkContext.result, element.value)!.type)) };
-			}
-
-			// Nur reine Spreads (siehe ParseUnknownObjectLiteral) - Bug (CHECKER-AUDIT.md #6):
-			// f(...values) landete bisher komplett auf Any, weil dieser Fall bislang gar nicht
-			// aufgelöst wurde. Auflösung wie bei case 'list': lässt sich jede Quelle als
-			// Liste/Tuple/Empty auflösen, wird genauso zu Tuple bzw. List zusammengesetzt.
-			const tupleElements: CompileTimeType[] = [];
-			let hasListSpread = false;
-			let mayBeEmpty = true;
-			let isResolvableAsList = true;
-			for (const element of expression.values) {
-				const sourceType = getTypeInfo(checkContext.result, element.value)!.type;
-				const spreadResult = getSpreadElementTypes(sourceType);
-				if (!spreadResult) {
-					isResolvableAsList = false;
-					break;
-				}
-				if (spreadResult.isListSpread) {
-					hasListSpread = true;
-				}
-				if (!spreadResult.mayBeEmpty) {
-					mayBeEmpty = false;
-				}
-				tupleElements.push(...spreadResult.elementTypes);
-			}
-			if (isResolvableAsList) {
-				return { type: createSpreadLiteralType(tupleElements, hasListSpread, mayBeEmpty) };
-			}
-
-			// Lässt sich nicht als Liste/Tuple auflösen: laut ParseUnknownObjectLiteral kann die
-			// Quelle statt dessen auch ein Dictionary sein (f(...namedArgs)). Wie beim Spread in
-			// case 'dictionary': spätere Felder überschreiben frühere gleichnamige. Eine Quelle, die
-			// sich nicht als Dictionary auflösen lässt, macht den Typ unentscheidbar (Any).
-			let dictionaryType: CompileTimeType | undefined = createCompileTimeDictionaryLiteralType({}, true);
-			for (const element of expression.values) {
-				const sourceType = getTypeInfo(checkContext.result, element.value)!.type;
-				dictionaryType = dictionaryType && spreadDictionaryTypes(
-					dictionaryType,
-					sourceType,
-					(fieldTypes, complete) => createCompileTimeDictionaryLiteralType(fieldTypes, complete));
-			}
-			return { type: dictionaryType ?? builtinAny };
+			// Nur Spreads (siehe ParseUnknownObjectLiteral): Die Quellen sind entweder Listen oder Dictionaries, die
+			// erste entscheidet.
+			const isDictionary = expression.values.some(element =>
+				subtypeRelation(getTypeInfo(checkContext.result, element.value)!.type, spreadTargets.List) === 'no'
+				&& subtypeRelation(getTypeInfo(checkContext.result, element.value)!.type, spreadTargets.Dictionary) !== 'no');
+			const areSpreadsValid = expression.values
+				.map(element => checkSpreadSource(element.value, isDictionary ? 'Dictionary' : 'List', checkContext))
+				.every(isValid => isValid);
+			return {
+				type: areSpreadsValid
+					? concatFromTypes(expression.values.map(element => getTypeInfo(checkContext.result, element.value)!.type))
+					: builtinInvalid,
+			};
 		}
 		case 'parameter': {
 			const typeGuard = expression.typeGuard;
@@ -4584,74 +4528,42 @@ function getUntypedFileType(importedDocument: ParsedFile): CompileTimeType {
 
 //#region Sequenz Arithmetik
 
-interface SpreadElementTypes {
-	elementTypes: CompileTimeType[];
-	/**
-	 * Die Gesamtlänge wird durch den Spread unbestimmt, das Literal muss zur List werden statt zum
-	 * Tuple.
-	 */
-	isListSpread: boolean;
-	/**
-	 * Die Quelle kann leer sein und bringt dann kein Element ein.
-	 */
-	mayBeEmpty: boolean;
-}
+/** Was `...x` in einem Literal dieser Art sein darf. Empty trägt nichts bei. */
+const spreadTargets = {
+	List: createNormalizedUnionType([builtinEmpty, createCompileTimeListType(builtinAny)]),
+	Dictionary: createNormalizedUnionType([builtinEmpty, createCompileTimeDictionaryType(builtinAny)]),
+};
 
 /**
- * Elemente, die ein Spread in ein List-Literal einbringt, und ob dadurch die Gesamtlänge
- * unbestimmt wird. `Or([] List(X))` (Idiom für eine möglicherweise leere Liste) muss dafür durch
- * seine Choices hindurchschauen: unterschiedliche Längen zwischen den Choices bedeuten ebenfalls
- * eine unbestimmte Gesamtlänge.
+ * Meldet einen Spread, dessen Quelle nicht zur Art des Literals passt. false: gemeldet, das Literal ist ungültig.
+ * In der Argumentliste eines Aufrufs gilt die strengere Regel von checkSpreadArgument.
  */
-function getSpreadElementTypes(rawSourceType: CompileTimeType): SpreadElementTypes | undefined {
-	const sourceType = resolveAlias(rawSourceType);
-	switch (sourceType.julType) {
-		case 'tuple':
-			return {
-				elementTypes: sourceType.ElementTypes,
-				isListSpread: false,
-				mayBeEmpty: !sourceType.ElementTypes.length,
-			};
-		case 'list':
-			return { elementTypes: [sourceType.ElementType], isListSpread: true, mayBeEmpty: false };
-		case 'empty':
-			return { elementTypes: [], isListSpread: false, mayBeEmpty: true };
-		case 'or': {
-			const subResults = sourceType.ChoiceTypes.map(getSpreadElementTypes);
-			if (subResults.some(subResult => !subResult)) {
-				return undefined;
-			}
-			const resolvedResults = subResults as SpreadElementTypes[];
-			const lengths = new Set(resolvedResults.map(subResult => subResult.elementTypes.length));
-			return {
-				elementTypes: resolvedResults.flatMap(subResult => subResult.elementTypes),
-				isListSpread: resolvedResults.some(subResult => subResult.isListSpread) || lengths.size > 1,
-				mayBeEmpty: resolvedResults.some(subResult => subResult.mayBeEmpty),
-			};
-		}
-		default:
-			return undefined;
+function checkSpreadSource(
+	source: ParseValueExpression,
+	literalKind: keyof typeof spreadTargets,
+	checkContext: CheckContext,
+): boolean {
+	const literal = source.parent?.parent;
+	if (literal?.parent?.type === 'functionCall'
+		&& literal.parent.arguments === literal) {
+		return true;
 	}
-}
-
-/**
- * Der Typ eines List-Literals aus den aneinandergereihten Elementen seiner Einträge. Eine List
- * schließt das Leere aus: Können alle Einträge leer sein (nur Spreads, die jeweils leer sein
- * können), gehört Empty deshalb zusätzlich in den Typ.
- */
-function createSpreadLiteralType(
-	tupleElements: CompileTimeType[],
-	hasListSpread: boolean,
-	mayBeEmpty: boolean,
-): CompileTimeType {
-	if (!hasListSpread) {
-		// Alle Spreads sind Tuples (oder keine Spreads) → Tuple mit bekannter Länge
-		return createCompileTimeTupleType(tupleElements);
+	const sourceType = getTypeInfo(checkContext.result, source)!.type;
+	const target = spreadTargets[literalKind];
+	const assignability = checkAssignability(sourceType, target);
+	if (assignability.assignable !== 'no') {
+		reportUnknown(assignability, checkContext, 'Spread', sourceType, target, source);
+		return true;
 	}
-	const listType = createCompileTimeListType(createNormalizedUnionType(tupleElements));
-	return mayBeEmpty
-		? createNormalizedUnionType([builtinEmpty, listType])
-		: listType;
+	checkContext.file.errors.push({
+		code: ErrorCode.spreadTypeMismatch,
+		message: `Can not spread ${upperBoundToString(sourceType, 0, 0)} into a ${literalKind}.`,
+		startRowIndex: source.startRowIndex,
+		startColumnIndex: source.startColumnIndex,
+		endRowIndex: source.endRowIndex,
+		endColumnIndex: source.endColumnIndex,
+	});
+	return false;
 }
 
 //#endregion Sequenz Arithmetik
@@ -5052,7 +4964,7 @@ function tryFoldCall(
 		callable = resolvedFunctionType.foldable ? tryBuildCallable(resolvedFunctionType) : undefined;
 	}
 	else {
-		const runtimeFunction = (runtime as { [key: string]: unknown; })[escapeReservedJsVariableName(name)];
+		const runtimeFunction = getFoldingRuntimeExport(escapeReservedJsVariableName(name));
 		callable = typeof runtimeFunction === 'function' && 'params' in runtimeFunction
 			? runtimeFunction as Function
 			: undefined;
@@ -5775,12 +5687,12 @@ function checkSpreadArgument(
 	writtenArgs: BracketedExpression,
 	errors: CompilerError[],
 ): void {
-	const spreads: ParseSpreadValueExpression[] = writtenArgs.type === 'object'
+	const parts = writtenArgs.type === 'object' || writtenArgs.type === 'list'
 		? writtenArgs.values
 		: writtenArgs.type === 'dictionary'
-			? writtenArgs.fields.filter((field): field is ParseSpreadValueExpression => field.type === 'spread')
+			? writtenArgs.fields
 			: [];
-	spreads.forEach(spread => {
+	parts.filter(part => part.type === 'spread').forEach(spread => {
 		const sourceType = getTypeInfo(checkResult, spread.value)?.type;
 		if (sourceType && isSpreadableAsList(sourceType)) {
 			return;
@@ -6067,7 +5979,7 @@ function getArgValueExpressions(args: BracketedExpression): (ParseValueExpressio
 function reportUnknown(
 	assignability: TypeAssignability,
 	checkContext: CheckContext,
-	subject: 'Definition' | 'Argument' | 'Return',
+	subject: 'Definition' | 'Argument' | 'Return' | 'Spread',
 	source: CompileTimeType,
 	target: CompileTimeType,
 	position: Positioned,

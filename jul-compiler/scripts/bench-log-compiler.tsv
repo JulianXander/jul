@@ -917,3 +917,6 @@
 2026-12-27 21:57:03	42e43294+	-	ADV-DEV-56627	yugioh	parse+check	1	27072.34	27072.34	27072.34	add behaelt den Bezug zur Laenge
 2026-12-27 21:57:03	42e43294+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1712.12	1851.04	1851.04	add behaelt den Bezug zur Laenge
 2026-12-27 21:57:03	42e43294+	-	ADV-DEV-56627	yugioh	parse	10	124.14	150.59	150.59	add behaelt den Bezug zur Laenge
+2026-12-27 22:32:43	3ca1cd0a+	-	ADV-DEV-56627	yugioh	parse+check	1	30325.31	30325.31	30325.31	Soundness-Funde behoben
+2026-12-27 22:32:43	3ca1cd0a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1825.76	1867.56	1867.56	Soundness-Funde behoben
+2026-12-27 22:32:43	3ca1cd0a+	-	ADV-DEV-56627	yugioh	parse	10	126.90	175.19	175.19	Soundness-Funde behoben

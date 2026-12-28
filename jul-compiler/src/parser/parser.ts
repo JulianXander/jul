@@ -4445,7 +4445,7 @@ function bracketedExpressionToValueExpression(
 					}
 					const spreadDictionaryField: ParseSpreadValueExpression = {
 						type: 'spread',
-						value: baseName,
+						value: baseValueExpressionToValueExpression(baseName, errors),
 						startRowIndex: baseField.startRowIndex,
 						startColumnIndex: baseField.startColumnIndex,
 						endRowIndex: baseField.endRowIndex,
@@ -4537,7 +4537,7 @@ function bracketedExpressionToValueExpression(
 					}
 					const spreadDictionaryField: ParseSpreadValueExpression = {
 						type: 'spread',
-						value: baseName,
+						value: baseValueExpressionToValueExpression(baseName, errors),
 						startRowIndex: baseField.startRowIndex,
 						startColumnIndex: baseField.startColumnIndex,
 						endRowIndex: baseField.endRowIndex,

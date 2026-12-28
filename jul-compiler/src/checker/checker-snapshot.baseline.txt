@@ -14,10 +14,12 @@ myValue: [   field1: Integer   someOtherField: Text   function: () :> Text ]
 === bracketed-expression-example.jul ===
 inlineList: [1 4]
 inlineObj: [   a: 1   b: 4 ]
-multiLineList: [1 2 5 Any]
-multiLineObj: Any
+multiLineList: Invalid
+multiLineObj: Invalid
 someVar: [1 2 1 4 4 5]
   error 2401 at 52:4 Rest argument must be last.
+  error 5005 at 19:5 Can not spread [1 4] into a Dictionary.
+  error 5005 at 27:5 Can not spread [ |   a: 1 |   b: 4 | ] into a List.
   error 3201 at 69:6 'a' is not defined.
   error 3201 at 69:8 'b' is not defined.
   warning 5152 at 71:2 Unreachable branch detected.

@@ -695,7 +695,9 @@ splitText = native(
 		separator: Text
 	) -> List(Text)
 	js§
-		(text, separator) => text.split(separator)
+		(text, separator) => text
+			? text.split(separator)
+			: [text]
 	§
 )
 # Liefert Error, wenn die gegebene TextNumber keine valide Zahl oder für einen Float zu groß ist.
@@ -1069,7 +1071,7 @@ sort = native(
 	§
 )
 # Liefert einen Teilbereich der Liste von start bis end, oder bis zum Ende der Liste falls kein end angegeben.
-# Inklusive start und end.
+# Inklusive start und end. Positionen außerhalb der Liste zählen nicht mit, auch negative.
 #TODO rename subList?
 slice = native(
 	(
@@ -1083,9 +1085,9 @@ slice = native(
 				return;
 			}
 			const sliced = values.slice(
-				Number(start) - 1,
+				Math.max(Number(start) - 1, 0),
 				typeof end === 'bigint'
-					? Number(end)
+					? Math.max(Number(end), 0)
 					: undefined
 			);
 			return sliced.length ? sliced : undefined;
@@ -1396,7 +1398,7 @@ setField = native(
 		key: Text
 		value: Any
 	) -> Dictionary(Or(
-		Without(TypeOf(dictionary)/ElementType [])
+		TypeOf(dictionary)/ElementType
 		TypeOf(value)
 	))
 	js§

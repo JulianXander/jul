@@ -76,6 +76,17 @@ describe('typeToConstantValue', () => {
 		const tuple = createCompileTimeTupleType([createIntegerLiteral(1n), builtinInteger]);
 		expect(typeToConstantValue(tuple)).to.equal(undefined);
 	});
+	it('ist nicht faltbar, wenn ein Dictionary-Feld fehlen darf', () => {
+		const type = createCompileTimeDictionaryLiteralType({
+			a: { type: createIntegerLiteral(1n), optional: false },
+			b: { type: createIntegerLiteral(2n), optional: true },
+		}, true);
+		expect(typeToConstantValue(type)).to.equal(undefined);
+	});
+	it('ist nicht faltbar, wenn nicht alle Felder bekannt sind', () => {
+		const type = createCompileTimeDictionaryLiteralType(toRequiredFields({ a: createIntegerLiteral(1n) }), false);
+		expect(typeToConstantValue(type)).to.equal(undefined);
+	});
 	it('ist nicht faltbar, wenn ein Dictionary-Feld nicht konstant ist', () => {
 		const dictionary = createCompileTimeDictionaryLiteralType(toRequiredFields({ a: builtinInteger }), true);
 		expect(typeToConstantValue(dictionary)).to.equal(undefined);

@@ -59,7 +59,10 @@
 -fuzzer (docs/entscheidungen.md, Fuzzer als eigenes Skript), offen:
 	-tipp-simulation: eine datei zeichen für zeichen aufbauen und jedes präfix prüfen (wirft nicht, wird fertig), billig und nah am tippen im editor
 	-language server: hover, vervollständigung, definition und umbenennen an zufälligen stellen gültiger und veränderter dateien
--soundness-test: passt der laufzeitwert zum geprüften typ? (docs/backlog/soundness-test.md)
+-soundness-test (docs/testnetz.md), offen:
+	-generator um streams, regex, error-werte, prädikate als typ, assume und eigene generische funktionen erweitern
+	-branching über Any gilt ohne auffangzweig als erschöpfend, der mögliche Error fehlt im typ. absicht oder lücke?
+	-equal vergleicht brüche per referenz: equal(0.5 0.5) ist false, x ? [0.5] => vergleicht dagegen den wert. brüche in equal als zahlen vergleichen? der emitter schreibt equal als ===
 -formatter:
 	-roundtrip-test: umbrechen, signal entfernen, zusammenziehen ergibt den ausgangstext
 	-formatter über fuzz und alle dateien in yugioh laufen lassen

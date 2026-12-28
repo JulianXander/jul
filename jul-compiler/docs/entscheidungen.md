@@ -10,6 +10,30 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Soundness-Test: erzeugte Programme, Gate und Skript
+
+- **27.12.2026, angenommen** (`src/soundness.test.ts`, `npm run soundness`, `scripts/soundness-*.ts`).
+- **Idee:** Ein Programm ohne Fehlermeldung ausführen und das Ergebnis gegen den geprüften Typ halten. Der Emitter
+  lässt Prüfungen weg, die der Typ ausschließt, ein falscher Typ rechnet also still falsch weiter.
+- **Es gilt:** Programme entstehen nach Typen gesteuert, die Werte kommen als Argumente von außen, sonst rechnet das
+  Constant Folding sie weg. Verglichen wird mit dem Rückgabetyp, in den die Typen genau dieser Argumente eingesetzt
+  sind: Nur so fallen Fehler in bedingten und offenen Typen auf. Die Prüfung liest den Typ des Checkers selbst statt
+  über sein Laufzeitobjekt, weil Längen und offene Rechnungen keines haben, und antwortet dreiwertig. Eine unbewiesene
+  Stelle (JUL5010) zählt wie ein Fehler.
+- **Gate und Skript:** In der Suite laufen 150 Programme mit festem Seed (0,4 s), sie sichern den Stand. Neue Fehler findet nur
+  die Suche mit vielen Programmen und neuen Seeds, deshalb gibt es sie als Skript wie den Fuzzer.
+- **Verworfen:** nur vorhandene Beispiele ausführen (findet Kombinationen, an die schon jemand gedacht hat) und nur
+  die Argumente erzeugen (die meisten Funde brauchten zwei verschachtelte Aufrufe).
+- **Was daraus folgte:**
+  - `slice` zählt nicht mehr vom Ende. Start und Ende klemmen am Rand der Liste, wie es der Typ schon sagte.
+  - Ein Spread, der nicht zur Kollektion passt, ist ein Fehler (JUL5005) statt eines stillen `Any`.
+  - Tupel verschiedener Länge haben keinen gemeinsamen Wert und passen nie zueinander.
+  - `KeyOf` eines Typs, dessen Werte verschiedene Schlüssel haben (Union, Feld mit `?`, Empty), bleibt als
+    Knoten stehen. Als Quelle zählen seine möglichen Schlüssel, als Ziel die sicheren. Eine einzige Union für beide
+    Richtungen war immer in einer davon falsch.
+  - `equal` faltet nicht, wenn zwei gleiche Kollektionen oder Brüche verglichen werden: Ob es dasselbe Objekt ist,
+    sagen die Typen nicht.
+
 ## setElement verlangt einen Index in der Liste
 
 - **27.12.2026, angenommen** (`setElement` in `core-lib.jul`, `withElementAtFromTypes` und `fitsLengthLimit` in

@@ -3018,7 +3018,10 @@ export const toLowerCase = /*#__PURE__*/ _createFunction(
 );
 export const splitText = /*#__PURE__*/ _createFunction(
 	function splitText(text: string, separator: string) {
-		return text.split(separator);
+		// Nur ''.split('') ist in JavaScript leer.
+		return text
+			? text.split(separator)
+			: [text];
 	},
 	{
 		singleNames: [
@@ -3525,11 +3528,12 @@ export const slice = /*#__PURE__*/ _createFunction(
 		if (!values) {
 			return;
 		}
+		// Array.slice zählt negative Positionen vom Ende, hier liegen sie vor dem ersten Element.
 		const sliced = values.slice(
-			Number(start) - 1,
+			Math.max(Number(start) - 1, 0),
 			end === undefined
 				? undefined
-				: Number(end)
+				: Math.max(Number(end), 0)
 		);
 		return sliced.length ? sliced : undefined;
 	},

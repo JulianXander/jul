@@ -344,6 +344,8 @@ export enum ErrorCode {
 	typeGuardIsNotType = 5002,
 	/** Ein Spread in einem Record-Typ ist kein Record (Any, Dictionary(X)): sonst bliebe unklar, welche Felder der Typ hat. */
 	dictionaryTypeSpreadNotRecord = 5004,
+	/** `...x` in einer Liste ist keine Liste, in einem Dictionary kein Dictionary: Die Laufzeit bräche ab oder ergäbe etwas anderes. */
+	spreadTypeMismatch = 5005,
 	/**
 	 * Der Checker kann nicht beweisen, dass ein Wert zu seinem Ziel passt, und kann es auch nicht
 	 * widerlegen (Definition mit Typ, Argument, Rückgabewert): Es kann zur Laufzeit schiefgehen.
@@ -552,6 +554,7 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.destructuringFieldTypeMismatch]: { type: 'type', severity: 'error' },
 	[ErrorCode.typeGuardIsNotType]: { type: 'type', severity: 'error' },
 	[ErrorCode.dictionaryTypeSpreadNotRecord]: { type: 'type', severity: 'error' },
+	[ErrorCode.spreadTypeMismatch]: { type: 'type', severity: 'error' },
 	[ErrorCode.paramsTypeIsNotCollection]: { type: 'type', severity: 'error' },
 	[ErrorCode.argumentTypeMismatch]: { type: 'type', severity: 'error' },
 	[ErrorCode.returnTypeMismatch]: { type: 'type', severity: 'error' },
