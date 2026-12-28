@@ -234,10 +234,11 @@ unter mehreren möglichen: Was nur wegen der JS-Laufzeit gilt, begründet keine 
 | Unions, Verengung, strukturelle Typen | TypeScript, Flow | strukturelle Typen mit Verengung im Kontrollfluss |
 | Ziel JS: Einbindung, Form des erzeugten Codes | TypeScript, Elm, ReScript, Gleam | übersetzen ebenfalls nach JS |
 | Ziele LLVM und WebAssembly: Speicher, Darstellung der Werte | Roc, Koka, Lean, Zig, Jai, Fil-C | Roc, Koka und Lean zählen Verweise, Zig und Jai überlassen den Speicher dem Programm, Fil-C (ein Compiler für C und C++) fängt Speicherfehler zur Laufzeit ab |
-| Wertebereiche, Beweise über Index und Länge | Ada, Lean, Liquid Haskell | Ada prüft Bereiche zur Laufzeit, wo der Beweis fehlt, Lean und Liquid Haskell verlangen ihn beim Übersetzen |
+| Wertebereiche, Beweise über Index und Länge | Ada, Lean, Liquid Haskell, Rattle | Ada prüft Bereiche zur Laufzeit, wo der Beweis fehlt, Lean, Liquid Haskell und Rattle (Forschungsstand) verlangen ihn beim Übersetzen |
 | Typen als Werte, abhängige Typen | Lean, Idris | Werte und Typen in einem Namensraum |
 | Auswertung beim Übersetzen | Zig, Jai | gewöhnlicher Code läuft im Compiler und rechnet dort auch mit Typen |
 | Reinheit und Effekte im Typ | Koka, Haskell | der Effekt steht in der Signatur |
+| Asynchrone Abläufe: Fehler, Abbruch, Zeit in Tests | Effect, RxJS | Libraries für TypeScript, taugen also nicht als Vergleich für Syntax. Effect führt erwartete Fehler im Typ, RxJS arbeitet wie JUL mit push-basierten Streams, beide testen mit virtueller Zeit |
 | Ändern an Ort und Stelle bei unveränderlichen Werten | Koka, Lean, Roc | sparen die Kopie, wenn es nur einen Verweis gibt |
 | Benannte Argumente, Rest-Parameter | C#, Kotlin, Python, Julia | haben beides zugleich |
 | Zahlen: große Integer, Brüche | Scheme/Racket, Clojure, Python | Integer ohne Überlauf, Brüche in Sprache oder Standardbibliothek |
