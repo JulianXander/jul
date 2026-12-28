@@ -62,7 +62,8 @@ Mehr dazu: [Verzweigung](../tutorial/04-verzweigung.md)
 Ganze Zahlen sind beliebig groß, Brüche exakt. Gerundet wird nur mit `Float`, geschrieben mit `f`.
 
 ```jul live
-log(equal(add(0.1 0.2) 0.3))
+log(add(0.1 0.2))
+log(add(1/3 1/3))
 log(addFloat(0.1f 0.2f))
 log(multiply(9007199254740991 9007199254740991))
 ```

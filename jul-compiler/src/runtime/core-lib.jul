@@ -118,7 +118,7 @@ LessFloat = native(
 	§
 )
 PositiveInteger = GreaterInteger(0)
-# Ein Bruch, der keine ganze Zahl ist, immer gekürzt. Entsteht aus einem Literal (0.5) oder durch Rechnen (divide(1 3)).
+# Ein Bruch, der keine ganze Zahl ist, immer gekürzt. Entsteht aus einem Literal (0.5, 1/3) oder durch Rechnen.
 Fraction = native(
 	Type
 	§Fraction§

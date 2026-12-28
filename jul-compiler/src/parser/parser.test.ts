@@ -44,8 +44,61 @@ const expectTextValue = reportAtCaller((code: string, expected: string) => {
 	expect(value).to.equal(expected);
 });
 
+/** Der Wert eines Zahlenliterals als [Zähler, Nenner], ein Integer hat den Nenner 1. */
+const expectRational = reportAtCaller((code: string, numerator: bigint, denominator: bigint) => {
+	const { errors, expressions } = parseCode(code, 'dummy.jul').syntax;
+	expect(errors).to.deep.equal([]);
+	const literal = expressions?.[0];
+	const actual = literal?.type === 'fraction'
+		? [literal.numerator, literal.denominator]
+		: literal?.type === 'integer'
+			? [literal.value, 1n]
+			: literal?.type;
+	expect(actual).to.deep.equal([numerator, denominator]);
+	expect(literal?.endColumnIndex).to.equal(code.length);
+});
+
 describe('Parser', () => {
 	//#region Literale und Schreibweisen
+	it('fraction-literal', () => {
+		expectRational('1/3', 1n, 3n);
+	});
+	it('fraction-literal-negative', () => {
+		expectRational('-7/6', -7n, 6n);
+	});
+	it('fraction-literal-is-reduced', () => {
+		expectRational('2/6', 1n, 3n);
+	});
+	it('fraction-literal-with-integer-value', () => {
+		expectRational('4/2', 2n, 1n);
+	});
+	it('fraction-literal-beyond-the-safe-range', () => {
+		expectRational('1/9007199254740993', 1n, 9007199254740993n);
+	});
+	it('fraction-literal-with-denominator-0', () => {
+		const { errors, expressions } = parseCode('1/0', 'dummy.jul').syntax;
+		expect(expressions?.[0]?.type).to.equal('integer');
+		expect(errors).to.deep.equal([{
+			code: ErrorCode.invalidNumber,
+			message: 'the denominator of a fraction can not be 0',
+			startRowIndex: 0,
+			startColumnIndex: 0,
+			endRowIndex: 0,
+			endColumnIndex: 3,
+		}]);
+	});
+	it('access-on-a-fraction-literal', () => {
+		const { errors, expressions } = parseCode('1/3/numerator', 'dummy.jul').syntax;
+		expect(errors).to.deep.equal([]);
+		const access = expressions?.[0];
+		expect(access?.type === 'access' && access.source.type).to.equal('fraction');
+	});
+	it('index-behind-a-name-is-no-fraction-literal', () => {
+		const { errors, expressions } = parseCode('a/1/3', 'dummy.jul').syntax;
+		expect(errors).to.deep.equal([]);
+		const access = expressions?.[0];
+		expect(access?.type === 'access' && access.source.type).to.equal('access');
+	});
 	// Ohne result wird nur geprüft, dass fehlerfrei geparst wird. Das reicht für
 	// Schreibweisen, deren AST anderswo schon abgedeckt ist.
 	it('reference-true', () => {

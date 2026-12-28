@@ -1,6 +1,8 @@
 import { expect } from 'chai';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { inspect } from 'util';
+import { parseCode } from '../parser/parser.js';
 import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../test-util.js';
 import * as runtime from './runtime.js';
 import {
@@ -14,6 +16,18 @@ import {
 function fraction(numerator: number, denominator: number): runtime._Fraction {
 	return new runtime._Fraction(numerator, denominator);
 }
+
+describe('Darstellung eines Bruchs', () => {
+	it('im Text mit Schrägstrich', () => {
+		expect(`${fraction(1, 3)}`).to.equal('1/3');
+	});
+	it('im Text als Dezimalzahl, wenn er eine ist', () => {
+		expect(`${fraction(-3, 8)}`).to.equal('-0.375');
+	});
+	it('in der Konsole von Node, auch verschachtelt', () => {
+		expect(inspect([fraction(1, 3), { half: fraction(1, 2) }])).to.equal('[ 1/3, { half: 0.5 } ]');
+	});
+});
 
 //#region kanonische Integer
 
@@ -902,6 +916,17 @@ describe('Eigenschaften', () => {
 		expectForRandomValues(values => {
 			JSON.parse(toJson(values.json(3) as runtime.RuntimeType) as string);
 			return true;
+		});
+	});
+	it('ein Bruch als Text ist ein Literal mit demselben Wert', () => {
+		expectForRandomValues(values => {
+			const value = values.rational();
+			const { errors, expressions } = parseCode(`${value}`, 'dummy.jul').syntax;
+			const literal = expressions?.[0];
+			return !errors.length
+				&& (literal?.type === 'fraction'
+					? equal(divide(_toCanonicalInteger(literal.numerator), _toCanonicalInteger(literal.denominator)), value)
+					: literal?.type === 'integer' && equal(_toCanonicalInteger(literal.value), value));
 		});
 	});
 	it('jeder gerechnete Bruch ist gekürzt', () => {

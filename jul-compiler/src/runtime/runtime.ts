@@ -1250,6 +1250,9 @@ export type RuntimeType =
 	| CustomType
 	;
 
+/** Unter diesem Schlüssel sucht console.log in Node die Darstellung eines Objekts, auch verschachtelt. */
+const nodeInspectSymbol = /*#__PURE__*/ Symbol.for('nodejs.util.inspect.custom');
+
 /**
  * Ein Bruch, immer gekürzt: Zähler und Nenner teilerfremd, Nenner größer als 1, Vorzeichen im Zähler. Darauf beruhen
  * equal und der Typ Decimal. Erzeugt wird er nur von normalizeRational und aus einem Literal, das der Parser
@@ -1260,6 +1263,15 @@ export class _Fraction {
 		readonly numerator: RuntimeInteger,
 		readonly denominator: RuntimeInteger,
 	) { }
+
+	/** Für die Interpolation in einem Text. */
+	toString(): string {
+		return _fractionToString(this);
+	}
+
+	[nodeInspectSymbol](): string {
+		return _fractionToString(this);
+	}
 }
 
 /**
@@ -2751,10 +2763,10 @@ function toDecimalText(numerator: bigint, denominator: bigint): string | undefin
 	return `${isNegative ? '-' : ''}${digits.slice(0, -decimalPlaces)}.${digits.slice(-decimalPlaces)}`;
 }
 
-/** Ein Bruch in JUL-Schreibweise. Für 1/3 gibt es kein Literal, dort steht der Aufruf, der ihn liefert. */
+/** Ein Bruch als Literal: 0.5, wenn er eine Dezimaldarstellung hat, sonst 1/3. */
 export function _fractionToString(value: { readonly numerator: RuntimeInteger; readonly denominator: RuntimeInteger; }): string {
 	return toDecimalText(_toBigInt(value.numerator), _toBigInt(value.denominator))
-		?? `divide(${value.numerator} ${value.denominator})`;
+		?? `${value.numerator}/${value.denominator}`;
 }
 
 /**

@@ -43,7 +43,6 @@ Handwerk ist stark, die Semantik noch nicht belastbar.
 „Kein Fehler statt falscher Fehler“ ist vertretbar, aber der Rückfall auf `Any` passiert an
 Stellen, die der Nutzer nicht vorhersehen kann:
 
-- `1/2` wird still zu `Any`.
 - Parametertypen, die sich auf frühere Parameter beziehen, werden bei benannten Argumenten nicht
   geprüft.
 - `Any` hat drei Bedeutungen (unbekannt, bewusst permissiv, „schon kaputt, sei still“); nach einem
@@ -87,7 +86,6 @@ heute nur der Lauf gegen yugioh.
 
 ### 5. Syntaxfallen und Parser-Meldungen
 
-- `/` ist Pfad- und Indexoperator zugleich, `1/2` bedeutet still etwas anderes als erwartet.
 - In 7 von 14 invaliden Snippets sieht der Nutzer nur `multilineParser should parse until end of
   row`, andere Meldungen leaken Kombinatornamen. Das verstößt gegen die eigene Regel „Meldungen
   sprechen vom Quelltext“ und trifft genau den Einstieg.

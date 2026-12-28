@@ -4986,7 +4986,7 @@ n/1`, {
 					"code": ErrorCode.dereferenceFailed,
 					"endColumnIndex": 3,
 					"endRowIndex": 1,
-					"message": "Failed to dereference index 1 in type 5. An index needs a List.",
+					"message": "Failed to dereference index 1 in type 5. An index needs a List. Use divide to divide numbers.",
 					"startColumnIndex": 2,
 					"startRowIndex": 1,
 				},
@@ -12611,6 +12611,24 @@ describe('Fraction', () => {
 	});
 	it('1/3 ist kein Decimal', () => {
 		expectErrorCodes('x: Decimal = divide(1 3)', [ErrorCode.definitionTypeMismatch]);
+	});
+	it('Bruchliteral hat den Typ des Bruchs', () => {
+		expectErrorCodes('a: 1/3 = divide(1 3)\nb: Decimal = 1/2\nc: 0.5 = 2/4\nd: Integer = 4/2', []);
+	});
+	it('Bruchliteral ohne Dezimaldarstellung ist kein Decimal', () => {
+		expectErrorCodes('x: Decimal = 1/3', [ErrorCode.definitionTypeMismatch]);
+	});
+	it('Meldung nennt einen Bruch in der Schreibweise des Literals', () => {
+		expectCheck('x: 5 = divide(-1 3)', {
+			errors: [{
+				code: ErrorCode.definitionTypeMismatch,
+				message: 'Definition type mismatch.\nCan not assign -1/3 to 5.',
+				startRowIndex: 0,
+				startColumnIndex: 0,
+				endRowIndex: 0,
+				endColumnIndex: 19,
+			}],
+		});
 	});
 	it('Zähler und Nenner sind lesbar', () => {
 		expectErrorCodes('f = (x: Fraction) -> NonZeroInteger => x/numerator\ng = (x: Decimal) -> GreaterInteger(1) => x/denominator', []);

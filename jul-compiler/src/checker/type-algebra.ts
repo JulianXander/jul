@@ -45,6 +45,7 @@ import {
 	builtinEmpty,
 	builtinError,
 	builtinFloat,
+	builtinFraction,
 	builtinInteger,
 	builtinNever,
 	builtinText,
@@ -7770,16 +7771,19 @@ function canHaveIndexes(rawType: CompileTimeType): boolean {
 }
 
 /**
- * Fehlt die Position index in jedem Wert nachweislich? notList: Die Art trägt keine Positionen, outOfRange:
+ * Fehlt die Position index in jedem Wert nachweislich? notList: Die Art trägt keine Positionen, number: wie
+ * notList, und jeder Wert ist eine Zahl, gemeint war also wohl eine Division (a/3), outOfRange:
  * Die Länge steht fest und reicht nicht. undefined: Die Position kann da sein.
  */
-export function getIndexAbsence(rawSource: CompileTimeType, index: number): 'notList' | 'outOfRange' | undefined {
+export function getIndexAbsence(rawSource: CompileTimeType, index: number): 'notList' | 'number' | 'outOfRange' | undefined {
 	const bound = upperBoundOf(rawSource);
 	if (dereferenceIndexFromObject(index, bound) !== undefined) {
 		return undefined;
 	}
 	if (!canHaveIndexes(bound)) {
-		return 'notList';
+		return checkAssignability(bound, createNormalizedUnionType([builtinInteger, builtinFraction])).assignable === 'yes'
+			? 'number'
+			: 'notList';
 	}
 	return hasKnownLength(bound)
 		? 'outOfRange'

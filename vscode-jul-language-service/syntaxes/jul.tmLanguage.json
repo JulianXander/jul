@@ -14,6 +14,10 @@
       "patterns": [
         {
           "name": "constant.numeric",
+          "match": "(?<![\\w/\\])§])-?[0-9]+/[0-9]+"
+        },
+        {
+          "name": "constant.numeric",
           "match": "-?[0-9]+(\\.[0-9]+)?(f?)",
           "captures": {
             "2": {

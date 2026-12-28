@@ -623,3 +623,15 @@
 2026-12-27 18:32:46	245ade65	jul-compiler 245ade65	ADV-DEV-56627	yugioh	signatureHelp	597	0.06	0.15	3.31	Aufruf eines Parameters, Schritte 2 bis 4
 2026-12-27 18:32:46	245ade65	jul-compiler 245ade65	ADV-DEV-56627	yugioh	documentSymbol	3	9.85	10.90	10.90	Aufruf eines Parameters, Schritte 2 bis 4
 2026-12-27 18:32:46	245ade65	jul-compiler 245ade65	ADV-DEV-56627	yugioh	semanticTokens	3	11.17	13.41	13.41	Aufruf eines Parameters, Schritte 2 bis 4
+2026-12-28 18:29:52	199673f0+	jul-compiler 199673f0+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	53	12.44	398.69	2966.14	Bruchliterale
+2026-12-28 18:29:52	199673f0+	jul-compiler 199673f0+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	415.36	474.45	474.45	Bruchliterale
+2026-12-28 18:29:52	199673f0+	jul-compiler 199673f0+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	375.31	402.77	402.77	Bruchliterale
+2026-12-28 18:29:52	199673f0+	jul-compiler 199673f0+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1046.63	1090.84	1090.84	Bruchliterale
+2026-12-28 18:29:52	199673f0+	jul-compiler 199673f0+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	384.61	491.64	491.64	Bruchliterale
+2026-12-28 18:29:52	199673f0+	jul-compiler 199673f0+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	820.64	872.37	872.37	Bruchliterale
+2026-12-28 18:29:52	199673f0+	jul-compiler 199673f0+	ADV-DEV-56627	yugioh	hover	600	0.09	0.19	0.76	Bruchliterale
+2026-12-28 18:29:52	199673f0+	jul-compiler 199673f0+	ADV-DEV-56627	yugioh	definition	600	0.06	0.11	0.25	Bruchliterale
+2026-12-28 18:29:52	199673f0+	jul-compiler 199673f0+	ADV-DEV-56627	yugioh	completion	600	2.13	3.09	8.15	Bruchliterale
+2026-12-28 18:29:52	199673f0+	jul-compiler 199673f0+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.16	1.07	Bruchliterale
+2026-12-28 18:29:52	199673f0+	jul-compiler 199673f0+	ADV-DEV-56627	yugioh	documentSymbol	3	8.51	9.78	9.78	Bruchliterale
+2026-12-28 18:29:52	199673f0+	jul-compiler 199673f0+	ADV-DEV-56627	yugioh	semanticTokens	3	12.40	13.35	13.35	Bruchliterale

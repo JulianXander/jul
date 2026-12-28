@@ -33,6 +33,11 @@ export function formatValue(value, nested = false, depth = 0) {
 	if (Array.isArray(value)) {
 		return `[${value.map(element => formatValue(element, true, depth + 1)).join(' ')}]`;
 	}
+	// Eine Klasse der Runtime mit eigener Darstellung (Bruch), derselbe Weg wie in der Konsole von Node.
+	const inspect = value[Symbol.for('nodejs.util.inspect.custom')];
+	if (typeof inspect === 'function') {
+		return inspect.call(value);
+	}
 	const entries = Object.entries(value);
 	if (!entries.length) {
 		return '<Typ>';

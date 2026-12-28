@@ -10,6 +10,24 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Bruchliteral `1/3` (28.12.2026)
+
+- **Angenommen.** Zwei ganze Zahlen mit `/` dazwischen sind ein Bruch, gekürzt wie `0.50`: `2/6` ist `1/3`, `4/2` der
+  Integer 2. Das Vorzeichen steht vor dem Zähler, `1/0` ist ein Fehler.
+- **Anlass:** Für 1/3 gab es kein Literal. Meldungen zeigten `divide(1 3)`, `log` das JS-Objekt und die Interpolation
+  `[object Object]`.
+- **Begründung:** Die Schreibweise war frei, ein Index auf eine Zahl ist immer ein Fehler. Ob `/` ein Bruch oder ein
+  Zugriff ist, steht an der Stelle selbst: Links steht ein Zahlenliteral oder nicht.
+- **Anzeige überall gleich** (`log`, Interpolation, Hover, Meldungen): `0.5`, wenn es eine Dezimaldarstellung gibt, sonst
+  `1/3`. Beides ist ein Literal mit demselben Wert, geprüft über zufällige Brüche in `runtime.test.ts`. Mit Punkt ist es
+  ein `Decimal`, mit `/` nicht. Browser-Konsolen zeigen weiter das Objekt, sie werten die Darstellung für Node nicht aus.
+- **Kosten:** `/` hat zwei Bedeutungen, und `a/3` sieht nach einer Division aus. Der Checker meldet das bei einer Zahl
+  und nennt `divide`, bei `Any` nicht. 0.5 hat zwei Schreibweisen, ein Verbot von `1/2` wäre die schlechtere Ausnahme.
+- **Verworfen:**
+  - `divide(1 3)` in `log` und Meldungen, `1/3` nur im Text: zwei Darstellungen für einen Wert.
+  - `0.333…` oder gerundet: verschweigt, dass der Wert exakt ist. `0.(3)`: kaum bekannt, bei 1/97 96 Stellen lang.
+  - `1/1024` ab einer Länge mit `/` statt als Dezimalzahl: Die Anzeige sagte nicht mehr, ob es ein `Decimal` ist.
+
 ## Typ-Ids wachsen ohne Obergrenze (28.12.2026)
 
 - **Anlass:** Ab Id 2^26 merkten sich `Or` und `And` ihre Ergebnisse nicht mehr, im Language Server nach rund 2.200 Neuprüfungen
@@ -369,7 +387,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   `Decimal` statt `Rational`. Damit gilt `parseJson(toJson(x)) = x` mit demselben Typ, geprüft über zufällige Werte in
   `runtime.test.ts`. `add`, `subtract` und `multiply` führen aus den Dezimalzahlen nicht hinaus und sagen das im
   Rückgabetyp, sonst bräuchte jeder gerechnete Wert vor `toJson` eine Verzweigung.
-- **Anzeige:** `0.5`, und für einen Bruch ohne Dezimaldarstellung `divide(1 3)`, der Ausdruck, der ihn liefert.
+- **Anzeige:** als Literal, siehe „Bruchliteral `1/3`“.
 - **Verworfen:**
   - Beim Record bleiben, mit engeren Feldern (`NonZeroInteger`, `GreaterInteger(1)`) und `Rational` in `subtract`:
     kleiner, aber `2/4` bliebe ein Bruch, und die JSON-Form hinge vom Wert ab.

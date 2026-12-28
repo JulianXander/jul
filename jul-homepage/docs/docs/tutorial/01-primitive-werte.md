@@ -57,14 +57,15 @@ log(text)
 
 ## Zahlen
 
-Ganze Zahlen sind `Integer`. Eine Kommazahl ohne Endung ist exakt: `0.5` ist der Bruch `1/2`
-(`Fraction`), `2.0` der Integer `2`. Mit `f` am Ende wird sie zum Gleitkommawert `Float`, für den es
+Ganze Zahlen sind `Integer`. Brüche (`Fraction`) sind exakt und stehen als `1/3` oder als Kommazahl:
+`0.5` ist dasselbe wie `1/2`, `2.0` der Integer `2`. Mit `f` am Ende wird eine Zahl zum Gleitkommawert `Float`, für den es
 eigene Rechenfunktionen gibt. `divide` rechnet exakt und liefert einen Bruch, wenn das Ergebnis nicht
 ganz ist.
 
 ```jul live
 log(add(1 2))
 log(add(0.5 0.25))
+log(add(1/3 1/6))
 log(multiply(3 4))
 log(multiplyFloat(2.5f 2f))
 log(divide(6 3))

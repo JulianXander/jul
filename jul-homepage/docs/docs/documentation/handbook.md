@@ -959,7 +959,7 @@ test2 = false
 | Typ | Werte | Beispiel |
 |---|---|---|
 | `Integer` | ganze Zahlen beliebiger Größe | `4` |
-| `Fraction` | exakte Brüche, die keine ganze Zahl sind | `0.5`, `divide(1 3)` |
+| `Fraction` | exakte Brüche, die keine ganze Zahl sind | `0.5`, `1/3` |
 | `Decimal` | jede `Fraction`, die sich exakt als Dezimalzahl schreiben lässt | `0.5` |
 | `Rational` | `Or(Integer Fraction)` | `4`, `0.5` |
 | `Float` | 64-Bit-Fließkommazahlen | `4f`, `0.5f` |
@@ -995,15 +995,25 @@ im Jul-Code ändert sich nichts. Liegt der Bereich einer Rechnung laut Typ siche
 Grenzen wie oben), entfällt die Prüfung auf Überlauf.
 
 #### Fraction
-Eine Zahl mit Dezimalpunkt und ohne `f` ist ein exakter Bruch, kein Float. Der Compiler kürzt ihn,
-ein Bruch mit Nenner 1 ist ein Integer.
+Zwei ganze Zahlen mit `/` dazwischen, ohne Leerzeichen, sind ein exakter Bruch, ebenso eine Zahl mit
+Dezimalpunkt und ohne `f`. Der Compiler kürzt ihn, ein Bruch mit Nenner 1 ist ein Integer.
 ```
 a = 0.5    # Fraction, Zähler 1, Nenner 2
 b = 0.50   # dasselbe wie 0.5
 c = 2.0    # Integer 2
 d = -0.5   # Zähler -1, Nenner 2
 e = 0.5f   # Float
+f = 1/3    # Zähler 1, Nenner 3
+g = 2/6    # dasselbe wie 1/3
+h = 1/2    # dasselbe wie 0.5
+i = 4/2    # Integer 2
 ```
+Ein Bruch wird als Dezimalzahl angezeigt, wenn er eine ist, sonst mit `/`: `1/2` als `0.5`, `2/6` als
+`1/3`. Das gilt für `log`, in einem Text mit `§(…)` und in Fehlermeldungen.
+
+Nur zwischen zwei Zahlen bildet `/` einen Bruch. Hinter einem Namen ist es ein Zugriff: `list/3` ist
+das dritte Element. Zum Rechnen mit Variablen dient `divide(a 3)`.
+
 `Fraction` ist ein eigener Typ, kein Record. Zähler und Nenner liest man mit `x/numerator`
 (`NonZeroInteger`, trägt das Vorzeichen) und `x/denominator` (`GreaterInteger(1)`). Ein Bruch entsteht
 aus einem Literal oder durch Rechnen, ein Record mit denselben Feldern ist keiner:
@@ -1014,10 +1024,10 @@ wrong: Fraction = [numerator = 1 denominator = 2]  # Fehler
 
 #### Decimal
 `Decimal` ist jede `Fraction`, die sich exakt als Dezimalzahl schreiben lässt: Ihr Nenner hat nur die
-Primfaktoren 2 und 5. Jedes Bruchliteral ist ein `Decimal`, `divide(1 3)` nicht.
+Primfaktoren 2 und 5. `0.5` und `1/2` sind ein `Decimal`, `1/3` nicht.
 ```
 a: Decimal = 0.5            # ok
-b: Decimal = divide(1 3)    # Fehler
+b: Decimal = 1/3            # Fehler
 ```
 `add`, `subtract` und `multiply` liefern für Integer und Decimals wieder einen Integer oder einen
 Decimal. `divide` liefert `Rational`.
@@ -1028,7 +1038,7 @@ und `divide` rechnen exakt mit `Rational` und liefern einen Integer, wo das Erge
 ```
 x = add(0.5 1)      # 1.5
 y = add(0.5 0.5)    # Integer 1
-z = divide(1 3)     # Zähler 1, Nenner 3
+z = divide(1 3)     # 1/3
 ```
 
 #### Float

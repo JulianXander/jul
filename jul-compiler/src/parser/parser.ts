@@ -1899,6 +1899,8 @@ function simpleExpressionBaseParser(
 }
 
 const numberRegex = /-?(0|[1-9][0-9]*)(\.[0-9]+)?f?/y;
+/** Ein Bruch aus zwei ganzen Zahlen. Hinter einem Namen ist / dagegen ein Zugriff, dort beginnt keine Zahl. */
+const fractionRegex = /(-?(?:0|[1-9][0-9]*))\/(0(?![0-9])|[1-9][0-9]*)/y;
 const invalidNumberError = { code: ErrorCode.invalidNumber, message: 'not a valid number' };
 
 function numberParser(
@@ -1951,44 +1953,59 @@ function numberParser(
 	const decimalSeparatorIndex = parsed.indexOf('.');
 	if (decimalSeparatorIndex > 0) {
 		const numberOfDecimalPlaces = (parsed.length - 1) - decimalSeparatorIndex;
-		const normalized = normalizeRational(BigInt(parsed.replace('.', '')), 10n ** BigInt(numberOfDecimalPlaces));
-		return {
-			hasParsed: true,
-			endRowIndex: startRowIndex,
-			endColumnIndex: endColumnIndex,
-			parsed: typeof normalized !== 'object'
-				? {
-					type: 'integer',
-					// Im Syntaxbaum bleiben Integer bigint, kanonisch ist nur die Laufzeitdarstellung
-					value: BigInt(normalized),
-					startRowIndex: startRowIndex,
-					startColumnIndex: startColumnIndex,
-					endRowIndex: startRowIndex,
-					endColumnIndex: endColumnIndex,
-				}
-				: {
-					type: 'fraction',
-					numerator: BigInt(normalized.numerator),
-					denominator: BigInt(normalized.denominator),
-					startRowIndex: startRowIndex,
-					startColumnIndex: startColumnIndex,
-					endRowIndex: startRowIndex,
-					endColumnIndex: endColumnIndex,
-				},
-		};
+		return createRationalResult(BigInt(parsed.replace('.', '')), 10n ** BigInt(numberOfDecimalPlaces), startRowIndex, startColumnIndex, endColumnIndex);
 	}
+	fractionRegex.lastIndex = startColumnIndex;
+	const fractionMatch = fractionRegex.exec(row!);
+	if (fractionMatch) {
+		return createRationalResult(BigInt(fractionMatch[1]!), BigInt(fractionMatch[2]!), startRowIndex, startColumnIndex, startColumnIndex + fractionMatch[0].length);
+	}
+	return createRationalResult(BigInt(parsed), 1n, startRowIndex, startColumnIndex, endColumnIndex);
+}
+
+/** Das Literal eines gekürzten Bruchs, bei ganzzahligem Wert ein Integer. */
+function createRationalResult(
+	numerator: bigint,
+	denominator: bigint,
+	rowIndex: number,
+	startColumnIndex: number,
+	endColumnIndex: number,
+): ParserResult<NumberLiteral> {
+	const position = {
+		startRowIndex: rowIndex,
+		startColumnIndex: startColumnIndex,
+		endRowIndex: rowIndex,
+		endColumnIndex: endColumnIndex,
+	};
+	// Mit dem Nenner 0 gibt es keinen Wert, im Syntaxbaum steht dann der Zähler.
+	const isValid = denominator !== 0n;
+	const normalized = isValid && denominator !== 1n
+		? normalizeRational(numerator, denominator)
+		: numerator;
 	return {
 		hasParsed: true,
-		endRowIndex: startRowIndex,
+		endRowIndex: rowIndex,
 		endColumnIndex: endColumnIndex,
-		parsed: {
-			type: 'integer',
-			value: BigInt(parsed),
-			startRowIndex: startRowIndex,
-			startColumnIndex: startColumnIndex,
-			endRowIndex: startRowIndex,
-			endColumnIndex: endColumnIndex,
-		},
+		parsed: typeof normalized !== 'object'
+			? {
+				type: 'integer',
+				// Im Syntaxbaum bleiben Integer bigint, kanonisch ist nur die Laufzeitdarstellung
+				value: BigInt(normalized),
+				...position,
+			}
+			: {
+				type: 'fraction',
+				numerator: BigInt(normalized.numerator),
+				denominator: BigInt(normalized.denominator),
+				...position,
+			},
+		errors: isValid
+			? undefined
+			: [{
+				code: ErrorCode.invalidNumber,
+				message: 'the denominator of a fraction can not be 0',
+				...position,
+			}],
 	};
 }
 

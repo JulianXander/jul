@@ -989,3 +989,9 @@
 2026-12-28 18:09:20	c98b8842+	-	ADV-DEV-56627	yugioh	parse+check	1	28292.26	28292.26	28292.26	Duplikate einer Union über Hash statt paarweise
 2026-12-28 18:09:20	c98b8842+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1762.58	1825.80	1825.80	Duplikate einer Union über Hash statt paarweise
 2026-12-28 18:09:20	c98b8842+	-	ADV-DEV-56627	yugioh	parse	10	120.88	128.08	128.08	Duplikate einer Union über Hash statt paarweise
+2026-12-28 18:21:02	199673f0	-	ADV-DEV-56627	yugioh	parse+check	1	29623.55	29623.55	29623.55	vor Bruchliteralen
+2026-12-28 18:21:02	199673f0	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1834.38	1994.00	1994.00	vor Bruchliteralen
+2026-12-28 18:21:02	199673f0	-	ADV-DEV-56627	yugioh	parse	10	120.79	140.75	140.75	vor Bruchliteralen
+2026-12-28 18:28:38	199673f0+	-	ADV-DEV-56627	yugioh	parse+check	1	31872.54	31872.54	31872.54	Bruchliterale
+2026-12-28 18:28:38	199673f0+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1898.75	2019.01	2019.01	Bruchliterale
+2026-12-28 18:28:38	199673f0+	-	ADV-DEV-56627	yugioh	parse	10	123.84	174.01	174.01	Bruchliterale

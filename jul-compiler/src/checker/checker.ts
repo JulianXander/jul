@@ -3782,9 +3782,11 @@ function inferType(
 							const baseMessage = `Failed to dereference index ${nestedKey.name} in type ${upperBoundToString(rawSourceType, 0, 0)}`;
 							errors.push({
 								code: ErrorCode.dereferenceFailed,
-								message: absence === 'notList'
-									? `${baseMessage}. An index needs a List.`
-									: baseMessage,
+								message: absence === 'number'
+									? `${baseMessage}. An index needs a List. Use divide to divide numbers.`
+									: absence === 'notList'
+										? `${baseMessage}. An index needs a List.`
+										: baseMessage,
 								startRowIndex: nestedKey.startRowIndex,
 								startColumnIndex: nestedKey.startColumnIndex,
 								endRowIndex: nestedKey.endRowIndex,

@@ -123,9 +123,12 @@ log(werte/1)
 
 `syntax` · `error` · `not a valid number`
 
-Der Zahlenliteral-Aufbau stimmt nicht. Gültig sind ganze Zahlen (`42`), negative Zahlen (`-7`), Dezimalzahlen (`1.5`) und Float-Literale mit angehängtem `f` (`1.5f`). Führende Nullen sind nicht erlaubt.
+Der Zahlenliteral-Aufbau stimmt nicht. Gültig sind ganze Zahlen (`42`), negative Zahlen (`-7`), Dezimalzahlen (`1.5`), Brüche (`1/3`) und Float-Literale mit angehängtem `f` (`1.5f`). Führende Nullen sind nicht erlaubt.
 
 Ein Float-Literal über rund 1,8 · 10^308 ist zu groß für einen `Float`, die Meldung ist dann `number is too large for Float`.
+
+Der Nenner eines Bruchs darf nicht 0 sein (`1/0`), die Meldung ist dann
+`the denominator of a fraction can not be 0`.
 
 ### JUL1013 — Ungültige Sprachkennung {#jul1013}
 
@@ -2165,6 +2168,17 @@ dict/1
 
 ```text
 Failed to dereference index 1 in type [key: 5]. An index needs a List.
+```
+
+Hinter einem Namen ist `/` immer ein Zugriff, auch wenn der Wert eine Zahl ist. Zum Dividieren dient
+`divide`:
+
+```jul
+half = (n: Integer) => n/2
+```
+
+```text
+Failed to dereference index 2 in type Integer. An index needs a List. Use divide to divide numbers.
 ```
 
 ### JUL5170 — Zirkuläre Typdefinition {#jul5170}

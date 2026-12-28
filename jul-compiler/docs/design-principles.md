@@ -123,7 +123,7 @@ Wo der Checker etwas nicht auflösen kann, fällt er zugunsten des Programms aus
 - **Bedingte Typen:** nicht auflösbarer Typ ⇒ Union aller Zweigergebnisse.
 - **Branching-Folding:** nur falten, wenn das Matching entscheidbar ist, sonst Union.
 - **Index auf eine Liste:** `liste/5` ergibt `Or([] X)`, weil die Länge nicht feststeht. Gemeldet wird nur, was
-  nachweislich falsch ist: `1/2`, denn eine Zahl hat keine Positionen, und `[1 2]/3`.
+  nachweislich falsch ist: `n/2` mit `n: Integer`, denn eine Zahl hat keine Positionen, und `[1 2]/3`.
 - **Branching ohne catchAll:** Exhaustive Pattern Matching wird **nicht erzwungen** — das würde bedingte Ausführung (if-ohne-else) verbieten und zu unsinnigen `() => undefined`-Fallbacks zwingen, wie in Rust, wo der Programmierer gegen die Sprache kämpft statt mit ihr zu arbeiten. Stattdessen gehört `Error` in den Rückgabetyp: ehrlich statt repressiv.
 
 #### Kosten
