@@ -116,7 +116,10 @@ Drei Paare werden leicht verwechselt:
   (`createIntersectionOfIntegerBounds`): `And(GreaterInteger(1) Not(2))` wird zu `GreaterInteger(2)`,
   `And(Integer Not(GreaterInteger(3)))` zu `LessInteger(4)`. `Not(GreaterFloat(2f))` nimmt nur ganze Zahlen im
   sicheren Bereich weg, denn die darüber sind keine Floats: `And(GreaterInteger(0) Not(GreaterFloat(2f)))` bleibt
-  deshalb stehen, `And(GreaterInteger(2) Not(GreaterFloat(2f)))` ist `GreaterInteger(9007199254740991)`. Eine Grenze, die erst der Aufrufer kennt, bleibt
+  deshalb stehen, `And(GreaterInteger(2) Not(GreaterFloat(2f)))` ist `GreaterInteger(9007199254740991)`. Decken die
+  Choices eines `Or` zusammen alle ganzen Zahlen ab, steht dafür `Integer`, auch wenn ein Bereich dazwischen als Float dasteht
+  (`collapseCoveringNumberRanges`): `Or(LessInteger(0) GreaterFloat(-1f) GreaterInteger(0))` wird zu
+  `Or(Integer GreaterFloat(-1f))`. Eine Grenze, die erst der Aufrufer kennt, bleibt
   stehen. Schreibweisen, die sich nicht zusammenfassen lassen (`Or(1 LessInteger(1))` und `LessInteger(2)`),
   bleiben wie geschrieben. Treffen sie aufeinander, bleibt nach fester Rangfolge die einfachere
   (`compareSpelling`).

@@ -1791,6 +1791,16 @@ describe('Gesetze der Typalgebra', () => {
 		expect(formatType(or([lessFloat(0), integerLiteral(0), greaterFloat(0)]))).to.equal('Float');
 		expect(formatType(or([lessFloat(0), greaterFloat(0), integerLiteral(1)]))).to.equal('Or(LessFloat(0f) GreaterFloat(0f))');
 	});
+	it('ein Float-Bereich zwischen zwei Bereichen ganzer Zahlen schließt die Lücke', () => {
+		expect(formatType(or([greaterFloat(-1), greaterInteger(0), lessInteger(0)]))).to.equal('Or(Integer GreaterFloat(-1f))');
+		// Die 1 fehlt.
+		expect(formatType(or([lessFloat(1), greaterInteger(1), lessInteger(0)]))).to.equal('Or(LessFloat(1f) GreaterInteger(1) LessInteger(0))');
+	});
+	it('And zweier Or, die alle ganzen Zahlen enthalten, ist in jeder Reihenfolge dasselbe', () => {
+		const first = or([lessFloat(-1), greaterInteger(-2), not(builtinFloat)]);
+		const second = or([greaterInteger(-1), lessInteger(-1), builtinFloat]);
+		expect(typeEquals(and([first, second]), and([second, first]))).to.equal(true);
+	});
 	it('jede Schreibweise eines Bereichs ganzer Zahlen ergibt denselben Typ', () => {
 		expectForRandomIntegerRanges(values => {
 			const { expected, spellings } = values.range();
@@ -2009,7 +2019,10 @@ describe('Gesetze der Typalgebra', () => {
 	});
 	it('Integer neben Float-Bereichen mit einer Lücke bleibt stehen', () => {
 		expect(choicesOf(or([builtinInteger, greaterFloat(0), lessFloat(0)]))).to.have.length(3);
-		expect(choicesOf(or([builtinFloat, greaterInteger(0), lessInteger(0)]))).to.have.length(3);
+	});
+	// Die 0 zwischen den Grenzen ist auch ein Float.
+	it('Float neben ganzen Zahlen ohne eine ergibt alle ganzen Zahlen', () => {
+		expect(or([builtinFloat, greaterInteger(0), lessInteger(0)])).to.equal(or([builtinInteger, builtinFloat]));
 	});
 	it('abgedeckte Zahlen neben einem anderen Typ', () => {
 		expect(or([greaterFloat(-1), builtinText, lessFloat(0)])).to.equal(or([builtinFloat, builtinText]));

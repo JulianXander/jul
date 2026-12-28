@@ -61,7 +61,6 @@
 	-tipp-simulation: eine datei zeichen für zeichen aufbauen und jedes präfix prüfen (wirft nicht, wird fertig), billig und nah am tippen im editor
 	-language server: hover, vervollständigung, definition und umbenennen an zufälligen stellen gültiger und veränderter dateien
 -ElementAt, LengthOf und WithElementAt zur laufzeit (runtime.ts): eine vereinigung als quelle und ein IndexRange als index ergeben Any bzw. Integer, der checker rechnet genauer. assume(x ElementAt(…)) prüft dort also zu wenig
--property "von zwei Schreibweisen derselben Zahlen bleibt immer dieselbe" (type-algebra) ist mit manchen seeds verletzt: npm run properties -- --seed 9038 --seconds 5
 -accumulate$ und retry$ (runtime.ts) verwendet niemand, in der core-lib deklarieren oder löschen
 -soundness-test (docs/testnetz.md), offen:
 	-generator um streams, regex, error-werte, prädikate als typ, assume und eigene generische funktionen (mehr als einen parameter zurückgeben oder im parametertyp nennen) erweitern

@@ -4760,16 +4760,6 @@ function collapseCoveringNumberRanges(choices: CompileTimeType[]): CompileTimeTy
 			? [family, ...choices.filter(choice => !covering.includes(choice))]
 			: undefined;
 
-	const integerChoices = transparentChoices.filter(choice => getIntegerRange(choice)?.isInteger);
-	const integerRange = unionOfIntegerRanges(integerChoices.map(choice => getIntegerRange(choice)!), true);
-	const collapsedIntegers = integerRange
-		&& integerRange.min === undefined
-		&& integerRange.max === undefined
-		? collapseTo(builtinInteger, integerChoices)
-		: undefined;
-	if (collapsedIntegers) {
-		return collapsedIntegers;
-	}
 	// Eine ganze Zahl ist auch als Integer geschrieben ein Float: Or(LessFloat(0f) 0 GreaterFloat(0f)) ist Float.
 	const getFloatIntervals = (choice: CompileTimeType) => {
 		const type = resolveAlias(choice);
@@ -4785,7 +4775,24 @@ function collapseCoveringNumberRanges(choices: CompileTimeType[]): CompileTimeTy
 			: undefined;
 	};
 	const floatChoices = transparentChoices.filter(getFloatIntervals);
-	const [firstInterval, ...otherIntervals] = uniteFloatIntervals(floatChoices.flatMap(choice => getFloatIntervals(choice)!));
+	const floatIntervals = uniteFloatIntervals(floatChoices.flatMap(choice => getFloatIntervals(choice)!));
+
+	// Umgekehrt enthält ein Float-Bereich ganze Zahlen: Or(LessInteger(0) GreaterFloat(-1f) GreaterInteger(0)) ist
+	// Or(Integer GreaterFloat(-1f)). Der Float-Bereich bleibt, er enthält noch mehr.
+	const integerChoices = transparentChoices.filter(choice => getIntegerRange(choice)?.isInteger);
+	const integerRange = unionOfIntegerRanges([
+		...integerChoices.map(choice => getIntegerRange(choice)!),
+		...floatIntervals.map(getIntegerRangeOfFloats),
+	].filter(range => !isEmptyIntegerRange(range)), true);
+	const collapsedIntegers = integerRange
+		&& integerRange.min === undefined
+		&& integerRange.max === undefined
+		? collapseTo(builtinInteger, integerChoices)
+		: undefined;
+	if (collapsedIntegers) {
+		return collapsedIntegers;
+	}
+	const [firstInterval, ...otherIntervals] = floatIntervals;
 	return firstInterval
 		&& !otherIntervals.length
 		&& firstInterval.min === allFloats.min
