@@ -110,6 +110,7 @@ import {
 import {
 	applyBranchHead,
 	createBranchCoverage,
+	findUncheckedHeadPart,
 	getBranchHead,
 	getBranchHeadOfFunction,
 	isCoverageExhausted,
@@ -2698,9 +2699,26 @@ function inferType(
 				const head = getBranchHeadOfFunction(getTypeInfo(checkContext.result, branch)?.type);
 				// Der Rest eines Rumpfs ist ein catchAll ohne Kopf, unerreichbar wie jeder andere.
 				const isRestOfBlock = branch.type === 'functionLiteral' && !!branch.isRestOfBlock;
+				const uncheckedPart = findUncheckedHeadPart(coverage, head);
+				if (uncheckedPart) {
+					const position = branch.type === 'functionLiteral'
+						? branch.params
+						: branch;
+					const { kind, headType, valueType } = uncheckedPart;
+					errors.push({
+						code: ErrorCode.branchHeadNotCheckable,
+						message: `This branch can not check for ${upperBoundToString(headType, 0, 1)}: at runtime every ${kind} matches, and the value can also be ${upperBoundToString(valueType, 0, 1)}.`,
+						startRowIndex: position.startRowIndex,
+						startColumnIndex: position.startColumnIndex,
+						endRowIndex: position.endRowIndex,
+						endColumnIndex: position.endColumnIndex,
+					});
+				}
 				const step = applyBranchHead(coverage, head);
 				coverage = step.coverage;
+				// Zur Laufzeit trifft ein solcher Kopf, auch wenn die Typen sich ausschließen.
 				if (step.unreachable
+					&& !uncheckedPart
 					&& !hasInvalidArgument(checkContext.result, args)) {
 					errors.push({
 						code: ErrorCode.unreachableBranch,

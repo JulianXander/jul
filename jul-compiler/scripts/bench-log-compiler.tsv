@@ -962,3 +962,6 @@
 2026-12-28 11:22:21	3765cf91+	-	ADV-DEV-56627	yugioh	parse+check	1	30238.30	30238.30	30238.30	createStream statt create$ und push
 2026-12-28 11:22:21	3765cf91+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1748.58	1995.66	1995.66	createStream statt create$ und push
 2026-12-28 11:22:21	3765cf91+	-	ADV-DEV-56627	yugioh	parse	10	133.07	147.44	147.44	createStream statt create$ und push
+2026-12-28 11:44:51	0fd2ad92+	-	ADV-DEV-56627	yugioh	parse+check	1	28428.30	28428.30	28428.30	Kopf nur, was die Laufzeit prüft (JUL5159)
+2026-12-28 11:44:51	0fd2ad92+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1784.19	1814.58	1814.58	Kopf nur, was die Laufzeit prüft (JUL5159)
+2026-12-28 11:44:51	0fd2ad92+	-	ADV-DEV-56627	yugioh	parse	10	127.74	140.22	140.22	Kopf nur, was die Laufzeit prüft (JUL5159)

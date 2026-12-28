@@ -184,30 +184,9 @@
 	take$ meldet sich nur ab, beendet die quelle nicht
 -jul-homepage/docs nachziehen: timeout bei httpTextRequest$/httpBlobRequest$, takeUntil$,
 	FiniteStream, delay$. JUL2800, JUL2900, JUL2901 und #ignore stehen schon in error-codes.md
--branch-muster dürfen nur verlangen, was die runtime prüft: _branch prüft bei Stream nur
-	instanceof StreamClass, bei Funktionen nur typeof function (runtime.ts, case 'stream' und
-	'function' im getTypeError). s ? (x: Stream(Text)) => … (y: Stream(Integer)) => … nimmt zur
-	laufzeit für jeden stream den ersten zweig, der checker verengt aber auf Stream(Text) und hält
-	den zweiten für erreichbar. funktionen genauso: der emitter schreibt für jeden funktionstyp nur
-	_Function, die runtime kennt den rückgabetyp nie und bei nativen funktionen auch die parameter
-	nicht
-	-regel: ein muster ist erlaubt, wenn laufzeitprojektion des musters geschnitten mit dem
-	 eingangstyp im mustertyp enthalten ist, sonst fehler. laufzeitprojektion: jeder stream wird
-	 zu "irgendein stream" (ohne ValueType und FiniteStream), jede funktion zu "irgendeine
-	 funktion", rekursiv durch dictionary-felder, tupel, listen und Or
-	-erlaubt: text ? (fixedText: Text) … (textStream: Stream(Text)) bei Or(Text Stream(Text)),
-	 ein alias wie PlayerInputSource (yugioh, feld mit funktionstyp) bei einem eingang, der ihn
-	 schon garantiert, FiniteStream bei einem schon endlichen eingang
-	-fehler: Stream(Text) neben Stream(Integer), zwei dictionary-muster, die sich nur in der
-	 signatur eines funktionsfelds unterscheiden, FiniteStream bei einem eingang, der nicht
-	 endlich ist (docs/stream-lifetimes.md)
-	-auch bei eingang Any ein fehler: der checker weiß sicher, dass die runtime die signatur nicht
-	 prüft, das muster sagt nachweislich etwas anderes als der code tut
-	-für muster, deren eingang nichts garantiert, braucht es "irgendeine funktion" als
-	 schreibweise, etwa Function = native(Type §_Function§). (...args: Any) :> Any taugt nicht,
-	 das heißt wegen der kontravarianz "nimmt alles an". für streams reicht Stream(Any)
-	-kosten je zweig: projektion, schnitt, getTypeError. vorher und nachher messen, branching ist
-	 in yugioh häufig
+-"irgendeine funktion" lässt sich nicht als typ schreiben: [() :> Any] ist bei eingang Any ein fehler (JUL5159), weil
+	die laufzeit die signatur nicht prüft. für streams geht Stream(Any). etwa Function = native(Type js§_Function§) in
+	der core-lib, sobald es jemand braucht
 -unerreichbar: ein kopf mit Any an einer stelle gilt dort nie als disjunkt (areTypesDisjoint), nach
 	erschöpfenden köpfen ist (first second) ? [Empty Text] [Integer Text] [Any Any] deshalb nicht
 	unerreichbar, mit first: Or([] Integer), second: Text. nur ein catchAll fragt, ob der rest leer ist

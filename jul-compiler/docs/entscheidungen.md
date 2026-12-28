@@ -10,6 +10,19 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Ein Branch-Kopf verlangt nur, was die Laufzeit prüft (28.12.2026)
+
+- **Anlass:** `x ? [Stream(Text)] => …` nahm bei `x: Or(Stream(Text) Stream(Integer))` auch den `Stream(Integer)`. Die Laufzeit
+  prüft nur, ob es ein Stream ist, der Checker verengte trotzdem auf `Stream(Text)`. Bei Funktionen dasselbe mit der Signatur.
+- **Es gilt:** Ein Kopf ist ein Fehler (JUL5159), wenn ein Wert seine Laufzeitprüfung besteht, ohne zu ihm zu gehören. Maßgeblich ist,
+  was nach den Zweigen davor noch ankommen kann. Erlaubt bleibt, was der Typ des Arguments garantiert: `[Stream(Text)]` bei
+  `Or(Text Stream(Text))`, oder Records, die ein anderes Feld unterscheidet.
+- **Verworfen: der Checker verengt nur auf das Prüfbare** (`[Stream(Text)]` gäbe `Stream(Or(Text Integer))`). Der Kopf sagte dann etwas
+  anderes, als im Zweig gilt.
+- **Verworfen: eine Warnung.** Der Zweig rechnet mit einem falschen Typ, das ist nie gewollt.
+- **Verworfen: Werttyp und Signatur zur Laufzeit mitführen.** Kostet bei jedem Stream und jeder Funktion, und Funktionen aus
+  JavaScript haben keine.
+
 ## `createStream` liefert Stream und Schreibfunktion (28.12.2026)
 
 - **Anlass:** `Stream` ist kovariant, das Builtin `push` nahm aber jeden Stream. Ein `Stream(Integer)`, beschrieben als

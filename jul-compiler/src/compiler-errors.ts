@@ -417,6 +417,12 @@ export enum ErrorCode {
 	 * einer Stelle, die zur Laufzeit ausgewertet wird. Dort wirft sie.
 	 */
 	typeFunctionEvaluated = 5158,
+	/**
+	 * Ein Branch-Kopf verlangt einen Werttyp eines Streams oder eine Signatur einer Funktion, die der Typ
+	 * des Arguments nicht schon garantiert. Die Laufzeit kennt beides nicht, der Kopf träfe auch Werte, die
+	 * nicht zu ihm gehören.
+	 */
+	branchHeadNotCheckable = 5159,
 	dereferenceFailed = 5160,
 	/**
 	 * Eine Definition nennt sich selbst, ohne dass ein datentragender Konstruktor dazwischenliegt.
@@ -586,6 +592,7 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.branchingFallback]: { type: 'type', severity: 'hint' },
 	[ErrorCode.ineffectiveNot]: { type: 'type', severity: 'warning' },
 	[ErrorCode.typeFunctionEvaluated]: { type: 'type', severity: 'error' },
+	[ErrorCode.branchHeadNotCheckable]: { type: 'type', severity: 'error' },
 	[ErrorCode.dereferenceFailed]: { type: 'type', severity: 'error' },
 	[ErrorCode.circularTypeDefinition]: { type: 'type', severity: 'error' },
 	[ErrorCode.regexInterpolationNotRegex]: { type: 'type', severity: 'error' },

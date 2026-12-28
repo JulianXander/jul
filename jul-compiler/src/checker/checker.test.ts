@@ -12573,3 +12573,141 @@ describe('Folgefehler einer Verzweigung', () => {
 		expectErrorCodes('f = (p: Foo) =>\n\tp ?\n\t\t[§x§] => 1\n\t\t() => 2', [ErrorCode.notDefined]);
 	});
 });
+
+//#region Köpfe, die die Laufzeit nicht prüfen kann
+
+// Zur Laufzeit ist ein Stream nur ein Stream und eine Funktion nur eine Funktion, Werttyp und Signatur
+// kennt sie nicht. Ein Kopf, der mehr verlangt, träfe auch Werte, die nicht zu ihm gehören.
+describe('Köpfe, die die Laufzeit nicht prüfen kann', () => {
+	const expectBranches = reportAtCaller((argumentType: string, heads: string[], errorCodes: ErrorCode[]) => {
+		expectErrorCodes(
+			`f = (x: ${argumentType}) =>\n\tx ?\n${heads.map((head, index) => `\t\t${head} => ${index}`).join('\n')}`,
+			errorCodes);
+	});
+	const notCheckable = ErrorCode.branchHeadNotCheckable;
+	it('Meldung', () => {
+		expectCheck(`f = (x: Or(Stream(Text) Stream(Integer))) =>
+	x ?
+		[Stream(Text)] => 1
+		() => 2`, {
+			errors: [{
+				code: notCheckable,
+				message: 'This branch can not check for Stream(Text): at runtime every stream matches, and the value can also be Stream(Or(Text Integer)).',
+				startRowIndex: 2,
+				startColumnIndex: 2,
+				endRowIndex: 2,
+				endColumnIndex: 16,
+			}],
+		});
+	});
+	it('Stream mit engerem Werttyp', () => {
+		expectBranches('Stream(Or(Text Integer))', ['[Stream(Text)]', '()'], [notCheckable]);
+	});
+	it('Stream mit fremdem Werttyp ist nicht unerreichbar, sondern trifft', () => {
+		expectBranches('Stream(Text)', ['[Stream(Integer)]', '()'], [notCheckable]);
+	});
+	it('benannter Parameter als Kopf', () => {
+		expectBranches('Stream(Or(Text Integer))', ['(text$: Stream(Text))', '()'], [notCheckable]);
+	});
+	it('FiniteStream bei einem Stream, der vielleicht nicht endet', () => {
+		expectBranches('Stream(Text)', ['[FiniteStream(Text)]', '()'], [notCheckable]);
+	});
+	it('FiniteStream bei einem Stream, der endet', () => {
+		expectBranches('Or(Text FiniteStream(Text))', ['[FiniteStream(Text)]', '()'], []);
+	});
+	it('Stream neben anderen Typen', () => {
+		expectBranches('Or(Text Stream(Text))', ['[Text]', '[Stream(Text)]'], []);
+		expectBranches('Or(Text Stream(Text))', ['[Stream(Text)]', '[Text]'], []);
+	});
+	it('Stream(Any) trifft jeden Stream', () => {
+		expectBranches('Or(Text Stream(Or(Text Integer)))', ['[Stream(Any)]', '()'], []);
+		expectBranches('Any', ['[Stream(Any)]', '()'], []);
+	});
+	it('Stream mit Werttyp bei Any', () => {
+		expectBranches('Any', ['[Stream(Text)]', '()'], [notCheckable]);
+	});
+	it('Any im Argument beweist nichts', () => {
+		expectBranches('Stream(Any)', ['[Stream(Text)]', '()'], [notCheckable]);
+		expectBranches('List(Any)', ['[List(Stream(Text))]', '()'], [notCheckable]);
+		expectBranches('[s: Any]', ['[[s: Stream(Text)]]', '()'], [notCheckable]);
+		expectBranches('Dictionary(Any)', ['[[s$: Stream(Text)]]', '()'], [notCheckable]);
+	});
+	it('nach einem Kopf, der den anderen Typ abfängt, ist der Rest eindeutig', () => {
+		expectBranches(
+			'Or([kind: §a§ run: () :> Text] [kind: §b§ run: () :> Integer])',
+			['[[kind: §a§ run: Any]]', '[[kind: §b§ run: () :> Integer]]'],
+			[]);
+	});
+	it('Prädikat mit einem Stream als Parameter', () => {
+		expectErrorCodes(`isText = (text$: Stream(Text)) => true
+f = (x: Stream(Or(Text Integer))) =>
+	x ?
+		[isText] => 1
+		() => 2`, [notCheckable]);
+	});
+	it('Not eines Streams mit engerem Werttyp', () => {
+		expectBranches('Stream(Or(Text Integer))', ['[Not(Stream(Text))]', '()'], [notCheckable]);
+	});
+	it('Not eines Streams neben anderen Typen', () => {
+		expectBranches('Or(Text Stream(Text))', ['[Not(Stream(Text))]', '()'], []);
+	});
+	it('Funktion neben anderen Typen', () => {
+		expectBranches('Or(Text (a: Text) :> Text)', ['[Text]', '[(a: Text) :> Text]'], []);
+	});
+	it('Funktionen mit verschiedenen Signaturen', () => {
+		expectBranches('Or(() :> Text () :> Integer)', ['[() :> Text]', '()'], [notCheckable]);
+	});
+	it('Funktion bei Any', () => {
+		expectBranches('Any', ['[(a: Text) :> Text]', '()'], [notCheckable]);
+	});
+	it('Records, die sich nur im Werttyp eines Streams unterscheiden', () => {
+		expectBranches('Or([s$: Stream(Text)] [s$: Stream(Integer)])', ['[[s$: Stream(Text)]]', '()'], [notCheckable]);
+	});
+	it('Records, die ein anderes Feld unterscheidet', () => {
+		expectBranches(
+			'Or([kind: §a§ s$: Stream(Text)] [kind: §b§ s$: Stream(Integer)])',
+			['[[kind: §a§ s$: Stream(Text)]]', '[[kind: §b§ s$: Stream(Integer)]]'],
+			[]);
+	});
+	it('Records, die ein weiteres Feld unterscheidet', () => {
+		expectBranches(
+			'Or([s$: Stream(Text)] [s$: Stream(Integer) other: Text])',
+			['[[s$: Stream(Text)]]', '()'],
+			[]);
+	});
+	it('Liste und Tupel mit Streams', () => {
+		expectBranches('List(Stream(Or(Text Integer)))', ['[List(Stream(Text))]', '()'], [notCheckable]);
+		expectBranches('[Stream(Or(Text Integer)) Text]', ['[[Stream(Text) Text]]', '()'], [notCheckable]);
+		expectBranches('Or(Text List(Stream(Text)))', ['[List(Stream(Text))]', '()'], []);
+	});
+	it('mehrere Argumente: es zählt jede Stelle', () => {
+		expectErrorCodes(`f = (a: Or(Text Integer) b: Stream(Or(Text Integer))) =>
+	(a b) ?
+		[Text Stream(Text)] => 1
+		() => 2`, [notCheckable]);
+		expectErrorCodes(`f = (a: Or(Text Integer) b: Or(Text Stream(Text))) =>
+	(a b) ?
+		[Text Stream(Text)] => 1
+		() => 2`, []);
+	});
+	it('rekursiver Typ mit Funktion', () => {
+		expectErrorCodes(`Node = [run: (a: Text) :> Text next: Or([] Node)]
+f = (x: Or(Text Node)) =>
+	x ?
+		[Node] => 1
+		[Text] => 2
+g = (x: Any) =>
+	x ?
+		[Node] => 1
+		() => 2`, [notCheckable]);
+	});
+	it('Alias mit Funktion bei einem Argument, das ihn garantiert', () => {
+		expectErrorCodes(`Source = [read: (a: Text) :> Text]
+f = (x: Or([] Source)) =>
+	x ?
+		[Empty] => 1
+		[Source] => 2`, []);
+	});
+});
+
+//#endregion Köpfe, die die Laufzeit nicht prüfen kann

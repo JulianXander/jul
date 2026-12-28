@@ -2098,6 +2098,38 @@ join = (a: List(Any) b: List(Any)) :> Concat(TypeOf(a) TypeOf(b)) =>
 pair: Concat([Integer] [Text]) = [1 §a§]
 ```
 
+### JUL5159 — Zweig ist zur Laufzeit nicht prüfbar {#jul5159}
+
+`type` · `error` · `This branch can not check for Stream(Text): at runtime every stream matches, and the value can also be Stream(Or(Text Integer)).`
+
+Zur Laufzeit ist ein Stream nur ein Stream und eine Funktion nur eine Funktion. Der Werttyp eines Streams, ob er
+endet, und die Signatur einer Funktion sind dort nicht bekannt. Ein Zweigkopf darf sie nur nennen, wenn der Typ
+des Werts sie schon garantiert:
+
+```jul
+# Jeder Stream, der hier ankommt, ist ein Stream(Text)
+f = (x: Or(Text Stream(Text))) =>
+	x ?
+		[Text] => 1
+		[Stream(Text)] => 2
+# Fehler: [Stream(Text)] träfe auch den Stream(Integer)
+g = (x: Or(Stream(Text) Stream(Integer))) =>
+	x ?
+		[Stream(Text)] => 1
+		[Stream(Integer)] => 2
+```
+
+Ein weiteres Feld macht die Fälle unterscheidbar:
+
+```jul
+h = (x: Or([kind: §text§ value$: Stream(Text)] [kind: §number§ value$: Stream(Integer)])) =>
+	x ?
+		[[kind: §text§ value$: Stream(Text)]] => 1
+		[[kind: §number§ value$: Stream(Integer)]] => 2
+```
+
+`Stream(Any)` als Kopf trifft jeden Stream und ist immer erlaubt.
+
 ### JUL5160 — Zugriff im Typ nicht gefunden {#jul5160}
 
 `type` · `error` · `Failed to dereference … in type …`

@@ -8,6 +8,7 @@ import {
 	createCompileTimeTupleType,
 } from '../syntax-tree.js';
 import { elementsEqual, last } from '../util.js';
+import { getRuntimeMatch, hasUncheckedPart, UncheckedPart } from './runtime-match.js';
 import {
 	createNormalizedIntersectionType,
 	createNormalizedUnionType,
@@ -363,6 +364,29 @@ export function applyBranchHead(coverage: BranchCoverage, head: BranchHead): Bra
 			afterCatchAll: afterCatchAll,
 		},
 	};
+}
+
+/**
+ * Der erste Teil des Kopfs, den die Laufzeit nicht prüft und den der Rest vor diesem branch nicht garantiert:
+ * Der Kopf träfe auch Werte, die nicht zu ihm gehören. Eine Stelle, die ein Wert nie besteht, schützt
+ * dabei die übrigen Stellen derselben Box.
+ */
+export function findUncheckedHeadPart(coverage: BranchCoverage, head: BranchHead): UncheckedPart | undefined {
+	for (const headBox of head.boxes) {
+		// Die meisten Köpfe kann die Laufzeit ganz prüfen, für sie muss der Rest nicht berechnet werden.
+		if (!headBox.some(hasUncheckedPart)) {
+			continue;
+		}
+		for (const restBox of coverage.rest ?? coverage.start) {
+			const [restTypes, headTypes] = widenBoxes(restBox, headBox);
+			const matches = headTypes.map((headType, index) => getRuntimeMatch(getNormalizedType(restTypes[index]!), headType));
+			const uncheckedPart = matches.find(match => typeof match !== 'string');
+			if (uncheckedPart && !matches.includes('never')) {
+				return uncheckedPart;
+			}
+		}
+	}
+	return undefined;
 }
 
 /**

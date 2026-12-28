@@ -50,7 +50,8 @@ Derselbe Typ existiert zweimal, in verschiedener Form und mit verschiedener Aufg
 - **Die Laufzeit sieht weniger.** Was nur zur Compilezeit existiert, muss der Checker garantieren,
   die Laufzeit prüft es nicht oder nur grob:
   - eine Funktion nur als `typeof value === 'function'`, ohne Signatur und Reinheit;
-  - einen Stream nur als Stream, ohne Werttyp und ohne `finite`;
+  - einen Stream nur als Stream, ohne Werttyp und ohne `finite`. Ein Branch-Kopf, der eines davon verlangt, ohne dass
+    das Argument es garantiert, ist deshalb ein Fehler (`checker/runtime-match.ts`), ebenso bei der Signatur einer Funktion;
   - Platzhalter und offene Rechnungen gar nicht. Ein Typ mit Platzhalter hat keinen verlässlichen
     Laufzeitwert (`containsPlaceholder` sagt das dem Emitter), und eine reine Typfunktion wie
     `Concat` hat keine Laufzeit-Implementierung.

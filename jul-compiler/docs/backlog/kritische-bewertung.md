@@ -59,9 +59,6 @@ Implementierung.
 Werte = Typen heißt, derselbe Typausdruck wird zweimal ausgewertet, im Checker und zur Laufzeit,
 und beide weichen ab:
 
-- `_branch` prüft bei `Stream(Text)` und `Stream(Integer)` nur `instanceof StreamClass`, der Checker
-  verengt aber auf `Stream(Text)`. Er behauptet damit etwas, das die Runtime nicht garantiert — ein
-  echtes Soundness-Loch, kein verpasster Fehler.
 - `Concat` und die übrigen reinen Typfunktionen crashen zur Laufzeit, wenn sie an Parameterposition
   stehen.
 - Jeder JUL-Aufruf geht über `_callFunction` und `assignArgs`, jedes Branching probiert die
@@ -121,11 +118,8 @@ Hobbyprojekt legitim, dann aber bewusst so einzuordnen.
 
 1. **Invalid-Typ getrennt von `Any`**, dazu eine Meldung oder ein `--strict`-Report, wo ein
    Ausdruck ungewollt `Any` wurde. Macht die Prüfgrenze sichtbar, größter Hebel gegen Schwäche 1.
-2. **Eine Regel für Verengung:** der Checker verengt nur auf das, was die Runtime prüfen kann —
-   für Streams, Funktionen und Typfunktionen gleich, keine Ausnahme je Typ. Schließt das
-   Soundness-Loch aus Schwäche 2.
-3. **Parser-Sammelmeldung auflösen** — bester Einstiegsgewinn pro Aufwand.
-4. **Absicherung automatisieren:** ein Skript oder Hook für Tests, Beispiel-Builds, Purity-Check
+2. **Parser-Sammelmeldung auflösen** — bester Einstiegsgewinn pro Aufwand.
+3. **Absicherung automatisieren:** ein Skript oder Hook für Tests, Beispiel-Builds, Purity-Check
    und yugioh-Check.
-5. **Mittelfristig immutable Typen und `checker.ts` aufteilen**, als Voraussetzung dafür, dass
+4. **Mittelfristig immutable Typen und `checker.ts` aufteilen**, als Voraussetzung dafür, dass
    Präzision nicht jedes Mal ein Performance-Risiko ist.
