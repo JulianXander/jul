@@ -39,6 +39,7 @@ import {
 	createCompileTimeAccessType,
 	createCompileTimeConcatType,
 	createCompileTimeValueAsType,
+	CompileTimeDictionaryType,
 	createParameterReference,
 	createParametersType,
 	createTextLiteral,
@@ -401,6 +402,13 @@ describe('Typalgebra', () => {
 		const left = or([dictionary({ a: builtinInteger }), builtinInteger]);
 		expect(spread(left, dictionary({ b: builtinBoolean }))).to.equal(undefined);
 	});
+	it('ein Record mit einem Spread von Never ist Never', () => {
+		const record = dictionary({ a: builtinInteger });
+		expect(spread(record, builtinNever)).to.equal(builtinNever);
+		expect(spread(builtinNever, record)).to.equal(builtinNever);
+		expect(spread(builtinEmpty, builtinNever)).to.equal(builtinNever);
+		expect(spread(builtinNever, builtinEmpty)).to.equal(builtinNever);
+	});
 	//#endregion Spread
 
 	//#region Not
@@ -717,6 +725,10 @@ describe('Typalgebra', () => {
 			.to.equal(createParametersType([{ name: 'a', type: builtinInteger }, { name: 'b', type: builtinBoolean }]));
 		expect(valueFieldAccess.parameters!.set(parameters, 'c', builtinBoolean)).to.equal(undefined);
 	});
+	// Der Typ eines Felds sagt nichts über die übrigen Felder, der Elementtyp folgt nicht daraus.
+	it('ein einzelnes Feld eines Dictionarys lässt sich nicht einsetzen', () => {
+		expect(valueFieldAccess.dictionary!.set(createCompileTimeDictionaryType(builtinAny) as CompileTimeDictionaryType, 'b', builtinInteger)).to.equal(undefined);
+	});
 	//#endregion Index
 
 	//#region Invalid
@@ -820,6 +832,12 @@ describe('Typalgebra', () => {
 			createCompileTimeTupleType([builtinInteger, builtinInteger]),
 		]);
 		expect(typeEquals(result, expected), typeToString(result, 0, 0)).to.equal(true);
+	});
+	it('eine Aneinanderreihung mit einer Quelle Never ist Never', () => {
+		const one = createCompileTimeTupleType([integerLiteral(1)]);
+		expect(concatFromTypes([one, builtinNever])).to.equal(builtinNever);
+		expect(concatFromTypes([builtinNever, one])).to.equal(builtinNever);
+		expect(concatFromTypes([createCompileTimeListType(builtinInteger), builtinNever])).to.equal(builtinNever);
 	});
 	//#endregion Concat
 });
@@ -1571,6 +1589,28 @@ describe('Gesetze der Typalgebra', () => {
 		const intersection = and([integers, not(not(lessFloat(0)))]);
 		expectAssignable(intersection, integers);
 		expectAssignable(intersection, lessFloat(0));
+	});
+	it('ein Schnitt mit einem Not liegt im Not einer Union, die alle Teile zusammen ausschließen', () => {
+		const atMostMinusOne = and([builtinInteger, not(greaterInteger(-1))]);
+		expectAssignable(atMostMinusOne, not(greaterFloat(0)));
+		expectAssignable(atMostMinusOne, not(or([greaterFloat(0), createTextLiteral('')])));
+		expectNotAssignable(atMostMinusOne, not(or([greaterFloat(-3), createTextLiteral('')])));
+	});
+	it('Bereiche, die zusammen alle Zahlen abdecken, sind der ganze Zahlentyp', () => {
+		expect(or([greaterFloat(-1), lessFloat(0)])).to.equal(builtinFloat);
+		expect(or([greaterInteger(-1), lessInteger(0)])).to.equal(builtinInteger);
+		expect(or([greaterInteger(3), and([builtinInteger, not(greaterInteger(3))])])).to.equal(builtinInteger);
+	});
+	it('Bereiche mit einer Lücke bleiben stehen', () => {
+		expect(or([greaterFloat(0), lessFloat(0)]).julType).to.equal('or');
+		expect(or([greaterInteger(0), lessInteger(0)]).julType).to.equal('or');
+	});
+	it('Integer neben Float-Bereichen mit einer Lücke bleibt stehen', () => {
+		expect(choicesOf(or([builtinInteger, greaterFloat(0), lessFloat(0)]))).to.have.length(3);
+		expect(choicesOf(or([builtinFloat, greaterInteger(0), lessInteger(0)]))).to.have.length(3);
+	});
+	it('abgedeckte Zahlen neben einem anderen Typ', () => {
+		expect(or([greaterFloat(-1), builtinText, lessFloat(0)])).to.equal(or([builtinFloat, builtinText]));
 	});
 	it('ein optionales Feld vom Typ Never lässt den Record bestehen', () => {
 		const record = createCompileTimeDictionaryLiteralType({ a: { type: builtinNever, optional: true } }, true);

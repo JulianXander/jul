@@ -1731,7 +1731,7 @@ combine$ = native(
 take$ = native(
 	(
 		source$: Stream(Any)
-		count: NonZeroInteger
+		count: PositiveInteger
 	) ~> FiniteStream(TypeOf(source$)/ValueType)
 	js§
 		(source$, count) => _take$(source$, count)

@@ -1070,6 +1070,16 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   - Stryker: eine Abhängigkeit mehr für das, was Suche über den TypeScript-Baum, Kopie des
     Arbeitsverzeichnisses und Aufruf der Suite schon leisten. Nicht ausprobiert.
 
+## Ein Schnitt mit einem offenen Typ bleibt stehen
+
+- **28.12.2026.** `And(TypeOf(x) Or([] List(Any)))` wird beim Bauen nicht zu `TypeOf(x)`, auch wenn die
+  Schranke von `x` in der Union liegt. Dass ein `x` darin liegt, beweist die Zuweisbarkeit: Mit der Schranke
+  `Or(A B)` ist `x` die Vereinigung aus `And(A x)` und `And(B x)`, jeder Teil darf in einem anderen Zweig des
+  Ziels liegen.
+- **Verworfen: beim Bauen zusammenfassen.** Am Aufruf kann für `TypeOf(x)` auch `Any` eingesetzt werden, dann
+  trägt nur noch der andere Teil des Schnitts Wissen. `mapDictionary` schreibt seinen Rückgabetyp deshalb so
+  und ergab mit einem Argument vom Typ `Any` danach eine `List` statt eines `Dictionary`.
+
 ## Ältere Entscheidungen
 
 Bisher in den Themendokumenten verstreut, hier nur mit Kurzbegründung und Verweis.

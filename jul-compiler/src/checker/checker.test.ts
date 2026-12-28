@@ -2052,7 +2052,7 @@ sliced = values.slice(3 end)`, 'Empty');
 					code: ErrorCode.returnTypeMismatch,
 					endColumnIndex: 15,
 					endRowIndex: 1,
-					message: 'Return type mismatch.\nCan not assign List(Or(\n  And(5 start)\n  And(LessInteger(5) start)\n  And(5 GreaterInteger(start))\n  And(LessInteger(5) GreaterInteger(start))\n)) to Or(Empty List(GreaterInteger(1))).\n  Can not assign List(Or(\n    And(5 start)\n    And(LessInteger(5) start)\n    And(5 GreaterInteger(start))\n    And(LessInteger(5) GreaterInteger(start))\n  )) to List(GreaterInteger(1)).\n    Can not assign LessInteger(5) to GreaterInteger(1).\n    Can not assign GreaterInteger(0) to GreaterInteger(1).\n    Can not assign LessInteger(5) to GreaterInteger(1).\n    Can not assign GreaterInteger(PositiveInteger) to GreaterInteger(1).',
+					message: 'Return type mismatch.\nCan not assign List(Or(\n  And(5 start)\n  And(LessInteger(5) start)\n  And(5 GreaterInteger(start))\n  And(LessInteger(5) GreaterInteger(start))\n)) to Or(Empty List(GreaterInteger(1))).\n  Can not assign List(Or(\n    And(5 start)\n    And(LessInteger(5) start)\n    And(5 GreaterInteger(start))\n    And(LessInteger(5) GreaterInteger(start))\n  )) to List(GreaterInteger(1)).\n    Can not assign LessInteger(5) to GreaterInteger(1).\n    Can not assign GreaterInteger(0) to GreaterInteger(1).',
 					relatedInformation: {
 						endColumnIndex: 62,
 						endRowIndex: 0,
@@ -3894,6 +3894,10 @@ make().subscribe((value) => [])`, {
 			errors: [streamNeverCompleted(undefined, 0, 0, 13)],
 		});
 	});
+	// Nach einer negativen Anzahl Werte endet kein Stream.
+	it('take$ verlangt eine positive Anzahl', () => {
+		expectErrorCodes('f = (source$: Stream(Integer)) => source$.take$(-1)', [ErrorCode.argumentTypeMismatch]);
+	});
 	// take$ endet, meldet sich aber nur ab: die Quelle läuft weiter.
 	it('take-does-not-end-its-source', () => {
 		expectCheck('f = () => interval$(1f).take$(1)', {
@@ -4151,6 +4155,104 @@ f = (e: Or(A B)) :> Or([] Integer) => e/x`);
 				},
 			],
 		});
+	});
+	// TypeOf(values) liegt ganz in der Union seiner Schranke, der Schnitt damit ist TypeOf(values).
+	it('ein Parameter geschnitten mit seiner Schranke ist der Parameter', () => {
+		expectCheck('f = (values: Or([] List(Any))) :> And(TypeOf(values) Or([] List(Any))) => values');
+	});
+	it('ein Parameter geschnitten mit einem Teil seiner Schranke ist nicht der Parameter', () => {
+		expectErrorCodes('f = (values: Or([] List(Any))) :> And(TypeOf(values) List(Any)) => values', [ErrorCode.returnTypeMismatch]);
+	});
+	//#region Grenze mit einem Parameter als Wert
+	// Der kleinste mögliche Wert der Grenze begrenzt jeden Wert darüber, der größte jeden darunter.
+	it('größer als einer von mehreren Werten ist größer als der kleinste', () => {
+		expectCheck(`f = (n: Or(1 10) i: GreaterInteger(n)) =>
+	z: GreaterInteger(1) = i
+	z`);
+	});
+	it('größer als einer von mehreren Werten ist nicht größer als der größte', () => {
+		expectErrorCodes(`f = (n: Or(1 10) i: GreaterInteger(n)) =>
+	z: GreaterInteger(10) = i
+	z`, [ErrorCode.definitionTypeMismatch]);
+	});
+	it('größer als ein positiver Wert ist größer als eins', () => {
+		expectCheck(`f = (n: PositiveInteger i: GreaterInteger(n)) =>
+	z: GreaterInteger(1) = i
+	z`);
+	});
+	it('kleiner als einer von mehreren Werten ist kleiner als der größte', () => {
+		expectCheck(`f = (n: Or(1 10) i: LessInteger(n)) =>
+	z: LessInteger(10) = i
+	z`);
+	});
+	it('kleiner als einer von mehreren Werten ist nicht kleiner als der kleinste', () => {
+		expectErrorCodes(`f = (n: Or(1 10) i: LessInteger(n)) =>
+	z: LessInteger(1) = i
+	z`, [ErrorCode.definitionTypeMismatch]);
+	});
+	it('ein beliebiger Parameter begrenzt nichts', () => {
+		expectErrorCodes(`f = (n: Integer i: GreaterInteger(n)) =>
+	z: GreaterInteger(0) = i
+	z`, [ErrorCode.definitionTypeMismatch]);
+	});
+	//#endregion Grenze mit einem Parameter als Wert
+	//#region Feld und Eigenschaft eines Typwerts
+	// T/a ist der Typ von x/a für ein x vom Typ T, samt Empty, wenn das Feld fehlen kann.
+	it('Feld eines Typwerts: ein optionales Feld kann fehlen', () => {
+		expectLastTypeString(`T = [a?: Integer]
+T/a`, 'TypeOf(Or(Empty Integer))', []);
+	});
+	it('Feld eines Typwerts: Empty in der Union hat das Feld nicht', () => {
+		expectLastTypeString(`T = Or([] [a: Integer])
+T/a`, 'TypeOf(Or(Empty Integer))', []);
+	});
+	it('Feld eines Typwerts: ein Record der Union nennt das Feld nicht', () => {
+		expectLastTypeString(`T = Or([a: Integer] [b: Integer])
+T/a`, 'TypeOf(Or(Integer Empty))', []);
+	});
+	it('Feld eines Typwerts: ein Feld eines Dictionarys kann fehlen', () => {
+		expectLastTypeString(`T = Dictionary(Integer)
+T/b`, 'TypeOf(Or(Empty Integer))', []);
+	});
+	it('Feld eines Typwerts: ein unbekanntes Feld eines Records ist ein Fehler', () => {
+		expectErrorCodes(`T = [a: Integer]
+T/b`, [ErrorCode.dereferenceFailed]);
+	});
+	it('Feld eines Typwerts: ein Feld, das kein Record der Union nennt, ist ein Fehler', () => {
+		expectErrorCodes(`T = Or([a: Integer] [b: Integer])
+T/c`, [ErrorCode.dereferenceFailed]);
+	});
+	it('Eigenschaft eines Typwerts: fehlt sie einem Teil der Union, ist das ein Fehler', () => {
+		expectErrorCodes(`T = Or(List(Integer) Integer)
+T/ElementType`, [ErrorCode.dereferenceFailed]);
+	});
+	it('Eigenschaft eines Typwerts: Empty hat keine Elemente', () => {
+		expectLastTypeString(`T = Or([] List(Integer))
+T/ElementType`, 'TypeOf(Integer)', []);
+	});
+	it('Eigenschaft eines Typwerts: ElementType eines Records ist die Union seiner Felder', () => {
+		expectLastTypeString(`T = [a: Integer b: Text]
+T/ElementType`, 'TypeOf(Or(Integer Text))', []);
+	});
+	//#endregion Feld und Eigenschaft eines Typwerts
+	// Ein Dictionary nennt seine Schlüssel nicht, jeder kann fehlen.
+	it('ein Feld eines Dictionarys kann fehlen', () => {
+		expectResolvedReturnType('f = (d: Dictionary(Integer)) => d/b', 'Or(Empty Integer)');
+	});
+	it('ein Feld eines Dictionarys ist kein Pflichtargument', () => {
+		expectErrorCodes('f = (d: Dictionary(Integer)) => multiply(d/b 2)', [ErrorCode.argumentTypeMismatch]);
+	});
+	it('ein Feld aus dem Destructuring eines Dictionarys kann fehlen', () => {
+		expectErrorCodes(`f = (d: Dictionary(Integer)) =>
+	(b) = d
+	multiply(b 2)`, [ErrorCode.argumentTypeMismatch]);
+	});
+	it('ein auf Empty geprüftes Feld eines Dictionarys ist danach da', () => {
+		expectCheck(`f = (d: Dictionary(Integer)) =>
+	b = d/b
+	b ?
+		[Empty] => 0
+	multiply(b 2)`);
 	});
 	// Keiner der beiden Choices hat das Feld 'b': Empty liefert bei JEDEM Feldnamen vakuos
 	// Empty zurück (dereferenceNameFromObject, case 'empty'), [a: Integer] hat 'b' nicht.

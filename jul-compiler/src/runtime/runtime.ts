@@ -4796,7 +4796,7 @@ export const take$ = /*#__PURE__*/ _createFunction(
 			},
 			{
 				name: 'count',
-				type: NonZeroInteger
+				type: PositiveInteger
 			}
 		]
 	}

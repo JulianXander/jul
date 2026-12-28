@@ -1278,6 +1278,17 @@ test1 = [
 ]
 ```
 
+#### Feld eines Dictionary
+Ein `Dictionary(X)` nennt seine Keys nicht, jeder kann fehlen. Ein Feld hat deshalb den Typ `Or([] X)`, im
+Zugriff wie im Destructuring.
+```
+f = (prices: Dictionary(Integer)) :> Integer =>
+	apple = prices/apple   # Or([] Integer)
+	apple ?
+		[Empty] => 0
+	apple                  # Integer
+```
+
 #### Schlüssel prüfen
 `getField` liefert Empty, wenn der Key fehlt. `KeyOf(dictionary)` ist der Typ der Keys, die genau
 dieses Dictionary hat, auch mit leerem Wert. Mit einem solchen Key liefert `getField` nur den

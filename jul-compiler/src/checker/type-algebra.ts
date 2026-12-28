@@ -214,9 +214,10 @@ export const valueFieldAccess: NamedAccessTable = {
 		set: withDictionaryLiteralField,
 	},
 	dictionary: {
-		// TODO Or(() type.ElementType)
-		get: type => type.ElementType,
-		set: (_type, _name, value) => createCompileTimeDictionaryType(value),
+		// Der Typ nennt die Schlüssel nicht, jeder kann im Wert fehlen, gelesen ergibt er dann Empty.
+		get: type => createNormalizedUnionType([builtinEmpty, type.ElementType]),
+		// Der Typ eines Felds sagt nichts über die übrigen, der Elementtyp folgt nicht daraus.
+		set: () => undefined,
 	},
 	error: instanceFieldAccess,
 	fraction: instanceFieldAccess,
@@ -875,9 +876,7 @@ export function hasKnownFields(rawType: CompileTimeType): boolean {
 function hasKnownTypeProperties(rawType: CompileTimeType): boolean {
 	const type = resolveAlias(rawType);
 	switch (type.julType) {
-		// Wie bei hasKnownFields: erst wenn jeder Choice entscheidbar ist. Hat nur ein Teil der
-		// Choices die Eigenschaft, verwirft dereferenceNameFromObjectType die übrigen still
-		// (CHECKER-AUDIT, offener Punkt 6), gemeldet wird nur, wenn keiner sie hat.
+		// Wie bei hasKnownFields: erst wenn jeder Choice entscheidbar ist.
 		case 'or':
 			return type.ChoiceTypes.every(hasKnownTypeProperties);
 		case 'blob':
@@ -904,10 +903,8 @@ function hasKnownTypeProperties(rawType: CompileTimeType): boolean {
 		case 'textLiteral':
 		case 'tuple':
 			return true;
-		// Ein Record-Typ liefert über die Tabelle nur seine Felder. ElementType (die Vereinigung der
-		// Feldtypen) kommt bisher erst über den Rückfall auf den Wert zustande
-		// (dereferenceUnknownKeyFromObject), den dieser Fall offen halten muss.
 		case 'dictionaryLiteral':
+			return type.complete;
 		// Platzhalter, Unbekanntes und Typen, deren Gestalt erst eine weitere Auswertung zeigt.
 		case 'add':
 		case 'and':
@@ -1224,6 +1221,13 @@ function dereferenceNameFromObjectType(
 		|| (innerType.julType === 'and' && awaitsCallSite(innerType))) {
 		return accessOpenTypeValue(innerType, sourceObjectType, name);
 	}
+	// T/a ist der Typ von x/a für ein x vom Typ T, wie bei einem offenen Typ (accessOpenTypeValue). Empty
+	// allein hat keine Felder, der Name ist dann ein Tippfehler.
+	if (isValueKeyOfOpenType(name)
+		&& innerType.julType !== 'empty') {
+		const field = dereferenceNameFromObject(name, innerType);
+		return field && createCompileTimeTypeOfType(field);
+	}
 	switch (innerType.julType) {
 		case 'dictionary':
 		case 'dictionaryLiteral':
@@ -1245,15 +1249,15 @@ function dereferenceNameFromObjectType(
 		case 'or': {
 			// Ein leerer Choice steuert nichts bei (siehe case 'empty'). Weglassen statt TypeOf(Never)
 			// vereinigen: Die Union aus Typwerten vereinfacht TypeOf(Never) nicht weg.
+			// Hat ein anderer Choice die Eigenschaft nicht, hat sie die Union nicht.
 			const dereferencedChoices = innerType.ChoiceTypes.filter(choiceType => resolveAlias(choiceType).julType !== 'empty').map(choiceType => {
 				// Der choice braucht seine eigene TypeOf Hülle: sonst entsteht für einen noch
 				// nicht aufgelösten choice die Referenz values/ElementType statt
 				// TypeOf(values)/ElementType, und die ist nicht auflösbar, weil ElementType
 				// eine Eigenschaft des Typs ist und nicht des Werts.
 				return dereferenceNameFromObjectType(name, choiceType, createCompileTimeTypeOfType(choiceType));
-			}).filter((type): type is CompileTimeType => !!type);
-			// Kein Choice hat die Eigenschaft: unbekannt, nicht die leere Union Never.
-			return dereferencedChoices.length
+			});
+			return dereferencedChoices.every(isDefined)
 				? createNormalizedUnionType(dereferencedChoices)
 				: undefined;
 		}
@@ -1266,8 +1270,10 @@ function dereferenceNameFromObjectType(
 			// zu kollabieren.
 			const dereferencedSources = innerType.Sources.filter(sourceType => resolveAlias(sourceType).julType !== 'empty').map(sourceType => {
 				return dereferenceNameFromObjectType(name, sourceType, createCompileTimeTypeOfType(sourceType));
-			}).filter((type): type is CompileTimeType => !!type);
-			return createNormalizedUnionType(dereferencedSources);
+			});
+			return dereferencedSources.every(isDefined)
+				? createNormalizedUnionType(dereferencedSources)
+				: undefined;
 		}
 		// Empty ist die leere Kollektion: Sie hat keine Elemente, ihr ElementType ist Never. Sonst
 		// fiele der Zugriff auf den Feldzugriff des Werts zurück (Empty), und ein leeres Argument
@@ -3331,6 +3337,10 @@ function concatSequenceSourcesLinear(sourceTypes: CompileTimeType[]): CompileTim
  * stehen, wie sie sind.
  */
 export function concatFromTypes(sourceTypes: CompileTimeType[]): CompileTimeType {
+	// Einen Wert der Quelle Never gibt es nicht, also auch keine Aneinanderreihung mit ihm.
+	if (sourceTypes.some(source => resolveConcatSource(source).julType === 'never')) {
+		return builtinNever;
+	}
 	if (sourceTypes.some(hasOpenShape)) {
 		return createCompileTimeConcatType(sourceTypes);
 	}
@@ -4594,6 +4604,48 @@ function createDisjointByDiscriminantCheck(): (first: CompileTimeType, second: C
 }
 
 /**
+ * Or(GreaterInteger(-1) LessInteger(0)) => Integer: Decken Bereiche zusammen alle Zahlen ihrer Familie ab, steht
+ * dafür die Familie. Sonst gäbe es für dieselbe Menge zwei Formen. undefined, wenn nichts zusammenfällt.
+ */
+function collapseCoveringNumberRanges(choices: CompileTimeType[]): CompileTimeType[] | undefined {
+	const isNumberRange = (choice: CompileTimeType) =>
+		!isOpaqueForNormalization(choice)
+		&& ['bound', 'and'].includes(resolveAlias(choice).julType);
+	// Ein Bereich allein lässt immer Zahlen aus.
+	if (choices.filter(isNumberRange).length < 2) {
+		return undefined;
+	}
+	const transparentChoices = choices.filter(choice => !isOpaqueForNormalization(choice));
+	// Steht die Familie schon allein da, fällt nichts zusammen.
+	const collapseTo = (family: CompileTimeType, covering: CompileTimeType[]) =>
+		covering.length > 1
+			? [family, ...choices.filter(choice => !covering.includes(choice))]
+			: undefined;
+
+	const integerChoices = transparentChoices.filter(choice => getIntegerRange(choice)?.isInteger);
+	const integerRange = unionOfIntegerRanges(integerChoices.map(choice => getIntegerRange(choice)!), true);
+	const collapsedIntegers = integerRange
+		&& integerRange.min === undefined
+		&& integerRange.max === undefined
+		? collapseTo(builtinInteger, integerChoices)
+		: undefined;
+	if (collapsedIntegers) {
+		return collapsedIntegers;
+	}
+	const floatChoices = transparentChoices.filter(choice => {
+		const set = getFloatSet(choice);
+		return set?.isFloat && set.isExact;
+	});
+	const [firstInterval, ...otherIntervals] = uniteFloatIntervals(floatChoices.flatMap(choice => getFloatSet(choice)!.intervals));
+	return firstInterval
+		&& !otherIntervals.length
+		&& firstInterval.min === allFloats.min
+		&& firstInterval.max === allFloats.max
+		? collapseTo(builtinFloat, floatChoices)
+		: undefined;
+}
+
+/**
  * Entfernt Choices, die bereits Teilmenge eines anderen Choice in derselben Liste sind:
  * Or(Boolean False) => [Boolean]. Bei struktureller Gleichwertigkeit (a Teilmenge von b und b
  * Teilmenge von a) gewinnt der frühere Index - sollte durch die Duplikat-Entfernung davor aber
@@ -4763,6 +4815,12 @@ function createNormalizedUnionTypeUncached(choiceTypes: CompileTimeType[]): Comp
 		return builtinBoolean;
 	}
 	//#endregion collapse Boolean
+	//#region collapse Zahlbereiche
+	const collapsedNumberChoices = collapseCoveringNumberRanges(uniqueChoices);
+	if (collapsedNumberChoices) {
+		return createNormalizedUnionType(collapsedNumberChoices);
+	}
+	//#endregion collapse Zahlbereiche
 	//#region remove subtypes
 	// Or(Boolean False) => Boolean: ein Choice, der schon Teilmenge eines anderen ist, trägt
 	// keine zusätzliche Information mehr. Nur bis zu einer
@@ -4840,6 +4898,11 @@ function spreadDictionarySources(
 ): CompileTimeType | undefined {
 	const left = resolveAlias(rawLeft);
 	const right = resolveAlias(rawRight);
+	// Einen Wert vom Typ Never gibt es nicht, also auch kein Dictionary mit seinen Feldern.
+	if (left.julType === 'never'
+		|| right.julType === 'never') {
+		return builtinNever;
+	}
 	if (right.julType === 'empty') {
 		return left;
 	}
@@ -7114,17 +7177,17 @@ export interface IntegerHull {
 }
 
 /**
- * Die Hülle der ganzen Zahlen eines Typs, für den Emitter: Anders als getIntegerRange auch mit Grenzen, deren
+ * Die Hülle der ganzen Zahlen eines Typs, für den Emitter und für offene Grenzen als Quelle: Anders als getIntegerRange auch mit Grenzen, deren
  * Wert selbst ein Typ mit Bereich ist (Not(GreaterInteger(length(values))) im Index von map), und mit Lücken
  * (Or(1 3) ergibt 1 bis 3). Die größte Länge einer Liste gibt das Target vor (maxLength), sie steht deshalb in
- * keinem Typ. Betrachtet nur die ganzen Zahlen des Typs: Der Aufrufer weiß schon, dass der Ausdruck ein
+ * keinem Typ (undefined = nicht bekannt). Betrachtet nur die ganzen Zahlen des Typs: Der Aufrufer weiß schon, dass der Ausdruck ein
  * Integer ist.
  */
-export function getIntegerHull(rawType: CompileTimeType, maxLength: bigint): IntegerHull {
+export function getIntegerHull(rawType: CompileTimeType, maxLength: bigint | undefined): IntegerHull {
 	return getIntegerHullOfBound(upperBoundOf(rawType), maxLength, new Set());
 }
 
-function getIntegerHullOfBound(rawType: CompileTimeType, maxLength: bigint, visiting: Set<CompileTimeType>): IntegerHull {
+function getIntegerHullOfBound(rawType: CompileTimeType, maxLength: bigint | undefined, visiting: Set<CompileTimeType>): IntegerHull {
 	if (visiting.has(rawType)) {
 		return {};
 	}
@@ -7134,7 +7197,7 @@ function getIntegerHullOfBound(rawType: CompileTimeType, maxLength: bigint, visi
 	return bounds;
 }
 
-function getIntegerHullUnguarded(type: CompileTimeType, maxLength: bigint, visiting: Set<CompileTimeType>): IntegerHull {
+function getIntegerHullUnguarded(type: CompileTimeType, maxLength: bigint | undefined, visiting: Set<CompileTimeType>): IntegerHull {
 	switch (type.julType) {
 		case 'integerLiteral':
 			return { min: type.value, max: type.value };
@@ -7160,7 +7223,7 @@ function getIntegerHullUnguarded(type: CompileTimeType, maxLength: bigint, visit
 				: { min: valueBounds.min };
 		}
 		case 'lengthOf':
-			return { min: type.Offset, max: maxLength + type.Offset };
+			return { min: type.Offset, max: addToHullEnd(maxLength, type.Offset) };
 		case 'and': {
 			const result: IntegerHull = {};
 			for (const choiceType of type.ChoiceTypes) {
@@ -7197,8 +7260,13 @@ function getIntegerHullUnguarded(type: CompileTimeType, maxLength: bigint, visit
 			}
 			return { min: min, max: max };
 		}
-		default:
-			return {};
+		// Ein Parameter oder eine offene Rechnung als Wert einer Grenze: über die Schranke.
+		default: {
+			const bound = resolveAlias(upperBoundOf(type));
+			return bound === type
+				? {}
+				: getIntegerHullUnguarded(bound, maxLength, visiting);
+		}
 	}
 }
 
@@ -7900,23 +7968,50 @@ function checkAssignabilityAtDepth(
  * Unbekannt, wenn einer der beiden Typen sich nicht als Integer-Bereich lesen lässt.
  */
 function integerRangeFits(sourceType: CompileTimeType, targetType: CompileTimeType): Ternary {
-	const argumentsRange = getIntegerRange(sourceType);
-	if (!argumentsRange?.isInteger) {
+	const sourceRange = getIntegerRange(sourceType);
+	if (!sourceRange) {
+		// Der Wert einer Grenze steht nicht fest (GreaterInteger(n)). Die Hülle enthält dann mehr Zahlen als
+		// die Quelle: Liegt sie im target, liegt die Quelle darin, sonst ist nichts entschieden.
+		if (!hasOpenIntegerBound(sourceType)) {
+			return 'unknown';
+		}
+		const hullTarget = getIntegerRange(targetType);
+		return hullTarget && liesInIntegerRange(getIntegerHull(sourceType, undefined), hullTarget)
+			? 'yes'
+			: 'unknown';
+	}
+	if (!sourceRange.isInteger) {
 		return 'unknown';
 	}
 	const targetRange = getIntegerRange(targetType) ?? getIntegerRangeOfIntegerChoices(targetType);
-	if (!targetRange) {
-		return 'unknown';
+	return targetRange
+		? toTernary(liesInIntegerRange(sourceRange, targetRange))
+		: 'unknown';
+}
+
+/** Enthält der Typ nur ganze Zahlen, begrenzt durch einen Wert, der nicht feststeht? */
+function hasOpenIntegerBound(type: CompileTimeType): boolean {
+	const resolved = resolveAlias(type);
+	switch (resolved.julType) {
+		case 'bound':
+			return resolved.Family === 'integer'
+				&& getExactBoundValue(resolved.Value).julType !== 'integerLiteral';
+		case 'and':
+			return resolved.ChoiceTypes.some(hasOpenIntegerBound);
+		default:
+			return false;
 	}
-	const { min, max } = argumentsRange;
+}
+
+function liesInIntegerRange({ min, max }: IntegerHull, target: IntegerHull): boolean {
 	const isEmpty = min !== undefined
 		&& max !== undefined
 		&& min > max;
-	const fitsMin = targetRange.min === undefined
-		|| (min !== undefined && min >= targetRange.min);
-	const fitsMax = targetRange.max === undefined
-		|| (max !== undefined && max <= targetRange.max);
-	return toTernary(isEmpty || (fitsMin && fitsMax));
+	const fitsMin = target.min === undefined
+		|| (min !== undefined && min >= target.min);
+	const fitsMax = target.max === undefined
+		|| (max !== undefined && max <= target.max);
+	return isEmpty || (fitsMin && fitsMax);
 }
 
 function checkAssignabilityByStructure(
@@ -7924,15 +8019,24 @@ function checkAssignabilityByStructure(
 	targetType: Exclude<ResolvedType, { julType: 'any' | 'invalid'; }>,
 ): TypeAssignability {
 	// Ein Platzhalter als Quelle gegen eine offene Union: zuerst roh gegen jeden Zweig, denn x liegt in
-	// Or(TypeOf(x) Integer), seine Schranke Text nicht. Passt kein Zweig allein, entscheidet die
-	// Schranke gegen die ganze Union, sie kann von mehreren Zweigen zusammen abgedeckt sein. Gegen eine
-	// feste Union prüft die Schranke dieselben Zweige ohnehin.
+	// Or(TypeOf(x) Integer), seine Schranke Text nicht. Passt kein Zweig allein, können
+	// ihn mehrere zusammen abdecken: Mit der Schranke Or(A B) ist x die Vereinigung aus And(A x) und
+	// And(B x), und jeder Teil darf in einem anderen Zweig liegen. Sonst entscheidet die Schranke gegen
+	// die ganze Union. Gegen eine feste Union prüft die Schranke dieselben Zweige ohnehin.
 	if (targetType.julType === 'or'
 		&& containsPlaceholder(targetType)
-		&& (sourceType.julType === 'parameterReference' || isOperationType(sourceType))
-		&& targetType.ChoiceTypes.some(choiceType =>
-			checkAssignability(sourceType, choiceType).assignable === 'yes')) {
-		return { assignable: 'yes' };
+		&& (sourceType.julType === 'parameterReference' || isOperationType(sourceType))) {
+		const liesInOneChoice = (type: CompileTimeType) => targetType.ChoiceTypes.some(choiceType =>
+			checkAssignability(type, choiceType).assignable === 'yes');
+		if (liesInOneChoice(sourceType)) {
+			return { assignable: 'yes' };
+		}
+		const bound = resolveAlias(upperBoundOf(sourceType));
+		if (bound.julType === 'or'
+			&& bound.ChoiceTypes.every(choiceType =>
+				liesInOneChoice(createNormalizedIntersectionType([choiceType, sourceType])))) {
+			return { assignable: 'yes' };
+		}
 	}
 	// Ebenso gegen ein offenes Not: x liegt in Not(And(Not(TypeOf(x)) Integer)), seine Schranke Integer nicht.
 	if (targetType.julType === 'not'
@@ -7954,6 +8058,13 @@ function checkAssignabilityByStructure(
 	}
 	switch (sourceType.julType) {
 		case 'and': {
+			// Gegen Not(B) können erst alle Choices zusammen B ausschließen: Zwischen 0 und 1 liegt keine
+			// ganze Zahl, größer als 0 oder kleiner als 1 allein sagt das nicht. Vor der Zerlegung unten, sie
+			// verlangt für die Teile eines Or in B je einen passenden Choice.
+			if (targetType.julType === 'not'
+				&& typesOverlap(sourceType, targetType.SourceType) === 'no') {
+				return { assignable: 'yes' };
+			}
 			if (targetType.julType === 'and') {
 				// Erst das target zerlegen, das ist exakt: der Wert muss zu jedem target Choice
 				// passen. Sonst müsste ein einzelner args Choice für das ganze target reichen,
@@ -8018,12 +8129,6 @@ function checkAssignabilityByStructure(
 					}
 				}
 				return remainingAssignability;
-			}
-			// Gegen Not(B) können erst alle Choices zusammen B ausschließen: Zwischen 0 und 1 liegt keine
-			// ganze Zahl, größer als 0 oder kleiner als 1 allein sagt das nicht.
-			if (targetType.julType === 'not'
-				&& typesOverlap(sourceType, targetType.SourceType) === 'no') {
-				return { assignable: 'yes' };
 			}
 			// Es genügt, wenn ein args Choice zum target passt, denn der Wert erfüllt alle.
 			const choiceAssignabilities = sourceType.ChoiceTypes.map(choiceType =>

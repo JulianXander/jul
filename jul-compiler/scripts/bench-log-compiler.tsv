@@ -932,3 +932,9 @@
 2026-12-28 07:27:00	ab44e173+	-	ADV-DEV-56627	yugioh	parse+check	1	29170.60	29170.60	29170.60	And gegen Not: Teile zusammen prüfen
 2026-12-28 07:27:00	ab44e173+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1888.84	2062.72	2062.72	And gegen Not: Teile zusammen prüfen
 2026-12-28 07:27:00	ab44e173+	-	ADV-DEV-56627	yugioh	parse	10	126.78	177.50	177.50	And gegen Not: Teile zusammen prüfen
+2026-12-28 07:32:35	2b9c0c9b+	-	ADV-DEV-56627	yugioh	parse+check	1	30388.78	30388.78	30388.78	Dictionary-Feld kann fehlen
+2026-12-28 07:32:35	2b9c0c9b+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1747.19	1952.48	1952.48	Dictionary-Feld kann fehlen
+2026-12-28 07:32:35	2b9c0c9b+	-	ADV-DEV-56627	yugioh	parse	10	121.28	137.49	137.49	Dictionary-Feld kann fehlen
+2026-12-28 07:50:46	2b9c0c9b+	-	ADV-DEV-56627	yugioh	parse+check	1	29549.65	29549.65	29549.65	Typwert-Zugriff, Grenzen, Never in Spreads, abdeckende Zahlbereiche
+2026-12-28 07:50:46	2b9c0c9b+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1547.37	1666.98	1666.98	Typwert-Zugriff, Grenzen, Never in Spreads, abdeckende Zahlbereiche
+2026-12-28 07:50:46	2b9c0c9b+	-	ADV-DEV-56627	yugioh	parse	10	119.04	128.92	128.92	Typwert-Zugriff, Grenzen, Never in Spreads, abdeckende Zahlbereiche
