@@ -929,3 +929,6 @@
 2026-12-28 07:16:40	17cb27f6+	-	ADV-DEV-56627	yugioh	parse+check	1	31443.48	31443.48	31443.48	equal nach Wert, Vorprüfung an der Vergleichsstelle, fehlerhafte Funktionen werden nicht gefaltet
 2026-12-28 07:16:40	17cb27f6+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1916.47	1981.91	1981.91	equal nach Wert, Vorprüfung an der Vergleichsstelle, fehlerhafte Funktionen werden nicht gefaltet
 2026-12-28 07:16:40	17cb27f6+	-	ADV-DEV-56627	yugioh	parse	10	129.71	164.95	164.95	equal nach Wert, Vorprüfung an der Vergleichsstelle, fehlerhafte Funktionen werden nicht gefaltet
+2026-12-28 07:27:00	ab44e173+	-	ADV-DEV-56627	yugioh	parse+check	1	29170.60	29170.60	29170.60	And gegen Not: Teile zusammen prüfen
+2026-12-28 07:27:00	ab44e173+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1888.84	2062.72	2062.72	And gegen Not: Teile zusammen prüfen
+2026-12-28 07:27:00	ab44e173+	-	ADV-DEV-56627	yugioh	parse	10	126.78	177.50	177.50	And gegen Not: Teile zusammen prüfen

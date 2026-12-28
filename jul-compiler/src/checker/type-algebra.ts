@@ -8019,6 +8019,12 @@ function checkAssignabilityByStructure(
 				}
 				return remainingAssignability;
 			}
+			// Gegen Not(B) können erst alle Choices zusammen B ausschließen: Zwischen 0 und 1 liegt keine
+			// ganze Zahl, größer als 0 oder kleiner als 1 allein sagt das nicht.
+			if (targetType.julType === 'not'
+				&& typesOverlap(sourceType, targetType.SourceType) === 'no') {
+				return { assignable: 'yes' };
+			}
 			// Es genügt, wenn ein args Choice zum target passt, denn der Wert erfüllt alle.
 			const choiceAssignabilities = sourceType.ChoiceTypes.map(choiceType =>
 				checkAssignability(choiceType, targetType));

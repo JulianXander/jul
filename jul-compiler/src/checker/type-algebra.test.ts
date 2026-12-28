@@ -1518,6 +1518,14 @@ describe('Gesetze der Typalgebra', () => {
 		const excluded = not(or([integerLiteral(1), createTextLiteral('')]));
 		expectAssignable(and([builtinText, excluded]), excluded);
 	});
+	it('zwischen 0 und 1 liegt keine ganze Zahl, das zeigen erst beide Grenzen zusammen', () => {
+		const range = and([greaterFloat(0), lessFloat(1)]);
+		expectAssignable(range, not(builtinInteger));
+		expectAssignable(and([not(builtinInteger), range]), not(builtinInteger));
+	});
+	it('ein Float-Bereich mit einer ganzen Zahl passt nicht zu Not(Integer)', () => {
+		expect(subtypeRelation(and([greaterFloat(0), lessFloat(1.5)]), not(builtinInteger))).to.equal('no');
+	});
 	it('Records mit verschiedenen Feldern haben keinen gemeinsamen Wert, auch wenn ein Feld Empty zulässt', () => {
 		expect(and([dictionary({ a: builtinEmpty }), dictionary({ b: builtinEmpty })])).to.equal(builtinNever);
 	});
