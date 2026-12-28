@@ -4945,6 +4945,146 @@ export function createNormalizedUnionType(choiceTypes: CompileTimeType[]): Compi
 	return result;
 }
 
+//#region Duplikate einer Union
+
+/**
+ * Behält von gleichen Choices die erste. Verglichen wird nur, was denselben Hash hat: Jede mit jeder zu
+ * vergleichen wäre quadratisch und dauerte bei einigen tausend Choices (Texte aus Daten) Sekunden.
+ */
+export function removeDuplicateChoices(choices: readonly CompileTimeType[]): CompileTimeType[] {
+	const candidates = [...new Set(choices)];
+	if (candidates.length === 1) {
+		return candidates;
+	}
+	const uniqueChoices: CompileTimeType[] = [];
+	const opaqueChoices: CompileTimeType[] = [];
+	const choicesByHash = new Map<number, CompileTimeType[]>();
+	/** Ohne Hash kann eine Choice jeder anderen gleichen. */
+	const choicesWithoutHash: CompileTimeType[] = [];
+	candidates.forEach(choice => {
+		if (isOpaqueForNormalization(choice)) {
+			if (!opaqueChoices.some(opaqueChoice => isSameOpaqueChoice(choice, opaqueChoice))) {
+				opaqueChoices.push(choice);
+				uniqueChoices.push(choice);
+			}
+			return;
+		}
+		const isDuplicateOf = (uniqueChoice: CompileTimeType) => typeEquals(choice, uniqueChoice);
+		const hash = getEqualityHash(choice, equalityHashDepth);
+		if (hash === undefined) {
+			if (!choicesWithoutHash.some(isDuplicateOf)
+				&& ![...choicesByHash.values()].some(sameHash => sameHash.some(isDuplicateOf))) {
+				choicesWithoutHash.push(choice);
+				uniqueChoices.push(choice);
+			}
+			return;
+		}
+		const sameHash = choicesByHash.get(hash);
+		if (sameHash?.some(isDuplicateOf)
+			|| choicesWithoutHash.some(isDuplicateOf)) {
+			return;
+		}
+		if (sameHash) {
+			sameHash.push(choice);
+		}
+		else {
+			choicesByHash.set(hash, [choice]);
+		}
+		uniqueChoices.push(choice);
+	});
+	return uniqueChoices;
+}
+
+/** Wie tief der Hash in einen Typ hineinsieht. Rekursive Typen enden daran. */
+const equalityHashDepth = 3;
+
+/**
+ * Ein Hash, der für gleiche Typen (typeEquals) gleich ist. Verschiedene Typen dürfen denselben haben: Wo die
+ * Gleichheit nicht am Aufbau abzulesen ist, trägt nur die Art des Typs bei.
+ * undefined, wenn ein Alias darin noch geprüft wird oder eine Typfunktion anwendet. Wofür er steht, ist noch nicht
+ * bekannt oder erst nach dem Ausrechnen.
+ */
+function getEqualityHash(rawType: CompileTimeType, depth: number): number | undefined {
+	if (depth === 0) {
+		return 0;
+	}
+	let type = rawType;
+	for (let aliasDepth = 0; type.julType === 'alias'; aliasDepth++) {
+		if (type.args
+			|| aliasDepth >= maxAliasDepth
+			|| !getAliasSymbolType(type)) {
+			return undefined;
+		}
+		type = dereferenceAlias(type);
+	}
+	switch (type.julType) {
+		// 1 und 1f sind gleich, auch 0f und -0f.
+		case 'integerLiteral':
+		case 'floatLiteral':
+			return hashText(String(type.value));
+		case 'textLiteral':
+			return combineHashes(hashText(type.julType), hashText(type.value));
+		case 'booleanLiteral':
+			return combineHashes(hashText(type.julType), type.value ? 1 : 2);
+		case 'fractionLiteral':
+			return combineHashes(hashText(type.julType), hashText(`${type.numerator}/${type.denominator}`));
+		case 'list':
+		case 'dictionary':
+			return hashParts(type.julType, [type.ElementType], depth);
+		case 'stream':
+			return hashParts(type.julType, [type.ValueType], depth);
+		case 'not':
+			return hashParts(type.julType, [type.SourceType], depth);
+		case 'bound':
+			return hashParts(type.julType + type.Relation + type.Family, [type.Value], depth);
+		case 'typeOf':
+			return hashParts(type.julType, [type.value], depth);
+		case 'tuple':
+			return hashParts(type.julType, type.ElementTypes, depth);
+		case 'dictionaryLiteral': {
+			// Die Reihenfolge der Felder ist egal, deshalb eine Summe.
+			let sum = 0;
+			for (const name in type.Fields) {
+				const fieldHash = getEqualityHash(type.Fields[name]!.type, depth - 1);
+				if (fieldHash === undefined) {
+					return undefined;
+				}
+				sum = (sum + combineHashes(hashText(name), fieldHash)) | 0;
+			}
+			return combineHashes(hashText(type.julType), sum);
+		}
+		default:
+			return hashText(type.julType);
+	}
+}
+
+function hashParts(kind: string, parts: readonly CompileTimeType[], depth: number): number | undefined {
+	let hash = combineHashes(hashText(kind), parts.length);
+	for (const part of parts) {
+		const partHash = getEqualityHash(part, depth - 1);
+		if (partHash === undefined) {
+			return undefined;
+		}
+		hash = combineHashes(hash, partHash);
+	}
+	return hash;
+}
+
+function combineHashes(first: number, second: number): number {
+	const hash = Math.imul(first ^ second, 0x9e3779b1) + first | 0;
+	return hash ^ hash >>> 15;
+}
+
+function hashText(text: string): number {
+	let hash = text.length;
+	for (let index = 0; index < text.length; index++) {
+		hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193);
+	}
+	return hash;
+}
+
+//#endregion Duplikate einer Union
+
 function createNormalizedUnionTypeUncached(choiceTypes: CompileTimeType[]): CompileTimeType {
 	//#region flatten UnionTypes
 	// Or(1 Or(2 3)) => Or(1 2 3)
@@ -4982,7 +5122,7 @@ function createNormalizedUnionTypeUncached(choiceTypes: CompileTimeType[]): Comp
 		origin.push(choiceType);
 	});
 	const uniqueOrigin = hasOrigin
-		? origin.filter((choice, index) => origin.indexOf(choice) === index)
+		? [...new Set(origin)]
 		: undefined;
 	// Or(ZoneIndex) und Or(ZoneIndex ZoneIndex) sind ZoneIndex: unter seinem Namen, nicht als Union.
 	if (uniqueOrigin?.length === 1) {
@@ -5014,15 +5154,7 @@ function createNormalizedUnionTypeUncached(choiceTypes: CompileTimeType[]): Comp
 	}
 	//#endregion remove Never
 	//#region remove duplicates
-	const uniqueChoices: CompileTimeType[] = [];
-	choicesWithoutNever.forEach(choice => {
-		if (!uniqueChoices.some(uniqueChoice =>
-			isOpaqueForNormalization(choice) || isOpaqueForNormalization(uniqueChoice)
-				? isSameOpaqueChoice(choice, uniqueChoice)
-				: typeEquals(choice, uniqueChoice))) {
-			uniqueChoices.push(choice);
-		}
-	});
+	const uniqueChoices = removeDuplicateChoices(choicesWithoutNever);
 	if (uniqueChoices.length === 1) {
 		return uniqueChoices[0]!;
 	}
@@ -6655,6 +6787,7 @@ function isSameWholeNumber(integer: Extract<ResolvedType, { julType: 'integerLit
 }
 
 function typeEqualsAtDepth(first: CompileTimeType, second: CompileTimeType): boolean {
+	checkerStats.typeComparisons++;
 	// Der Alias ist reine Beschriftung: geprüft wird der Typ dahinter. Vor dem switch, weil sonst
 	// jeder Zweig seinen eigenen Alias-Fall auf der Gegenseite bräuchte.
 	// Liegt das Paar bereits auf dem Stack, gilt es als gleich - dieselbe coinduktive Annahme wie

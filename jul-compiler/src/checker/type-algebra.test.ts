@@ -70,6 +70,7 @@ import {
 	dereferenceArgumentTypesNested,
 	openWithVariables,
 	subtypeRelation,
+	removeDuplicateChoices,
 	checkAssignability,
 	getResolvedUpperBound,
 	resolveValueTerms,
@@ -986,6 +987,36 @@ describe('Interning und Caches', () => {
 		const asType = readAsType(reference);
 		expect(asType.julType === 'valueAsType' && asType.Source).to.equal(reference);
 	});
+	// Ein Alias in Prüfung steht für Any, sein Hash ist aber noch nicht bekannt.
+	it('union-duplikat-mit-alias-in-pruefung-im-inneren', () => {
+		const { symbol, result } = symbolWithoutType();
+		const inTuple = (type: CompileTimeType) => createCompileTimeTupleType([type]);
+		const pending = inTuple(createCompileTimeAliasType('Pending', symbol, result));
+		const any = inTuple(builtinAny);
+		const text = inTuple(builtinText);
+		expect(removeDuplicateChoices([text, pending, any])).to.deep.equal([text, pending]);
+		expect(removeDuplicateChoices([text, any, pending])).to.deep.equal([text, any]);
+	});
+	it('union-duplikat-eines-alias-in-pruefung', () => {
+		const { symbol, result } = symbolWithoutType();
+		const first = createCompileTimeAliasType('Pending', symbol, result);
+		clearTypeCaches();
+		const second = createCompileTimeAliasType('Pending', symbol, result);
+		expect(second).to.not.equal(first);
+		expect(removeDuplicateChoices([first, builtinAny, second])).to.deep.equal([first, builtinAny]);
+	});
+	it('union-duplikate-rekursiver-typen', () => {
+		const createNested = (createType: (self: CompileTimeType) => CompileTimeType) => {
+			const { symbol, result } = symbolWithoutType();
+			const alias = createCompileTimeAliasType('Pending', symbol, result);
+			setSymbolTypeInfo(result, symbol, { type: createCompileTimeTypeOfType(createType(alias)) });
+			return alias;
+		};
+		const list = () => createNested(self => createCompileTimeListType(self));
+		const tuple = createNested(self => createCompileTimeTupleType([self, builtinText]));
+		const first = list();
+		expect(removeDuplicateChoices([first, tuple, list()])).to.deep.equal([first, tuple]);
+	});
 	it('nach-clear-sind-neue-typen-andere-objekte-aber-gleich', () => {
 		const before = createCompileTimeListType(createTextLiteral('clear'));
 		clearTypeCaches();
@@ -1555,6 +1586,41 @@ const expectSubtypeForRandomTypes = reportAtCaller((
 	expect(counts.unknown).to.be.lessThan(counts.yes / 10);
 });
 
+describe('große Unions', () => {
+	/** Vereinigt verschiedene Typen, davon jeden zweimal, und zählt die Vergleiche. */
+	const expectFewComparisons = reportAtCaller((createType: (index: number, copy: boolean) => CompileTimeType) => {
+		const count = 1000;
+		const indexes = Array.from({ length: count }, (_, index) => index);
+		const choices = [false, true].flatMap(copy => indexes.map(index => createType(index, copy)));
+		const before = checkerStats.typeComparisons;
+		const union = or(choices);
+		expect(union.julType === 'or' && union.ChoiceTypes.length).to.equal(count);
+		expect(checkerStats.typeComparisons - before).to.be.lessThan(count * 10);
+	});
+	// Gleich, aber nicht dasselbe Objekt: 1 und 1f.
+	const wholeNumber = (index: number, copy: boolean) => copy ? createFloatLiteral(index) : integerLiteral(index);
+	it('Zahlen', () => {
+		expectFewComparisons(wholeNumber);
+	});
+	it('Texte', () => {
+		expectFewComparisons(index => createTextLiteral(`text ${index}`));
+	});
+	it('Tupel', () => {
+		expectFewComparisons((index, copy) => createCompileTimeTupleType([builtinText, wholeNumber(index, copy)]));
+	});
+	it('Listen', () => {
+		expectFewComparisons((index, copy) => createCompileTimeListType(wholeNumber(index, copy)));
+	});
+	it('Records, die sich in einem Feld unterscheiden, in anderer Reihenfolge der Felder', () => {
+		expectFewComparisons((index, copy) => copy
+			? dictionary({ value: builtinInteger, type: createTextLiteral(`type ${index}`) })
+			: dictionary({ type: createTextLiteral(`type ${index}`), value: builtinInteger }));
+	});
+	it('Records, die sich erst in einem inneren Record unterscheiden', () => {
+		expectFewComparisons((index, copy) => dictionary({ inner: dictionary({ id: wholeNumber(index, copy) }) }));
+	});
+});
+
 describe('Gesetze der Typalgebra', () => {
 	it('typeEquals ist reflexiv, auch für einen gleich gebauten Typ', () => {
 		expectForRandomTypes((values, copies) => typeEquals(values.type(), copies.type()));
@@ -1654,6 +1720,34 @@ describe('Gesetze der Typalgebra', () => {
 		const first = not(integerLiteral(1));
 		const second = not(builtinText);
 		expect(typeEquals(and([first, second]), not(or([integerLiteral(1), builtinText])))).to.equal(true);
+	});
+	it('eine Union verliert dieselben Duplikate wie beim Vergleich jeder Choice mit jeder', () => {
+		let duplicateCount = 0;
+		expectForRandomTypes((values, copies) => {
+			// Wenige verschiedene Typen, dieselben noch einmal gebaut und als Alias, damit es Duplikate gibt.
+			const types = Array.from({ length: 4 }, () => values.type());
+			const sameTypes = types.map(() => copies.type());
+			const aliases = types.map(type => {
+				const parsed = parseCode('A = Integer', 'alias.jul');
+				const symbol = parsed.syntax.symbols['A']!;
+				const result = createCheckResult(parsed);
+				setSymbolTypeInfo(result, symbol, { type: createCompileTimeTypeOfType(type) });
+				return createCompileTimeAliasType('A', symbol, result);
+			});
+			const inTuple = (type: CompileTimeType) => createCompileTimeTupleType([type]);
+			const choices = [...types, ...aliases, ...sameTypes, ...aliases.map(inTuple), ...types.map(inTuple)];
+			const expected: CompileTimeType[] = [];
+			choices.forEach(choice => {
+				if (!expected.some(other => typeEquals(choice, other))) {
+					expected.push(choice);
+				}
+			});
+			const actual = removeDuplicateChoices(choices);
+			duplicateCount += choices.length - actual.length;
+			return actual.length === expected.length
+				&& actual.every((choice, index) => choice === expected[index]);
+		});
+		expect(duplicateCount).to.be.greaterThan(1000);
 	});
 	it('die Reihenfolge in And ist egal', () => {
 		expectForRandomTypes(values => {

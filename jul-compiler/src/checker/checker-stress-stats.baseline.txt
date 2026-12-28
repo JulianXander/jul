@@ -1,2 +1,2 @@
-stateMachine: inferType: 363, upperBoundOf: 827, assignabilityChecks: 2013, foldableCall: 0
-sequence: inferType: 167, upperBoundOf: 61, assignabilityChecks: 179, foldableCall: 0
+stateMachine: inferType: 363, upperBoundOf: 827, assignabilityChecks: 2013, typeComparisons: 275, foldableCall: 0
+sequence: inferType: 167, upperBoundOf: 61, assignabilityChecks: 179, typeComparisons: 10, foldableCall: 0

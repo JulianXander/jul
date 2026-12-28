@@ -9,6 +9,8 @@ export const checkerStats = {
 	upperBoundOf: 0,
 	/** Relationsprüfungen inklusive Rekursion über Choices. */
 	assignabilityChecks: 0,
+	/** Strukturelle Vergleiche zweier Typen, ohne identische und schon gemerkte Paare. */
+	typeComparisons: 0,
 	/** Aufrufstellen, an denen constant folding tatsächlich gegriffen hat (siehe tryFoldCall). */
 	foldableCall: 0,
 };
@@ -17,6 +19,7 @@ export function resetCheckerStats(): void {
 	checkerStats.inferType = 0;
 	checkerStats.upperBoundOf = 0;
 	checkerStats.assignabilityChecks = 0;
+	checkerStats.typeComparisons = 0;
 	checkerStats.foldableCall = 0;
 }
 

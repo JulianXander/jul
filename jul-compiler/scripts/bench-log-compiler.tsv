@@ -986,3 +986,6 @@
 2026-12-28 18:00:37	51237e66+	-	ADV-DEV-56627	yugioh	parse+check	1	29703.94	29703.94	29703.94	Typ-Ids ohne Obergrenze
 2026-12-28 18:00:37	51237e66+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1861.37	1902.43	1902.43	Typ-Ids ohne Obergrenze
 2026-12-28 18:00:37	51237e66+	-	ADV-DEV-56627	yugioh	parse	10	124.01	170.15	170.15	Typ-Ids ohne Obergrenze
+2026-12-28 18:09:20	c98b8842+	-	ADV-DEV-56627	yugioh	parse+check	1	28292.26	28292.26	28292.26	Duplikate einer Union über Hash statt paarweise
+2026-12-28 18:09:20	c98b8842+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1762.58	1825.80	1825.80	Duplikate einer Union über Hash statt paarweise
+2026-12-28 18:09:20	c98b8842+	-	ADV-DEV-56627	yugioh	parse	10	120.88	128.08	128.08	Duplikate einer Union über Hash statt paarweise
