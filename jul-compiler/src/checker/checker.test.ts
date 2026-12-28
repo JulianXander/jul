@@ -11838,6 +11838,111 @@ describe('setElement verlangt einen Index in der Liste', () => {
 
 //#endregion Index innerhalb der Länge
 
+//#region mehrere ausgeschlossene Bereiche
+
+describe('mehrere ausgeschlossene Bereiche', () => {
+	it('ein Index zwischen zwei Grenzen trifft das Tupel', () => {
+		expectErrorCodes('f = (xs: [Integer Integer Integer] i: And(PositiveInteger Not(GreaterInteger(3)) Not(1))) :> Integer => getElement(xs i)', []);
+	});
+	it('ebenso als Not einer Vereinigung geschrieben', () => {
+		expectErrorCodes('f = (xs: [Integer Text Text] i: And(Integer Not(Or(GreaterInteger(3) LessInteger(2))))) :> Text => getElement(xs i)', []);
+	});
+	// Die Grenze ist q oder 0. Nur die 0 zu sehen, hieße h ist 0 und slice immer leer.
+	it('eine Grenze mit mehreren möglichen Werten schließt nur aus, was über allen liegt', () => {
+		expectErrorCodes(`atMost = (m: Integer n: Integer) =>
+	(m n) ?
+		(limit: Integer value: Not(GreaterInteger(limit))) => value
+		() => 0
+f = (q: PositiveInteger) :> [] =>
+	h = atMost(atMost(q q) q)
+	slice([1] q h)`, [ErrorCode.returnTypeMismatch]);
+	});
+	it('ein ausgeschlossenes Prädikat neben einer Zahl begrenzt über seine sicheren Werte', () => {
+		expectErrorCodesWithUnknown(`isBig = (n: Integer) => n ?
+	[GreaterInteger(5)] => true
+	() => false
+f = (a: And(Integer Not(isBig) Not(5))) :> LessInteger(5) => a`, []);
+	});
+});
+
+//#endregion mehrere ausgeschlossene Bereiche
+
+//#region Element gegen Elementtyp
+
+// xs/1 ist für jeden Aufrufer ein Element von xs, ein Element einer anderen Liste dagegen nicht.
+describe('Element gegen Elementtyp', () => {
+	it('passt: das erste Element einer Liste', () => {
+		expectErrorCodesWithUnknown('f = (xs: List(Integer)) :> TypeOf(xs)/ElementType => xs/1', []);
+	});
+	it('passt: ein Element, das fehlen kann', () => {
+		expectErrorCodesWithUnknown('f = (xs: List(Integer)) :> Or([] TypeOf(xs)/ElementType) => xs/2', []);
+	});
+	it('passt: ein Element einer Liste, die leer sein kann', () => {
+		expectErrorCodesWithUnknown('f = (xs: Or([] List(Integer))) :> Or([] TypeOf(xs)/ElementType) => xs/1', []);
+	});
+	it('passt: ein Element einer Liste mit Elementen vom Typ Any', () => {
+		expectErrorCodesWithUnknown('f = (xs: List(Any)) :> TypeOf(xs)/ElementType => xs/1', []);
+	});
+	it('passt: eine Position eines Tupels', () => {
+		expectErrorCodesWithUnknown('f = (xs: [Integer Text]) :> TypeOf(xs)/ElementType => xs/2', []);
+	});
+	it('passt: das Ergebnis von getElement', () => {
+		expectErrorCodesWithUnknown('f = (xs: List(Integer) i: PositiveInteger) :> Or([] TypeOf(xs)/ElementType) => getElement(xs i)', []);
+	});
+	it('passt: das Ergebnis von lastElement', () => {
+		expectErrorCodesWithUnknown('f = (xs: List(Integer)) :> TypeOf(xs)/ElementType => lastElement(xs)', []);
+	});
+	it('passt: ein Feld eines Dictionarys', () => {
+		expectErrorCodesWithUnknown('f = (d: Dictionary(Integer)) :> Or([] TypeOf(d)/ElementType) => d/a', []);
+	});
+	it('passt: ein Feld eines Records', () => {
+		expectErrorCodesWithUnknown('f = (d: [a: Integer]) :> TypeOf(d)/ElementType => d/a', []);
+	});
+	it('passt: ein Element einer Liste in einem Feld', () => {
+		expectErrorCodesWithUnknown('f = (d: [items: List(Integer)]) :> TypeOf(d/items)/ElementType => d/items/1', []);
+	});
+	it('passt: ein Element der verengten Liste', () => {
+		expectErrorCodesWithUnknown('f = (xs: Or([] List(Integer))) :> Or([] TypeOf(xs)/ElementType) =>\n\txs ?\n\t\t[[]] => []\n\t\t() => xs/1', []);
+	});
+	it('passt: ein verengtes Element', () => {
+		expectErrorCodesWithUnknown('f = (xs: Or([] List(Integer))) :> Or(0 TypeOf(xs)/ElementType) =>\n\txs/1 ?\n\t\t[[]] => 0\n\t\t(x) => x', []);
+	});
+	it('passt: ein Element eines Parameters mit dem Typ der Liste', () => {
+		expectErrorCodesWithUnknown('f = (xs: List(Integer) ys: TypeOf(xs)) :> TypeOf(xs)/ElementType => ys/1', []);
+	});
+	it('passt: ein Element einer Liste aus Elementen der anderen', () => {
+		expectErrorCodesWithUnknown('f = (xs: List(Integer) ys: List(TypeOf(xs)/ElementType)) :> TypeOf(xs)/ElementType => ys/1', []);
+	});
+	it('passt nicht: ein Element einer anderen Liste', () => {
+		expectErrorCodesWithUnknown('f = (xs: List(Integer) ys: List(Integer)) :> TypeOf(xs)/ElementType => ys/1', [ErrorCode.returnTypeMismatch]);
+	});
+	it('passt nicht: ein Element, das fehlen kann, ohne Empty im Ziel', () => {
+		expectErrorCodesWithUnknown('f = (xs: List(Integer)) :> TypeOf(xs)/ElementType => xs/2', [ErrorCode.returnTypeMismatch]);
+	});
+	it('passt nicht: ein Feld mit ?, ohne Empty im Ziel', () => {
+		expectErrorCodesWithUnknown('f = (d: [a?: Integer]) :> TypeOf(d)/ElementType => d/a', [ErrorCode.returnTypeMismatch]);
+	});
+	it('passt nicht: eine andere Position', () => {
+		expectErrorCodesWithUnknown('f = (xs: [Integer Integer]) :> TypeOf(xs/1) => xs/2', [ErrorCode.returnTypeMismatch]);
+	});
+	it('passt nicht: ein anderes Feld', () => {
+		expectErrorCodesWithUnknown('f = (r: [a: Integer b: Integer]) :> TypeOf(r/a) => r/b', [ErrorCode.returnTypeMismatch]);
+	});
+	// Dann ist ElementType das Feld, nicht der Typ aller Felder.
+	it('nicht beweisbar: ein Record mit einem Feld namens ElementType', () => {
+		expectErrorCodesWithUnknown('f = (d: [a: Integer ElementType: Integer]) :> TypeOf(d)/ElementType => d/a', [ErrorCode.typeNotProven]);
+	});
+	it('ein nicht beweisbarer Typ wird mit Namen gemeldet, nicht mit seiner Schranke', () => {
+		const parsed = parseCode('f = (xs: List(Integer)) :> TypeOf(xs/1) => lastElement(xs)', 'dummy.jul');
+		checkTypes(parsed, {}, { warnUnknown: () => true });
+		expect(parsed.checked?.errors.map(error => error.message)).to.deep.equal([
+			'Return type can not be verified.\nCan not prove that TypeOf(xs)/LengthOf(TypeOf(xs)) is assignable to TypeOf(xs)/1.',
+		]);
+	});
+});
+
+//#endregion Element gegen Elementtyp
+
 //#region Identität eines Werts mit Typ-Platzhalter
 
 // Im Rumpf hat das Ergebnis von findFirst den Typ TypeOf(values)/ElementType, einen Typ mit vielen

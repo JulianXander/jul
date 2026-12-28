@@ -5,7 +5,7 @@
 	-describeBoundByAccesses und describeCollectionByAccesses zusammenlegen, sie beschreiben dasselbe
 	-typeToString zeigt die rohe referenz x als TypeOf(x) und valueAsType(x) als x, in meldungen und beim debuggen verwirrend
 	-record mit union-feld gegen union von records: [kind = x] mit x: Or(1 §b§) gegen Or([kind: 1] [kind: §b§]) passt in keinen zweig allein, als ganzes schon, und meldet einen falschen fehler
-	-unknown-meldungen zeigen beide seiten als sicht: „Can not prove that Any is assignable to Any“ (rückgabe fn(…) gegen TypeOf(fn)/ReturnType), am aufruf kind: Not(Never) statt des geschriebenen typs. die meldung soll den rohen typ zeigen wie die fehlermeldungen
+	-unknown-meldungen zeigen die schranken, außer sie passen schon zueinander, dann die namen (upperBoundsFit). am aufruf steht so weiter kind: Not(Never) statt des geschriebenen typs
 	-eine union als quelle wiederholt gleiche detailzeilen in der meldung („Can not assign 0 to GreaterInteger(0).“ zweimal in and-with-placeholder-in-signature-is-not-resolved, ebenso range-unknown-start-is-no-strict-lower-bound)
 	-ein zugriff auf eine typ-eigenschaft als wert hat den typ Any statt Type: And(Or(1 2) TypeOf(p)/ReturnType) in einer signatur warnt JUL5010 („Can not prove that [TypeOf(Or(1 2)) Any] is assignable to (...ChoiceTypes: List(Type))“)
 	-jul-examples/core-lib/aggregate: der arm => curr hat nichts mit dem rückgabetyp TypeOf(fn)/ReturnType zu tun (echter fund, JUL5010)
@@ -173,6 +173,10 @@
 	abkürzungen. reine idee, siehe docs/backlog/http-request.md
 -complete nimmt jeden stream: wer nur value$ aus createStream hat, kann die quelle eines anderen beenden,
 	dessen nächstes push wirft dann. wer einen abgeleiteten stream bekommt, muss ihn aber beenden können
+-ganze zahlen außerhalb von ±2^53 und Float: And(LessInteger(-2) Not(LessFloat(1f))) gegen Not(Float) wird abgelehnt,
+	obwohl jeder solche wert kein Float ist (die prüfung sieht Not(Float) und LessFloat(1f) nur einzeln)
+-core-lib: der js-text von slice prüft typeof end === 'bigint', die implementierung in runtime.ts nicht mehr. prüfen,
+	ob die js-texte der core-lib noch gebraucht werden, sonst entfernen, damit sie nicht veralten
 -fuzzer meldet "hang" bei dateien, die viel importieren (yugioh/src): jede eingabe prüft alle importe neu, das
 	dauert länger als die 1000 ms. dort --timeout 10000, besser die zeit der unveränderten datei abziehen
 -lebensdauer-analyse für streams umsetzen, schritte in docs/stream-lifetimes.md (Umsetzung)

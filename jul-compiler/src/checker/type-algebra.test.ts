@@ -1,3 +1,4 @@
+import { inspect } from 'util';
 import { expect } from 'chai';
 
 import {
@@ -25,6 +26,8 @@ import {
 	createCompileTimeKeyOfType,
 	createCompileTimeLengthOfType,
 	toRequiredFields,
+	CompileTimeFunctionType,
+	createBoundParameterReference,
 	createCompileTimeFunctionType,
 	createCompileTimeListType,
 	createCompileTimePredicateType,
@@ -62,6 +65,9 @@ import {
 	dereferenceIndexFromObject,
 	dereferenceNameFromObject,
 	fitsNoCaller,
+	addFromTypes,
+	dereferenceArgumentTypesNested,
+	openWithVariables,
 	subtypeRelation,
 	checkAssignability,
 	getResolvedUpperBound,
@@ -1335,6 +1341,23 @@ const formatType = (type: CompileTimeType) => typeToString(type, 0, 0);
 
 const expectForRandomTypes = createPropertyCheck(createRandomTypes, formatType);
 
+/** Zahlen, Grenzen und ihr Not, woraus Bereiche entstehen. */
+const expectForRandomNumberTypes = createPropertyCheck(seed => {
+	const { int, pick } = createRandomPrimitives(seed);
+	const leaves = [
+		() => builtinInteger,
+		() => builtinFloat,
+		() => integerLiteral(int(4) - 2),
+		() => createFloatLiteral(pick([-1.5, 0, 0.5, 2])),
+		() => pick([greaterInteger, lessInteger, greaterFloat, lessFloat])(int(4) - 2),
+	];
+	const leaf = () => pick(leaves)();
+	return {
+		type: () => pick([leaf, leaf, () => not(leaf())])(),
+		withoutNot: leaf,
+	};
+}, formatType);
+
 const expectForRandomNumbers = createPropertyCheck(seed => {
 	const { int, pick, float } = createRandomPrimitives(seed);
 	const kinds: (() => number | bigint)[] = [
@@ -1374,6 +1397,58 @@ const openParameters = (() => {
 	];
 	return { references, leaves, elementTypeOf };
 })();
+
+/**
+ * Ein Element einer Kollektion gegen einen Typ, der Elemente und Elementtypen zweier Parameter c und d nennt,
+ * dazu Argumente, die die Schranken der Parameter ausschöpfen.
+ */
+const expectForRandomElements = createPropertyCheck(seed => {
+	const { int, pick } = createRandomPrimitives(seed);
+	const one = integerLiteral(1);
+	const two = integerLiteral(2);
+	const letter = createTextLiteral('a');
+	const tuple = createCompileTimeTupleType;
+	const lists = [createCompileTimeListType(builtinInteger), tuple([one]), tuple([two]), tuple([one, two]), tuple([two, one])];
+	const kinds: { bound: CompileTimeType; keys: (string | number)[]; arguments: CompileTimeType[]; }[] = [
+		{ bound: lists[0]!, keys: [1, 2], arguments: lists },
+		{ bound: or([builtinEmpty, lists[0]!]), keys: [1, 2], arguments: [builtinEmpty, ...lists] },
+		{ bound: tuple([builtinInteger, builtinText]), keys: [1, 2], arguments: [tuple([one, letter]), tuple([two, letter]), tuple([builtinInteger, builtinText])] },
+		{ bound: tuple([builtinInteger, builtinInteger]), keys: [1, 2], arguments: [tuple([one, two]), tuple([two, one]), tuple([builtinInteger, builtinInteger])] },
+		{
+			bound: createCompileTimeDictionaryType(builtinInteger),
+			keys: ['a', 'b'],
+			arguments: [createCompileTimeDictionaryType(builtinInteger), dictionary({ a: one }), dictionary({ b: two }), dictionary({ a: one, b: two }), dictionary({ a: two, b: one })],
+		},
+		{
+			bound: dictionary({ a: builtinInteger, b: builtinInteger }),
+			keys: ['a', 'b'],
+			arguments: [dictionary({ a: one, b: two }), dictionary({ a: two, b: one }), dictionary({ a: builtinInteger, b: builtinInteger })],
+		},
+	];
+	return {
+		question: () => {
+			const parameters = [pick(kinds), pick(kinds)];
+			const references = parameters.map((_parameter, index) => createBoundParameterReference(['c', 'd'][index]!, index, 0));
+			const element = () => {
+				const index = int(1);
+				return createCompileTimeAccessType(references[index]!, pick(parameters[index]!.keys));
+			};
+			const elementType = () => createCompileTimeValueAsType(
+				createCompileTimeAccessType(createCompileTimeTypeOfType(pick(references)), 'ElementType'));
+			const target = pick([element, elementType, elementType])();
+			return {
+				functionType: createCompileTimeFunctionType(
+					createParametersType(parameters.map((parameter, index) => ({ name: ['c', 'd'][index]!, type: parameter.bound }))),
+					builtinAny,
+					'pure') as CompileTimeFunctionType,
+				argumentLists: parameters[0]!.arguments.flatMap(first => parameters[1]!.arguments.map(second => tuple([first, second]))),
+				source: element(),
+				target: pick([() => target, () => or([builtinEmpty, target]), () => or([one, target]), () => or([builtinEmpty, builtinText, target])])(),
+			};
+		},
+	};
+}, ({ functionType, source, target }: { functionType: CompileTimeType; source: CompileTimeType; target: CompileTimeType; }) =>
+	`${formatType(functionType)}: ${formatType(source)} gegen ${formatType(target)}`);
 
 const expectForRandomOpenTypes = createPropertyCheck(seed => createRandomTypes(seed, openParameters.leaves), formatType);
 
@@ -1460,6 +1535,36 @@ describe('Gesetze der Typalgebra', () => {
 	});
 	it('zwei Unbekannte mit verschiedenen Ausnahmen sind zusammen Any', () => {
 		expect(or([and([builtinAny, not(integerLiteral(0))]), and([builtinAny, not(integerLiteral(1))])])).to.equal(builtinAny);
+	});
+	// Gespeichert wird Not(Or(A B)), gelesen werden muss es wie die einzelnen Bedingungen.
+	it('And(X Not(Or(A B))) liest sich wie And(X Not(A) Not(B))', () => {
+		let boundedCount = 0;
+		expectForRandomNumberTypes(values => {
+			const base = values.withoutNot();
+			// Ein Not darin entsteht beim Zusammenfassen nicht: Not(Not(A)) ist A.
+			const first = values.withoutNot();
+			const second = values.withoutNot();
+			const target = values.type();
+			const separate = createCompileTimeIntersectionType([base, not(first), not(second)]);
+			const joined = createCompileTimeIntersectionType([base, createCompileTimeComplementType(createCompileTimeUnionType([first, second]))]);
+			const read = (type: CompileTimeType) => inspect([
+				getIntegerHull(type, undefined),
+				getFloatSet(type),
+				formatType(addFromTypes(createCompileTimeTupleType([type, integerLiteral(1)]))),
+			], { depth: null });
+			const hull = getIntegerHull(separate, undefined);
+			if (hull.min !== undefined
+				&& hull.max !== undefined) {
+				boundedCount++;
+			}
+			return read(joined) === read(separate)
+				&& (subtypeRelation(separate, target) !== 'yes' || subtypeRelation(joined, target) === 'yes');
+		});
+		expect(boundedCount).to.be.greaterThan(20);
+	});
+	it('And lässt aus einem Not weg, was ohnehin nicht vorkommt', () => {
+		expect(formatType(and([builtinInteger, not(or([builtinText, integerLiteral(0)]))]))).to.equal('And(Integer Not(0))');
+		expect(formatType(and([builtinBoolean, not(or([builtinText, createBooleanLiteral(true)]))]))).to.equal('false');
 	});
 	it('ein And aus zwei Not ist das Not der Vereinigung', () => {
 		const first = not(integerLiteral(1));
@@ -1706,6 +1811,22 @@ describe('Gesetze der Typalgebra mit offenen Typen', () => {
 				&& !fitsNoCaller(first, union)
 				&& !fitsNoCaller(and([first, values.type()]), first);
 		});
+	});
+	it('was für ein Element bewiesen ist, gilt für jedes Argument, was widerlegt ist, scheitert an einem', () => {
+		const answers = { yes: 0, no: 0, unknown: 0 };
+		expectForRandomElements(values => {
+			const { functionType, argumentLists, source, target } = values.question();
+			const answer = subtypeRelation(openWithVariables(functionType, source), openWithVariables(functionType, target));
+			answers[answer]++;
+			const isRefuted = argumentLists.some(args =>
+				subtypeRelation(
+					dereferenceArgumentTypesNested(functionType, args, source),
+					dereferenceArgumentTypesNested(functionType, args, target)) === 'no');
+			return answer === 'unknown'
+				|| isRefuted === (answer === 'no');
+		});
+		expect(answers.yes).to.be.greaterThan(50);
+		expect(answers.no).to.be.greaterThan(50);
 	});
 	//#region Funde als Beispiele
 	it('ein Parameter liegt in einer Union, die ihn als Zweig nennt', () => {

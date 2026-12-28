@@ -6,8 +6,9 @@ Abgearbeitet wird in der Reihenfolge der Abschnitte, je Punkt zuerst ein roter T
 
 ## Inkonsistenzen
 
-1. **`xs/1` passt nicht nachweislich auf `TypeOf(xs)/ElementType`,** obwohl es für eine List dasselbe Element ist. Gemeldet
-   wird JUL5010 mit dem unverständlichen Text „Can not prove that Integer is assignable to Integer“.
+1. **Derselbe Zahlenbereich hat mehrere Schreibweisen,** welche ein `Or` oder `And` behält, hängt von der Reihenfolge ab:
+   `And(GreaterInteger(1) Not(2))` und `GreaterInteger(2)` (`npm run properties -- --seed 600026`), ebenso
+   `And(LessInteger(-1) LessFloat(-1f))` und `And(LessFloat(1f) LessInteger(-1))` (`--seed 840127`).
 
 ## Performance
 

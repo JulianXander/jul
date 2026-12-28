@@ -2,6 +2,7 @@ import { equal, _Fraction, _fractionToString, _getDecimalPlaces, _isOfType, rati
 import { tryBuildCallable, typeToConstantValue } from './constant-folding.js';
 import { getAliasSymbolType } from './check-result.js';
 import {
+	CompileTimeAccessType,
 	CompileTimeAliasType,
 	CompileTimeBoundType,
 	CompileTimeCollection,
@@ -2265,6 +2266,24 @@ function isLowerApproximation(context: TraversalContext | undefined): boolean {
 		&& context.contravariant;
 }
 
+/**
+ * Eine Grenze, deren Wert nicht feststeht, nach unten genähert: Nur was jenseits aller möglichen Werte
+ * liegt, liegt sicher jenseits des einen. GreaterInteger(Or(x 0)) mit x: Or(1 2) enthält sicher nur, was
+ * größer als 2 ist. Never, wenn die Werte kein bekanntes Ende haben.
+ */
+function createBoundBeyondAll(bound: CompileTimeBoundType, possibleValues: CompileTimeType): CompileTimeType {
+	if (bound.Family !== 'integer') {
+		return builtinNever;
+	}
+	const { min, max } = getIntegerHull(possibleValues, undefined);
+	const end = bound.Relation === 'greater'
+		? max
+		: min;
+	return end === undefined
+		? builtinNever
+		: createCompileTimeBoundType(bound.Relation, bound.Family, createIntegerLiteral(end));
+}
+
 /** Der Kontext für einen Operanden, an dem sich die Richtung umkehrt. */
 function flipVariance(context: TraversalContext | undefined): TraversalContext | undefined {
 	const mode = context?.mode ?? approximateMode;
@@ -2477,6 +2496,12 @@ function traversePlaceholdersUncached(
 		case 'bound': {
 			const rawValue = rawType.Value;
 			const dereferencedValue = traversePlaceholders(rawValue, context);
+			if (isLowerApproximation(context)) {
+				const possibleValues = traversePlaceholders(rawValue, flipVariance(context));
+				if (!typeEquals(possibleValues, dereferencedValue)) {
+					return createBoundBeyondAll(rawType, possibleValues);
+				}
+			}
 			if (dereferencedValue === rawValue) {
 				return rawType;
 			}
@@ -3026,6 +3051,35 @@ export function getParameterUpperBound(parameterReference: ParameterReference): 
 
 function isComplementType(type: ResolvedType | undefined): type is CompileTimeComplementType {
 	return !!type && type.julType === 'not';
+}
+
+/** Was ein Not ausschließt, einzeln: aus Not(Or(A B)) A und B. */
+function getExcludedTypes(complement: CompileTimeComplementType): CompileTimeType[] {
+	const source = resolveAlias(complement.SourceType);
+	return isUnionType(source)
+		? source.ChoiceTypes
+		: [complement.SourceType];
+}
+
+/**
+ * Die Bedingungen, die ein Wert des Typs alle erfüllt, einzeln: aus And(X Not(Or(A B))) X, Not(A) und
+ * Not(B). And(Not(A) Not(B)) wird als Not(Or(A B)) gespeichert (createNormalizedIntersectionType). Wer
+ * Bereiche oder Grenzen aus einem And liest, liest sie hierüber, sonst übersieht er B.
+ */
+function getConditions(type: CompileTimeIntersectionType | CompileTimeComplementType): readonly CompileTimeType[] {
+	const parts = type.julType === 'and'
+		? type.ChoiceTypes
+		: [type];
+	return parts.flatMap(part => {
+		const resolved = resolveAlias(part);
+		if (!isComplementType(resolved)) {
+			return [part];
+		}
+		const excluded = getExcludedTypes(resolved);
+		return excluded.length > 1
+			? excluded.map(createCompileTimeComplementType)
+			: [part];
+	});
 }
 
 export function isDictionaryType(type: ResolvedType | undefined): type is CompileTimeDictionaryType {
@@ -3766,8 +3820,8 @@ function getIntegerMaximum(rawType: CompileTimeType): bigint | undefined {
 		}
 		case 'and': {
 			let minimum: bigint | undefined;
-			for (const choiceType of type.ChoiceTypes) {
-				const maximum = getIntegerMaximum(choiceType);
+			for (const condition of getConditions(type)) {
+				const maximum = getIntegerMaximum(condition);
 				if (maximum !== undefined
 					&& (minimum === undefined || maximum < minimum)) {
 					minimum = maximum;
@@ -3814,8 +3868,8 @@ function getIntegerMinimum(rawType: CompileTimeType): bigint | undefined {
 			return getMinimalLength(type) + type.Offset;
 		case 'and': {
 			let maximum: bigint | undefined;
-			for (const choiceType of type.ChoiceTypes) {
-				const minimum = getIntegerMinimum(choiceType);
+			for (const condition of getConditions(type)) {
+				const minimum = getIntegerMinimum(condition);
 				if (minimum !== undefined
 					&& (maximum === undefined || minimum > maximum)) {
 					maximum = minimum;
@@ -4202,13 +4256,13 @@ function isAtMostLength(type: CompileTimeType, source: CompileTimeType, offset: 
 		}
 		case 'not': {
 			// Not(GreaterInteger(Länge + k)) heißt x ≤ Länge + k.
-			const bound = type.SourceType;
-			return bound.julType === 'bound'
+			return getExcludedTypes(type).some(bound =>
+				bound.julType === 'bound'
 				&& bound.Relation === 'greater'
 				&& bound.Family === 'integer'
 				&& bound.Value.julType === 'lengthOf'
 				&& bound.Value.Offset <= offset
-				&& typeEquals(bound.Value.Source, source);
+				&& typeEquals(bound.Value.Source, source));
 		}
 		case 'or':
 			return type.ChoiceTypes.every(choice => isAtMostLength(choice, source, offset));
@@ -4596,7 +4650,8 @@ function excludes(first: CompileTimeType, second: CompileTimeType): boolean {
 		: [first];
 	return parts.some(part =>
 		part.julType === 'not'
-		&& typeEquals(part.SourceType, second));
+		&& (typeEquals(part.SourceType, second)
+			|| getExcludedTypes(part).some(excluded => typeEquals(excluded, second))));
 }
 
 /**
@@ -5216,6 +5271,17 @@ function createNormalizedIntersectionTypeUncached(ChoiceTypes: CompileTimeType[]
 			// der Anzeige erhalten bleibt.
 			return ChoiceTypes[index]!;
 		}
+		// And(A Not(Or(B C))) => And(A Not(C)), wenn B keine Schnittmenge mit A hat.
+		const excludedTypes = getExcludedTypes(complement);
+		const relevantTypes = excludedTypes.length > 1
+			? excludedTypes.filter(excluded => typesOverlap(other, excluded) !== 'no')
+			: excludedTypes;
+		if (relevantTypes.length < excludedTypes.length) {
+			return createNormalizedIntersectionType([
+				ChoiceTypes[index]!,
+				createCompileTimeComplementType(createNormalizedUnionType(relevantTypes)),
+			]);
+		}
 	}
 
 	// Zwei Dictionaries werden feldweise zusammengeführt.
@@ -5814,6 +5880,9 @@ function getIntegerRange(rawType: CompileTimeType): IntegerRange | undefined {
 		// Not(GreaterInteger(3)) enthält außer den ganzen Zahlen bis 3 auch alles andere, etwa Text.
 		case 'not': {
 			const source = resolveAlias(type.SourceType);
+			if (isUnionType(source)) {
+				return getIntegerRangeOfConditions(getConditions(type));
+			}
 			if (source.julType !== 'bound'
 				|| source.Family !== 'integer') {
 				return undefined;
@@ -5826,32 +5895,8 @@ function getIntegerRange(rawType: CompileTimeType): IntegerRange | undefined {
 				? { isInteger: false, max: value.value }
 				: { isInteger: false, min: value.value };
 		}
-		case 'and': {
-			let range: IntegerRange = { isInteger: false };
-			// Ein Not(n) nimmt eine einzelne Zahl heraus. Das ist nur dann wieder ein Bereich, wenn
-			// sie am Rand liegt: ≤ 3 ohne 3 ist ≤ 2.
-			const excluded: bigint[] = [];
-			for (const choiceType of type.ChoiceTypes) {
-				const choice = resolveAlias(choiceType);
-				if (choice.julType === 'not') {
-					const source = resolveAlias(choice.SourceType);
-					if (source.julType === 'integerLiteral') {
-						excluded.push(source.value);
-						continue;
-					}
-				}
-				const choiceRange = getIntegerRange(choice);
-				if (!choiceRange) {
-					return undefined;
-				}
-				range = {
-					isInteger: range.isInteger || choiceRange.isInteger,
-					min: maxBound(range.min, choiceRange.min),
-					max: minBound(range.max, choiceRange.max),
-				};
-			}
-			return excludeFromIntegerRange(range, excluded);
-		}
+		case 'and':
+			return getIntegerRangeOfConditions(getConditions(type));
 		case 'or': {
 			const ranges: IntegerRange[] = [];
 			let isInteger = true;
@@ -5871,6 +5916,33 @@ function getIntegerRange(rawType: CompileTimeType): IntegerRange | undefined {
 		default:
 			return undefined;
 	}
+}
+
+function getIntegerRangeOfConditions(conditions: readonly CompileTimeType[]): IntegerRange | undefined {
+	let range: IntegerRange = { isInteger: false };
+	// Ein Not(n) nimmt eine einzelne Zahl heraus. Das ist nur dann wieder ein Bereich, wenn
+	// sie am Rand liegt: ≤ 3 ohne 3 ist ≤ 2.
+	const excluded: bigint[] = [];
+	for (const conditionType of conditions) {
+		const condition = resolveAlias(conditionType);
+		if (condition.julType === 'not') {
+			const source = resolveAlias(condition.SourceType);
+			if (source.julType === 'integerLiteral') {
+				excluded.push(source.value);
+				continue;
+			}
+		}
+		const conditionRange = getIntegerRange(condition);
+		if (!conditionRange) {
+			return undefined;
+		}
+		range = {
+			isInteger: range.isInteger || conditionRange.isInteger,
+			min: maxBound(range.min, conditionRange.min),
+			max: minBound(range.max, conditionRange.max),
+		};
+	}
+	return excludeFromIntegerRange(range, excluded);
 }
 
 /**
@@ -6057,33 +6129,16 @@ export function getFloatSet(rawType: CompileTimeType): FloatSet | undefined {
 			};
 		}
 		case 'not': {
+			if (isUnionType(resolveAlias(type.SourceType))) {
+				return getFloatSetOfConditions(getConditions(type));
+			}
 			const source = getFloatSet(type.SourceType);
 			return source?.isFloat && source.isExact
 				? { isFloat: false, isExact: true, intervals: complementFloatIntervals(source.intervals) }
 				: undefined;
 		}
-		case 'and': {
-			let result: FloatSet | undefined;
-			let hasUnreadable = false;
-			for (const choiceType of type.ChoiceTypes) {
-				const choice = getFloatSet(choiceType);
-				if (!choice) {
-					// Ein weiterer Choice nimmt höchstens Werte weg.
-					hasUnreadable = true;
-					continue;
-				}
-				result = result
-					? {
-						isFloat: result.isFloat || choice.isFloat,
-						isExact: result.isExact && choice.isExact,
-						intervals: intersectFloatIntervals(result.intervals, choice.intervals),
-					}
-					: choice;
-			}
-			return result && hasUnreadable
-				? { ...result, isExact: false }
-				: result;
-		}
+		case 'and':
+			return getFloatSetOfConditions(getConditions(type));
 		case 'or': {
 			const choices: FloatSet[] = [];
 			for (const choiceType of type.ChoiceTypes) {
@@ -6102,6 +6157,29 @@ export function getFloatSet(rawType: CompileTimeType): FloatSet | undefined {
 		default:
 			return undefined;
 	}
+}
+
+function getFloatSetOfConditions(conditions: readonly CompileTimeType[]): FloatSet | undefined {
+	let result: FloatSet | undefined;
+	let hasUnreadable = false;
+	for (const conditionType of conditions) {
+		const condition = getFloatSet(conditionType);
+		if (!condition) {
+			// Eine weitere Bedingung nimmt höchstens Werte weg.
+			hasUnreadable = true;
+			continue;
+		}
+		result = result
+			? {
+				isFloat: result.isFloat || condition.isFloat,
+				isExact: result.isExact && condition.isExact,
+				intervals: intersectFloatIntervals(result.intervals, condition.intervals),
+			}
+			: condition;
+	}
+	return result && hasUnreadable
+		? { ...result, isExact: false }
+		: result;
 }
 
 function intersectFloatIntervals(first: FloatInterval[], second: FloatInterval[]): FloatInterval[] {
@@ -7059,6 +7137,14 @@ function getDeclaredUpperBound(rawType: CompileTimeType): CompileTimeType | unde
 	}
 }
 
+/**
+ * Passt die Schranke von type auf die von superType? Ein Ja beweist nichts, es gilt nur für irgendeinen
+ * Aufrufer. Nur für die Wahl eines Meldungstexts.
+ */
+export function upperBoundsFit(type: CompileTimeType, superType: CompileTimeType): boolean {
+	return checkAssignability(upperBoundOf(type), upperBoundAsTarget(upperBoundOf(superType))).assignable === 'yes';
+}
+
 /** Der Text der Schranke, für Meldungen und Anzeige. */
 export function upperBoundToString(rawType: CompileTimeType, indent: number, depth: number, suppressAlias = false): string {
 	return typeToString(upperBoundOf(rawType), indent, depth, suppressAlias);
@@ -7454,6 +7540,9 @@ function getIntegerHullUnguarded(type: CompileTimeType, maxLength: bigint | unde
 		}
 		case 'not': {
 			const source = resolveAlias(type.SourceType);
+			if (isUnionType(source)) {
+				return getIntegerHullOfConditions(getConditions(type), maxLength, visiting);
+			}
 			if (source.julType !== 'bound'
 				|| source.Family !== 'integer') {
 				return {};
@@ -7465,21 +7554,8 @@ function getIntegerHullUnguarded(type: CompileTimeType, maxLength: bigint | unde
 		}
 		case 'lengthOf':
 			return { min: type.Offset, max: addToHullEnd(maxLength, type.Offset) };
-		case 'and': {
-			const result: IntegerHull = {};
-			for (const choiceType of type.ChoiceTypes) {
-				const choiceBounds = getIntegerHullOfBound(choiceType, maxLength, visiting);
-				if (choiceBounds.min !== undefined
-					&& (result.min === undefined || choiceBounds.min > result.min)) {
-					result.min = choiceBounds.min;
-				}
-				if (choiceBounds.max !== undefined
-					&& (result.max === undefined || choiceBounds.max < result.max)) {
-					result.max = choiceBounds.max;
-				}
-			}
-			return result;
-		}
+		case 'and':
+			return getIntegerHullOfConditions(getConditions(type), maxLength, visiting);
 		case 'or': {
 			let min: bigint | undefined;
 			let max: bigint | undefined;
@@ -7509,6 +7585,22 @@ function getIntegerHullUnguarded(type: CompileTimeType, maxLength: bigint | unde
 				: getIntegerHullUnguarded(bound, maxLength, visiting);
 		}
 	}
+}
+
+function getIntegerHullOfConditions(conditions: readonly CompileTimeType[], maxLength: bigint | undefined, visiting: Set<CompileTimeType>): IntegerHull {
+	const result: IntegerHull = {};
+	for (const condition of conditions) {
+		const bounds = getIntegerHullOfBound(condition, maxLength, visiting);
+		if (bounds.min !== undefined
+			&& (result.min === undefined || bounds.min > result.min)) {
+			result.min = bounds.min;
+		}
+		if (bounds.max !== undefined
+			&& (result.max === undefined || bounds.max < result.max)) {
+			result.max = bounds.max;
+		}
+	}
+	return result;
 }
 
 function addToHullEnd(bound: bigint | undefined, offset: bigint): bigint | undefined {
@@ -7552,7 +7644,7 @@ export function getUpperBoundChoices(rawType: CompileTimeType): UpperBoundView[]
 
 /**
  * Die Schranken-Sicht als Ziel einer Relation. Verlässlich ist dann nur ein „passt nicht“, gewollt
- * ist das allein in fitsNoCaller. Jeder weitere Aufruf ist eine bekannte Lücke: Er fragt
+ * ist das in fitsNoCaller, und für einen Meldungstext in upperBoundsFit. Jeder weitere Aufruf ist eine bekannte Lücke: Er fragt
  * „passt für jeden Aufrufer?“ und meldet dann nur einen Teil der Fehler.
  */
 function upperBoundAsTarget(view: UpperBoundView): NoUpperBoundView {
@@ -7655,6 +7747,156 @@ function isParameterAssignable(reference: ParameterReference, targetType: Compil
 		return { assignable: 'yes' };
 	}
 	return checkAssignability(bound, targetType);
+}
+
+/**
+ * Ein Zugriff auf ein Feld oder eine Position als Quelle (`xs/1`, `d/a`, `getElement(xs i)`).
+ * - Er passt, wenn er als Element seiner Kollektion passt (describeAccessAsElement) oder wenn seine
+ *   deklarierte Schranke passt: `ys/1` mit `ys: List(TypeOf(xs)/ElementType)` ist ein Element von xs.
+ * - Er passt nicht, wenn er bei festem Schlüssel fehlen kann und Empty nicht passt, oder wenn die Schranke nicht passt und das
+ *   Ziel nichts nennt, was mit ihm zusammenhängt: Ein Aufrufer kann für `ys/1` jeden Wert der Schranke
+ *   übergeben, unabhängig von `TypeOf(xs)`.
+ * - Sonst fehlt eine Rechenregel: unbekannt.
+ */
+function isAccessAssignable(access: CompileTimeAccessType, targetType: CompileTimeType): TypeAssignability {
+	const element = describeAccessAsElement(access);
+	if (element) {
+		if (checkAssignability(element, targetType).assignable === 'yes') {
+			return { assignable: 'yes' };
+		}
+		// Ein offener Schlüssel kann an die Kollektion gebunden sein (length(xs)), dann fehlt nichts.
+		if (typeof access.key !== 'object'
+			&& getResolvedChoices(element).some(choice => choice.julType === 'empty')) {
+			const emptyAssignability = checkAssignability(builtinEmpty, targetType);
+			if (emptyAssignability.assignable === 'no') {
+				return emptyAssignability;
+			}
+		}
+	}
+	const bound = getDeclaredUpperBound(access) ?? upperBoundOf(access);
+	const boundAssignability = checkAssignability(bound, targetType);
+	if (boundAssignability.assignable !== 'no') {
+		return boundAssignability;
+	}
+	return mentionsRelatedValue(targetType, access) && !fitsNoCaller(access, targetType)
+		? { assignable: 'unknown' }
+		: getDefaultTypeError(access, targetType);
+}
+
+/**
+ * Der Zugriff als Element seiner Kollektion: `xs/1` ist für eine Liste `TypeOf(xs)/ElementType`, `xs/2`
+ * und das Feld eines Dictionarys `Or([] TypeOf(xs)/ElementType)`, denn sie können fehlen. Gerechnet wird
+ * der Zugriff auf die Schranke der Quelle, mit dem Elementtyp an jeder Stelle. undefined, wenn die Quelle
+ * keine Kollektion ist oder kein Element daraus gelesen wird.
+ */
+function describeAccessAsElement(access: CompileTimeAccessType): CompileTimeType | undefined {
+	const { source, key } = access;
+	if (isTypePropertyPath(access)) {
+		return undefined;
+	}
+	const elementTypeOf = (collection: CompileTimeType) => createCompileTimeValueAsType(
+		createCompileTimeAccessType(createCompileTimeTypeOfType(collection), 'ElementType'));
+	// Ein verengter Wert (And(xs Not(Empty))) ist weiter der Wert von xs, sein Element eines von xs.
+	const elementType = createNormalizedIntersectionType([
+		elementTypeOf(source),
+		...source.julType === 'and'
+			? source.ChoiceTypes.filter(awaitsCallSite).map(elementTypeOf)
+			: [],
+	]);
+	const collections: CompileTimeType[] = [];
+	for (const choice of getResolvedChoices(upperBoundOf(source))) {
+		const collection = withElementType(choice, elementType);
+		if (!collection) {
+			return undefined;
+		}
+		collections.push(collection);
+	}
+	const element = dereferenceNestedKeyFromObject(
+		typeof key === 'object' ? upperBoundOf(key) : key,
+		createNormalizedUnionType(collections));
+	// Steht fest, dass das Element da ist (length(xs) als Position), entfällt das Empty für ein fehlendes.
+	return element && typesOverlap(upperBoundOf(access), builtinEmpty) === 'no'
+		? createNormalizedUnionType(getResolvedChoices(element).filter(choice => choice.julType !== 'empty'))
+		: element;
+}
+
+/** Dieselbe Kollektion mit elementType an jeder Stelle, undefined für alles andere. */
+function withElementType(collection: CompileTimeType, elementType: CompileTimeType): CompileTimeType | undefined {
+	switch (collection.julType) {
+		case 'empty':
+			return collection;
+		case 'list':
+			return createCompileTimeListType(elementType, collection.Length);
+		case 'dictionary':
+			return createCompileTimeDictionaryType(elementType);
+		case 'tuple':
+			return createCompileTimeTupleType(collection.ElementTypes.map(() => elementType));
+		case 'dictionaryLiteral':
+			// Wie typePropertyAccess: Ein offener Record hat keinen Elementtyp, und ein Feld namens
+			// ElementType geht ihm vor.
+			return collection.complete && !getOwnField(collection.FieldTypes, 'ElementType')
+				? createCompileTimeDictionaryLiteralType(mapFieldTypes(collection.Fields, () => elementType), true)
+				: undefined;
+		default:
+			return undefined;
+	}
+}
+
+/**
+ * Nennt type einen Wert, der mit value zusammenhängt: denselben Pfad ab einem Parameter, einen Teil davon
+ * oder etwas, wovon value ein Teil ist? `xs/1` hängt mit `TypeOf(xs)/ElementType` zusammen, nicht aber mit
+ * `ys/1` oder `xs/2`. Ein Wert ohne Pfad kann mit allem zusammenhängen.
+ */
+function mentionsRelatedValue(type: CompileTimeType, value: CompileTimeType): boolean {
+	const valuePath = getValuePath(value);
+	const mentions = (part: CompileTimeType): boolean => {
+		const path = getValuePath(part);
+		if (path) {
+			return !valuePath || arePathsRelated(path, valuePath);
+		}
+		let found = false;
+		forEachChildType(part, child => {
+			found ||= mentions(child);
+		});
+		return found;
+	};
+	return mentions(type);
+}
+
+interface ValuePath {
+	readonly parameter: ParameterReference;
+	readonly keys: readonly (string | number)[];
+	/** Endet der Pfad vor dem Typ, etwa an einer Eigenschaft (ElementType) oder einem offenen Schlüssel? */
+	readonly isPrefix: boolean;
+}
+
+/** Der Parameter und die Schlüssel bis zu einem Wert, soweit sie eine einzelne Stelle bezeichnen. */
+function getValuePath(type: CompileTimeType): ValuePath | undefined {
+	switch (type.julType) {
+		case 'parameterReference':
+			return { parameter: type, keys: [], isPrefix: false };
+		case 'typeOf':
+			return getValuePath(type.value);
+		case 'valueAsType':
+			return getValuePath(type.Source);
+		case 'access': {
+			const source = getValuePath(type.source);
+			if (!source || source.isPrefix) {
+				return source;
+			}
+			return typeof type.key === 'object' || !isValueKeyOfOpenType(type.key)
+				? { ...source, isPrefix: true }
+				: { ...source, keys: [...source.keys, type.key] };
+		}
+		default:
+			return undefined;
+	}
+}
+
+function arePathsRelated(first: ValuePath, second: ValuePath): boolean {
+	const commonLength = Math.min(first.keys.length, second.keys.length);
+	return typeEquals(first.parameter, second.parameter)
+		&& first.keys.slice(0, commonLength).every((key, index) => key === second.keys[index]);
 }
 
 /**
@@ -8156,7 +8398,8 @@ function checkAssignabilityAtDepth(
 	// Ein offener Typ als Ziel steht für das Argument eines beliebigen Aufrufers, nicht für seine
 	// Schranke: Der Rumpf muss für jeden Aufruf stimmen. Hinein passt sicher derselbe offene Typ und
 	// sicher nicht ein Typ ohne Platzhalter, denn der trifft nicht jedes Argument (5 gegen TypeOf(x)
-	// mit x = 3). Dazwischen fehlt eine Rechenregel, etwa für xs/1 gegen TypeOf(xs)/ElementType:
+	// mit x = 3). Ein Zugriff passt als Element seiner Kollektion (xs/1 gegen TypeOf(xs)/ElementType).
+	// Dazwischen fehlt eine Rechenregel, etwa für TypeOf(xs)/ElementType gegen TypeOf(xs)/1:
 	// unbekannt. Die Quelle dafür aufzulösen hieße, ihre Schranke mit dem offenen Ziel zu vergleichen,
 	// und das sagt nichts. Nur And und Or werden weiter zerlegt, jeder Teil trifft dann selbst hierauf.
 	if (isRigidType(targetType)) {
@@ -8174,6 +8417,9 @@ function checkAssignabilityAtDepth(
 			return parameterAssignability.assignable === 'no'
 				? getDefaultTypeError(sourceType, targetType)
 				: parameterAssignability;
+		}
+		if (sourceType.julType === 'access') {
+			return isAccessAssignable(sourceType, targetType);
 		}
 		if (!containsPlaceholder(sourceType)) {
 			return getDefaultTypeError(sourceType, targetType);
@@ -8278,6 +8524,9 @@ function checkAssignabilityByStructure(
 				liesInOneChoice(createNormalizedIntersectionType([choiceType, sourceType])))) {
 			return { assignable: 'yes' };
 		}
+		if (sourceType.julType === 'access') {
+			return isAccessAssignable(sourceType, targetType);
+		}
 	}
 	// Ebenso gegen ein offenes Not: x liegt in Not(And(Not(TypeOf(x)) Integer)), seine Schranke Integer nicht.
 	if (targetType.julType === 'not'
@@ -8330,23 +8579,20 @@ function checkAssignabilityByStructure(
 				}
 				const otherChoices = sourceType.ChoiceTypes.filter(choiceType =>
 					!complementChoices.includes(choiceType));
-				const widenedTarget = createNormalizedUnionType([
-					targetType,
-					...complementChoices.map(choiceType =>
-						(resolveAlias(choiceType) as CompileTimeComplementType).SourceType),
-				]);
+				const excludedTypes = complementChoices.flatMap(choiceType =>
+					getExcludedTypes(resolveAlias(choiceType) as CompileTimeComplementType));
+				const widenedTarget = createNormalizedUnionType([targetType, ...excludedTypes]);
 				const remainingType = otherChoices.length === 1
 					? otherChoices[0]!
 					: createCompileTimeIntersectionType(otherChoices);
 				// Ein ausgeschlossenes Prädikat enthält sicher seine untere Schranke. Liegt A schon in
 				// Or(T Untergrenze), liegt es erst recht in Or(T Prädikat): Not(check) mit
 				// check = GreaterInteger(1) lässt höchstens 1 übrig. Scheitert das, beweist es nichts.
-				if (complementChoices.some(choiceType =>
-					resolveAlias((resolveAlias(choiceType) as CompileTimeComplementType).SourceType).julType === 'predicate')) {
+				if (excludedTypes.some(excluded => resolveAlias(excluded).julType === 'predicate')) {
 					const lowerWidenedTarget = createNormalizedUnionType([
 						targetType,
-						...complementChoices.map(choiceType => {
-							const excludedType = resolveAlias((resolveAlias(choiceType) as CompileTimeComplementType).SourceType);
+						...excludedTypes.map(excluded => {
+							const excludedType = resolveAlias(excluded);
 							return excludedType.julType === 'predicate'
 								? excludedType.LowerBound
 								: excludedType;
@@ -8363,9 +8609,7 @@ function checkAssignabilityByStructure(
 				// Liegt das target ganz im Ausgeschlossenen, passt kein Wert hinein, auch wenn A
 				// unbekannt ist: And(Any Not(Integer)) gegen Integer.
 				if (remainingAssignability.assignable === 'unknown') {
-					const excludedType = createNormalizedUnionType(complementChoices.map(choiceType =>
-						(resolveAlias(choiceType) as CompileTimeComplementType).SourceType));
-					if (subtypeRelation(targetType, excludedType) === 'yes') {
+					if (subtypeRelation(targetType, createNormalizedUnionType(excludedTypes)) === 'yes') {
 						return getDefaultTypeError(sourceType, targetType);
 					}
 				}
@@ -8418,7 +8662,12 @@ function checkAssignabilityByStructure(
 						[...new Set(subErrors.map(typeErrorToString))].join('\n')),
 				};
 			}
-			return { assignable: 'unknown' };
+			// Ein Zweig des Or kann den Schnitt als Ganzes nennen, auch wenn ein Teil allein unbekannt ist.
+			return targetType.julType === 'or'
+				&& targetType.ChoiceTypes.some(choiceType =>
+					checkAssignability(sourceType, choiceType).assignable === 'yes')
+				? { assignable: 'yes' }
+				: { assignable: 'unknown' };
 		}
 		case 'lengthOf': {
 			// Dieselbe Länge liegt in sich selbst, als PositiveInteger gelesen wäre das nur unbekannt.

@@ -168,6 +168,7 @@ import {
 	mapElementsFromTypes,
 	resolveAlias,
 	getUpperBoundChoices,
+	upperBoundsFit,
 	upperBoundToString,
 	isUntyped,
 	getRegexGroups,
@@ -6165,10 +6166,18 @@ function reportUnknown(
 		|| assignability.assignable !== 'unknown') {
 		return;
 	}
+	// Passen schon die Schranken, erklären sie nichts, dort stünde Integer gegen Integer. Dann die Namen.
+	const showsNames = upperBoundsFit(source, target);
+	const sourceText = showsNames
+		? typeToString(source, 0, 1, true)
+		: upperBoundToString(source, 0, 1, true);
+	const targetText = showsNames
+		? typeToString(target, 0, 1)
+		: upperBoundToString(target, 0, 1);
 	checkContext.file.errors.push({
 		code: ErrorCode.typeNotProven,
 		message: `${subject} type can not be verified.
-Can not prove that ${upperBoundToString(source, 0, 1, true)} is assignable to ${upperBoundToString(target, 0, 1)}.`,
+Can not prove that ${sourceText} is assignable to ${targetText}.`,
 		startRowIndex: position.startRowIndex,
 		startColumnIndex: position.startColumnIndex,
 		endRowIndex: position.endRowIndex,

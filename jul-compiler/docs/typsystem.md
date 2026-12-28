@@ -112,6 +112,9 @@ Drei Paare werden leicht verwechselt:
   verloren, bevor sie bekannt ist. Schnitte normalisiert `createNormalizedIntersectionType` ebenso.
 - **Dieselbe Menge hat eine Schreibweise**, sonst hinge an der Reihenfolge der Operanden, welche übrig
   bleibt: `And(Not(A) Not(B))` wird zu `Not(Or(A B))`, ein Bereich mit genau einer Zahl zu dieser Zahl.
+  Wer aus einem `And` Bereiche oder Grenzen liest, liest die Bedingungen einzeln über `getConditions`, sonst
+  übersieht er `Not(B)`. Noch nicht zusammengefasst wird eine Zahl am Rand eines Bereichs
+  (`And(GreaterInteger(1) Not(2))` und `GreaterInteger(2)`).
 - **`And(Any Not(X))` ist die Ausnahme:** Es hat dieselben Werte wie `Not(X)`, bleibt aber unbekannt und damit
   nachgiebig, `Not(X)` ist es nicht. So sieht ein `Any` nach dem Verengen aus. Treffen beide in einem `Or` oder
   `And` aufeinander, bleibt das Unbekannte, das Distributivgesetz verlangt es. Gebaut und erkannt wird diese
@@ -202,7 +205,11 @@ Die Regel in `checkAssignability`:
   Bereichsvergleich exakt ausgerechnet (`resolveValueTerms`). Steht der Wert fest (die Länge eines
   Tupels), ist sie eine gewöhnliche Grenze: Der Callback-Index über `pair: [Integer Integer]` passt
   auf `Or(1 2)`.
-- Sonst, eine offene Quelle gegen ein anderes offenes Ziel (`xs/1` gegen `TypeOf(xs)/ElementType`),
+- Ein Zugriff als Quelle (`xs/1`, `d/a`, `getElement(xs i)`) passt, wenn er als Element seiner Kollektion
+  passt: `xs/1` ist für eine Liste `TypeOf(xs)/ElementType`, `xs/2` ist `Or([] TypeOf(xs)/ElementType)`. Er
+  passt nicht, wenn seine Schranke nicht passt und das Ziel nichts nennt, was mit ihm zusammenhängt: Für
+  `ys/1` gegen `TypeOf(xs)/ElementType` wählt der Aufrufer beide Listen unabhängig.
+- Sonst, eine offene Quelle gegen ein anderes offenes Ziel (`TypeOf(xs)/ElementType` gegen `TypeOf(xs)/1`),
   fehlt eine Rechenregel: unknown. Die Quelle gegen ihre Schranke aufzulösen hilft nicht, die
   Schranke sagt über das offene Ziel nichts. `And` und `Or` werden weiter zerlegt, jeder Teil trifft
   dann selbst auf die Regel.
@@ -263,7 +270,9 @@ die Typalgebra mit der Marke: die Zweige der Schranke (`getUpperBoundChoices`), 
 eines Funktionstyps kehrt sich die Richtung um. Die Traversierung trägt die Richtung der Stelle
 (`flipVariance`, ohne Ausnahme): Oben wird ein freier Platzhalter zu seiner Schranke, unten zu
 `Never`. Ohne das wurde `And(Integer Not(TypeOf(b)))` zu `Never` und `(a: TypeOf(y)) :> Any` zu
-einer Funktion für jedes Integer. Zwei Rechnungen hängen nicht an der Richtung:
+einer Funktion für jedes Integer. Eine Grenze mit mehreren möglichen Werten wird unten zu der Grenze, die
+jenseits aller liegt: `GreaterInteger(Or(x 0))` mit `x: Or(1 2)` zu `GreaterInteger(2)`, ohne bekanntes Ende
+zu `Never`. Zwei Rechnungen hängen nicht an der Richtung:
 
 - Der Operand von `LengthOf` und `KeyOf` wird zur Term-Form ausgerechnet, oben wie unten: Die Länge
   genau dieses Werts ist keine Näherung. Ohne Term (eine Quelle ohne Pfad) wird genähert.

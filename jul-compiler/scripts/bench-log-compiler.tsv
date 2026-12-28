@@ -971,3 +971,9 @@
 2026-12-28 12:00:04	3b3685c1+	-	ADV-DEV-56627	yugioh	parse+check	1	31254.43	31254.43	31254.43	Or-Reihenfolge, And(Any Not) in fester Form
 2026-12-28 12:00:04	3b3685c1+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1744.23	1886.72	1886.72	Or-Reihenfolge, And(Any Not) in fester Form
 2026-12-28 12:00:04	3b3685c1+	-	ADV-DEV-56627	yugioh	parse	10	125.07	147.71	147.71	Or-Reihenfolge, And(Any Not) in fester Form
+2026-12-28 12:18:49	11d3bf5f+	-	ADV-DEV-56627	yugioh	parse+check	1	32224.08	32224.08	32224.08	Zugriff als Element seiner Kollektion
+2026-12-28 12:18:49	11d3bf5f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1823.72	1985.45	1985.45	Zugriff als Element seiner Kollektion
+2026-12-28 12:18:49	11d3bf5f+	-	ADV-DEV-56627	yugioh	parse	10	123.80	125.40	125.40	Zugriff als Element seiner Kollektion
+2026-12-28 12:30:15	11d3bf5f+	-	ADV-DEV-56627	yugioh	parse+check	1	31294.66	31294.66	31294.66	Zugriff als Element, Not(Or) als einzelne Bedingungen, Grenzen nach unten
+2026-12-28 12:30:15	11d3bf5f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1786.55	1890.51	1890.51	Zugriff als Element, Not(Or) als einzelne Bedingungen, Grenzen nach unten
+2026-12-28 12:30:15	11d3bf5f+	-	ADV-DEV-56627	yugioh	parse	10	129.32	187.90	187.90	Zugriff als Element, Not(Or) als einzelne Bedingungen, Grenzen nach unten
