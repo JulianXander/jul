@@ -1635,6 +1635,12 @@ log(x)
 x = 1
 ```
 
+Ein Name gilt auch in seinem eigenen Typ noch nicht, bei Parametern ebenso wie bei Definitionen:
+
+```jul
+f = (values: List(values)) => 1
+```
+
 ### JUL3203 — Name verdeckt äußere Definition {#jul3203}
 
 `semantic` · `error` · `… is already defined in upper scope`

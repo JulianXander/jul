@@ -178,6 +178,36 @@ a = 5`, {
 			],
 		});
 	});
+	// Ein Name gilt erst nach seinem eigenen Typ, sonst wäre seine Schranke er selbst.
+	it('parameter-in-own-type-error', () => {
+		expectErrorCodes(`g = (x: x) =>
+	x/h`, [ErrorCode.usedBeforeDefined]);
+	});
+	it('parameter-nested-in-own-type-error', () => {
+		expectErrorCodes(`g = (x: List(x)) =>
+	x/1`, [ErrorCode.usedBeforeDefined]);
+		expectErrorCodes(`g = (x: [h: x]) =>
+	x/h/h`, [ErrorCode.usedBeforeDefined]);
+		expectErrorCodes('g = (x: TypeOf(x)) => x', [ErrorCode.usedBeforeDefined]);
+	});
+	it('parameters-with-each-other-as-type-error', () => {
+		expectErrorCodes(`g = (x: y y: x) =>
+	x/h`, [ErrorCode.usedBeforeDefined]);
+	});
+	it('rest-parameter-in-own-type-error', () => {
+		expectErrorCodes(`g = (...x: List(x)) =>
+	x/1`, [ErrorCode.usedBeforeDefined]);
+	});
+	it('definition-in-own-type-error', () => {
+		expectErrorCodes('y: y = 1', [ErrorCode.usedBeforeDefined]);
+	});
+	it('destructuring-field-in-own-type-error', () => {
+		expectErrorCodes(`(a: a) = [1]
+log(a)`, [ErrorCode.usedBeforeDefined]);
+	});
+	it('parameter-with-earlier-parameter-as-type', () => {
+		expectCheck('g = (x: Integer y: TypeOf(x)) => y', { errors: [] });
+	});
 	// Position zeigt über findInnermostErrorPosition auf das falsche Element (4),
 	// nicht mehr auf die ganze Definition.
 	it('list-type-error', () => {

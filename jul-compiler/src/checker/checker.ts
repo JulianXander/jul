@@ -1284,6 +1284,22 @@ function isInside(expression: PositionedExpression, ancestor: PositionedExpressi
 
 //#endregion ungenutzte Definitionen
 
+/**
+ * Ein Name gilt erst nach seinem eigenen Typ: Weder eine Stelle davor noch der Typ selbst (`x: List(x)`)
+ * darf ihn verwenden. Im Wert darf er stehen, das ist die Rekursion.
+ */
+function isBeforeDefinition(reference: ParseReference, symbol: SymbolDefinition): boolean {
+	if (comparePositions(
+		reference.startRowIndex, reference.startColumnIndex,
+		symbol.startRowIndex, symbol.startColumnIndex) < 0) {
+		return true;
+	}
+	const definition = symbol.definition;
+	return !!definition
+		&& 'typeGuard' in definition
+		&& isInside(reference, definition.typeGuard);
+}
+
 function inferFileTypes(
 	scopes: SymbolTable[],
 	checkContext: CheckContext,
@@ -3939,13 +3955,11 @@ function inferType(
 					endColumnIndex: expression.endColumnIndex,
 				});
 			}
-			// check position: reference (expression) darf nicht vor definition (foundSymbol) benutzt werden
 			// wenn kein foundSymbol: symbol ist in core-lib definiert, dann ist alles erlaubt
-			if (foundSymbol
+			const isUsedBeforeDefined = !!foundSymbol
 				&& !isBuiltIn
-				&& (expression.startRowIndex < foundSymbol.startRowIndex
-					|| (expression.startRowIndex === foundSymbol.startRowIndex
-						&& expression.startColumnIndex < foundSymbol.startColumnIndex))) {
+				&& isBeforeDefinition(expression, foundSymbol);
+			if (isUsedBeforeDefined) {
 				errors.push({
 					code: ErrorCode.usedBeforeDefined,
 					message: `'${name}' is used before it is defined.`,
@@ -3970,6 +3984,11 @@ function inferType(
 					endRowIndex: expression.endRowIndex,
 					endColumnIndex: expression.endColumnIndex,
 				});
+			}
+			// Gemeldet ist schon, mit dem Typ darf nicht weitergerechnet werden: Die Schranke eines Parameters,
+			// der in seinem eigenen Typ steht, hinge an sich selbst.
+			if (isUsedBeforeDefined) {
+				return { type: builtinInvalid };
 			}
 			const foundPath = foundSymbol && narrowedTypes && getSymbolAccessPath(foundSymbol, scopes);
 			const narrowedType = foundPath && getNarrowedType(narrowedTypes, foundPath.symbol, foundPath.keys);

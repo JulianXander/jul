@@ -947,3 +947,6 @@
 2026-12-28 08:54:49	5f050b2b+	-	ADV-DEV-56627	yugioh	parse+check	1	27590.94	27590.94	27590.94	Spread im Aufruf: Element je Parameter
 2026-12-28 08:54:49	5f050b2b+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1754.94	1782.03	1782.03	Spread im Aufruf: Element je Parameter
 2026-12-28 08:54:49	5f050b2b+	-	ADV-DEV-56627	yugioh	parse	10	123.47	142.75	142.75	Spread im Aufruf: Element je Parameter
+2026-12-28 09:06:40	4ca8fe76+	-	ADV-DEV-56627	yugioh	parse+check	1	30445.13	30445.13	30445.13	Name gilt nicht im eigenen Typ
+2026-12-28 09:06:40	4ca8fe76+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1762.76	1877.19	1877.19	Name gilt nicht im eigenen Typ
+2026-12-28 09:06:40	4ca8fe76+	-	ADV-DEV-56627	yugioh	parse	10	123.06	173.36	173.36	Name gilt nicht im eigenen Typ
