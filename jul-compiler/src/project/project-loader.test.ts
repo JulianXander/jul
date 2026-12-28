@@ -112,6 +112,13 @@ describe('project-loader', () => {
 		}, [{ code: ErrorCode.unusedDefinition, startRowIndex: 0, startColumnIndex: 3 }]);
 	});
 
+	// Der Import erzeugt keinen Stream. Ob er endet, prüft die Datei, in der er entsteht.
+	it('importierter Stream wird beim Importeur nicht als nie beendet gemeldet', () => {
+		expectLoadErrors({
+			'main.jul': '(state) = import(§./state.jul§)\nstate/push(2)',
+			'state.jul': '#ignore JUL2800\nstate = createStream(Integer 1)\n#ignore JUL2800\nseconds$ = interval$(1f)\nother = 1',
+		}, []);
+	});
 	it('übersprungene Abhängigkeit ist kein Fehler', () => {
 		const files = { 'main.jul': '(count) = import(§./util.ts§)\nwrong: Text = count()' };
 		const inMemoryHost = createInMemoryHost({ [path('main.jul')]: files['main.jul'] });

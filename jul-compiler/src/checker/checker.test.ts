@@ -537,19 +537,18 @@ f(1 0)`, {
 			],
 		});
 	});
-	// Ein Parametertyp, der auf einen früheren Parameter verweist (value: TypeOf(stream$)/ValueType),
+	// Ein Parametertyp, der auf einen früheren Parameter verweist (second: TypeOf(first)),
 	// wird mit dem Argument für diesen Parameter aufgelöst und dann geprüft wie ein fester Typ.
 	it('argument-type-mismatch-parameter-type-from-previous-parameter', () => {
-		expectCheck(`i$ = create$(Integer 1)
-push(i$ §text§)
-complete(i$)`, {
+		expectCheck(`combine = (first: Integer second: TypeOf(first)) => []
+combine(1 §text§)`, {
 			errors: [
 				{
 					"code": ErrorCode.argumentTypeMismatch,
-					"endColumnIndex": 14,
+					"endColumnIndex": 16,
 					"endRowIndex": 1,
-					"message": "Argument type mismatch.\nInvalid value for parameter 'value'\n  Can not assign §text§ to Integer.",
-					"startColumnIndex": 8,
+					"message": "Argument type mismatch.\nInvalid value for parameter 'second'\n  Can not assign §text§ to 1.",
+					"startColumnIndex": 10,
 					"startRowIndex": 1,
 				},
 			],
@@ -3517,9 +3516,9 @@ x: Integer = typeOfValue(Integer)`, {
 	// Typwert, und der Parameter s$ darf durch das Einpacken keinen falschen Typ bekommen.
 	it('deferred-type-property-is-type-value', () => {
 		expectCheck(`f = (s$: Stream(Any)) => TypeOf(s$)/ValueType
-a$ = create$(Integer 1)
-x: Integer = f(a$)
-complete(a$)`, {
+(value$) = createStream(Integer 1)
+x: Integer = f(value$)
+complete(value$)`, {
 			errors: [
 				{
 					code: ErrorCode.definitionTypeMismatch,
@@ -3527,7 +3526,7 @@ complete(a$)`, {
 					startRowIndex: 2,
 					startColumnIndex: 0,
 					endRowIndex: 2,
-					endColumnIndex: 18,
+					endColumnIndex: 22,
 				},
 			],
 		});
@@ -3905,9 +3904,23 @@ stop = () => seconds$.complete()`);
 	});
 	// Das Ende gilt für den ganzen Stream, schon an der Definition.
 	it('completed-stream-is-finite', () => {
-		expectCheck(`result$ = create$(Integer 1)
+		expectCheck(`result$ = interval$(1f)
 result$.complete()
 r: FiniteStream(Integer) = result$`);
+	});
+	// Schreiben kann nur, wer push aus createStream hat. Ein Builtin push nahm jeden Stream: Über einen
+	// weiteren Typ kam ein Text in einen Stream(Integer), und ein abgeleiteter Stream lief seiner Quelle davon.
+	it('ein weiter beschriebener Stream lässt sich nicht beschreiben', () => {
+		expectErrorCodes(`integers$ = interval$(1f)
+integers$.complete()
+wide$: Stream(Or(Integer Text)) = integers$
+wide$.push(§a§)`, [ErrorCode.notDefined]);
+	});
+	it('ein abgeleiteter Stream lässt sich nicht beschreiben', () => {
+		expectErrorCodes(`source$ = interval$(1f)
+source$.complete()
+mapped$ = source$.map$((value) => 1)
+mapped$.push(1)`, [ErrorCode.notDefined]);
 	});
 	// Mit der Rückgabe geht die Pflicht an den Aufrufer.
 	it('returned-stream-does-not-warn', () => {
@@ -3966,7 +3979,167 @@ text$ = seconds$.map$((value) => 1)`, {
 		expectCheck(`f = (text$: Stream(Text) until$: Stream(Any)) =>
 	text$.takeUntil$(until$).subscribe((value) => [])`);
 	});
+	// createStream liefert den Stream in einem Record, gemeint ist trotzdem der Stream.
+	it('Quelle in einem Record: ohne complete eine Warnung mit dem Pfad', () => {
+		expectCheck('state = createStream(Integer 1)', {
+			errors: [streamNeverCompleted('state/value$', 0, 8, 31)],
+		});
+	});
+	it('Quelle in einem Record: complete auf dem Feld beendet sie', () => {
+		expectCheck(`state = createStream(Integer 1)
+state/value$.complete()
+r: FiniteStream(Integer) = state/value$`);
+	});
+	it('Quelle in einem Record: complete als Aufruf mit Argument beendet sie', () => {
+		expectCheck(`state = createStream(Integer 1)
+complete(state/value$)`);
+	});
+	it('Quelle in einem Record: complete auf einem anderen Record beendet sie nicht', () => {
+		expectCheck(`first = createStream(Integer 1)
+second = createStream(Integer 1)
+second/value$.complete()`, {
+			errors: [streamNeverCompleted('first/value$', 0, 8, 31)],
+		});
+	});
+	it('Quelle hinter Destructuring: ohne complete eine Warnung mit dem gebundenen Namen', () => {
+		expectCheck(`(value$ push) = createStream(Integer 1)
+push(value$.getCurrentValue())`, {
+			errors: [streamNeverCompleted('value$', 0, 16, 39)],
+		});
+	});
+	it('Quelle hinter Destructuring: complete auf dem gebundenen Namen beendet sie', () => {
+		expectCheck(`(value$ push) = createStream(Integer 1)
+push(2)
+value$.complete()
+r: FiniteStream(Integer) = value$`);
+	});
+	it('Quelle hinter Destructuring mit eigenem Namen: es zählt der eigene Name', () => {
+		expectCheck(`(count$ = value$ push) = createStream(Integer 1)
+push(2)
+count$.complete()`);
+	});
+	it('Quelle hinter Destructuring ohne Namen für den Stream: Warnung', () => {
+		expectCheck(`(push) = createStream(Integer 1)
+push(2)`, {
+			errors: [streamNeverCompleted(undefined, 0, 9, 32)],
+		});
+	});
+	it('Quelle hinter Feldzugriff: complete auf dem Namen beendet sie', () => {
+		expectCheck(`value$ = createStream(Integer 1)/value$
+value$.complete()`);
+	});
+	it('Quelle hinter Feldzugriff: ohne complete eine Warnung', () => {
+		expectCheck('value$ = createStream(Integer 1)/value$', {
+			errors: [streamNeverCompleted('value$', 0, 9, 32)],
+		});
+	});
+	it('zurückgegebene Quelle in einem Record warnt nicht', () => {
+		expectCheck(`make = (start: Integer) => createStream(Integer start)
+named = (start: Integer) =>
+	state = createStream(Integer start)
+	state
+read$ = (start: Integer) => createStream(Integer start)/value$
+field$ = (start: Integer) =>
+	state = createStream(Integer start)
+	state/value$`);
+	});
+	it('weitergegebene Quelle in einem Record warnt nicht', () => {
+		expectCheck(`f = () =>
+	first = createStream(Integer 1)
+	second = createStream(Integer 1)
+	[
+		first = first
+		second$ = second/value$
+	]`);
+	});
+	it('Quelle in einem zurückgegebenen Literal warnt nicht', () => {
+		expectCheck(`f = () => [
+	seconds$ = interval$(1f)
+	states = [createStream(Integer 1)]
+]
+g = () => [interval$(1f)]`);
+	});
+	// Mit dem Record geht die Pflicht an den Aufrufer, auch aus einer eigenen Funktion.
+	it('Quelle in einem verschachtelten Record aus einer eigenen Funktion', () => {
+		const make = `make = () =>
+	counter = createStream(Integer 1)
+	[ui = [counter = counter]]
+app = make()
+`;
+		expectCheck(make, {
+			errors: [streamNeverCompleted('app/ui/counter/value$', 3, 6, 12)],
+		});
+		expectCheck(`${make}app/ui/counter/value$.complete()`);
+	});
+	// Ein rekursiver Typ hat kein Ende, die Suche nach Streams darin schon.
+	it('rekursiver Typ als Argument einer Quelle', () => {
+		expectCheck(`Tree = [value: Integer children: Or([] List(Tree))]
+f = (node: Tree) => interval$(1f)
+tree: Tree = [value = 1 children = []]
+s$ = f(tree)
+s$.complete()`);
+	});
+	it('rekursiver Typ ohne Stream als Argument: die Quelle wird gemeldet', () => {
+		expectErrorCodes(`Tree = [value: Integer children: Or([] List(Tree))]
+f = (node: Tree) => interval$(1f)
+tree: Tree = [value = 1 children = []]
+s$ = f(tree)`, [ErrorCode.streamNeverCompleted]);
+	});
+	it('rekursiver Record als Ergebnis eines Aufrufs', () => {
+		expectErrorCodes(`Node = [value: Integer next?: Node]
+make = (value: Integer) :> Node => [value = value]
+node = make(1)`, []);
+	});
+	it('complete auf einem Feld, das es nicht gibt', () => {
+		expectErrorCodes(`state = createStream(Integer 1)
+state/value$.complete()
+state/other$.complete()`, [ErrorCode.dereferenceFailed]);
+	});
+	it('rekursive Typfunktion als Argument einer Quelle', () => {
+		expectCheck(`Tree = (T: Type) => [value: T next: Or([] Tree(List(T)))]
+f = (node: Tree(Integer)) => interval$(1f)
+tree: Tree(Integer) = [value = 1 next = []]
+s$ = f(tree)
+s$.complete()`);
+	});
 	//#endregion Lebensdauer von Streams
+	//#region createStream
+	it('createStream liefert Stream und Schreibfunktion', () => {
+		expectLastTypeString(`state = createStream(Integer 1)
+f = () => state/value$.complete()
+state`, `[
+  value$: FiniteStream(Integer)
+  push: (value: Integer) ~> Empty
+]`);
+	});
+	it('push aus createStream nimmt nur den Werttyp', () => {
+		expectErrorCodes(`state = createStream(Integer 1)
+state/value$.complete()
+state/push(§a§)`, [ErrorCode.argumentTypeMismatch]);
+	});
+	it('push aus createStream verlangt ein Argument, außer bei Empty', () => {
+		expectErrorCodes(`state = createStream(Integer 1)
+state/value$.complete()
+state/push()`, [ErrorCode.argumentTypeMismatch]);
+		expectErrorCodes(`state = createStream(Or([] Integer) 1)
+state/value$.complete()
+state/push()`, []);
+	});
+	it('der Startwert muss zum Werttyp passen', () => {
+		expectErrorCodes(`state = createStream(Integer §a§)
+state/value$.complete()`, [ErrorCode.argumentTypeMismatch]);
+	});
+	it('ein weiter beschriebener Record aus createStream ist ein Fehler', () => {
+		expectErrorCodes(`state = createStream(Integer 1)
+state/value$.complete()
+wide: [value$: Stream(Or(Integer Text)) push: (value: Or(Integer Text)) ~> []] = state`, [ErrorCode.definitionTypeMismatch]);
+	});
+	it('zum Lesen passt ein Stream auf einen weiteren Werttyp', () => {
+		expectErrorCodes(`state = createStream(Integer 1)
+state/value$.complete()
+read$: Stream(Or(Integer Text)) = state/value$`, []);
+	});
+	//#endregion createStream
 	//#region #ignore
 	const ignoreCommentWarning = (code: ErrorCode, message: string, rowIndex: number, endColumnIndex: number): CompilerError => ({
 		code: code,
@@ -4139,8 +4312,8 @@ x = 1
 	it('ignore-comment-is-not-a-description', () => {
 		const parsed = parseCode(`# Zustand der Seite
 #ignore JUL2800
-page$ = create$(Integer 1)`, 'dummy.jul');
-		expect(parsed.syntax.symbols['page$']?.description).to.equal(' Zustand der Seite');
+page = createStream(Integer 1)`, 'dummy.jul');
+		expect(parsed.syntax.symbols['page']?.description).to.equal(' Zustand der Seite');
 	});
 	//#endregion #ignore
 	//#region dereference
@@ -10374,7 +10547,7 @@ f = (key: Text) :> Or([] Integer) => d.getField(key)`)).to.deep.equal([ErrorCode
 	x: Or(1 2) = 1`, 'Or(1 2)');
 	});
 	it('beendeter Stream mit Typguard ist endlich', () => {
-		expectCheck(`result$: Stream(Integer) = create$(Integer 1)
+		expectCheck(`result$: Stream(Integer) = interval$(1f)
 result$.complete()
 r: FiniteStream(Integer) = result$`);
 	});
@@ -10700,8 +10873,8 @@ describe('Warnung bei unknown', () => {
 		expectCheck(`g = (x: List(Integer) f: (a: TypeOf(x)) :> Any) => x.f()`);
 	});
 	// v hat den Werttyp von s$, nicht den von t$: Für einen Aufrufer kann t$ engere Werte verlangen.
-	it('unknown-reported-for-value-of-other-stream-pushed-to-receiver', () => {
-		expect(unknownMessages(`g = (s$: Stream(Integer) t$: Stream(Integer) v: TypeOf(s$)/ValueType) => t$.push(v)`)).to.have.length(1);
+	it('unknown-reported-for-value-of-other-stream', () => {
+		expect(unknownMessages(`g = (s$: Stream(Integer) t$: Stream(Integer) v: TypeOf(s$)/ValueType f: (value: TypeOf(t$)/ValueType) :> Any) => f(v)`)).to.have.length(1);
 	});
 	// Weder das Feld (kann Empty sein) noch die Verengung auf kind allein passt, erst der aufgelöste Schnitt.
 	it('unknown-not-reported-for-field-narrowed-by-its-own-kind', () => {
@@ -12181,16 +12354,15 @@ describe('Aufruf über einen Platzhalter', () => {
 	});
 	it('das Ergebnis als Startwert eines Streams mit dem Rückgabetyp des Arguments', () => {
 		expect(errorCodesWithUnknown(`f = (read: (input: Any) :> Any) =>
-	value$ = create$(TypeOf(read)/ReturnType read(1))
-	value$.push(read(2))
+	(value$ push) = createStream(TypeOf(read)/ReturnType read(1))
+	push(read(2))
 	value$`)).to.deep.equal([]);
 	});
 	// Mit einer genaueren Schranke als Any war das ein Fehler: Integer passt nicht für jeden Aufrufer
 	// auf TypeOf(read)/ReturnType.
 	it('mit genauerer Schranke ist das Ergebnis kein Fehler', () => {
 		expect(errorCodesWithUnknown(`f = (read: (input: Any) :> Integer) =>
-	value$ = create$(TypeOf(read)/ReturnType read(1))
-	value$`)).to.deep.equal([]);
+	createStream(TypeOf(read)/ReturnType read(1))`)).to.deep.equal([]);
 	});
 	it('über ein Feld eines Parameters', () => {
 		expect(errorCodesWithUnknown(`f = (element: [read: (input: Any) :> Any]) =>
@@ -12287,8 +12459,8 @@ describe('Signatur am Aufruf', () => {
 		expect(functionType && typeToString(openWithBounds(functionType, functionType.ParamsType), 0, 0)).to.equal(parameters);
 	});
 	it('ein Parameter, auf dessen ValueType ein Callback-Typ verweist, bekommt den Stream-Typ des Arguments', () => {
-		expectCallSiteParameters(`s$ = create$(Integer 1)
-s$.subscribe((value: Integer) => log(value))`, `(
+		expectCallSiteParameters(`state = createStream(Integer 1)
+state/value$.subscribe((value: Integer) => log(value))`, `(
   stream$: Stream(Integer)
   listener: (value: Integer) :> Any
 )`);

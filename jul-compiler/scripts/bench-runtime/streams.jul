@@ -3,55 +3,55 @@
 
 # Vergleichsgröße ohne innere Streams: Die Quelle liefert, ein abgeleiteter Stream rechnet
 mapPushes = (values: List(Integer)) =>
-	source$ = create$(Integer 0)
-	mapped$ = source$.map$((value) => add(value 1))
-	values.forEach((value) => source$.push(value))
+	source = createStream(Integer 0)
+	mapped$ = source/value$.map$((value) => add(value 1))
+	values.forEach((value) => source/push(value))
 	result = mapped$.getCurrentValue()
-	source$.complete()
+	source/value$.complete()
 	result
 
 # Die Quelle liefert: Je Wert kommt ein innerer Stream dazu
 mergeOuterPushes = (values: List(Integer)) =>
-	source$ = create$(Integer 0)
-	merged$ = source$.flatMergeMap$((value) => create$(Integer add(value 1)))
-	values.forEach((value) => source$.push(value))
+	source = createStream(Integer 0)
+	merged$ = source/value$.flatMergeMap$((value) => createStream(Integer add(value 1))/value$)
+	values.forEach((value) => source/push(value))
 	result = merged$.getCurrentValue()
-	source$.complete()
+	source/value$.complete()
 	result
 
 # Ein innerer Stream liefert
 mergeInnerPushes = (values: List(Integer)) =>
-	source$ = create$(Integer 0)
-	inner$ = create$(Integer 0)
-	merged$ = source$.flatMergeMap$((value) => inner$)
-	values.forEach((value) => inner$.push(value))
+	source = createStream(Integer 0)
+	inner = createStream(Integer 0)
+	merged$ = source/value$.flatMergeMap$((value) => inner/value$)
+	values.forEach((value) => inner/push(value))
 	result = merged$.getCurrentValue()
-	source$.complete()
-	inner$.complete()
+	source/value$.complete()
+	inner/value$.complete()
 	result
 
 # Nach jedem Wert wird gelesen: Der Push auf other$ dazwischen macht das Ergebnis veraltet, das Lesen
 # fragt deshalb alle bisherigen inneren Streams ab
 mergeReads = (values: List(Integer)) =>
-	source$ = create$(Integer 0)
-	other$ = create$(Integer 0)
-	merged$ = source$.flatMergeMap$((value) => create$(Integer add(value 1)))
+	source = createStream(Integer 0)
+	other = createStream(Integer 0)
+	merged$ = source/value$.flatMergeMap$((value) => createStream(Integer add(value 1))/value$)
 	values.forEach(
 		(value) =>
-			source$.push(value)
-			other$.push(value)
+			source/push(value)
+			other/push(value)
 			merged$.getCurrentValue()
 	)
 	result = merged$.getCurrentValue()
-	source$.complete()
-	other$.complete()
+	source/value$.complete()
+	other/value$.complete()
 	result
 
 # Wie mergeOuterPushes, aber nur der neueste innere Stream zählt
 switchOuterPushes = (values: List(Integer)) =>
-	source$ = create$(Integer 0)
-	switched$ = source$.flatSwitchMap$((value) => create$(Integer add(value 1)))
-	values.forEach((value) => source$.push(value))
+	source = createStream(Integer 0)
+	switched$ = source/value$.flatSwitchMap$((value) => createStream(Integer add(value 1))/value$)
+	values.forEach((value) => source/push(value))
 	result = switched$.getCurrentValue()
-	source$.complete()
+	source/value$.complete()
 	result

@@ -408,6 +408,7 @@ visibleInput: Invalid
   warning 2500 at 7:2 This value is discarded. There is no parameter named 'name'.
   warning 2500 at 8:2 This value is discarded. There is no parameter named 'age'.
   warning 2500 at 9:2 This value is discarded. There is no parameter named 'visible'.
+  error 3201 at 12:6 'push' is not defined.
   error 3201 at 29:3 'button' is not defined.
   error 5160 at 32:15 Failed to dereference field 'value' in type FiniteStream(Empty)
   hint 3204 at 1:66 'inputValue$' is defined but never used.
@@ -445,9 +446,9 @@ GameStateChange: TypeOf([   cellChanges: Or(Empty List(CellChange))   currentPla
 applyDelta: (   gameState: GameState   delta: GameStateChange ) -> GameState
 computeMoveDelta: (   gameState: GameState   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> GameStateChange
 computeResetDelta: (gameState: GameState) -> GameStateChange
-delta$: Stream(GameStateChange)
+deltaSource: [   value$: Stream(GameStateChange)   push: (value: GameStateChange) ~> Empty ]
 elementById: (id: Text) ~> Any
-gameState$: Stream(GameState)
+gameStateSource: [   value$: Stream(GameState)   push: (value: GameState) ~> Empty ]
 initialDelta: [   cellChanges: Or(Empty List(CellChange))   currentPlayer: Player   status: GameStatus ]
 initialGameState: [   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   currentPlayer: Player   status: GameStatus ]
 isBoardEmpty: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean

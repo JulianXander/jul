@@ -8,17 +8,17 @@ Ein Zustand, der aus einem Strom von Änderungen (Deltas) aufgebaut wird, lässt
 core-lib nicht ableiten. `map$` ist eine reine Projektion des aktuellen Werts und kennt den
 vorherigen Ausgabewert nicht. `combine$` würde sich selbst als Eingabe brauchen.
 
-Das Beispiel behilft sich mit einem Subscriber, der in einen `create$`-Stream pusht:
+Das Beispiel behilft sich mit einem Subscriber, der in einen Stream aus `createStream` schreibt:
 
 ```jul
 subscribe(
-	delta$
-	(delta = value) => gameState$.push(applyDelta(gameState$.getCurrentValue() delta))
+	deltaSource/value$
+	(delta = value) => gameStateSource/push(applyDelta(gameStateSource/value$.getCurrentValue() delta))
 )
 ```
 
-Das funktioniert, hat aber zwei Nachteile: `gameState$` ist ein gewöhnlicher `create$`-Stream, in
-den auch von außen gepusht werden kann, er ist also nicht garantiert aus den Deltas abgeleitet.
+Das funktioniert, hat aber zwei Nachteile: In `gameStateSource` kann jeder schreiben, der die
+Quelle hat, der Zustand ist also nicht garantiert aus den Deltas abgeleitet.
 Und das Muster (Zustand = Faltung eines Event-Streams) muss jedes Mal von Hand gebaut werden.
 
 ## Der Vorschlag

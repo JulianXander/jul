@@ -3177,3 +3177,103 @@
 2026-12-28 10:32:23	ee5b7a78+	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	22.67	25.62	25.62	Parametertyp mit früherem Parameter
 2026-12-28 10:32:23	ee5b7a78+	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	122.06	125.95	125.95	Parametertyp mit früherem Parameter
 2026-12-28 10:32:23	ee5b7a78+	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	62.92	66.59	66.59	Parametertyp mit früherem Parameter
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	deep-equal/lists	15	39.55	43.54	43.54	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	deep-equal/dictionaries	15	94.14	100.28	100.28	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	deep-equal/nested	15	303.13	337.60	337.60	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	recursion/sumTo	15	5030.15	6187.70	6187.70	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	branching/emptyOrComplex	15	5.30	11.91	11.91	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	branching/textListOrDictionary	15	5.54	11.13	11.13	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	branching/tagField	15	5.90	12.00	12.00	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	branching/literalUnion	15	6.45	12.52	12.52	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	branching/emptyOrIntegerUnion	15	5.90	9.95	9.95	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	branching/errorOrBoundState	15	5.73	9.83	9.83	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	branching/notGuard	15	5.33	9.89	9.89	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	branching/notRecordGuard	15	5.30	10.78	10.78	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	branching/emptyOrBoundState	15	5.29	7.60	7.60	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	branching/boundStateHead	15	5.56	7.45	7.45	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	branching/boundHead	15	5.29	9.60	9.60	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	branching/textOrBoundHead	15	5.97	10.30	10.30	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	branching/greaterCall	15	5.57	6.12	6.12	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	named-arguments/positional	15	5.04	6.47	6.47	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	named-arguments/namedInOrder	15	4.87	6.95	6.95	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	callbacks/countAbove	15	258.76	282.07	282.07	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	float-arithmetic/scale	15	7.36	8.01	8.01	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	float-arithmetic/sumOrZero	15	6.97	9.63	9.63	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	comparison/countEqual	15	90.34	120.19	120.19	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	comparison/countDifferent	15	257.06	299.73	299.73	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	callbacks/countSmall	15	28.88	33.17	33.17	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithIndex	15	126.79	135.79	135.79	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithoutIndex	15	95.35	101.71	101.71	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	list-search/containsBoth	15	10.30	13.15	13.15	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	list-search/hasAnyOf	15	175.31	185.35	185.35	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	board-update/removeCards	15	198.83	215.90	215.90	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	list-search/removeIfPresent	15	149.11	155.12	155.12	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	list-concat/flattenShort	15	24.20	33.46	33.46	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	list-concat/concatLists	15	20.58	23.42	23.42	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	list-concat/mergeDictionaries	15	32.20	34.62	34.62	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	record-update/nextTurn	15	19.19	21.83	21.83	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	record-update/nextTwice	15	32.89	35.61	35.61	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	field-access/unitScore	15	6.81	8.35	8.35	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	object-shapes/sumAtk	15	67.74	74.04	74.04	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	object-shapes/attackRound	15	1100.71	1183.42	1183.42	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	json/small	15	3842.22	4035.07	4035.07	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	json/large	15	3803330.00	4122666.00	4122666.00	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	json/texts	15	443961.50	487188.00	487188.00	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	streams/mapPushes	15	967.23	990.57	990.57	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	streams/mergeOuterPushes	15	4427.84	4776.58	4776.58	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	streams/mergeInnerPushes	15	1548.13	2350.07	2350.07	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	streams/mergeReads	15	6576.60	7143.91	7143.91	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	streams/switchOuterPushes	15	3584.26	4745.03	4745.03	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	23.78	24.90	24.90	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	104.05	107.31	107.31	vor createStream
+2026-12-28 11:10:17	f203a09b	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	58.29	60.78	60.78	vor createStream
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	deep-equal/lists	15	40.52	44.06	44.06	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	deep-equal/dictionaries	15	96.13	99.99	99.99	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	deep-equal/nested	15	368.66	378.79	378.79	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	recursion/sumTo	15	6152.60	8209.20	8209.20	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrComplex	15	6.22	7.80	7.80	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	branching/textListOrDictionary	15	6.52	6.89	6.89	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	branching/tagField	15	6.99	11.36	11.36	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	branching/literalUnion	15	6.85	7.96	7.96	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrIntegerUnion	15	6.84	13.26	13.26	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	branching/errorOrBoundState	15	6.52	6.80	6.80	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	branching/notGuard	15	6.58	9.55	9.55	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	branching/notRecordGuard	15	6.10	11.38	11.38	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrBoundState	15	6.08	10.70	10.70	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	branching/boundStateHead	15	6.16	6.84	6.84	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	branching/boundHead	15	6.00	8.61	8.61	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	branching/textOrBoundHead	15	6.46	11.22	11.22	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	branching/greaterCall	15	6.36	7.71	7.71	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	named-arguments/positional	15	5.41	8.39	8.39	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	named-arguments/namedInOrder	15	5.50	6.87	6.87	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	callbacks/countAbove	15	273.63	309.23	309.23	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/scale	15	7.98	8.86	8.86	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/sumOrZero	15	6.85	7.85	7.85	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	comparison/countEqual	15	85.07	98.21	98.21	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	comparison/countDifferent	15	249.58	280.28	280.28	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	callbacks/countSmall	15	27.93	31.23	31.23	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithIndex	15	139.75	153.49	153.49	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithoutIndex	15	106.93	139.74	139.74	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	list-search/containsBoth	15	11.31	15.51	15.51	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	list-search/hasAnyOf	15	207.15	224.25	224.25	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	board-update/removeCards	15	244.21	258.64	258.64	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	list-search/removeIfPresent	15	144.62	165.90	165.90	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	list-concat/flattenShort	15	23.00	24.72	24.72	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	list-concat/concatLists	15	20.74	23.71	23.71	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	list-concat/mergeDictionaries	15	34.51	36.95	36.95	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	record-update/nextTurn	15	21.31	25.23	25.23	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	record-update/nextTwice	15	35.71	40.76	40.76	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	field-access/unitScore	15	7.46	9.29	9.29	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	object-shapes/sumAtk	15	77.80	80.32	80.32	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	object-shapes/attackRound	15	1085.29	1344.72	1344.72	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	json/small	15	3641.84	3805.98	3805.98	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	json/large	15	3642602.00	3754122.00	3754122.00	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	json/texts	15	420284.50	479839.50	479839.50	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	streams/mapPushes	15	985.30	1097.84	1097.84	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	streams/mergeOuterPushes	15	5469.18	5903.05	5903.05	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	streams/mergeInnerPushes	15	1731.81	1790.24	1790.24	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	streams/mergeReads	15	7843.51	8281.17	8281.17	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	streams/switchOuterPushes	15	4370.30	4768.65	4768.65	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	25.54	29.01	29.01	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	116.95	123.70	123.70	createStream statt create$ und push
+2026-12-28 11:21:26	3765cf91+	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	63.44	66.04	66.04	createStream statt create$ und push

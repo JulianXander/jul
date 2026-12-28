@@ -10,6 +10,30 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## `createStream` liefert Stream und Schreibfunktion (28.12.2026)
+
+- **Anlass:** `Stream` ist kovariant, das Builtin `push` nahm aber jeden Stream. Ein `Stream(Integer)`, beschrieben als
+  `Stream(Or(Integer Text))`, bekam so ohne Meldung einen Text. Auch in einen abgeleiteten Stream (`map$`, `take$`) ließ sich
+  schreiben, er lief dann seiner Quelle davon.
+- **Es gilt:** `createStream(ValueType initialValue)` ersetzt `create$` und liefert
+  `[value$: Stream(X) push: (value: X) ~> []]`. Schreiben kann nur, wer `push` hat, das Builtin `push` gibt es nicht mehr.
+  `Stream(X)` ist nur lesbar und bleibt kovariant. Dass sich die Schreibfunktion nur verengen lässt, folgt aus der
+  Kontravarianz der Parameter, eine neue Typregel braucht es nicht.
+- **Vorbild:** `createSignal` in SolidJS trennt ebenso Lesen und Schreiben, Kotlin und C# trennen es über zwei Typen.
+- **Preis:** Lesestellen sind länger (`state/value$.getCurrentValue()`). Bei nur einer Quelle hilft Destructuring:
+  `(value$ push) = createStream(Integer 0)`.
+- **Laufzeit:** Eine Quelle anzulegen kostet 0,045 statt 0,037 µs, das Schreiben gleich viel (alt und neu abwechselnd gemessen).
+- **Verworfen: `Stream` invariant.** Verbietet richtige Programme (`ticks$: FiniteStream(Integer) = interval$(100f 3)`) und
+  bräuchte für die Stream-Funktionen der core-lib eine Ausnahme. In abgeleitete Streams ließe sich weiter schreiben.
+- **Verworfen: ein eigener Typ zum Schreiben** (`Sink(X)`, kontravariant). Er zöge sich durch Typalgebra, Anzeige und Runtime und
+  sagt als Parametertyp dasselbe wie `(value: X) ~> []`. Wer den Wert weitergibt, gibt das Schreibrecht immer mit.
+- **Verworfen: ein Paar** (`(state$ pushState) = …`). Zwei Namen je Quelle, und beim Weitergeben zwei Argumente, die sich
+  zwischen gleichartigen Quellen unbemerkt vertauschen lassen.
+- **Verworfen: die Lücke lassen** wie TypeScript. Der Checker verlässt sich beim Weglassen von Prüfungen auf den Typ.
+- **Name:** ohne `$`, weil das Ergebnis kein Stream ist. `createSource` schied aus, `source$` heißt in der core-lib der
+  Eingangsstream.
+- **Offen:** `complete` nimmt weiter jeden Stream, ein Leser kann also die Quelle eines anderen beenden (TODO).
+
 ## Ein Destructuring ist kein Ergebnis (28.12.2026)
 
 - **Entschieden:** `(a b) = wert` als letzter Ausdruck eines Rumpfs ist ein Fehler (JUL3207), wie `_ = …`

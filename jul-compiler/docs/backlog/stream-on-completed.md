@@ -13,14 +13,14 @@ Beispiel einer einmaligen Verzögerung auf Basis von `interval$`:
 
 ```jul
 delay$ = (delayMs: Float value: Any) =>
-	result$ = create$(Or([] TypeOf(value)) [])
+	(result$ = value$ push) = createStream(Or([] TypeOf(value)) [])
 	tick$ = interval$(delayMs)
 	tick$.subscribe(
 		(tick = value) =>
 			tick ?
 				[2f] =>
 					tick$.complete()
-					result$.push(value)
+					push(value)
 					result$.complete()
 				() => []
 	)
@@ -59,7 +59,7 @@ einem Callback schon heute als Ende, der Callback von `onCompleted` fällt darun
 
 - Reicht `onCompleted`, oder gehört ein allgemeiner Konstruktor für Quellen mit Aufräumfunktion
   dazu, wie `new Observable(subscriber => teardown)` in RxJS oder `readable(initial, set => stop)`
-  in Svelte? Der deckte auch DOM-Events und WebSockets ab, die heute über `create$` und `push`
+  in Svelte? Der deckte auch DOM-Events und WebSockets ab, die heute über `createStream`
   aus TS-Code kommen, braucht aber `setTimeout` und Ähnliches als JUL-Funktionen.
 - Der Auslöser: nur das Ende, oder wie `takeUntil$` auch ein neuer Wert? Für das Aufräumen genügt
   das Ende.

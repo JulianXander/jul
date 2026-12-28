@@ -101,7 +101,7 @@ import { coreLibFileName, getPathFromImport, isCoreLibPath, isImportFunctionCall
 import { CompilerError, ErrorCode, errorInfos, Positioned } from '../compiler-errors.js';
 import { getCheckedEscapableName, getAssertCallArguments, getExportedSymbols, getJunction, getTestCallArguments, getNameFromValue, getTestName, isInsideFunctionLiteral } from '../parser/parser-utils.js';
 import { FieldSymbolLocation, getFieldSymbolsFromDictionaryType, ReferenceIndex, ReferenceLocation, resolveCanonicalSymbol, resolveImportBinding } from './reference-index.js';
-import { collectCompletedNames, collectCompletedNamesByBody, reportStreamsWithoutEnd } from './stream-lifetime.js';
+import { collectCompletedStreams, collectCompletedStreamsByBody, reportStreamsWithoutEnd, StreamPathsByName } from './stream-lifetime.js';
 import { applyIgnoreComments } from '../parser/comment-directives.js';
 import { checkerStats } from './checker-stats.js';
 import { analyzeRegex, InvalidInterpolationReason, RegexPart } from './regex-analysis.js';
@@ -190,6 +190,7 @@ import {
 	readValueAsType,
 	readAsType,
 	withElementAtFromTypes,
+	withFiniteStream,
 	type TypeAssignability,
 	createClosedFunctionType,
 	openWithVariables,
@@ -407,13 +408,13 @@ const coreBuiltInSymbolTypes: { [key: string]: CompileTimeType; } = Object.assig
 });
 
 /**
- * Je Rumpf die Namen, auf die dort irgendwo complete aufgerufen wird. Vor dem Rumpf gesammelt,
+ * Je Rumpf die Streams, auf die dort irgendwo complete aufgerufen wird. Vor dem Rumpf gesammelt,
  * damit ein so beendeter Stream schon an seiner Definition ein FiniteStream ist.
  */
-const completedNamesByScope = new WeakMap<SymbolTable, Set<string>>();
+const completedStreamsByScope = new WeakMap<SymbolTable, StreamPathsByName>();
 
-/** Die Mengen aus einem Durchlauf je Datei (collectCompletedNamesByBody), je Rumpf. */
-const completedNamesByBody = new WeakMap<readonly PositionedExpression[], Set<string>>();
+/** Die Streams aus einem Durchlauf je Datei (collectCompletedStreamsByBody), je Rumpf. */
+const completedStreamsByBody = new WeakMap<readonly PositionedExpression[], StreamPathsByName>();
 
 //#region core-lib
 
@@ -1311,42 +1312,30 @@ function inferFileTypes(
 		file.symbols,
 	] as any as NonEmptyArray<SymbolTable>;
 	const fileExpressions = file.expressions ?? [];
-	collectCompletedNamesByBody(fileExpressions).forEach((names, body) => {
-		completedNamesByBody.set(body, names);
+	collectCompletedStreamsByBody(fileExpressions).forEach((completed, body) => {
+		completedStreamsByBody.set(body, completed);
 	});
-	registerCompletedNames(file.symbols, fileExpressions);
+	registerCompletedStreams(file.symbols, fileExpressions);
 	file.expressions?.forEach(expression => {
 		setInferredType(expression, { scopes: fileScopes, narrowedTypes: undefined }, undefined, checkContext);
 	});
 }
 
-function registerCompletedNames(scope: SymbolTable, body: readonly PositionedExpression[]): void {
-	if (!completedNamesByScope.has(scope)) {
-		completedNamesByScope.set(scope, completedNamesByBody.get(body) ?? collectCompletedNames(body));
+function registerCompletedStreams(scope: SymbolTable, body: readonly PositionedExpression[]): void {
+	if (!completedStreamsByScope.has(scope)) {
+		completedStreamsByScope.set(scope, completedStreamsByBody.get(body) ?? collectCompletedStreams(body));
 	}
 }
 
 /**
  * Ein Stream, auf den im Rumpf seiner Definition complete steht, endet: nach außen wie im Rumpf
- * ein FiniteStream. Andere Typen bleiben unverändert.
+ * ein FiniteStream, auch als Feld eines Records (state/value$). Andere Typen bleiben unverändert.
  */
 function withCompletedStream(typeInfo: TypeInfo, scope: SymbolTable, name: string): TypeInfo {
-	if (!completedNamesByScope.get(scope)?.has(name)) {
-		return typeInfo;
-	}
-	const rawType = typeInfo.type;
-	// Ist der Stream selbst ein Platzhalter (ein Parameter), bleibt auch sein Wertetyp einer
-	// (TypeOf(x)/ValueType) und wird erst am Aufruf konkret.
-	const stream = resolveAlias(containsPlaceholder(rawType)
-		? describeCollectionByAccesses(rawType)
-		: rawType);
-	if (stream.julType !== 'stream' || stream.finite) {
-		return typeInfo;
-	}
-	return {
-		...typeInfo,
-		type: createCompileTimeStreamType(stream.ValueType, true),
-	};
+	const paths = completedStreamsByScope.get(scope)?.get(name);
+	return paths
+		? { ...typeInfo, type: paths.reduce(withFiniteStream, typeInfo.type) }
+		: typeInfo;
 }
 
 /**
@@ -3002,7 +2991,7 @@ function inferType(
 					return;
 				}
 				const symbol = currentScope[fieldName]!;
-				setSymbolTypeInfo(checkContext.result, symbol, { type: fieldType });
+				setSymbolTypeInfo(checkContext.result, symbol, withCompletedStream({ type: fieldType }, currentScope, fieldName));
 				checkNamingCase(field.name, fieldType, errors);
 				const typeGuard = field.typeGuard;
 				if (typeGuard) {
@@ -3441,7 +3430,7 @@ function inferType(
 		}
 		case 'functionLiteral': {
 			const ownSymbols = expression.symbols;
-			registerCompletedNames(ownSymbols, expression.body);
+			registerCompletedStreams(ownSymbols, expression.body);
 			const functionScopes: NonEmptyArray<SymbolTable> = [...scopes, ownSymbols];
 			const params = expression.params;
 			// Der Funktionstyp entsteht erst nach dem Rumpf. Bis dahin zeigen Parameter und

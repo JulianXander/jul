@@ -956,3 +956,9 @@
 2026-12-28 11:04:46	f8771362+	-	ADV-DEV-56627	yugioh	parse+check	1	27845.37	27845.37	27845.37	Emitter: gültiges JS bei Fehlern, neue Meldungen im Parser
 2026-12-28 11:04:46	f8771362+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1779.06	1837.73	1837.73	Emitter: gültiges JS bei Fehlern, neue Meldungen im Parser
 2026-12-28 11:04:46	f8771362+	-	ADV-DEV-56627	yugioh	parse	10	121.54	130.38	130.38	Emitter: gültiges JS bei Fehlern, neue Meldungen im Parser
+2026-12-28 11:11:08	f203a09b+	-	ADV-DEV-56627	yugioh	parse+check	1	27376.80	27376.80	27376.80	vor createStream
+2026-12-28 11:11:08	f203a09b+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1719.46	1876.99	1876.99	vor createStream
+2026-12-28 11:11:08	f203a09b+	-	ADV-DEV-56627	yugioh	parse	10	121.40	128.63	128.63	vor createStream
+2026-12-28 11:22:21	3765cf91+	-	ADV-DEV-56627	yugioh	parse+check	1	30238.30	30238.30	30238.30	createStream statt create$ und push
+2026-12-28 11:22:21	3765cf91+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1748.58	1995.66	1995.66	createStream statt create$ und push
+2026-12-28 11:22:21	3765cf91+	-	ADV-DEV-56627	yugioh	parse	10	133.07	147.44	147.44	createStream statt create$ und push

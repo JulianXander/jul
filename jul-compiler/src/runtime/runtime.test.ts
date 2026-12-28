@@ -5,7 +5,7 @@ import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../
 import * as runtime from './runtime.js';
 import {
 	_assert, _branch, _checkAssume, _checkAssumeTest, _combineObject, _createFunction, _takeAssertionViolation, add, addDate, and, combine$, combineTexts, compareOrdinal, complete, slice, splitText, toLowerCase,
-	completed$, create$, getCurrentValue, delay$, divide, equal, findFirstIndex, findLastIndex, flatten, getElement, GreaterInteger, httpTextRequest$, Integer, LessInteger, multiply, or, parseJson, push, rationalToFloat, removeField, roundUp, floatToInteger, parseInteger, parseFloat,
+	completed$, createStream, getCurrentValue, delay$, divide, equal, findFirstIndex, findLastIndex, flatten, getElement, GreaterInteger, httpTextRequest$, Integer, LessInteger, multiply, or, parseJson, rationalToFloat, removeField, roundUp, floatToInteger, parseInteger, parseFloat,
 	matchRegex, parseRegex, escapeRegex, _createRegex, _tryCreateRegex, setElement, sort, subscribe, subtract, take$, takeUntil$, interval$, toJson, _julTypeSymbol, _optionalField, _Text, Or,
 	_addInteger, _subtractInteger, _multiplyInteger, _toCanonicalInteger, _isInteger, _fromTs, _isOfType, Float, GreaterFloat, LessFloat, divideFloat, addFloat, subtractFloat, multiplyFloat, _checkFloat, length, range, modulo, KeyOf, hasField,
 } from './runtime.js';
@@ -1496,17 +1496,22 @@ describe('addDate', () => {
 
 //#region Stream
 
-describe('create$/push/subscribe', () => {
+/** createStream mit any statt der gewachsenen Typen der Runtime, der Werttyp spielt in den Tests keine Rolle. */
+function createSource(initialValue: unknown): { value$: any; push: (value: unknown) => void; } {
+	return createStream(runtime.Any, initialValue);
+}
+
+describe('createStream/subscribe', () => {
 	it('notifies subscribers of pushed values, starting with the initial value', () => {
-		const stream$ = create$(undefined, 1);
-		const values: bigint[] = [];
-		subscribe(stream$, (value: bigint) => values.push(value));
-		push(stream$, 2);
-		push(stream$, 3);
+		const { value$: stream$, push: pushStream } = createSource(1);
+		const values: number[] = [];
+		subscribe(stream$, (value: number) => values.push(value));
+		pushStream(2);
+		pushStream(3);
 		expect(values).to.deep.equal([1, 2, 3]);
 	});
 	it('notifies all listeners even if one unsubscribes during the notification', () => {
-		const stream$ = create$(undefined, 1);
+		const { value$: stream$, push: pushStream } = createSource(1);
 		const values: number[] = [];
 		const unsubscribe = subscribe(stream$, (value: number) => {
 			if (value === 2) {
@@ -1514,15 +1519,30 @@ describe('create$/push/subscribe', () => {
 			}
 		});
 		subscribe(stream$, (value: number) => values.push(value));
-		push(stream$, 2);
+		pushStream(2);
 		expect(values).to.deep.equal([1, 2]);
+	});
+});
+
+describe('createStream', () => {
+	// Als Zweig einer Verzweigung wählt der Parametertyp aus, der Checker verlässt sich darauf.
+	it('push passt in einer Verzweigung nur auf den Werttyp', () => {
+		const { value$, push } = createStream(Integer, 1);
+		runtime._branch([2], push as any, runtime._createFunction(() => undefined, {}));
+		runtime._branch(['a'], push as any, runtime._createFunction(() => undefined, {}));
+		expect(getCurrentValue(value$ as any)).to.equal(2);
+	});
+	it('push auf einen beendeten Stream wirft', () => {
+		const { value$, push } = createSource(1);
+		complete(value$);
+		expect(() => push(2)).to.throw('Can not push to completed stream.');
 	});
 });
 
 describe('getCurrentValue', () => {
 	it('liefert den zuletzt eingetragenen Wert', () => {
-		const stream$ = create$(Integer, 1);
-		push(stream$, 2);
+		const { value$: stream$, push: pushStream } = createSource(1);
+		pushStream(2);
 		expect(getCurrentValue(stream$)).to.equal(2);
 	});
 });
@@ -1537,12 +1557,12 @@ describe('completed$', () => {
 
 describe('take$', () => {
 	it('completes after the given amount of values', () => {
-		const source$ = create$(undefined, 1);
+		const { value$: source$, push: pushSource } = createSource(1);
 		const taken$ = take$(source$, 2);
-		const values: bigint[] = [];
-		subscribe(taken$, (value: bigint) => values.push(value));
-		push(source$, 2);
-		push(source$, 3);
+		const values: number[] = [];
+		subscribe(taken$, (value: any) => values.push(value));
+		pushSource(2);
+		pushSource(3);
 		expect(values).to.deep.equal([1, 2, 3]);
 		expect((taken$ as any).completed).to.equal(true);
 	});
@@ -1550,62 +1570,62 @@ describe('take$', () => {
 
 describe('takeUntil$', () => {
 	it('follows the source until the signal pushes a value', () => {
-		const source$ = create$(undefined, 1);
-		const signal$ = create$(undefined, 'start');
+		const { value$: source$, push: pushSource } = createSource(1);
+		const { value$: signal$, push: pushSignal } = createSource('start');
 		const taken$ = takeUntil$(source$, signal$);
-		const values: bigint[] = [];
-		subscribe(taken$, (value: bigint) => values.push(value));
-		push(source$, 2);
-		push(signal$, 'stop');
-		push(source$, 3);
+		const values: number[] = [];
+		subscribe(taken$, (value: any) => values.push(value));
+		pushSource(2);
+		pushSignal('stop');
+		pushSource(3);
 		expect(values).to.deep.equal([1, 2]);
 		expect((taken$ as any).completed).to.equal(true);
 	});
 	// Nur ein neuer Wert beendet, nicht der, den das Signal beim Anlegen schon hat.
 	it('is not ended by the current value of the signal', () => {
-		const source$ = create$(undefined, 1);
-		const signal$ = create$(undefined, 'start');
+		const { value$: source$ } = createSource(1);
+		const { value$: signal$ } = createSource('start');
 		const taken$ = takeUntil$(source$, signal$);
 		expect((taken$ as any).completed).to.equal(false);
 	});
 	it('completes when the signal completes', () => {
-		const source$ = create$(undefined, 1);
-		const signal$ = create$(undefined, 'start');
+		const { value$: source$ } = createSource(1);
+		const { value$: signal$ } = createSource('start');
 		const taken$ = takeUntil$(source$, signal$);
 		complete(signal$);
 		expect((taken$ as any).completed).to.equal(true);
 	});
 	it('completes immediately with an already completed signal', () => {
-		const source$ = create$(undefined, 1);
+		const { value$: source$ } = createSource(1);
 		const taken$ = takeUntil$(source$, completed$('stop'));
 		expect((taken$ as any).completed).to.equal(true);
 	});
 	it('completes when the source completes', () => {
-		const source$ = create$(undefined, 1);
-		const signal$ = create$(undefined, 'start');
+		const { value$: source$ } = createSource(1);
+		const { value$: signal$ } = createSource('start');
 		const taken$ = takeUntil$(source$, signal$);
 		complete(source$);
 		expect((taken$ as any).completed).to.equal(true);
 	});
 	// Beendet wird nur der neue Stream: die Quelle läuft weiter, hält aber keinen Listener mehr.
 	it('unsubscribes from source and signal when ended, without completing the source', () => {
-		const source$ = create$(undefined, 1);
-		const signal$ = create$(undefined, 'start');
+		const { value$: source$ } = createSource(1);
+		const { value$: signal$, push: pushSignal } = createSource('start');
 		const taken$ = takeUntil$(source$, signal$);
 		subscribe(taken$, () => { });
-		push(signal$, 'stop');
+		pushSignal('stop');
 		expect((source$ as any).completed).to.equal(false);
 		expect((source$ as any).listeners).to.have.length(0);
 		expect((signal$ as any).listeners).to.have.length(0);
 	});
 	// Das Signal kann weitere Abonnenten haben, die denselben Wert erwarten.
 	it('lets other subscribers of the signal receive the value that ends it', () => {
-		const source$ = create$(undefined, 1);
-		const signal$ = create$(undefined, 'start');
+		const { value$: source$ } = createSource(1);
+		const { value$: signal$, push: pushSignal } = createSource('start');
 		takeUntil$(source$, signal$);
 		const values: string[] = [];
 		subscribe(signal$, (value: string) => values.push(value));
-		push(signal$, 'stop');
+		pushSignal('stop');
 		expect(values).to.deep.equal(['start', 'stop']);
 	});
 });
@@ -1755,17 +1775,17 @@ describe('httpTextRequest$', () => {
 
 describe('combine$', () => {
 	it('combines the latest values of all sources', () => {
-		const first$ = create$(undefined, 1);
-		const second$ = create$(undefined, 'a');
+		const { value$: first$, push: pushFirst } = createSource(1);
+		const { value$: second$ } = createSource('a');
 		const combined$ = combine$(first$, second$);
 		const values: any[] = [];
 		subscribe(combined$, (value: any) => values.push(value));
-		push(first$, 2);
+		pushFirst(2);
 		expect(values).to.deep.equal([[1, 'a'], [2, 'a']]);
 	});
 	it('completes when all sources complete', () => {
-		const first$ = create$(undefined, 1);
-		const second$ = create$(undefined, 'a');
+		const { value$: first$ } = createSource(1);
+		const { value$: second$ } = createSource('a');
 		const combined$ = combine$(first$, second$);
 		complete(first$);
 		expect((combined$ as any).completed).to.equal(false);
@@ -1784,66 +1804,66 @@ describe('combine$', () => {
 
 describe('flatMergeMap$', () => {
 	it('gibt weiter, was der innere Stream nach dem Start liefert', () => {
-		const outer$ = create$(undefined, 1);
-		const inner$ = create$(undefined, 'a');
+		const { value$: outer$ } = createSource(1);
+		const { value$: inner$, push: pushInner } = createSource('a');
 		const flat$ = runtime.flatMergeMap$(outer$, () => inner$);
 		const values: unknown[] = [];
 		subscribe(flat$, (value: unknown) => values.push(value));
-		push(inner$, 'b');
+		pushInner('b');
 		expect(values).to.deep.equal(['a', 'b']);
 	});
 	/** Der äußere Stream liefert 1 und wählt first$, danach 2 und wählt second$. */
 	const createMerge = (first$: unknown, second$: unknown) => {
-		const outer$ = create$(undefined, 1);
+		const { value$: outer$, push: pushOuter } = createSource(1);
 		const flat$ = runtime.flatMergeMap$(outer$, (value: number) => (value === 1 ? first$ : second$) as any);
 		const values: unknown[] = [];
 		subscribe(flat$, (value: unknown) => values.push(value));
-		return { outer$, flat$, values };
+		return { outer$, pushOuter, flat$, values };
 	};
 	it('gibt auch Werte der älteren inneren Streams weiter', () => {
-		const first$ = create$(undefined, 'a1');
-		const second$ = create$(undefined, 'b1');
-		const { outer$, flat$, values } = createMerge(first$, second$);
-		push(outer$, 2);
-		push(first$, 'a2');
-		push(second$, 'b2');
+		const { value$: first$, push: pushFirst } = createSource('a1');
+		const { value$: second$, push: pushSecond } = createSource('b1');
+		const { pushOuter, flat$, values } = createMerge(first$, second$);
+		pushOuter(2);
+		pushFirst('a2');
+		pushSecond('b2');
 		expect(values).to.deep.equal(['a1', 'b1', 'a2', 'b2']);
-		push(first$, 'a3');
+		pushFirst('a3');
 		expect(getCurrentValue(flat$)).to.equal('a3');
 	});
 	it('zwei innere Streams mit gleichem Startwert bleiben getrennt', () => {
-		const first$ = create$(undefined, 'a');
-		const second$ = create$(undefined, 'a');
-		const { outer$, values } = createMerge(first$, second$);
-		push(outer$, 2);
-		push(second$, 'b');
-		push(first$, 'c');
+		const { value$: first$, push: pushFirst } = createSource('a');
+		const { value$: second$, push: pushSecond } = createSource('a');
+		const { pushOuter, values } = createMerge(first$, second$);
+		pushOuter(2);
+		pushSecond('b');
+		pushFirst('c');
 		expect(values).to.deep.equal(['a', 'b', 'c']);
 	});
 	it('liefert abgefragt den aktuellen Wert, auch ohne Abonnent', () => {
-		const inner$ = create$(undefined, 1);
-		const flat$ = runtime.flatMergeMap$(create$(undefined, 1), () => runtime.map$(inner$, (value: any) => value * 10) as any);
-		push(inner$, 2);
+		const { value$: inner$, push: pushInner } = createSource(1);
+		const flat$ = runtime.flatMergeMap$(createSource(1).value$, () => runtime.map$(inner$, (value: any) => value * 10) as any);
+		pushInner(2);
 		expect(getCurrentValue(flat$)).to.equal(20);
 	});
 	it('endet erst, wenn der äußere und alle inneren Streams beendet sind', () => {
-		const first$ = create$(undefined, 'a1');
-		const second$ = create$(undefined, 'b1');
-		const { outer$, flat$, values } = createMerge(first$, second$);
-		push(outer$, 2);
+		const { value$: first$, push: pushFirst } = createSource('a1');
+		const { value$: second$ } = createSource('b1');
+		const { outer$, pushOuter, flat$, values } = createMerge(first$, second$);
+		pushOuter(2);
 		complete(outer$);
 		complete(second$);
 		expect((flat$ as any).completed).to.equal(false);
-		push(first$, 'a2');
+		pushFirst('a2');
 		complete(first$);
 		expect((flat$ as any).completed).to.equal(true);
 		expect(values).to.deep.equal(['a1', 'b1', 'a2']);
 	});
 	it('fragt einen beendeten inneren Stream nicht mehr ab', () => {
-		const first$ = create$(undefined, 'a1');
-		const second$ = create$(undefined, 'b1');
-		const { outer$, flat$ } = createMerge(first$, second$);
-		push(outer$, 2);
+		const { value$: first$ } = createSource('a1');
+		const { value$: second$ } = createSource('b1');
+		const { pushOuter, flat$ } = createMerge(first$, second$);
+		pushOuter(2);
 		let readCount = 0;
 		const getValue = (first$ as any).getValue;
 		(first$ as any).getValue = () => {
@@ -1852,7 +1872,7 @@ describe('flatMergeMap$', () => {
 		};
 		// Ein Push auf einen fremden Stream macht den Wert von flat$ veraltet, das Lesen fragt die Quellen ab.
 		const readAfterPush = () => {
-			push(create$(undefined, 0), 1);
+			createSource(0).push(1);
 			return getCurrentValue(flat$);
 		};
 		readAfterPush();
@@ -1862,22 +1882,22 @@ describe('flatMergeMap$', () => {
 		expect(readCount).to.equal(1);
 	});
 	it('ein schon beendeter innerer Stream liefert seinen Wert und hält das Ende nicht auf', () => {
-		const { outer$, flat$, values } = createMerge(completed$('a'), completed$('b'));
-		push(outer$, 2);
+		const { outer$, pushOuter, flat$, values } = createMerge(completed$('a'), completed$('b'));
+		pushOuter(2);
 		expect(values).to.deep.equal(['a', 'b']);
 		expect((flat$ as any).completed).to.equal(false);
 		complete(outer$);
 		expect((flat$ as any).completed).to.equal(true);
 	});
 	it('meldet sich beim Beenden von allen Quellen ab', () => {
-		const first$ = create$(undefined, 'a1');
-		const second$ = create$(undefined, 'b1');
-		const { outer$, flat$, values } = createMerge(first$, second$);
-		push(outer$, 2);
+		const { value$: first$, push: pushFirst } = createSource('a1');
+		const { value$: second$, push: pushSecond } = createSource('b1');
+		const { pushOuter, flat$, values } = createMerge(first$, second$);
+		pushOuter(2);
 		complete(flat$);
-		push(first$, 'a2');
-		push(second$, 'b2');
-		push(outer$, 1);
+		pushFirst('a2');
+		pushSecond('b2');
+		pushOuter(1);
 		expect(values).to.deep.equal(['a1', 'b1']);
 	});
 });

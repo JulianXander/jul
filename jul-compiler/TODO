@@ -171,6 +171,10 @@
 ?httpRequest$ als primitiv ohne verlorene information: status, header, fehler-body, download-
 	fortschritt als zwischenwerte im stream, leerlauf-timeout. text/blob-varianten nur noch
 	abkürzungen. reine idee, siehe docs/backlog/http-request.md
+-complete nimmt jeden stream: wer nur value$ aus createStream hat, kann die quelle eines anderen beenden,
+	dessen nächstes push wirft dann. wer einen abgeleiteten stream bekommt, muss ihn aber beenden können
+-fuzzer meldet "hang" bei dateien, die viel importieren (yugioh/src): jede eingabe prüft alle importe neu, das
+	dauert länger als die 1000 ms. dort --timeout 10000, besser die zeit der unveränderten datei abziehen
 -lebensdauer-analyse für streams umsetzen, schritte in docs/stream-lifetimes.md (Umsetzung)
 -httpRequest$: complete auf einen laufenden request bricht fetch ab, der catch-zweig pusht dann den
 	AbortError auf den schon beendeten stream, push wirft "Can not push to completed stream." als
@@ -394,7 +398,7 @@
 -json-import: fehler ohne position (TODO position? in parser.ts). _parseJson nennt in der meldung
 	die zeichenposition, daraus zeile/spalte berechnen (besser: position als feld am error statt aus
 	dem text lesen)
--JUL5050 bei ':' statt '=' im dictionary-literal: create$(ReplayState [replays: []]) übergibt einen
+-JUL5050 bei ':' statt '=' im dictionary-literal: createStream(ReplayState [replays: []]) übergibt einen
 	DictionaryType statt eines werts, die meldung sagt nur "Can not assign TypeOf([replays: Empty]) to
 	[replays: …]" (yugioh main.jul:61). eigener hinweis, wenn ein typ übergeben wird, wo ein wert
 	erwartet ist und das literal mit '=' passen würde: "meintest du '='?"

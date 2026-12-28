@@ -10,42 +10,52 @@ Streams enden per Konvention auf `$`.
 
 ## Streams erzeugen
 
-`create$(Typ Startwert)` erzeugt einen Stream. `subscribe` ruft eine Funktion mit dem aktuellen
-Wert auf und danach mit jedem neuen. `push` setzt einen neuen Wert, `getCurrentValue` liefert den
-aktuellen, `complete` beendet den Stream.
+`createStream(Typ Startwert)` erzeugt einen Stream und die Funktion, die in ihn schreibt: `value$` ist
+der Stream, `push` setzt einen neuen Wert. `subscribe` ruft eine Funktion mit dem aktuellen Wert auf
+und danach mit jedem neuen, `getCurrentValue` liefert den aktuellen, `complete` beendet den Stream.
 
 ```jul live
-counter$ = create$(Integer 0)
-counter$.subscribe((value) => log(§Wert:§ value))
-counter$.push(1)
-counter$.push(2)
-log(counter$.getCurrentValue())
-counter$.complete()
+counter = createStream(Integer 0)
+counter/value$.subscribe((value) => log(§Wert:§ value))
+counter/push(1)
+counter/push(2)
+log(counter/value$.getCurrentValue())
+counter/value$.complete()
+```
+
+Wer nur `value$` bekommt, kann den Stream lesen, aber nicht hineinschreiben. Mit Destructuring
+bekommen beide Teile einen eigenen Namen:
+
+```jul live
+(count$ = value$ push) = createStream(Integer 0)
+count$.subscribe((value) => log(value))
+push(1)
+count$.complete()
 ```
 
 ## Streams beenden
 
-Ein Stream aus `create$` läuft, bis `complete` auf ihm aufgerufen wird. Steht im selben Rumpf kein
+Ein Stream aus `createStream` läuft, bis `complete` auf ihm aufgerufen wird. Steht im selben Rumpf kein
 `complete` darauf und wird er nicht zurückgegeben, meldet der Editor eine Warnung
 ([JUL2800](../documentation/error-codes.md#jul2800)).
 
 ```jul live
-clicks$ = create$(Integer 0)
-clicks$.subscribe((value) => log(value))
+clicks = createStream(Integer 0)
+clicks/value$.subscribe((value) => log(value))
 ```
 
 :::tip
-Füge `clicks$.complete()` an: Die Warnung verschwindet.
+Füge `clicks/value$.complete()` an: Die Warnung verschwindet.
 :::
 
 Eine Funktion, die den Stream zurückgibt, bekommt keine Warnung, das Beenden ist dann Sache des
 Aufrufers. Soll ein Stream so lange leben wie die App, schaltet `#ignore` die Warnung ab.
 
 ```jul live
-counter = (start: Integer) => create$(Integer start)
+createCounter = (start: Integer) => createStream(Integer start)
 #ignore JUL2800 lebt so lange wie die App
-page$ = create$(Text §start§)
-log(page$)
+page = createStream(Text §start§)
+log(page/value$)
 ```
 
 ## Zeit
@@ -67,8 +77,9 @@ beenden. Ein Stream, auf dem im selben Rumpf `complete` steht, ist ebenfalls end
 
 ```jul live
 ticks$: FiniteStream(Integer) = interval$(100f 3)
-answer$: FiniteStream(Integer) = create$(Integer 42)
-answer$.complete()
+answer = createStream(Integer 42)
+answer/value$.complete()
+answer$: FiniteStream(Integer) = answer/value$
 log(ticks$ answer$)
 ```
 
@@ -82,19 +93,19 @@ Lösche die `3`: `interval$` läuft dann endlos, und der Editor meldet einen Feh
 aktuellen Werte mehrerer Streams als Liste, bei jeder Änderung neu.
 
 ```jul live
-price$ = create$(Integer 10)
-doubled$ = price$.map$((value: Integer) => multiply(value 2))
+price = createStream(Integer 10)
+doubled$ = price/value$.map$((value: Integer) => multiply(value 2))
 doubled$.subscribe((value) => log(§doppelt:§ value))
-price$.push(20)
-price$.complete()
+price/push(20)
+price/value$.complete()
 
-a$ = create$(Integer 1)
-b$ = create$(Text §x§)
-combine$(a$ b$).subscribe((value) => log(value))
-a$.push(2)
-b$.push(§y§)
-a$.complete()
-b$.complete()
+a = createStream(Integer 1)
+b = createStream(Text §x§)
+combine$(a/value$ b/value$).subscribe((value) => log(value))
+a/push(2)
+b/push(§y§)
+a/value$.complete()
+b/value$.complete()
 ```
 
 ## Übung

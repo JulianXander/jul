@@ -14,8 +14,8 @@ inputValue$ = (
 	element
 	read: (input: Any) :> Any
 ) =>
-	value$ = create$(TypeOf(read)/ReturnType element.read())
-	element.onInput(() => value$.push(element.read()))
+	(value$ push) = createStream(TypeOf(read)/ReturnType element.read())
+	element.onInput(() => push(element.read()))
 	value$
 
 ageField = elementById(§age-field§)

@@ -651,7 +651,7 @@ describe('getFieldReferenceCompletionItems', () => {
 
 	// Typeigenschaften gibt es nur über einen Typwert, ein Stream-Wert hat keine Felder.
 	it('bietet bei einem Stream-Wert nichts an', () => {
-		expect(fieldReferenceItems('s$ = create$(Integer 1)', 's$').map(item => item.label))
+		expect(fieldReferenceItems('s$ = interval$(1f)', 's$').map(item => item.label))
 			.to.deep.equal([]);
 	});
 

@@ -64,17 +64,18 @@ b = ¦a`;
 	});
 
 	it('die aufgerufene Funktion zeigt Parametertypen, die auf ein Argument verweisen, am Aufruf aufgelöst', () => {
-		const code = `s$ = create$(Or([] Integer) [])
-s$.pu¦sh(1)`;
+		const code = `matches = (stream$: Stream(Any) value: TypeOf(stream$)/ValueType) => []
+(value$) = createStream(Or([] Integer) [])
+value$.mat¦ches(1)`;
 		expect(hoverAt(code)).to.equal(typeMarkdown(`(
   stream$: Stream(Or(Empty Integer))
   value: Or(Empty Integer)
-) ~> Empty`));
+) -> Empty`));
 	});
 
 	it('ein Parameter, auf dessen ValueType verwiesen wird, zeigt am Aufruf den eingesetzten Stream-Typ', () => {
-		const code = `s$ = create$(Integer 1)
-s$.subscri¦be((value: Integer) => log(value))`;
+		const code = `(value$) = createStream(Integer 1)
+value$.subscri¦be((value: Integer) => log(value))`;
 		expect(hoverAt(code)).to.equal(typeMarkdown(`(
   stream$: Stream(Integer)
   listener: (value: Integer) :> Any
@@ -98,8 +99,8 @@ s$.subscri¦be((value: Integer) => log(value))`;
 	});
 
 	it('ein Parameter, auf dessen ReturnType verwiesen wird, zeigt am Aufruf den Rückgabetyp des Callbacks', () => {
-		const code = `s$ = create$(Integer 1)
-s$.ma¦p$((value: Integer) => §text§)`;
+		const code = `(value$) = createStream(Integer 1)
+value$.ma¦p$((value: Integer) => §text§)`;
 		expect(hoverAt(code)).to.match(/transform\$: \(value: Integer\) :> §text§/);
 	});
 
@@ -111,7 +112,7 @@ f = (tree: Tree(Integer)) =>
 	});
 
 	it('bei einem falschen Argument bleibt der Parameter, auf den verwiesen wird, deklariert', () => {
-		const code = `§text§.pu¦sh(1)`;
+		const code = `§text§.subscri¦be(1)`;
 		expect(hoverAt(code)).to.match(/stream\$: Stream\(Any\)/);
 	});
 

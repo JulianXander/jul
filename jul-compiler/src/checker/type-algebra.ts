@@ -91,6 +91,7 @@ import {
 	type FunctionIdentity,
 	type FunctionTypeFacts,
 	type NoUpperBoundView,
+	type SymbolDefinition,
 	type UpperBoundView,
 	type UpperBoundViewOf,
 } from '../syntax-tree.js';
@@ -6997,31 +6998,111 @@ export function upperBoundToString(rawType: CompileTimeType, indent: number, dep
 	return typeToString(upperBoundOf(rawType), indent, depth, suppressAlias);
 }
 
-/** Ist jeder Wert ein Stream, der nicht endet (oder offen lässt, ob er endet)? */
-export function isInfiniteStream(rawType: CompileTimeType): boolean {
+/** Die Felder von einem Wert bis zu einem Stream darin, leer: Der Wert selbst ist der Stream. */
+export type StreamPath = readonly string[];
+
+const noStreamPaths: readonly StreamPath[] = [];
+
+/**
+ * Wo in jedem Wert ein Stream steht, der nicht endet (oder offen lässt, ob er endet): der Wert selbst
+ * oder ein Feld eines Records.
+ */
+export function getInfiniteStreamPaths(rawType: CompileTimeType, enclosingAliases: ReadonlySet<SymbolDefinition> = new Set()): readonly StreamPath[] {
+	const inner = enterAlias(rawType, enclosingAliases);
+	if (!inner) {
+		return noStreamPaths;
+	}
 	const bound = resolveBoundIfOpen(rawType);
-	return bound.julType === 'stream' && !bound.finite;
+	if (bound.julType === 'stream') {
+		return bound.finite
+			? noStreamPaths
+			: [[]];
+	}
+	if (bound.julType !== 'dictionaryLiteral') {
+		return noStreamPaths;
+	}
+	let paths: StreamPath[] | undefined;
+	for (const name in bound.FieldTypes) {
+		getInfiniteStreamPaths(bound.FieldTypes[name]!, inner).forEach(path => {
+			(paths ??= []).push([name, ...path]);
+		});
+	}
+	return paths ?? noStreamPaths;
 }
 
 /** Kann ein Wert einen Stream enthalten, auch in einer Kollektion (`combine$(...sources)`)? */
-export function mayContainStream(rawType: CompileTimeType): boolean {
+export function mayContainStream(rawType: CompileTimeType, enclosingAliases: ReadonlySet<SymbolDefinition> = new Set()): boolean {
+	const inner = enterAlias(rawType, enclosingAliases);
+	if (!inner) {
+		return false;
+	}
 	const bound = resolveBoundIfOpen(rawType);
+	const partMayContainStream = (part: CompileTimeType) => mayContainStream(part, inner);
 	switch (bound.julType) {
 		case 'stream':
 			return true;
 		case 'list':
 		case 'dictionary':
-			return mayContainStream(bound.ElementType);
+			return partMayContainStream(bound.ElementType);
 		case 'tuple':
-			return bound.ElementTypes.some(mayContainStream);
+			return bound.ElementTypes.some(partMayContainStream);
 		case 'dictionaryLiteral':
-			return Object.values(bound.FieldTypes).some(mayContainStream);
+			return Object.values(bound.FieldTypes).some(partMayContainStream);
 		case 'or':
 		case 'and':
-			return bound.ChoiceTypes.some(mayContainStream);
+			return bound.ChoiceTypes.some(partMayContainStream);
 		default:
 			return false;
 	}
+}
+
+/**
+ * Für den Abstieg in einen Typ, der sich selbst enthalten kann. Das geht nur über einen Alias
+ * (`Tree = [children: Or([] List(Tree))]`): undefined, wenn der Abstieg in diesem Alias schon steckt,
+ * sein Inhalt wird dann bereits betrachtet. Verglichen wird das Symbol und nicht der Typ, denn eine
+ * Typfunktion, die sich auf ein wachsendes Argument anwendet, ergibt immer neue Typen.
+ */
+function enterAlias(type: CompileTimeType, enclosingAliases: ReadonlySet<SymbolDefinition>): ReadonlySet<SymbolDefinition> | undefined {
+	if (type.julType !== 'alias') {
+		return enclosingAliases;
+	}
+	if (enclosingAliases.has(type.symbol)) {
+		return undefined;
+	}
+	return new Set([...enclosingAliases, type.symbol]);
+}
+
+/**
+ * Der Typ mit einem endlichen Stream an der Stelle von path. Passt der Typ nicht dazu, bleibt er
+ * unverändert.
+ */
+export function withFiniteStream(rawType: CompileTimeType, path: StreamPath): CompileTimeType {
+	const [fieldName, ...rest] = path;
+	if (fieldName === undefined) {
+		// Ist der Stream selbst ein Platzhalter (ein Parameter), bleibt auch sein Wertetyp einer
+		// (TypeOf(x)/ValueType) und wird erst am Aufruf konkret.
+		const stream = resolveAlias(containsPlaceholder(rawType)
+			? describeCollectionByAccesses(rawType)
+			: rawType);
+		return stream.julType === 'stream' && !stream.finite
+			? createCompileTimeStreamType(stream.ValueType, true)
+			: rawType;
+	}
+	const record = resolveAlias(rawType);
+	if (record.julType !== 'dictionaryLiteral') {
+		return rawType;
+	}
+	const field = record.Fields[fieldName];
+	if (!field) {
+		return rawType;
+	}
+	const fieldType = withFiniteStream(field.type, rest);
+	return fieldType === field.type
+		? rawType
+		: createCompileTimeDictionaryLiteralType(
+			{ ...record.Fields, [fieldName]: { ...field, type: fieldType } },
+			record.complete,
+			record.declaration);
 }
 
 /**

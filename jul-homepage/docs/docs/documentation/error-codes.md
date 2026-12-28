@@ -55,7 +55,7 @@ Wort ist eine Anweisung, `# ` mit Leerzeichen ein gewöhnlicher Kommentar.
 
 ```jul
 #ignore JUL2800 lebt so lange wie die App
-state$ = create$(Integer 0)
+state = createStream(Integer 0)
 ```
 
 Abgeschaltet werden Warnungen, die in dieser Zeile beginnen, auch wenn der Ausdruck über mehrere
@@ -1272,15 +1272,15 @@ tests = [test]          # Fehler
 
 `semantic` · `warning` · `Stream 'name$' is never completed. Call complete on it or return it.` bzw. `Stream is never completed. Assign it to a name and call complete on it, or return it.`
 
-Ein Stream aus `create$` oder `interval$` läuft, bis `complete` auf ihm aufgerufen wird. Steht in dem
+Ein Stream aus `createStream` oder `interval$` läuft, bis `complete` auf ihm aufgerufen wird. Steht in dem
 Rumpf, in dem er entsteht, kein `complete` darauf und wird er weder zurückgegeben noch in einer
 Liste oder einem Dictionary weitergegeben, läuft er für immer. Gemeldet wird auch auf oberster
 Ebene.
 
 ```jul
 seconds$ = interval$(1000f)             # Warnung
-clicks$ = create$(Integer 0)
-clicks$.complete()                      # keine Warnung
+clicks = createStream(Integer 0)
+clicks/value$.complete()                # keine Warnung
 clock$ = (ms: Float) => interval$(ms)   # keine Warnung, der Aufrufer bekommt den Stream
 ```
 
@@ -1314,7 +1314,7 @@ Soll ein Stream so lange leben wie die App, wird die Warnung abgeschaltet:
 
 ```jul
 #ignore JUL2800 Zustand der Seite
-page$ = create$(Text §start§)
+page = createStream(Text §start§)
 ```
 
 ---

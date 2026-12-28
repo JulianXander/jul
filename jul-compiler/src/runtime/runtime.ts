@@ -4116,7 +4116,7 @@ class StreamClass<T> {
 	}
 
 	/**
-	 * Bei Quell-Streams (z.B. mit interval$ oder create$) wird immer sofort ein Startwert mit push eingetragen.
+	 * Bei Quell-Streams (z.B. mit interval$ oder createStream) wird immer sofort ein Startwert mit push eingetragen.
 	 * 
 	 * Falls abgeleiteter Stream (createDerived$, map$, combine$, etc):
 	 * lastValue wird lazy gesetzt.
@@ -4589,23 +4589,6 @@ export const complete = /*#__PURE__*/ _createFunction(
 		]
 	}
 );
-export const push = /*#__PURE__*/ _createFunction(
-	function push(stream$: StreamClass<any>, value: any) {
-		processId++;
-		stream$.push(value, processId);
-	},
-	{
-		singleNames: [
-			{
-				name: 'stream$',
-				type: _StreamType
-			},
-			{
-				name: 'value',
-			},
-		]
-	}
-);
 export const subscribe = /*#__PURE__*/ _createFunction(
 	function subscribe<T>(stream$: StreamClass<T>, listener: Listener<T>) {
 		return stream$.subscribe(listener);
@@ -4638,9 +4621,26 @@ export const getCurrentValue = /*#__PURE__*/ _createFunction(
 );
 //#endregion core
 //#region create
-export const create$ = /*#__PURE__*/ _createFunction(
-	function create$(ValueType: any, initialValue: any) {
-		return _create$(initialValue);
+export const createStream = /*#__PURE__*/ _createFunction(
+	function createStream(ValueType: any, initialValue: any) {
+		const value$ = _create$(initialValue);
+		return {
+			value$: value$,
+			push: _createFunction(
+				(value: any) => {
+					processId++;
+					value$.push(value, processId);
+				},
+				{
+					singleNames: [
+						{
+							name: 'value',
+							type: ValueType
+						},
+					]
+				}
+			),
+		};
 	},
 	{
 		singleNames: [

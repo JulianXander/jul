@@ -643,7 +643,7 @@ test2 = 2
 #### Warnungen abschalten
 ```
 #ignore JUL2800 lebt so lange wie die App
-state$ = create$(Integer 0)
+state = createStream(Integer 0)
 ```
 Siehe [Warnungen abschalten](error-codes#warnungen-abschalten).
 
@@ -1328,7 +1328,8 @@ Bei einem Record-Typ ist jedes Pflichtfeld ein Key: `x: KeyOf(r) = §a§` mit `r
 ### Stream
 Ein Stream repräsentiert einen Wert, der sich über die Zeit verändern kann.
 Der Stream enthält immer den aktuellen (letzten) Wert, beginnend mit einem Startwert.
-Mit push kann der Wert geändert Werten.
+`createStream(Typ Startwert)` liefert `[value$ = … push = …]`: `value$` ist der Stream, mit `push` wird der Wert geändert.
+Wer nur den Stream hat, kann ihn lesen, aber nicht ändern.
 Auf Wertänderung kann mit subscribe reagiert werden.
 Wenn der Stream completed ist, dann kann sicht der Wert nicht mehr ändern.
 Per Konvention enden Streamvariable und Funktionen, die Streams liefern mit $ (Finnish Notation).
@@ -1337,11 +1338,16 @@ Per Konvention enden Streamvariable und Funktionen, die Streams liefern mit $ (F
 TODO
 getCurrentValue
 ValueType
-push
 subscribe
 complete
 
 #### Stream erzeugen
+```
+counter = createStream(Integer 0)
+counter/push(1)
+counter/value$.getCurrentValue()    # 1
+(value$ push) = createStream(Integer 0)
+```
 TODO
 
 #### Stream transformieren

@@ -31,7 +31,7 @@ confirm$ = (
 	title: Or(Text Stream(Text))
 	question: Or(Text Stream(Text))
 ) =>
-	result$ = create$(Or([] §ok§ §cancel§) [])
+	result = createStream(Or([] §ok§ §cancel§) [])
 	dialog = appendHtml(
 		html§
 			<dialog>
@@ -44,20 +44,20 @@ confirm$ = (
 			</dialog>
 		§
 	)
-	# Die Bindungen enden, sobald result$ die Antwort liefert.
-	bindText(dialog.findElement(§h2§) title result$)
-	bindText(dialog.findElement(§p§) question result$)
+	# Die Bindungen enden, sobald result die Antwort liefert.
+	bindText(dialog.findElement(§h2§) title result/value$)
+	bindText(dialog.findElement(§p§) question result/value$)
 	dialog.onDialogClose(
 		(returnValue) =>
 			dialog.removeElement()
 			answer = returnValue ?
 				[§ok§] => §ok§
 				() => §cancel§
-			result$.push(answer)
-			result$.complete()
+			result/push(answer)
+			result/value$.complete()
 	)
 	dialog.showModal()
-	result$
+	result/value$
 
 elementById(§delete§).onClick(
 	() =>

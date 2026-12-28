@@ -169,7 +169,7 @@ Dasselbe gilt für jeden offenen Typ, der am Aufruf eingesetzt wird, auch für Z
 Rechnungen darauf:
 
 ```jul
-h = (s$: Stream(Or(Integer Text))) ~> push(s$ §a§)
+h = (s$: Stream(Or(Integer Text)) write: (value: TypeOf(s$)/ValueType) ~> []) ~> write(§a§)
 ```
 
 `§a§` passt nicht auf `TypeOf(s$)/ValueType`, obwohl es in der Schranke `Or(Integer Text)` liegt:

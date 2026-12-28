@@ -1530,18 +1530,6 @@ complete = native(
 		}
 	§
 )
-push = native(
-	(
-		stream$: Stream(Any)
-		value: TypeOf(stream$)/ValueType
-	) ~> []
-	js§
-		(stream$, value) => {
-			processId++;
-			stream$.push(value, processId);
-		}
-	§
-)
 subscribe = native(
 	(
 		stream$: Stream(Any)
@@ -1565,17 +1553,31 @@ getCurrentValue = native(
 )
 #endregion core
 #region create
-# Erzeugt einen Stream mit dem manuell push und complete aufgerufen werden muss.
-create$ = native(
+# Erzeugt einen Stream und die Funktion, die in ihn schreibt.
+# Schreiben kann nur, wer push hat, value$ ist nur lesbar. Der Stream läuft, bis complete auf ihm
+# aufgerufen wird.
+createStream = native(
 	(
 		ValueType: Type
 		initialValue: ValueType
-	) ~> Stream(ValueType)
+	) ~> [
+		value$: Stream(ValueType)
+		push: (value: ValueType) ~> []
+	]
 	js§
 		(ValueType, initialValue) => {
-			const stream$ = new StreamClass(() => stream$.lastValue);
-			stream$.push(initialValue, processId);
-			return stream$;
+			const value$ = new StreamClass(() => value$.lastValue);
+			value$.push(initialValue, processId);
+			return {
+				value$: value$,
+				push: _createFunction(
+					(value) => {
+						processId++;
+						value$.push(value, processId);
+					},
+					{ singleNames: [{ name: 'value', type: ValueType }] }
+				)
+			};
 		}
 	§
 )
