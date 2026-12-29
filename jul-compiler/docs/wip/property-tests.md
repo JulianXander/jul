@@ -3,8 +3,8 @@
 Plan, entschieden am 29.12.2026. Es geht um Tests, die JUL-Projekte selbst schreiben, nicht um die
 Property-Tests der Compiler-Suite ([testnetz.md](../testnetz.md)).
 
-**Stand (29.12.2026):** Schritte 1 bis 4 und 6 fertig, `testProperty` läuft in `jul test` und im Browser-Bündel. Offen sind 5
-und 7 (voneinander unabhängig), danach 8 und 9.
+**Stand (29.12.2026):** Schritte 1 bis 4, 6 und 8 fertig, `testProperty` läuft in `jul test` und im Browser-Bündel. Offen sind 5
+und 7 (voneinander unabhängig), danach 9.
 
 ## Was es wäre
 
@@ -214,7 +214,15 @@ Jeder Schritt beginnt mit den Tests und lässt Suite und `typecheck` grün.
 7. **Language Server und Extension:** Test-Erkennung (`test-discovery.ts`), Hervorhebung
    (`keywordFunctionNames` in `semantic-tokens.ts`), Snapshot neu.
 8. **Prüfstein yugioh:** Der Fuzzer wird auf `testProperty` umgestellt (eigenes Repo). Erwartet: zwei
-   eingebaute Fehler werden gefunden wie in der Probe. Erst danach entscheiden, ob `run-fuzz.js` wegfällt.
+   eingebaute Fehler werden gefunden wie in der Probe. `run-fuzz.js` fällt weg.
+   Ergebnis:
+   - Mit Seed 1 und 40 Fällen je Test werden beide Fehler gefunden. Den Wechsel der Kontrolle ohne Entfernen der Karte
+     melden schon die Tests mit einem Deck (Fall 1 und 4), negative LP nur der Test mit zwei beliebigen Decks (Fall 3).
+   - Unveränderter Code: 4000 neue Spiele (500 je Test) in 19 s ohne Fund.
+   - Die 19 früheren Funde sind als Entscheidungen festgehalten und ergeben dieselben Spiele wie vorher.
+   - Verkleinern dauerte erst 23 bis 51 s je Fund: Jede Meldung schrieb die ganze Spielhistorie als Text aus und kürzte
+     sie dann auf 200 Zeichen. `valueToString` hört jetzt an der Grenze auf, ein ganzer Lauf mit Funden dauert 9 bis 14 s.
+   - Anders als `run-fuzz.js` meldet ein Lauf je Test nur den ersten Fund.
 9. **Doku und Beispiel:** Handbook (auch `--seed` und `--cases`) und Fehlercodes auf der Homepage, README, ein Projekt in `jul-examples`, Eintrag
    in `testnetz.md`. Danach Entscheidungen nach `entscheidungen.md`, Offenes in die TODO, dieser Plan wird
    gelöscht.

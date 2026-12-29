@@ -668,6 +668,15 @@ describe('_shortValueToString', () => {
 		expect(runtime._shortenViolationText('a'.repeat(201))).to.equal('a'.repeat(200) + '…');
 		expect(runtime._shortValueToString('a'.repeat(300))).to.equal('§' + 'a'.repeat(199) + '…');
 	});
+	// Geprüft werden oft ganze Spielzustände, und beim Verkleinern eines Gegenbeispiels entsteht je Versuch eine Meldung.
+	it('was hinter der Kürzung liegt, wird nicht gelesen', () => {
+		let readCount = 0;
+		const entry = { get a() { return ++readCount; } };
+		const entries = Array.from({ length: 10_000 }, () => entry);
+		runtime._shortValueToString(entries);
+		runtime._shortValueToString({ list: entries, other: entries });
+		expect(readCount).to.be.lessThan(100);
+	});
 	it('_fractionToString', () => {
 		expect(runtime._fractionToString(fraction(-3, 8))).to.equal('-0.375');
 		expect(runtime._fractionToString(fraction(-1, 3))).to.equal('-1/3');
@@ -1489,6 +1498,12 @@ describe('Eigenschaften', () => {
 			const value = values.json(3);
 			return _isOfType(value, runtime.JsonValue)
 				&& equal(parseJson(toJson(value as runtime.RuntimeType) as string), value);
+		});
+	});
+	it('_shortValueToString ist der gekürzte ganze Text', () => {
+		expectForRandomValues(values => {
+			const value = values.json(5);
+			return runtime._shortValueToString(value) === runtime._shortenViolationText(runtime.valueToString(value));
 		});
 	});
 	it('gleiche Werte ergeben dasselbe JSON, unabhängig von der Reihenfolge der Felder', () => {

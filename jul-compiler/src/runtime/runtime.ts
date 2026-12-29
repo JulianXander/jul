@@ -611,7 +611,7 @@ function getLineDifferences(comparisons: NonNullable<AssertDescription['comparis
 	const [, firstId, secondId] = comparison;
 	const first = values[firstId];
 	const second = values[secondId];
-	return valueToString(first).length + valueToString(second).length > maxInlineComparisonLength
+	return valueToString(first, maxInlineComparisonLength).length + valueToString(second, maxInlineComparisonLength).length > maxInlineComparisonLength
 		? getDifferences(first, second)
 		: [];
 }
@@ -699,20 +699,22 @@ export function _shortenViolationText(text: string): string {
 }
 
 export function _shortValueToString(value: unknown): string {
-	return _shortenViolationText(valueToString(value));
+	return _shortenViolationText(valueToString(value, maxViolationTextLength));
 }
 
 /**
  * Laufzeitwert in JUL-Schreibweise, einzeilig. Für Skalare genügt _typeToString, weil Literale in
  * JUL auch Typen sind. Kollektionen, Funktionen und Objekte wie Date würde _typeToString dagegen
  * als Typ lesen.
+ * @param maxLength Ein längerer Text hört irgendwo dahinter auf, was fehlt, wird nicht gelesen. Bis maxLength stimmt
+ * er mit dem ganzen Text überein.
  */
-export function valueToString(value: unknown): string {
+export function valueToString(value: unknown, maxLength: number = Infinity): string {
 	if (typeof value === 'function') {
 		return 'Function';
 	}
 	if (value instanceof Error) {
-		return `Error(${valueToString(value.message)})`;
+		return `Error(${valueToString(value.message, maxLength)})`;
 	}
 	if (value instanceof Date) {
 		return value.toISOString();
@@ -730,14 +732,24 @@ export function valueToString(value: unknown): string {
 		return _fractionToString(value);
 	}
 	if (Array.isArray(value)) {
-		return `[${value.map(valueToString).join(' ')}]`;
+		return entriesToString(value, maxLength, valueToString);
 	}
 	if (typeof value === 'object'
 		&& value !== null
 		&& !(_julTypeSymbol in value)) {
-		return `[${getSortedKeys(value).map(key => `${key} = ${valueToString((value as { [key: string]: unknown; })[key])}`).join(' ')}]`;
+		return entriesToString(getSortedKeys(value), maxLength, (key, remainingLength) =>
+			`${key} = ${valueToString((value as { [key: string]: unknown; })[key], remainingLength)}`);
 	}
 	return _typeToString(value as RuntimeType);
+}
+
+/** Zu maxLength siehe valueToString. */
+function entriesToString<T>(entries: T[], maxLength: number, entryToString: (entry: T, maxLength: number) => string): string {
+	let text = '[';
+	for (let index = 0; index < entries.length && text.length <= maxLength; index++) {
+		text += (index ? ' ' : '') + entryToString(entries[index]!, maxLength - text.length);
+	}
+	return text + ']';
 }
 
 //#region Unterschiede zweier Werte
