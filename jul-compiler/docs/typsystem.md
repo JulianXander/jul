@@ -382,9 +382,10 @@ Schnitt (`getLookupType`). Ein Feld zu verengen beweist auch etwas über die Que
   Herkunft mit (`TypeDeclaration.result`, `literalResult`, `symbolResult`).
 - **Ergebnis-Caches** für Zuweisbarkeit, Gleichheit, Überlappung, Unions, Schnitte und das Auflösen
   sind nach den `id`s der Typen geschlüsselt und gelten je Prüflauf. Gemerkt wird nur ein
-  geschlossenes Ergebnis: Hat die Berechnung eine koinduktive Annahme, eine Notbremse oder einen
-  Parameter gebraucht, dessen Parameterliste noch entsteht (`sealed`), erhöht sie `resultContext.dependence`, und das Ergebnis wird
-  nicht gemerkt.
+  geschlossenes Ergebnis: Hat die Berechnung eine koinduktive Annahme, eine erschöpfte Notbremse, einen Alias in Prüfung
+  oder einen Parameter gelesen, dessen Parameterliste noch entsteht, ist es vorläufig und wird nicht gemerkt. Das
+  vermerken die Bausteine in `checker/result-cache.ts` selbst, wer Typen vergleicht, muss nicht daran denken. In der
+  Suite wird jedes gemerkte Ergebnis nach dem Test neu berechnet und verglichen.
 - **Notbremsen** (Vergleichstiefe, Alias-Tiefe, Grenzen für große Unions und Tupel) halten den Checker
   bei pathologischen Typen am Laufen. Sie geben ein ungenaueres Ergebnis, nie ein falsches. `Any`
   ist dabei auch ein Performance-Ventil, siehe Fallen.

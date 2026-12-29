@@ -19,7 +19,6 @@ import {
 	awaitsCallSite,
 	describeCollectionByAccesses,
 	getOpenedParamsType,
-	getResolvedUpperBound,
 	missesUncaughtChoices,
 	typeEquals,
 	upperBoundsOverlap,
@@ -141,8 +140,8 @@ export interface BranchStep {
 
 /**
  * Jeder Schnitt kann eine Box in so viele zerlegen, wie die Box Stellen hat. Darüber gilt der
- * Rest als unbekannt: Kein branch ist dann unerreichbar, und das branching gilt als erschöpfend
- * (unbekannt heißt nicht bewiesen).
+ * Rest als unbekannt: Kein branch ist dann unerreichbar, und erschöpfend ist das branching nur mit einem
+ * Kopf, der alles fängt.
  */
 const maxBoxCount = 64;
 
@@ -390,32 +389,27 @@ export function findUncheckedHeadPart(coverage: BranchCoverage, head: BranchHead
 }
 
 /**
- * Ob kein Wert durchrutschen kann: Jede übrige Box ist an einer Stelle leer. Nicht erschöpfend
- * bringt Error in den Rückgabetyp, und das darf nur ein Beweis auslösen. Eine Stelle, deren Leere
- * sich nicht entscheiden lässt (List(Any) gegen [List(Integer)]), zählt deshalb als leer. Any selbst ist
- * entschieden, solange die Köpfe nicht jeden Wert fangen.
+ * Ob kein Error in den Rückgabetyp gehört: Beweisbar rutscht kein Wert durch. Was sich nicht entscheiden lässt
+ * (List(Any) gegen [List(Integer)], ein Kopf, der an einem Parameter hängt), kann durchrutschen, und dann
+ * liefert das branching zur Laufzeit Error. Hat ein Argument schon einen gemeldeten Fehler, wäre Error ein
+ * Folgefehler.
  */
 export function isCoverageExhausted(coverage: BranchCoverage): boolean {
-	const rest = coverage.rest;
-	if (!rest
-		|| coverage.hasReportedError) {
-		return true;
-	}
-	return coverage.checkable
-		? rest.every(restBox => restBox.some(isRestTypeEmpty))
-		: !rest.length;
+	return coverage.hasReportedError
+		|| coverage.afterCatchAll
+		|| isCoverageProvablyExhausted(coverage);
 }
 
 /**
- * Ob beweisbar kein Wert durchrutscht: Jede übrige Box ist an einer Stelle sicher leer. Anders als
- * bei isCoverageExhausted zählt Unbekanntes als nicht leer, das Ergebnis begründet eine Meldung.
+ * Ob beweisbar kein Wert durchrutscht: Jede übrige Box ist an einer Stelle sicher leer. Unbekanntes zählt als
+ * nicht leer.
  * Eine Box bleibt stehen, solange kein einzelner Kopf sie ganz fängt, deshalb reicht es nicht, auf
  * leere Boxen zu warten: [true] und [false] fangen ein Boolean erst zusammen.
  */
 export function isCoverageProvablyExhausted(coverage: BranchCoverage): boolean {
 	return coverage.checkable
 		&& !!coverage.rest
-		&& coverage.rest.every(restBox => restBox.some(isRestTypeProvablyEmpty));
+		&& coverage.rest.every(restBox => restBox.some(isRestTypeEmpty));
 }
 
 /**
@@ -606,22 +600,9 @@ function subtract(restType: RestType, headType: CompileTimeType): RestType | und
 /**
  * Ob die Stelle beweisbar keinen Wert mehr hat: Die abgezogenen Köpfe fangen die Quelle sicher
  * ab, oder es bleibt nach dem Abziehen nichts übrig. Dort greift die Identität, sodass isEven im
- * Kopf den isEven-Anteil des Arguments abdeckt. Unbekannt zählt als leer, außer bei Any: Es kann jeder Wert
- * sein, also auch einer, den kein Kopf nennt.
+ * Kopf den isEven-Anteil des Arguments abdeckt. Unbekannt zählt als nicht leer.
  */
 function isRestTypeEmpty(restType: RestType): boolean {
-	if (getResolvedUpperBound(restType.source).julType === 'any') {
-		return isRestTypeProvablyEmpty(restType);
-	}
-	if (!restType.subtracted.length) {
-		return isNeverType(restType.source);
-	}
-	return subtypeRelation(restType.source, getLowerBoundType(getSubtractedType(restType))) !== 'no'
-		|| isNeverType(getNormalizedType(restType));
-}
-
-/** Wie isRestTypeEmpty, aber Unbekanntes zählt als nicht leer. */
-function isRestTypeProvablyEmpty(restType: RestType): boolean {
 	if (!restType.subtracted.length) {
 		return isNeverType(restType.source);
 	}

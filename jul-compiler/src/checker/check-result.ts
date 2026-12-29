@@ -1,5 +1,6 @@
 import type { BranchCoverage } from './branch-coverage.js';
 import { CompilerError } from '../compiler-errors.js';
+import { recordProvisionalRead } from './result-cache.js';
 import { CompileTimeAliasType, CompileTimeFunctionType, CompileTimeType, forEachChild, FunctionIdentity, getNodeSymbols, ParsedFile, ParseExpressionBase, ParseFunctionCall, PositionedExpression, PositionedExpressionBase, SymbolDefinition, SymbolTable, TypeInfo, type NoUpperBoundView } from '../syntax-tree.js';
 
 /**
@@ -273,10 +274,15 @@ export function setSymbolTypeInfo(result: CheckResult, symbol: SymbolDefinition,
 }
 
 /**
- * Der Typ des Symbols hinter dem Alias, aus dem Ergebnis der Datei des Symbols.
+ * Der Typ des Symbols hinter dem Alias, aus dem Ergebnis der Datei des Symbols. undefined, solange das
+ * Symbol noch geprüft wird: Danach steht dort der fertige Typ, was daraus folgt, ist also vorläufig.
  */
 export function getAliasSymbolType(alias: CompileTimeAliasType): CompileTimeType | undefined {
-	return getSymbolTypeInfo(alias.symbolResult, alias.symbol)?.type;
+	const symbolType = getSymbolTypeInfo(alias.symbolResult, alias.symbol)?.type;
+	if (!symbolType) {
+		recordProvisionalRead();
+	}
+	return symbolType;
 }
 
 export function getDeclaredSignature(result: CheckResult, symbol: SymbolDefinition): CompileTimeFunctionType | undefined {

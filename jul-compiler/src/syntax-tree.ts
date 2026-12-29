@@ -1761,17 +1761,41 @@ export function createCompileTimeKeyOfType(Source: CompileTimeType, Keys?: Lengt
 export interface FunctionIdentity {
 	/** Marke, damit ein Funktionstyp nicht versehentlich als Identität durchgeht. */
 	readonly isFunctionIdentity: true;
-	ParamsType: CompileTimeType;
-	/**
-	 * Die ParamsType steht fest. Beim Prüfen eines Funktionsliterals ist sie bis nach den Parametern
-	 * noch ein Platzhalter: Was in dieser Zeit aus den Parameterverweisen gelesen wird, ist
-	 * vorläufig und darf nicht gemerkt werden (siehe resultContext).
-	 */
-	sealed: boolean;
+	params: FunctionIdentityParams;
 }
 
-export function createFunctionIdentity(ParamsType: CompileTimeType, sealed = true): FunctionIdentity {
-	return { isFunctionIdentity: true, ParamsType: ParamsType, sealed: sealed };
+/**
+ * Die ParamsType einer Identität. Beim Prüfen eines Funktionsliterals steht sie erst nach den Parametern
+ * fest (sealed). Bis dahin gibt es nur, was die Parameter davor schon hergeben, und was daraus gelesen
+ * wird, ist vorläufig (recordProvisionalRead). Deshalb heißt der Typ dann anders: Wer ihn liest, muss
+ * beide Fälle unterscheiden.
+ */
+export type FunctionIdentityParams =
+	| SealedParams
+	| { readonly sealed: false; readonly ParamsTypeSoFar: CompileTimeType; };
+
+interface SealedParams {
+	readonly sealed: true;
+	readonly ParamsType: CompileTimeType;
+}
+
+export interface SealedFunctionIdentity extends FunctionIdentity {
+	readonly params: SealedParams;
+}
+
+export function createFunctionIdentity(ParamsType: CompileTimeType): SealedFunctionIdentity {
+	return { isFunctionIdentity: true, params: { sealed: true, ParamsType: ParamsType } };
+}
+
+/** Eine Identität, deren ParamsType noch entsteht. */
+export function createUnsealedFunctionIdentity(ParamsTypeSoFar: CompileTimeType): FunctionIdentity {
+	return { isFunctionIdentity: true, params: { sealed: false, ParamsTypeSoFar: ParamsTypeSoFar } };
+}
+
+/** Trägt die fertige ParamsType ein. Danach ändert sich die Identität nicht mehr. */
+export function sealFunctionIdentity(identity: FunctionIdentity, ParamsType: CompileTimeType): SealedFunctionIdentity {
+	identity.params = { sealed: true, ParamsType: ParamsType };
+	return identity as SealedFunctionIdentity;
 }
 
 export interface CompileTimeFunctionType extends CompileTimeTypeBase {
@@ -1995,10 +2019,10 @@ type Mutable<T> = { -readonly [Key in keyof T]: T[Key] };
 
 export interface CompileTimeIntersectionType extends CompileTimeTypeBase {
 	readonly julType: 'and';
-	ChoiceTypes: CompileTimeType[];
+	ChoiceTypes: readonly CompileTimeType[];
 }
 
-export function createCompileTimeIntersectionType(ChoiceTypes: CompileTimeType[]): CompileTimeIntersectionType {
+export function createCompileTimeIntersectionType(ChoiceTypes: readonly CompileTimeType[]): CompileTimeIntersectionType {
 	return internType(`and:${getIds(ChoiceTypes)}`, id => ({
 		julType: 'and',
 		ChoiceTypes: ChoiceTypes,
@@ -2572,7 +2596,7 @@ export function mapChildTypes(
 	map: (child: CompileTimeType, binder: boolean) => CompileTimeType,
 ): CompileTimeType {
 	const plain = (child: CompileTimeType) => map(child, false);
-	const mapAll = (children: CompileTimeType[]) => {
+	const mapAll = <Children extends readonly CompileTimeType[]>(children: Children): Children | CompileTimeType[] => {
 		const mapped = children.map(plain);
 		return mapped.every((child, index) => child === children[index]) ? children : mapped;
 	};

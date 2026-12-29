@@ -824,7 +824,7 @@ function findUncheckableType(type: CompileTimeType, visitedAliases: Set<CompileT
 	}
 }
 
-function findFirstUncheckableType(types: CompileTimeType[], visitedAliases: Set<CompileTimeType>): CompileTimeType | undefined {
+function findFirstUncheckableType(types: readonly CompileTimeType[], visitedAliases: Set<CompileTimeType>): CompileTimeType | undefined {
 	for (const type of types) {
 		const found = findUncheckableType(type, visitedAliases);
 		if (found) {

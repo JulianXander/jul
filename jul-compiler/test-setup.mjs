@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+
 import { use } from 'chai';
 import chaiAsPromised from 'chai-as-promised';
 
@@ -17,5 +19,18 @@ process.env.JUL_VERIFY_NODE_OWNERSHIP = '1';
 // zu stehen.
 process.env.JUL_VERIFY_BOUND_REFERENCES = '1';
 
+// Jedes gemerkte Ergebnis der Typalgebra wird nach dem Test neu berechnet (siehe checker/result-cache.ts).
+process.env.JUL_VERIFY_RESULT_CACHES = '1';
+
 // Prüft die core-lib und setzt TypeScript, für alle Tests, die Code über createInMemoryHost laden.
 await import('./src/project/node-host.ts');
+
+// Mocha lädt die Testdateien über require, der Import oben ist eine andere Instanz derselben Module. Die Caches,
+// die ein Test füllt, liegen in der Instanz von require.
+const { verifyResultCaches } = createRequire(import.meta.url)('./src/checker/type-algebra.ts');
+
+export const mochaHooks = {
+	afterEach() {
+		verifyResultCaches();
+	},
+};

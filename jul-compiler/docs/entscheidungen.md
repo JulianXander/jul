@@ -10,6 +10,24 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Verzweigung: Unentscheidbares gilt nicht als erschöpfend (29.12.2026)
+
+- **Angenommen.** Ein branching ohne Auffangzweig hat nur dann kein `Error` im Typ, wenn die Köpfe beweisbar jeden Wert
+  fangen. Bisher zählte eine Stelle, die sich nicht entscheiden lässt, als abgedeckt (`List(Any)` mit dem Kopf
+  `[List(Integer)]`, ein Kopf an einem Parameter wie `[GreaterInteger(a)]`).
+- **Begründung:** Zur Laufzeit rutscht dort ein Wert durch und das Ergebnis ist `Error`, der Typ versprach das Gegenteil.
+  `Error` im Typ ist im Zweifel ungenau, ohne ihn ist er falsch.
+- **Folgen:** yugioh und `jul-examples` bekamen keine neue Meldung.
+
+## Vorläufige Ergebnisse der Typalgebra vermerken die Bausteine selbst (29.12.2026)
+
+- **Angenommen.** Caches, Annahmen und Notbremsen stehen in `checker/result-cache.ts`. Wer Vorläufiges liest, bekommt es
+  nur über einen Baustein, der das vermerkt, und ein Cache merkt sich nur geschlossene Ergebnisse.
+- **Anlass:** Vorher erhöhte jede Stelle einen globalen Zähler von Hand. Der Cache für angewendete Typfunktionen prüfte ihn
+  nicht und behielt `Integer`, wo nach der Prüfung des Arguments `Never` richtig war.
+- **Dazu eine Prüfung in der Suite:** Jedes gemerkte Ergebnis wird nach dem Test neu berechnet. Ohne den Vermerk für
+  Annahmen, Notbremsen oder Aliase in Prüfung wird sie rot.
+
 ## Bruchliteral `1/3` (28.12.2026)
 
 - **Angenommen.** Zwei ganze Zahlen mit `/` dazwischen sind ein Bruch, gekürzt wie `0.50`: `2/6` ist `1/3`, `4/2` der

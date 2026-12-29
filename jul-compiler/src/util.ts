@@ -127,7 +127,7 @@ export function toDictionary<T, U>(
 	return dictionary;
 }
 
-export function elementsEqual(values1: any[], values2: any[]): boolean {
+export function elementsEqual(values1: readonly any[], values2: readonly any[]): boolean {
 	if (values1.length !== values2.length) {
 		return false;
 	}

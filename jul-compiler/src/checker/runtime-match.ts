@@ -1,3 +1,4 @@
+import { TypeCache } from './result-cache.js';
 import { CompileTimeType, ResolvedType } from '../syntax-tree.js';
 import {
 	getUpperBoundChoices,
@@ -221,17 +222,14 @@ function isUndetermined(type: ResolvedType): boolean {
 
 //#region hasUncheckedPart
 
-const uncheckedPartByType = new WeakMap<CompileTimeType, boolean>();
+const uncheckedPartByType = new TypeCache<CompileTimeType, boolean>(
+	headType => findUncheckedPart(headType, new Set()),
+	(first, second) => first === second,
+);
 
 /** Verlangt der Kopf irgendwo etwas, das die Laufzeit nicht prüft? Bei den meisten Köpfen nicht. */
 export function hasUncheckedPart(headType: CompileTimeType): boolean {
-	const known = uncheckedPartByType.get(headType);
-	if (known !== undefined) {
-		return known;
-	}
-	const result = findUncheckedPart(headType, new Set());
-	uncheckedPartByType.set(headType, result);
-	return result;
+	return uncheckedPartByType.get(headType);
 }
 
 function findUncheckedPart(rawType: CompileTimeType, enclosingAliases: Set<object>): boolean {

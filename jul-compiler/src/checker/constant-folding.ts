@@ -7,7 +7,7 @@
 // Zusage "ohne laufenden Checker testbar" gilt weiter für die reine Typübersetzung, nicht mehr für
 // die Ausführung - die braucht zwangsläufig einen bereits geprüften Baum.
 import * as runtime from '../runtime/runtime.js';
-import { resultContext } from './checker-stats.js';
+import { Allowance } from './result-cache.js';
 import { CheckResult, getAliasSymbolType, getTypeInfo } from './check-result.js';
 import { _julTypeSymbol } from '../runtime/runtime.js';
 import { escapeReservedJsVariableName } from '../util.js';
@@ -164,7 +164,7 @@ function typeToRuntimeType(rawType: CompileTimeType): unknown | undefined {
 	if (builtin !== undefined) {
 		return builtin;
 	}
-	const translateAll = (types: CompileTimeType[]): unknown[] | undefined => {
+	const translateAll = (types: readonly CompileTimeType[]): unknown[] | undefined => {
 		const translated: unknown[] = [];
 		for (const element of types) {
 			const runtimeType = typeToRuntimeType(element);
@@ -364,10 +364,10 @@ export function setFunctionLiteralToJs(toJs: FunctionLiteralToJs): void {
  * Server nicht spürbar zu blockieren.
  */
 export const initialFoldBudget = 1_000;
-let foldBudgetRemaining = initialFoldBudget;
+const foldBudget = new Allowance(initialFoldBudget);
 
 export function resetFoldBudget(): void {
-	foldBudgetRemaining = initialFoldBudget;
+	foldBudget.refill();
 }
 
 class FoldBudgetExhaustedError extends Error { }
@@ -425,11 +425,10 @@ function createBudgetedCreateFunction(): (fn: Function, params: unknown) => Func
 			if (cache.has(key)) {
 				return cache.get(key);
 			}
-			if (foldBudgetRemaining <= 0) {
-				resultContext.dependence++;
+			if (foldBudget.isExhausted()) {
 				throw new FoldBudgetExhaustedError();
 			}
-			foldBudgetRemaining--;
+			foldBudget.take();
 			const result = fn(...args);
 			cache.set(key, result);
 			return result;
@@ -604,10 +603,7 @@ export function tryBuildCallable(functionType: CompileTimeFunctionType): Functio
 	const { literal, literalResult } = functionType;
 	// Bei leerem Budget wirft jeder Aufruf des Callables. Es gar nicht erst zu bauen spart new Function
 	// und den Fehler samt Stacktrace, die sonst bei jeder weiteren Prüfung erneut anfallen.
-	if (!literal || !literalResult || !functionType.foldable || foldBudgetRemaining <= 0) {
-		if (foldBudgetRemaining <= 0) {
-			resultContext.dependence++;
-		}
+	if (!literal || !literalResult || !functionType.foldable || foldBudget.isExhausted()) {
 		return undefined;
 	}
 	// Ohne Übersetzer fiele das Falten still weg, und Typen wichen je nach Einstieg voneinander ab.

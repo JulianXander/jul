@@ -39,6 +39,8 @@ import {
 	createFloatLiteral,
 	createFreshLengthTerm,
 	createFunctionIdentity,
+	createUnsealedFunctionIdentity,
+	sealFunctionIdentity,
 	createIntegerLiteral,
 	createCompileTimeAccessType,
 	createCompileTimeConcatType,
@@ -59,6 +61,8 @@ import { parseCode } from '../parser/parser.js';
 import { checkerStats, resetCheckerStats } from './checker-stats.js';
 import {
 	asDictionaryLiteralType,
+	createClosedFunctionType,
+	resolveAlias,
 	clearTypeCaches,
 	concatFromTypes,
 	createNormalizedIntersectionType,
@@ -1059,12 +1063,31 @@ describe('Interning und Caches', () => {
 		// Vorher blieb der Alias als undurchsichtige Choice stehen, danach fällt er in Text zusammen.
 		expect(typeEquals(before, after)).to.equal(false);
 	});
+	it('anwendung-einer-typfunktion-auf-einen-alias-in-pruefung-wird-nicht-gemerkt', () => {
+		const { symbol, result } = symbolWithoutType();
+		const pending = createCompileTimeAliasType('PendingArgument', symbol, result);
+		// WholePart = (T: Type) => And(T Integer)
+		const typeFunction = symbolWithoutType();
+		const identity = createFunctionIdentity(createParametersType([{ name: 'T', type: createCompileTimeTypeOfType(builtinAny) }]));
+		setSymbolTypeInfo(typeFunction.result, typeFunction.symbol, {
+			type: createClosedFunctionType(
+				identity,
+				createParametersType([{ name: 'T', type: createCompileTimeTypeOfType(builtinAny) }]),
+				createCompileTimeTypeOfType(and([createParameterReference('T', 0, identity), builtinInteger])),
+				'pure',
+			),
+		});
+		const application = createCompileTimeAliasType(
+			'WholePart', typeFunction.symbol, typeFunction.result, createCompileTimeTupleType([pending]));
+		resolveAlias(application);
+		setSymbolTypeInfo(result, symbol, { type: createCompileTimeTypeOfType(builtinText) });
+		expect(resolveAlias(application)).to.equal(builtinNever);
+	});
 	it('aufloesung-eines-parameters-vor-dem-siegel-wird-nicht-gemerkt', () => {
-		const identity = createFunctionIdentity(builtinEmpty, false);
+		const identity = createUnsealedFunctionIdentity(builtinEmpty);
 		const reference = createParameterReference('a', 0, identity);
 		expect(getResolvedUpperBound(reference).julType).to.equal('any');
-		identity.ParamsType = createParametersType([{ name: 'a', type: builtinInteger }]);
-		identity.sealed = true;
+		sealFunctionIdentity(identity, createParametersType([{ name: 'a', type: builtinInteger }]));
 		expect(getResolvedUpperBound(reference)).to.equal(builtinInteger);
 	});
 	it('verweise-auf-gleichnamige-parameter-verschiedener-funktionen-sind-verschieden', () => {

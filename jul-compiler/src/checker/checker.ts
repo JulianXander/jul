@@ -91,6 +91,8 @@ import {
 	type ParameterReference,
 	type TypePurity,
 	createFunctionIdentity,
+	createUnsealedFunctionIdentity,
+	sealFunctionIdentity,
 	getFunctionTypeFacts,
 	getOwnField,
 	getOwnLiteralField,
@@ -3461,7 +3463,7 @@ function inferType(
 			const params = expression.params;
 			// Der Funktionstyp entsteht erst nach dem Rumpf. Bis dahin zeigen Parameter und
 			// parameterReference auf die Identität, die nur ParamsType trägt.
-			const identity = createFunctionIdentity(builtinEmpty, false);
+			const identity = createUnsealedFunctionIdentity(builtinEmpty);
 			if (params.type === 'parameters') {
 				setFunctionRefForParams(checkContext.result, params, identity, functionScopes);
 			}
@@ -3476,8 +3478,7 @@ function inferType(
 			const paramsTypeValue = getHeadParamsType(checkContext.result, params);
 			checkParamsTypeIsCollection(checkContext.result, params, errors);
 			checkTypeHeadPredicates(checkContext.result, params, errors);
-			identity.ParamsType = paramsTypeValue;
-			identity.sealed = true;
+			sealFunctionIdentity(identity, paramsTypeValue);
 			//#region verengte Typen für branching
 			let branchNarrowedTypes = narrowedTypes;
 			const branching = expression.parent;
@@ -3688,7 +3689,7 @@ function inferType(
 		case 'functionTypeLiteral': {
 			const functionScopes: NonEmptyArray<SymbolTable> = [...scopes, expression.symbols];
 			const params = expression.params;
-			const identity = createFunctionIdentity(builtinEmpty, false);
+			const identity = createUnsealedFunctionIdentity(builtinEmpty);
 			if (params.type === 'parameters') {
 				setFunctionRefForParams(checkContext.result, params, identity, functionScopes);
 			}
@@ -3698,8 +3699,7 @@ function inferType(
 			};
 			setInferredType(params, functionTypeContext, undefined, checkContext);
 			const paramsType = getHeadParamsType(checkContext.result, params);
-			identity.ParamsType = paramsType;
-			identity.sealed = true;
+			sealFunctionIdentity(identity, paramsType);
 			checkParamsTypeIsCollection(checkContext.result, params, errors);
 			// TODO check returnType muss pure sein
 			setInferredType(expression.returnType, functionTypeContext, undefined, checkContext);
@@ -6054,7 +6054,10 @@ function publishParamsTypeSoFar(
 	}
 	// Gesetzt von setFunctionRefForParams, bevor die Parameter geprüft werden.
 	const identity = getFunctionRef(checkResult, findParameterSymbol(field, functionScopes))!;
-	identity.ParamsType = createParametersType(getNamedParameters(checkResult, fields.slice(0, index + 1)));
+	identity.params = {
+		sealed: false,
+		ParamsTypeSoFar: createParametersType(getNamedParameters(checkResult, fields.slice(0, index + 1))),
+	};
 }
 
 function setFunctionRefForParams(

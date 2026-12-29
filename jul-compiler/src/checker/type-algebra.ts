@@ -85,12 +85,13 @@ import {
 	discardName,
 	createUnknownWithout,
 	forEachChildType,
-	getIds,
 	getExcludedFromUnknown,
 	getFunctionTypeFacts,
 	getOwnField,
 	createBoundParameterReference,
-	createFunctionIdentity,
+	createUnsealedFunctionIdentity,
+	sealFunctionIdentity,
+	type SealedFunctionIdentity,
 	createParameterReference,
 	mapChildTypes,
 	type FloatOperation,
@@ -102,7 +103,8 @@ import {
 	type UpperBoundViewOf,
 } from '../syntax-tree.js';
 import { elementsEqual, fieldsEqual, isDefined, isNonEmpty, map, mapDictionary } from '../util.js';
-import { checkerStats, resultContext } from './checker-stats.js';
+import { checkerStats } from './checker-stats.js';
+import { Allowance, AssumptionStack, clearResultCaches, PairCache, recordProvisionalRead, TypeCache, TypeListCache, verifyRememberedResults } from './result-cache.js';
 import { getNameFromValue, isInsideFunctionLiteral } from '../parser/parser-utils.js';
 
 /**
@@ -113,7 +115,7 @@ const referenceSummaries = new WeakMap<CompileTimeType, ReferenceSummary>();
 /**
  * Der aufgelöste Typ je Anwendungsknoten (Alias mit args), siehe dereferenceAlias.
  */
-const aliasApplicationCache = new WeakMap<CompileTimeAliasType, CompileTimeType>();
+const aliasApplicationCache = new TypeCache<AliasApplication, CompileTimeType>(dereferenceAliasApplication, isSameTypeResult);
 
 /**
  * Wie viele Anwendungsknoten ein Vergleich höchstens auflöst, bevor er das Paar als zuweisbar
@@ -124,9 +126,9 @@ const aliasApplicationCache = new WeakMap<CompileTimeAliasType, CompileTimeType>
  */
 const maxAliasApplicationExpansions = 100;
 
-let aliasApplicationExpansionsRemaining = maxAliasApplicationExpansions;
+const assignabilityExpansions = new Allowance(maxAliasApplicationExpansions);
 
-let typeEqualsApplicationExpansionsRemaining = maxAliasApplicationExpansions;
+const typeEqualsExpansions = new Allowance(maxAliasApplicationExpansions);
 
 //#region benannte Eigenschaften
 
@@ -455,10 +457,63 @@ const maxAliasDepth = 100;
  * Typvergleiche (checkAssignability, typeEquals) keinen CheckContext bekommen; sie sind synchron und
  * nicht reentrant.
  */
-const aliasComparisonsInProgress: { args: CompileTimeType; target: CompileTimeType; }[] = [];
+const aliasComparisonsInProgress = new AssumptionStack<{ args: CompileTimeType; target: CompileTimeType; }>();
 
 /** Wie aliasComparisonsInProgress, aber für typeEquals - eine eigene Rekursion. */
-const aliasEqualityInProgress: { first: CompileTimeType; second: CompileTimeType; }[] = [];
+const aliasEqualityInProgress = new AssumptionStack<{ first: CompileTimeType; second: CompileTimeType; }>();
+
+//#region Ergebnis-Caches
+
+const assignabilityCache = new PairCache<TypeAssignability>(
+	false,
+	checkAssignabilityUncached,
+	(first, second) => first.assignable === second.assignable);
+const typeEqualsCache = new PairCache<boolean>(true, typeEqualsUncached, (first, second) => first === second);
+const typesOverlapCache = new PairCache<Ternary>(true, typesOverlapUncached, (first, second) => first === second);
+const unionCache = new TypeListCache<CompileTimeType>(createNormalizedUnionTypeUncached, isSameTypeResult);
+const intersectionCache = new TypeListCache<CompileTimeType>(createNormalizedIntersectionTypeUncached, isSameTypeResult);
+/** Das Ergebnis von upperBoundOf je Typ. Bei einem Typ ohne Platzhalter ist es der Typ selbst. */
+const resolvedTypes = new TypeCache<CompileTimeType, CompileTimeType>(
+	type => traversePlaceholdersUncached(type, undefined), isSameTypeResult);
+/** Wie resolvedTypes, aber nach unten genähert: an einer Stelle, an der sich die Richtung umkehrt. */
+const lowerResolvedTypes = new TypeCache<CompileTimeType, CompileTimeType>(
+	type => traversePlaceholdersUncached(type, lowerRootContext), isSameTypeResult);
+/** Das Ergebnis von resolveValueTerms je Typ. */
+const valueTermTypes = new TypeCache<CompileTimeType, CompileTimeType>(
+	type => traversePlaceholdersUncached(type, computeRootContext), isSameTypeResult);
+
+/**
+ * Eine Berechnung kann einen frischen Längenterm erzeugen (createFreshLengthTerm), beim nächsten Mal also einen
+ * anderen. Solche Typen unterscheiden sich nur im Term, und den zeigt der Text nicht.
+ */
+function isSameTypeResult(first: CompileTimeType, second: CompileTimeType): boolean {
+	return typeEquals(first, second)
+		|| typeToString(first, 0, 1) === typeToString(second, 0, 1);
+}
+
+/**
+ * Leert Interning und alle Caches. Zu Beginn jeder Prüfung (loadFile): Ein gemerktes Ergebnis hält
+ * über seine Typen Symbole und damit ganze Syntaxbäume am Leben.
+ */
+export function clearTypeCaches(): void {
+	// Danach hätte ein Pfad einen neuen Längenterm, und die Neuberechnung ergäbe einen anderen Typ.
+	verifyResultCaches();
+	clearInternedTypes();
+	clearResultCaches();
+}
+
+/**
+ * Für die Tests: Wirft, wenn ein Cache ein vorläufiges Ergebnis behalten hat (siehe verifyRememberedResults).
+ * Ohne JUL_VERIFY_RESULT_CACHES ist nichts aufgezeichnet.
+ */
+export function verifyResultCaches(): void {
+	verifyRememberedResults(value =>
+		typeof value === 'object' && value !== null && 'julType' in value
+			? typeToString(value as CompileTimeType, 0, 1)
+			: JSON.stringify(value));
+}
+
+//#endregion Ergebnis-Caches
 
 /**
  * Notbremse für die Vergleichsrekursion.
@@ -467,96 +522,11 @@ const aliasEqualityInProgress: { first: CompileTimeType; second: CompileTimeType
  * Plattform). Der Wert liegt bewusst weit darunter und weit über jeder realen Verschachtelung -
  * eine Notbremse, die selbst am Abgrund steht, ist keine.
  */
-//#region Ergebnis-Caches
-
-/**
- * Ergebnisse, die nur von den Typen selbst abhängen (siehe resultContext), nach deren Ids gemerkt.
- * Beim Überlaufen wird geleert: ein Cache ist nur Abkürzung.
- */
-const maxCachedResults = 500_000;
-/**
- * Ergebnisse je Paar von Typen, zweistufig nach den Ids. Ein einzelner Schlüssel aus beiden Ids läge
- * außerhalb des Smi-Bereichs, jeder Zugriff würde eine HeapNumber anlegen und das Hashing der Map verlangsamen.
- * Eine einzelne Id bleibt lange ein Smi (siehe nextTypeId).
- * Bei einem symmetrischen Paar (Gleichheit, Überlappung) gilt ein Eintrag für beide Richtungen.
- */
-class PairCache<Value> {
-	private readonly rows = new Map<number, Map<number, Value>>();
-	private size = 0;
-
-	constructor(private readonly symmetric: boolean) { }
-
-	get(first: CompileTimeType, second: CompileTimeType): Value | undefined {
-		const swap = this.symmetric && first.id > second.id;
-		return this.rows.get(swap ? second.id : first.id)?.get(swap ? first.id : second.id);
-	}
-
-	set(first: CompileTimeType, second: CompileTimeType, value: Value): void {
-		if (this.size >= maxCachedResults) {
-			this.clear();
-		}
-		const swap = this.symmetric && first.id > second.id;
-		const rowId = swap ? second.id : first.id;
-		let row = this.rows.get(rowId);
-		if (!row) {
-			row = new Map();
-			this.rows.set(rowId, row);
-		}
-		const columnId = swap ? first.id : second.id;
-		if (!row.has(columnId)) {
-			this.size++;
-		}
-		row.set(columnId, value);
-	}
-
-	clear(): void {
-		this.rows.clear();
-		this.size = 0;
-	}
-}
-
-const assignabilityCache = new PairCache<TypeAssignability>(false);
-const typeEqualsCache = new PairCache<boolean>(true);
-const typesOverlapCache = new PairCache<Ternary>(true);
-const unionCache = new Map<string, CompileTimeType>();
-const intersectionCache = new Map<string, CompileTimeType>();
-/** Das Ergebnis von upperBoundOf je Typ. Bei einem Typ ohne Platzhalter ist es der Typ selbst. */
-const resolvedTypes = new Map<number, CompileTimeType>();
-/** Wie resolvedTypes, aber nach unten genähert: an einer Stelle, an der sich die Richtung umkehrt. */
-const lowerResolvedTypes = new Map<number, CompileTimeType>();
-/** Das Ergebnis von resolveValueTerms je Typ. */
-const valueTermTypes = new Map<number, CompileTimeType>();
-
-/**
- * Leert Interning und alle Caches. Zu Beginn jeder Prüfung (loadFile): Ein gemerktes Ergebnis hält
- * über seine Typen Symbole und damit ganze Syntaxbäume am Leben.
- */
-export function clearTypeCaches(): void {
-	clearInternedTypes();
-	assignabilityCache.clear();
-	typeEqualsCache.clear();
-	typesOverlapCache.clear();
-	unionCache.clear();
-	intersectionCache.clear();
-	resolvedTypes.clear();
-	lowerResolvedTypes.clear();
-	valueTermTypes.clear();
-}
-
-function rememberResult<Key, Value>(cache: Map<Key, Value>, key: Key, value: Value): void {
-	if (cache.size >= maxCachedResults) {
-		cache.clear();
-	}
-	cache.set(key, value);
-}
-
-//#endregion Ergebnis-Caches
-
 const maxTypeComparisonDepth = 100;
 
-let typeComparisonDepth = 0;
+const typeComparisonDepth = new Allowance(maxTypeComparisonDepth);
 
-let typeEqualsDepth = 0;
+const typeEqualsDepth = new Allowance(maxTypeComparisonDepth);
 
 /**
  * Einheit für eine Einrückungsebene in generiertem Diagnosetext (Fehlerketten, Typ-Dumps) -
@@ -1729,13 +1699,13 @@ export function openWithBounds(functionType: CompileTimeFunctionType, type: Comp
  */
 export function getOpenedParamsType(functionType: CompileTimeFunctionType): CompileTimeType {
 	return containsPlaceholder(functionType.ParamsType)
-		? getOpeningIdentity(functionType).ParamsType!
+		? getOpeningIdentity(functionType).params.ParamsType
 		: functionType.ParamsType;
 }
 
 /**
  * Öffnet einen Teil einer Signatur mit Variablen: Die Referenzen auf ihren Binder werden zu freien
- * Referenzen auf identity, deren Schranken in identity.ParamsType stehen. Zwei Signaturen, die mit
+ * Referenzen auf identity, deren Schranken in ihrer ParamsType stehen. Zwei Signaturen, die mit
  * derselben identity geöffnet sind, sprechen danach von denselben Parametern und lassen sich Teil für
  * Teil vergleichen, ohne dass die Beziehung zum Argument verloren geht. Rein strukturell
  * (renameParameterReferences), Gegenstück zu abstractIdentity.
@@ -1861,7 +1831,7 @@ function getOpenedReturnType(functionType: CompileTimeFunctionType): CompileTime
 	return opened;
 }
 
-const openingIdentities = new WeakMap<CompileTimeType, FunctionIdentity>();
+const openingIdentities = new WeakMap<CompileTimeType, SealedFunctionIdentity>();
 
 /**
  * Die Variablen, mit denen ein Funktionstyp als Ziel einer Zuweisung geöffnet wird, je Parameter eine
@@ -1869,15 +1839,14 @@ const openingIdentities = new WeakMap<CompileTimeType, FunctionIdentity>();
  * aus der Parameterliste des Ziels. Je Parameterliste einmal, damit gleiche Vergleiche gleiche Typen
  * sehen. Auch die Traversierung steigt mit ihnen in einen Funktionstyp ab.
  */
-function getOpeningIdentity(functionType: CompileTimeFunctionType): FunctionIdentity {
+function getOpeningIdentity(functionType: CompileTimeFunctionType): SealedFunctionIdentity {
 	const paramsType = functionType.ParamsType;
 	const known = openingIdentities.get(paramsType);
 	if (known) {
 		return known;
 	}
-	const identity = createFunctionIdentity(paramsType, false);
-	identity.ParamsType = openWithIdentity(paramsType, identity);
-	identity.sealed = true;
+	const unsealed = createUnsealedFunctionIdentity(paramsType);
+	const identity = sealFunctionIdentity(unsealed, openWithIdentity(paramsType, unsealed));
 	openingIdentities.set(paramsType, identity);
 	return identity;
 }
@@ -2361,16 +2330,7 @@ function traversePlaceholders(
 	if (!context) {
 		checkerStats.upperBoundOf++;
 	}
-	const cached = cache.get(rawType.id);
-	if (cached) {
-		return cached;
-	}
-	const dependenceBefore = resultContext.dependence;
-	const result = traversePlaceholdersUncached(rawType, context);
-	if (resultContext.dependence === dependenceBefore) {
-		rememberResult(cache, rawType.id, result);
-	}
-	return result;
+	return cache.get(rawType);
 }
 
 function traversePlaceholdersUncached(
@@ -2465,7 +2425,7 @@ function traversePlaceholdersUncached(
 			// Geöffnet absteigen: Die eigenen Parameter werden zu Variablen, die stehen bleiben, danach
 			// wird mit ihnen wieder geschlossen. So sieht keine Frage darin eine gebundene Referenz.
 			const identity = getOpeningIdentity(rawType);
-			const openedParamsType = identity.ParamsType;
+			const openedParamsType = identity.params.ParamsType;
 			const openedReturnType = getOpenedReturnType(rawType);
 			const innerContext = enterFunctionType(context, identity);
 			const dereferencedParamsType = traversePlaceholders(openedParamsType, flipVariance(innerContext));
@@ -3015,13 +2975,12 @@ export function getParameterUpperBound(parameterReference: ParameterReference): 
 		throwLooseReference(parameterReference);
 		return undefined;
 	}
-	const functionType = parameterReference.functionRef;
-	// Die Identität bekommt ihre ParamsType erst nach den Parametern: wer vorher liest, ist nicht geschlossen.
-	if (!functionType?.sealed) {
-		resultContext.dependence++;
+	const params = parameterReference.functionRef?.params;
+	if (!params?.sealed) {
+		recordProvisionalRead();
 	}
-	if (functionType) {
-		const paramsType = asParametersType(functionType.ParamsType);
+	if (params) {
+		const paramsType = asParametersType(params.sealed ? params.ParamsType : params.ParamsTypeSoFar);
 		if (paramsType) {
 			// Nach Index, nicht Name: ParamsType speichert bei einem aliasierten Parameter
 			// (name = source) den Quellnamen, parameterReference.name aber den lokalen Namen
@@ -4941,17 +4900,7 @@ function containsUnknownRemainder(rawType: CompileTimeType, visited: Set<Compile
 }
 
 export function createNormalizedUnionType(choiceTypes: CompileTimeType[]): CompileTimeType {
-	const key = getIds(choiceTypes);
-	const cached = unionCache.get(key);
-	if (cached) {
-		return cached;
-	}
-	const dependenceBefore = resultContext.dependence;
-	const result = createNormalizedUnionTypeUncached(choiceTypes);
-	if (resultContext.dependence === dependenceBefore) {
-		rememberResult(unionCache, key, result);
-	}
-	return result;
+	return unionCache.get(choiceTypes);
 }
 
 //#region Duplikate einer Union
@@ -5094,7 +5043,7 @@ function hashText(text: string): number {
 
 //#endregion Duplikate einer Union
 
-function createNormalizedUnionTypeUncached(choiceTypes: CompileTimeType[]): CompileTimeType {
+function createNormalizedUnionTypeUncached(choiceTypes: readonly CompileTimeType[]): CompileTimeType {
 	//#region flatten UnionTypes
 	// Or(1 Or(2 3)) => Or(1 2 3)
 	// Auch ein Alias auf eine Union wird aufgeklappt: Jede Operation auf der Union (Feldzugriff,
@@ -5357,20 +5306,10 @@ function spreadFields(left: CompileTimeFields, right: CompileTimeFields): Compil
 }
 
 export function createNormalizedIntersectionType(ChoiceTypes: CompileTimeType[]): CompileTimeType {
-	const key = getIds(ChoiceTypes);
-	const cached = intersectionCache.get(key);
-	if (cached) {
-		return cached;
-	}
-	const dependenceBefore = resultContext.dependence;
-	const result = createNormalizedIntersectionTypeUncached(ChoiceTypes);
-	if (resultContext.dependence === dependenceBefore) {
-		rememberResult(intersectionCache, key, result);
-	}
-	return result;
+	return intersectionCache.get(ChoiceTypes);
 }
 
-function createNormalizedIntersectionTypeUncached(ChoiceTypes: CompileTimeType[]): CompileTimeType {
+function createNormalizedIntersectionTypeUncached(ChoiceTypes: readonly CompileTimeType[]): CompileTimeType {
 	// Ein schon gemeldeter Fehler macht den ganzen Schnitt ungültig, auch neben Never und Any.
 	if (ChoiceTypes.some(choice =>
 		!isOpaqueForNormalization(choice)
@@ -5402,15 +5341,25 @@ function createNormalizedIntersectionTypeUncached(ChoiceTypes: CompileTimeType[]
 	// Außer neben einem Not: And(Any Not(Integer)) ist ein unbekannter Wert, der nur kein Integer
 	// ist, etwa nach dem Verengen eines Any. Not(Integer) allein hieße "alles außer Integer" und
 	// wäre damit keinem engeren Typ zuweisbar, das Unwissen ginge verloren.
-	if (first.julType === 'any') {
+	// Ein Alias in Prüfung ist aufgelöst auch Any, steht aber für seinen fertigen Typ (isPendingAlias).
+	if (first.julType === 'any'
+		&& !isPendingAlias(ChoiceTypes[0]!)) {
 		return isComplementType(second)
 			? createUnknownWithout(second)
 			: ChoiceTypes[1]!;
 	}
-	if (second.julType === 'any') {
+	if (second.julType === 'any'
+		&& !isPendingAlias(ChoiceTypes[1]!)) {
 		return isComplementType(first)
 			? createUnknownWithout(first)
 			: ChoiceTypes[0]!;
+	}
+	// Was von And(Node Integer) in der Definition von Node übrig bleibt, ist erst danach bekannt: Das And
+	// bleibt stehen, jeder Vergleich fragt beide Seiten.
+	if (ChoiceTypes.some(isPendingAlias)) {
+		return ChoiceTypes[0] === ChoiceTypes[1]
+			? ChoiceTypes[0]!
+			: createCompileTimeIntersectionType(ChoiceTypes);
 	}
 
 	// Distributivgesetz anwenden:
@@ -5628,8 +5577,12 @@ function isNestedIntersection(choice: CompileTimeType): boolean {
 /**
  * Baut das And aus Operanden, die sich paarweise nicht weiter reduzieren lassen.
  */
-function finishIntersection(ChoiceTypes: CompileTimeType[]): CompileTimeType {
+function finishIntersection(ChoiceTypes: readonly CompileTimeType[]): CompileTimeType {
 	const intersectionType = createCompileTimeIntersectionType(ChoiceTypes);
+	// Aus den Grenzen allein folgt nichts, solange eine Seite noch in Prüfung ist.
+	if (ChoiceTypes.some(isPendingAlias)) {
+		return intersectionType;
+	}
 	// Grenzen ohne gemeinsame ganze Zahl, auch über mehr als zwei Choices:
 	// And(Integer GreaterInteger(2) LessInteger(2)) => Never
 	const range = getIntegerRange(intersectionType);
@@ -5817,7 +5770,7 @@ function readIntegerCondition(condition: ResolvedType): IntegerRange | { safeRan
  * sich reduziert, geht als Ergebnis zurück in die Warteschlange und trifft erneut auf die
  * übrigen Operanden. Die Paarregeln selbst stehen in createNormalizedIntersectionTypeUncached.
  */
-function reduceIntersectionOperands(ChoiceTypes: CompileTimeType[]): CompileTimeType {
+function reduceIntersectionOperands(ChoiceTypes: readonly CompileTimeType[]): CompileTimeType {
 	const pending = [...ChoiceTypes];
 	const kept: CompileTimeType[] = [];
 	while (pending.length > 0) {
@@ -5943,16 +5896,7 @@ export function typesOverlap(rawFirst: CompileTimeType, rawSecond: CompileTimeTy
 		&& rawFirst.julType !== 'never') {
 		return 'yes';
 	}
-	const cached = typesOverlapCache.get(rawFirst, rawSecond);
-	if (cached !== undefined) {
-		return cached;
-	}
-	const dependenceBefore = resultContext.dependence;
-	const result = typesOverlapUncached(rawFirst, rawSecond);
-	if (resultContext.dependence === dependenceBefore) {
-		typesOverlapCache.set(rawFirst, rawSecond, result);
-	}
-	return result;
+	return typesOverlapCache.get(rawFirst, rawSecond);
 }
 
 function typesOverlapUncached(rawFirst: CompileTimeType, rawSecond: CompileTimeType): Ternary {
@@ -6710,7 +6654,7 @@ function getOperandIntervals(rawType: CompileTimeType): FloatInterval[] | undefi
 
 //#endregion Float-Bereiche
 
-function someTypeOverlaps(choiceTypes: CompileTimeType[], other: CompileTimeType): Ternary {
+function someTypeOverlaps(choiceTypes: readonly CompileTimeType[], other: CompileTimeType): Ternary {
 	const results = choiceTypes.map(choiceType => typesOverlap(choiceType, other));
 	if (results.some(result => result === 'yes')) {
 		return 'yes';
@@ -6720,7 +6664,7 @@ function someTypeOverlaps(choiceTypes: CompileTimeType[], other: CompileTimeType
 		: 'unknown';
 }
 
-function everyTypeOverlaps(choiceTypes: CompileTimeType[], other: CompileTimeType): Ternary {
+function everyTypeOverlaps(choiceTypes: readonly CompileTimeType[], other: CompileTimeType): Ternary {
 	const results = choiceTypes.map(choiceType => typesOverlap(choiceType, other));
 	return results.some(result => result === 'no')
 		? 'no'
@@ -6767,7 +6711,9 @@ function effectivePurity(purity: TypePurity): 'pure' | 'notPure' {
 	return purity === 'pure' ? 'pure' : 'notPure';
 }
 
-function isAliasApplication(type: CompileTimeType): type is CompileTimeAliasType & { args: CompileTimeType; } {
+type AliasApplication = CompileTimeAliasType & { readonly args: CompileTimeType; };
+
+function isAliasApplication(type: CompileTimeType): type is AliasApplication {
 	return type.julType === 'alias' && !!type.args;
 }
 
@@ -6797,28 +6743,21 @@ export function typeEquals(first: CompileTimeType, second: CompileTimeType): boo
 	}
 	// Dieselbe Notbremse wie in checkAssignability. Hier fällt sie auf "nicht gleich" zurück: eine
 	// ausgelassene Deduplizierung ist harmlos, eine fälschlich angenommene Gleichheit nicht.
-	if (typeEqualsDepth >= maxTypeComparisonDepth) {
-		resultContext.dependence++;
+	if (typeEqualsDepth.isExhausted()) {
 		return false;
 	}
 	// Gleichheit ist symmetrisch: ein Eintrag für beide Richtungen.
-	const cached = typeEqualsCache.get(first, second);
-	if (cached !== undefined) {
-		return cached;
-	}
-	const dependenceBefore = resultContext.dependence;
-	typeEqualsDepth++;
-	let result: boolean;
+	return typeEqualsCache.get(first, second);
+}
+
+function typeEqualsUncached(first: CompileTimeType, second: CompileTimeType): boolean {
+	typeEqualsDepth.take();
 	try {
-		result = typeEqualsAtDepth(first, second);
+		return typeEqualsAtDepth(first, second);
 	}
 	finally {
-		typeEqualsDepth--;
+		typeEqualsDepth.giveBack();
 	}
-	if (resultContext.dependence === dependenceBefore) {
-		typeEqualsCache.set(first, second, result);
-	}
-	return result;
 }
 
 /** Außerhalb des sicheren Bereichs ist ein Integer ein bigint, also ein anderer Wert als der gleich große Float. */
@@ -6835,26 +6774,23 @@ function typeEqualsAtDepth(first: CompileTimeType, second: CompileTimeType): boo
 	// in checkAssignability, ohne die der Vergleich rekursiver Typen nicht endet.
 	if (first.julType === 'alias'
 		|| second.julType === 'alias') {
-		if (aliasEqualityInProgress.some(pair =>
+		if (aliasEqualityInProgress.assumes(pair =>
 			isSameOrSameAliasApplication(pair.first, first)
 			&& isSameOrSameAliasApplication(pair.second, second))) {
-			// Die Annahme gilt nur innerhalb des umgebenden Vergleichs.
-			resultContext.dependence++;
 			return true;
 		}
 		if (isSameAliasApplication(first, second)) {
 			return true;
 		}
-		if (!aliasEqualityInProgress.length) {
-			typeEqualsApplicationExpansionsRemaining = maxAliasApplicationExpansions;
+		if (aliasEqualityInProgress.isEmpty) {
+			typeEqualsExpansions.refill();
 		}
 		if (isAliasApplication(first) || isAliasApplication(second)) {
 			// Wie bei der Tiefenbremse "nicht gleich": eine ausgelassene Deduplizierung ist harmlos.
-			if (typeEqualsApplicationExpansionsRemaining <= 0) {
-				resultContext.dependence++;
+			if (typeEqualsExpansions.isExhausted()) {
 				return false;
 			}
-			typeEqualsApplicationExpansionsRemaining--;
+			typeEqualsExpansions.take();
 		}
 		aliasEqualityInProgress.push({ first: first, second: second });
 		try {
@@ -7058,12 +6994,10 @@ function haveSameCapturedValues(
 function dereferenceAlias(alias: CompileTimeAliasType): CompileTimeType {
 	const symbolType = getAliasSymbolType(alias);
 	if (!symbolType) {
-		// Das Symbol wird noch geprüft: danach steht an dieser Stelle der fertige Typ.
-		resultContext.dependence++;
 		return builtinAny;
 	}
-	if (alias.args) {
-		return dereferenceAliasApplication(alias, alias.args, symbolType);
+	if (isAliasApplication(alias)) {
+		return aliasApplicationCache.get(alias);
 	}
 	// Eine Typdefinition hält ihren Typ als TypeOf; der Alias steht für den Typ selbst.
 	return symbolType.julType === 'typeOf'
@@ -7077,13 +7011,8 @@ function dereferenceAlias(alias: CompileTimeAliasType): CompileTimeType {
  * zusammenfasst, darf das nicht für bare Münze nehmen - er steht für den fertigen Typ.
  */
 function isPendingAlias(type: CompileTimeType): type is CompileTimeAliasType {
-	const isPending = type.julType === 'alias'
+	return type.julType === 'alias'
 		&& !getAliasSymbolType(type);
-	if (isPending) {
-		// Gilt nur, bis das Symbol fertig geprüft ist.
-		resultContext.dependence++;
-	}
-	return isPending;
 }
 
 /**
@@ -7116,26 +7045,16 @@ function isSameOpaqueChoice(first: CompileTimeType, second: CompileTimeType): bo
  * Selbstanwendung darin bleibt wieder ein Knoten. Erst hier, nicht beim Erzeugen, denn beim
  * Erzeugen wird die Typfunktion selbst noch geprüft.
  */
-function dereferenceAliasApplication(
-	alias: CompileTimeAliasType,
-	args: CompileTimeType,
-	symbolType: CompileTimeType,
-): CompileTimeType {
-	const cached = aliasApplicationCache.get(alias);
-	if (cached) {
-		return cached;
-	}
-	const functionType = resolveAlias(symbolType);
+function dereferenceAliasApplication(alias: AliasApplication): CompileTimeType {
+	const functionType = resolveAlias(getAliasSymbolType(alias) ?? builtinAny);
 	if (!isFunctionType(functionType)) {
 		return builtinAny;
 	}
-	const returnType = dereferenceArgumentTypesNested(functionType, args, functionType.ReturnType);
+	const returnType = dereferenceArgumentTypesNested(functionType, alias.args, functionType.ReturnType);
 	// Wie bei einer Typdefinition steht der Typ als TypeOf, der Alias steht für den Typ selbst.
-	const dereferenced = returnType.julType === 'typeOf'
+	return returnType.julType === 'typeOf'
 		? returnType.value
 		: returnType;
-	aliasApplicationCache.set(alias, dereferenced);
-	return dereferenced;
 }
 
 /**
@@ -8019,8 +7938,7 @@ export function checkAssignability(
 		return assignableResult;
 	}
 	// Notbremse vor dem Stack Overflow. Nicht entschieden ist nicht „passt nicht“.
-	if (typeComparisonDepth >= maxTypeComparisonDepth) {
-		resultContext.dependence++;
+	if (typeComparisonDepth.isExhausted()) {
 		return { assignable: 'unknown' };
 	}
 	// Die Länge einer Liste zählt nur, wenn das Ziel eine verlangt. Ohne sie trifft der Cache den
@@ -8036,28 +7954,21 @@ export function checkAssignability(
 		&& !hasValueTerm(targetType)) {
 		return checkAssignability(createCompileTimeDictionaryType(sourceType.ElementType, sourceType.aliasName), targetType);
 	}
-	const cached = assignabilityCache.get(sourceType, targetType);
-	if (cached) {
-		return cached;
-	}
-	const dependenceBefore = resultContext.dependence;
-	typeComparisonDepth++;
-	let result: TypeAssignability;
+	return assignabilityCache.get(sourceType, targetType);
+}
+
+function checkAssignabilityUncached(sourceType: CompileTimeType, targetType: CompileTimeType): TypeAssignability {
+	typeComparisonDepth.take();
 	try {
-		result = checkAssignabilityAtDepth(sourceType, targetType);
+		const result = checkAssignabilityAtDepth(sourceType, targetType);
 		// Eine leere Quelle liegt in jedem Typ, wie Never.
-		if (result.assignable === 'no'
-			&& isOpenCollectionWithoutValue(sourceType)) {
-			result = { assignable: 'yes' };
-		}
+		return result.assignable === 'no' && isOpenCollectionWithoutValue(sourceType)
+			? { assignable: 'yes' }
+			: result;
 	}
 	finally {
-		typeComparisonDepth--;
+		typeComparisonDepth.giveBack();
 	}
-	if (resultContext.dependence === dependenceBefore) {
-		assignabilityCache.set(sourceType, targetType, result);
-	}
-	return result;
 }
 
 /**
@@ -8717,30 +8628,27 @@ function checkAssignabilityAtDepth(
 		// auch die Union oder das Dictionary neben ihr: dann nur strukturell wiederzuerkennen. Sonst
 		// genügt die Identität, das hält die vielen gewöhnlichen Alias-Vergleiche billig.
 		const involvesApplication = isAliasApplication(sourceType) || isAliasApplication(targetType);
-		if (aliasComparisonsInProgress.some(pair =>
+		if (aliasComparisonsInProgress.assumes(pair =>
 			involvesApplication
 				? typeEquals(pair.args, sourceType) && typeEquals(pair.target, targetType)
 				: pair.args === sourceType && pair.target === targetType)) {
 			// Koinduktiv: Findet der Vergleich sonst nirgends ein Nein, ist es eine Teilmenge. Das gilt,
 			// weil ein Typ sich nur über ein Feld, eine Liste, ein Tuple, einen Stream oder eine
 			// Funktion selbst enthalten darf (Circular type definition), nie direkt über Or oder And.
-			// Die Annahme gilt nur innerhalb des umgebenden Vergleichs.
-			resultContext.dependence++;
 			return { assignable: 'yes' };
 		}
 		if (isSameAliasApplication(sourceType, targetType)) {
 			return { assignable: 'yes' };
 		}
-		if (!aliasComparisonsInProgress.length) {
-			aliasApplicationExpansionsRemaining = maxAliasApplicationExpansions;
+		if (aliasComparisonsInProgress.isEmpty) {
+			assignabilityExpansions.refill();
 		}
 		if (isAliasApplication(sourceType) || isAliasApplication(targetType)) {
 			// Siehe maxAliasApplicationExpansions: im Zweifel zuweisbar, wie beim Stapel.
-			if (aliasApplicationExpansionsRemaining <= 0) {
-				resultContext.dependence++;
+			if (assignabilityExpansions.isExhausted()) {
 				return { assignable: 'unknown' };
 			}
-			aliasApplicationExpansionsRemaining--;
+			assignabilityExpansions.take();
 		}
 		aliasComparisonsInProgress.push({ args: sourceType, target: targetType });
 		try {
@@ -9346,7 +9254,7 @@ function checkAssignabilityByStructure(
 			const needsOpening = hasOwnReferences(targetType) || hasOwnReferences(sourceType);
 			const identity = needsOpening ? getOpeningIdentity(targetType) : undefined;
 			const paramsAssignability = checkAssignability(
-				identity ? identity.ParamsType : targetType.ParamsType,
+				identity ? identity.params.ParamsType : targetType.ParamsType,
 				identity ? openWithIdentity(sourceType.ParamsType, identity) : sourceType.ParamsType);
 			if (paramsAssignability.assignable === 'no') {
 				return paramsAssignability;
@@ -10468,7 +10376,7 @@ function optionalTypeGuardToString(type: CompileTimeType | undefined, indent: nu
 }
 
 function arrayTypeToString(
-	array: CompileTimeType[],
+	array: readonly CompileTimeType[],
 	indent: number,
 	depth: number,
 	suppressAlias: boolean,

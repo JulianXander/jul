@@ -4072,6 +4072,42 @@ app = make()
 		expectCheck(`${make}app/ui/counter/value$.complete()`);
 	});
 	// Beide beschreiben dieselben Werte, die Wahl der einfacheren Schreibweise steigt in beide ab.
+	// Fängt kein Zweig nachweislich den Rest, liefert das branching dort Error.
+	it('Kopf, der an einem Parameter hängt, ohne Auffangzweig: Error im Ergebnis', () => {
+		expectErrorCodes(`f = (a: Integer b: Integer) :> Integer => (b) ?
+	[GreaterInteger(a)] => 1`, [ErrorCode.returnTypeMismatch]);
+	});
+	it('Kopf, der an einem Parameter hängt, und sein Gegenteil: vollständig', () => {
+		expectErrorCodes(`f = (a: Integer b: Integer) :> Integer => (b) ?
+	[GreaterInteger(a)] => 1
+	[Not(GreaterInteger(a))] => 2`, []);
+	});
+	it('Kopf List(Integer) für List(Any) ohne Auffangzweig: Error im Ergebnis', () => {
+		expectErrorCodes(`f = (a: List(Any)) :> Integer => (a) ?
+	[List(Integer)] => 1`, [ErrorCode.returnTypeMismatch]);
+	});
+	it('Kopf mit engerem Feld für ein Feld vom Typ Any ohne Auffangzweig: Error im Ergebnis', () => {
+		expectErrorCodes(`f = (a: [x: Any]) :> Integer => (a) ?
+	[[x: Integer]] => 1`, [ErrorCode.returnTypeMismatch]);
+	});
+	// Während Node geprüft wird, steht sein Typ noch nicht fest. Im Schnitt darf er deshalb nicht wegfallen.
+	it('And mit dem Typ, der gerade definiert wird: beide Seiten zählen', () => {
+		expectErrorCodes(`Node = [value: Or([] And(Node Integer))]
+a: Node = [value = 1]`, [ErrorCode.definitionTypeMismatch]);
+	});
+	it('And mit dem Typ, der gerade definiert wird, über eine Typfunktion', () => {
+		expectErrorCodes(`WholePart = (T: Type) => And(T Integer)
+Node = [value: Or([] WholePart(Node))]
+a: Node = [value = 1]`, [ErrorCode.definitionTypeMismatch]);
+	});
+	it('And mit dem Typ, der gerade definiert wird, und Grenzen um eine einzige Zahl', () => {
+		expectErrorCodes(`Node = [value: Or([] And(Node GreaterInteger(1) LessInteger(3)))]
+a: Node = [value = 2]`, [ErrorCode.definitionTypeMismatch]);
+	});
+	it('And mit dem Typ, der gerade definiert wird: ein passender Wert bleibt erlaubt', () => {
+		expectErrorCodes(`Node = [value: Integer next: Or([] And(Node Not([])))]
+a: Node = [value = 1 next = [value = 2 next = []]]`, []);
+	});
 	it('zwei rekursive Typen mit derselben Menge in verschiedener Schreibweise in einem Or', () => {
 		expectCheck(`First = [value: Or(1 LessInteger(1)) next: Or([] First)]
 Second = [value: LessInteger(2) next: Or([] Second)]

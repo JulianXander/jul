@@ -16,6 +16,7 @@ Language Servers zusammen, `typecheck` und `check-runtime-purity` laufen getrenn
 | Property-Tests | Verstöße gegen eine Regel, die für alle Werte gilt (Typalgebra-Gesetze, JSON hin und zurück, Rechnen), an 500 erzeugten Fällen je Eigenschaft mit festem Seed | in der Suite |
 | Differenztest | ein `branching`, das der Emitter vereinfacht und das anders entscheidet als `_branch` | in der Suite |
 | Soundness-Test | ein fehlerfrei geprüftes Programm, dessen Ergebnis nicht zu seinem Typ passt oder das wirft, an 150 erzeugten Programmen | in der Suite |
+| Cache-Prüfung | ein vorläufiges Ergebnis der Typalgebra, das trotzdem gemerkt wurde: Nach jedem Test wird jedes gemerkte neu berechnet (`JUL_VERIFY_RESULT_CACHES` in `test-setup.mjs`). Längenterme vergleicht sie nicht | in der Suite |
 | Checker-Snapshot | geänderte Typen und Meldungen auf `jul-examples` | in der Suite |
 | Zähler-Gate | mehr Rechenschritte im Checker, unabhängig von der Uhr | in der Suite |
 | Erzeugtes JS | ungültiges JS, in fehlerfreiem Code auch einen Namen, den niemand definiert, ohne es auszuführen, für die Codebeispiele von `expectCheck` und `expectErrorCodes` und für `jul-examples` | in der Suite |
@@ -102,10 +103,5 @@ der Bereiche und nur bei gleicher Stichprobengröße.
   etwas Falsches, fällt das in einem Programmteil, den kein Generator schreibt, nicht auf.
 - **Lücken im Emitter werden zu `undefined`.** Trifft er einen Knoten, den der Checker hätte melden müssen, ist das JS
   gültig, und keine Prüfung schlägt an. `import` im Rumpf einer Funktion war so ein Fall.
-- **Kopf, der an einem Parameter hängt** (`[GreaterInteger(a)]`): gilt ohne Auffangzweig als erschöpfend, der mögliche
-  `Error` fehlt im Typ.
-- **Branching über einen Typ, der `Any` enthält** (`List(Any)` mit dem Kopf `[List(Integer)]`): gilt ohne
-  Auffangzweig als erschöpfend. Der `Error` eines Werts, den kein Zweig nimmt, fehlt dann im Typ. Bei `Any` selbst
-  steht er darin.
 - **Bekannte falsche Typen,** die der Generator ebenfalls auslässt, stehen unter „Soundness-Lücken“ in
   [wip/typsystem-audit.md](wip/typsystem-audit.md).
