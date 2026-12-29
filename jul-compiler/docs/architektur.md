@@ -40,7 +40,9 @@ Zwischen den Schritten liegen vier Datenstrukturen:
 - **`IrModule`** (`lowering/ir.ts`): die Zwischendarstellung einer Datei, ein Baum aus Anweisungen und
   Ausdrücken. Die Sprachlogik ist darin entschieden: Reihenfolge der Auswertung, Verzweigungen,
   Endrekursion, Listenschleifen, Zuordnung der Argumente. Dem Backend bleiben Namen, Klammern und die
-  Wahl der Operatoren. Sie lebt nur, bis das JS der Datei erzeugt ist.
+  Wahl der Operatoren. Sie lebt nur, bis das JS der Datei erzeugt ist. Für ein Backend, bei dem der Typ die
+  Darstellung eines Werts bestimmt, macht `insertConversions` daraus ein `ConvertedIrModule`, in dem jeder Wechsel
+  des Typs als `convert` dasteht. Der JS-Build ruft das nicht auf, der Prüfer schon.
 
 ## Bausteine quer zur Pipeline
 
@@ -67,7 +69,7 @@ des Constant Folding, die Typalgebra nutzen zu viele Stellen für einen Pfeil:
 | `parser/` | Quelltext → Syntaxbaum. JUL zeilen- und einrückungsbasiert, dazu `.json`, `.yaml`, `.ts` und `.js` in denselben Baum. Anweisungen in Kommentaren (`#ignore`). |
 | `project/` | Laden eines Projekts: `loadFile`/`recheckFile`, Auflösen von Importen (`module-resolver.ts`), der `ProjectHost` als einziger Zugang zu Dateien. `node-host.ts` ist der Host fürs Dateisystem, `createInMemoryHost` der für Tests und Browser. |
 | `checker/` | Typprüfung und alles, was dafür am Typ hängt: Typalgebra, Branch-Dispatch, Constant Folding, Stream-Lebensdauer, Regex-Analyse, Referenzindex für den Language Server. |
-| `lowering/` | Syntaxbaum + `CheckResult` → Zwischendarstellung (`ir.ts`), in der die Sprachlogik für jedes Backend schon entschieden ist, dazu ihr Prüfer (`verify-ir.ts`, nur in Tests und Fuzzer). |
+| `lowering/` | Syntaxbaum + `CheckResult` → Zwischendarstellung (`ir.ts`), in der die Sprachlogik für jedes Backend schon entschieden ist, dazu der Durchgang, der jeden Typwechsel sichtbar macht (`insert-conversions.ts`), und der Prüfer (`verify-ir.ts`), beide nur in Tests und Fuzzer. |
 | `emitter/` | Zwischendarstellung → JS (`ir-to-js.ts`), der Weg dorthin je Modul (`emitter.ts`, `emit-file.ts`), Bündeln samt Importen fremder Module (`bundler.ts`). |
 | `runtime/` | `runtime.ts` (Laufzeit-Helper und Builtins), `test-runtime.ts`, `core-lib.jul` (Standardbibliothek in JUL), `runtime-shaking.ts` (schneidet die Runtime aufs Benutzte zu). |
 | `testing/` | Bausteine für `jul test`, die auch im Browser laufen: Coverage, Stack-Positionen. |

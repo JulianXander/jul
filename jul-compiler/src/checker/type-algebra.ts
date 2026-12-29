@@ -475,6 +475,8 @@ const intersectionCache = new TypeListCache<CompileTimeType>(createNormalizedInt
 /** Das Ergebnis von upperBoundOf je Typ. Bei einem Typ ohne Platzhalter ist es der Typ selbst. */
 const resolvedTypes = new TypeCache<CompileTimeType, CompileTimeType>(
 	type => traversePlaceholdersUncached(type, undefined), isSameTypeResult);
+/** Das Ergebnis von getErasedType je Typ. */
+const erasedTypes = new TypeCache<CompileTimeType, CompileTimeType>(eraseTypeUncached, isSameTypeResult);
 /** Wie resolvedTypes, aber nach unten genähert: an einer Stelle, an der sich die Richtung umkehrt. */
 const lowerResolvedTypes = new TypeCache<CompileTimeType, CompileTimeType>(
 	type => traversePlaceholdersUncached(type, lowerRootContext), isSameTypeResult);
@@ -7914,6 +7916,98 @@ export function getResolvedUpperBound(rawType: CompileTimeType): UpperBoundViewO
 export function getUpperBoundChoices(rawType: CompileTimeType): UpperBoundView[] {
 	return getResolvedChoices(upperBoundOf(rawType))
 		.filter(choice => choice.julType !== 'never') as UpperBoundView[];
+}
+
+/**
+ * Der Typ, den ein Wert zur Laufzeit trägt, für die Zwischendarstellung (lowering/): Was für jeden Aufruf anders ist,
+ * fehlt darin. Ein Verweis auf einen Parameter wird überall zu dessen Schranke, auch in der Signatur eines Funktionstyps
+ * und dort ohne Rücksicht auf die Richtung (anders als upperBoundOf): Der Rumpf hat für alle Aufrufer nur eine Fassung.
+ * Längen, Schlüssel und Bedingungen, die an ihnen hängen, fallen weg, ebenso die Namen der Parameter und die Reinheit.
+ */
+export function getErasedType(rawType: CompileTimeType): UpperBoundView {
+	return erasedTypes.get(rawType) as UpperBoundView;
+}
+
+function eraseTypeUncached(rawType: CompileTimeType): CompileTimeType {
+	const erase = (type: CompileTimeType): CompileTimeType => erasedTypes.get(type);
+	if (isOperationType(rawType)) {
+		const bound = upperBoundOf(rawType);
+		return isOperationType(bound)
+			? builtinAny
+			: erase(bound);
+	}
+	switch (rawType.julType) {
+		case 'parameterReference': {
+			const bound = getParameterUpperBound(rawType);
+			return bound
+				? erase(bound)
+				: builtinAny;
+		}
+		case 'function':
+			return createCompileTimeFunctionType(
+				erase(getOpenedParamsType(rawType)),
+				erase(openWithVariables(rawType, rawType.ReturnType)),
+				'unknown');
+		case 'parameters': {
+			const eraseParameter = ({ type }: Parameter): Parameter => ({ name: unnamedParameterName, type: type ? erase(type) : builtinAny });
+			return createParametersType(rawType.singleNames.map(eraseParameter), rawType.rest && eraseParameter(rawType.rest));
+		}
+		case 'list':
+			return createCompileTimeListType(erase(rawType.ElementType));
+		case 'tuple':
+			return createCompileTimeTupleType(rawType.ElementTypes.map(erase));
+		case 'dictionary':
+			return createCompileTimeDictionaryType(erase(rawType.ElementType), rawType.aliasName);
+		case 'dictionaryLiteral': {
+			const fields = mapFieldTypes(rawType.Fields, erase);
+			return Object.keys(fields).every(name => fields[name]!.type === rawType.Fields[name]!.type)
+				? rawType
+				: createCompileTimeDictionaryLiteralType(fields, rawType.complete, rawType.declaration, rawType.aliasName);
+		}
+		case 'stream':
+			return createCompileTimeStreamType(erase(rawType.ValueType), rawType.finite);
+		case 'typeOf':
+			return createCompileTimeTypeOfType(erase(rawType.value));
+		case 'or': {
+			const choices = rawType.ChoiceTypes.map(erase);
+			return elementsEqual(choices, rawType.ChoiceTypes)
+				? rawType
+				: createNormalizedUnionType(choices);
+		}
+		case 'and': {
+			const choices = rawType.ChoiceTypes.map(erase);
+			if (elementsEqual(choices, rawType.ChoiceTypes)) {
+				return rawType;
+			}
+			// Meist bleibt von einem Index bis zur Länge einer Liste nur ein Glied, das Normalisieren wäre dafür teuer.
+			const [choice, ...others] = choices.filter(({ julType }) => julType !== 'any');
+			return choice && !others.length
+				? choice
+				: createNormalizedIntersectionType(choices);
+		}
+		case 'not':
+			// Ausgeschlossen ist nur, was für jeden Aufruf dasselbe ist.
+			return erase(rawType.SourceType) === rawType.SourceType
+				? rawType
+				: builtinAny;
+		case 'bound':
+			if (erase(rawType.Value) === rawType.Value) {
+				return rawType;
+			}
+			return rawType.Family === 'integer'
+				? builtinInteger
+				: builtinFloat;
+		case 'lengthOf':
+			return builtinInteger;
+		case 'keyOf':
+			return builtinText;
+		case 'alias':
+		case 'indexRange':
+		case 'predicate':
+			return upperBoundOf(rawType);
+		default:
+			return rawType;
+	}
 }
 
 //#endregion Antworten über einen rohen Typ

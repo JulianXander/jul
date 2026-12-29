@@ -37,6 +37,7 @@ export function getOperands(expression: IrExpression): readonly IrExpression[] {
 		case 'field':
 		case 'element':
 			return [expression.source];
+		case 'convert':
 		case 'test':
 		case 'unmatched':
 		case 'lazyType':
@@ -49,6 +50,13 @@ export function getOperands(expression: IrExpression): readonly IrExpression[] {
 		case 'assert':
 			return [expression.condition, expression.message];
 	}
+}
+
+/** Der Wert selbst, ohne die Wechsel seines Typs */
+export function withoutConversions(expression: IrExpression): Exclude<IrExpression, { kind: 'convert'; }> {
+	return expression.kind === 'convert'
+		? withoutConversions(expression.value)
+		: expression;
 }
 
 /** Der Wert eines Elements, auch der eines Spreads */

@@ -273,7 +273,11 @@ nicht exportiert. Nach außen gibt sie rohe Typen und Antworten über einen rohe
 eines offenen Typs braucht, bekommt sie als Zugriffe auf genau diesen Wert beschrieben
 (`describeCollectionByAccesses`), so ein Typ darf gespeichert werden. Nur zum Lesen verlassen Sichten
 die Typalgebra mit der Marke: die Zweige der Schranke (`getUpperBoundChoices`), die Schranke ohne Alias
-(`getResolvedUpperBound`) und der Nachschlagetyp (`getLookupType`).
+(`getResolvedUpperBound`), der Nachschlagetyp (`getLookupType`) und der ausgelöschte Typ (`getErasedType`).
+
+**Der ausgelöschte Typ** sagt, was ein Wert zur Laufzeit ist, für die Zwischendarstellung: Schranke statt Verweis auf einen
+Parameter, ohne offene Längen und Schlüssel, Parameternamen und Reinheit. Er löst auch in Funktionssignaturen zur Schranke auf,
+ohne Varianz, taugt also nicht für die Frage, ob etwas passt.
 
 **Die Sicht ist nur mit Varianz eine obere Schranke.** Unter `Not` und an der Parameterposition
 eines Funktionstyps kehrt sich die Richtung um. Die Traversierung trägt die Richtung der Stelle

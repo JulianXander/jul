@@ -24,7 +24,7 @@ Nummern wie in [typsystem-audit.md](typsystem-audit.md).
 |---|---|---|
 | 1 Caches bei jeder Prüfung geleert | keine, betrifft nur den Editor | unabhängig |
 | 2 Vergleiche rekursiver Typen ungecacht | keine | unabhängig |
-| 3 Zuweisbarkeit führt Nutzercode aus | Gefaltet wird mit der JS-Laufzeit. Rechnet native anders, hängt ein Ergebnis davon ab, ob gefaltet wurde | mit der Zwischendarstellung (A1) |
+| 3 Zuweisbarkeit führt Nutzercode aus | Gefaltet wird mit der JS-Laufzeit. Rechnet native anders, hängt ein Ergebnis davon ab, ob gefaltet wurde | offen, jetzt möglich (A1 ist erledigt) |
 | 5 Anzeigedaten im Interning-Schlüssel | Gleiche Records mit verschiedenem Aliasnamen sind zwei Typen und bekämen zwei Layouts. Ein eigener Schlüssel fürs Layout genügt | mit dem Backend |
 
 ## Sprachregeln, die heute aus JS kommen
@@ -116,12 +116,12 @@ Branch-Tests, wegfallende `assert`. Das JS-Backend (`ir-to-js.ts`) ist das erste
 
 ### A2 Übergänge zwischen Typen stehen nirgends
 
+Erledigt: `insertConversions` (`src/lowering/`) setzt `convert` an jeden Übergang, der Prüfer verlangt ihn. Entscheidungen und Zahlen stehen in
+[entscheidungen.md](../entscheidungen.md), „Typwechsel als eigener Durchgang über die Zwischendarstellung“.
+
 Geht ein Wert von einem Typ in einen anderen über (`Integer` an `Any`, einstelliger Callback an einen zweistelligen Parameter),
 muss native verpacken oder die Stelligkeit anpassen. JS braucht nichts davon. Prüfen muss native nichts: Ein unbewiesener Übergang
 (`Any` an `Integer`) ist ein Fehler.
-
-**Vorschlag:** Der Checker schreibt je Übergang Quelle und Ziel ins `CheckResult`, die Zwischendarstellung liest sie dort. Ausgearbeitet in
-[zwischendarstellung.md](zwischendarstellung.md), Schritt 6.
 
 ### A3 Die core-lib hängt an einer JS-Runtime
 
@@ -172,6 +172,5 @@ Der Plan dafür steht in [r36s-target.md](r36s-target.md).
 ## Vorgeschlagene Reihenfolge
 
 1. A3, Schritt 1 (erledigt).
-2. A1 und A4 (erledigt), dann A2 ([zwischendarstellung.md](zwischendarstellung.md)), nur mit JS als Ziel.
-   Danach über Audit-Punkt 3 entscheiden: Falten auf der Zwischendarstellung statt auf erzeugtem JS.
+2. A1, A2 und A4 (erledigt), nur mit JS als Ziel. Danach über Audit-Punkt 3 entscheiden: Falten auf der Zwischendarstellung statt auf erzeugtem JS.
 3. A5 und A6, dann ein erster nativer Durchstich mit einem Programm ohne Streams, Regex und Netz.

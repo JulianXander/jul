@@ -47,8 +47,8 @@ Jeder Schritt endet mit etwas, das läuft.
 1. **Durchstich ohne JUL.** Ein von Hand geschriebenes C-Programm mit SDL2: farbiges Bild, eine Taste ändert die Farbe, eine beendet.
    Gebaut mit `zig cc`, gestartet über ein Startskript in `/roms/ports`. Nebenbei notieren: `ldd --version`, SDL2-Version, freier
    Speicher, Tastennamen. *Klärt alle Unbekannten des Geräts, bevor am Compiler etwas gebaut wird.*
-2. **Vorarbeiten** aus [native-vorbereitung.md](native-vorbereitung.md), alles vor dem nativen Durchstich. Vor allem die
-   Zwischendarstellung, aus der C entsteht.
+2. **Vorarbeiten** aus [native-vorbereitung.md](native-vorbereitung.md), alles vor dem nativen Durchstich. Die
+   Zwischendarstellung, aus der C entsteht, ist fertig.
 3. **Ziel `native` in der Config:** `platform: native` mit Betriebssystem und Prozessor. Fehler melden für `.ts`/`.js`, `runJs` und alles
    andere, was es nativ nicht gibt. Fehler im Code halten den Build für dieses Ziel auf.
 4. **Kleinste Sprache nativ:** Integer, Boolean, Text, Funktionen, Verzweigung, `log`. Integer mit 64 Bit, bei Überlauf
@@ -62,6 +62,22 @@ Jeder Schritt endet mit etwas, das läuft.
 8. **Erstes Spiel:** Tic-Tac-Toe aus `jul-examples` mit eigener Oberfläche für 640×480.
 9. **Paket:** Der Build legt Startskript und Ordner fertig zum Kopieren ab, mit Protokoll in `log.txt`.
 
+## Was die Zwischendarstellung für C noch offen lässt
+
+Der Ablauf überträgt sich eins zu eins (von Hand an einem Beispiel probiert, nicht kompiliert): `compute` wird eine Deklaration mit Block,
+`leave` ein `goto`, `convert` das Ein- oder Auspacken. Offen ist:
+
+- **Reihenfolge der Argumente.** C legt sie nicht fest. Das Backend braucht einen Durchgang, der Aufrufe in Variablen zieht.
+- **`unmatched` liefert in JS einen Error als Wert,** auch wo der Typ `Text` verspricht. Nativ muss es abbrechen.
+- **`runtimeParameters` hängt an jeder Funktion mit Parametertypen,** auch wenn niemand sie als Prädikat verwendet. Nativ wäre
+  das je Funktion ein Typobjekt.
+- **`captures` fehlt.** C braucht für Closures die Variablen von außen, sie lassen sich aus dem Baum berechnen.
+- **Generische Funktionen:** Ein Wert vom Typ `T` hat keine feste Darstellung. `convert` macht den Übergang am Aufruf sichtbar, zu
+  entscheiden ist, ob verpackt oder je Typ eine Fassung erzeugt wird.
+- **Container:** `List(Integer)` an `List(Or(Integer Text))` ist eine Kopie, wenn die Zahlen unverpackt in der Liste liegen. In yugioh
+  sind es 639 von 9780 Übergängen, wie oft sie laufen, ist nicht gemessen. Eine als Schleife geschriebene Listenfunktion baut
+  ihre Liste im eigenen Typ und wandelt sie danach als Ganzes um, dort ließe sich gleich im verlangten bauen.
+
 ## Offene Entscheidungen
 
 | Frage | Tendenz | Fällig vor |
@@ -73,7 +89,6 @@ Jeder Schritt endet mit etwas, das läuft.
 
 ## Risiken
 
-- **Die Zwischendarstellung ist der größte Teil der Arbeit** und bringt für sich genommen nichts Sichtbares.
 - **Falsche Typen werden zu Speicherfehlern.** Jede Lücke im Checker wiegt nativ schwerer. Unbewiesene Stellen sind
   deshalb Fehler, und jeder Fehler hält den Build auf (S5 im Audit).
 - **Der Prozessor ist schwach.** Ob die KI von yugioh dort spielbar ist, weiß erst Schritt 6.

@@ -8,11 +8,28 @@ import { type BundleEmitOptions, irModuleToJs } from '../emitter/ir-to-js.js';
 // Lädt die core-lib für den Checker
 import '../project/node-host.js';
 import { createInMemoryHost, loadFile } from '../project/project-loader.js';
-import { builtinEmpty, builtinInteger, builtinText, type ParsedFile, type ParseFunctionLiteral, type ParseListLiteral, type ParseSingleDefinition } from '../syntax-tree.js';
+import {
+	builtinAny,
+	builtinEmpty,
+	builtinInteger,
+	builtinNever,
+	builtinText,
+	type CompileTimeType,
+	createCompileTimeDictionaryLiteralType,
+	createCompileTimeFunctionType,
+	createCompileTimeListType,
+	createCompileTimeTupleType,
+	createParametersType,
+	type ParsedFile,
+	type ParseFunctionLiteral,
+	type ParseListLiteral,
+	type ParseSingleDefinition,
+} from '../syntax-tree.js';
 import { reportAtCaller, standaloneModule } from '../test-util.js';
-import type { IrExpression, IrFunction, IrModule, IrStatement, IrVariable } from './ir.js';
+import type { ConvertedIrModule, IrExpression, IrFunction, IrModule, IrStatement, IrVariable } from './ir.js';
 import { hasNoEffect } from './ir-util.js';
 import { lowerModule, type LoweringOptions } from './lower.js';
+import { anyValueType, getBuiltListType, positionType } from './value-types.js';
 import { findIrProblems } from './verify-ir.js';
 
 /** Jede importierte Datei: eigene unter $$m1, fremde unter $$require(1) */
@@ -2295,19 +2312,28 @@ var $$m0 = { f };`);
 
 describe('findIrProblems', () => {
 	const position = { startRowIndex: 0, startColumnIndex: 0 };
-	const variable: IrVariable = { name: 'a', isGenerated: false };
+	const createVariable = (name: string, type: CompileTimeType = builtinInteger): IrVariable => ({ name: name, isGenerated: true, type: type });
+	const variable: IrVariable = { ...createVariable('a'), isGenerated: false };
 	const one: IrExpression = { kind: 'constant', type: builtinInteger, value: 1n };
+	const text: IrExpression = { kind: 'text', type: builtinText, parts: ['a'] };
 	const variableValue: IrExpression = { kind: 'variable', type: builtinInteger, variable: variable };
 	const define = (value: IrExpression): IrStatement => ({ kind: 'define', position: position, variable: variable, value: value });
 	const evaluate = (value: IrExpression): IrStatement => ({ kind: 'evaluate', position: position, value: value });
 	const returnStatement = (value: IrExpression): IrStatement => ({ kind: 'return', position: position, value: value });
-	const createFunction = (irFunction: Partial<IrFunction>): IrExpression => ({
-		kind: 'function',
-		type: builtinInteger,
-		function: { parameters: [], body: [returnStatement(one)], isRepeated: false, ...irFunction },
-	});
+	const createFunction = (irFunction: Partial<IrFunction>, returnType: CompileTimeType = builtinInteger): IrExpression => {
+		const { parameters = [] } = irFunction;
+		return {
+			kind: 'function',
+			type: createCompileTimeFunctionType(
+				createParametersType(parameters.map(parameter => ({ name: parameter.name!, type: parameter.type }))),
+				returnType,
+				'pure'),
+			function: { parameters: parameters, body: [returnStatement(one)], isRepeated: false, ...irFunction },
+		};
+	};
 	const createIf = (body: IrStatement[]): IrStatement => ({ kind: 'if', position: position, condition: one, body: body });
 	const nope: IrExpression = { kind: 'builtin', type: builtinInteger, name: 'nope' };
+	const anyNope: IrExpression = { ...nope, type: builtinAny };
 	const expectProblems = reportAtCaller((
 		statements: IrStatement[],
 		problems: string[],
@@ -2315,7 +2341,14 @@ describe('findIrProblems', () => {
 		value?: IrModule['value'],
 		counterIds?: IrModule['counterIds'],
 	) => {
-		const module: IrModule = { filePath: 'main.jul', statements: statements, exports: exports, value: value, counterIds: counterIds };
+		const module: ConvertedIrModule = {
+			filePath: 'main.jul',
+			statements: statements,
+			exports: exports,
+			value: value,
+			counterIds: counterIds,
+			areConversionsExplicit: true,
+		};
 		expect(findIrProblems(module, { isBuiltin: name => Object.hasOwn(builtInSymbols, name) })).to.deep.equal(problems);
 	});
 
@@ -2335,7 +2368,7 @@ describe('findIrProblems', () => {
 		expectProblems([evaluate(variableValue)], ['variable a is not defined']);
 	});
 	it('gleichnamige andere Variable zählt nicht', () => {
-		expectProblems([define(one), evaluate({ kind: 'variable', type: builtinInteger, variable: { name: 'a', isGenerated: false } })], ['variable a is not defined']);
+		expectProblems([define(one), evaluate({ kind: 'variable', type: builtinInteger, variable: { ...variable } })], ['variable a is not defined']);
 	});
 	it('zweimal definiert', () => {
 		expectProblems([define(one), define(one)], ['variable a is defined twice']);
@@ -2347,7 +2380,7 @@ describe('findIrProblems', () => {
 	});
 	it('Parameter in den Laufzeittypen nur, wenn der Typ von ihm abhängt', () => {
 		const createWithType = (dependencies: IrVariable[]) => createFunction({
-			parameters: [variable, { name: 'b', isGenerated: false }],
+			parameters: [variable, createVariable('b')],
 			runtimeParameters: { kind: 'parameters', single: [{ name: 'b', type: variableValue, typeDependencies: dependencies }] },
 		});
 		expectProblems([evaluate(createWithType([variable]))], []);
@@ -2376,13 +2409,13 @@ describe('findIrProblems', () => {
 		expectProblems([createIf([define(one), evaluate(variableValue)]), evaluate(variableValue)], ['variable a is not defined']);
 	});
 	it('Schleife: Element, Index und next', () => {
-		const list: IrVariable = { name: 'list', isGenerated: true };
-		const index: IrVariable = { name: 'index', isGenerated: true };
+		const list = createVariable('list', createCompileTimeListType(builtinInteger));
+		const index = createVariable('index', positionType);
 		const createLoop = (body: IrStatement[]): IrStatement =>
 			({ kind: 'forEach', position: position, list: list, element: variable, index: index, body: body });
-		const defineList: IrStatement = { kind: 'define', position: position, variable: list, value: one };
+		const defineList: IrStatement = { kind: 'define', position: position, variable: list, value: { kind: 'list', type: createCompileTimeListType(builtinInteger), elements: [one] } };
 		const next: IrStatement = { kind: 'next', position: position };
-		const indexValue: IrExpression = { kind: 'variable', type: builtinInteger, variable: index };
+		const indexValue: IrExpression = { kind: 'variable', type: positionType, variable: index };
 		expectProblems([defineList, createLoop([evaluate(variableValue), evaluate(indexValue), createIf([next])])], []);
 		expectProblems([createLoop([])], ['variable list is not defined']);
 		expectProblems([defineList, createLoop([]), evaluate(variableValue)], ['variable a is not defined']);
@@ -2400,10 +2433,13 @@ describe('findIrProblems', () => {
 		expectProblems([evaluate(createFunction({ isRepeated: true }))], ['isRepeated does not match the body']);
 	});
 	it('append und builtList nur mit listBuilder', () => {
-		const append: IrStatement = { kind: 'append', position: position, builder: variable, value: one };
-		const built = evaluate({ kind: 'builtList', type: builtinInteger, builder: variable });
-		expectProblems([define({ kind: 'listBuilder', type: builtinInteger }), append, built], []);
-		expectProblems([define(one), append, built], ['variable a is not a listBuilder', 'variable a is not a listBuilder']);
+		const listType = createCompileTimeListType(builtinInteger);
+		const list = createVariable('a', listType);
+		const defineList = (value: IrExpression): IrStatement => ({ kind: 'define', position: position, variable: list, value: value });
+		const append: IrStatement = { kind: 'append', position: position, builder: list, value: one };
+		const built = evaluate({ kind: 'builtList', type: getBuiltListType(listType), builder: list });
+		expectProblems([defineList({ kind: 'listBuilder', type: listType }), append, built], []);
+		expectProblems([defineList({ kind: 'list', type: listType, elements: [] }), append, built], ['variable a is not a listBuilder', 'variable a is not a listBuilder']);
 	});
 	it('test nur mit einem Wert, den man wiederholen darf', () => {
 		const test = (value: IrExpression): IrStatement => evaluate({ kind: 'test', type: builtinInteger, test: { kind: 'always' }, value: value });
@@ -2423,15 +2459,16 @@ describe('findIrProblems', () => {
 		expectNested({ kind: 'call', type: type, callee: nope, arguments: [nope, { kind: 'spread', value: nope }] }, 3);
 		expectNested({ kind: 'or', type: type, operands: [one, nope] });
 		expectNested({ kind: 'conditional', type: type, condition: nope, then: nope, else: nope }, 3);
-		expectNested({ kind: 'match', type: type, arguments: nope, branches: [nope] }, 2);
+		expectNested({ kind: 'match', type: anyValueType, arguments: nope, branches: [nope] }, 2);
 		expectNested({ kind: 'unmatched', type: type, value: nope });
 		expectNested({ kind: 'test', type: type, test: { kind: 'always' }, value: nope });
 		expectNested({ kind: 'list', type: type, elements: [nope] });
 		expectNested({ kind: 'dictionary', type: type, fields: [{ kind: 'singleField', key: 'a', value: nope }] });
 		expectNested({ kind: 'dictionaryType', type: type, fields: [{ kind: 'spread', value: nope }] });
 		expectNested({ kind: 'combine', type: type, values: [nope] });
-		expectNested({ kind: 'field', type: type, source: nope, key: 'a' });
-		expectNested({ kind: 'element', type: type, source: nope, index: 1 });
+		expectNested({ kind: 'field', type: builtinAny, source: anyNope, key: 'a' });
+		expectNested({ kind: 'element', type: builtinAny, source: anyNope, index: 1 });
+		expectNested({ kind: 'convert', type: builtinAny, value: nope });
 		expectNested({ kind: 'lazyType', type: type, name: 'a', value: nope });
 		expectNested(createFunction({ runtimeParameters: { kind: 'collection', type: nope } }));
 		expectNested(createFunction({ runtimeParameters: { kind: 'parameters', single: [], rest: { name: 'a', type: nope, typeDependencies: [] } } }));
@@ -2441,7 +2478,8 @@ describe('findIrProblems', () => {
 			const isRepeated = body.some(({ kind }) => kind === 'restart');
 			expectProblems([evaluate(createFunction({ parameters: [variable], isRepeated: isRepeated, body: body }))], ['nope is not a builtin']);
 		});
-		const other: IrVariable = { name: 'b', isGenerated: true };
+		const other = createVariable('b');
+		const builder = createVariable('c', createCompileTimeListType(builtinInteger));
 		const assign: IrStatement = { kind: 'assign', position: position, variable: other, value: nope };
 		expectInBody([{ kind: 'define', position: position, variable: other, value: nope }, returnStatement(one)]);
 		expectInBody([{ kind: 'declare', position: position, variable: other, value: nope }, returnStatement(one)]);
@@ -2449,8 +2487,8 @@ describe('findIrProblems', () => {
 		expectInBody([{ kind: 'compute', position: position, variable: other, body: [assign] }, returnStatement(one)]);
 		expectInBody([{ kind: 'if', position: position, condition: nope, body: [] }, returnStatement(one)]);
 		expectInBody([
-			{ kind: 'define', position: position, variable: other, value: { kind: 'listBuilder', type: builtinInteger } },
-			{ kind: 'append', position: position, builder: other, value: nope },
+			{ kind: 'define', position: position, variable: builder, value: { kind: 'listBuilder', type: builder.type } },
+			{ kind: 'append', position: position, builder: builder, value: nope },
 			returnStatement(one),
 		]);
 		expectInBody([returnStatement(nope)]);
@@ -2496,13 +2534,99 @@ describe('findIrProblems', () => {
 			evaluate({ kind: 'measured', type: builtinInteger, measurement: 'copy', site: 'main.jul:1', value: nope }),
 		], ['nope is not a builtin', 'nope is not a builtin', 'nope is not a builtin']);
 	});
+	//#region Typen
+	it('Variable: Der Wert hat ihren Typ, Never passt überall', () => {
+		const wrong: IrStatement = { kind: 'assign', position: position, variable: variable, value: text };
+		expectProblems([define(text)], ['variable a needs Integer, but gets Text']);
+		expectProblems([{ kind: 'declare', position: position, variable: variable, value: one }, wrong], ['variable a needs Integer, but gets Text']);
+		expectProblems([define({ kind: 'convert', type: builtinInteger, value: text })], []);
+		expectProblems([define({ kind: 'unmatched', type: builtinNever, value: one })], []);
+		expectProblems([define(one), evaluate({ ...variableValue, type: builtinAny })], ['variable needs Integer, but gets Any']);
+		expectProblems([{ kind: 'define', position: position, variable: { ...variable, type: undefined }, value: one }], ['variable a has no type']);
+	});
+	it('convert wechselt den Typ', () => {
+		expectProblems([evaluate({ kind: 'convert', type: builtinInteger, value: one })], ['convert does not change Integer']);
+		const inner: IrExpression = { kind: 'convert', type: builtinAny, value: one };
+		expectProblems([evaluate({ kind: 'convert', type: builtinText, value: inner })], ['convert inside convert']);
+	});
+	it('Liste aus einer Schleife: Elemente und Ergebnis haben den Typ des Builders', () => {
+		const builder = createVariable('builder', createCompileTimeListType(builtinInteger));
+		const defineBuilder: IrStatement = { kind: 'define', position: position, variable: builder, value: { kind: 'listBuilder', type: builder.type } };
+		expectProblems([defineBuilder, { kind: 'append', position: position, builder: builder, value: text }], ['append needs Integer, but gets Text']);
+		expectProblems([defineBuilder, evaluate({ kind: 'builtList', type: builtinInteger, builder: builder })], ['builtList needs Or(Empty List(Integer)), but gets Integer']);
+	});
+	it('Verzweigung zur Laufzeit liefert Any, eine Messstelle den Typ ihres Werts', () => {
+		expectProblems([evaluate({ kind: 'match', type: builtinInteger, arguments: one, branches: [] })], ['match needs Any, but gets Integer']);
+		expectProblems([evaluate({ kind: 'measured', type: builtinText, measurement: 'copy', site: 'main.jul:1', value: one })], ['measured needs Integer, but gets Text']);
+	});
+	it('Destructuring: Jede Variable hat einen Typ', () => {
+		const untyped = { ...variable, type: undefined };
+		expectProblems([{ kind: 'destructure', position: position, value: one, fields: [{ variable: untyped, index: 0, key: 'a' }] }], ['variable a has no type']);
+	});
+	it('Funktion: Rückgabe, Parameter und restart haben die Typen der Signatur', () => {
+		expectProblems([evaluate(createFunction({ body: [returnStatement(text)] }))], ['return needs Integer, but gets Text']);
+		expectProblems([evaluate(createFunction({}, builtinText))], ['return needs Text, but gets Integer']);
+		expectProblems(
+			[evaluate({ ...createFunction({ parameters: [variable] }), type: createFunction({ parameters: [createVariable('a', builtinText)] }).type } as IrExpression)],
+			['parameter a needs Text, but gets Integer']);
+		expectProblems(
+			[evaluate(createFunction({ parameters: [variable], isRepeated: true, body: [{ kind: 'restart', position: position, arguments: [text] }] }))],
+			['restart needs Integer, but gets Text']);
+	});
+	it('Aufruf: Argumente und Ergebnis haben die Typen der Signatur, ohne bekannte Funktion Any', () => {
+		const callee = createFunction({ parameters: [variable] });
+		const createCall = (args: IrExpression[], type: CompileTimeType, calledFunction: IrExpression = callee): IrStatement =>
+			evaluate({ kind: 'call', type: type, callee: calledFunction, arguments: args });
+		const anyValue: IrExpression = { kind: 'convert', type: builtinAny, value: one };
+		expectProblems([createCall([one], builtinInteger)], []);
+		// Ein überzähliges Argument hat keinen Parameter.
+		expectProblems([createCall([one, text], builtinInteger)], []);
+		expectProblems([createCall([text], builtinInteger)], ['argument needs Integer, but gets Text']);
+		expectProblems([createCall([one], builtinAny)], ['call needs Integer, but gets Any']);
+		expectProblems([createCall([anyValue], builtinAny, anyValue)], []);
+		expectProblems([createCall([one], builtinInteger, anyValue)], ['call needs Any, but gets Integer', 'argument needs Any, but gets Integer']);
+		expectProblems(
+			[createCall([anyValue], builtinAny, { kind: 'convert', type: builtinAny, value: callee })],
+			['callee is converted although its function is known']);
+	});
+	it('Teile von Literalen haben den Typ ihrer Position', () => {
+		const createList = (type: CompileTimeType, elements: Extract<IrExpression, { kind: 'list'; }>['elements']): IrStatement =>
+			evaluate({ kind: 'list', type: type, elements: elements });
+		const pair = createCompileTimeTupleType([builtinInteger, builtinText]);
+		const spread = { kind: 'spread', value: anyNope } as const;
+		expectProblems([createList(pair, [one, text])], []);
+		expectProblems([createList(pair, [text, text])], ['list element needs Integer, but gets Text']);
+		expectProblems([createList(createCompileTimeListType(builtinInteger), [text])], ['list element needs Integer, but gets Text']);
+		// Nach einem Spread zählt ein Tupel von hinten.
+		expectProblems([createList(pair, [spread, one])], ['list element needs Text, but gets Integer', 'nope is not a builtin']);
+		const record = createCompileTimeDictionaryLiteralType({ a: { type: builtinInteger, optional: false } }, true);
+		const field = { kind: 'singleField', key: 'a', value: text } as const;
+		expectProblems([evaluate({ kind: 'dictionary', type: record, fields: [field] })], ['field needs Integer, but gets Text']);
+		// Der Spread danach kann es überschreiben.
+		expectProblems([evaluate({ kind: 'dictionary', type: record, fields: [field, spread] })], ['nope is not a builtin']);
+	});
+	it('Zugriff und bedingter Wert', () => {
+		const pair: IrExpression = { ...nope, type: createCompileTimeTupleType([builtinInteger, builtinText]) };
+		expectProblems([evaluate({ kind: 'element', type: builtinInteger, source: pair, index: 2 })], ['element needs Text, but gets Integer', 'nope is not a builtin']);
+		const record: IrExpression = { ...nope, type: createCompileTimeDictionaryLiteralType({ a: { type: builtinText, optional: false } }, true) };
+		expectProblems([evaluate({ kind: 'field', type: builtinInteger, source: record, key: 'a' })], ['field needs Text, but gets Integer', 'nope is not a builtin']);
+		expectProblems([evaluate({ kind: 'conditional', type: builtinInteger, condition: one, then: one, else: text })], ['conditional needs Integer, but gets Text']);
+		expectProblems([evaluate({ kind: 'conditional', type: builtinInteger, condition: one, then: text, else: one })], ['conditional needs Integer, but gets Text']);
+	});
+	it('Schleife: Element und Index haben die Typen der Liste', () => {
+		const list = createVariable('list', createCompileTimeListType(builtinText));
+		const defineList: IrStatement = { kind: 'define', position: position, variable: list, value: { kind: 'list', type: list.type, elements: [] } };
+		const loop: IrStatement = { kind: 'forEach', position: position, list: list, element: variable, index: createVariable('index'), body: [] };
+		expectProblems([defineList, loop], ['variable a needs Text, but gets Integer', 'variable index needs GreaterInteger(0), but gets Integer']);
+	});
+	//#endregion Typen
 	it('Export ohne Definition', () => {
 		expectProblems([], ['export a is not defined'], [variable]);
 	});
 	it('leere Verknüpfung, unpassendes Pattern, Element 0', () => {
 		expectProblems([evaluate({ kind: 'and', type: builtinInteger, operands: [] })], ['and without operands']);
 		expectProblems([evaluate({ kind: 'regex', type: builtinText, sources: [], patterns: [] })], ['regex needs one source more than patterns']);
-		expectProblems([evaluate({ kind: 'element', type: builtinText, source: one, index: 0 })], ['element 0 is out of range']);
+		expectProblems([evaluate({ kind: 'element', type: builtinAny, source: anyNope, index: 0 })], ['element 0 is out of range', 'nope is not a builtin']);
 	});
 });
 

@@ -10,16 +10,40 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Typwechsel als eigener Durchgang über die Zwischendarstellung (29.12.2026)
+
+- **Angenommen** (umgesetzt, `insert-conversions.ts`). Wo ein Wert an eine Stelle mit anderem Typ kommt, steht der Knoten `convert`: Argument,
+  Rückgabe, Variable, Teil eines Literals, eingeengte Variable, Callback mit weniger Parametern. JS braucht das nicht, in C ist es das
+  Ein- und Auspacken. Der Prüfer (`verify-ir.ts`) verlangt an jeder Stelle genau den Typ, den sie festlegt, ein vergessener Übergang
+  fällt also auf, bevor es ein zweites Backend gibt.
+- **Verworfen: schon beim Absenken umwandeln.** Jeder JS-Build zahlt dann für etwas, das er wegwirft: Emittieren von yugioh 178 statt 123 ms, im
+  kalten Prozess rund 450 statt 200 ms. Als eigener Durchgang, den nur Prüfer und typgebundene Backends aufrufen, bleibt es bei 116 ms.
+- **Verworfen: der Checker trägt jeden Übergang ins `CheckResult` ein.** Welchen Typ eine Stelle verlangt, steht schon in der
+  Zwischendarstellung (`value-types.ts`), es fehlten nur die Typen der Variablen.
+- **Gleich sind zwei Typen, wenn der Wert zur Laufzeit denselben trägt** (`getErasedType`): Verweise auf Parameter, offene Längen und Schlüssel,
+  Parameternamen und Reinheit zählen nicht. Aliasnamen auch nicht.
+- **`convert` steht nie in `convert`,** gewechselt wird immer vom Typ aus, mit dem der Wert entstanden ist. Sonst wird eine eingeengte Variable
+  erst in den engen Typ umgewandelt und am nächsten Aufruf wieder zurück. Aus demselben Grund liest ein Zugriff aus dem Record, wie er
+  ist, und wandelt nur das Feld um. Beides zusammen spart in yugioh 1592 von 11372 Übergängen.
+- **Literale entstehen gleich im verlangten Typ,** umgewandelt werden ihre Teile und nicht die fertige Liste.
+- **Ohne `convert`** bleiben Spread und Destructuring (dort wird ohnehin jedes Teil einzeln kopiert) und Builtins: Für sie gelten die Typen des
+  Aufrufs, das Backend wählt die passende Fassung.
+- **Gezählt in yugioh** (ohne Tests, statische Stellen): 9780 Übergänge, davon 4609 Konstanten, 3900 nur in eine Union hinein oder heraus,
+  639 mit einem Container, der innen anders ist, 632 übrige.
+
 ## Zwischendarstellung zwischen Checker und Backend (29.12.2026)
 
-- **Angenommen** (umgesetzt, offen ist nur `convert`, siehe [wip/zwischendarstellung.md](wip/zwischendarstellung.md)). Der geprüfte Syntaxbaum
-  wird in einen eigenen Baum abgesenkt (`lowering/`), aus dem das Backend JS schreibt (`ir-to-js.ts`). Der Emitter, der direkt aus dem
-  Syntaxbaum Strings zusammensetzte, ist gelöscht.
+- **Angenommen** (umgesetzt). Der geprüfte Syntaxbaum wird in einen eigenen Baum abgesenkt (`lowering/`), aus dem das Backend JS schreibt
+  (`ir-to-js.ts`). Der Emitter, der direkt aus dem Syntaxbaum Strings zusammensetzte, ist gelöscht.
 - **Begründung:** Endrekursion, Vorziehen, Kurzschluss, benannte Argumente und Listenschleifen braucht jedes Ziel, im alten Emitter waren sie mit
   JS-Text verwoben. Er entschied außerdem zweimal, ob ein Ausdruck Anweisungen braucht, und wo das nicht übereinstimmte, lief der Code
   in falscher Reihenfolge.
 - **Form:** ein Baum aus Anweisungen und Ausdrücken. Ein Ausdruck enthält nie eine Anweisung, ausgewertet wird von links nach rechts, jeder
   Wert trägt den Typ des Checkers. Variablen sind Objekte, Namen vergibt das Backend.
+- **Rechnungen und Vergleiche bleiben Aufrufe von Builtins.** Ob `add` ein Operator wird, entscheidet das Backend anhand der Operandentypen,
+  JS fragt nach 53 Bit, C nach 64. In der Darstellung steht so nichts, was nur für ein Ziel gilt.
+- **Vorziehen ohne Vorhersage:** Das Absenken eines Ausdrucks liefert Anweisungen und Wert. Hat ein späterer Operand Anweisungen, kommen die
+  früheren in Variablen, wenn man die Reihenfolge sonst merken könnte.
 - **Verworfen: jeder Operand ein Name oder eine Konstante (ANF).** JS bekäme für jeden Teilausdruck eine Variable oder müsste sie wieder
   einsetzen. Aus dem Baum lässt sich ANF für ein natives Backend mechanisch herstellen, umgekehrt nicht.
 - **Verworfen: Sprunggraph mit SSA.** JS bräuchte Schleifen und Verzweigungen zurück, optimieren können V8 und der C-Compiler selbst.

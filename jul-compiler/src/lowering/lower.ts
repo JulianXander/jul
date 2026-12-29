@@ -9,7 +9,10 @@ import {
 	builtinBoolean,
 	builtinEmpty,
 	builtinNever,
+	createCompileTimeFunctionType,
+	createCompileTimeListType,
 	createCompileTimeTypeOfType,
+	createParametersType,
 	discardName,
 	forEachChild,
 	type CompileTimeType,
@@ -49,6 +52,7 @@ import type {
 } from './ir.js';
 import { hasNoEffect } from './ir-util.js';
 import { replaceTailCalls } from './tail-calls.js';
+import { anyValueType, getBuiltListType, getCommonElementType, positionType } from './value-types.js';
 
 /**
  * Senkt den geprüften Syntaxbaum einer Datei in die Zwischendarstellung (ir.ts) ab. Wirft auch bei fehlerhaftem
@@ -109,7 +113,7 @@ export function lowerModule(checkResult: CheckResult, expressions: readonly Pars
 		measurements: options.measurements ?? [],
 	};
 	const scope = new Scope();
-	defineVariables(expressions, scope);
+	defineVariables(expressions, scope, file);
 	const lastExpression = julHasDefaultExport([...expressions])
 		? expressions.at(-1)
 		: undefined;
@@ -140,8 +144,8 @@ export function lowerFoldedFunction(checkResult: CheckResult, literal: ParseFunc
 	const scope = new Scope();
 	const { parent } = literal;
 	const variable = parent?.type === 'definition' && parent.value === literal
-		? scope.define(parent.name.name)
-		: createVariable('folded');
+		? scope.define(parent.name.name, undefined)
+		: createVariable('folded', undefined);
 	return {
 		variable: variable,
 		function: lowerFunction(literal, { file: file, scope: scope, position: literal, statements: undefined }, true),
@@ -149,7 +153,7 @@ export function lowerFoldedFunction(checkResult: CheckResult, literal: ParseFunc
 }
 
 /** Der Typ eines Ausdrucks, undefined auch mitten in der Prüfung */
-function getType(expression: ParseExpression | ParseParameterField, { checkResult, isChecked }: FileContext): CompileTimeType | undefined {
+function getType(expression: PositionedExpression, { checkResult, isChecked }: FileContext): CompileTimeType | undefined {
 	return isChecked
 		? getTypeInfo(checkResult, expression)?.type
 		: undefined;
@@ -163,8 +167,8 @@ class Scope {
 
 	constructor(private readonly parent?: Scope) { }
 
-	define(name: string): IrVariable {
-		const variable: IrVariable = { name: name, isGenerated: !!this.find(name) };
+	define(name: string, type: CompileTimeType | undefined): IrVariable {
+		const variable: IrVariable = { name: name, isGenerated: !!this.find(name), type: type };
 		this.variables.set(name, variable);
 		return variable;
 	}
@@ -175,18 +179,18 @@ class Scope {
 }
 
 /** purpose sagt, wozu die Variable dient, und steht im Namen, den das Backend vergibt. */
-function createVariable(purpose: string): IrVariable {
-	return { name: purpose, isGenerated: true };
+function createVariable(purpose: string, type: CompileTimeType | undefined): IrVariable {
+	return { name: purpose, isGenerated: true, type: type };
 }
 
 /** Vorab, weil eine Funktion auch nennen darf, was nach ihr definiert ist */
-function defineVariables(expressions: readonly ParseExpression[], scope: Scope): void {
+function defineVariables(expressions: readonly ParseExpression[], scope: Scope, file: FileContext): void {
 	for (const expression of expressions) {
 		if (expression.type === 'definition' && bindsName(expression)) {
-			scope.define(expression.name.name);
+			scope.define(expression.name.name, getType(expression, file));
 		}
 		if (expression.type === 'destructuring') {
-			expression.fields.fields.filter(bindsName).forEach(field => scope.define(field.name.name));
+			expression.fields.fields.filter(bindsName).forEach(field => scope.define(field.name.name, getType(field, file)));
 		}
 	}
 }
@@ -310,7 +314,7 @@ function lowerImport(statement: ImportStatement, { file, scope, position }: Plac
  * zählt die Durchläufe eines Funktionsliterals, das keine eigene Funktion wird.
  */
 function lowerBody(expressions: readonly ParseExpression[], scope: Scope, file: FileContext, exit: Exit, counterId?: number): IrStatement[] {
-	defineVariables(expressions, scope);
+	defineVariables(expressions, scope, file);
 	const statements = expressions.flatMap((expression, index) => {
 		const place: StatementPlace = { file: file, scope: scope, position: expression, statements: [] };
 		if (index < expressions.length - 1) {
@@ -343,9 +347,8 @@ function lowerResult(expression: ParseExpression, place: StatementPlace, exit: E
 			const variable = expression.name.name === discardName
 				? undefined
 				: scope.find(expression.name.name);
-			const type = expression.value && getType(expression.value, file);
 			statements.push(...lowerDefinition(expression, place));
-			pushExit(exit, variable ? { kind: 'variable', type: type, variable: variable } : missing, place);
+			pushExit(exit, variable ? readVariable(variable) : missing, place);
 			return;
 		}
 		case 'destructuring':
@@ -458,7 +461,7 @@ function lowerCompound(compound: Compound, type: CompileTimeType | undefined, pl
 		return getExitValue(body, type) ?? createImmediateCall(body, compound.receiverName, type);
 	}
 	const inputs = lowerOperands(compound.inputs, place);
-	const variable = createVariable('result');
+	const variable = createVariable('result', type);
 	const body: IrStatement[] = [];
 	compound.lower(inputs, { ...place, statements: body }, { kind: 'assign', variable: variable, isFinal: true });
 	// Nur Variablen des Compilers dürfen aus dem Block heraus. Der Name einer anderen könnte sich dort wiederholen.
@@ -469,7 +472,7 @@ function lowerCompound(compound: Compound, type: CompileTimeType | undefined, pl
 		return value;
 	}
 	statements.push({ kind: 'compute', position: place.position, variable: variable, body: body });
-	return { kind: 'variable', type: type, variable: variable };
+	return readVariable(variable);
 }
 
 /** Der Wert, den die Anweisungen an ihren Ausgang geben, wenn sie sonst nur testen */
@@ -496,8 +499,7 @@ function createImmediateCall(body: readonly IrStatement[], receiverName: string,
 		type: type,
 		callee: {
 			kind: 'function',
-			// Den Typ der Funktion gibt es im JUL-Code nicht.
-			type: builtinAny,
+			type: type && createCompileTimeFunctionType(createParametersType([]), type, 'unknown'),
 			function: { parameters: [], body: body, receiverName: receiverName, isRepeated: false },
 		},
 		arguments: [],
@@ -539,9 +541,13 @@ function evaluateNow(value: IrExpression, place: StatementPlace): IrExpression {
 }
 
 function defineVariable(purpose: string, value: IrExpression, { statements, position }: StatementPlace): VariableExpression {
-	const variable = createVariable(purpose);
+	const variable = createVariable(purpose, value.type);
 	statements.push({ kind: 'define', position: position, variable: variable, value: value });
-	return { kind: 'variable', type: value.type, variable: variable };
+	return readVariable(variable);
+}
+
+function readVariable(variable: IrVariable): VariableExpression {
+	return { kind: 'variable', type: variable.type, variable: variable };
 }
 
 type VariableExpression = Extract<IrExpression, { kind: 'variable'; }>;
@@ -604,7 +610,9 @@ function lowerBranch(
 		? params.singleFields[0]
 		: undefined;
 	if (parameter && bindsName(parameter)) {
-		statements.push({ kind: 'define', position: position, variable: scope.define(parameter.name.name), value: argument });
+		// Ohne eigenen Typ bekommt der Parameter den des Arguments.
+		const variable = scope.define(parameter.name.name, parameter.typeGuard ? getType(parameter, file) : argument.type);
+		statements.push({ kind: 'define', position: position, variable: variable, value: argument });
 	}
 	statements.push(...lowerBody(body, scope, file, exit, createCounter(branch, file)));
 }
@@ -763,35 +771,33 @@ function lowerListLoop(
 ): void {
 	const { file, scope: outerScope, position, statements } = place;
 	const values = defineVariable('values', list!, place);
-	const target = createVariable(result === 'accumulator' ? 'accumulator' : 'list');
-	const targetValue: IrExpression = { kind: 'variable', type: type, variable: target };
+	const builderType = type && createCompileTimeListType(getCommonElementType(type) ?? anyValueType);
+	const target = result === 'accumulator'
+		? createVariable('accumulator', type)
+		: createVariable('list', builderType);
+	const targetValue = readVariable(target);
 	if (result === 'accumulator') {
 		statements.push({ kind: 'declare', position: position, variable: target, value: initialValue! });
 	}
 	const [emptyResult, loopResult]: [IrExpression, IrExpression] = result === 'list'
-		? [emptyConstant, { kind: 'builtList', type: type, builder: target }]
+		? [emptyConstant, { kind: 'builtList', type: builderType && getBuiltListType(builderType), builder: target }]
 		: result === 'accumulator'
 			? [targetValue, targetValue]
 			: [{ kind: 'constant', type: type, value: result }, { kind: 'constant', type: type, value: result }];
 	pushConditionalExit(createEmptyTest(values, false), exit, emptyResult, place);
 	if (result === 'list') {
-		statements.push({ kind: 'define', position: position, variable: target, value: { kind: 'listBuilder', type: type } });
+		statements.push({ kind: 'define', position: position, variable: target, value: { kind: 'listBuilder', type: builderType } });
 	}
 	const scope = new Scope(outerScope);
-	const getParameterType = (parameter: ListParameter): CompileTimeType => {
-		const field = fields[parameters.indexOf(parameter)];
-		// Ohne Parameter braucht niemand den genauen Typ.
-		return (field && getType(field, file)) ?? builtinAny;
-	};
-	const element: VariableExpression = { kind: 'variable', type: getParameterType('value'), variable: createVariable('element') };
-	const index: VariableExpression = { kind: 'variable', type: getParameterType('index'), variable: createVariable('index') };
+	const element = readVariable(createVariable('element', (list!.type && getCommonElementType(list!.type)) ?? anyValueType));
+	const index = readVariable(createVariable('index', positionType));
 	const parameterValues: { readonly [parameter in ListParameter]: IrExpression; } = {
 		accumulator: targetValue,
 		value: element,
 		index: index,
 	};
 	const bindings = fields.flatMap((field, fieldIndex): IrStatement[] => bindsName(field)
-		? [{ kind: 'define', position: position, variable: scope.define(field.name.name), value: parameterValues[parameters[fieldIndex]!] }]
+		? [{ kind: 'define', position: position, variable: scope.define(field.name.name, getType(field, file)), value: parameterValues[parameters[fieldIndex]!] }]
 		: []);
 	const body = lowerBody(callback.body, scope, file, {
 		kind: 'step',
@@ -1117,8 +1123,8 @@ function lowerJunction(call: ParseFunctionCall, type: CompileTimeType | undefine
 		};
 	}
 	// Die Anweisungen eines späteren Operanden laufen nur, wenn die früheren nicht schon entscheiden.
-	const result: VariableExpression = { kind: 'variable', type: type, variable: createVariable('junction') };
-	const { variable } = result;
+	const variable = createVariable('junction', type);
+	const result = readVariable(variable);
 	statements.push({ kind: 'declare', position: position, variable: variable, value: firstValue });
 	for (const operand of conditionalOperands) {
 		statements.push({
@@ -1283,8 +1289,8 @@ function lowerFunction(
 	const scope = new Scope(outerScope);
 	const { params } = literal;
 	const lowerParameter = (field: ParseParameterField): IrVariable => bindsName(field)
-		? scope.define(field.name.name)
-		: { name: undefined, isGenerated: false };
+		? scope.define(field.name.name, getType(field, file))
+		: { name: undefined, isGenerated: false, type: getType(field, file) };
 	const parameters = params.type === 'parameters'
 		? params.singleFields.map(lowerParameter)
 		: [];

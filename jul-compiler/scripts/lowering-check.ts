@@ -3,6 +3,7 @@ import { builtInSymbols } from '../src/checker/checker.js';
 import { errorInfos } from '../src/compiler-errors.js';
 import type { EmitOptions } from '../src/emitter/emitter.js';
 import { type BundleEmitOptions, type EmittedModule, irModuleToJs } from '../src/emitter/ir-to-js.js';
+import { insertConversions } from '../src/lowering/insert-conversions.js';
 import { lowerModule } from '../src/lowering/lower.js';
 import { findIrProblems } from '../src/lowering/verify-ir.js';
 import * as runtime from '../src/runtime/runtime.js';
@@ -50,7 +51,7 @@ export function findLoweringProblems(parsed: ParsedFile, sourceCode: string): st
 			: isValid
 				? [
 					...getNameProblems(emitted),
-					...findIrProblems(module, { isBuiltin: name => Object.hasOwn(builtInSymbols, name) }),
+					...findIrProblems(insertConversions(module), { isBuiltin: name => Object.hasOwn(builtInSymbols, name) }),
 				]
 				: [];
 		return problems.map(problem => `${variant}: ${problem}`);

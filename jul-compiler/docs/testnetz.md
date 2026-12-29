@@ -36,7 +36,7 @@ Gate.
 
 | Werkzeug | Beantwortet | Wann |
 |---|---|---|
-| `npm run fuzz` | Werfen oder hängen Parser, Checker und Emitter bei kaputtem Code, liegen Positionen in der Datei, ist das erzeugte JS gültig und in fehlerfreiem Code ohne undefinierte Namen und die Zwischendarstellung dort vollständig? | nach einem Umbau an Parser, Checker oder Emitter, mit mehreren Seeds |
+| `npm run fuzz` | Werfen oder hängen Parser, Checker und Emitter bei kaputtem Code, liegen Positionen in der Datei, ist das erzeugte JS gültig und in fehlerfreiem Code ohne undefinierte Namen, ist die Zwischendarstellung dort vollständig und hat jeder Wert den Typ, den seine Stelle verlangt? | nach einem Umbau an Parser, Checker oder Emitter, mit mehreren Seeds |
 | `npm run properties` | Halten die Eigenschaften der Property-Tests auch für andere Werte? Dieselben Tests wie in der Suite, mit immer neuen Seeds | nach einem Umbau an Typalgebra oder Runtime und nach einer neuen Eigenschaft, mit mehreren neuen Seeds |
 | `npm run soundness` | Passt das Ergebnis fehlerfrei geprüfter Programme zu ihrem Typ? Dieselbe Prüfung wie in der Suite, mit Tausenden Programmen | nach einem Umbau an Checker, Emitter, Runtime oder core-lib, mit mehreren neuen Seeds |
 | `npm run mutate` | Merkt die Suite einen Fehler im Compiler? | nach neuen Tests oder einem Umbau mit `--changed`, sonst als Stichprobe |
@@ -104,6 +104,9 @@ der Bereiche und nur bei gleicher Stichprobengröße.
 - **Erzeugtes JS wird nur im Soundness-Test und in Einzelfällen ausgeführt.** Sonst wird nur geprüft, ob es gültig ist
   und jeder Name definiert (`scripts/emitted-js-check.ts`). Greift ein Name vor seiner Definition zu oder rechnet das JS
   etwas Falsches, fällt das in einem Programmteil, den kein Generator schreibt, nicht auf.
+- **Typwechsel führt niemand aus.** Der Prüfer der Zwischendarstellung verlangt, dass jeder Wechsel als `convert` dasteht. Ob
+  ein Backend ihn richtig ausführen kann, zeigt erst das erste, das ihn braucht. Ohne `convert` bleiben Spread, Destructuring und
+  Builtins, dort prüft er nichts.
 - **Lücken im Emitter werden zu `undefined`.** Trifft er einen Knoten, den der Checker hätte melden müssen, ist das JS
   gültig. `import` im Rumpf einer Funktion war so ein Fall. In fehlerfreiem Code meldet der Fuzzer so eine Lücke
   (`verify-ir.ts`), in fehlerhaftem ist offen, was das JS tut.

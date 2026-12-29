@@ -1052,3 +1052,7 @@
 2026-12-29 16:33:53	9d1a7ce9+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1845.04	2015.63	2015.63	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
 2026-12-29 16:33:53	9d1a7ce9+	-	ADV-DEV-56627	yugioh	parse	10	130.81	142.86	142.86	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
 2026-12-29 16:33:53	9d1a7ce9+	-	ADV-DEV-56627	yugioh	emit	10	122.84	125.49	125.49	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 17:52:09	843903e3+	-	ADV-DEV-56627	yugioh	parse+check	1	29928.34	29928.34	29928.34	Eigener Durchgang für convert, vom JS-Build nicht aufgerufen
+2026-12-29 17:52:09	843903e3+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1786.85	1885.72	1885.72	Eigener Durchgang für convert, vom JS-Build nicht aufgerufen
+2026-12-29 17:52:09	843903e3+	-	ADV-DEV-56627	yugioh	parse	10	122.35	145.00	145.00	Eigener Durchgang für convert, vom JS-Build nicht aufgerufen
+2026-12-29 17:52:09	843903e3+	-	ADV-DEV-56627	yugioh	emit	10	115.88	122.84	122.84	Eigener Durchgang für convert, vom JS-Build nicht aufgerufen

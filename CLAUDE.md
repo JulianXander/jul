@@ -64,7 +64,7 @@ Aufrufe ohne `/*#__PURE__*/`), die das Tree-Shaking still kaputt machen, ohne da
 `npm run fuzz -- --seed 42 --seconds 20 [ordner]` in `jul-compiler` mutiert echte `.jul`-Dateien
 (Standard: `jul-examples`) und sucht Eingaben, bei denen Parser, Checker oder Emitter werfen, hängen,
 Positionen außerhalb der Datei melden, das Faltbudget überziehen, ungültiges JS erzeugen oder in
-fehlerfreiem Code einen undefinierten Namen verwenden oder dort die Zwischendarstellung unvollständig ist. Ob ein Ergebnis **richtig** ist, prüft er
+fehlerfreiem Code einen undefinierten Namen verwenden oder dort die Zwischendarstellung unvollständig ist oder ein Typwechsel fehlt. Ob ein Ergebnis **richtig** ist, prüft er
 nicht, dafür sind Tests da. Er ist kein Test-Gate: nach einem Umbau an Parser, Checker oder Emitter aufrufen, mit
 mehreren Seeds. Funde liegen verkleinert in `scripts/fuzz-findings/` (nicht im Git), ein behobener Fund
 kommt als Test in die Suite (Regel „Bugfix per Test“ unter „Tests“).

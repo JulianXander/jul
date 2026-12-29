@@ -1,13 +1,29 @@
-import type { IrExpression, IrFunction, IrListElement, IrModule, IrRuntimeParameter, IrStatement, IrVariable } from './ir.js';
-import { getOperands } from './ir-util.js';
+import { typeToString } from '../checker/type-algebra.js';
+import type { CompileTimeType } from '../syntax-tree.js';
+import type { ConvertedIrModule, IrDestructuringField, IrExpression, IrForEach, IrFunction, IrListElement, IrRuntimeParameter, IrStatement, IrVariable } from './ir.js';
+import { getOperands, withoutConversions } from './ir-util.js';
+import {
+	anyValueType,
+	getArgumentTypes,
+	getBuiltListType,
+	getCommonElementType,
+	getElementAccessType,
+	getFieldAccessType,
+	getFieldTypes,
+	getKnownCallee,
+	getListElementTypes,
+	getResultType,
+	isSameValueType,
+	positionType,
+} from './value-types.js';
 
 /**
  * Prüft die Zwischendarstellung einer Datei ohne Fehler: Variablen sind definiert, bevor ihr Wert gebraucht wird, jeder
  * Weg durch eine Funktion endet mit return oder restart, jeder Weg durch ein compute weist seine Variable zu, Sprünge
- * haben ein Ziel, jeder Name ohne Definition ist ein Builtin, jeder Wert hat einen Typ, und es gibt keine
- * Lücken. Läuft in den Tests und im Fuzzer, nicht im Build.
+ * haben ein Ziel, jeder Name ohne Definition ist ein Builtin, jeder Wert hat einen Typ, und zwar den, den seine Stelle
+ * verlangt (value-types.ts), und es gibt keine Lücken. Läuft in den Tests und im Fuzzer, nicht im Build.
  */
-export function findIrProblems(module: IrModule, options: IrVerifyOptions): string[] {
+export function findIrProblems(module: ConvertedIrModule, options: IrVerifyOptions): string[] {
 	const problems: string[] = [];
 	const scope = new VerifyScope(module.statements.flatMap(getDefinedVariables), createFlow(undefined, []));
 	const verifier: Verifier = { problems: problems, isBuiltin: options.isBuiltin, unusedCounterIds: new Set(module.counterIds) };
@@ -79,10 +95,12 @@ interface Flow {
 	loopDepth: number;
 	/** undefined auf oberster Ebene der Datei */
 	readonly irFunction: IrFunction | undefined;
+	/** Verlangt jedes return */
+	readonly returnType: CompileTimeType | undefined;
 	restartCount: number;
 }
 
-function createFlow(irFunction: IrFunction | undefined, initialized: readonly IrVariable[]): Flow {
+function createFlow(irFunction: IrFunction | undefined, initialized: readonly IrVariable[], returnType?: CompileTimeType): Flow {
 	return {
 		initialized: new Set(initialized),
 		assignable: new Set(),
@@ -90,6 +108,7 @@ function createFlow(irFunction: IrFunction | undefined, initialized: readonly Ir
 		computes: new Map(),
 		loopDepth: 0,
 		irFunction: irFunction,
+		returnType: returnType,
 		restartCount: 0,
 	};
 }
@@ -136,26 +155,29 @@ function verifyStatement(statement: IrStatement, scope: VerifyScope, verifier: V
 	};
 	switch (statement.kind) {
 		case 'define':
-			verifyExpression(statement.value, scope, verifier);
+			verifyVariableValue(statement.value, statement.variable, scope, verifier);
 			initialize(statement.variable);
 			if (statement.value.kind === 'listBuilder') {
 				flow.builders.add(statement.variable);
 			}
 			return true;
 		case 'declare':
-			verifyExpression(statement.value, scope, verifier);
+			verifyVariableValue(statement.value, statement.variable, scope, verifier);
 			initialize(statement.variable);
 			flow.assignable.add(statement.variable);
 			return true;
 		case 'destructure':
 			verifyExpression(statement.value, scope, verifier);
-			statement.fields.forEach(({ variable }) => initialize(variable));
+			statement.fields.forEach(field => {
+				verifyDestructuredType(field, verifier);
+				initialize(field.variable);
+			});
 			return true;
 		case 'evaluate':
 			verifyExpression(statement.value, scope, verifier);
 			return true;
 		case 'assign':
-			verifyExpression(statement.value, scope, verifier);
+			verifyVariableValue(statement.value, statement.variable, scope, verifier);
 			if (!flow.assignable.has(statement.variable)) {
 				problems.push(`variable ${statement.variable.name} cannot be assigned`);
 			}
@@ -179,6 +201,7 @@ function verifyStatement(statement: IrStatement, scope: VerifyScope, verifier: V
 		}
 		case 'forEach': {
 			verifyVariable(statement.list, scope, verifier);
+			verifyLoopVariables(statement, verifier);
 			const before = new Set(flow.initialized);
 			flow.loopDepth++;
 			verifyBlock(statement.body, [statement.element, statement.index], scope, verifier);
@@ -194,9 +217,13 @@ function verifyStatement(statement: IrStatement, scope: VerifyScope, verifier: V
 		case 'append':
 			verifyExpression(statement.value, scope, verifier);
 			verifyBuilder(statement.builder, scope, verifier);
+			verifyPlace(statement.value, statement.builder.type && getCommonElementType(statement.builder.type), 'append', verifier);
 			return true;
 		case 'restart':
-			statement.arguments.forEach(argument => verifyExpression(argument, scope, verifier));
+			statement.arguments.forEach((argument, index) => {
+				verifyExpression(argument, scope, verifier);
+				verifyPlace(argument, flow.irFunction?.parameters[index]?.type, 'restart', verifier);
+			});
 			flow.restartCount++;
 			if (statement.arguments.length !== flow.irFunction?.parameters.length || flow.irFunction.rest) {
 				problems.push('restart does not match the parameters');
@@ -210,6 +237,7 @@ function verifyStatement(statement: IrStatement, scope: VerifyScope, verifier: V
 			if (!flow.irFunction) {
 				problems.push('return outside of a function');
 			}
+			verifyPlace(statement.value, flow.returnType, 'return', verifier);
 			return false;
 		case 'count':
 			verifyCounter(statement.counterId, verifier);
@@ -267,10 +295,133 @@ function verifyVariable(variable: IrVariable, scope: VerifyScope, { problems }: 
 		: `variable ${variable.name} is not defined`);
 }
 
+//#region Typen
+
+/** Steht der Wert an einer Stelle, die einen Typ verlangt, hat er genau diesen. undefined: Sie verlangt keinen. */
+function verifyPlace(value: IrExpression, type: CompileTimeType | undefined, place: string, verifier: Verifier): void {
+	if (value.kind !== 'missing') {
+		verifyType(value.type, type, place, verifier);
+	}
+}
+
+/** Einen Wert vom Typ Never gibt es nicht, er passt überall. */
+function verifyType(actual: CompileTimeType | undefined, expected: CompileTimeType | undefined, place: string, { problems }: Verifier): void {
+	if (!actual || !expected
+		|| actual.julType === 'never'
+		|| isSameValueType(actual, expected)) {
+		return;
+	}
+	problems.push(`${place} needs ${typeToString(expected, 0, 1)}, but gets ${typeToString(actual, 0, 1)}`);
+}
+
+function verifyVariableValue(value: IrExpression, variable: IrVariable, scope: VerifyScope, verifier: Verifier): void {
+	verifyExpression(value, scope, verifier);
+	if (!variable.type) {
+		verifier.problems.push(`variable ${variable.name} has no type`);
+	}
+	verifyPlace(value, variable.type, `variable ${variable.name}`, verifier);
+}
+
+function verifyDestructuredType({ variable }: IrDestructuringField, { problems }: Verifier): void {
+	if (!variable.type) {
+		problems.push(`variable ${variable.name} has no type`);
+	}
+}
+
+function verifyLoopVariables({ list, element, index }: IrForEach, verifier: Verifier): void {
+	verifyType(element.type ?? anyValueType, (list.type && getCommonElementType(list.type)) ?? anyValueType, `variable ${element.name}`, verifier);
+	verifyType(index.type, positionType, `variable ${index.name}`, verifier);
+}
+
+/** Ob ein Ausdruck den Typ hat, der aus seinen Teilen folgt, und ob diese den Typ haben, den er verlangt */
+function verifyTypes(expression: IrExpression, verifier: Verifier): void {
+	const { type } = expression;
+	const verifyOwnType = (expected: CompileTimeType | undefined): void => verifyType(type, expected, expression.kind, verifier);
+	const verifyElements = (elements: readonly IrListElement[], types: readonly (CompileTimeType | undefined)[], place: string): void =>
+		elements.forEach((element, index) => {
+			if (element.kind !== 'spread') {
+				verifyPlace(element, types[index], place, verifier);
+			}
+		});
+	switch (expression.kind) {
+		case 'variable':
+			verifyOwnType(expression.variable.type);
+			return;
+		case 'convert': {
+			const { value } = expression;
+			if (value.kind === 'convert') {
+				verifier.problems.push('convert inside convert');
+			}
+			if (type && value.type && isSameValueType(type, value.type)) {
+				verifier.problems.push(`convert does not change ${typeToString(type, 0, 1)}`);
+			}
+			return;
+		}
+		case 'call': {
+			const { callee, arguments: args } = expression;
+			if (callee.kind === 'builtin' || !callee.type) {
+				return;
+			}
+			if (getKnownCallee(callee) !== callee) {
+				verifier.problems.push('callee is converted although its function is known');
+			}
+			verifyOwnType(getResultType(callee.type));
+			verifyElements(args, getArgumentTypes(callee.type, args), 'argument');
+			return;
+		}
+		case 'conditional':
+			verifyPlace(expression.then, type, 'conditional', verifier);
+			verifyPlace(expression.else, type, 'conditional', verifier);
+			return;
+		case 'match':
+			verifyOwnType(anyValueType);
+			return;
+		case 'builtList':
+			verifyOwnType(expression.builder.type && getBuiltListType(expression.builder.type));
+			return;
+		case 'list':
+			verifyElements(expression.elements, type ? getListElementTypes(type, expression.elements) : [], 'list element');
+			return;
+		case 'dictionary': {
+			const types = type
+				? getFieldTypes(type, expression.fields)
+				: [];
+			expression.fields.forEach(({ value }, index) => verifyPlace(value, types[index], 'field', verifier));
+			return;
+		}
+		case 'field':
+			verifyOwnType(expression.source.type && getFieldAccessType(expression.source.type, expression.key));
+			return;
+		case 'element':
+			verifyOwnType(expression.source.type && getElementAccessType(expression.source.type, expression.index));
+			return;
+		case 'function': {
+			const { parameters } = expression.function;
+			if (!type) {
+				return;
+			}
+			const parameterTypes = getArgumentTypes(type, parameters.map(() => expression));
+			parameters.forEach((parameter, index) =>
+				verifyType(parameter.type, parameterTypes[index], `parameter ${parameter.name}`, verifier));
+			return;
+		}
+		case 'record':
+		case 'recordIndex':
+		case 'measured':
+			verifyOwnType(expression.value.type);
+			return;
+		default:
+			return;
+	}
+}
+
+//#endregion Typen
+
 function verifyExpression(expression: IrExpression, scope: VerifyScope, verifier: Verifier): void {
 	if (expression.kind !== 'missing' && !expression.type) {
 		verifier.problems.push(`${expression.kind} has no type`);
 	}
+	verifyTypes(expression, verifier);
 	verifyUntypedExpression(expression, scope, verifier);
 }
 
@@ -313,6 +464,7 @@ function verifyUntypedExpression(expression: IrExpression, scope: VerifyScope, v
 			expression.operands.forEach(verify);
 			return;
 		case 'conditional':
+		case 'convert':
 		case 'match':
 		case 'unmatched':
 			getOperands(expression).forEach(verify);
@@ -350,7 +502,7 @@ function verifyUntypedExpression(expression: IrExpression, scope: VerifyScope, v
 			verify(expression.source);
 			return;
 		case 'function':
-			verifyFunction(expression.function, scope, verifier);
+			verifyFunction(expression.function, expression.type, scope, verifier);
 			return;
 		case 'lazyType':
 			// Wird erst ausgewertet, wenn alles definiert ist.
@@ -385,7 +537,7 @@ function verifyUntypedExpression(expression: IrExpression, scope: VerifyScope, v
 	}
 }
 
-function verifyFunction(irFunction: IrFunction, outerScope: VerifyScope, verifier: Verifier): void {
+function verifyFunction(irFunction: IrFunction, type: CompileTimeType | undefined, outerScope: VerifyScope, verifier: Verifier): void {
 	const { parameters, rest, body, runtimeParameters, isRepeated } = irFunction;
 	const variables = rest
 		? [...parameters, rest.variable]
@@ -396,7 +548,7 @@ function verifyFunction(irFunction: IrFunction, outerScope: VerifyScope, verifie
 	if (irFunction.counterId !== undefined) {
 		verifyCounter(irFunction.counterId, verifier);
 	}
-	const flow = createFlow(irFunction, variables);
+	const flow = createFlow(irFunction, variables, type && getResultType(type));
 	if (verifyStatements(body, new VerifyScope([...variables, ...body.flatMap(getDefinedVariables)], flow, outerScope), verifier)) {
 		verifier.problems.push('function does not end with return');
 	}
@@ -432,7 +584,8 @@ function verifyRuntimeParameter({ type, typeDependencies }: IrRuntimeParameter, 
 }
 
 /** Ein Test nennt seinen Wert womöglich mehrmals. */
-function isRepeatable({ kind }: IrExpression): boolean {
+function isRepeatable(expression: IrExpression): boolean {
+	const { kind } = withoutConversions(expression);
 	return kind === 'variable'
 		|| kind === 'builtin'
 		|| kind === 'constant';

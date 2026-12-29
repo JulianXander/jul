@@ -420,6 +420,9 @@ function expressionToJs(expression: IrExpression, scope: FunctionScope): JsExpre
 		}
 		case 'variable':
 			return variableToJs(expression.variable, scope);
+		case 'convert':
+			// In JS trägt der Wert seinen Typ selbst.
+			return expressionToJs(expression.value, scope);
 		case 'builtin':
 			return primary(useName(escapeReservedJsVariableName(expression.name), scope));
 		case 'call':

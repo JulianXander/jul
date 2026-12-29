@@ -11,6 +11,9 @@ import type { CompileTimeType } from '../syntax-tree.js';
  *   feststeht), conditional (nur der gewählte Arm), assert (die Meldung nur, wenn die Bedingung verletzt ist) und
  *   lazyType (erst bei Bedarf).
  * - Eine Variable bekommt ihren Wert einmal, außer mit declare und bei den Parametern einer Funktion mit restart.
+ * - Jeder Wert hat einen Typ, und oft verlangt seine Stelle einen anderen: Ein Integer kommt in eine Variable für
+ *   Or(Integer Text). In JS ist das nichts. Ein Ziel, bei dem der Typ die Darstellung bestimmt, lässt die Wechsel vorher
+ *   sichtbar machen (insert-conversions.ts).
  */
 
 //#region Variablen
@@ -24,6 +27,8 @@ export interface IrVariable {
 	 * vom Compiler, name sagt nur, wozu sie dient, und kommt mehrfach vor.
 	 */
 	readonly isGenerated: boolean;
+	/** undefined wie bei IrExpression.type */
+	readonly type: CompileTimeType | undefined;
 }
 
 //#endregion Variablen
@@ -96,8 +101,14 @@ export type IrExpression = {
 		/** Das Pattern in Stücken, zwischen je zwei Stücken steht ein eingesetztes Pattern */
 		| { readonly kind: 'regex'; readonly sources: readonly string[]; readonly patterns: readonly IrExpression[]; }
 		| { readonly kind: 'variable'; readonly variable: IrVariable; }
+		/** Derselbe Wert mit einem anderen Typ, nur in einem ConvertedIrModule */
+		| { readonly kind: 'convert'; readonly value: IrExpression; }
 		/** Eine Definition der core-lib */
 		| { readonly kind: 'builtin'; readonly name: string; }
+		/**
+		 * Bei einem Builtin sind die Typen die des Aufrufs, nicht die seiner Signatur: Welche Fassung des Builtins dazu passt,
+		 * wählt das Backend.
+		 */
 		| { readonly kind: 'call'; readonly callee: IrExpression; readonly arguments: readonly IrListElement[]; }
 		/** Mindestens ein Operand, ausgewertet bis zum ersten false (and) bzw. true (or) */
 		| { readonly kind: 'and' | 'or'; readonly operands: readonly IrExpression[]; }
@@ -238,6 +249,19 @@ export interface IrModule {
 	readonly exports: readonly IrVariable[];
 	/** Mit Coverage die Ids aller Zähler, sonst undefined */
 	readonly counterIds: readonly number[] | undefined;
+}
+
+/**
+ * Ein Modul, in dem der Typ nur noch in convert wechselt: Wohin ein Wert kommt, legt einen Typ fest (value-types.ts), und
+ * dort steht genau dieser. Das gilt für Variablen, Rückgaben, Argumente und Teile von Literalen. Gleich sind zwei Typen,
+ * wenn der Wert zur Laufzeit denselben trägt (getErasedType). Der Wechsel geht vom Typ aus, mit dem der Wert entstanden
+ * ist: In einem convert steht kein weiteres.
+ *
+ * Ohne convert wechselt er, wo ohnehin jedes Teil einzeln kopiert wird: bei einem Spread und beim Zerlegen (destructure).
+ * Was nur gelesen wird (Bedingung, Operand, Quelle eines Zugriffs), behält seinen Typ.
+ */
+export interface ConvertedIrModule extends IrModule {
+	readonly areConversionsExplicit: true;
 }
 
 /** Eine Funktion, die der Compiler selbst ausführt (Constant Folding) */

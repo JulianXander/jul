@@ -3058,7 +3058,10 @@ function inferType(
 					return;
 				}
 				const symbol = currentScope[fieldName]!;
-				setSymbolTypeInfo(checkContext.result, symbol, withCompletedStream({ type: fieldType }, currentScope, fieldName));
+				const fieldTypeInfo = withCompletedStream({ type: fieldType }, currentScope, fieldName);
+				setSymbolTypeInfo(checkContext.result, symbol, fieldTypeInfo);
+				// Wie bei einer Definition steht er auch am Ausdruck.
+				setTypeInfo(checkContext.result, field, fieldTypeInfo);
 				checkNamingCase(field.name, fieldType, errors);
 				const typeGuard = field.typeGuard;
 				if (typeGuard) {
