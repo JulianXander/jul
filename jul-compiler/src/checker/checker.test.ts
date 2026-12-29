@@ -12307,7 +12307,7 @@ f = (text: Text) => matchRegex(text p) ?
 	it('ein ungültiges Pattern ist ein Fehler und ergibt den allgemeinen Regex', () => {
 		expectLastTypeString('p = regex§(a§', 'Regex', [{
 			code: ErrorCode.invalidRegex,
-			message: 'Invalid regular expression: /(a/: Unterminated group',
+			message: 'Invalid regular expression: /(a/u: Unterminated group',
 			startRowIndex: 0,
 			startColumnIndex: 4,
 			endRowIndex: 0,

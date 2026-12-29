@@ -206,13 +206,13 @@ describe('Meldung eines assert: Unterschiede bei equal', () => {
 		const others = [createEvent(2), createEvent(3)];
 		expectFailure(equalAnyCode, [others, [event, ...others]], `assert failed: m: equal(a b) returned false
   <length>:  2  ≠  3
-  1:         <missing>  ≠  [type = §move§ gameCardId = 1 from = §monsterZone§ to = §graveyard§]`);
+  1:         <missing>  ≠  [from = §monsterZone§ gameCardId = 1 to = §graveyard§ type = §move§]`);
 	});
 	it('verschieden lange Listen mit abweichendem Eintrag', () => {
 		expectFailure(equalAnyCode, [{ events: [createEvent(1), createEvent(2)] }, { events: [createEvent(3)] }], `assert failed: m: equal(a b) returned false
   events/<length>:      2  ≠  1
   events/1/gameCardId:  1  ≠  3
-  events/2:             [type = §move§ gameCardId = 2 from = §monsterZone§ to = §graveyard§]  ≠  <missing>`);
+  events/2:             [from = §monsterZone§ gameCardId = 2 to = §graveyard§ type = §move§]  ≠  <missing>`);
 	});
 	it('höchstens zehn Unterschiede', () => {
 		const createNumbers = (offset: number): number[] => Array.from({ length: 30 }, (_, index) => 100 + index + offset);

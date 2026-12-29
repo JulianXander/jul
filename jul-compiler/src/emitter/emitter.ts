@@ -3250,7 +3250,8 @@ function parametersToJs(checkResult: CheckResult, parameters: ParseParameterFiel
 }
 
 /**
- * Ein gültiges Pattern ohne Interpolation wird ein JS-Regex-Literal. Ein ungültiges (vom Checker
+ * Ein gültiges Pattern ohne Interpolation wird ein JS-Regex-Literal. Immer mit Flag u: Text ist eine Folge von
+ * Codepoints, ohne das Flag passte . auf ein halbes Zeichen. Ein ungültiges (vom Checker
  * gemeldet) wird new RegExp, als Literal wäre es ein Syntaxfehler im ganzen Bundle. Mit Interpolation
  * setzt die Runtime das Pattern zusammen, bei unbekannten Gruppen ohne zu werfen.
  */
@@ -3277,19 +3278,19 @@ function regexLiteralToJs(checkResult: CheckResult, regexLiteral: ParseTextLiter
 	}
 	const source = strings[0]!;
 	try {
-		new RegExp(source);
+		new RegExp(source, 'u');
 	}
 	catch {
-		return `new RegExp(${stringToJs(source)})`;
+		return `new RegExp(${stringToJs(source)}, 'u')`;
 	}
 	return source
-		? `/${escapeRegexLiteralSlashes(source)}/`
+		? `/${escapeRegexLiteralSlashes(source)}/u`
 		// Zwei Schrägstriche wären ein Kommentar
-		: '/(?:)/';
+		: '/(?:)/u';
 }
 
 /**
- * Ein / außerhalb eines Escapes beendete das Literal. \/ ist ohne Flag u überall ein Identitäts-Escape,
+ * Ein / außerhalb eines Escapes beendete das Literal. \/ ist überall ein Identitäts-Escape, auch mit Flag u und
  * auch in einer Zeichenklasse, und source bleibt gleich.
  */
 function escapeRegexLiteralSlashes(source: string): string {

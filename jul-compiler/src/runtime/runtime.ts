@@ -773,7 +773,7 @@ function valueToString(value: unknown): string {
 	if (typeof value === 'object'
 		&& value !== null
 		&& !(_julTypeSymbol in value)) {
-		return `[${Object.entries(value).map(([key, fieldValue]) => `${key} = ${valueToString(fieldValue)}`).join(' ')}]`;
+		return `[${getSortedKeys(value).map(key => `${key} = ${valueToString((value as { [key: string]: unknown; })[key])}`).join(' ')}]`;
 	}
 	return _typeToString(value as RuntimeType);
 }
@@ -825,8 +825,7 @@ function addDifferences(first: any, second: any, path: string, differences: Diff
 	}
 	if (isDictionary(first) && isDictionary(second)) {
 		const countBefore = differences.length;
-		const keys = new Set([...Object.keys(first), ...Object.keys(second)]);
-		keys.forEach(key => {
+		getSortedKeys({ ...first, ...second }).forEach(key => {
 			addEntryDifferences(first, second, key, pathPrefix + fieldNameToString(key), differences);
 		});
 		// Zwei Objekte einer fremden Klasse können verschieden sein, ohne dass ein Feld es zeigt.
@@ -2003,8 +2002,25 @@ function parseJsonString(json: string, startIndex: number): ParserResult<string>
 						if (!/[0-9a-fA-F]{4}/.test(hexCharacters)) {
 							return new Error(`Invalid JSON. Invalid hex code at position ${index}.`);
 						}
-						stringValue += String.fromCharCode(parseInt(hexCharacters, 16));
+						const unit = parseInt(hexCharacters, 16);
 						index = hexEndIndex - 1;
+						if (isHighSurrogate(unit)) {
+							// Ein Zeichen jenseits von U+FFFF steht als Paar da, einzeln ist keine Hälfte ein Zeichen.
+							const lowHalf = /^\\u([0-9a-fA-F]{4})$/.exec(json.substring(hexEndIndex, hexEndIndex + 6));
+							const lowUnit = lowHalf
+								? parseInt(lowHalf[1]!, 16)
+								: 0;
+							if (!isLowSurrogate(lowUnit)) {
+								return new Error(`Invalid JSON. Half of a surrogate pair at position ${hexEndIndex - 4}.`);
+							}
+							stringValue += String.fromCharCode(unit, lowUnit);
+							index += 6;
+							break;
+						}
+						if (isLowSurrogate(unit)) {
+							return new Error(`Invalid JSON. Half of a surrogate pair at position ${hexEndIndex - 4}.`);
+						}
+						stringValue += String.fromCharCode(unit);
 						break;
 					default:
 						return new Error(`Invalid JSON. Invalid escape sequence \\${escapedCharacter} at position ${index - 1}.`);
@@ -2022,6 +2038,62 @@ function parseJsonString(json: string, startIndex: number): ParserResult<string>
 }
 
 //#endregion parse
+
+//#region Reihenfolge von Texten und Schlüsseln
+
+/**
+ * Vergleicht nach Codepoints. JavaScript vergleicht UTF-16-Einheiten, das weicht nur ab, wenn an der ersten
+ * verschiedenen Stelle genau eine Seite ein Zeichen jenseits von U+FFFF hat: Dessen Hälften (U+D800 bis
+ * U+DFFF) liegen vor U+E000, das Zeichen selbst dahinter.
+ */
+function compareCodePoints(first: string, second: string): number {
+	const length = Math.min(first.length, second.length);
+	for (let index = 0; index < length; index++) {
+		const firstUnit = first.charCodeAt(index);
+		const secondUnit = second.charCodeAt(index);
+		if (firstUnit !== secondUnit) {
+			const isFirstSurrogate = isSurrogate(firstUnit);
+			return isFirstSurrogate === isSurrogate(secondUnit)
+				? firstUnit - secondUnit
+				: isFirstSurrogate
+					? 1
+					: -1;
+		}
+	}
+	return first.length - second.length;
+}
+
+function isSurrogate(unit: number): boolean {
+	return unit >= 0xd800 && unit <= 0xdfff;
+}
+
+function isHighSurrogate(unit: number): boolean {
+	return unit >= 0xd800 && unit <= 0xdbff;
+}
+
+function isLowSurrogate(unit: number): boolean {
+	return unit >= 0xdc00 && unit <= 0xdfff;
+}
+
+const surrogatePattern = /[\ud800-\udfff]/;
+
+/**
+ * Die Schlüssel in der Reihenfolge, in der ein Dictionary durchlaufen wird: nach Codepoints sortiert. Nur so
+ * liefern gleiche Dictionarys überall Gleiches. Wer die Felder eines Dictionary sichtbar nacheinander besucht,
+ * nimmt diese Funktion statt for in oder Object.keys.
+ */
+function getSortedKeys(dictionary: object): string[] {
+	const keys = Object.keys(dictionary);
+	if (keys.length < 2) {
+		return keys;
+	}
+	// Das eingebaute Sortieren ist schneller und stimmt, solange kein Schlüssel ein Zeichen jenseits von U+FFFF hat.
+	return keys.some(key => surrogatePattern.test(key))
+		? keys.sort(compareCodePoints)
+		: keys.sort();
+}
+
+//#endregion Reihenfolge von Texten und Schlüsseln
 
 function _toJson(value: RuntimeType): string | Error {
 	switch (typeof value) {
@@ -2050,9 +2122,8 @@ function _toJson(value: RuntimeType): string | Error {
 				}
 				return decimalText;
 			}
-			return `{${Object.entries(value).map(([key, innerValue]) => {
-				return `${_toJson(key)}:${_toJson(innerValue)}`;
-			}).join()}}`;
+			return `{${getSortedKeys(value).map(key =>
+				`${_toJson(key)}:${_toJson((value as RuntimeDictionary)[key]!)}`).join()}}`;
 		};
 		case 'symbol':
 			return new Error('Can not convert symbol to JSON');
@@ -3030,9 +3101,10 @@ export const combineTexts = /*#__PURE__*/ _createFunction(
 export const Ordering = /*#__PURE__*/ Or('less', 'equal', 'greater');
 export const compareOrdinal = /*#__PURE__*/ _createFunction(
 	function compareOrdinal(first: string, second: string) {
-		return first < second
+		const difference = compareCodePoints(first, second);
+		return difference < 0
 			? 'less'
-			: first > second
+			: difference > 0
 				? 'greater'
 				: 'equal';
 	},
@@ -3064,10 +3136,13 @@ export const toLowerCase = /*#__PURE__*/ _createFunction(
 );
 export const splitText = /*#__PURE__*/ _createFunction(
 	function splitText(text: string, separator: string) {
-		// Nur ''.split('') ist in JavaScript leer.
-		return text
-			? text.split(separator)
-			: [text];
+		// Zerlegt nach Codepoints, split('') teilte ein Zeichen jenseits von U+FFFF in zwei Hälften.
+		if (!separator) {
+			return text
+				? Array.from(text)
+				: [text];
+		}
+		return text.split(separator);
 	},
 	{
 		singleNames: [
@@ -3175,7 +3250,7 @@ export const toJson = /*#__PURE__*/ _createFunction(
 export const parseRegex = /*#__PURE__*/ _createFunction(
 	function parseRegex(text: string): RegExp | Error {
 		try {
-			return new RegExp(text);
+			return new RegExp(text, 'u');
 		}
 		catch (error) {
 			return error as Error;
@@ -3192,7 +3267,7 @@ export const parseRegex = /*#__PURE__*/ _createFunction(
 );
 export const escapeRegex = /*#__PURE__*/ _createFunction(
 	function escapeRegex(text: string): RegExp {
-		return new RegExp(text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'));
+		return new RegExp(text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'), 'u');
 	},
 	{
 		singleNames: [
@@ -3241,7 +3316,7 @@ function regexSource(strings: readonly string[], patterns: readonly RegExp[]): s
  * Ein interpoliertes regex§-Literal, dessen Gültigkeit der Checker bewiesen hat.
  */
 export function _createRegex(strings: readonly string[], patterns: readonly RegExp[]): RegExp {
-	return new RegExp(regexSource(strings, patterns));
+	return new RegExp(regexSource(strings, patterns), 'u');
 }
 /**
  * Ein interpoliertes regex§-Literal mit Teilmustern, deren Gruppen erst zur Laufzeit feststehen:
@@ -4026,7 +4101,7 @@ export const toList = /*#__PURE__*/ _createFunction(
 		if (!dictionary) {
 			return;
 		}
-		return Object.values(dictionary);
+		return getSortedKeys(dictionary).map(key => dictionary[key]!);
 	},
 	{
 		singleNames: [
@@ -4046,7 +4121,7 @@ export const mapDictionary = /*#__PURE__*/ _createFunction(
 			return;
 		}
 		const mappedDictionary: { [key: string]: U; } = {};
-		for (const key in dictionary) {
+		for (const key of getSortedKeys(dictionary)) {
 			setOwnField(mappedDictionary, key, transform(dictionary[key]!, key));
 		}
 		return mappedDictionary;
@@ -4072,7 +4147,7 @@ export const findField = /*#__PURE__*/ _createFunction(
 		if (!dictionary) {
 			return;
 		}
-		for (const key in dictionary) {
+		for (const key of getSortedKeys(dictionary)) {
 			const value = dictionary[key]!;
 			if (predicate(value, key)) {
 				return value;
@@ -4101,7 +4176,7 @@ export const findKey = /*#__PURE__*/ _createFunction(
 		if (!dictionary) {
 			return;
 		}
-		for (const key in dictionary) {
+		for (const key of getSortedKeys(dictionary)) {
 			if (predicate(dictionary[key]!, key)) {
 				return key;
 			}

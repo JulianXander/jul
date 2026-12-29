@@ -10,6 +10,34 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Schlüssel eines Dictionary: sortiert nach Codepoints (29.12.2026)
+
+- **Angenommen.** `toList`, `findField`, `findKey`, `mapDictionary`, `toJson` und die Anzeige von Werten besuchen die Felder nach
+  Schlüssel sortiert, in der Ordnung von `compareOrdinal`.
+- **Anlass:** Bisher galt die Reihenfolge von JavaScript (ganzzahlige Schlüssel zuerst, dann wie eingefügt). `equal([b = 1 a = 2]
+  [a = 2 b = 1])` ist `true`, `toList` lieferte trotzdem Verschiedenes.
+- **Begründung:** Es ist die einzige Regel, bei der gleiche Werte gleiche Ergebnisse liefern. Nativ ist sie die billigste: Die Felder
+  eines Records liegen fest im Layout, eine Reihenfolge zur Laufzeit gibt es nicht.
+- **Kosten** in JS nur beim Durchlaufen, vor dem Umbau gemessen: `toList` mit 5 Feldern 0,03 auf 0,42 µs, mit 1000 147 auf 277 µs, auf
+  den Kartendaten von yugioh (3678 Schlüssel) 0,66 auf 0,84 ms.
+- **Verworfen: Einfügereihenfolge.** Gleiche Werte verhielten sich weiter verschieden, Schlüssel wie `§1§` müssten in JS kodiert werden,
+  und `getField` kostete 24 statt 21 ns.
+- **Ausnahme:** `log` gibt das JS-Objekt an die Konsole, die zeigt ihre eigene Reihenfolge.
+
+## Text ist eine Folge von Codepoints (29.12.2026)
+
+- **Angenommen.** Halbe Zeichen (einzelne UTF-16-Surrogate) gibt es in einem Text nicht. `splitText` mit leerem Separator und `.`
+  in einem Regex nehmen ganze Codepoints, `compareOrdinal` ordnet nach ihnen, `parseJson` meldet ein halbes Zeichen als Error.
+- **Begründung:** UTF-16 ist eine Eigenheit von JavaScript, in UTF-8 lassen sich halbe Zeichen nicht darstellen. Weil es weder Länge
+  noch Index für Text gibt, war die Änderung klein.
+- **Folge für Regex:** Jedes Pattern bekommt das Flag `u`. Unnötige Escapes wie `\-` außerhalb einer Zeichenklasse sind damit Fehler.
+- **Offen:** Ein Text aus TypeScript kann ein halbes Zeichen enthalten, an der Grenze prüft das niemand (TODO).
+
+## Grenze zwischen Integer und Float bei 2^53 − 1 (29.12.2026)
+
+- **Angenommen** als Regel der Sprache, für jedes Target gleich. Begründung und Verhalten stehen in
+  [integer-darstellung.md](integer-darstellung.md) unter „Integer und Float“.
+
 ## Verzweigung: Unentscheidbares gilt nicht als erschöpfend (29.12.2026)
 
 - **Angenommen.** Ein branching ohne Auffangzweig hat nur dann kein `Error` im Typ, wenn die Köpfe beweisbar jeden Wert

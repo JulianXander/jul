@@ -52,6 +52,10 @@ erwogen und verworfen, weil er gültigen Code ablehnen würde.
 
 Verworfen: Float anders darstellen (Box oder Brand). Das verschiebt die Kosten auf Float und erschwert Interop.
 
+Die Grenze 2^53 − 1 zwischen „ist auch ein Float“ und „ist nur ein Integer“ ist eine **Regel der Sprache** und gilt für jedes
+Target: So weit stellt ein 64-Bit-Float jede ganze Zahl eindeutig dar. `equal(9007199254740991 9007199254740991f)` ist
+`true`, mit `…992` auf beiden Seiten `false`, auch dort, wo das Target kleine Integer in 64 Bit speichert.
+
 ## Fraction
 
 Ein Bruch ist eine Instanz der Klasse `_Fraction`, immer gekürzt, mit Nenner größer als 1. Zähler und Nenner sind selbst
@@ -74,7 +78,8 @@ kanonische Integer, denn sie sind als Felder lesbar, und `equal` vergleicht sie.
 ## Andere Targets (LLVM, WebAssembly)
 
 Die Invariante ist das übliche Modell für unbeschränkte Ganzzahlen: kleine Werte direkt, große als Bignum (Fixnum und
-Bignum in Lisp, `Integer` in Haskell, Zarith in OCaml, `int` in Python). Nur die Grenze hängt vom Target ab:
+Bignum in Lisp, `Integer` in Haskell, Zarith in OCaml, `int` in Python). Nur die Grenze der kleinen Darstellung hängt vom
+Target ab, sie ist im Code nicht sichtbar. Welche Integer auch Floats sind, legt die Sprache fest (siehe „Integer und Float“).
 
 | Target | kleine Darstellung | Überlaufprüfung | große Darstellung |
 |---|---|---|---|

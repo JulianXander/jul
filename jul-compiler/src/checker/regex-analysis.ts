@@ -1,5 +1,5 @@
 /**
- * Analyse eines Regex-Patterns ohne Flags: Gruppen in der Reihenfolge ihrer öffnenden Klammern, ob
+ * Analyse eines Regex-Patterns (Dialekt von JavaScript mit Flag u): Gruppen in der Reihenfolge ihrer öffnenden Klammern, ob
  * eine Gruppe sicher am Match beteiligt ist, und ob interpolierte Teilmuster an erlaubten Stellen
  * stehen. Die Gültigkeit prüft `new RegExp`, der Scan setzt sie nicht voraus, liefert auf einem
  * ungültigen Pattern aber kein verlässliches Ergebnis.
@@ -275,7 +275,7 @@ function characterClassEnd(source: string, start: number): number {
 
 function getRegexSyntaxError(source: string): string | undefined {
 	try {
-		new RegExp(source);
+		new RegExp(source, 'u');
 		return undefined;
 	}
 	catch (error) {

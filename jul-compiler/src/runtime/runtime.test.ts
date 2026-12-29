@@ -828,6 +828,27 @@ describe('Dictionary-Funktionen', () => {
 		expect(runtime.toList(dictionary)).to.deep.equal([1, 2, 3]);
 		expect(runtime.toList(undefined)).to.equal(undefined);
 	});
+	// Gleiche Dictionarys liefern Gleiches, auch bei Schlüsseln, die JavaScript als Zahl vorzieht.
+	const unordered = { b: 1, '2': 2, a: 3, '10': 4 };
+	it('toList folgt den sortierten Schlüsseln', () => {
+		expect(runtime.toList(unordered)).to.deep.equal([4, 2, 3, 1]);
+		expect(runtime.toList({ a: 2, b: 1 })).to.deep.equal(runtime.toList({ b: 1, a: 2 }));
+	});
+	it('findField und findKey suchen in der Reihenfolge der sortierten Schlüssel', () => {
+		expect(runtime.findField(unordered, () => true)).to.equal(4);
+		expect(runtime.findKey(unordered, () => true)).to.equal('10');
+	});
+	it('mapDictionary ruft transform in der Reihenfolge der sortierten Schlüssel auf', () => {
+		const keys: string[] = [];
+		runtime.mapDictionary(unordered, (_value, key) => keys.push(key));
+		expect(keys).to.deep.equal(['10', '2', 'a', 'b']);
+	});
+	it('toJson schreibt die Felder nach Schlüssel sortiert', () => {
+		expect(toJson(unordered as any)).to.equal('{"10":4,"2":2,"a":3,"b":1}');
+	});
+	it('ein Schlüssel jenseits von U+FFFF steht hinter jedem anderen', () => {
+		expect(runtime.toList({ '😀': 2, '\uffff': 1 })).to.deep.equal([1, 2]);
+	});
 	it('mapDictionary übergibt Wert und Key', () => {
 		expect(runtime.mapDictionary({ a: 1, b: 2 }, (value, key) => `${key}${value}`)).to.deep.equal({ a: 'a1', b: 'b2' });
 		expect(runtime.mapDictionary(undefined, () => 1)).to.equal(undefined);
@@ -947,6 +968,17 @@ describe('Text, Datum und Konsole', () => {
 
 const expectJsonError = reportAtCaller((json: string) => {
 	expect(runtime._parseJson(json)).to.be.instanceOf(Error);
+});
+
+describe('parseJson mit \\u-Escapes', () => {
+	it('ein Paar ergibt ein Zeichen', () => {
+		expect(parseJson('"\\ud83d\\ude00"')).to.equal('😀');
+	});
+	it('ein halbes Zeichen ist ein Fehler', () => {
+		for (const json of ['"\\ud83d"', '"\\ude00"', '"\\ud83dx"', '"\\ud83d\\u0041"', '"\\ud83d\\n"', '"\\ud83d\\ud83d\\ude00"']) {
+			expect(parseJson(json), json).to.be.an('error');
+		}
+	});
 });
 
 describe('parseJson bei ungültigem JSON', () => {
@@ -1426,7 +1458,7 @@ describe('parseFloat', () => {
 
 function createRandomValues(seed: number) {
 	const { int, pick, float } = createRandomPrimitives(seed);
-	const texts = ['', 'a', 'ä€😀', '"', '\\', '\n\r\t', '\u0000', '\u2028', '\ud800', '§', '1', 'numerator'];
+	const texts = ['', 'a', 'ä€😀', '"', '\\', '\n\r\t', '\u0000', '\u2028', '\uffff', '§', '1', 'numerator'];
 	const keys = ['a', 'b', '1', '', 'numerator', 'denominator', 'length', '__proto__', '"', 'ä'];
 	const integer = (): runtime.RuntimeInteger => {
 		const digitCount = pick([1, 2, 16, 17, 40]);
@@ -1469,6 +1501,32 @@ describe('Eigenschaften', () => {
 			const value = values.json(3);
 			return _isOfType(value, runtime.JsonValue)
 				&& equal(parseJson(toJson(value as runtime.RuntimeType) as string), value);
+		});
+	});
+	it('gleiche Werte ergeben dasselbe JSON, unabhängig von der Reihenfolge der Felder', () => {
+		const reverseFields = (value: unknown): unknown => {
+			if (Array.isArray(value)) {
+				return value.map(reverseFields);
+			}
+			return value && Object.getPrototypeOf(value) === Object.prototype
+				? Object.fromEntries(Object.entries(value).reverse().map(([key, field]) => [key, reverseFields(field)]))
+				: value;
+		};
+		expectForRandomValues(values => {
+			const value = values.json(3);
+			return toJson(value as runtime.RuntimeType) === toJson(reverseFields(value) as runtime.RuntimeType);
+		});
+	});
+	it('compareOrdinal vergleicht wie die Folge der Codepoints', () => {
+		const characters = ['a', 'b', 'ä', '\ud7ff', '\ue000', '\uffff', '😀', '😁', '\u{10ffff}'];
+		expectForRandomValues(values => {
+			const createText = () => Array.from({ length: values.int(4) }, () => values.pick(characters));
+			const first = createText();
+			const second = createText();
+			const toKey = (text: string[]) => text.map(character => character.codePointAt(0)!.toString(16).padStart(6, '0')).join('');
+			const [firstKey, secondKey] = [toKey(first), toKey(second)];
+			const expected = firstKey < secondKey ? 'less' : firstKey > secondKey ? 'greater' : 'equal';
+			return compareOrdinal(first.join(''), second.join('')) === expected;
 		});
 	});
 	it('toJson liefert gültiges JSON', () => {
@@ -1905,6 +1963,9 @@ describe('splitText', () => {
 	it('zerlegt bei leerem Separator in einzelne Zeichen', () => {
 		expect(splitText('abc', '')).to.deep.equal(['a', 'b', 'c']);
 	});
+	it('leerer Separator zerlegt kein Zeichen in Hälften', () => {
+		expect(splitText('a😀b', '')).to.deep.equal(['a', '😀', 'b']);
+	});
 });
 
 describe('compareOrdinal', () => {
@@ -1918,6 +1979,16 @@ describe('compareOrdinal', () => {
 	});
 	it('vergleicht Ziffern als Text, nicht als Zahl', () => {
 		expect(compareOrdinal('a10', 'a2')).to.equal('less');
+	});
+	it('ein Text steht vor seiner Verlängerung', () => {
+		expect(compareOrdinal('ab', 'abc')).to.equal('less');
+		expect(compareOrdinal('abc', 'ab')).to.equal('greater');
+	});
+	it('zählt Codepoints, nicht UTF-16-Hälften', () => {
+		expect(compareOrdinal('😀', '\ufb00')).to.equal('greater');
+		expect(compareOrdinal('\ufb00', '😀')).to.equal('less');
+		expect(compareOrdinal('😀', '😁')).to.equal('less');
+		expect(compareOrdinal('ä', '😀')).to.equal('less');
 	});
 });
 
@@ -2019,6 +2090,17 @@ describe('removeField', () => {
 
 //#region Text
 
+describe('Regex über Codepoints', () => {
+	it('ein Zeichen jenseits von U+FFFF ist ein Zeichen', () => {
+		expect(matchRegex('😀', parseRegex('^(.)$') as RegExp)?.unnamedCaptures).to.deep.equal(['😀', '😀']);
+		expect(matchRegex('😀', _createRegex(['^', '$'], [/./u]))?.unnamedCaptures).to.deep.equal(['😀']);
+	});
+	it('escapeRegex ergibt für jedes Satzzeichen ein gültiges Pattern', () => {
+		const punctuation = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
+		expect(matchRegex(punctuation, escapeRegex(punctuation))?.unnamedCaptures).to.deep.equal([punctuation]);
+	});
+});
+
 describe('matchRegex', () => {
 	it('liefert die Captures eines Matches', () => {
 		expect(matchRegex('2024-01', /(?<year>\d+)-(\d+)/)).to.deep.equal({
@@ -2042,7 +2124,7 @@ describe('matchRegex', () => {
 
 describe('parseRegex', () => {
 	it('erzeugt ein RegExp', () => {
-		expect(parseRegex('a+')).to.deep.equal(/a+/);
+		expect(parseRegex('a+')).to.deep.equal(/a+/u);
 	});
 	it('liefert Error bei einem ungültigen Pattern', () => {
 		expect(parseRegex('(')).to.be.instanceOf(Error);
@@ -2079,7 +2161,7 @@ describe('_tryCreateRegex', () => {
 		expect(_tryCreateRegex(['', ''], [/(?<a>x)/, /(?<a>y)/])).to.be.instanceOf(Error);
 	});
 	it('liefert das RegExp ohne Fehler', () => {
-		expect(_tryCreateRegex(['^', ''], [/x/])).to.deep.equal(/^(?:x)/);
+		expect(_tryCreateRegex(['^', ''], [/x/])).to.deep.equal(/^(?:x)/u);
 	});
 });
 

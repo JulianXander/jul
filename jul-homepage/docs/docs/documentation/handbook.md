@@ -1173,7 +1173,8 @@ g = (x: Rational) =>
 ```
 
 #### Regex
-Ein `regex§`-Literal ist ein regulärer Ausdruck ohne Flags, zur Laufzeit ein JavaScript-`RegExp`. Der
+Ein `regex§`-Literal ist ein regulärer Ausdruck, zur Laufzeit ein JavaScript-`RegExp` mit dem Flag `u`:
+`.` passt auf ein ganzes Zeichen, auch auf `😀`. Der
 Typ kennt die Gruppen des Patterns, ein ungültiges Pattern ist ein Fehler (JUL2350).
 ```
 datePattern = regex§^(?<year>[0-9]{4})-(?<month>[0-9]{2})(-(?<day>[0-9]{2}))?$§

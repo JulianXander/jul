@@ -3051,19 +3051,19 @@ const expectRegexEmit = reportAtCaller((code: string, lastDefinitionJs: string) 
 
 describe('Emitter regex', () => {
 	it('ohne Interpolation ein Regex-Literal', () => {
-		expectRegexEmit('p = regex§^(?<year>[0-9]{4})$§', 'const p = /^(?<year>[0-9]{4})$/;');
+		expectRegexEmit('p = regex§^(?<year>[0-9]{4})$§', 'const p = /^(?<year>[0-9]{4})$/u;');
 	});
 	it('ein Schrägstrich wird escaped', () => {
-		expectRegexEmit('p = regex§a/b[/]§', 'const p = /a\\/b[\\/]/;');
+		expectRegexEmit('p = regex§a/b[/]§', 'const p = /a\\/b[\\/]/u;');
 	});
 	it('ein escapter Schrägstrich bleibt', () => {
-		expectRegexEmit('p = regex§a\\/b§', 'const p = /a\\/b/;');
+		expectRegexEmit('p = regex§a\\/b§', 'const p = /a\\/b/u;');
 	});
 	it('ein leeres Pattern ist kein Kommentar', () => {
-		expectRegexEmit('p = regex§§', 'const p = /(?:)/;');
+		expectRegexEmit('p = regex§§', 'const p = /(?:)/u;');
 	});
 	it('ein ungültiges Pattern wird new RegExp', () => {
-		expectRegexEmit('p = regex§(a§', 'const p = new RegExp(\'(a\');');
+		expectRegexEmit('p = regex§(a§', 'const p = new RegExp(\'(a\', \'u\');');
 	});
 	it('mit Interpolation setzt die Runtime das Pattern zusammen', () => {
 		expectRegexEmit('inner = regex§x§\np = regex§^§(inner)+$§', 'const p = _createRegex([\'^\', \'+$\'], [inner]);');

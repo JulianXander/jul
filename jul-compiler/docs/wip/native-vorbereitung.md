@@ -31,56 +31,8 @@ Nummern wie in [typsystem-audit.md](typsystem-audit.md).
 
 Zu entscheiden, bevor es ein zweites Ziel gibt. Danach ist jede Änderung an zwei Stellen fällig.
 
-### S1 Grenze zwischen Integer und Float bei 2^53
-
-`equal(9007199254740991 9007199254740991f)` ist `true`, mit `…992` auf beiden Seiten `false`. Der Checker rechnet
-ebenso (`isSameWholeNumber`, `getIntegerRangeOfFloats`). [integer-darstellung.md](../integer-darstellung.md) sagt zugleich,
-die Grenze hänge vom Target ab. Für die Darstellung stimmt das, für die Typen darf es nicht gelten.
-
-**Entschieden (29.12.2026):** Die Grenze ist eine Sprachregel. Sie lässt sich ohne JS begründen: Bis 2^53 − 1 stellt ein
-64-Bit-Float jede ganze Zahl eindeutig dar. Native speichert kleine Integer trotzdem in 64 Bit.
-
-### S2 Text als UTF-16
-
-`splitText(§a😀§ §§)` zerlegt das Emoji in zwei halbe Zeichen, die es in UTF-8 nicht gibt. `compareOrdinal(§😀§ §ﬀ§)` liefert
-`less`, nach Codepoints wäre es `greater`. Betroffen sind außerdem Regex und halbe Zeichen aus `parseJson`.
-
-**Entschieden (29.12.2026):** Text ist eine Folge von Unicode-Codepoints ohne halbe Zeichen. Weil es weder Länge noch Index für Text gibt,
-ist die Änderung heute klein. Die Kosten von `compareOrdinal` in JS vorher messen.
-
-### S3 Reihenfolge der Schlüssel im Dictionary
-
-`toList([b = 1 §2§ = 2 §1§ = 3])` ergibt `[3 2 1]`: ganzzahlige Schlüssel zuerst. Laut core-lib gehört die Reihenfolge nicht zur
-Sprache, sichtbar ist sie in `toList`, `toJson`, `findField` und `log`. Zwei Ziele mit verschiedener Reihenfolge machen jeden
-Vergleich zwischen ihnen unbrauchbar.
-
-Heute hängt auch in reinem JUL das Ergebnis an etwas, das `equal` nicht sieht:
-
-```jul
-first = [b = 1 a = 2]
-second = [a = 2 b = 1]
-equal(first second)                    # true
-equal(toList(first) toList(second))    # false
-```
-
-| | Wie in JS (heute) | Einfügereihenfolge | Sortiert nach Schlüssel |
-|---|---|---|---|
-| Regel | ganzzahlige Schlüssel aufsteigend, dann Einfügereihenfolge | wie geschrieben | nach Codepoints, wie `compareOrdinal` |
-| Gleiche Werte, gleiches Ergebnis | nein | nein | **ja** |
-| Kosten in JS | keine | Schlüssel wie `§1§` müssen kodiert werden, auch an der Grenze zu TS und JSON. `getField` 21 auf 24 ns | nur beim Durchlaufen, siehe unten |
-| Kosten nativ | jeder Record braucht zur Laufzeit seine Reihenfolge, denn `[b = 1 a = 2]` und `[a = 2 b = 1]` haben denselben Typ | ebenso | keine, die Felder liegen sortiert im Layout |
-| Ausgabe von `toJson` | wie geschrieben | wie geschrieben | alphabetisch, stabile Diffs, aber zusammengehörige Felder stehen nicht beieinander |
-| Andere Sprachen (aus dem Gedächtnis) | JavaScript | Python, Roc | Elm, Haskell (`Map`), Rust (`BTreeMap`) |
-
-Gemessen in JS je Aufruf, Schlüssel unsortiert: `toList` mit 5 Feldern 0,03 auf 0,42 µs, mit 50 Feldern 4,8 auf 5,5 µs, mit 1000
-147 auf 277 µs, auf den Kartendaten von yugioh (3678 Schlüssel) 0,66 auf 0,84 ms. Nach Codepoints statt UTF-16 kostet das Sortieren etwa
-ein Viertel mehr. Lesen, Ändern und `equal` kosten nichts zusätzlich.
-
-In yugioh sortieren drei der sieben Aufrufe von `toList` das Ergebnis ohnehin, einer zählt nur. Sichtbar würde die Änderung in der
-Deckauswahl der beiden Startdialoge (nach Titel statt nach Anlage) und in exportiertem JSON.
-
-**Entschieden (29.12.2026), noch nicht umgesetzt:** sortiert nach Schlüssel, nach Codepoints. Es ist die einzige Regel, bei der gleiche Werte immer gleiche Ergebnisse liefern, und nativ
-die billigste. Wer eine andere Reihenfolge braucht, nimmt eine Liste.
+S1 (Grenze zwischen Integer und Float), S2 (Text als Codepoints) und S3 (Schlüssel im Dictionary sortiert) sind umgesetzt, siehe
+[entscheidungen.md](../entscheidungen.md).
 
 ### S4 Regex
 
@@ -95,8 +47,17 @@ oder JUL einen eigenen, kleineren. Kann warten, solange ein Projekt für native 
 
 In JS folgt ein falscher Wert oder eine Exception. In native würde ein Text als Zahl gelesen: falsche Speicherzugriffe.
 
-**Empfehlung:** Für native hält jeder Fehler den Build auf, und an jeder unbewiesenen Stelle samt `assume` steht eine
-Laufzeitprüfung, die mit Quellposition abbricht. Das setzt A2 voraus.
+**Vorschlag, noch nicht entschieden:**
+- Eine unbewiesene Stelle (JUL5010) ist ein Fehler, für jedes Ziel. Schreibaufwand zählt nicht, und yugioh hat keine solche Stelle.
+  Der Ausweg ist eine Verzweigung oder `assume`.
+- Für native hält jeder Fehler den Build auf.
+- `assume` prüft nativ immer zur Laufzeit, aber nur den Teil des Typs, den der Checker an der Stelle nicht kennt, und bricht mit
+  Quellposition ab. Bei `getGameCard` in yugioh (Karte oder Empty) ist das ein Vergleich. Teuer ist nur ein großer Wert ganz ohne
+  bekannten Typ, etwa einmal beim Einlesen. In JS bleibt es wie heute, dort ergibt ein falsches `assume` nur einen falschen Wert.
+- Ein `assume` auf einen Funktionstyp lässt sich zur Laufzeit nicht prüfen und ist nativ ein Fehler. Funktionen von außen brauchen
+  an der Grenze einen festen Typ. In yugioh betrifft das eine von sechs Stellen (`memoizeSearch`).
+
+Die Laufzeitprüfung setzt A2 voraus.
 
 ## Architektur
 
@@ -167,8 +128,7 @@ Der Plan dafür steht in [r36s-target.md](r36s-target.md).
 
 ## Vorgeschlagene Reihenfolge
 
-1. S1, S2 und S3 in JS umsetzen, alle drei sind entschieden.
-2. A3, Schritt 1.
-3. A2.
-4. A1 mit A4, nur mit JS als Ziel. Danach Audit-Punkt 3: Falten auf der Zwischendarstellung statt auf erzeugtem JS.
-5. A5 und A6, dann ein erster nativer Durchstich mit einem Programm ohne Streams, Regex und Netz.
+1. A3, Schritt 1.
+2. S5 entscheiden, A2.
+3. A1 mit A4, nur mit JS als Ziel. Danach Audit-Punkt 3: Falten auf der Zwischendarstellung statt auf erzeugtem JS.
+4. A5 und A6, dann ein erster nativer Durchstich mit einem Programm ohne Streams, Regex und Netz.

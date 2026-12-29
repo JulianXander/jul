@@ -71,7 +71,8 @@ log([...numbers 40])
 
 Ein Dictionary besteht aus Feldern der Form `name = Wert`. `/` mit dem Namen liefert ein Feld.
 `getField` nimmt den Namen als Text und liefert Empty, wenn es das Feld nicht gibt. `setField` und
-`removeField` liefern ein neues Dictionary.
+`removeField` liefern ein neues Dictionary. `toList` liefert die Werte, nach den Namen der Felder
+sortiert.
 
 ```jul live
 person = [

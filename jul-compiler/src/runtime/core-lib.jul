@@ -682,17 +682,22 @@ combineTexts = native(
 		String.join
 	§
 )
-# Zerlegt den Text an jedem Vorkommen des Separators, Verhalten wie String.split in JavaScript.
-# Ein leerer Separator zerlegt in UTF-16-Code-Units, ein leerer Text liefert [§§].
+# Zerlegt den Text an jedem Vorkommen des Separators.
+# Ein leerer Separator zerlegt in Unicode-Codepoints, ein leerer Text liefert [§§].
 splitText = native(
 	(
 		text: Text
 		separator: Text
 	) -> List(Text)
 	js§
-		(text, separator) => text
-			? text.split(separator)
-			: [text]
+		(text, separator) => {
+			if (!separator) {
+				return text
+					? Array.from(text)
+					: [text];
+			}
+			return text.split(separator);
+		}
 	§
 )
 # Liefert Error, wenn die gegebene TextNumber keine valide Zahl oder für einen Float zu groß ist.
@@ -723,16 +728,19 @@ parseInteger = native(
 )
 # Ergebnis eines Vergleichs: first ist kleiner, gleich oder größer als second.
 Ordering = Or(§less§ §equal§ §greater§)
-# Vergleicht zwei Texte ordinal, also nach UTF-16-Code-Units und unabhängig von Sprache und Umgebung.
+# Vergleicht zwei Texte ordinal, also nach Unicode-Codepoints und unabhängig von Sprache und Umgebung.
 # Großbuchstaben stehen damit vor Kleinbuchstaben (§B§ vor §a§), §a10§ steht vor §a2§.
 compareOrdinal = native(
 	(first: Text second: Text) -> Ordering
 	js§
-		(first, second) => first < second
-			? 'less'
-			: first > second
-				? 'greater'
-				: 'equal'
+		(first, second) => {
+			const difference = compareCodePoints(first, second);
+			return difference < 0
+				? 'less'
+				: difference > 0
+					? 'greater'
+					: 'equal';
+		}
 	§
 )
 # Text in Kleinbuchstaben nach den Unicode-Regeln, unabhängig von Sprache und Umgebung (wie String.toLowerCase in JavaScript).
@@ -754,7 +762,7 @@ parseJson = native(
 	§
 )
 # Umkehrung von parseJson: parseJson(toJson(value)) ist wieder value. Ein Bruch wie 1/3 ist kein JsonValue, weil JSON
-# ihn nicht exakt schreiben kann.
+# ihn nicht exakt schreiben kann. Die Felder stehen nach Schlüssel sortiert, wie bei toList.
 toJson = native(
 	(value: JsonValue) -> Text
 	js§
@@ -776,9 +784,8 @@ toJson = native(
 					if (value instanceof _Fraction) {
 						return toDecimalText(value.numerator, value.denominator);
 					}
-					return `{${Object.entries(value).map(([key, innerValue]) => {
-						return `${toJson(key)}:${toJson(innerValue)}`;
-					}).join()}}`;
+					return `{${getSortedKeys(value).map(key =>
+						`${toJson(key)}:${toJson(value[key])}`).join()}}`;
 				default:
 					return 'null';
 			}
@@ -794,7 +801,7 @@ parseRegex = native(
 	js§
 		(text) => {
 			try {
-				return new RegExp(text);
+				return new RegExp(text, 'u');
 			}
 			catch (error) {
 				return error;
@@ -806,7 +813,7 @@ parseRegex = native(
 escapeRegex = native(
 	(text: Text) -> TypeOf(regex§§)
 	js§
-		(text) => new RegExp(text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'))
+		(text) => new RegExp(text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'), 'u')
 	§
 )
 # Sucht das erste Match des Patterns im Text. Empty, wenn es keins gibt.
@@ -1433,6 +1440,8 @@ removeField = native(
 		}
 	§
 )
+# Liefert die Werte der Felder, nach Schlüssel sortiert (Unicode-Codepoints, wie compareOrdinal). Gleiche Dictionarys
+# liefern damit gleiche Listen.
 toList = native(
 	(
 		dictionary: Or([] Dictionary(Any))
@@ -1446,11 +1455,12 @@ toList = native(
 			if (!dictionary) {
 				return;
 			}
-			return Object.values(dictionary);
+			return getSortedKeys(dictionary).map(key => dictionary[key]);
 		}
 	§
 )
 # Liefert ein neues Dictionary mit denselben Keys, dessen Feldwerte jeweils mit transform abgebildet sind.
+# Die Felder werden in der Reihenfolge von toList besucht.
 mapDictionary = native(
 	(
 		dictionary: Or([] Dictionary(Any))
@@ -1465,7 +1475,7 @@ mapDictionary = native(
 				return;
 			}
 			const mappedDictionary = {};
-			for (const key in dictionary) {
+			for (const key of getSortedKeys(dictionary)) {
 				mappedDictionary[key] = transform(dictionary[key], key);
 			}
 			return mappedDictionary;
@@ -1473,8 +1483,7 @@ mapDictionary = native(
 	§
 )
 # Liefert den Wert eines Feldes, für den predicate true liefert.
-# Die Reihenfolge der Felder ist deterministisch, aber nicht Teil der Sprache (ganzzahlige Keys
-# kommen zuerst und aufsteigend, danach die übrigen in Einfügereihenfolge).
+# Bei mehreren Treffern gewinnt der kleinste Key, in der Reihenfolge von toList.
 findField = native(
 	(
 		dictionary: Or([] Dictionary(Any))
@@ -1488,7 +1497,7 @@ findField = native(
 			if (!dictionary) {
 				return;
 			}
-			for (const key in dictionary) {
+			for (const key of getSortedKeys(dictionary)) {
 				const value = dictionary[key];
 				if (predicate(value, key)) {
 					return value;
@@ -1512,7 +1521,7 @@ findKey = native(
 			if (!dictionary) {
 				return;
 			}
-			for (const key in dictionary) {
+			for (const key of getSortedKeys(dictionary)) {
 				if (predicate(dictionary[key], key)) {
 					return key;
 				}

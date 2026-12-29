@@ -1219,7 +1219,7 @@ export interface RegexGroup {
 }
 
 /**
- * Ein Regex-Pattern ohne Flags, zur Laufzeit ein RegExp. Die Captures leiten sich aus Groups ab
+ * Ein Regex-Pattern, zur Laufzeit ein RegExp mit Flag u. Die Captures leiten sich aus Groups ab
  * (NamedCaptures, UnnamedCaptures).
  */
 export interface RegexType extends CompileTimeTypeBase {
