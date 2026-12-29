@@ -3,7 +3,7 @@ import { resolve } from 'path';
 import { pathToFileURL } from 'url';
 import * as runtime from './runtime.js';
 import { _assert, _isOfType, _lazyType, _optionalField, RuntimeType } from './runtime.js';
-import { _catchLoadFailure, _createRandom, _createValueGenerator, _getLoadFailure, _runTests, _shrinkValue, test, testProperty, TestLocation, TestResult } from './test-runtime.js';
+import { _catchLoadFailure, _createRandom, _createValueGenerator, _getLoadFailure, _runTests, _shrinkValue, test, testProperty, TestLocation, TestResult, TestRunOptions } from './test-runtime.js';
 import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../test-util.js';
 
 /**
@@ -34,7 +34,7 @@ const expectFilteredRun = reportAtCaller((
 ) => {
 	register();
 	const results: TestResult[] = [];
-	const counts = _runTests(result => results.push(result), filterNames);
+	const counts = _runTests(result => results.push(result), { names: filterNames });
 	expect(results.map(result => result.name)).to.deep.equal(names);
 	expect(counts).to.deep.equal({ testCount: names.length, failedCount: 0, skippedCount: skippedCount });
 });
@@ -129,8 +129,7 @@ describe('_runTests', () => {
 		const results: TestResult[] = [];
 		_runTests(
 			result => results.push(result),
-			undefined,
-			thrown => thrown === error ? { file: 'b.jul', row: 2, column: 5 } : undefined);
+			{ getErrorLocation: thrown => thrown === error ? { file: 'b.jul', row: 2, column: 5 } : undefined });
 		expect(results.map(result => result.failureLocation)).to.deep.equal([{ file: 'b.jul', row: 2, column: 5 }]);
 	});
 	it('reports-name-and-location', () => {
@@ -218,7 +217,7 @@ describe('_runTests', () => {
 	// Das Register wird auch ohne Treffer geleert.
 	it('clears-skipped-tests', () => {
 		test('a', () => undefined, location);
-		_runTests(() => { }, ['b']);
+		_runTests(() => { }, { names: ['b'] });
 		expectTestRun(() => { }, [], 0);
 	});
 });
@@ -313,17 +312,17 @@ const assertAt = (condition: boolean, row: number): void =>
 describe('_runTests mit testProperty', () => {
 	type Settings = Parameters<typeof testProperty>[2];
 	const { Integer, List, And, Any, _Text } = runtime;
-	const run = (callback: Function, settings?: Settings, name = 'a', testLocation = location): TestResult => {
+	const run = (callback: Function, settings?: Settings, name = 'a', testLocation = location, options?: TestRunOptions): TestResult => {
 		testProperty(name, callback, settings, testLocation);
 		const results: TestResult[] = [];
-		_runTests(result => results.push(result));
+		_runTests(result => results.push(result), options);
 		expect(results).to.have.length(1);
 		return results[0]!;
 	};
 	const withoutCase = (failure: string | undefined): string | undefined => failure?.replace(/case \d+ of/, 'case N of');
-	const getValues = (name?: string, file = location.file, settings?: Settings): unknown[] => {
+	const getValues = (name?: string, file = location.file, settings?: Settings, options?: TestRunOptions): unknown[] => {
 		const values: unknown[] = [];
-		run(createCallback({ a: List(Integer) as RuntimeType }, value => values.push(value)), settings, name, { ...location, file: file });
+		run(createCallback({ a: List(Integer) as RuntimeType }, value => values.push(value)), settings, name, { ...location, file: file }, options);
 		return values;
 	};
 
@@ -345,6 +344,20 @@ describe('_runTests mit testProperty', () => {
 		expect(getValues()).to.deep.equal(getValues());
 		expect(getValues('b')).not.to.deep.equal(getValues());
 		expect(getValues('a', 'b.test.jul')).not.to.deep.equal(getValues());
+	});
+	it('ein Seed ergibt eigene Werte, 1 ist der Standard', () => {
+		const getSeedValues = (seed: number): unknown[] => getValues('a', location.file, undefined, { seed: seed });
+		expect(getSeedValues(1)).to.deep.equal(getValues());
+		expect(getSeedValues(2)).to.deep.equal(getSeedValues(2));
+		expect(getSeedValues(2)).not.to.deep.equal(getValues());
+	});
+	it('die Zahl der Fälle für den Lauf geht vor die Einstellung des Tests', () => {
+		expect(getValues('a', location.file, undefined, { caseCount: 7 })).to.have.length(7);
+		expect(getValues('a', location.file, { cases: 30 }, { caseCount: 200 })).to.deep.equal(getValues('a', location.file, { cases: 200 }));
+	});
+	it('die Meldung nennt den Seed und die Zahl der Fälle des Laufs', () => {
+		const { failure } = run(createCallback({ a: Integer }, () => assertAt(false, 1)), { cases: 30 }, 'a', location, { seed: 77, caseCount: 5000 });
+		expect(failure).to.equal('assert failed: Zeile 1\ncase 1 of 5000, seed 77, simplified:\n  a = 0');
 	});
 	it('das Trennzeichen im Pfad ändert die Werte nicht', () => {
 		expect(getValues('a', 'x\\a.test.jul')).to.deep.equal(getValues('a', 'x/a.test.jul'));

@@ -35,7 +35,7 @@ interface RegisteredTest {
 	name: string;
 	location: TestLocation | undefined;
 	/** Führt den Test aus. undefined, wenn er bestanden ist. */
-	run: (getErrorLocation: ErrorLocator) => TestFailure | undefined;
+	run: (options: TestRunOptions) => TestFailure | undefined;
 }
 /** Die Einstellungen von testProperty, siehe core-lib.jul. */
 interface PropertySettings {
@@ -52,9 +52,9 @@ export const test = /*#__PURE__*/ _createFunction(
 		registeredTests.push({
 			name,
 			location,
-			run: getErrorLocation => {
+			run: options => {
 				const failure = runCase(callback);
-				return failure && getTestFailure(failure, getErrorLocation);
+				return failure && getTestFailure(failure, options.getErrorLocation);
 			},
 		});
 	},
@@ -79,11 +79,8 @@ export const testProperty = /*#__PURE__*/ _createFunction(
 		registeredTests.push({
 			name,
 			location,
-			run: getErrorLocation => runProperty(
-				callback,
-				settings,
-				hashText(`${defaultSeed}\n${location?.file.replaceAll('\\', '/')}\n${name}`),
-				getErrorLocation),
+			// Der Name und die Datei gehören zum Startwert: Sonst bekäme ein Test andere Werte, sobald davor einer dazukommt.
+			run: options => runProperty(callback, settings, `${location?.file.replaceAll('\\', '/')}\n${name}`, options),
 		});
 	},
 	{
@@ -171,16 +168,25 @@ export type TestResult = {
  */
 export type ErrorLocator = (error: Error) => TestLocation | undefined;
 
+export interface TestRunOptions {
+	/** Nur die Tests, deren Name genau einer davon ist, die übrigen werden übersprungen. */
+	names?: string[];
+	getErrorLocation?: ErrorLocator;
+	/** Für testProperty: Ein anderer Seed ergibt andere Werte. */
+	seed?: number;
+	/** Für testProperty: Zahl der Fälle jedes Tests, geht vor seine eigene Einstellung. */
+	caseCount?: number;
+}
+
 /**
  * Führt alle bisher registrierten Tests aus und entfernt sie aus dem Register. Jedes Ergebnis geht
  * an report, sobald es feststeht; wie es dargestellt wird, entscheidet der Aufrufer.
- * Mit names nur die Tests, deren Name genau einer davon ist, die übrigen werden übersprungen.
  */
 export function _runTests(
 	report: (result: TestResult) => void,
-	names?: string[],
-	getErrorLocation: ErrorLocator = getJulStackLocation,
+	options: TestRunOptions = {},
 ): { testCount: number; failedCount: number; skippedCount: number; } {
+	const { names } = options;
 	const allTests = registeredTests.splice(0);
 	const tests = names === undefined
 		? allTests
@@ -188,7 +194,7 @@ export function _runTests(
 	let failedCount = 0;
 	for (const registered of tests) {
 		const startTime = performance.now();
-		const failure = registered.run(getErrorLocation);
+		const failure = registered.run(options);
 		const durationMs = performance.now() - startTime;
 		if (failure) {
 			failedCount++;
@@ -222,7 +228,7 @@ function runCase(callback: () => unknown): LoadFailure | undefined {
 	return violation && { error: violation.error, violation: violation };
 }
 
-function getTestFailure({ error, violation }: LoadFailure, getErrorLocation: ErrorLocator): TestFailure {
+function getTestFailure({ error, violation }: LoadFailure, getErrorLocation: ErrorLocator = getJulStackLocation): TestFailure {
 	return violation
 		? getViolationFailure(violation)
 		: getThrownFailure(error, getErrorLocation);
@@ -289,7 +295,7 @@ export function _catchLoadFailure(error: unknown): LoadFailure {
  */
 export function _getLoadFailure(
 	failure: LoadFailure,
-	getErrorLocation: ErrorLocator = getJulStackLocation,
+	getErrorLocation?: ErrorLocator,
 ): TestFailure {
 	return getTestFailure(failure, getErrorLocation);
 }
@@ -317,7 +323,7 @@ function getJulStackLocation(error: Error): TestLocation | undefined {
 
 //#region testProperty ausführen
 
-/** Fest, damit jeder Lauf dieselben Werte prüft. */
+/** Fest, damit ohne --seed jeder Lauf dieselben Werte prüft. */
 const defaultSeed = 1;
 const defaultCaseCount = 100;
 const defaultMaxListLength = 20;
@@ -336,10 +342,9 @@ interface PropertyParameter {
 function runProperty(
 	callback: Function,
 	settings: PropertySettings | undefined,
-	seed: number,
-	getErrorLocation: ErrorLocator,
+	testId: string,
+	{ getErrorLocation = getJulStackLocation, seed = defaultSeed, caseCount = Number(settings?.cases ?? defaultCaseCount) }: TestRunOptions,
 ): TestFailure | undefined {
-	const caseCount = Number(settings?.cases ?? defaultCaseCount);
 	const { params } = callback as Function & { params?: Params; };
 	const parameters = getPropertyParameters(params, Number(settings?.maxListLength ?? defaultMaxListLength));
 	if (parameters instanceof Error) {
@@ -349,7 +354,7 @@ function runProperty(
 		runCase(() => params?.rest
 			? callback(...values.slice(0, -1), ...values.at(-1) as unknown[] | undefined ?? [])
 			: callback(...values));
-	const random = _createRandom(seed);
+	const random = _createRandom(hashText(`${seed}\n${testId}`));
 	for (let caseNumber = 1; caseNumber <= caseCount; caseNumber++) {
 		const values: unknown[] = [];
 		for (const { name, generate } of parameters) {
@@ -366,7 +371,7 @@ function runProperty(
 			const testFailure = getTestFailure(simplified?.failure ?? failure, getErrorLocation);
 			const rows = [
 				testFailure.failure,
-				`case ${caseNumber} of ${caseCount}, seed ${defaultSeed}${simplified ? ', simplified' : ''}:`,
+				`case ${caseNumber} of ${caseCount}, seed ${seed}${simplified ? ', simplified' : ''}:`,
 				...parameters.map(({ name }, index) => `  ${name} = ${generatedValueToString((simplified?.values ?? values)[index])}`),
 			];
 			return { ...testFailure, failure: rows.join('\n') };

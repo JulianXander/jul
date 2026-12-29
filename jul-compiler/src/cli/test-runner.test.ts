@@ -4,7 +4,7 @@ import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { pathToFileURL } from 'url';
 
-import { createTestReport, formatLoadFailure, formatTestResult, formatTestSummary, getTestPlatforms, toCwdRelativeLocation, toReportResult } from './test-runner.js';
+import { createTestReport, formatLoadFailure, formatTestResult, formatTestSummary, getTestPlatforms, parseCaseCount, parseSeed, toCwdRelativeLocation, toReportResult } from './test-runner.js';
 import { stripAnsi } from '../test-util.js';
 
 describe('toCwdRelativeLocation', () => {
@@ -163,5 +163,33 @@ describe('createTestReport', () => {
 			stack: '    at f',
 			durationMs: 5,
 		});
+	});
+});
+
+describe('parseSeed', () => {
+	it('Zahl', () => {
+		expect(parseSeed('0')).to.equal(0);
+		expect(parseSeed('123')).to.equal(123);
+	});
+	it('random würfelt bei jedem Aufruf eine ganze Zahl, die sich wieder angeben lässt', () => {
+		const seeds = Array.from({ length: 20 }, () => parseSeed('random'));
+		expect(new Set(seeds).size).to.be.greaterThan(1);
+		expect(seeds.map(seed => parseSeed(String(seed)))).to.deep.equal(seeds);
+	});
+	it('anderes ist ein Fehler', () => {
+		for (const text of ['abc', '-1', '1.5', '1e3', ' 1', '99999999999999999999']) {
+			expect(() => parseSeed(text), text).to.throw(`Invalid value for option --seed: ${text}. Expected a whole number or random.`);
+		}
+	});
+});
+
+describe('parseCaseCount', () => {
+	it('positive ganze Zahl', () => {
+		expect(parseCaseCount('5000')).to.equal(5000);
+	});
+	it('anderes ist ein Fehler', () => {
+		for (const text of ['0', 'random', '-1', '1.5', '99999999999999999999']) {
+			expect(() => parseCaseCount(text), text).to.throw(`Invalid value for option --cases: ${text}. Expected a positive whole number.`);
+		}
 	});
 });

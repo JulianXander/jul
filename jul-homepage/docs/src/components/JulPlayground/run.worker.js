@@ -55,7 +55,7 @@ function runTests(bundle, url, sourceMap, names) {
 			});
 		}
 	});
-	bundle._runTests(result => post({ type: 'test', result: result }), names, getErrorLocation);
+	bundle._runTests(result => post({ type: 'test', result: result }), { names: names, getErrorLocation: getErrorLocation });
 }
 
 function formatError(error) {

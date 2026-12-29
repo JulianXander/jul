@@ -31,7 +31,7 @@ const workDirectory = mkdtempSync(join(tmpdir(), 'jul-browser-check-'));
 const probeFiles = {
 	'main.jul': '(double) = import(§./lib/math.jul§)\nlog(double(21))\n',
 	'lib/math.jul': 'double = (x: Integer) => x.multiply(2)\n',
-	'lib/math.test.jul': '(double) = import(§./math.jul§)\n\ntest(§verdoppelt§ () => assert(§2 verdoppelt§ equal(double(2) 4)))\n',
+	'lib/math.test.jul': '(double) = import(§./math.jul§)\n\ntest(§verdoppelt§ () => assert(§2 verdoppelt§ equal(double(2) 4)))\ntestProperty(§gerade§ (a: Integer) => assert(§wie add§ equal(double(a) add(a a))))\n',
 };
 
 checkNodeBoundary(join(compilerDirectory, 'src'));
@@ -169,13 +169,13 @@ async function runProbe(compilerCode) {
 	await testModule.evaluate();
 	const testResults = [];
 	testModule.namespace._runTests(result => testResults.push(result));
-	if (testResults.length !== 1 || testResults[0].failure !== undefined) {
+	if (testResults.length !== 2 || testResults.some(result => result.failure !== undefined)) {
 		fail('Test der Probe nicht bestanden:', JSON.stringify(testResults, undefined, 2));
 		return;
 	}
 
 	const sizeKb = (Buffer.byteLength(compilerCode) / 1024).toFixed(0);
-	console.log(`Browser-Bündel ok, Compiler ${sizeKb} kB minifiziert ohne TypeScript, Probe übersetzt und ausgeführt (Ausgabe 42, 1 Test bestanden)`);
+	console.log(`Browser-Bündel ok, Compiler ${sizeKb} kB minifiziert ohne TypeScript, Probe übersetzt und ausgeführt (Ausgabe 42, 2 Tests bestanden)`);
 }
 
 function readRuntime(name) {

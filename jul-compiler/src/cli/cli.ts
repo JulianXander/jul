@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { dirname, join } from 'path';
 import { BuildTarget, compileProject } from './build.js';
-import { testProject } from './test-runner.js';
+import { parseCaseCount, parseSeed, testProject } from './test-runner.js';
 import { listTodos } from './todo.js';
 import { JulCompilerConfiguration, parseConfig } from './config.js';
 import { executingDirectory, readTextFile } from '../node-util.js';
@@ -73,6 +73,14 @@ try {
 		'--coverage': {
 			description: 'Count how often each function and each branch of the *.jul files (without tests) ran, and report the share that ran at least once.',
 		},
+		'--seed': {
+			value: '<number|random>',
+			description: 'Generate other values for testProperty. The same number gives the same values, random picks a new one and prints it. Default: 1.',
+		},
+		'--cases': {
+			value: '<number>',
+			description: 'Run every testProperty with this many cases, instead of its own setting.',
+		},
 		'--hints': {
 			description: 'Also print hints (e.g. JUL5156), which otherwise only the editor shows.',
 		},
@@ -87,7 +95,7 @@ try {
 		},
 		test: {
 			description: 'Check and run all *.test.jul files below the config folder, without writing output.',
-			options: ['--config', '--file', '--name', '--report', '--coverage', '--hints'],
+			options: ['--config', '--file', '--name', '--report', '--coverage', '--seed', '--cases', '--hints'],
 		},
 		todo: {
 			description: 'List all #TODO comments in the *.jul files below the config folder, with clickable positions.',
@@ -185,12 +193,18 @@ try {
 			break;
 		}
 		case 'test': {
+			const seedText = optionValues['--seed']?.[0];
+			const seed = seedText === undefined ? undefined : parseSeed(seedText);
+			const caseCountText = optionValues['--cases']?.[0];
+			const caseCount = caseCountText === undefined ? undefined : parseCaseCount(caseCountText);
 			const { rootFolder, targets, config } = loadConfig(optionValues['--config']?.[0]);
 			await testProject(rootFolder, targets, {
 				files: optionValues['--file'],
 				names: optionValues['--name'],
 				reportPath: optionValues['--report']?.[0],
 				coverage: !!optionValues['--coverage'],
+				seed: seed,
+				caseCount: caseCount,
 				hints: !!optionValues['--hints'],
 			});
 			break;

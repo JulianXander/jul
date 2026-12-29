@@ -3,8 +3,8 @@
 Plan, entschieden am 29.12.2026. Es geht um Tests, die JUL-Projekte selbst schreiben, nicht um die
 Property-Tests der Compiler-Suite ([testnetz.md](../testnetz.md)).
 
-**Stand (29.12.2026):** Schritte 1 bis 4 fertig, `testProperty` läuft in `jul test` und im Playground. Die Schritte 5
-bis 7 sind voneinander unabhängig.
+**Stand (29.12.2026):** Schritte 1 bis 4 und 6 fertig, `testProperty` läuft in `jul test` und im Browser-Bündel. Offen sind 5
+und 7 (voneinander unabhängig), danach 8 und 9.
 
 ## Was es wäre
 
@@ -206,13 +206,16 @@ Jeder Schritt beginnt mit den Tests und lässt Suite und `typecheck` grün.
      Einträgen hintereinander steht `(17× 0)`.
    - Gemessen: 200 Fälle mit Listen bis 400 Einträgen samt Verkleinern 35 ms, die übrigen Proben 2 bis 30 ms.
 5. **Kleine Wertebereiche vollständig**, sobald es höchstens so viele Werte wie Fälle gibt.
-6. **CLI:** `--seed <Zahl|random>` und `--cases <Zahl>` für `jul test`. Der Seed steht auch im
-   `--report`.
+6. **CLI**, fertig: `--seed <Zahl|random>` und `--cases <Zahl>` für `jul test`.
+   - Ist `--seed` angegeben, steht der Seed am Anfang des Laufs und im `--report` im Ereignis `finished`, bei
+     `random` der gewürfelte.
+   - `--cases` geht vor die Einstellung `cases` des Tests. Die ersten Fälle bleiben dieselben, ein Fund ist also
+     auch ohne die Option nachstellbar, wenn seine Nummer klein genug ist.
 7. **Language Server und Extension:** Test-Erkennung (`test-discovery.ts`), Hervorhebung
    (`keywordFunctionNames` in `semantic-tokens.ts`), Snapshot neu.
 8. **Prüfstein yugioh:** Der Fuzzer wird auf `testProperty` umgestellt (eigenes Repo). Erwartet: zwei
    eingebaute Fehler werden gefunden wie in der Probe. Erst danach entscheiden, ob `run-fuzz.js` wegfällt.
-9. **Doku und Beispiel:** Handbook und Fehlercodes auf der Homepage, ein Projekt in `jul-examples`, Eintrag
+9. **Doku und Beispiel:** Handbook (auch `--seed` und `--cases`) und Fehlercodes auf der Homepage, README, ein Projekt in `jul-examples`, Eintrag
    in `testnetz.md`. Danach Entscheidungen nach `entscheidungen.md`, Offenes in die TODO, dieser Plan wird
    gelöscht.
 

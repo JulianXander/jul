@@ -44,9 +44,38 @@ export interface TestProjectOptions {
 	 */
 	coverage?: boolean;
 	/**
+	 * Woraus testProperty seine Werte erzeugt. Ohne Angabe ist er fest, siehe parseSeed.
+	 */
+	seed?: number;
+	/**
+	 * Zahl der Fälle für jedes testProperty, geht vor dessen eigene Einstellung.
+	 */
+	caseCount?: number;
+	/**
 	 * Hinweise mit ausgeben (--hints), wie beim Build.
 	 */
 	hints?: boolean;
+}
+
+/** Der Wert von --seed: eine ganze Zahl ab 0 oder random, dann ein neu gewürfelter Seed. */
+export function parseSeed(text: string): number {
+	if (text === 'random') {
+		return Math.floor(Math.random() * 2 ** 32);
+	}
+	return parseWholeNumber('--seed', text, 0, 'a whole number or random');
+}
+
+/** Der Wert von --cases */
+export function parseCaseCount(text: string): number {
+	return parseWholeNumber('--cases', text, 1, 'a positive whole number');
+}
+
+function parseWholeNumber(optionName: string, text: string, min: number, expected: string): number {
+	const value = Number(text);
+	if (!/^\d+$/.test(text) || !Number.isSafeInteger(value) || value < min) {
+		throw new Error(`Invalid value for option ${optionName}: ${text}. Expected ${expected}.`);
+	}
+	return value;
 }
 
 /**
@@ -67,7 +96,7 @@ export async function testProject(
 	// jul test läuft unter Node, die Importe in .ts/.js werden aber für alle Ziele geprüft wie im
 	// Build. Die Ausgabeordner bleiben bei der Suche nach Tests außen vor.
 	targets: BuildTarget[],
-	{ files, names, reportPath, coverage = false, hints = false }: TestProjectOptions = {},
+	{ files, names, reportPath, coverage = false, seed, caseCount, hints = false }: TestProjectOptions = {},
 ): Promise<void> {
 	const startTime = performance.now();
 	const renderer = new LiveRenderer();
@@ -168,6 +197,10 @@ export async function testProject(
 
 	//#region run
 	renderer.startStep('testing');
+	// Bei --seed random steht er sonst nirgends, wenn alle Tests bestehen.
+	if (seed !== undefined) {
+		renderer.log(`seed ${seed}`);
+	}
 	// Was Tests und importierte Dateien ausgeben (log), gehört wie die Testergebnisse ins
 	// Scrollback über dem Frame. Direkt auf stdout geschrieben, zerrisse es den Frame.
 	const originalConsole = { log: console.log, info: console.info, warn: console.warn, error: console.error };
@@ -227,7 +260,7 @@ export async function testProject(
 				renderer.log(formatTestResult(result));
 				writeReport(toReportResult(result));
 			},
-			names));
+			{ names: names, seed: seed, caseCount: caseCount }));
 		counters = testBundle._takeCoverageCounters();
 	}
 	finally {
@@ -242,7 +275,7 @@ export async function testProject(
 		coverageTotals = getCoverageTotals(fileCoverages);
 		writeReport(toReportCoverage(coverageTotals, fileCoverages));
 	}
-	writeReport({ type: 'finished', testCount: testCount, failedCount: failedCount, skippedCount: skippedCount });
+	writeReport({ type: 'finished', testCount: testCount, failedCount: failedCount, skippedCount: skippedCount, seed: seed });
 	// Ohne Treffer wäre der Lauf sonst grün, ein Tippfehler im Namen fiele nicht auf.
 	if (names !== undefined && !testCount) {
 		renderer.finishStep('failed');
@@ -427,6 +460,10 @@ export type TestReportEvent =
 		testCount: number;
 		failedCount: number;
 		skippedCount: number;
+		/**
+		 * Nur mit --seed, bei random der gewürfelte.
+		 */
+		seed?: number;
 	};
 
 /**
