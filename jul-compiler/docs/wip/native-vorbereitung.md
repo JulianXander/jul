@@ -61,15 +61,48 @@ getGameCard = (gameState: GameState gameCardId: GameCardId) :> GameCard =>
 Eine Probe mit dem heutigen Checker (`crash` als `native` mit dem Rückgabetyp `Not(Any)`) beweist so ein Listenelement, einen Index
 und ein Float-Ergebnis. Ausgeführt wurde sie nicht.
 
+Untersucht an yugioh (`assume` in einer Kopie entfernt, geprüft mit Checker und `jul test`):
+
+| Stelle | Beweisbar |
+|---|---|
+| `getElapsedMs` | ja, umgestellt: erst runden, dann ganzzahlig abziehen |
+| zwei Stellen in `deck-logic.test.jul` | `assume` war überflüssig, entfernt |
+| `memoizeGameStateSearch` | ja, aber nicht über die TypeScript-Signatur allein, siehe unten |
+| `toCardDataId` (Tests) | im Prinzip, der Checker kennt die Schlüssel der großen Kartendatei nicht |
+| `setGameCard` | mit `map` statt `setElement`, eine falsche Id bliebe dann aber still ohne Wirkung. Deshalb `crash` |
+| `getGameCard` | bei der Erzeugung der Id ja, nach dem Speichern im `GameState` nein, siehe unten |
+| `loadTestScenario`, übrige Tests | nein: Ob ein Szenario lädt oder ein Zug gilt, zeigt erst die Ausführung |
+
+**Die `GameCardId`:** Der Checker beweist heute, dass `cards.map((value index) => index)` nur gültige Indizes von `cards` liefert, und
+`getElement` liefert damit eine Karte ohne Empty. Verloren geht der Beweis beim Speichern: Ein Feld kann sich im Typ nicht auf das
+Nachbarfeld `cards` beziehen. Mit fester Kartenzahl im Typ (Tupel) ist auch der Zugriff über den gespeicherten Bereich beweisbar, die
+Zahl hängt aber von den Decks ab. Es bräuchte einen `GameState` mit der Kartenzahl als Parameter, den jede Signatur weiterreicht,
+und einen Listentyp mit bekannter Länge.
+
+**`memoizeSearch`:** `State` steht nur im Callback `search`, an zwei Stellen. Die Rückgabe lässt sich als
+`TypeOf(search)/ParamsType/gameState` schreiben, das versteht der Checker heute. Am Callback selbst bleibt aber `Any` (JUL5010), weil ein
+Parameter seinen eigenen Typ nicht nennen kann (JUL3202). Lässt der Callback den Parameter weg, kommt außerdem `Empty` statt `Any` heraus.
+**Vertagt (29.12.2026),** das `assume` bleibt dort vorerst. Erwogen:
+- **`memoize` in der core-lib** mit dem Typ als Argument: Der Typ ist in einer Probe bewiesen, zurückgestellt bleibt es trotzdem. Ein
+  allgemeiner Schlüssel kennt die Regel von yugioh nicht, `effect` und `cardData` einer Karte wegzulassen, offen sind auch
+  das Erzwingen der Reinheit und mehrere Parameter. Mit Alpha-Beta braucht die Suche ohnehin eine eigene Transpositionstabelle.
+- **Der Typ als Argument der TypeScript-Funktion** (`StateType: JulType<State>`, beim Import `StateType: Type`): braucht eine neue Regel
+  im TypeScript-Import, noch nicht überzeugend.
+- **Parametertypen, die sich auf sich selbst beziehen:** großer Umbau im Checker, in yugioh nur für diese Stelle.
+
+`crash` ist rein (`->`): Gleiche Eingabe bricht immer gleich ab, und kein Code kann darauf reagieren. Als unrein machte es über
+`getGameCard` fast die ganze Spiellogik unrein. Folge: Ein Aufruf mit unbenutztem Ergebnis darf wegfallen, als Prüfung ohne Ergebnis
+taugt `crash` nicht, dafür gibt es `assert`.
+
 Schritte:
-1. `crash(message: Text)` in core-lib und Runtime. Bricht in jedem Build mit Meldung und Quellposition ab. Zu klären:
+1. Beweisen, was geht: `getElapsedMs` und die zwei überflüssigen `assume` (erledigt), `memoizeSearch` (vertagt).
+2. `crash(message: Text)` in core-lib und Runtime. Bricht in jedem Build mit Meldung und Quellposition ab. Zu klären:
    - Der leere Typ hat in JUL keinen Namen, `Not(Any)` ist schlecht lesbar.
-   - `crash` muss in einer reinen Funktion (`=>`) erlaubt sein, der Checker darf es beim Falten aber nicht ausführen.
-2. Soundness-Generator um `crash` erweitern.
-3. yugioh umstellen: 6 `assume` außerhalb der Tests, 56 Zeilen mit `assume` in den Tests. Fünf der sechs werden eine Verzweigung.
-   `memoizeGameStateSearch` geht so nicht, ein Funktionstyp lässt sich zur Laufzeit nicht prüfen. Es braucht ein `memoize` in der
-   core-lib oder die eigene Transpositionstabelle.
-4. `jul-examples` und Homepage umstellen, dann `assume` samt Laufzeitprüfung, Fehlercodes und Tests entfernen. `assert` bleibt.
+   - Beim Falten darf der Checker `crash` nicht ausführen.
+3. Soundness-Generator um `crash` erweitern.
+4. yugioh umstellen: `getGameCard`, `setGameCard` und die Testhilfen.
+5. `jul-examples` und Homepage umstellen, dann `assume` samt Laufzeitprüfung, Fehlercodes und Tests entfernen. `assert` bleibt.
+   Setzt eine Lösung für `memoizeSearch` voraus, es ist die letzte Stelle.
 
 **Vorschlag, noch nicht entschieden:**
 - Eine unbewiesene Stelle (JUL5010) ist ein Fehler, für jedes Ziel. Schreibaufwand zählt nicht, und yugioh hat keine solche Stelle.
