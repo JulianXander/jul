@@ -2004,6 +2004,10 @@ describe('sort', () => {
 	it('liefert empty für empty', () => {
 		expect(sort(undefined, compareNumbers)).to.equal(undefined);
 	});
+	it('auch die Stelle von Empty bestimmt compare', () => {
+		const emptyFirst = (first: number | undefined, second: number | undefined) => compareNumbers(first ?? 0, second ?? 0);
+		expect(sort([3, undefined, 1, undefined, 2], emptyFirst)).to.deep.equal([undefined, undefined, 1, 2, 3]);
+	});
 });
 
 /**

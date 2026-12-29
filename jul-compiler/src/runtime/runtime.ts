@@ -3615,7 +3615,14 @@ export const sort = /*#__PURE__*/ _createFunction(
 					return 0;
 			}
 		};
-		return [...values].sort(compareJs);
+		if (!values.includes(undefined as T)) {
+			return [...values].sort(compareJs);
+		}
+		// Array.prototype.sort stellt undefined ans Ende, ohne den Vergleicher zu fragen. Verpackt sieht es Empty nicht.
+		return values
+			.map(value => ({ value: value }))
+			.sort((first, second) => compareJs(first.value, second.value))
+			.map(({ value }) => value);
 	},
 	{
 		singleNames: [

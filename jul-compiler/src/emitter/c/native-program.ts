@@ -103,7 +103,7 @@ export function createNativeProgram(
 				`JUL_SHAPE_LITERAL(${name}, ${keys.length}, ${keys.map(key => program.getTextC(key)).join(', ')});`),
 			...program.globals,
 			...program.prototypes,
-			...functions.flatMap(block => block.lines),
+			...[...program.functionBlocks, ...functions].flatMap(block => block.lines),
 			...mainFunction.lines,
 			'',
 		].join('\n'),

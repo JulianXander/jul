@@ -106,9 +106,9 @@ der Bereiche und nur bei gleicher Stichprobengröße.
   und jeder Name definiert (`scripts/emitted-js-check.ts`). Greift ein Name vor seiner Definition zu oder rechnet das JS
   etwas Falsches, fällt das in einem Programmteil, den kein Generator schreibt, nicht auf.
 - **Typwechsel:** Der Prüfer der Zwischendarstellung verlangt, dass jeder Wechsel als `convert` dasteht. Ausgeführt werden sie nur im
-  nativen Backend, bisher ohne Float, Brüche und Funktionen als Wert. Ohne `convert` bleiben Spread, Destructuring und
+  nativen Backend, bisher ohne Float und Brüche. Ohne `convert` bleiben Spread, Destructuring und
   Builtins, dort prüft er nichts.
-- **Native Programme:** Verglichen wird etwa jedes fünfte erzeugte Programm, die übrigen brauchen Float, Brüche oder andere Dinge, die es
+- **Native Programme:** Verglichen wird knapp jedes dritte erzeugte Programm, die übrigen brauchen Float, Brüche oder andere Dinge, die es
   nativ noch nicht gibt. In der Suite steht nur, wie das C aussieht, übersetzt wird es dort nicht. Die Prüfung des Speichers gibt Plätze
   nicht wieder aus, das tun nur die von Hand geschriebenen Programme ohne diese Prüfung. Programme für Linux/arm64 entstehen,
   ausgeführt hat sie noch niemand.

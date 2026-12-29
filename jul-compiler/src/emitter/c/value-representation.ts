@@ -10,7 +10,7 @@ import { UnsupportedError } from './unsupported.js';
  * - never: Einen solchen Wert gibt es nicht, das Programm kommt hier nicht an.
  */
 export type Representation = UntaggedRepresentation | 'tagged' | 'never';
-export type UntaggedRepresentation = 'empty' | 'boolean' | 'integer' | 'text' | 'list' | 'dictionary';
+export type UntaggedRepresentation = 'empty' | 'boolean' | 'integer' | 'text' | 'list' | 'dictionary' | 'function';
 
 const cTypes: { readonly [representation in Representation]: string; } = {
 	empty: 'JulEmpty',
@@ -19,6 +19,7 @@ const cTypes: { readonly [representation in Representation]: string; } = {
 	text: 'JulText *',
 	list: 'JulList *',
 	dictionary: 'JulDictionary *',
+	function: 'JulFunction *',
 	tagged: 'JulValue',
 	never: 'void',
 };
@@ -87,6 +88,7 @@ const kindRepresentations: { readonly [kind in ValueKind]?: UntaggedRepresentati
 	text: 'text',
 	list: 'list',
 	dictionary: 'dictionary',
+	function: 'function',
 	number: 'integer',
 	largeInteger: 'integer',
 };
@@ -97,7 +99,7 @@ const unsupportedKinds: { readonly [kind in ValueKind]: string; } = {
 	text: 'a Text',
 	number: 'a Float',
 	largeInteger: 'an Integer',
-	function: 'a function as a value',
+	function: 'a function',
 	list: 'a list',
 	dictionary: 'a dictionary',
 	stream: 'a stream',
@@ -116,6 +118,7 @@ export function isCounted(representation: Representation): boolean {
 		case 'text':
 		case 'list':
 		case 'dictionary':
+		case 'function':
 		case 'tagged':
 			return true;
 		case 'empty':
@@ -144,6 +147,7 @@ export const tags: { readonly [representation in UntaggedRepresentation]: string
 	text: 'JUL_TAG_TEXT',
 	list: 'JUL_TAG_LIST',
 	dictionary: 'JUL_TAG_DICTIONARY',
+	function: 'JUL_TAG_FUNCTION',
 };
 
 function changeRepresentation(c: string, representation: Representation, target: Representation): string {

@@ -1,0 +1,208 @@
+(shout even) = import(§./lib/values-lib.jul§)
+# Verhindert, dass der Compiler schon alles ausrechnet
+read = (value: Integer) ~> Integer =>
+	log(§read§)
+	value
+one = read(1)
+two = read(2)
+
+# Der Typ nennt eine Funktion, der Wert ist erst zur Laufzeit bekannt.
+Operation = (value: Integer) :> Integer
+apply = (operation: Operation value: Integer) :> Integer => operation(value)
+double = (value: Integer) :> Integer => value.multiply(2)
+log(apply(double two) double.apply(5))
+log(apply((value) => value.add(1) two))
+
+# Eine Funktion behält, was sie von außen verwendet: Zahl, Text, Liste, Record, Funktion.
+createAdder = (amount: Integer) :> Operation =>
+	(value) => value.add(amount)
+addTwo = createAdder(two)
+log(addTwo(4) addTwo(5) createAdder(10)(one))
+compose = (first: Operation second: Operation) :> Operation =>
+	(value) => second(first(value))
+log(compose(addTwo double)(one) compose(double addTwo)(one))
+Label = (suffix: Text) :> Text
+createLabel = (name: Text numbers: List(Integer)) :> Label =>
+	prefix = §<§(name)>§
+	(suffix) => §§(prefix)§(numbers.length())§(suffix)§
+label = createLabel(§a§ [one 2 3])
+log(label(§x§) label(§y§))
+
+# Mehrere Ebenen: Die innere Funktion verwendet eine Variable, die der mittleren nicht gehört.
+Inner = (c: Text) :> Text
+Middle = (b: Text) :> Inner
+nest = (a: Text) :> Middle =>
+	(b) =>
+		(c) => §§(a)§(b)§(c)§
+log(nest(§§(one)§)(§2§)(§3§))
+
+# Lokale Funktionen, auch rekursiv
+sumTo = (limit: Integer) :> Integer =>
+	step = (n: Integer) :> Integer =>
+		n ?
+			[0] => 0
+			() => n.add(step(n.subtract(1)))
+	step(limit)
+log(sumTo(two.add(8)))
+countDown = (limit: Integer text: Text) :> List(Text) =>
+	loop = (n: Integer done: List(Text)) :> List(Text) =>
+		n ?
+			[0] => done
+			() => loop(n.subtract(1) [...done §§(text)§(n)§])
+	loop(limit [§start§])
+log(countDown(two §t§))
+# Die innere Funktion verwendet die äußere, in der sie steht.
+visit = (limit: Integer) :> Integer =>
+	outer = (n: Integer) :> Integer =>
+		next = () :> Integer => outer(n.subtract(1)).add(1)
+		n ?
+			[0] => 100
+			() => next()
+	outer(limit)
+log(visit(two))
+
+# Weniger und mehr Parameter, Rest
+withIndex = (value: Text index: Integer) => §§(index)§(value)§
+onlyValue = (value: Text) => §§(value)!§
+constant = () => §c§
+all3 = (...values: Or([] List(Any))) => values
+transformAll = (transform: (value: Text index: Integer) :> Any) => [§a§ §b§].map(transform)
+log(transformAll(withIndex) transformAll(onlyValue) transformAll(constant) transformAll(all3))
+collect = (first: Integer ...others: Or([] List(Integer))) => [first others]
+callCollect = (function: (first: Integer ...others: Or([] List(Integer))) :> Any numbers: List(Integer)) => function(...numbers)
+log(callCollect(collect [one]) callCollect(collect [one 2 3]))
+
+# Funktionen in anderen Werten
+operations = [double addTwo (value: Integer) => value.subtract(1)]
+log(operations.map((operation = value) => operation(two)))
+record = [run = double name = §double§]
+log(record/run(two) record/name)
+maybeCall = (operation: Or([] Operation)) :> Integer =>
+	operation ?
+		[[]] => 0
+		(known) => known(two)
+log(maybeCall([]) maybeCall(double))
+log(equal(double double) equal(double addTwo) equal(addTwo addTwo))
+log(equal(createAdder(1) createAdder(1)))
+flip = (value: Boolean) => value
+callFlip = (function: (value: Boolean) :> Boolean argument: Boolean) => function(argument)
+log(callFlip(not true) callFlip(flip true))
+
+# Das Ergebnis gehört einer Liste, die schon freigegeben ist, wenn es ankommt.
+Select = (values: Or([] List(Any))) :> Any
+select = (f: Select number: Integer) => f([§§(number)§ §§(number)!§])
+log(select(lastElement two) select(length two))
+
+# Eine Schleife, in der jede Runde eine eigene Funktion entsteht
+adders = (n: Integer done: Or([] List(Operation))) :> Or([] List(Operation)) =>
+	n ?
+		[0] => done
+		() => adders(n.subtract(1) [...done (value) => value.multiply(10).add(n)])
+log(adders(two []).map((operation = value) => operation(one)))
+
+# Was sich in einer Schleife ändert, behält die Funktion so, wie es bei ihr war.
+fromElements = [one two 5].map((element = value index) => (value: Integer) => [value element index])
+log(fromElements.map((function = value) => function(0)))
+fromAccumulator = [one two 5].aggregate(
+	List(Operation)
+	[double]
+	(accumulator element = value) =>
+		last = accumulator/1
+		[(value: Integer) => last(value).add(element) ...accumulator]
+)
+log(fromAccumulator.map((operation = value) => operation(one)))
+keepRest = (...values: Or([] List(Integer))) =>
+	() => values
+log(keepRest()() keepRest(one 2)())
+chosen = two ?
+	[1] => double
+	(n) => (value: Integer) => value.subtract(n)
+log(chosen(10))
+isKind = (value: Or([] Integer Operation)) =>
+	value ?
+		[[]] => §Empty§
+		[Integer] => §Integer§
+		() => §Funktion§
+log(isKind([]) isKind(one) isKind(double))
+
+# Ein Parameter vom Typ Never
+afterStop = (value: Never) => 1
+stopUnlessOne = (stop: (value: Integer) :> Never number: Integer) =>
+	number ?
+		[1] => 5
+		() => afterStop(stop(number))
+useNever = (f: (value: Never) :> Any) => f
+log(stopUnlessOne((value) => crash(§stop§) one) equal(useNever(afterStop) afterStop))
+
+# Listenfunktionen mit einer Funktion, die kein Literal ist
+isBig = (value: Integer) :> Boolean => value.greaterInteger(2)
+isHuge = (value: Integer) :> Boolean => value.greaterInteger(200)
+bigText = (value: Integer) :> Or([] Text) =>
+	value.greaterInteger(2) ?
+		[true] => §§(value)§
+		[false] => []
+sum = (accumulator: Integer value: Integer) :> Integer => accumulator.add(value)
+useAll = (numbers: Or([] List(Integer))) =>
+	log(numbers.map(double) numbers.filter(isBig) numbers.filter(isHuge) numbers.filterMap(bigText))
+	log(numbers.findFirst(isBig) numbers.findFirstIndex(isBig) numbers.findLast(isBig) numbers.findLastIndex(isBig))
+	log(numbers.findFirst(isHuge) numbers.findFirstIndex(isHuge) numbers.findLast(isHuge) numbers.findLastIndex(isHuge))
+	log(numbers.exists(isBig) numbers.exists(isHuge) numbers.all(isBig) numbers.aggregate(Integer 5 sum))
+useAll([one 2 3 4])
+useAll([])
+[§p§ §q§].forEach((value index) => log(value index))
+repeat(two (index) => log(index))
+repeat(0 (index) => log(index))
+
+runBoth = (first: (text: Text) :> Text second: (n: Integer) :> Boolean) => [first(§x§) second(two)]
+log(runBoth(shout even))
+
+# Sortieren ist stabil.
+Item = [name: Text size: Integer]
+bySize = (first: Item second: Item) :> Ordering =>
+	first/size.greaterInteger(second/size) ?
+		[true] => §greater§
+		[false] =>
+			second/size.greaterInteger(first/size) ?
+				[true] => §less§
+				[false] => §equal§
+items = [
+	[name = §c§ size = 3]
+	[name = §a§ size = one]
+	[name = §b§ size = two]
+	[name = §d§ size = 1]
+	[name = §e§ size = 3]
+	[name = §A§ size = 2]
+]
+names = items.map((item = value) => item/name)
+log(items.sort(bySize).map((item = value) => item/name))
+log(names.sort(compareOrdinal))
+log(names.sort((first second) => compareOrdinal(second first)))
+log(names)
+emptyFirst = (first: Or([] Integer) second: Or([] Integer)) :> Ordering =>
+	first ?
+		[[]] =>
+			second ?
+				[[]] => §equal§
+				() => §less§
+		() =>
+			second ?
+				[[]] => §greater§
+				() => §equal§
+log([one [] two [] 3].sort(emptyFirst))
+sortAll = (texts: Or([] List(Text))) => texts.sort(compareOrdinal)
+log(sortAll([]) sortAll([§x§]) sortAll([§b§ §a§]))
+
+# Dictionaries
+log(items.slice(1 4).toDictionary((item = value) => item/name (item = value index) => [item/size index]))
+log(items.toDictionary((item = value) => §n§(item/size)§ (item = value) => item/name))
+toAll = (texts: Or([] List(Text)) getKey: (value: Text) :> Text) => texts.toDictionary(getKey (text = value) => text)
+log(toAll([] onlyValue) toAll([§x§ §y§ §x§] onlyValue))
+many = range(1 two.multiply(500)).toDictionary((value) => §key §(value.modulo(700))§ (value) => value)
+log(many.toList().length() many.getField(§key 5§) many.getField(§key 699§) many.getField(§key 0§))
+Numbers = Dictionary(Integer)
+useDictionary = (numbers: Or([] Numbers)) =>
+	log(numbers.mapDictionary(double) numbers.mapDictionary((value key) => §§(key)§(value)§))
+	log(numbers.findField(isBig) numbers.findKey(isBig) numbers.findField(isHuge) numbers.findKey(isHuge))
+useDictionary([])
+useDictionary([c = one b = 3 a = 4])
+useDictionary([a = one b = 3])

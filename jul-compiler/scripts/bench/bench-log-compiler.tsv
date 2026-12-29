@@ -1068,3 +1068,7 @@
 2026-12-29 20:34:17	b9d5c12a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1818.30	2032.45	2032.45	native Listen und Records, exists verlangt Boolean
 2026-12-29 20:34:17	b9d5c12a+	-	ADV-DEV-56627	yugioh	parse	10	124.87	128.14	128.14	native Listen und Records, exists verlangt Boolean
 2026-12-29 20:34:17	b9d5c12a+	-	ADV-DEV-56627	yugioh	emit	10	131.75	138.08	138.08	native Listen und Records, exists verlangt Boolean
+2026-12-29 20:57:49	adc3430e+	-	ADV-DEV-56627	yugioh	parse+check	1	33017.20	33017.20	33017.20	Funktionen als Wert im C-Backend, sort fragt compare auch bei Empty
+2026-12-29 20:57:49	adc3430e+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1922.38	2079.91	2079.91	Funktionen als Wert im C-Backend, sort fragt compare auch bei Empty
+2026-12-29 20:57:49	adc3430e+	-	ADV-DEV-56627	yugioh	parse	10	132.15	135.93	135.93	Funktionen als Wert im C-Backend, sort fragt compare auch bei Empty
+2026-12-29 20:57:49	adc3430e+	-	ADV-DEV-56627	yugioh	emit	10	138.75	162.96	162.96	Funktionen als Wert im C-Backend, sort fragt compare auch bei Empty

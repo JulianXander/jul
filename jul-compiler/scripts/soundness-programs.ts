@@ -461,7 +461,11 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 				kind: parameters[name]!,
 			}));
 			const params = own.map(parameter => `${parameter.code} = ${parameter.source}`).join(' ');
-			return `(${params}) => ${createExpression([...variables, ...own], result, depth - 1)}`;
+			// Mit einem Rest wird aus dem Aufruf keine Schleife, die Laufzeit ruft den Callback auf.
+			const rest = chance(0.25)
+				? ` ...rest${++callbackParameterCount}`
+				: '';
+			return `(${params}${rest}) => ${createExpression([...variables, ...own], result, depth - 1)}`;
 		};
 		const overElements = (element: Kind, result: Kind) => callback({ value: element, index: integerKind }, result);
 		const overFields = (element: Kind, result: Kind) => callback({ value: element, key: textKind }, result);

@@ -1,7 +1,8 @@
 import type { BranchTest, LiteralValue, ValueKind } from '../../checker/branch-dispatch.js';
 import type { IrExpression, IrField, IrFunction, IrListElement, IrSpread, IrStatement, IrVariable } from '../../lowering/ir.js';
-import { getResultType } from '../../lowering/value-types.js';
-import { builtins } from './c-builtins.js';
+import { withoutConversions } from '../../lowering/ir-util.js';
+import { getResultType, getSingleParameterTypes } from '../../lowering/value-types.js';
+import { builtins, typeArgumentIndexes } from './c-builtins.js';
 import { AlreadyReportedError, UnsupportedError } from './unsupported.js';
 import {
 	convertTo,
@@ -47,7 +48,7 @@ interface CFunction {
 
 /** Was alle Teile des Programms gemeinsam haben */
 export class Program {
-	/** Für alle Dateien zusammen: Eine Variable ist ein Objekt und kommt nur in einer vor. */
+	/** Die Variablen auf oberster Ebene aller Dateien. Eine Variable ist ein Objekt und kommt nur in einer vor. */
 	readonly variables = new Map<IrVariable, CValue>();
 	readonly topLevelFunctions = new Map<IrVariable, TopLevelFunction>();
 	/** Ein Import einer Funktion → ihre Definition in der anderen Datei */
@@ -65,6 +66,10 @@ export class Program {
 	readonly shapes = new Map<string, { readonly name: string; readonly keys: readonly string[]; }>();
 	/** Listen im Aufbau: Sie sind noch kein Wert. */
 	readonly builders = new Map<IrVariable, string>();
+	/** Die Rümpfe der Funktionen, die als Wert entstehen */
+	readonly functionBlocks: Block[] = [];
+	/** Die Namen der Funktionen auf oberster Ebene und der core-lib, die das Programm als Wert verwendet */
+	readonly #functionValues = new Map<IrVariable | string, string>();
 	readonly #functions = new Map<IrVariable, CFunction>();
 	#nameCount = 0;
 
@@ -89,6 +94,33 @@ export class Program {
 		this.#functions.set(variable, target);
 		this.pendingFunctions.push({ source: source, target: target });
 		return target;
+	}
+
+	/**
+	 * Eine Funktion auf oberster Ebene oder der core-lib als Wert. Es gibt ihn einmal, er zählt keine Verweise. addBody schreibt den
+	 * Rumpf nach der Aufrufregel für Werte.
+	 */
+	getFunctionValue(id: IrVariable | string, name: string | undefined, addBody: (block: Block) => void): CValue {
+		const known = this.#functionValues.get(id);
+		const valueC = known ?? this.createName(name);
+		if (!known) {
+			const block = new Block();
+			addBody(block);
+			const codeC = this.createName(name);
+			this.addFunctionBlock(codeC, block);
+			this.prototypes.push(`JUL_FUNCTION_LITERAL(${valueC}, ${codeC});`);
+			this.#functionValues.set(id, valueC);
+		}
+		return { c: `&${valueC}`, representation: 'function', owned: `&${valueC}` };
+	}
+
+	/** Der Code eines Funktionswerts. Im Rumpf heißen seine Parameter self, count und arguments. */
+	addFunctionBlock(nameC: string, body: Block): void {
+		const head = `static JulValue ${nameC}(JulFunction *self, int64_t count, const JulValue *arguments)`;
+		this.prototypes.push(`${head};`);
+		const block = new Block();
+		block.addBlock(`${head} `, body);
+		this.functionBlocks.push(block);
 	}
 
 	/** Die Variable, unter der eine importierte Funktion definiert ist */
@@ -139,6 +171,41 @@ export class Program {
 	}
 }
 
+/**
+ * Die Variablen einer C-Funktion. Verwendet eine Funktion, die als Wert entsteht, eine der Funktion ringsum, bekommt sie beim Entstehen
+ * eine Kopie: Danach ändert sich hier nichts mehr, und die Funktion ringsum darf enden.
+ */
+class Scope {
+	readonly #variables = new Map<IrVariable, CValue>();
+	/** source: die Variable ringsum */
+	readonly captures: { readonly source: CValue; readonly target: CValue; }[] = [];
+
+	constructor(readonly program: Program, readonly outer?: Scope) { }
+
+	set(variable: IrVariable, value: CValue): void {
+		this.#variables.set(variable, value);
+	}
+
+	get(variable: IrVariable): CValue | undefined {
+		return this.getLocal(variable) ?? this.program.variables.get(variable);
+	}
+
+	private getLocal(variable: IrVariable): CValue | undefined {
+		const known = this.#variables.get(variable);
+		if (known) {
+			return known;
+		}
+		const source = this.outer?.getLocal(variable);
+		if (!source) {
+			return undefined;
+		}
+		const target: CValue = { c: this.program.createName(variable.name), representation: source.representation };
+		this.captures.push({ source: source, target: target });
+		this.set(variable, target);
+		return target;
+	}
+}
+
 //#endregion Programm
 
 /** Wohin ein return führt */
@@ -150,6 +217,7 @@ type ReturnTarget =
 /** Der Rumpf, zu dem eine Anweisung gehört */
 interface Body {
 	readonly program: Program;
+	readonly scope: Scope;
 	/** Auf oberster Ebene einer Datei: Die Variablen sehen auch die Funktionen. */
 	readonly isTopLevel: boolean;
 	readonly returnTarget: ReturnTarget | undefined;
@@ -180,7 +248,7 @@ export function functionToC({ source, target }: Program['pendingFunctions'][numb
 	const parameters = irFunction.parameters.map((parameter, index): CValue =>
 		({ c: program.createName(parameter.name), representation: target.parameters[index]! }));
 	const rest = target.rest && { c: program.createName(irFunction.rest!.variable.name), representation: target.rest };
-	const head = `static ${target.result === 'never' ? '_Noreturn ' : ''}${declarationToC(target.result, target.name)}(${[...parameters, ...rest ? [rest] : []]
+	const head = `static ${target.result === 'never' ? '_Noreturn ' : ''}${declarationToC(target.result, target.name)}(${withoutNever([...parameters, ...rest ? [rest] : []])
 		.map(({ c, representation }) => declarationToC(representation, c)).join(', ') || 'void'})`;
 	program.prototypes.push(`${head};`);
 	const inner = new Block();
@@ -190,7 +258,7 @@ export function functionToC({ source, target }: Program['pendingFunctions'][numb
 			? addVariable(irFunction.parameters[index]!.name, parameter, parameter.representation, program, inner)
 			: parameter)
 		: parameters;
-	addFunctionBody(irFunction, variables, rest, { kind: 'function', result: target.result }, program, inner);
+	addFunctionBody(irFunction, variables, rest, { kind: 'function', result: target.result }, new Scope(program), inner);
 	const block = new Block();
 	block.addBlock(`${head} `, inner);
 	return block;
@@ -201,18 +269,19 @@ function addFunctionBody(
 	parameters: readonly CValue[],
 	rest: CValue | undefined,
 	returnTarget: ReturnTarget,
-	program: Program,
+	scope: Scope,
 	block: Block,
 ): void {
-	irFunction.parameters.forEach((parameter, index) => program.variables.set(parameter, parameters[index]!));
+	const { program } = scope;
+	irFunction.parameters.forEach((parameter, index) => scope.set(parameter, parameters[index]!));
 	if (rest) {
-		program.variables.set(irFunction.rest!.variable, rest);
+		scope.set(irFunction.rest!.variable, rest);
 	}
 	const label = program.createName('start');
 	if (irFunction.isRepeated) {
 		block.add(`${label}:;`);
 	}
-	const body: Body = { program: program, isTopLevel: false, returnTarget: returnTarget, start: { parameters: parameters, label: label }, ends: new Map() };
+	const body: Body = { program: program, scope: scope, isTopLevel: false, returnTarget: returnTarget, start: { parameters: parameters, label: label }, ends: new Map() };
 	// Ein eigener Block: Ein restart beginnt ihn von vorn, seine Variablen entstehen dann neu.
 	const inner = new Block();
 	addStatements(irFunction.body, body, inner);
@@ -231,7 +300,7 @@ function addStatements(statements: readonly IrStatement[], body: Body, block: Bl
 /** Eine Anweisung auf oberster Ebene einer Datei */
 export function addTopLevelStatement(statement: IrStatement, program: Program, block: Block): void {
 	const inner = new Block();
-	addStatement(statement, { program: program, isTopLevel: true, returnTarget: undefined, start: undefined, ends: new Map() }, inner);
+	addStatement(statement, { program: program, scope: new Scope(program), isTopLevel: true, returnTarget: undefined, start: undefined, ends: new Map() }, inner);
 	if (inner.lines.some(line => line.includes('JUL_OWNED'))) {
 		// Sonst lebten Zwischenergebnisse bis zum Ende des Programms.
 		block.addBlock('', inner);
@@ -257,7 +326,7 @@ function defineIrVariable(variable: IrVariable, value: CValue, body: Body, block
 		program.variables.set(variable, target);
 		return;
 	}
-	program.variables.set(variable, addVariable(variable.name, value, getRepresentation(variable.type), program, block));
+	body.scope.set(variable, addVariable(variable.name, value, getRepresentation(variable.type), program, block));
 }
 
 function addAssignment({ c, representation }: CValue, value: CValue, block: Block): void {
@@ -271,7 +340,7 @@ function addAssignment({ c, representation }: CValue, value: CValue, block: Bloc
 
 /** Liefert dasselbe wie addStatements. */
 function addStatement(statement: IrStatement, body: Body, block: Block): boolean {
-	const { program } = body;
+	const { program, scope } = body;
 	switch (statement.kind) {
 		case 'define': {
 			const { variable, value } = statement;
@@ -290,7 +359,10 @@ function addStatement(statement: IrStatement, body: Body, block: Block): boolean
 				}
 				return false;
 			}
-			const valueC = expressionToC(value, body, block);
+			const original = withoutConversions(value);
+			const valueC = original.kind === 'function'
+				? functionValueToC(original.function, variable, body, block)
+				: expressionToC(value, body, block);
 			if (valueC.representation === 'never') {
 				// Der Wert entsteht nie, das Programm bricht dabei ab.
 				return true;
@@ -299,7 +371,7 @@ function addStatement(statement: IrStatement, body: Body, block: Block): boolean
 				&& valueC.owned !== undefined
 				&& valueC.representation === getRepresentation(variable.type)) {
 				// Der Wert liegt schon in einer Variable, die sonst niemand kennt.
-				program.variables.set(variable, { c: valueC.c, representation: valueC.representation });
+				scope.set(variable, { c: valueC.c, representation: valueC.representation });
 				return false;
 			}
 			defineIrVariable(variable, valueC, body, block);
@@ -310,12 +382,18 @@ function addStatement(statement: IrStatement, body: Body, block: Block): boolean
 			return false;
 		case 'assign': {
 			const value = expressionToC(statement.value, body, block);
-			addAssignment(program.variables.get(statement.variable)!, value, block);
+			addAssignment(scope.get(statement.variable)!, value, block);
 			return false;
 		}
 		case 'compute': {
 			const { variable } = statement;
-			program.variables.set(variable, declareIrVariable(variable, body, block));
+			const target = declareIrVariable(variable, body, block);
+			if (body.isTopLevel) {
+				program.variables.set(variable, target);
+			}
+			else {
+				scope.set(variable, target);
+			}
 			const label = program.createName('end');
 			const inner = new Block();
 			addStatements(statement.body, { ...body, isTopLevel: false, ends: new Map([...body.ends, [variable, label]]) }, inner);
@@ -375,13 +453,13 @@ function addStatement(statement: IrStatement, body: Body, block: Block): boolean
 		case 'forEach': {
 			const { list, element, index } = statement;
 			const listC = program.createName(list.name);
-			block.add(`${declarationToC('list', listC)} = ${withRepresentation(program.variables.get(list)!, 'list')};`);
+			block.add(`${declarationToC('list', listC)} = ${withRepresentation(scope.get(list)!, 'list')};`);
 			const indexC = program.createName(index.name);
-			program.variables.set(index, { c: indexC, representation: 'integer' });
+			scope.set(index, { c: indexC, representation: 'integer' });
 			const inner = new Block();
 			const elementRepresentation = getRepresentation(element.type);
 			const elementC = program.createName(element.name);
-			program.variables.set(element, { c: elementC, representation: elementRepresentation });
+			scope.set(element, { c: elementC, representation: elementRepresentation });
 			if (elementRepresentation !== 'never') {
 				inner.add(`${declarationToC(elementRepresentation, elementC)} = ${withRepresentation({ c: `${listC}->elements[${indexC} - 1]`, representation: 'tagged' }, elementRepresentation)};`);
 			}
@@ -430,16 +508,18 @@ function expressionToC(expression: IrExpression, body: Body, block: Block): CVal
 			if (program.failedVariables.has(variable)) {
 				throw new AlreadyReportedError();
 			}
-			const value = program.variables.get(variable);
+			const value = body.scope.get(variable) ?? topLevelFunctionToC(variable, program);
 			if (!value) {
-				throw new UnsupportedError(`the ${isTypeOfTypes(variable.type) ? 'type' : 'function'} '${variable.name}' as a value`);
+				throw new UnsupportedError(isTypeOfTypes(variable.type)
+					? `the type '${variable.name}' as a value`
+					: `'${variable.name}' inside of its own definition`);
 			}
 			return value;
 		}
 		case 'convert':
 			return convertTo(expressionToC(expression.value, body, block), getRepresentation(expression.type));
 		case 'builtin':
-			throw new UnsupportedError(`the core library value '${expression.name}'`);
+			return builtinFunctionToC(expression.name, expression.type, program);
 		case 'call':
 			return callToC(expression, body, block);
 		case 'and':
@@ -476,7 +556,7 @@ function expressionToC(expression: IrExpression, body: Body, block: Block): CVal
 			block.add('jul_no_branch_matched();');
 			return { c: '', representation: 'never' };
 		case 'function':
-			throw new UnsupportedError('a function as a value');
+			return functionValueToC(expression.function, undefined, body, block);
 		case 'fraction':
 			throw new UnsupportedError('a fraction');
 		case 'regex':
@@ -630,7 +710,7 @@ function dictionaryToC(fields: readonly (IrField | IrSpread)[], body: Body, bloc
 }
 
 function callToC({ type, callee, arguments: args }: Extract<IrExpression, { kind: 'call'; }>, body: Body, block: Block): CValue {
-	const { program } = body;
+	const { program, scope } = body;
 	if (callee.kind === 'function') {
 		return inlineCallToC(callee.function, getRepresentation(callee.type && getResultType(callee.type)), args, body, block);
 	}
@@ -642,7 +722,10 @@ function callToC({ type, callee, arguments: args }: Extract<IrExpression, { kind
 		if (args.some(({ kind }) => kind === 'spread')) {
 			throw new UnsupportedError(`a spread in a call of '${callee.name}'`);
 		}
-		const result = builtin(args.map(argument => expressionToC(argument as IrExpression, body, block)));
+		const typeArgumentIndex = typeArgumentIndexes[callee.name];
+		const result = builtin(args.map((argument, index) => index === typeArgumentIndex
+			? emptyValue
+			: expressionToC(argument as IrExpression, body, block)));
 		const value = result.isBorrowed
 			? addBorrowed(result, program, block)
 			: addResult(result, program, block);
@@ -650,23 +733,43 @@ function callToC({ type, callee, arguments: args }: Extract<IrExpression, { kind
 			? withType(value, type)
 			: value;
 	}
-	if (callee.kind !== 'variable') {
-		throw new UnsupportedError('a call of a computed function');
-	}
-	const { variable } = callee;
-	if (program.failedVariables.has(variable)) {
-		throw new AlreadyReportedError();
-	}
-	const target = program.getFunction(variable);
+	const target = callee.kind === 'variable' && !scope.get(callee.variable) && !program.failedVariables.has(callee.variable)
+		? program.getFunction(callee.variable)
+		: undefined;
 	if (!target) {
-		throw new UnsupportedError(`a call of '${variable.name}', which is not a function definition at the top level of a file,`);
+		return withType(callValueToC(expressionToC(callee, body, block), args, body, block), type);
 	}
 	const { values, rest } = argumentsToC(args, target.parameters.length, target.rest, body, block);
-	const argumentsC = target.parameters.map((representation, index) => withRepresentation(values[index]!, representation));
+	return addResult(callFunctionToC(target, values, rest), program, block);
+}
+
+/** Ein Parameter vom Typ Never bekommt nie einen Wert: Wer ihn erzeugen soll, bricht vorher ab. C kennt dafür keinen Typ. */
+function withoutNever<T extends { readonly representation: Representation; }>(parameters: readonly T[]): T[] {
+	return parameters.filter(({ representation }) => representation !== 'never');
+}
+
+function callFunctionToC(target: CFunction, values: readonly CValue[], rest: CValue | undefined): CValue {
+	const parameters = target.parameters.map((representation, index) => ({ representation: representation, value: values[index]! }));
 	if (rest) {
-		argumentsC.push(withRepresentation(rest, target.rest!));
+		parameters.push({ representation: target.rest!, value: rest });
 	}
-	return addResult({ c: `${target.name}(${argumentsC.join(', ')})`, representation: target.result }, program, block);
+	const argumentsC = withoutNever(parameters).map(({ representation, value }) => withRepresentation(value, representation));
+	return { c: `${target.name}(${argumentsC.join(', ')})`, representation: target.result };
+}
+
+/** Der Aufruf einer Funktion, die erst zur Laufzeit feststeht. Argumente und Ergebnis sind immer tagged. */
+function callValueToC(callee: CValue, args: readonly IrListElement[], body: Body, block: Block): CValue {
+	const { program } = body;
+	const calleeC = withRepresentation(callee, 'function');
+	if (args.some(({ kind }) => kind === 'spread')) {
+		const all = withRepresentation(collectToC(args, body, block), 'tagged');
+		return addResult({ c: `jul_call_with(${calleeC}, ${all})`, representation: 'tagged' }, program, block);
+	}
+	const argumentsC = args.map(argument => withRepresentation(expressionToC(argument as IrExpression, body, block), 'tagged'));
+	return addResult({
+		c: `jul_call(${calleeC}, ${argumentsC.length}, ${argumentsC.length ? `(JulValue[]){${argumentsC.join(', ')}}` : 'NULL'})`,
+		representation: 'tagged',
+	}, program, block);
 }
 
 /** Je Parameter sein Argument. Ein weggelassenes ist Empty, ein überzähliges fällt weg, wenn kein Rest es aufnimmt. */
@@ -708,11 +811,123 @@ function inlineCallToC(irFunction: IrFunction, result: Representation, args: rea
 	const parameters = irFunction.parameters.map((parameter, index) =>
 		addVariable(parameter.name, values[index]!, getRepresentation(parameter.type), program, inner));
 	const restVariable = rest && addVariable(irFunction.rest!.variable.name, rest, restRepresentation!, program, inner);
-	addFunctionBody(irFunction, parameters, restVariable, { kind: 'block', result: result, nameC: target.c, label: label }, program, inner);
+	addFunctionBody(irFunction, parameters, restVariable, { kind: 'block', result: result, nameC: target.c, label: label }, body.scope, inner);
 	block.addBlock('', inner);
 	block.add(`${label}:;`);
 	return toTemporary(target);
 }
+
+//#region Funktionen als Wert
+
+/**
+ * Ein neuer Funktionswert: der Code und Kopien der Variablen ringsum, die er verwendet.
+ * ownVariable: So heißt die Funktion in ihrem eigenen Rumpf. Dort ist sie der Wert, der gerade läuft, eine Kopie enthielte sich selbst.
+ */
+function functionValueToC(irFunction: IrFunction, ownVariable: IrVariable | undefined, { program, scope: outer }: Body, block: Block): CValue {
+	const nameC = program.createName(ownVariable?.name ?? irFunction.receiverName ?? 'function');
+	const scope = new Scope(program, outer);
+	if (ownVariable) {
+		scope.set(ownVariable, { c: 'self', representation: 'function' });
+	}
+	const start = new Block();
+	const { parameters, rest } = parametersToC(
+		irFunction.parameters.map(({ name, type }) => ({ name: name, representation: getRepresentation(type) })),
+		irFunction.rest && { name: irFunction.rest.variable.name, representation: getRepresentation(irFunction.rest.variable.type) },
+		irFunction.isRepeated,
+		program,
+		start);
+	const inner = new Block();
+	addFunctionBody(irFunction, parameters, rest, { kind: 'function', result: 'tagged' }, scope, inner);
+	// Welche Kopien er braucht, steht erst nach dem Rumpf fest.
+	const { captures } = scope;
+	const whole = new Block();
+	captures.forEach(({ target }, index) => addDeclaration(target.c, { c: `self->captures[${index}]`, representation: 'tagged' }, target.representation, whole));
+	whole.lines.push(...start.lines, ...inner.lines);
+	program.addFunctionBlock(nameC, whole);
+	const capturesC = captures.map(({ source }) => takeOwnership(source, 'tagged'));
+	return addResult({
+		c: `jul_create_function(${nameC}, ${capturesC.length}, ${capturesC.length ? `(JulValue[]){${capturesC.join(', ')}}` : 'NULL'})`,
+		representation: 'function',
+	}, program, block);
+}
+
+interface CParameter {
+	readonly name: string | undefined;
+	readonly representation: Representation;
+}
+
+/** Die Parameter im Rumpf eines Funktionswerts. isOwned: mit eigenem Verweis, weil ein restart sie neu setzt */
+function parametersToC(
+	parameters: readonly CParameter[],
+	rest: CParameter | undefined,
+	isOwned: boolean,
+	program: Program,
+	block: Block,
+): { readonly parameters: readonly CValue[]; readonly rest: CValue | undefined; } {
+	return {
+		parameters: parameters.map(({ name, representation }, index) => {
+			const value: CValue = { c: `jul_get_argument(count, arguments, ${index})`, representation: 'tagged' };
+			if (isOwned && isCounted(representation)) {
+				return addVariable(name, value, representation, program, block);
+			}
+			const nameC = program.createName(name);
+			addDeclaration(nameC, value, representation, block);
+			return { c: nameC, representation: representation };
+		}),
+		rest: rest && convertTo(
+			addResult({ c: `jul_get_rest(count, arguments, ${parameters.length})`, representation: 'tagged' }, program, block),
+			rest.representation),
+	};
+}
+
+/** Der Wert einer Funktion, die sonst direkt aufgerufen wird. undefined: variable ist keine Funktion auf oberster Ebene. */
+function topLevelFunctionToC(variable: IrVariable, program: Program): CValue | undefined {
+	const target = program.getFunction(variable);
+	return target && program.getFunctionValue(program.getDefinition(variable), variable.name, block => {
+		const { parameters, rest } = parametersToC(
+			target.parameters.map(representation => ({ name: 'argument', representation: representation })),
+			target.rest && { name: 'rest', representation: target.rest },
+			false,
+			program,
+			block);
+		addReturn(callFunctionToC(target, parameters, rest), program, block);
+	});
+}
+
+/** Der Wert einer Funktion der core-lib. Ihr Typ legt fest, wie sie ihre Argumente bekommt. */
+function builtinFunctionToC(name: string, type: IrExpression['type'], program: Program): CValue {
+	const builtin = builtins[name];
+	const parameterTypes = type && getSingleParameterTypes(type);
+	if (!builtin || !parameterTypes) {
+		throw new UnsupportedError(`the core library value '${name}'`);
+	}
+	const representations = parameterTypes.map(getRepresentation);
+	return program.getFunctionValue(name, name, block => {
+		const { parameters } = parametersToC(
+			representations.map(representation => ({ name: 'argument', representation: representation })),
+			undefined,
+			false,
+			program,
+			block);
+		const result = builtin(parameters);
+		if (result.isBorrowed) {
+			block.add(`return ${takeOwnership(result, 'tagged')};`);
+		}
+		else {
+			addReturn(result, program, block);
+		}
+	});
+}
+
+/** Gibt das Ergebnis eines Aufrufs zurück, das schon dem Aufrufer gehört. */
+function addReturn(call: CValue, program: Program, block: Block): void {
+	const result = addResult(call, program, block);
+	block.add(result.representation === 'never'
+		? 'jul_unreachable();'
+		: `return ${takeOwnership(result, 'tagged')};`);
+}
+
+//#endregion Funktionen als Wert
 
 //#endregion Ausdrücke
 
@@ -764,6 +979,7 @@ function valueKindsTestToC(kinds: readonly ValueKind[], value: CValue): string {
 			case 'text':
 			case 'list':
 			case 'dictionary':
+			case 'function':
 				return hasRepresentation(value, kind);
 			default:
 				// Einen solchen Wert kann das Programm nicht erzeugen.
@@ -874,10 +1090,18 @@ function addResult({ c, representation }: CValue, program: Program, block: Block
 }
 
 /** Ein Teil eines Werts, der noch lebt */
-function addBorrowed({ c, representation }: CValue, program: Program, block: Block): CValue {
+function addBorrowed(value: CValue, program: Program, block: Block): CValue {
+	const { representation } = value;
 	const nameC = program.createName('part');
-	block.add(`${declarationToC(representation, nameC)} = ${c};`);
+	addDeclaration(nameC, value, representation, block);
 	return { c: nameC, representation: representation };
+}
+
+/** Eine Variable, die ihren Wert nur leiht */
+function addDeclaration(nameC: string, value: CValue, representation: Representation, block: Block): void {
+	if (representation !== 'never') {
+		block.add(`${declarationToC(representation, nameC)} = ${withRepresentation(value, representation)};`);
+	}
 }
 
 //#endregion Variablen in C

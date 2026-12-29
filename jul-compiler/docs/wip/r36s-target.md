@@ -1,7 +1,7 @@
 # Plan: Kompilieren für den R36S (ArkOS)
 
 Angelegt am 29.12.2026. **Stand:** Schritt 3 bis auf die Bibliotheken je Ziel und Schritt 4 sind umgesetzt (`src/emitter/c/`, `runtime.c`). Schritt 1
-steht aus, er braucht das Gerät. Von Schritt 5 gibt es Texte, Listen und Dictionaries mit Referenzzählung.
+steht aus, er braucht das Gerät. Von Schritt 5 gibt es Texte, Listen, Dictionaries und Funktionen als Wert mit Referenzzählung.
 
 **Ziel:** `jul` baut aus einem JUL-Projekt ein natives Programm, das auf dem R36S aus dem Menü „Ports“ startet, ein Bild
 zeigt und auf die Tasten reagiert.
@@ -58,12 +58,12 @@ Jeder Schritt endet mit etwas, das läuft.
    zunächst Abbruch mit Meldung, nicht falsch weiterrechnen. Offen daraus:
    - Ein Stapelüberlauf beendet das Programm ohne Meldung, er soll wie `crash` enden.
    - `checkAssertions`, `jul test` und Coverage gibt es nativ nicht.
-   - Funktionen als Wert gehen nicht, erst mit den Closures.
 5. **Werte auf dem Heap:** Speicher über Referenzzählung.
    - Record, Liste, Dictionary (erledigt), mit den Funktionen der core-lib, die ohne Callback auskommen oder als Schleife übersetzt werden.
    - Der Soundness-Generator läuft gegen beide Ziele und vergleicht die Ausgaben, dazu eine Zählung nicht freigegebener Objekte (erledigt).
-   - Als Nächstes Closures und Funktionen als Wert, dann `sort`, `toDictionary` und `mapDictionary`.
-   - Float, große Integer, Brüche.
+   - Funktionen als Wert und alle Funktionen der core-lib mit Callback über Listen und Dictionaries (erledigt). Eine core-lib-Funktion mit beliebig
+     vielen Argumenten (`add`, `log`) geht noch nicht als Wert.
+   - Als Nächstes Float, dann große Integer, Brüche.
    - Ganze Importe (`.json`, `.yaml`): in yugioh die häufigste Lücke nach den Tests und `.ts`-Importen.
    - Zu messen an `engine-bench`: ob große Dictionaries einen Index über ihre Schlüssel brauchen (gesucht wird linear) und ob sich ein nur
      einmal benutzter Wert ändern statt kopieren lässt.
@@ -81,7 +81,6 @@ Der Ablauf überträgt sich eins zu eins (von Hand an einem Beispiel probiert, n
 
 - **`runtimeParameters` hängt an jeder Funktion mit Parametertypen,** auch wenn niemand sie als Prädikat verwendet. Nativ wäre
   das je Funktion ein Typobjekt.
-- **`captures` fehlt.** C braucht für Closures die Variablen von außen, sie lassen sich aus dem Baum berechnen.
 - **Generische Funktionen:** Ein Wert vom Typ `T` hat keine feste Darstellung. `convert` macht den Übergang am Aufruf sichtbar, zu
   entscheiden ist, ob verpackt oder je Typ eine Fassung erzeugt wird.
 
@@ -89,7 +88,7 @@ Der Ablauf überträgt sich eins zu eins (von Hand an einem Beispiel probiert, n
 
 | Frage | Tendenz | Fällig vor |
 |---|---|---|
-| Zyklen bei der Referenzzählung | entstehen nur über Funktionen und Streams. Erst messen, was in echten Programmen hängen bleibt | Schritt 5 |
+| Zyklen bei der Referenzzählung | entstehen nur über Streams. Erst messen, was in echten Programmen hängen bleibt | Schritt 5 |
 | Regex nativ | erst, wenn ein Zielprogramm es braucht (S4 im Audit) | Schritt 6 |
 | Zeichnen direkt über SDL2 oder eine eigene Beschreibung der Oberfläche | offen, hängt daran, ob yugioh eine Oberfläche fürs Gerät bekommen soll | Schritt 7 |
 

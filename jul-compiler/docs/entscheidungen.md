@@ -10,6 +10,20 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Funktionen als Wert in nativen Programmen (29.12.2026)
+
+- **Angenommen** (umgesetzt, `emitter/c/`, `runtime.c`). Ein Funktionswert ist ein Objekt mit Referenzzählung: ein Zeiger auf den Code und
+  Kopien der Variablen von außen, die der Rumpf verwendet.
+- **Kopieren genügt,** weil sich eine Variable nach dem Entstehen der Funktion nicht mehr ändert. Setzt eine Schleife sie neu, behält die Funktion
+  den Wert ihrer Runde.
+- **Keine Zyklen:** Eine Funktion enthält nur, was es vor ihr gab. Ruft sie sich selbst auf, verwendet sie den Wert, der gerade läuft. Erreicht
+  sie ihre eigene Definition auf einem Umweg (`f = wrap(() => f())`), meldet der Build das (JUL3189).
+- **Eine Aufrufregel für alle Funktionswerte:** Argumente als Array mit ihrer Anzahl, jeder Wert mit Kennung. Ein Callback darf weniger Parameter
+  haben als sein Typ und engere Ergebnisse liefern, ohne dass jemand ihn umwandelt. Verworfen: je Signatur ein eigener C-Typ. Jede Zuweisung an
+  einen weiteren Funktionstyp bräuchte dann eine Hülle, eine Liste von Funktionen je Element.
+- **Bekannte Funktionen ruft das Programm weiter direkt auf,** mit den Darstellungen ihrer Typen. Den Funktionswert dazu gibt es nur, wenn
+  jemand ihn verwendet.
+
 ## Speicher nativer Programme: Referenzzählung (29.12.2026)
 
 - **Angenommen** (umgesetzt, `runtime.c`, `emitter/c/`). Texte, Listen und Dictionaries zählen ihre Verweise. Argumente sind geliehen, ein

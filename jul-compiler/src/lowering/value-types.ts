@@ -104,6 +104,15 @@ function getArgumentType(calleeType: CompileTimeType, index: number, spreadIndex
 		: undefined;
 }
 
+/** Je Parameter sein Typ. undefined, wenn die Funktion erst zur Laufzeit feststeht oder beliebig viele Argumente nimmt. */
+export function getSingleParameterTypes(calleeType: CompileTimeType): UpperBoundView[] | undefined {
+	const signature = getSignature(calleeType);
+	const params = signature && resolveValueType(signature.ParamsType);
+	return params && isParametersType(params) && !params.rest
+		? params.singleNames.map(({ type }) => getErasedType(type ?? builtinAny))
+		: undefined;
+}
+
 //#endregion Aufruf
 
 //#region Literale

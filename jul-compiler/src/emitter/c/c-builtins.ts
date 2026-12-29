@@ -1,10 +1,15 @@
 import { UnsupportedError } from './unsupported.js';
-import { type CValue, emptyValue, takeOwnership, withRepresentation } from './value-representation.js';
+import { type CValue, emptyValue, type Representation, takeOwnership, withRepresentation } from './value-representation.js';
 
 interface BuiltinCall extends CValue {
 	/** Das Ergebnis ist Teil eines Arguments. Sonst gehört es dem Aufrufer. */
 	readonly isBorrowed?: true;
 }
+
+/** Das Argument, das nur dem Checker etwas sagt */
+export const typeArgumentIndexes: { readonly [name: string]: number | undefined; } = {
+	aggregate: 1,
+};
 
 /** Die Fassung einer core-lib-Funktion für die Darstellungen ihrer Argumente. Liefert den Aufruf. */
 type Builtin = (args: readonly CValue[]) => BuiltinCall;
@@ -29,6 +34,7 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 	},
 	//#endregion Number
 	//#region Text
+	compareOrdinal: ([first, second]) => ({ c: `jul_compare_ordinal(${textToC(first)}, ${textToC(second)})`, representation: 'text' }),
 	combineTexts: ([texts, separator]) => ({ c: `jul_combine_texts(${taggedToC(texts)}, ${taggedToC(separator)})`, representation: 'text' }),
 	//#endregion Text
 	//#region List
@@ -42,6 +48,25 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 	slice: ([values, start, end]) => ({ c: `jul_slice(${taggedToC(values)}, ${integerToC(start)}, ${taggedToC(end)})`, representation: 'tagged' }),
 	flatten: ([values]) => ({ c: `jul_flatten(${taggedToC(values)})`, representation: 'tagged' }),
 	range: ([start, end]) => ({ c: `jul_range(${integerToC(start)}, ${integerToC(end)})`, representation: 'tagged' }),
+	map: listCall('map', 'tagged'),
+	filter: listCall('filter', 'tagged'),
+	filterMap: listCall('filter_map', 'tagged'),
+	findFirst: listCall('find_first', 'tagged'),
+	findFirstIndex: listCall('find_first_index', 'tagged'),
+	findLast: listCall('find_last', 'tagged'),
+	findLastIndex: listCall('find_last_index', 'tagged'),
+	exists: listCall('exists', 'boolean'),
+	all: listCall('all', 'boolean'),
+	forEach: listCall('for_each', 'empty'),
+	sort: listCall('sort', 'tagged'),
+	aggregate: ([values, , initialValue, callback]) => ({
+		c: `jul_aggregate(${taggedToC(values)}, ${ownTaggedToC(initialValue)}, ${functionToC(callback)})`,
+		representation: 'tagged',
+	}),
+	toDictionary: ([values, getKey, getValue]) => ({
+		c: `jul_to_dictionary(${taggedToC(values)}, ${functionToC(getKey)}, ${functionToC(getValue)})`,
+		representation: 'tagged',
+	}),
 	//#endregion List
 	//#region Dictionary
 	getField: ([dictionary, key]) => borrowed(`jul_get_field(${taggedToC(dictionary)}, ${textToC(key)})`),
@@ -52,8 +77,12 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 	}),
 	removeField: ([dictionary, key]) => ({ c: `jul_remove_field(${taggedToC(dictionary)}, ${textToC(key)})`, representation: 'tagged' }),
 	toList: ([dictionary]) => ({ c: `jul_to_list(${taggedToC(dictionary)})`, representation: 'tagged' }),
+	mapDictionary: listCall('map_dictionary', 'tagged'),
+	findField: listCall('find_field_where', 'tagged'),
+	findKey: listCall('find_key_where', 'tagged'),
 	//#endregion Dictionary
 	//#region Ablauf
+	repeat: ([count, iteratee]) => ({ c: `jul_repeat(${integerToC(count)}, ${functionToC(iteratee)})`, representation: 'empty' }),
 	crash: ([message]) => ({ c: `jul_crash(${textToC(message)})`, representation: 'never' }),
 	log: args => ({
 		c: args.length
@@ -82,6 +111,15 @@ function integerToC(value: CValue | undefined): string {
 
 function textToC(value: CValue | undefined): string {
 	return withRepresentation(value!, 'text');
+}
+
+function functionToC(value: CValue | undefined): string {
+	return withRepresentation(value!, 'function');
+}
+
+/** Eine Kollektion oder Empty und eine Funktion, die für ihre Elemente läuft */
+function listCall(name: string, representation: Representation): Builtin {
+	return ([values, callback]) => ({ c: `jul_${name}(${taggedToC(values)}, ${functionToC(callback)})`, representation: representation });
 }
 
 /** Beliebig viele Operanden, von links nach rechts verrechnet */

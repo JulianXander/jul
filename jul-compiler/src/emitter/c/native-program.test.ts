@@ -134,11 +134,35 @@ describe('createNativeProgram', () => {
 	it('Die Meldung steht in der Funktion, die etwas nicht kann', () => {
 		expectUnsupported('f = (a: Integer) =>\n\tb = [a 0.5f]\n\tb/1\nlog(f(1))', ['2: A Float']);
 	});
-	it('Eine Funktion als Wert', () => {
-		expectUnsupported('f = (a: Integer) => a\nlog(f)', ['2: The function \'f\' as a value']);
+	it('Eine Funktion wird erst als Wert zum Objekt, einmal im Programm', () => {
+		const definitions = 'f = (value: Integer) :> Integer => value\ncall = (g: (value: Integer) :> Integer) => g(1)\n';
+		expect(getC(`${definitions}log(f(1))`)).not.to.contain('JUL_FUNCTION_LITERAL');
+		expect(getC(`${definitions}log(call(f) call(f))`).match(/^JUL_FUNCTION_LITERAL\(f_\d+, f_\d+\);$/gm)).to.have.length(1);
+	});
+	it('Ein Funktionswert behält nur, was er verwendet, eine Variable auf oberster Ebene sieht er auch so', () => {
+		const c = getC('top = (a: Integer) :> Integer =>\n\tlog(a)\n\ta\nglobal = top(1)\ncreate = (used: Integer unused: Text) => (b: Integer) => [used global b]\nlog(create(2 §x§)(3))');
+		expect(c).to.match(/ = jul_create_function\(function_\d+, 1, \(JulValue\[\]\)\{jul_tag_integer\(used_\d+\)\}\);/);
+	});
+	it('Eine lokale Funktion ruft sich über self auf, eine Kopie wäre ein Zyklus', () => {
+		const c = getC('f = (a: Integer) =>\n\tloop = (n: Integer) :> Integer =>\n\t\tn ?\n\t\t\t[0] => 0\n\t\t\t() => loop(n.subtract(1)).add(1)\n\tloop(a)\nlog(f(3))');
+		expect(c).to.match(/ = jul_call\(self, 1, /);
+		expect(c).to.match(/ = jul_create_function\(loop_\d+, 0, NULL\);/);
+	});
+	it('Ein Parameter vom Typ Never bekommt nie einen Wert und fehlt in C', () => {
+		const c = getC('never = (value: Never) => 1\nstop = () :> Never => crash(§x§)\ncall = (f: (value: Never) :> Integer) => f(stop())\nlog(never(stop()))\nlog(call(never))');
+		expect(c).not.to.contain('void value');
+		expect(c).to.match(/^static int64_t never_\d+\(void\);$/m);
+	});
+	it('Eine Funktion, die ihre eigene Definition über einen Aufruf erreicht', () => {
+		expectUnsupported('wrap = (g: () :> Any) => g\nf = wrap(() => f())', ['2: \'f\' inside of its own definition']);
 	});
 	it('Ein Wert der core-lib', () => {
 		expectUnsupported('log(Integer)', ['1: The core library value \'Integer\'']);
+	});
+	it('Eine Funktion der core-lib als Wert, aber nicht mit beliebig vielen Argumenten', () => {
+		const definition = 'run = (f: Any) => equal(f [])\n';
+		expect(getC(`${definition}log(run(not))`)).to.match(/^JUL_FUNCTION_LITERAL\(not_\d+, not_\d+\);$/m);
+		expectUnsupported(`${definition}log(run(add))`, ['2: The core library value \'add\'']);
 	});
 	it('Ein Bruch als Ergebnis', () => {
 		expectUnsupported('f = (a: Integer) => a.divide(2)\nlog(f(1))', ['2: A fraction']);

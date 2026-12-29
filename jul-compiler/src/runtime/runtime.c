@@ -2,8 +2,9 @@
  * Die Laufzeit nativer Programme. Der Compiler bindet sie am Anfang des erzeugten C ein (emitter/c/native-program.ts), es gibt
  * deshalb keine Header-Datei.
  *
- * Speicher: Texte, Listen und Dictionaries zählen, wie viele Stellen auf sie verweisen, und verschwinden mit der letzten. Sie sind
- * unveränderlich und enthalten nur, was es vor ihnen gab, Zyklen entstehen also nicht.
+ * Speicher: Texte, Listen, Dictionaries und Funktionen zählen, wie viele Stellen auf sie verweisen, und verschwinden mit der letzten.
+ * Sie sind unveränderlich und enthalten nur, was es vor ihnen gab, Zyklen entstehen also nicht. Eine Funktion, die sich selbst
+ * aufruft, verwendet dafür self und keine Kopie ihres eigenen Werts.
  * - Argumente sind geliehen: Der Aufrufer behält seinen Verweis, bis der Aufruf fertig ist.
  * - Ein Ergebnis gehört dem Aufrufer. Ausnahme sind die Zugriffe auf Teile (jul_get_element, jul_get_field, jul_destructure),
  *   ihr Ergebnis ist geliehen und gilt, solange es das Ganze gibt.
@@ -30,7 +31,7 @@
 typedef unsigned char JulEmpty;
 #define JUL_EMPTY ((JulEmpty)0)
 
-typedef enum JulKind { JUL_KIND_TEXT, JUL_KIND_LIST, JUL_KIND_SHAPE, JUL_KIND_DICTIONARY } JulKind;
+typedef enum JulKind { JUL_KIND_TEXT, JUL_KIND_LIST, JUL_KIND_SHAPE, JUL_KIND_DICTIONARY, JUL_KIND_FUNCTION } JulKind;
 
 /* Der Anfang jedes Werts, der eigenen Speicher hat */
 typedef struct JulObject {
@@ -62,9 +63,18 @@ typedef struct JulText {
 
 struct JulList;
 struct JulDictionary;
+struct JulFunction;
 
 /* Ab JUL_TAG_TEXT hat der Wert eigenen Speicher. */
-typedef enum JulTag { JUL_TAG_EMPTY, JUL_TAG_BOOLEAN, JUL_TAG_INTEGER, JUL_TAG_TEXT, JUL_TAG_LIST, JUL_TAG_DICTIONARY } JulTag;
+typedef enum JulTag {
+	JUL_TAG_EMPTY,
+	JUL_TAG_BOOLEAN,
+	JUL_TAG_INTEGER,
+	JUL_TAG_TEXT,
+	JUL_TAG_LIST,
+	JUL_TAG_DICTIONARY,
+	JUL_TAG_FUNCTION
+} JulTag;
 
 /* Ein Wert, der seine Art selbst nennt, für Typen wie Or(Integer Text) und Any und für alles, was in einem anderen Wert liegt */
 typedef struct JulValue {
@@ -76,6 +86,7 @@ typedef struct JulValue {
 		JulText *text;
 		struct JulList *list;
 		struct JulDictionary *dictionary;
+		struct JulFunction *function;
 	} value;
 } JulValue;
 
@@ -103,6 +114,23 @@ typedef struct JulDictionary {
 	JulShape *shape;
 	JulValue values[];
 } JulDictionary;
+
+/*
+ * Der Code einer Funktion, die ein Wert ist. Wer sie aufruft, kennt nur ihren Typ, und der erlaubt ihr weniger Parameter: Deshalb
+ * bekommt sie alle Argumente mit Kennung und nimmt sich, was sie braucht. Argumente sind geliehen, das Ergebnis gehört dem Aufrufer.
+ */
+typedef JulValue (*JulCode)(struct JulFunction *self, int64_t count, const JulValue *arguments);
+
+typedef struct JulFunction {
+	JulObject object;
+	JulCode code;
+	int64_t captureCount;
+	/* Kopien der Variablen von außen, die sie verwendet */
+	JulValue captures[];
+} JulFunction;
+
+/* Eine Funktion auf oberster Ebene als Wert */
+#define JUL_FUNCTION_LITERAL(name, code) static JulFunction name = { { { JUL_STATIC }, JUL_KIND_FUNCTION, 0 }, code, 0 }
 
 /* --- Abbruch --- */
 
@@ -273,6 +301,11 @@ static __attribute__((noinline)) void jul_free_object(JulObject *object) {
 				jul_release_part(&dictionary->shape->object, &toFree);
 				break;
 			}
+			case JUL_KIND_FUNCTION: {
+				JulFunction *function = (JulFunction *)current;
+				jul_release_parts(function->captures, function->captureCount, &toFree);
+				break;
+			}
 		}
 #ifdef JUL_CHECK_LEAKS
 		current->referenceCount = JUL_FREED;
@@ -330,6 +363,7 @@ JUL_DEFINE_OBJECT_REFERENCE(text, JulText)
 JUL_DEFINE_OBJECT_REFERENCE(list, JulList)
 JUL_DEFINE_OBJECT_REFERENCE(shape, JulShape)
 JUL_DEFINE_OBJECT_REFERENCE(dictionary, JulDictionary)
+JUL_DEFINE_OBJECT_REFERENCE(function, JulFunction)
 
 static JulValue jul_retain_tagged(JulValue value) {
 	if (value.tag >= JUL_TAG_TEXT) {
@@ -373,6 +407,10 @@ static JulValue jul_tag_dictionary(JulDictionary *value) {
 	return (JulValue){ .tag = JUL_TAG_DICTIONARY, .value.dictionary = value };
 }
 
+static JulValue jul_tag_function(JulFunction *value) {
+	return (JulValue){ .tag = JUL_TAG_FUNCTION, .value.function = value };
+}
+
 static void jul_expect_tag(JulValue value, JulTag tag) {
 	if (value.tag != tag) {
 		jul_unreachable();
@@ -407,6 +445,11 @@ static JulList *jul_untag_list(JulValue value) {
 static JulDictionary *jul_untag_dictionary(JulValue value) {
 	jul_expect_tag(value, JUL_TAG_DICTIONARY);
 	return value.value.dictionary;
+}
+
+static JulFunction *jul_untag_function(JulValue value) {
+	jul_expect_tag(value, JUL_TAG_FUNCTION);
+	return value.value.function;
 }
 
 /* --- Integer --- */
@@ -506,6 +549,17 @@ static JulText *jul_join_texts(const JulValue *parts, int64_t count, const JulTe
 		end += partLength;
 	}
 	return result;
+}
+
+JUL_TEXT_LITERAL(jul_less, 4, "less");
+JUL_TEXT_LITERAL(jul_equal, 5, "equal");
+JUL_TEXT_LITERAL(jul_greater, 7, "greater");
+
+static JulText *jul_compare_ordinal(const JulText *first, const JulText *second) {
+	int order = jul_order_texts(first, second);
+	return order < 0 ? JUL_TEXT(jul_less)
+		: order > 0 ? JUL_TEXT(jul_greater)
+		: JUL_TEXT(jul_equal);
 }
 
 static JulText *jul_combine_texts(JulValue texts, JulValue separator) {
@@ -718,23 +772,67 @@ static JulValue jul_destructure(JulValue value, int64_t index, const JulText *ke
 typedef struct JulDictionaryBuilder {
 	JulShape *shape;
 	JulValue *values;
-	int64_t capacity;
+	/* Wo ein Schlüssel steht, plus 1. 0 ist frei. NULL bei wenigen Feldern, dort ist die Suche der Reihe nach schneller. */
+	int64_t *positions;
+	/* Die Anzahl der Plätze in positions minus 1, die Anzahl ist eine Zweierpotenz. */
+	uint64_t positionMask;
 } JulDictionaryBuilder;
+
+#define JUL_MAX_SEARCHED_FIELDS 16
 
 /* capacity: So viele Felder kommen höchstens dazu. */
 static JulDictionaryBuilder jul_start_dictionary(int64_t capacity) {
-	JulDictionaryBuilder builder = { .capacity = capacity };
+	JulDictionaryBuilder builder = { 0 };
 	builder.shape = jul_allocate(JUL_KIND_SHAPE, sizeof(JulShape) + (size_t)capacity * sizeof(JulText *));
 	builder.shape->length = 0;
 	builder.values = jul_allocate_bytes((size_t)(capacity ? capacity : 1) * sizeof(JulValue));
+	if (capacity > JUL_MAX_SEARCHED_FIELDS) {
+		uint64_t placeCount = JUL_MAX_SEARCHED_FIELDS;
+		while (placeCount < (uint64_t)capacity * 2) {
+			placeCount *= 2;
+		}
+		builder.positions = calloc((size_t)placeCount, sizeof(int64_t));
+		if (!builder.positions) {
+			jul_abort_with("out of memory");
+		}
+		builder.positionMask = placeCount - 1;
+	}
 	return builder;
+}
+
+/* FNV-1a */
+static uint64_t jul_hash_text(const JulText *text) {
+	uint64_t hash = UINT64_C(14695981039346656037);
+	for (int64_t index = 0; index < text->byteLength; index++) {
+		hash = (hash ^ (unsigned char)text->bytes[index]) * UINT64_C(1099511628211);
+	}
+	return hash;
+}
+
+/* Die Stelle eines Schlüssels. Fehlt er, die nächste freie, dort steht er danach. */
+static int64_t jul_reserve_builder_key(JulDictionaryBuilder *builder, const JulText *key) {
+	const JulShape *shape = builder->shape;
+	if (!builder->positions) {
+		int64_t index = jul_find_key(shape->keys, shape->length, key);
+		return index < 0 ? shape->length : index;
+	}
+	uint64_t place = jul_hash_text(key) & builder->positionMask;
+	while (builder->positions[place]) {
+		int64_t index = builder->positions[place] - 1;
+		if (jul_texts_equal(shape->keys[index], key)) {
+			return index;
+		}
+		place = (place + 1) & builder->positionMask;
+	}
+	builder->positions[place] = shape->length + 1;
+	return shape->length;
 }
 
 /* Ein schon vorhandenes Feld behält seinen Platz. key ist geliehen. */
 static void jul_set_builder_field(JulDictionaryBuilder *builder, JulText *key, JulValue value) {
 	JulShape *shape = builder->shape;
-	int64_t index = jul_find_key(shape->keys, shape->length, key);
-	if (index >= 0) {
+	int64_t index = jul_reserve_builder_key(builder, key);
+	if (index < shape->length) {
 		jul_assign_tagged(&builder->values[index], value);
 		return;
 	}
@@ -759,6 +857,7 @@ static void jul_set_builder_fields(JulDictionaryBuilder *builder, JulValue dicti
 static JulDictionary *jul_finish_dictionary(JulDictionaryBuilder *builder) {
 	JulDictionary *dictionary = jul_create_dictionary(builder->shape, builder->values);
 	free(builder->values);
+	free(builder->positions);
 	return dictionary;
 }
 
@@ -809,7 +908,7 @@ static JulValue jul_remove_field(JulValue dictionary, const JulText *key) {
 }
 
 typedef struct JulKeyPosition {
-	const JulText *key;
+	JulText *key;
 	int64_t index;
 } JulKeyPosition;
 
@@ -817,18 +916,24 @@ static int jul_order_keys(const void *first, const void *second) {
 	return jul_order_texts(((const JulKeyPosition *)first)->key, ((const JulKeyPosition *)second)->key);
 }
 
-/* Die Werte nach ihren Schlüsseln geordnet */
+/* Die Felder nach ihren Schlüsseln geordnet, in dieser Reihenfolge laufen alle Funktionen über ein Dictionary. Der Aufrufer gibt sie frei. */
+static JulKeyPosition *jul_sort_fields(const JulDictionary *dictionary) {
+	int64_t length = dictionary->shape->length;
+	JulKeyPosition *positions = jul_allocate_bytes((size_t)(length ? length : 1) * sizeof(JulKeyPosition));
+	for (int64_t index = 0; index < length; index++) {
+		positions[index] = (JulKeyPosition){ dictionary->shape->keys[index], index };
+	}
+	qsort(positions, (size_t)length, sizeof(JulKeyPosition), jul_order_keys);
+	return positions;
+}
+
 static JulValue jul_to_list(JulValue dictionary) {
 	int64_t length = jul_count_fields(dictionary);
 	if (length == 0) {
 		return jul_tag_empty(JUL_EMPTY);
 	}
 	const JulDictionary *source = dictionary.value.dictionary;
-	JulKeyPosition *positions = jul_allocate_bytes((size_t)length * sizeof(JulKeyPosition));
-	for (int64_t index = 0; index < length; index++) {
-		positions[index] = (JulKeyPosition){ source->shape->keys[index], index };
-	}
-	qsort(positions, (size_t)length, sizeof(JulKeyPosition), jul_order_keys);
+	JulKeyPosition *positions = jul_sort_fields(source);
 	JulList *list = jul_allocate_list(length);
 	for (int64_t index = 0; index < length; index++) {
 		list->elements[index] = jul_retain_tagged(source->values[positions[index].index]);
@@ -866,6 +971,292 @@ static JulValue jul_combine(int64_t count, const JulValue *parts) {
 		jul_release_tagged(parts[index]);
 	}
 	return result;
+}
+
+/* --- Funktion --- */
+
+/* Übernimmt die Kopien. */
+static JulFunction *jul_create_function(JulCode code, int64_t captureCount, const JulValue *captures) {
+	JulFunction *function = jul_allocate(JUL_KIND_FUNCTION, sizeof(JulFunction) + (size_t)captureCount * sizeof(JulValue));
+	function->code = code;
+	function->captureCount = captureCount;
+	if (captureCount) {
+		memcpy(function->captures, captures, (size_t)captureCount * sizeof(JulValue));
+	}
+	return function;
+}
+
+static JulValue jul_call(JulFunction *function, int64_t count, const JulValue *arguments) {
+	return function->code(function, count, arguments);
+}
+
+/* arguments: eine Liste oder Empty */
+static JulValue jul_call_with(JulFunction *function, JulValue arguments) {
+	int64_t count = jul_length(arguments);
+	return jul_call(function, count, count ? arguments.value.list->elements : NULL);
+}
+
+/* Im Code einer Funktion: das Argument an einer Stelle (0-basiert), geliehen. Ein weggelassenes ist Empty. */
+static JulValue jul_get_argument(int64_t count, const JulValue *arguments, int64_t index) {
+	return index < count
+		? arguments[index]
+		: jul_tag_empty(JUL_EMPTY);
+}
+
+/* Die Argumente ab einer Stelle (0-basiert) als Liste */
+static JulValue jul_get_rest(int64_t count, const JulValue *arguments, int64_t start) {
+	if (start >= count) {
+		return jul_tag_empty(JUL_EMPTY);
+	}
+	JulList *rest = jul_create_list(count - start, &arguments[start]);
+	for (int64_t index = 0; index < rest->length; index++) {
+		jul_retain_tagged(rest->elements[index]);
+	}
+	return jul_tag_list(rest);
+}
+
+/* --- Listenfunktionen mit Callback. Ist der Callback ein Funktionsliteral, übersetzt der Compiler die meisten stattdessen als Schleife. --- */
+
+/* Der Callback für das Element an index (0-basiert). Er bekommt auch dessen Position, 1-basiert. */
+static JulValue jul_call_for_element(JulFunction *callback, JulValue values, int64_t index) {
+	return jul_call(callback, 2, (JulValue[]){ values.value.list->elements[index], jul_tag_integer(index + 1) });
+}
+
+static JulValue jul_map(JulValue values, JulFunction *transform) {
+	int64_t length = jul_length(values);
+	if (length == 0) {
+		return jul_tag_empty(JUL_EMPTY);
+	}
+	JulList *result = jul_allocate_list(length);
+	for (int64_t index = 0; index < length; index++) {
+		result->elements[index] = jul_call_for_element(transform, values, index);
+	}
+	return jul_tag_list(result);
+}
+
+static JulValue jul_filter(JulValue values, JulFunction *predicate) {
+	JulListBuilder builder = { 0 };
+	int64_t length = jul_length(values);
+	for (int64_t index = 0; index < length; index++) {
+		if (jul_untag_boolean(jul_call_for_element(predicate, values, index))) {
+			jul_append(&builder, jul_retain_tagged(values.value.list->elements[index]));
+		}
+	}
+	return jul_finish_list(&builder);
+}
+
+static JulValue jul_filter_map(JulValue values, JulFunction *transform) {
+	JulListBuilder builder = { 0 };
+	int64_t length = jul_length(values);
+	for (int64_t index = 0; index < length; index++) {
+		JulValue mapped = jul_call_for_element(transform, values, index);
+		if (mapped.tag != JUL_TAG_EMPTY) {
+			jul_append(&builder, mapped);
+		}
+	}
+	return jul_finish_list(&builder);
+}
+
+/* Die Stelle des ersten Elements, für das predicate expected liefert, -1 ohne Treffer */
+static int64_t jul_search(JulValue values, JulFunction *predicate, bool expected) {
+	int64_t length = jul_length(values);
+	for (int64_t index = 0; index < length; index++) {
+		if (jul_untag_boolean(jul_call_for_element(predicate, values, index)) == expected) {
+			return index;
+		}
+	}
+	return -1;
+}
+
+static int64_t jul_search_last(JulValue values, JulFunction *predicate) {
+	for (int64_t index = jul_length(values) - 1; index >= 0; index--) {
+		if (jul_untag_boolean(jul_call_for_element(predicate, values, index))) {
+			return index;
+		}
+	}
+	return -1;
+}
+
+static JulValue jul_position_to_index(int64_t position) {
+	return position < 0
+		? jul_tag_empty(JUL_EMPTY)
+		: jul_tag_integer(position + 1);
+}
+
+static JulValue jul_find_first(JulValue values, JulFunction *predicate) {
+	return jul_retain_tagged(jul_get_element(values, jul_search(values, predicate, true) + 1));
+}
+
+static JulValue jul_find_first_index(JulValue values, JulFunction *predicate) {
+	return jul_position_to_index(jul_search(values, predicate, true));
+}
+
+static JulValue jul_find_last(JulValue values, JulFunction *predicate) {
+	return jul_retain_tagged(jul_get_element(values, jul_search_last(values, predicate) + 1));
+}
+
+static JulValue jul_find_last_index(JulValue values, JulFunction *predicate) {
+	return jul_position_to_index(jul_search_last(values, predicate));
+}
+
+static bool jul_exists(JulValue values, JulFunction *predicate) {
+	return jul_search(values, predicate, true) >= 0;
+}
+
+static bool jul_all(JulValue values, JulFunction *predicate) {
+	return jul_search(values, predicate, false) < 0;
+}
+
+static JulEmpty jul_for_each(JulValue values, JulFunction *callback) {
+	int64_t length = jul_length(values);
+	for (int64_t index = 0; index < length; index++) {
+		jul_release_tagged(jul_call_for_element(callback, values, index));
+	}
+	return JUL_EMPTY;
+}
+
+static JulEmpty jul_repeat(int64_t count, JulFunction *iteratee) {
+	for (int64_t index = 0; index < count; index++) {
+		jul_release_tagged(jul_call(iteratee, 1, (JulValue[]){ jul_tag_integer(index + 1) }));
+	}
+	return JUL_EMPTY;
+}
+
+/* Übernimmt den Startwert. */
+static JulValue jul_aggregate(JulValue values, JulValue accumulator, JulFunction *callback) {
+	int64_t length = jul_length(values);
+	for (int64_t index = 0; index < length; index++) {
+		JulValue next = jul_call(callback, 3, (JulValue[]){ accumulator, values.value.list->elements[index], jul_tag_integer(index + 1) });
+		jul_assign_tagged(&accumulator, next);
+	}
+	return accumulator;
+}
+
+/* compare liefert ein Ordering. */
+static bool jul_is_less(JulFunction *compare, JulValue first, JulValue second) {
+	JulText *order = jul_untag_text(jul_call(compare, 2, (JulValue[]){ first, second }));
+	bool isLess = jul_texts_equal(order, JUL_TEXT(jul_less));
+	jul_release_text(order);
+	return isLess;
+}
+
+/*
+ * Mischt je zwei sortierte Abschnitte, von Länge 1 an. Gleiche Elemente behalten ihre Reihenfolge. Gefragt wird wie in V8, ob das
+ * hintere kleiner ist: So kommt auch bei einem compare, das immer dasselbe liefert, in beiden Zielen dasselbe heraus.
+ */
+static JulValue jul_sort(JulValue values, JulFunction *compare) {
+	int64_t length = jul_length(values);
+	if (length < 2) {
+		return jul_retain_tagged(values);
+	}
+	JulList *result = jul_create_list(length, values.value.list->elements);
+	JulValue *source = result->elements;
+	JulValue *buffer = jul_allocate_bytes((size_t)length * sizeof(JulValue));
+	JulValue *target = buffer;
+	for (int64_t width = 1; width < length; width *= 2) {
+		for (int64_t start = 0; start < length; start += width * 2) {
+			int64_t middle = start + width < length ? start + width : length;
+			int64_t end = middle + width < length ? middle + width : length;
+			int64_t left = start;
+			int64_t right = middle;
+			for (int64_t index = start; index < end; index++) {
+				bool takesRight = left == middle || (right < end && jul_is_less(compare, source[right], source[left]));
+				target[index] = takesRight ? source[right++] : source[left++];
+			}
+		}
+		JulValue *sorted = target;
+		target = source;
+		source = sorted;
+	}
+	if (source != result->elements) {
+		memcpy(result->elements, source, (size_t)length * sizeof(JulValue));
+	}
+	free(buffer);
+	for (int64_t index = 0; index < length; index++) {
+		jul_retain_tagged(result->elements[index]);
+	}
+	return jul_tag_list(result);
+}
+
+static JulValue jul_to_dictionary(JulValue values, JulFunction *getKey, JulFunction *getValue) {
+	int64_t length = jul_length(values);
+	if (length == 0) {
+		return jul_tag_empty(JUL_EMPTY);
+	}
+	JulDictionaryBuilder builder = jul_start_dictionary(length);
+	for (int64_t index = 0; index < length; index++) {
+		JulText *key = jul_untag_text(jul_call_for_element(getKey, values, index));
+		jul_set_builder_field(&builder, key, jul_call_for_element(getValue, values, index));
+		jul_release_text(key);
+	}
+	return jul_tag_dictionary(jul_finish_dictionary(&builder));
+}
+
+/* --- Dictionary-Funktionen mit Callback, er bekommt Wert und Schlüssel --- */
+
+static JulValue jul_call_for_field(JulFunction *callback, const JulDictionary *dictionary, JulKeyPosition field) {
+	return jul_call(callback, 2, (JulValue[]){ dictionary->values[field.index], jul_tag_text(field.key) });
+}
+
+static JulValue jul_map_dictionary(JulValue dictionary, JulFunction *transform) {
+	int64_t length = jul_count_fields(dictionary);
+	if (length == 0) {
+		return jul_retain_tagged(dictionary);
+	}
+	const JulDictionary *source = dictionary.value.dictionary;
+	JulKeyPosition *fields = jul_sort_fields(source);
+	bool isSorted = true;
+	for (int64_t index = 0; index < length; index++) {
+		isSorted = isSorted && fields[index].index == index;
+	}
+	JulShape *shape;
+	if (isSorted) {
+		shape = jul_retain_shape(source->shape);
+	}
+	else {
+		shape = jul_allocate(JUL_KIND_SHAPE, sizeof(JulShape) + (size_t)length * sizeof(JulText *));
+		shape->length = length;
+		for (int64_t index = 0; index < length; index++) {
+			shape->keys[index] = jul_retain_text(fields[index].key);
+		}
+	}
+	JulDictionary *result = jul_allocate_dictionary(shape);
+	for (int64_t index = 0; index < length; index++) {
+		result->values[index] = jul_call_for_field(transform, source, fields[index]);
+	}
+	free(fields);
+	return jul_tag_dictionary(result);
+}
+
+/* Das erste Feld, für das predicate true liefert. false ohne Treffer */
+static bool jul_search_field(JulValue dictionary, JulFunction *predicate, JulKeyPosition *found) {
+	int64_t length = jul_count_fields(dictionary);
+	if (length == 0) {
+		return false;
+	}
+	const JulDictionary *source = dictionary.value.dictionary;
+	JulKeyPosition *fields = jul_sort_fields(source);
+	bool isFound = false;
+	for (int64_t index = 0; index < length && !isFound; index++) {
+		*found = fields[index];
+		isFound = jul_untag_boolean(jul_call_for_field(predicate, source, *found));
+	}
+	free(fields);
+	return isFound;
+}
+
+static JulValue jul_find_field_where(JulValue dictionary, JulFunction *predicate) {
+	JulKeyPosition found;
+	return jul_search_field(dictionary, predicate, &found)
+		? jul_retain_tagged(dictionary.value.dictionary->values[found.index])
+		: jul_tag_empty(JUL_EMPTY);
+}
+
+static JulValue jul_find_key_where(JulValue dictionary, JulFunction *predicate) {
+	JulKeyPosition found;
+	return jul_search_field(dictionary, predicate, &found)
+		? jul_tag_text(jul_retain_text(found.key))
+		: jul_tag_empty(JUL_EMPTY);
 }
 
 /* --- Any --- */
@@ -925,6 +1316,9 @@ static bool jul_values_equal(JulValue first, JulValue second) {
 			return jul_lists_equal(first.value.list, second.value.list);
 		case JUL_TAG_DICTIONARY:
 			return jul_dictionaries_equal(first.value.dictionary, second.value.dictionary);
+		case JUL_TAG_FUNCTION:
+			/* Ob zwei Funktionen dasselbe tun, lässt sich nicht feststellen. */
+			return first.value.function == second.value.function;
 	}
 	jul_unreachable();
 }
@@ -1025,6 +1419,9 @@ static void jul_print(JulValue value, bool isNested) {
 			fputs(" }", stdout);
 			break;
 		}
+		case JUL_TAG_FUNCTION:
+			fputs("[Function]", stdout);
+			break;
 	}
 }
 
