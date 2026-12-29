@@ -127,25 +127,26 @@ muss native verpacken oder die Stelligkeit anpassen. JS braucht nichts davon. Pr
 
 **Vorschlag:** Der Checker schreibt je Übergang Quelle und Ziel ins `CheckResult`, die Zwischendarstellung liest sie dort.
 
-### A3 Die Builtins gibt es doppelt, eine Fassung ist veraltet
+### A3 Die core-lib hängt an einer JS-Runtime
 
-`core-lib.jul` enthält JS-Text zu 108 Builtins. Er läuft nie und muss laut Kommentar von Hand synchron bleiben. Er ist es nicht:
-43 Zeilen rechnen noch mit `bigint`, `length` liefert dort `BigInt(values.length)`. Die echte Implementierung sind 4933 Zeilen
-`runtime.ts`. Mit native käme eine dritte Fassung dazu.
+Die Implementierung der Builtins sind rund 5000 Zeilen `runtime.ts`. Jedes weitere Ziel bräuchte sie alle noch einmal.
 
 **Vorschlag:**
-1. JS-Text aus der core-lib entfernen, `native` nennt nur noch den Typ.
+1. JS-Text aus der core-lib entfernen, `native` nennt nur noch den Typ (erledigt). „Gehe zu Implementierung“ zeigt die Runtime.
 2. Trennen, was ein Ziel wirklich selbst liefern muss (Zahlen, Text, Listen- und Dictionary-Zugriff, Streams), und was sich in JUL
    schreiben lässt (`findFirst`, `exists`, `mapDictionary` …). Dafür muss die core-lib emittiert werden, bisher wird sie nur
    geprüft. Laufzeit und Bundle vorher messen.
-3. Die core-lib in drei Schichten aufteilen:
-   - **Kern:** `import`, `native`, `crash`, `assert`, `test` und die Typen, für jedes Ziel gleich.
-   - **Gemeinsame Bibliothek:** in JUL geschrieben (`findFirst`, `exists` …), für jedes Ziel gleich.
-   - **Je Ziel:** die Implementierungen der Grundfunktionen und eigene Bibliotheken (HTTP und `runJs` für JS, später Bild und
-     Tasten für den R36S).
+3. Zwei Schichten, getrennt danach, ob es etwas auf jedem Ziel gibt:
+   - **core-lib:** für jedes Ziel gleich. Jede Signatur steht einmal in JUL, der Rumpf ist JUL (`findFirst`, `exists` …) oder
+     `native`. Für `native` liefert jedes Ziel seine Implementierung, oder der Compiler übersetzt es selbst (`import`, `assert`).
+   - **Bibliothek je Ziel:** was es nur dort gibt (HTTP und `runJs` für JS, später Bild und Tasten für den R36S).
 
-   Die Signatur steht nur einmal. Die Implementierungen sind echte Dateien je Ziel (TypeScript, C) statt Text in der
-   core-lib, der Editor springt von der Signatur dorthin. Ein Test meldet je Ziel jede fehlende Funktion.
+   Die Implementierungen sind echte Dateien je Ziel (TypeScript, C) statt Text in der core-lib, der Editor springt von der Signatur
+   dorthin. Ein Test meldet je Ziel jede fehlende Funktion.
+
+   Verworfen: den Kern (was der Compiler kennt oder das Ziel liefert) von der in JUL geschriebenen Bibliothek trennen. Beide sind für
+   jedes Ziel gleich, der Unterschied steht schon an der Definition (`native` oder Rumpf), und wechselt ein Builtin wegen der
+   Laufzeit die Seite, müsste es umziehen.
 
 ### A4 JS-Laufzeitarten im Checker
 
@@ -174,7 +175,7 @@ Der Plan dafür steht in [r36s-target.md](r36s-target.md).
 
 ## Vorgeschlagene Reihenfolge
 
-1. A3, Schritt 1.
+1. A3, Schritt 1 (erledigt).
 2. S5: den Rest entscheiden (Fehler halten den nativen Build auf, Stapel und Speicher, Funktionen von außen). Danach A2.
 3. A1 mit A4, nur mit JS als Ziel. Danach Audit-Punkt 3: Falten auf der Zwischendarstellung statt auf erzeugtem JS.
 4. A5 und A6, dann ein erster nativer Durchstich mit einem Programm ohne Streams, Regex und Netz.

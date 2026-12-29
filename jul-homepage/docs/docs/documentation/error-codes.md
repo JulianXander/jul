@@ -1735,7 +1735,7 @@ f = (pair: [Integer Integer]) =>
 `native` gibt es nur in der core-lib. Eine eigene Funktion in JavaScript oder TypeScript kommt über einen Import ins Projekt.
 
 ```jul
-double = native((value: Integer) -> Integer js§(value) => value * 2§)   # Fehler
+double = native((value: Integer) -> Integer)   # Fehler
 (double) = import(§./double.ts§)                                        # ok
 ```
 

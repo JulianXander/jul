@@ -67,9 +67,8 @@ bricht unbemerkt.
 
 ## Editor
 
-Fällt der JS-Text aus der core-lib weg, zeigt „Gehe zu Definition“ nur noch die Signatur. „Gehe zu Implementierung“ springt dann in die
-Datei des Ziels, bei mehreren Zielen mit Auswahl. Das soll stehen, bevor der Text entfällt. Dafür muss der TypeScript-Quelltext der
-Runtime mitgeliefert werden, bisher ist es nur das übersetzte JS.
+„Gehe zu Definition“ zeigt bei einem Builtin die Signatur in der core-lib, „Gehe zu Implementierung“ die Stelle in der Runtime. Gibt es
+mehrere Ziele, kommt eine Auswahl dazu.
 
 ## Offene Fragen
 

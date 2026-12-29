@@ -1240,7 +1240,7 @@ describe('Mehrzeiliger Funktionskopf', () => {
 		});
 	});
 	it('PA3 bedingter Typ im Funktionskopf von native', () => {
-		expectMultilineHead('f = native(\n\t(a: Integer)\n\t\t->\n\t\t\tTypeOf(a) :?\n\t\t\t\t[Integer] => Integer\n\t\t\t\t() => Text\n\tjs§\n\t\t(a) => a\n\t§\n)', {
+		expectMultilineHead('f = native(\n\t(a: Integer)\n\t\t->\n\t\t\tTypeOf(a) :?\n\t\t\t\t[Integer] => Integer\n\t\t\t\t() => Text\n\t[a: Integer]\n)', {
 			check: expression => {
 				const call = definedValue(expression) as ParseFunctionCall;
 				expect(call.type).to.equal('functionCall');
@@ -1249,7 +1249,7 @@ describe('Mehrzeiliger Funktionskopf', () => {
 				const functionType = args[0] as ParseFunctionTypeLiteral;
 				expect(functionType.type).to.equal('functionTypeLiteral');
 				expect(functionType.returnType.type).to.equal('typeBranching');
-				expect(args[1]!.type).to.equal('text');
+				expect(args[1]!.type).to.equal('dictionaryType');
 			},
 		});
 	});

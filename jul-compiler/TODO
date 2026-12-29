@@ -187,7 +187,7 @@
 -jul-homepage/docs nachziehen: timeout bei httpTextRequest$/httpBlobRequest$, takeUntil$,
 	FiniteStream, delay$. JUL2800, JUL2900, JUL2901 und #ignore stehen schon in error-codes.md
 -"irgendeine funktion" lässt sich nicht als typ schreiben: [() :> Any] ist bei eingang Any ein fehler (JUL5159), weil
-	die laufzeit die signatur nicht prüft. für streams geht Stream(Any). etwa Function = native(Type js§_Function§) in
+	die laufzeit die signatur nicht prüft. für streams geht Stream(Any). etwa Function = native(Type) in
 	der core-lib, sobald es jemand braucht
 -unerreichbar: ein kopf mit Any an einer stelle gilt dort nie als disjunkt (areTypesDisjoint), nach
 	erschöpfenden köpfen ist (first second) ? [Empty Text] [Integer Text] [Any Any] deshalb nicht

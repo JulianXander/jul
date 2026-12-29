@@ -1025,3 +1025,6 @@
 2026-12-29 12:22:37	bd25b3c7+	-	ADV-DEV-56627	yugioh	parse+check	1	29893.97	29893.97	29893.97	JUL5012 Zugriff auf Any
 2026-12-29 12:22:37	bd25b3c7+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1866.54	2000.96	2000.96	JUL5012 Zugriff auf Any
 2026-12-29 12:22:37	bd25b3c7+	-	ADV-DEV-56627	yugioh	parse	10	135.66	173.68	173.68	JUL5012 Zugriff auf Any
+2026-12-29 12:32:40	656079c3+	-	ADV-DEV-56627	yugioh	parse+check	1	33138.20	33138.20	33138.20	kein JS-Text in der core-lib
+2026-12-29 12:32:40	656079c3+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1865.85	2061.76	2061.76	kein JS-Text in der core-lib
+2026-12-29 12:32:40	656079c3+	-	ADV-DEV-56627	yugioh	parse	10	138.01	143.58	143.58	kein JS-Text in der core-lib

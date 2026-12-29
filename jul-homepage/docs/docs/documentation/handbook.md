@@ -235,7 +235,6 @@ subtract = native(
 				[Integer Fraction] => Fraction
 				[Fraction Integer] => Fraction
 				() => Rational
-	§js … §
 )
 ```
 Die Operanden in der Klammer werden als Kollektion der Reihe nach mit den Köpfen der Zweige

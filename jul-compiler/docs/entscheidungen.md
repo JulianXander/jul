@@ -58,6 +58,18 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Verworfen: bei gleichwertigen Optionen die vertrautere Schreibweise nehmen,** weil LLMs JUL kaum kennen und Ungewohntes
   Tokens kostet. Der Nachteil schwindet mit mehr JUL-Code im Training, die Schreibweise bliebe dauerhaft.
 
+## Kein JS-Text in der core-lib (29.12.2026)
+
+- **Angenommen** (umgesetzt). `native` nennt nur noch den Typ und bei `Error` und `Fraction` die Felder. Die Implementierung steht allein
+  in `runtime.ts`, der Editor springt mit „Gehe zu Implementierung“ dorthin.
+- **Begründung:** Der Text lief nie und musste von Hand synchron bleiben. Er war es nicht: 43 Zeilen rechneten noch mit `bigint`, obwohl
+  kleine Integer längst `number` sind. Ein weiteres Ziel hätte eine dritte Fassung daneben gebraucht. Die core-lib ist damit halb so
+  lang (944 statt 1887 Zeilen).
+- **Was die Übereinstimmung prüft:** Tests vergleichen Namen und Parameternamen mit der Runtime und verlangen zu jedem Builtin eine
+  Stelle, zu der der Editor springen kann.
+- **Der Quelltext der Runtime** wird aus `src/runtime` gelesen und schreibgeschützt gezeigt, wie die core-lib selbst.
+- **Verworfen: den Text aus `runtime.ts` erzeugen.** Er wäre aktuell, aber eine Kopie an einer Stelle, die für jedes Ziel gelten soll.
+
 ## Eine unbewiesene Stelle ist ein Fehler (29.12.2026)
 
 - **Angenommen** (umgesetzt). JUL5010 (Typ nicht beweisbar) und JUL5011 (Aufruf eines `Any`-Werts) sind Fehler, für jedes Ziel.
@@ -100,8 +112,8 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 
 - **Angenommen** (umgesetzt, JUL3208). Im Projektcode ist `native` ein Fehler, eigenes JS kommt über den Import einer `.ts`-Datei.
 - **Anlass:** Ohne die Meldung baute der Compiler einen Aufruf von `_native`, den die Runtime nicht kennt. Das Programm brach beim Start ab.
-- **Begründung:** Der JS-Text in `native` ist nur eine Referenz, ausgeführt wird die Fassung aus `runtime.ts`.
-- **Verworfen: den JS-Text ausgeben.** Er wäre an ein Ziel gebunden, ungeprüft, und das Zuschneiden der Runtime sähe die Namen darin
+- **Begründung:** `native` nennt nur einen Typ, ausgeführt wird die Fassung aus `runtime.ts`.
+- **Verworfen: JS-Text in `native`, der ins Programm kommt.** Er wäre an ein Ziel gebunden, ungeprüft, und das Zuschneiden der Runtime sähe die Namen darin
   nicht. Eine Datei je Ziel hat einen Editor, einen Typcheck und Source Maps.
 
 ## Schlüssel eines Dictionary: sortiert nach Codepoints (29.12.2026)

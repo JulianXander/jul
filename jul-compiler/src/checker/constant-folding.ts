@@ -556,8 +556,7 @@ function buildEnvironment(
 		// true/false sind gewöhnliche core-lib-Referenzen (kein eigener Literal-Knoten im AST),
 		// aber referenceToJs emittiert sie als bloßen Bezeichner - der zufällig mit dem gültigen
 		// JS-Boolean-Literal übereinstimmt und deshalb ohne jede Bindung auskommt. Anders als
-		// Integer/List/etc. sind sie kein runtime.ts-Export (native liefert den JS-Text
-		// direkt) und würden hier sonst als Bindungsname landen - ein reserviertes Wort, das
+		// Integer/List/etc. sind sie kein runtime.ts-Export und würden hier sonst als Bindungsname landen - ein reserviertes Wort, das
 		// new Function nicht als Parameter akzeptiert.
 		if (name === 'true' || name === 'false') {
 			continue;

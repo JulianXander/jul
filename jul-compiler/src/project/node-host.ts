@@ -19,6 +19,10 @@ import type { Platform } from './module-resolver.js';
 
 export const coreLibPath = join(executingDirectory, 'runtime', coreLibFileName);
 
+/** Der Quelltext der Builtins, den der Editor anzeigt. Ausgeführt wird das Ergebnis in out/. */
+export const runtimeSourcePaths: readonly string[] = ['runtime.ts', 'test-runtime.ts']
+	.map(fileName => join(executingDirectory, '..', 'src', 'runtime', fileName));
+
 initCoreLib(readTextFile(coreLibPath), functionLiteralToEvaluableJs, coreLibPath);
 setTypeScript(typescript);
 

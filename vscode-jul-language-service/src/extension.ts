@@ -68,14 +68,14 @@ export function activate(context: ExtensionContext) {
 	client.start();
 
 	//#region core-lib virtual document
-	// Die core-lib wird als read only virtual document geöffnet, damit go to definition auf builtIns
-	// nicht in der kompilierten Kopie unter out/ landet, die beim nächsten build überschrieben wird.
-	// Der Inhalt kommt vom Server, da dessen core-lib Pfad je nach debug/Normalbetrieb variiert.
+	// core-lib und Runtime werden als read only virtual document geöffnet, damit go to definition und go to
+	// implementation auf builtIns nicht in den Dateien des installierten Compilers landen.
+	// Der Inhalt kommt vom Server, da dessen Pfade je nach debug/Normalbetrieb variieren.
 	const coreLibContentProvider: TextDocumentContentProvider = {
-		provideTextDocumentContent: async () => {
+		provideTextDocumentContent: async uri => {
 			// idempotent, liefert das bestehende start Promise, falls der Server noch hochfährt
 			await client.start();
-			return client.sendRequest<string>('jul/coreLibContent');
+			return client.sendRequest<string>('jul/coreLibContent', uri.toString());
 		},
 	};
 	context.subscriptions.push(workspace.registerTextDocumentContentProvider(

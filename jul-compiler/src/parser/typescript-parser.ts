@@ -268,7 +268,7 @@ function tsFunctionToJulAst(
 			typeParameters && getReturnTypeParameters(typeParameters, parameters),
 			() => tsTypeToJulType(returnType, sourceFile, errors)),
 		// TODO body, errors,
-		// erstmal dummy body native(Any [...]) damit returnType = Any inferred wird
+		// erstmal dummy body native(Any) damit returnType = Any inferred wird
 		[
 			{
 				type: 'functionCall',
@@ -293,16 +293,6 @@ function tsFunctionToJulAst(
 							},
 							...position,
 						},
-						{
-							type: 'text',
-							values: [
-								{
-									type: 'textToken',
-									value: '[...]'
-								}
-							],
-							...position,
-						}
 					],
 					...position,
 				},

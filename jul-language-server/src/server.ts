@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from 'fs';
-import { dirname, extname, join } from 'path';
+import { basename, dirname, extname, join } from 'path';
 import {
 	LanguageService,
 	getLanguageService as getHtmlLanguageService,
@@ -30,7 +30,7 @@ import {
 import { URI } from 'vscode-uri';
 import { isCoreLibPath } from 'jul-compiler/out/parser/parser.js';
 // Prüft beim Laden die core-lib und setzt TypeScript, vor dem ersten loadFile.
-import { coreLibPath } from 'jul-compiler/out/project/node-host.js';
+import { coreLibPath, runtimeSourcePaths } from 'jul-compiler/out/project/node-host.js';
 import { readPlatforms } from 'jul-compiler/out/cli/config.js';
 import { isFile } from 'jul-compiler/out/node-util.js';
 import { loadFile, maxTypedFileSize, ProjectHost, recheckFile } from 'jul-compiler/out/project/project-loader.js';
@@ -52,7 +52,8 @@ import {
 	getRenameRange,
 	getTargetsAt,
 } from './references.js';
-import { getDefinitionLocations } from './definition.js';
+import { DefinitionLocation, getDefinitionLocations } from './definition.js';
+import { getImplementationLocations, RuntimeSource } from './implementation.js';
 import { getDocumentSymbols } from './document-symbols.js';
 import { getCompletionItems } from './completion.js';
 import { getHover } from './hover.js';
@@ -169,6 +170,7 @@ connection.onInitialize((params: InitializeParams) => {
 				triggerCharacters: ['.', '/'],
 			},
 			definitionProvider: true,
+			implementationProvider: true,
 			documentHighlightProvider: true,
 			documentFormattingProvider: true,
 			documentOnTypeFormattingProvider: {
@@ -679,12 +681,20 @@ connection.onRequest('jul/tests', () =>
 //#endregion tests
 
 //#region go to definition
-// Go to definition auf builtIns führt in die core-lib. Statt die kompilierte Kopie in out/
-// als editierbare Datei zu öffnen, liefert der Server ihren Inhalt an ein read only
+// Go to definition auf builtIns führt in die core-lib, go to implementation in die Runtime. Statt die
+// Dateien des Compilers editierbar zu öffnen, liefert der Server ihren Inhalt an ein read only
 // virtual document des Clients. Siehe extension.ts, coreLibScheme.
-const coreLibUri = 'jul-core-lib:/core-lib.jul';
-connection.onRequest('jul/coreLibContent', () =>
-	tryReadTextFile(coreLibPath) ?? '');
+const virtualDocumentPaths: ReadonlyMap<string, string> = new Map(
+	[coreLibPath, ...runtimeSourcePaths].map(filePath => [toVirtualUri(filePath), filePath]));
+function toVirtualUri(filePath: string): string {
+	return `jul-core-lib:/${basename(filePath)}`;
+}
+connection.onRequest('jul/coreLibContent', (uri: string) => {
+	const filePath = virtualDocumentPaths.get(uri);
+	return filePath === undefined
+		? ''
+		: tryReadTextFile(filePath) ?? '';
+});
 connection.onDefinition((definitionParams) => {
 	flushPendingChanges();
 	const parsedFile = parsedDocuments[uriToPath(definitionParams.textDocument.uri)];
@@ -692,16 +702,35 @@ connection.onDefinition((definitionParams) => {
 		return;
 	}
 	const locations = getDefinitionLocations(parsedFile, definitionParams.position.line, definitionParams.position.character, parsedDocuments, referenceIndex);
-	if (!locations.length) {
+	return definitionLocationsToLsp(locations);
+});
+connection.onImplementation((implementationParams) => {
+	flushPendingChanges();
+	const parsedFile = parsedDocuments[uriToPath(implementationParams.textDocument.uri)];
+	if (!parsedFile) {
 		return;
 	}
-	return locations.map((location): Location => ({
-		uri: location.filePath === undefined
-			? coreLibUri
-			: pathToUri(location.filePath),
-		range: positionedToRange(location),
-	}));
+	const { line, character } = implementationParams.position;
+	const runtimeSources = runtimeSourcePaths.map((filePath): RuntimeSource =>
+		({ filePath: filePath, code: tryReadTextFile(filePath) ?? '' }));
+	return definitionLocationsToLsp(getImplementationLocations(
+		parsedFile, line, character, parsedDocuments, referenceIndex, runtimeSources));
 });
+function definitionLocationsToLsp(locations: DefinitionLocation[]): Location[] | undefined {
+	if (!locations.length) {
+		return undefined;
+	}
+	return locations.map((location): Location => {
+		const filePath = location.filePath ?? coreLibPath;
+		const virtualUri = toVirtualUri(filePath);
+		return {
+			uri: virtualDocumentPaths.get(virtualUri) === filePath
+				? virtualUri
+				: pathToUri(filePath),
+			range: positionedToRange(location),
+		};
+	});
+}
 //#endregion go to definition
 
 //#region hover

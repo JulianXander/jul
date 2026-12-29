@@ -434,7 +434,7 @@ Schnitt (`getLookupType`). Ein Feld zu verengen beweist auch etwas über die Que
   Ausgenommen ist das Element eines Containers: `[Invalid 2]` bleibt eine Liste. Es entsteht nur, wo für
   den Ausdruck schon ein Fehler gemeldet ist (vom Parser oder vom Checker), `findInvalidWithoutError` in
   `test-util.ts` prüft das über alle Beispiele. Unterschieden vom Laufzeit-`error` (`Error =
-  native(Type §_Error§)`, der Typ von `_branch` ohne Treffer). Die Ausdrücke im Baum tragen keine
+  native(Type [message: Text])`, der Typ von `_branch` ohne Treffer). Die Ausdrücke im Baum tragen keine
   Fehlermarkierung, die Fehler liegen als flache Liste pro Datei: Der Checker kann nicht fragen „hat
   dieser Teilausdruck schon Fehler“, deshalb bleibt die Herkunftsregel eine Prüfung über den ganzen
   Dokumentensatz. `hasKnownFields` und `hasKnownLength` fragen dagegen nicht nach Fehlern, sondern ob

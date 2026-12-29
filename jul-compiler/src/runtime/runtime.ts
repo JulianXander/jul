@@ -2098,13 +2098,11 @@ function _toJson(value: RuntimeType): string | Error {
 //#endregion helper
 
 //#region builtins
-// Dieser Block ist die tatsächliche Laufzeit-Implementierung aller in core-lib.jul deklarierten Builtins.
-// core-lib.jul wird nur geparst, um dem Checker Typinformationen (builtInSymbols) zu liefern - sie wird
-// nie emittiert, ihr eigener js-Text in native(...)-Aufrufen läuft also nie. Jedes kompilierte
-// Modul importiert stattdessen die Exporte dieser Datei, die es benutzt (siehe getUsedRuntimeNames in
-// emitter.ts), und Referenzen auf Builtin-Symbole werden vom Emitter als einfache JS-Identifier ausgegeben,
-// die hierher auflösen. core-lib.jul's js-Text dient also nur als für Menschen lesbare Referenz und muss
-// von Hand synchron zu den Implementierungen hier gehalten werden.
+// Die Implementierung aller Builtins. core-lib.jul nennt nur ihre Typen: Sie wird geparst und geprüft, damit der
+// Checker sie kennt (builtInSymbols), aber nie emittiert. Jedes kompilierte Modul importiert die Exporte dieser
+// Datei, die es benutzt (siehe getUsedRuntimeNames in emitter.ts). Referenzen auf Builtins schreibt der Emitter
+// als einfache JS-Identifier, die hierher auflösen. Dass Namen und Parameter zusammenpassen, prüft
+// runtime.test.ts.
 //
 // Jede Definition ist ein einzelner Ausdruck ohne Seiteneffekt beim Laden, Aufrufe darin sind mit
 // /*#__PURE__*/ markiert. Nur so darf der Compiler weglassen, was ein Programm nicht erreicht

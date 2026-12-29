@@ -2986,7 +2986,7 @@ a`, [ErrorCode.destructuringFieldTypeMismatch]);
 	a.modulo(3)
 _ = f(7)`;
 		expectLastTypeString(createCode('5'), '1');
-		expectLastTypeString(createCode('native(() ~> Integer js§() => 1§)'), 'Integer', [
+		expectLastTypeString(createCode('native(() ~> Integer)'), 'Integer', [
 			{
 				code: ErrorCode.nativeOutsideCoreLib,
 				message: `'native' is only available in the core library. Import a function from a .ts file instead.`,
@@ -2997,9 +2997,9 @@ _ = f(7)`;
 			},
 		]);
 	});
-	// Der JS-Text in native ist nur eine Referenz für Menschen und läuft nie, im Bundle fehlte die Funktion.
+	// native nennt nur den Typ einer Funktion der Runtime. Eine eigene gibt es dort nicht, im Bundle fehlte sie.
 	it('native im Projektcode ist ein Fehler', () => {
-		expectCheck('f = native((value: Any) :> Integer js§(value) => value§)', {
+		expectCheck('f = native((value: Any) :> Integer)', {
 			errors: [
 				{
 					code: ErrorCode.nativeOutsideCoreLib,
@@ -3072,7 +3072,6 @@ f = other((x: Any) :> Is(x Integer) §js§)`, [ErrorCode.isOutsideNativeSignatur
 	it('prefix-argument-resolves-to-declared-type-in-generic-return', () => {
 		expectCheck(`first = native(
 	(values: List(Any)) :> TypeOf(values)/ElementType
-	§js values => values[0]§
 )
 g = (n: Integer) => n
 f = (values: List(Text)) =>
@@ -3089,9 +3088,9 @@ f = (values: List(Text)) =>
 				{
 					code: ErrorCode.argumentTypeMismatch,
 					message: 'Argument type mismatch.\nInvalid value for parameter \'n\'\n  Can not assign Text to Integer.',
-					startRowIndex: 6,
+					startRowIndex: 5,
 					startColumnIndex: 3,
-					endRowIndex: 6,
+					endRowIndex: 5,
 					endColumnIndex: 17,
 				},
 			],
@@ -8711,16 +8710,16 @@ getEffect = (values: List(Any) trigger: PendingTrigger) =>
 	}
 
 	it('native-Felder: ein Record-Typ-Literal wird gelesen', () => {
-		const fieldsType = getNativeFieldsTypeOf('MyError = native(Type §_Error§ [message: Text])');
+		const fieldsType = getNativeFieldsTypeOf('MyError = native(Type [message: Text])');
 		expect(typeToString(fieldsType, 0, 0)).to.equal('[message: Text]');
 	});
 
 	it('native-Felder: ohne Record-Typ-Literal wirft es', () => {
-		expect(() => getNativeFieldsTypeOf('MyError = native(Type §_Error§ Text)')).to.throw('MyError');
+		expect(() => getNativeFieldsTypeOf('MyError = native(Type Text)')).to.throw('MyError');
 	});
 
 	it('native-Felder: ohne Fields wirft es', () => {
-		expect(() => getNativeFieldsTypeOf('MyError = native(Type §_Error§)')).to.throw('MyError');
+		expect(() => getNativeFieldsTypeOf('MyError = native(Type)')).to.throw('MyError');
 	});
 	// Hält den Befund fest, der zu den Purity-Pfeilen geführt hat (docs/pure-functions.md,
 	// "Stand"): früher trug jede core-lib-Funktion pure: true, weil functionTypeLiteral das
@@ -9789,9 +9788,6 @@ r = (x: Integer) => double(x)`)).to.equal('(x: Integer) -> Integer');
 		// Umgebungsaufbau scheitern: myFn trägt weder literal noch einen Runtime-Export-Namen.
 		expectLastTypeString(`myFn = native(
 	(a: Integer) -> Integer
-	js§
-		(a) => a
-	§
 )
 f = (a: Integer) => myFn(a)
 _ = f(21)`, 'Integer', [

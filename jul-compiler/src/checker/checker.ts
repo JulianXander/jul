@@ -405,10 +405,6 @@ const coreBuiltInSymbolTypes: { [key: string]: CompileTimeType; } = Object.assig
 				type: builtinType,
 			},
 			{
-				name: 'js',
-				type: builtinText,
-			},
-			{
 				name: 'Fields',
 				type: createNormalizedUnionType([builtinEmpty, builtinType]),
 			},
@@ -479,7 +475,7 @@ export function initCoreLib(code: string, functionLiteralToJs: FunctionLiteralTo
 }
 
 /**
- * Die Felder der Instanzen eines eingebauten Typs, das dritte Argument von `native` in seiner
+ * Die Felder der Instanzen eines eingebauten Typs, das zweite Argument von `native` in seiner
  * Definition in der core-lib. Wirft, wenn dort kein Record-Typ-Literal steht.
  */
 export function getNativeFieldsType(
@@ -495,7 +491,7 @@ export function getNativeFieldsType(
 		&& value.functionExpression?.type === 'reference'
 		&& value.functionExpression.name.name === 'native'
 		&& value.arguments
-		? getArgValueExpressions(value.arguments)[2]
+		? getArgValueExpressions(value.arguments)[1]
 		: undefined;
 	const fieldsType = asDictionaryLiteralType(fieldsArgument && readAsType(getTypeInfo(coreLibResult, fieldsArgument)?.type));
 	if (!fieldsType

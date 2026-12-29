@@ -174,7 +174,7 @@ function withDictionaryLiteralField(
 type InstanceFieldsOwner = 'error' | 'fraction';
 
 /**
- * Die Felder der Instanzen eingebauter Typen, je das Record-Typ-Literal aus `Error = native(Type §_Error§ [...])` in
+ * Die Felder der Instanzen eingebauter Typen, je das Record-Typ-Literal aus `Error = native(Type [...])` in
  * der core-lib. Gesetzt von initCoreLib, davor haben die Instanzen keine Felder.
  */
 const instanceFieldsTypes = new Map<InstanceFieldsOwner, CompileTimeDictionaryLiteralType>();

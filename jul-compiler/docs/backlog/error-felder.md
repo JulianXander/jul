@@ -31,6 +31,8 @@ Stelle springt Go to Definition ins Leere.
 
 ## `native` statt `nativeFunction` und `nativeValue`
 
+Umgesetzt. Den Parameter `js` gibt es seit dem 29.12.2026 nicht mehr ([entscheidungen.md](../entscheidungen.md)).
+
 Beide Konstrukte meinen dasselbe: Dieser Wert kommt aus JS. Sie unterscheiden sich nur darin, woher
 der Checker den Typ nimmt. `nativeFunction(FunctionType js)` nennt ihn als erstes Argument,
 `nativeValue(js)` liefert `Any`, und für die zwölf Typwerte (`true`, `Integer`, `Error` …) kommt der
@@ -174,9 +176,6 @@ FiniteStream = native(… StreamFields)
 # Der zuletzt eingetragene Wert. Ein Stream hat immer einen.
 getCurrentValue = native(
 	(stream$: Stream(Any)) ~> TypeOf(stream$)/ValueType
-	js§
-		(stream$) => stream$.getValue()
-	§
 )
 ```
 
