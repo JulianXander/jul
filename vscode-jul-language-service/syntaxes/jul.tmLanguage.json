@@ -216,7 +216,7 @@
         },
         {
           "name": "test-call.jul",
-          "begin": "\\b(test)\\(",
+          "begin": "\\b(test|testProperty)\\(",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.test.jul"
@@ -297,7 +297,7 @@
         },
         {
           "name": "keyword.control.test.jul",
-          "match": "\\btest\\b(?!\\()"
+          "match": "\\b(test|testProperty)\\b(?!\\()"
         },
         {
           "name": "keyword.control.assert.jul",

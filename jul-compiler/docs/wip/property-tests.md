@@ -3,8 +3,8 @@
 Plan, entschieden am 29.12.2026. Es geht um Tests, die JUL-Projekte selbst schreiben, nicht um die
 Property-Tests der Compiler-Suite ([testnetz.md](../testnetz.md)).
 
-**Stand (29.12.2026):** Schritte 1 bis 4, 6 und 8 fertig, `testProperty` läuft in `jul test` und im Browser-Bündel. Offen sind 5
-und 7 (voneinander unabhängig), danach 9.
+**Stand (29.12.2026):** Schritte 1 bis 4 und 6 bis 8 fertig, `testProperty` läuft in `jul test` und im Browser-Bündel. Offen sind 5
+und danach 9.
 
 ## Was es wäre
 
@@ -211,8 +211,8 @@ Jeder Schritt beginnt mit den Tests und lässt Suite und `typecheck` grün.
      `random` der gewürfelte.
    - `--cases` geht vor die Einstellung `cases` des Tests. Die ersten Fälle bleiben dieselben, ein Fund ist also
      auch ohne die Option nachstellbar, wenn seine Nummer klein genug ist.
-7. **Language Server und Extension:** Test-Erkennung (`test-discovery.ts`), Hervorhebung
-   (`keywordFunctionNames` in `semantic-tokens.ts`), Snapshot neu.
+7. **Language Server und Extension**, fertig: Test-Erkennung für den Test Explorer, Hervorhebung wie `test`
+   (Semantic Tokens und Grammatik). Im Test Explorer von VSCode selbst noch nicht ausprobiert.
 8. **Prüfstein yugioh:** Der Fuzzer wird auf `testProperty` umgestellt (eigenes Repo). Erwartet: zwei
    eingebaute Fehler werden gefunden wie in der Probe. `run-fuzz.js` fällt weg.
    Ergebnis:

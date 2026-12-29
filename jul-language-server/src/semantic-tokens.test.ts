@@ -64,6 +64,12 @@ x = search(1)`, 'search: function()');
 			.to.deep.equal([]);
 	});
 
+	it('test und testProperty bekommen keinen Token, wie assert', () => {
+		expect(tokensOf(`test(§a§ () => [])
+testProperty(§b§ (x: Integer) => [])`).filter(token => token.startsWith('test')))
+			.to.deep.equal([]);
+	});
+
 	it('ein Typ ist type', () => {
 		expectToken(`x: Integer = 1`, 'Integer: type(defaultLibrary)');
 	});

@@ -40,6 +40,12 @@ test(
 §b§.test(() => [])`).map(test => test.name))
 			.to.deep.equal(['a', 'b']);
 	});
+	it('findet testProperty, die Namen teilt es sich mit test', () => {
+		expect(findTestsIn(`testProperty(§a§ (x: Integer) => [])
+§b§.testProperty((x: Integer) => [] [cases = 5])
+test(§a§ () => [])`).map(test => [test.name, test.range.start.line]))
+			.to.deep.equal([['a', 0], ['b', 1]]);
+	});
 	it('liefert für Nicht-Testdateien nichts', () => {
 		expect(findTestsIn('test(§a§ () => [])', 'a.jul')).to.deep.equal([]);
 	});

@@ -136,10 +136,10 @@ repository:
         end: \)
         patterns:
           - include: "#expression"
-      # test(...) darf ebenfalls nur direkt aufgerufen werden (JUL2704) und wird deshalb wie ein
-      # Keyword gefärbt. Greift auch bei der Präfixform §name§.test(...).
+      # test(...) und testProperty(...) dürfen ebenfalls nur direkt aufgerufen werden (JUL2704) und
+      # werden deshalb wie ein Keyword gefärbt. Greift auch bei der Präfixform §name§.test(...).
       - name: test-call.jul
-        begin: "\\b(test)\\("
+        begin: "\\b(test|testProperty)\\("
         beginCaptures:
           "1":
             name: keyword.control.test.jul
@@ -193,10 +193,10 @@ repository:
       # folgt.
       - name: "keyword.control.import.jul"
         match: "\\bimport\\b(?!\\()"
-      # test außerhalb eines Aufrufs, wie import oben (Deklaration in core-lib.jul, oder ein nach
+      # test und testProperty außerhalb eines Aufrufs, wie import oben (Deklaration in core-lib.jul, oder ein nach
       # JUL2704 unzulässiger Verweis).
       - name: "keyword.control.test.jul"
-        match: "\\btest\\b(?!\\()"
+        match: "\\b(test|testProperty)\\b(?!\\()"
       # assert außerhalb eines Aufrufs, wie test oben (Deklaration in core-lib.jul, oder ein nach
       # JUL2505 unzulässiger Verweis).
       - name: "keyword.control.assert.jul"

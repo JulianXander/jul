@@ -340,8 +340,9 @@ const invalidAbsorbingTypeFunctionNames = ['ElementAt', 'LengthOf', 'KeyOf', 'Wi
 /**
  * Builtins, die wie ein Keyword nur direkt aufgerufen werden dürfen, mit dem Fehlercode für eine
  * andere Verwendung. import ist noch enger begrenzt, siehe checkImportPosition.
+ * Auch für die Semantic Tokens des Language Servers.
  */
-const directCallOnlyBuiltins = new Map<string, ErrorCode>([
+export const directCallOnlyBuiltins = new Map<string, ErrorCode>([
 	['test', ErrorCode.testNotCalled],
 	['testProperty', ErrorCode.testNotCalled],
 	['assert', ErrorCode.assertNotCalled],

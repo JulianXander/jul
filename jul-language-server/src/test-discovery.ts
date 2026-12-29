@@ -1,5 +1,5 @@
 import { Range } from 'vscode-languageserver-types';
-import { getTestName } from 'jul-compiler/out/parser/parser-utils.js';
+import { getTestFunctionName, getTestName } from 'jul-compiler/out/parser/parser-utils.js';
 import { ParsedFile } from 'jul-compiler/out/syntax-tree.js';
 import { isTestFilePath } from 'jul-compiler/out/util.js';
 import { positionedToRange } from './util.js';
@@ -7,14 +7,14 @@ import { positionedToRange } from './util.js';
 export interface DiscoveredTest {
 	name: string;
 	/**
-	 * Der ganze test-Aufruf.
+	 * Der ganze Aufruf.
 	 */
 	range: Range;
 }
 
 /**
- * Die Tests einer *.test.jul-Datei für den Test Explorer: test-Aufrufe auf oberster Ebene mit
- * literalem Namen. Alles andere meldet der Checker (JUL2701/JUL2702) und hat keine feste Identität.
+ * Die Tests einer *.test.jul-Datei für den Test Explorer: Aufrufe von test und testProperty auf
+ * oberster Ebene mit literalem Namen. Alles andere meldet der Checker (JUL2701/JUL2702) und hat keine feste Identität.
  * Bei doppeltem Namen (JUL2703) zählt nur das erste Vorkommen, der Name ist die Identität.
  */
 export function findTests(parsed: ParsedFile): DiscoveredTest[] {
@@ -25,8 +25,7 @@ export function findTests(parsed: ParsedFile): DiscoveredTest[] {
 	const tests: DiscoveredTest[] = [];
 	expressions.forEach(expression => {
 		if (expression.type !== 'functionCall'
-			|| expression.functionExpression?.type !== 'reference'
-			|| expression.functionExpression.name.name !== 'test') {
+			|| !getTestFunctionName(expression)) {
 			return;
 		}
 		const name = getTestName(expression);

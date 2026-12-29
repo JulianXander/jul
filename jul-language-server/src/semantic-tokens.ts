@@ -12,7 +12,7 @@ import {
 	SymbolTable,
 	TypeInfo,
 } from 'jul-compiler/out/syntax-tree.js';
-import { findSymbolInScopesWithBuiltIns, getScopeSymbolTypeInfo } from 'jul-compiler/out/checker/checker.js';
+import { directCallOnlyBuiltins, findSymbolInScopesWithBuiltIns, getScopeSymbolTypeInfo } from 'jul-compiler/out/checker/checker.js';
 import { isFunctionType, isTypeOfType, resolveAlias } from 'jul-compiler/out/checker/type-algebra.js';
 import { pushScope } from './symbol-lookup.js';
 
@@ -79,10 +79,10 @@ function encodeSemanticTokens(sortedTokens: SemanticTokenInfo[]): number[] {
 
 /**
  * Funktionen mit Sonderverhalten, die wie ein Keyword gefärbt werden, über die Grammatik statt über
- * Semantic Tokens. import und test dürfen nur direkt aufgerufen werden, assert behandelt der
- * Emitter gesondert.
+ * Semantic Tokens. Sie dürfen nur direkt aufgerufen werden. Kommt eine dazu, braucht sie auch in der Grammatik
+ * eine Regel.
  */
-const keywordFunctionNames = ['import', 'test', 'assert'];
+const keywordFunctionNames: ReadonlySet<string> = new Set(['import', ...directCallOnlyBuiltins.keys()]);
 
 function collectSemanticTokens(
 	checkResult: CheckResult,
@@ -117,11 +117,10 @@ function addSemanticToken(
 				|| (isTypeOfType(referencedType) && referencedType.value.julType === 'booleanLiteral')) {
 				return;
 			}
-			// import, test und assert bekommen ebenfalls keinen Semantic Token: Sie haben
-			// Sonderverhalten und sollen wie ein Keyword gefärbt werden (Grammatik-Scopes
-			// keyword.control.import.jul, keyword.control.test.jul,
-			// keyword.control.assert.jul), nicht wie eine eingebaute Funktion/Variable.
-			if (keywordFunctionNames.includes(expression.name.name)) {
+			// Diese Funktionen bekommen ebenfalls keinen Semantic Token: Sie haben Sonderverhalten und
+			// sollen wie ein Keyword gefärbt werden (Grammatik-Scopes keyword.control.*.jul), nicht wie
+			// eine eingebaute Funktion/Variable.
+			if (keywordFunctionNames.has(expression.name.name)) {
 				return;
 			}
 			const found = findSymbolInScopesWithBuiltIns(expression.name.name, scopes);
@@ -133,9 +132,9 @@ function addSemanticToken(
 			return;
 		}
 		case 'definition': {
-			// Die Deklarationen von import/test/assert/true/false in core-lib.jul bekommen ebenfalls keinen
+			// Die Deklarationen dieser Funktionen und von true/false in core-lib.jul bekommen ebenfalls keinen
 			// Semantic Token, aus demselben Grund wie an der jeweiligen Referenzstelle oben.
-			if (keywordFunctionNames.includes(expression.name.name)) {
+			if (keywordFunctionNames.has(expression.name.name)) {
 				return;
 			}
 			const definedType = getResolvedTypeOf(getTypeInfo(checkResult, expression));
