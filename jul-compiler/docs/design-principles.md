@@ -14,6 +14,10 @@ JUL ist eine Universalsprache, deren Code man vertrauen kann, auch wenn ihn ein 
 - **Möglichst korrekt:** Fehler zeigen sich beim Prüfen, nicht erst zur Laufzeit.
 - **In Stufen:** Die Typprüfung gilt immer. Tests, Property-Tests und Beweise sind Ausbaustufen, die man dort
   einsetzt, wo es nötig ist. Die Sprache verlangt sie nie.
+- **Für autonome Agenten:** Ein Agent soll ohne Rückfrage bis zum richtigen Programm kommen. Dafür muss die Sprache jeden
+  Fehler, den sie erkennen kann, selbst melden, mit Ursache und Ausweg, bevor ein Mensch das Ergebnis benutzt. Was still
+  bleibt, findet erst der Mensch. Das zählt mehr als Tokeneffizienz: Eine Meldung mehr kostet Tokens, eine fehlende das
+  Vertrauen.
 - **Tokeneffizient:** Was Typsystem oder Tests deterministisch prüfen, muss kein LLM per Inferenz sicherstellen, weder
   beim Schreiben noch beim Review. Eine Prüfung kostet Rechenzeit statt Tokens und übersieht nichts, was sie abdeckt.
   Das senkt die Entwicklungskosten.
@@ -61,6 +65,8 @@ Realer Nutzen heißt konkret:
   sind Teil davon, keine Notlösung.
 - **Editierbarkeit:** wie lokal eine Änderung bleibt; eine kleine Änderung soll keine
   Umformatierung an anderer Stelle erzwingen.
+- **Autonomie:** wie weit ein Agent ohne Menschen kommt. Prüfbar an der Frage, wer einen Fehler bemerkt: der Compiler oder ein
+  Test, dann behebt ihn der Agent, oder erst der Mensch am fertigen Programm. Geht vor Tokeneffizienz.
 - **Tokeneffizienz:** wie viele Tokens ein LLM bis zum richtigen Programm braucht, über alle Schritte: Kontext lesen,
   schreiben, Meldungen auswerten, nachbessern, prüfen. Eine Regel, die der Compiler prüft, ist deshalb besser als eine,
   an die man denken muss. Eine Meldung, die Ursache und Ausweg nennt, spart eine Runde.
@@ -278,20 +284,7 @@ Ein Vergleich zeigt, welche Optionen es gibt und was sie dort gekostet haben. Er
 Sprache nur, wenn sie in der gefragten Sache dieselbe Randbedingung hat wie JUL. JS ist dabei ein Ziel
 unter mehreren möglichen: Was nur wegen der JS-Laufzeit gilt, begründet keine Regel der Sprache.
 
-| Frage | Sprachen | Warum gerade diese |
-|---|---|---|
-| Gleichheit, unveränderliche Werte, Fehler als Werte | Elm, Roc, Haskell, Clojure | Werte sind unveränderlich, Identität spielt kaum eine Rolle |
-| Unions, Verengung, strukturelle Typen | TypeScript, Flow | strukturelle Typen mit Verengung im Kontrollfluss |
-| Ziel JS: Einbindung, Form des erzeugten Codes | TypeScript, Elm, ReScript, Gleam | übersetzen ebenfalls nach JS |
-| Ziele LLVM und WebAssembly: Speicher, Darstellung der Werte | Roc, Koka, Lean, Zig, Jai, Fil-C | Roc, Koka und Lean zählen Verweise, Zig und Jai überlassen den Speicher dem Programm, Fil-C (ein Compiler für C und C++) fängt Speicherfehler zur Laufzeit ab |
-| Wertebereiche, Beweise über Index und Länge | Ada, Lean, Liquid Haskell, Rattle | Ada prüft Bereiche zur Laufzeit, wo der Beweis fehlt, Lean, Liquid Haskell und Rattle (Forschungsstand) verlangen ihn beim Übersetzen |
-| Typen als Werte, abhängige Typen | Lean, Idris | Werte und Typen in einem Namensraum |
-| Auswertung beim Übersetzen | Zig, Jai | gewöhnlicher Code läuft im Compiler und rechnet dort auch mit Typen |
-| Reinheit und Effekte im Typ | Koka, Haskell | der Effekt steht in der Signatur |
-| Asynchrone Abläufe: Fehler, Abbruch, Zeit in Tests | Effect, RxJS | Libraries für TypeScript, taugen also nicht als Vergleich für Syntax. Effect führt erwartete Fehler im Typ, RxJS arbeitet wie JUL mit push-basierten Streams, beide testen mit virtueller Zeit |
-| Ändern an Ort und Stelle bei unveränderlichen Werten | Koka, Lean, Roc | sparen die Kopie, wenn es nur einen Verweis gibt |
-| Benannte Argumente, Rest-Parameter | C#, Kotlin, Python, Julia | haben beides zugleich |
-| Zahlen: große Integer, Brüche | Scheme/Racket, Clojure, Python | Integer ohne Überlauf, Brüche in Sprache oder Standardbibliothek |
+Welche Sprache für welche Frage taugt und wo JUL im Vergleich steht, sammelt [sprachvergleich.md](sprachvergleich.md).
 
 - **Gegenbeispiele zählen mit.** Java zeigt bei der Gleichheit, was es kostet, wenn `==` bei
   Zahlobjekten die Referenz vergleicht.

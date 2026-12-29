@@ -264,6 +264,9 @@ Ideen**, je mit Begründung (bei Performance mit Messung). Ein Eintrag steht fü
 Backlog-Dokument später gelöscht wird. Wird eine Idee verworfen oder ein Umbau zurückgenommen, kommt
 sie sofort dorthin. Vor einem neuen Entwurf dort nachsehen, ob er schon verworfen wurde.
 
+`jul-compiler/docs/sprachvergleich.md` vergleicht JUL mit anderen Sprachen, mit Datum. Was JUL dort nicht meldet oder nicht
+kann, wird nach einer Änderung daran angepasst.
+
 Flüchtiges gehört in Dateien, die sich ohnehin ändern: `jul-compiler/TODO` für offene Punkte,
 auch für Checker-Lücken, `jul-compiler/docs/backlog/` für Ideen und Entwürfe ohne Entscheidung (je Thema ein Dokument, nie in `design-principles.md`).
 Verlinkt wird von dort auf die Prinzipien, nicht umgekehrt.
@@ -280,7 +283,7 @@ nach `jul-compiler/TODO`, dann wird er gelöscht. Was er über einzelne Dateien 
 steht im Code und veraltet als Doku still. Als eigenes Dokument in `jul-compiler/docs/` bleibt nur,
 was der Code an keiner einzelnen Stelle zeigt: eine Invariante oder ein Konzept, auf das sich viele
 Stellen verlassen (wie `integer-darstellung.md` oder `testnetz.md`). Direkt in `jul-compiler/docs/` liegen damit nur
-`design-principles.md`, `naming.md`, `entscheidungen.md`, `architektur.md` und solche Dokumente.
+`design-principles.md`, `naming.md`, `entscheidungen.md`, `architektur.md`, `sprachvergleich.md` und solche Dokumente.
 
 `jul-compiler/docs/architektur.md` beschreibt den Aufbau des Compilers auf der Ebene von Ordnern,
 Pipeline, Datenstrukturen und Modulgrenzen, ohne einzelne Funktionen. Wer davon etwas ändert (Ordner
