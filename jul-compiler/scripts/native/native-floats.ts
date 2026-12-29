@@ -1,5 +1,5 @@
-import { parseFloat } from '../src/runtime/runtime.js';
-import { createRandom } from '../src/test-util.js';
+import { parseFloat } from '../../src/runtime/runtime.js';
+import { createRandom } from '../../src/test-util.js';
 import { runNative } from './native-run.js';
 
 /**

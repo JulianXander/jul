@@ -1,12 +1,12 @@
 import { spawnSync } from 'child_process';
 import { mkdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
-import type { ParsedDocuments } from '../src/checker/checker.js';
-import { compileC, getOwnMachine } from '../src/cli/native-build.js';
-import { createNativeProgram } from '../src/emitter/c/native-program.js';
+import type { ParsedDocuments } from '../../src/checker/checker.js';
+import { compileC, getOwnMachine } from '../../src/cli/native-build.js';
+import { createNativeProgram } from '../../src/emitter/c/native-program.js';
 // Lädt die core-lib für den Checker
-import '../src/project/node-host.js';
-import { createInMemoryHost, loadFile } from '../src/project/project-loader.js';
+import '../../src/project/node-host.js';
+import { createInMemoryHost, loadFile } from '../../src/project/project-loader.js';
 
 /** Baut code als natives Programm und liefert die Zeilen seiner Ausgabe. Wirft, wenn es abbricht oder nicht alles freigibt. */
 export function runNative(code: string, folderPath: string): string[] {

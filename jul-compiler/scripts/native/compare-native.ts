@@ -2,19 +2,19 @@ import { spawnSync } from 'child_process';
 import { globSync, mkdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { pathToFileURL } from 'url';
-import type { ParsedDocuments } from '../src/checker/checker.js';
-import { readRuntimeSource } from '../src/cli/build.js';
-import { buildNative, compileC, getOwnMachine } from '../src/cli/native-build.js';
-import { errorInfos } from '../src/compiler-errors.js';
-import { bundle } from '../src/emitter/js/bundler.js';
-import { createFileSystemHost } from '../src/project/node-host.js';
-import { loadFile } from '../src/project/project-loader.js';
+import type { ParsedDocuments } from '../../src/checker/checker.js';
+import { readRuntimeSource } from '../../src/cli/build.js';
+import { buildNative, compileC, getOwnMachine } from '../../src/cli/native-build.js';
+import { errorInfos } from '../../src/compiler-errors.js';
+import { bundle } from '../../src/emitter/js/bundler.js';
+import { createFileSystemHost } from '../../src/project/node-host.js';
+import { loadFile } from '../../src/project/project-loader.js';
 import { compareFloats } from './native-floats.js';
 import { compareGenerated } from './native-generated.js';
 import { compareNumbers } from './native-numbers.js';
 
 /**
- * Baut jedes Programm aus scripts/native-programs für Node und für native und vergleicht, was sie ausgeben. Braucht Zig
+ * Baut jedes Programm aus scripts/native/native-programs für Node und für native und vergleicht, was sie ausgeben. Braucht Zig
  * (siehe native-build.ts) und den gebauten Compiler (npm run build), von dort kommt die JS-Runtime.
  * Das native Programm prüft dabei auch, ob es alles freigibt (JUL_CHECK_LEAKS).
  *
@@ -23,8 +23,8 @@ import { compareNumbers } from './native-numbers.js';
  * Aufruf: npm run compare-native [-- --seed 42 --seconds 10]
  */
 
-const compilerRoot = join(import.meta.dirname, '..');
-const programFolder = join(compilerRoot, 'scripts', 'native-programs');
+const compilerRoot = join(import.meta.dirname, '../..');
+const programFolder = join(import.meta.dirname, 'native-programs');
 const workFolder = join(compilerRoot, '.compare-native');
 
 /** Liefert eine Beschreibung des Unterschieds, undefined bei gleicher Ausgabe. */

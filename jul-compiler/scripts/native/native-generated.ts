@@ -1,21 +1,21 @@
 import { spawnSync } from 'child_process';
 import { mkdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
-import { getFileCheckResult } from '../src/checker/check-result.js';
-import type { ParsedDocuments } from '../src/checker/checker.js';
-import { setFunctionLiteralToJs } from '../src/checker/constant-folding.js';
-import { compileC, getOwnMachine } from '../src/cli/native-build.js';
-import { errorInfos } from '../src/compiler-errors.js';
-import { createNativeProgram, type NativeProgramResult } from '../src/emitter/c/native-program.js';
-import { emitModule } from '../src/emitter/js/emitter.js';
+import { getFileCheckResult } from '../../src/checker/check-result.js';
+import type { ParsedDocuments } from '../../src/checker/checker.js';
+import { setFunctionLiteralToJs } from '../../src/checker/constant-folding.js';
+import { compileC, getOwnMachine } from '../../src/cli/native-build.js';
+import { errorInfos } from '../../src/compiler-errors.js';
+import { createNativeProgram, type NativeProgramResult } from '../../src/emitter/c/native-program.js';
+import { emitModule } from '../../src/emitter/js/emitter.js';
 // Lädt die core-lib für den Checker
-import '../src/project/node-host.js';
-import { createInMemoryHost, loadFile } from '../src/project/project-loader.js';
-import * as runtime from '../src/runtime/runtime.js';
-import { standaloneModule } from '../src/test-util.js';
+import '../../src/project/node-host.js';
+import { createInMemoryHost, loadFile } from '../../src/project/project-loader.js';
+import * as runtime from '../../src/runtime/runtime.js';
+import { standaloneModule } from '../../src/test-util.js';
 import { isRecord, valuesToLine } from './native-log.js';
-import { valueToText } from './soundness/soundness-check.js';
-import { createProgramGenerator, programToCode } from './soundness/soundness-programs.js';
+import { valueToText } from '../soundness/soundness-check.js';
+import { createProgramGenerator, programToCode } from '../soundness/soundness-programs.js';
 
 /**
  * Vergleicht erzeugte Programme (soundness-programs.ts) nativ und in JS: Beide rufen die Funktion mit denselben Argumenten auf und

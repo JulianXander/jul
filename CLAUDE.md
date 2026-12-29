@@ -76,7 +76,7 @@ kommt als Test in die Suite (Regel „Bugfix per Test“ unter „Tests“).
 
 ### Native Programme vergleichen
 
-`npm run compare-native` in `jul-compiler` baut die Programme aus `scripts/native-programs` für Node und als natives Programm und
+`npm run compare-native` in `jul-compiler` baut die Programme aus `scripts/native/native-programs` für Node und als natives Programm und
 vergleicht Ausgabe und Exit-Code, danach dasselbe mit erzeugten Programmen (`-- --seed 42 --seconds 10`). Es prüft auch, ob die
 Programme allen Speicher freigeben. Nach jeder Änderung an `emitter/c/`, `lowering/` oder `runtime.c` aufrufen, vorher `npm run build`. Es braucht
 Zig, `JUL_ZIG` nennt den Pfad, sonst gilt das `zig` aus dem PATH.
