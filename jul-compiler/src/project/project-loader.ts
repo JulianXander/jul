@@ -1,11 +1,11 @@
 import { CheckOptions, checkTypes, isCoreLibInitialized, ParsedDocuments } from '../checker/checker.js';
 import { clearTypeCaches } from '../checker/type-algebra.js';
-import { CompilerError, ErrorCode, errorInfos } from '../compiler-errors.js';
-import { parseCode } from '../parser/parser.js';
+import { CompilerError, ErrorCode, errorInfos, Positioned } from '../compiler-errors.js';
+import { isCoreLibPath, isNativeDefinition, parseCode } from '../parser/parser.js';
 import { dirname, extname, relative } from '../path-util.js';
 import { ImportedDependency, ParsedFile } from '../syntax-tree.js';
-import { Extension, isForeignExtension, isValidExtension } from '../util.js';
-import { createModuleResolver, isJsPlatform, JsPlatform, ModuleResolver, Platform } from './module-resolver.js';
+import { changeExtension, Extension, isForeignExtension, isJsPlatform, isValidExtension, JsPlatform, Platform, runsOnPlatform } from '../util.js';
+import { createModuleResolver, ModuleResolver } from './module-resolver.js';
 
 /**
  * Der einzige Weg von einer Datei zum geprüften Baum samt Abhängigkeiten - für CLI, Language
@@ -132,6 +132,10 @@ function loadFileRecursive(
 	if (parsed.foreignImports) {
 		resolveForeignImports(parsed, host, resolver);
 	}
+	const nativeDefinition = getNativeDefinition(parsed);
+	if (nativeDefinition) {
+		addImplementations(parsed, nativeDefinition.value.functionExpression!, host);
+	}
 	documents[filePath] = parsed;
 	host.onParsed?.(parsed, previous);
 	loadDependencies(parsed, documents, host, resolver, loading);
@@ -154,12 +158,12 @@ export function recheckFile(file: ParsedFile, documents: ParsedDocuments, host: 
 }
 
 /**
- * Löst die Importe einer .ts/.js-Datei für jede Plattform auf, die JS ausführt, und setzt dependencies und
+ * Löst die Importe einer .ts/.js-Datei für jede Plattform auf, auf der sie läuft, und setzt dependencies und
  * foreignImportErrors. Einmal je Parse, nicht bei jedem Recheck: Ein Import, der sich nicht
  * auflösen lässt, hat keinen Pfad, unter dem der Language Server von einer neuen Datei erführe.
  */
 function resolveForeignImports(file: ParsedFile, host: ProjectHost, resolver: ModuleResolver): void {
-	const platforms = host.platforms(file.filePath).filter(isJsPlatform);
+	const platforms = host.platforms(file.filePath).filter(isJsPlatform).filter(platform => runsOnPlatform(file.filePath, platform));
 	const dependencies: ImportedDependency[] = [];
 	const errors: CompilerError[] = [];
 	file.foreignImports!.forEach(({ specifier, kind, source }) => {
@@ -220,6 +224,61 @@ function resolveForeignImports(file: ParsedFile, host: ProjectHost, resolver: Mo
 	file.foreignImportErrors = errors;
 }
 
+//#region Implementierungen zu native
+
+/** Die erste Definition mit native, undefined ohne. Die core-lib implementiert die Runtime. */
+function getNativeDefinition(file: ParsedFile) {
+	return file.extension === Extension.jul && !isCoreLibPath(file.filePath)
+		? file.syntax.expressions?.find(isNativeDefinition)
+		: undefined;
+}
+
+/**
+ * Trägt je Ziel die Datei als Abhängigkeit ein, die die Definitionen mit native implementiert: x.browser.ts vor
+ * x.ts für x.jul. Gibt es keine, x.ts, damit der Loader sie als fehlend meldet und der Language Server
+ * merkt, wenn sie angelegt wird.
+ */
+function addImplementations(file: ParsedFile, source: Positioned, host: ProjectHost): void {
+	const platformsByPath = Map.groupBy(host.platforms(file.filePath).filter(isJsPlatform), platform => {
+		const sharedPath = changeExtension(file.filePath, Extension.ts);
+		return [`.${platform}.ts`, `.${platform}.js`, Extension.ts, Extension.js]
+			.map(ending => changeExtension(file.filePath, ending))
+			.find(host.fileExists)
+			?? sharedPath;
+	});
+	file.dependencies = [
+		...file.dependencies ?? [],
+		...[...platformsByPath].map(([fullPath, platforms]): ImportedDependency => ({
+			fullPath: fullPath,
+			source: getPosition(source),
+			platforms: platforms,
+		})),
+	];
+}
+
+function getPosition({ startRowIndex, startColumnIndex, endRowIndex, endColumnIndex }: Positioned): Positioned {
+	return { startRowIndex, startColumnIndex, endRowIndex, endColumnIndex };
+}
+
+/** Für native liegt die Implementierung in einer .c-Datei. Übersetzt wird sie noch nicht, nur vermisst. */
+function getMissingNativeFileError(file: ParsedFile, host: ProjectHost): CompilerError | undefined {
+	const nativeDefinition = getNativeDefinition(file);
+	if (!nativeDefinition
+		|| !host.platforms(file.filePath).includes('native')) {
+		return undefined;
+	}
+	const nativePath = changeExtension(file.filePath, '.c');
+	return host.fileExists(nativePath)
+		? undefined
+		: {
+			code: ErrorCode.fileNotFound,
+			message: `File not found: ${nativePath}`,
+			...getPosition(nativeDefinition.value.functionExpression!),
+		};
+}
+
+//#endregion Implementierungen zu native
+
 /**
  * Lädt die Abhängigkeiten der Datei, soweit nicht schon in documents, und setzt ihre loadErrors.
  */
@@ -251,6 +310,7 @@ function loadDependencies(
 		}
 		const extension = extname(dependency.fullPath);
 		if (isForeignExtension(extension)
+			&& !dependency.platforms
 			&& host.platforms(file.filePath).includes('native')) {
 			loadErrors.push({
 				code: ErrorCode.foreignCodeOnNative,
@@ -270,6 +330,10 @@ function loadDependencies(
 			});
 		}
 	});
+	const missingNativeFileError = getMissingNativeFileError(file, host);
+	if (missingNativeFileError) {
+		loadErrors.push(missingNativeFileError);
+	}
 	loading.delete(file.filePath);
 	file.loadErrors = loadErrors;
 	file.failedImports = failedImports;

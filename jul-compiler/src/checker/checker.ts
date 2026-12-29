@@ -1,4 +1,4 @@
-import { extname, join } from '../path-util.js';
+import { basename, extname, join } from '../path-util.js';
 import * as runtime from '../runtime/runtime.js';
 import { constantValueToType, FunctionLiteralToJs, getFoldingRuntimeExport, resetFoldBudget, setFunctionLiteralToJs, typeToConstantValue, tryBuildCallable } from './constant-folding.js';
 import {
@@ -31,6 +31,7 @@ import {
 	createParametersType,
 	ParsedExpressions2,
 	ParsedFile,
+	ImportedDependency,
 	ParseDictionaryField,
 	ParseExpression,
 	ParseDictionaryLiteral,
@@ -47,6 +48,7 @@ import {
 	ParseValueExpression,
 	ParseBranching,
 	ParseReference,
+	ParseSingleDefinition,
 	PredicateContract,
 	PredicateFacts,
 	Purity,
@@ -100,7 +102,7 @@ import {
 	toRequiredFields,
 } from '../syntax-tree.js';
 import { Extension, NonEmptyArray, comparePositions, elementsEqual, escapeReservedJsVariableName, forEach, isDefined, isForeignExtension, isNonEmpty, isTestFilePath, last, mapDictionary } from '../util.js';
-import { coreLibFileName, getPathFromImport, isCoreLibPath, isImportFunctionCall, isTopLevelImport, parseCode } from '../parser/parser.js';
+import { coreLibFileName, getPathFromImport, isCoreLibPath, isImportFunctionCall, isNativeDefinition, isTopLevelImport, parseCode } from '../parser/parser.js';
 import { CompilerError, ErrorCode, errorInfos, Positioned } from '../compiler-errors.js';
 import { getCheckedEscapableName, getAssertCallArguments, getExportedSymbols, getJunction, getTestCallArguments, getNameFromValue, getTestFunctionName, getTestName, isInsideFunctionLiteral } from '../parser/parser-utils.js';
 import type { TestFunctionName } from '../parser/parser-utils.js';
@@ -459,6 +461,7 @@ export function initCoreLib(code: string, functionLiteralToJs: FunctionLiteralTo
 	coreLibCheckResult = checkResult;
 	inferFileTypes([], {
 		documents: {},
+		implementations: [],
 		file: parsedCoreLib.checked,
 		result: checkResult,
 		folder: '',
@@ -1140,6 +1143,7 @@ export function checkTypes(
 		folder: document.sourceFolder,
 		filePath: document.filePath,
 		failedImports: document.failedImports,
+		implementations: document.dependencies?.filter(dependency => dependency.platforms) ?? [],
 		referenceIndex: referenceIndex,
 		onProgress: onProgress,
 		requiresProof: !isCoreLibPath(document.filePath)
@@ -1358,6 +1362,8 @@ interface CheckContext {
 	readonly filePath: string;
 	/** Siehe ParsedFile. */
 	readonly failedImports?: ReadonlySet<string>;
+	/** Die Dateien, die die Definitionen mit native implementieren, siehe ImportedDependency.platforms */
+	readonly implementations: readonly ImportedDependency[];
 	/** Siehe CheckOptions. */
 	readonly referenceIndex: ReferenceIndex | undefined;
 	/** Siehe CheckOptions. */
@@ -2908,6 +2914,9 @@ function inferType(
 					typeInfo = { type: builtinInvalid };
 				}
 			}
+			if (isNativeDefinition(expression)) {
+				checkImplementations(expression, typeInfo.type, checkContext);
+			}
 			// Ein hingeschriebener TypeGuard ist der Typ des Namens und des Ausdrucks, auch wenn der Wert
 			// nicht passt (der Fehler gehört an die Definition, nicht an jede Verwendung). Der Wert wird
 			// nur dagegen geprüft, sein inferierter Typ verlässt die Definition nicht - wie beim
@@ -3997,10 +4006,10 @@ function inferType(
 			if (name === 'native'
 				&& isBuiltIn
 				&& extname(checkContext.filePath) === Extension.jul
-				&& !isCoreLibPath(checkContext.filePath)) {
+				&& !isCalledByNativeDefinition(expression)) {
 				errors.push({
-					code: ErrorCode.nativeOutsideCoreLib,
-					message: `'native' is only available in the core library. Import a function from a .ts file instead.`,
+					code: ErrorCode.unsupportedNativePosition,
+					message: `'native' is only supported as the direct value of a top-level definition.`,
 					startRowIndex: expression.startRowIndex,
 					startColumnIndex: expression.startColumnIndex,
 					endRowIndex: expression.endRowIndex,
@@ -4484,10 +4493,13 @@ function getReturnTypeFromFunctionCall(
 			}
 			case 'Is': {
 				// Die Zusicherung liest getPredicateContract aus der Signatur, als Typ steht hier nur Boolean.
-				if (!getContractSignature(functionCall)) {
+				// Was die Runtime zusichert, prüfen die Tests des Compilers. Bei einer Implementierung aus dem Projekt
+				// prüft es niemand.
+				if (!getContractSignature(functionCall)
+					|| !isCoreLibPath(checkContext.filePath)) {
 					errors.push({
 						code: ErrorCode.isOutsideNativeSignature,
-						message: 'Is is only allowed as return type of a native signature.',
+						message: 'Is is only allowed as return type of a native signature in the core library.',
 						startRowIndex: functionCall.startRowIndex,
 						startColumnIndex: functionCall.startColumnIndex,
 						endRowIndex: functionCall.endRowIndex,
@@ -4692,6 +4704,84 @@ function getUntypedFileType(importedDocument: ParsedFile): CompileTimeType {
 }
 
 //#endregion import
+
+//#region Implementierung zu native
+
+/**
+ * Jede geladene Implementierung von `name = native(Typ)` muss name mit einem Typ exportieren, der zur Signatur
+ * passt. Der Rumpf bleibt ungeprüft wie bei jedem Import aus .ts/.js.
+ */
+function checkImplementations(
+	definition: ParseSingleDefinition & { value: ParseFunctionCall; },
+	signature: CompileTimeType,
+	{ documents, implementations, file }: CheckContext,
+): void {
+	const name = definition.name.name;
+	const { startRowIndex, startColumnIndex, endRowIndex, endColumnIndex } = definition.value;
+	implementations.forEach(({ fullPath }) => {
+		const implementation = documents[fullPath];
+		// Eine fehlende Datei hat der Loader gemeldet, eine übersprungene prüft der Build.
+		if (!implementation?.checkResult) {
+			return;
+		}
+		const problem = getImplementationProblem(getExportedType(implementation, name), signature, name);
+		if (problem) {
+			file.errors.push({
+				code: ErrorCode.implementationMismatch,
+				message: `${basename(fullPath)} ${problem}`,
+				startRowIndex: startRowIndex,
+				startColumnIndex: startColumnIndex,
+				endRowIndex: endRowIndex,
+				endColumnIndex: endColumnIndex,
+			});
+		}
+	});
+}
+
+function getImplementationProblem(
+	implementationType: CompileTimeType | undefined,
+	signature: CompileTimeType,
+	name: string,
+): string | undefined {
+	if (!implementationType) {
+		return `does not export '${name}'.`;
+	}
+	const assignability = checkAssignability(implementationType, signature);
+	switch (assignability.assignable) {
+		case 'no':
+			return `does not match the type of '${name}'.\n${typeErrorToString(assignability.error)}`;
+		case 'unknown':
+			return `can not be proven to match the type of '${name}'. It has type ${typeToString(implementationType, 0, 0)}.`;
+		case 'yes':
+			return isAsPureAs(implementationType, signature)
+				? undefined
+				: `does not match the purity of '${name}'. Mark the function with @pure or declare it with ~>.`;
+	}
+}
+
+/** Die Zuweisbarkeit sieht nicht auf die Reinheit. */
+function isAsPureAs(rawType: CompileTimeType, rawRequiredType: CompileTimeType): boolean {
+	const type = resolveAlias(rawType);
+	const requiredType = resolveAlias(rawRequiredType);
+	return !isFunctionType(type)
+		|| !isFunctionType(requiredType)
+		|| type.purity === requiredType.purity
+		|| type.purity === 'pure'
+		|| requiredType.purity === 'impure';
+}
+
+/** undefined, wenn die Datei name nicht exportiert */
+export function getExportedType({ checked, checkResult }: ParsedFile, name: string): CompileTimeType | undefined {
+	const exportedSymbols = checked && getExportedSymbols(checked.symbols);
+	const symbol = exportedSymbols && Object.hasOwn(exportedSymbols, name)
+		? exportedSymbols[name]
+		: undefined;
+	return symbol && checkResult
+		? getSymbolTypeInfo(checkResult, symbol)?.type ?? builtinAny
+		: undefined;
+}
+
+//#endregion Implementierung zu native
 
 //#region Sequenz Arithmetik
 
@@ -5526,6 +5616,14 @@ function checkImportPosition(reference: ParseReference, errors: CompilerError[])
 		endRowIndex: position.endRowIndex,
 		endColumnIndex: position.endColumnIndex,
 	});
+}
+
+function isCalledByNativeDefinition(reference: ParseReference): boolean {
+	const definition = reference.parent?.parent;
+	return isCalledFunction(reference)
+		&& !!definition
+		&& isNativeDefinition(definition)
+		&& definition.value === reference.parent;
 }
 
 function isCalledFunction(reference: ParseReference): boolean {

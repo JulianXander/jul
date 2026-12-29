@@ -2988,8 +2988,8 @@ _ = f(7)`;
 		expectLastTypeString(createCode('5'), '1');
 		expectLastTypeString(createCode('native(() ~> Integer)'), 'Integer', [
 			{
-				code: ErrorCode.nativeOutsideCoreLib,
-				message: `'native' is only available in the core library. Import a function from a .ts file instead.`,
+				code: ErrorCode.unsupportedNativePosition,
+				message: `'native' is only supported as the direct value of a top-level definition.`,
 				startRowIndex: 1,
 				startColumnIndex: 11,
 				endRowIndex: 1,
@@ -2997,23 +2997,18 @@ _ = f(7)`;
 			},
 		]);
 	});
-	// native nennt nur den Typ einer Funktion der Runtime. Eine eigene gibt es dort nicht, im Bundle fehlte sie.
-	it('native im Projektcode ist ein Fehler', () => {
-		expectCheck('f = native((value: Any) :> Integer)', {
-			errors: [
-				{
-					code: ErrorCode.nativeOutsideCoreLib,
-					message: `'native' is only available in the core library. Import a function from a .ts file instead.`,
-					startRowIndex: 0,
-					startColumnIndex: 4,
-					endRowIndex: 0,
-					endColumnIndex: 10,
-				},
-			],
-		});
+	it('native ist der Wert einer Definition auf oberster Ebene', () => {
+		expectCheck('f = native((value: Any) :> Integer)', { errors: [] });
+	});
+	it('native an anderer Stelle ist ein Fehler', () => {
+		expectErrorCodes('f = () => native(Integer)', [ErrorCode.unsupportedNativePosition]);
+		expectErrorCodes('(a) = native([a: Integer])\nb = a', [ErrorCode.unsupportedNativePosition]);
+	});
+	it('Is in einer Signatur des Projekts ist ein Fehler, niemand prüft die Zusicherung', () => {
+		expectErrorCodes('f = native((value: Any) -> Is(value Integer))', [ErrorCode.isOutsideNativeSignature]);
 	});
 	it('native als Wert ist ein Fehler', () => {
-		expectErrorCodes('x = [native]', [ErrorCode.nativeOutsideCoreLib]);
+		expectErrorCodes('x = [native]', [ErrorCode.unsupportedNativePosition]);
 	});
 	it('assume gibt es nicht', () => {
 		expectErrorCodes('f = (a: Any) => assume(a Integer)', [ErrorCode.notDefined]);
@@ -3023,7 +3018,7 @@ _ = f(7)`;
 			errors: [
 				{
 					code: ErrorCode.isOutsideNativeSignature,
-					message: 'Is is only allowed as return type of a native signature.',
+					message: 'Is is only allowed as return type of a native signature in the core library.',
 					startRowIndex: 0,
 					startColumnIndex: 24,
 					endRowIndex: 0,
@@ -3077,14 +3072,6 @@ g = (n: Integer) => n
 f = (values: List(Text)) =>
 	g(values.first())`, {
 			errors: [
-				{
-					code: ErrorCode.nativeOutsideCoreLib,
-					message: `'native' is only available in the core library. Import a function from a .ts file instead.`,
-					startRowIndex: 0,
-					startColumnIndex: 8,
-					endRowIndex: 0,
-					endColumnIndex: 14,
-				},
 				{
 					code: ErrorCode.argumentTypeMismatch,
 					message: 'Argument type mismatch.\nInvalid value for parameter \'n\'\n  Can not assign Text to Integer.',
@@ -9790,16 +9777,7 @@ r = (x: Integer) => double(x)`)).to.equal('(x: Integer) -> Integer');
 	(a: Integer) -> Integer
 )
 f = (a: Integer) => myFn(a)
-_ = f(21)`, 'Integer', [
-			{
-				code: ErrorCode.nativeOutsideCoreLib,
-				message: `'native' is only available in the core library. Import a function from a .ts file instead.`,
-				startRowIndex: 0,
-				startColumnIndex: 7,
-				endRowIndex: 0,
-				endColumnIndex: 13,
-			},
-		]);
+_ = f(21)`, 'Integer');
 	});
 
 	it('nicht terminierende Rekursion faltet nicht und meldet nichts', () => {

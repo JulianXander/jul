@@ -62,6 +62,14 @@ export interface BundleEmitOptions {
 	 * nicht geladen wurde, der Import bindet dann undefined.
 	 */
 	getImportedModule: (importedPath: string) => ImportedModule | undefined;
+	/** Die Implementierung zu einer Definition mit native. undefined, wenn es für das Ziel keine gibt (Fehler im Code). */
+	getImplementation: (name: string) => Implementation | undefined;
+}
+
+export interface Implementation {
+	js: string;
+	/** Der Typ des Exports, nicht der Signatur: Er sagt, was die Funktion entgegennimmt. undefined bei .js. */
+	typeScriptType: CompileTimeType | undefined;
 }
 
 export interface ImportedModule {
@@ -86,7 +94,7 @@ export function irModuleToJs(module: IrModule, bundle: BundleEmitOptions): Emitt
 	if (!moduleJs.startsWith('$$')) {
 		throw new Error(`Bundle binding must start with $$: ${moduleJs}`);
 	}
-	const context = createModuleContext(module.filePath, bundle.getImportedModule);
+	const context = createModuleContext(module.filePath, bundle);
 	const scope: FunctionScope = { module: context, assignedNames: [], parameterNamesJs: [] };
 	const statements = module.statements.map(statement => statementToJs(statement, scope));
 	const { value } = module;
@@ -113,7 +121,7 @@ export function irModuleToJs(module: IrModule, bundle: BundleEmitOptions): Emitt
 
 /** Der Rumpf einer Funktion für new Function, die Laufzeit gehört dort zu den Parametern. Sie liefert die Funktion. */
 export function foldedFunctionToJs({ variable, function: irFunction }: IrFoldedFunction): string {
-	const scope: FunctionScope = { module: createModuleContext('', () => undefined), assignedNames: [], parameterNamesJs: [] };
+	const scope: FunctionScope = { module: createModuleContext('', { getImportedModule: () => undefined, getImplementation: () => undefined }), assignedNames: [], parameterNamesJs: [] };
 	const nameJs = getNameJs(variable, scope);
 	const functionJs = functionToJs(irFunction, scope);
 	const parametersJs = runtimeParametersToJs(irFunction.runtimeParameters!, scope);
@@ -143,6 +151,7 @@ function exportsToJs(variables: readonly IrVariable[]): Js {
 interface ModuleContext {
 	readonly filePath: string;
 	readonly getImportedModule: BundleEmitOptions['getImportedModule'];
+	readonly getImplementation: BundleEmitOptions['getImplementation'];
 	/** Namen, die das JS nicht selbst definiert */
 	readonly usedNames: Set<string>;
 	/** Vergebene Namen anonymer Funktionen je Präfix */
@@ -152,10 +161,11 @@ interface ModuleContext {
 	generatedNameCount: number;
 }
 
-function createModuleContext(filePath: string, getImportedModule: BundleEmitOptions['getImportedModule']): ModuleContext {
+function createModuleContext(filePath: string, { getImportedModule, getImplementation }: Pick<BundleEmitOptions, 'getImportedModule' | 'getImplementation'>): ModuleContext {
 	return {
 		filePath: filePath,
 		getImportedModule: getImportedModule,
+		getImplementation: getImplementation,
 		usedNames: new Set(),
 		functionCounts: new Map(),
 		generatedVariables: new Map(),
@@ -495,6 +505,8 @@ function expressionToJs(expression: IrExpression, scope: FunctionScope): JsExpre
 			};
 		case 'import':
 			return importToJs(expression, scope);
+		case 'native':
+			return implementationToJs(expression.name, scope);
 		case 'registerTest':
 			return callJs(useName('test', scope), [
 				expressionToJs(expression.name, scope).js,
@@ -526,9 +538,22 @@ function importToJs({ type, path, exportName }: IrImport, scope: FunctionScope):
 	const js = memberJs === undefined
 		? imported.js
 		: `${imported.js}.${memberJs}`;
-	const spec = extname(path) === Extension.ts
-		? getTsConversionSpec(type)
-		: undefined;
+	return extname(path) === Extension.ts
+		? fromTypeScriptToJs(js, type, scope)
+		: { js: js, precedence: Precedence.member };
+}
+
+/** undefined, wenn es für das Ziel keine Implementierung gibt. */
+function implementationToJs(name: string, scope: FunctionScope): JsExpression {
+	const implementation = scope.module.getImplementation(name);
+	return implementation
+		? fromTypeScriptToJs(implementation.js, implementation.typeScriptType, scope)
+		: undefinedJs;
+}
+
+/** type: wie TypeScript den Wert deklariert. Ein Integer kommt dort als bigint an. */
+function fromTypeScriptToJs(js: string, type: CompileTimeType | undefined, scope: FunctionScope): JsExpression {
+	const spec = getTsConversionSpec(type);
 	return spec
 		? { js: [useName('_fromTs', scope), '(', js, ', ', JSON.stringify(spec), ')'], precedence: Precedence.member }
 		: { js: js, precedence: Precedence.member };

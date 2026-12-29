@@ -509,8 +509,9 @@ function verifyUntypedExpression(expression: IrExpression, scope: VerifyScope, v
 			verifyExpression(expression.value, new VerifyScope([], createFlow(undefined, []), scope), verifier);
 			return;
 		case 'import':
+		case 'native':
 			if (scope.flow.irFunction) {
-				problems.push('import in a function');
+				problems.push(`${expression.kind} in a function`);
 			}
 			return;
 		case 'registerTest':

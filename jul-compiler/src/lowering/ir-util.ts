@@ -12,6 +12,7 @@ export function getOperands(expression: IrExpression): readonly IrExpression[] {
 		case 'listBuilder':
 		case 'builtList':
 		case 'import':
+		case 'native':
 		case 'missing':
 			return [];
 		case 'text':

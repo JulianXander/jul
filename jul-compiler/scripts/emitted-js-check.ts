@@ -31,7 +31,7 @@ export function getEmittedJsProblem(
 		parsed,
 		sourceCode,
 		documents,
-		{ moduleJs: '$$m0', getModuleJs: () => importedModuleJs },
+		{ moduleJs: '$$m0', getModuleJs: () => importedModuleJs, platform: 'node' },
 		{ checkAssertions: true },
 	);
 	const syntaxProblem = getJsSyntaxProblem(compiled);

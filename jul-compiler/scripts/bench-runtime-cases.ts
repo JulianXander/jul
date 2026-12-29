@@ -557,6 +557,7 @@ export function compileFixture(file: string): { js: string; runtimeNames: string
 	return emitModule(getFileCheckResult(parsed), expressions.expressions ?? [], {
 		moduleJs: '$$m0',
 		getImportedModule: () => undefined,
+		getImplementation: () => undefined,
 	});
 }
 

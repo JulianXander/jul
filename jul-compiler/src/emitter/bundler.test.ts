@@ -6,7 +6,7 @@ import { ParsedDocuments } from '../checker/checker.js';
 import { ErrorCode } from '../compiler-errors.js';
 import { reportAtCaller } from '../test-util.js';
 import { bundle, BundleError, BundleOptions, BundleResult, shebang, TestBundleExports } from './bundler.js';
-import { JsPlatform } from '../project/module-resolver.js';
+import { JsPlatform } from '../util.js';
 import { createInMemoryHost, hasBuildBlockingError, loadFile } from '../project/project-loader.js';
 
 // Ein ausgedachter Ordner - die Dateien gibt es nur im Speicher.
@@ -55,12 +55,12 @@ const testOptions: BundleOptions['test'] = {
 function bundleFiles(
 	files: { [fileName: string]: string | object; },
 	platform: JsPlatform,
-	{ entry = 'main.jul', entries = [entry], alsoLoaded = [], ...options }: BundleTestOptions = {},
+	{ entry = 'main.jul', entries = [entry], alsoLoaded = [], loadedPlatforms = [platform], ...options }: BundleTestOptions = {},
 ): BundleResult {
 	const host = createInMemoryHost(Object.fromEntries(Object.entries(files).map(([fileName, content]) => [
 		path(fileName),
 		typeof content === 'string' ? content : JSON.stringify(content),
-	])), { platforms: [platform] });
+	])), { platforms: loadedPlatforms });
 	const documents: ParsedDocuments = {};
 	[...entries, ...alsoLoaded].forEach(entryFileName => {
 		loadFile(path(entryFileName), documents, host);
@@ -86,7 +86,7 @@ function bundleFiles(
 /**
  * alsoLoaded: Dateien, die außer den Einstiegen geladen werden, wie die CLI für die Coverage.
  */
-type BundleTestOptions = { entry?: string; entries?: string[]; alsoLoaded?: string[]; } & Partial<BundleOptions>;
+type BundleTestOptions = { entry?: string; entries?: string[]; alsoLoaded?: string[]; loadedPlatforms?: JsPlatform[]; } & Partial<BundleOptions>;
 
 function bundleJs(files: { [fileName: string]: string | object; }, platform: JsPlatform, options?: BundleTestOptions): string {
 	const result = bundleFiles(files, platform, options);
@@ -191,6 +191,21 @@ describe('Bundler', () => {
 			}, 'node');
 			expect(js.match(/^var \$\$m\d+ =/gm)).to.have.length(4);
 			expect(runNodeBundle(js)).to.deep.equal({ a: ['d', 'd'] });
+		});
+		it('native: Jedes Ziel bekommt nur seine Implementierung', () => {
+			const files = {
+				'main.jul': '(greet) = import(§./greeting.jul§)\na = greet(§x§)',
+				'greeting.jul': 'greet = native((name: Text) ~> Text)',
+				'greeting.ts': 'export function greet(name: string): string { return "node " + name; }',
+				'greeting.browser.ts': 'export function greet(name: string): string { return "browser " + name; }',
+			};
+			const loadedPlatforms: JsPlatform[] = ['node', 'browser'];
+			const nodeJs = bundleJs(files, 'node', { loadedPlatforms: loadedPlatforms });
+			expect(runNodeBundle(nodeJs)).to.deep.equal({ a: 'node x' });
+			expect(nodeJs).not.to.include('browser');
+			const browserJs = bundleJs(files, 'browser', { loadedPlatforms: loadedPlatforms });
+			expect(browserJs).to.include('browser');
+			expect(browserJs).not.to.include('node ');
 		});
 		it('gleiche Namen in zwei Modulen', () => {
 			const js = bundleJs({

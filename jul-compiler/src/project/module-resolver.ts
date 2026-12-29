@@ -1,5 +1,6 @@
 import { basename, dirname, isAbsolute, join } from '../path-util.js';
 import type { ImportKind } from '../syntax-tree.js';
+import type { JsPlatform } from '../util.js';
 import type { ProjectHost } from './project-loader.js';
 
 /**
@@ -11,20 +12,6 @@ import type { ProjectHost } from './project-loader.js';
  */
 
 //#region Typen
-
-/**
- * Eine Plattform, die JS ausführt. Nur auf ihr gibt es .ts, .js und npm-Pakete.
- */
-export type JsPlatform = 'node' | 'browser';
-
-/**
- * Die Plattform eines Ziels, siehe targets in der jul-config.yaml.
- */
-export type Platform = JsPlatform | 'native';
-
-export function isJsPlatform(platform: Platform): platform is JsPlatform {
-	return platform !== 'native';
-}
 
 export type ModuleResolution =
 	| {

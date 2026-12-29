@@ -10,6 +10,31 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## `native(Typ)` in Projekten: eine Datei je Ziel (29.12.2026)
+
+- **Angenommen** (umgesetzt, JUL3188, JUL3208). `shuffle = native(Typ)` in `random.jul` nennt den Typ, die Implementierung steht als
+  `random.ts` (Node und Browser), `random.node.ts`, `random.browser.ts` oder `random.c` daneben. So arbeitet auch die core-lib. Löst die
+  Regel vom selben Tag ab, nach der `native` nur in der core-lib steht.
+- **Begründung:** Die Signatur steht einmal, jede Fassung wird dagegen geprüft, und jede fehlende ist ein Fehler. Ein neues Ziel bekommt eine
+  Datei, die `.jul`-Dateien bleiben unverändert. Kotlin Multiplatform (`expect`/`actual`) macht es genauso.
+- **Eine Fassung ist eine gewöhnliche Abhängigkeit** mit den Zielen, für die sie gilt. Laden, Fehlermeldung, Neuprüfung im Editor und Bündeln laufen
+  über dieselben Wege wie bei einem Import.
+- **Die Reinheit wird eigens verglichen,** die Zuweisbarkeit sieht nicht darauf.
+- **Umgewandelt wird nach dem Typ des TS-Exports,** nicht nach der Signatur: Dort steht, ob die Funktion `bigint` oder `CanonicalInteger` nimmt.
+- **`x.node.ts` und `x.browser.ts` werden nur für ihr Ziel aufgelöst,** auch als gewöhnliche Hilfsdatei. Sonst wäre `fs` in der Fassung für Node ein
+  Fehler, sobald es ein Ziel `browser` gibt. Verworfen: das Ziel vom Importeur erben. Eine Datei hätte dann je nach Ladereihenfolge
+  andere Fehler, und der Editor kennt beim Öffnen keinen Importeur.
+- **`Is(...)` bleibt der core-lib vorbehalten,** die Zusicherung kann niemand prüfen.
+- **`jul test` verlangt immer die Fassung für Node,** dort laufen die Tests.
+- **Verworfen: Code als Text in `native`.** Ohne Typcheck, Editor und Source Map, gemeinsame Hilfsfunktionen und Importe hätten keinen Platz, und
+  jedes neue Ziel änderte die `.jul`-Datei. Als zweites Argument für Einzeiler ließe er sich später ergänzen.
+- **Verworfen: das Ziel als Wert, `import` in Zweigen.** Die Signaturen der Zweige können auseinanderlaufen, und der Checker müsste Importe
+  anderer Ziele übergehen. Für Unterschiede im Verhalten ohne fremden Code offen, bis ein realer Fall ihn verlangt.
+- **Verworfen: Betriebssystem und Prozessor im Dateinamen.** Solche Unterschiede liegen im C-Code, dort gibt es `#ifdef`.
+- **Eigener C-Code ohne erzeugte Header-Datei** (umzusetzen mit dem Backend). Der Compiler schreibt die Deklarationen aus den Signaturen in sein C und
+  bindet `random.c` per `#include` dahinter ein. Eine falsche Signatur ist dann ein Fehler des C-Compilers. Fest braucht es nur einen Header mit den
+  Typen der Laufzeit (`List`, `Text`).
+
 ## Fremder Code je Ziel (29.12.2026)
 
 - **Angenommen** (umgesetzt, JUL3187). `platform: native` steht in der Config. `.jul` und Daten gehen auf jedem Ziel, `.ts` und `.js` nur
@@ -176,14 +201,6 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   Projekt schützt nicht vor einem falschen `assume` in einem Paket. Wieder aufgreifen, wenn eine Messung eine Stelle zeigt, an der
   weder eine andere Schnittstelle noch nativer Code hilft. Dann standardmäßig verboten und je Projekt freigegeben, auch für Pakete.
 - **Verworfen: abhängige Typen,** die eine Id an ihre Liste binden. Der Beweis wäre nach jeder Änderung des Zustands neu zu führen.
-
-## `native` nur in der core-lib (29.12.2026)
-
-- **Angenommen** (umgesetzt, JUL3208). Im Projektcode ist `native` ein Fehler, eigenes JS kommt über den Import einer `.ts`-Datei.
-- **Anlass:** Ohne die Meldung baute der Compiler einen Aufruf von `_native`, den die Runtime nicht kennt. Das Programm brach beim Start ab.
-- **Begründung:** `native` nennt nur einen Typ, ausgeführt wird die Fassung aus `runtime.ts`.
-- **Verworfen: JS-Text in `native`, der ins Programm kommt.** Er wäre an ein Ziel gebunden, ungeprüft, und das Zuschneiden der Runtime sähe die Namen darin
-  nicht. Eine Datei je Ziel hat einen Editor, einen Typcheck und Source Maps.
 
 ## Schlüssel eines Dictionary: sortiert nach Codepoints (29.12.2026)
 
@@ -1008,8 +1025,8 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   Argument haben. Das wäre dieselbe Disziplin in anderer Form.
 - **Anders als zuerst gedacht** ohne einen beim Build des Compilers vorberechneten Graphen der
   Deklarationen: Zerlegt wird bei jedem Bündeln.
-- **Grenze:** Eingebettetes JS, das auf Runtime-Namen zugreift, sieht das Zuschneiden nicht. Heute steht
-  `native` nur in `core-lib.jul` und wird nie emittiert, `runJs` ist ein indirektes `eval` im
+- **Grenze:** Eingebettetes JS, das auf Runtime-Namen zugreift, sieht das Zuschneiden nicht. `native`
+  enthält keinen Code, `runJs` ist ein indirektes `eval` im
   globalen Scope.
 - **Weiter offen:** Runtime in Module aufteilen oder als Paket referenzieren
   ([backlog/runtime-linking.md](backlog/runtime-linking.md)).

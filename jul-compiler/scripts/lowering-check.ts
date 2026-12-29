@@ -28,6 +28,7 @@ const bundle: BundleEmitOptions = {
 		const isForeign = /\.[jt]s$/.test(path);
 		return { js: isForeign ? '$$require(1)' : '$$m1', foreign: isForeign, hasDefaultExport: isForeign };
 	},
+	getImplementation: () => ({ js: '$$require(1)', typeScriptType: undefined }),
 };
 
 /** Das JS muss immer gültig sein, vollständig muss die Zwischendarstellung nur ohne Fehler im Code sein. */

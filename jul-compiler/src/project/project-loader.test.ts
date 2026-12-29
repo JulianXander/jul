@@ -5,7 +5,7 @@ import { join, resolve } from 'path';
 import { ParsedDocuments } from '../checker/checker.js';
 import { CompilerError, ErrorCode } from '../compiler-errors.js';
 import { createInMemoryHost, hasBuildBlockingError, loadFile, ProjectHost, recheckFile } from './project-loader.js';
-import { Platform } from './module-resolver.js';
+import { Platform } from '../util.js';
 import { ParsedFile } from '../syntax-tree.js';
 import { reportAtCaller } from '../test-util.js';
 
@@ -360,6 +360,116 @@ describe('project-loader', () => {
 				{ code: ErrorCode.moduleNotFound, message: 'Module not found: ./missing.js', startColumnIndex: 7 },
 			]);
 		});
+		it('native: Die Implementierung steht in der Datei daneben, je Ziel', () => {
+			const documents: ParsedDocuments = {};
+			const files = {
+				'main.jul': '(next) = import(§./number.jul§)\na = next(1)',
+				'number.jul': 'next = native((value: Integer) -> Integer)',
+				'number.ts': '/** @pure */\nexport function next(value: bigint): bigint { return value + 1n; }',
+				'number.browser.ts': '/** @pure */\nexport function next(value: bigint): bigint { return value + 2n; }',
+			};
+			const host = createInMemoryHost(
+				Object.fromEntries(Object.entries(files).map(([fileName, code]) => [path(fileName), code])),
+				{ platforms: ['node', 'browser'] });
+			loadFile(path('main.jul'), documents, host);
+			expect(Object.values(documents).flatMap(document => document.checked!.errors)).to.deep.equal([]);
+			expect(documents[path('number.jul')]!.dependencies!.map(({ fullPath, platforms }) => ({ fullPath, platforms }))).to.deep.equal([
+				{ fullPath: path('number.ts'), platforms: ['node'] },
+				{ fullPath: path('number.browser.ts'), platforms: ['browser'] },
+			]);
+		});
+		//#region Implementierung passt nicht
+		const expectImplementationErrors = reportAtCaller((
+			signature: string,
+			files: { [fileName: string]: string; },
+			platforms: Platform[],
+			messages: string[],
+		) => {
+			const documents: ParsedDocuments = {};
+			loadFile(path('number.jul'), documents, createInMemoryHost(
+				Object.fromEntries(Object.entries({ 'number.jul': `next = native(${signature})`, ...files }).map(([fileName, code]) => [path(fileName), code])),
+				{ platforms: platforms }));
+			expect(documents[path('number.jul')]!.checked!.errors.map(error => error.message)).to.deep.equal(messages);
+		});
+		it('native: ohne Implementierung für ein Ziel', () => {
+			expectImplementationErrors('() ~> Integer', {}, ['node', 'browser'], [`File not found: ${path('number.ts')}`]);
+			expectImplementationErrors('() ~> Integer', { 'number.node.ts': 'export function next(): bigint { return 1n; }' }, ['node', 'browser'], [`File not found: ${path('number.ts')}`]);
+			expectImplementationErrors('() ~> Integer', { 'number.ts': 'export function next(): bigint { return 1n; }' }, ['native'], [`File not found: ${path('number.c')}`]);
+			expectImplementationErrors('() ~> Integer', { 'number.c': '' }, ['native'], []);
+			expectImplementationErrors('() ~> Integer', {}, [], []);
+		});
+		it('native: ohne passenden Export', () => {
+			expectImplementationErrors('() ~> Integer', { 'number.ts': 'export function other(): bigint { return 1n; }' }, ['node'], ['number.ts does not export \'next\'.']);
+		});
+		it('native: Der Typ der Implementierung passt nicht zur Signatur', () => {
+			expectImplementationErrors('() ~> Integer', { 'number.ts': 'export function next(): string { return §§; }'.replace('§§', '""') }, ['node'], [
+				'number.ts does not match the type of \'next\'.\nInvalid return value\n  Can not assign Text to Integer.',
+			]);
+			expectImplementationErrors('() ~> Integer', { 'number.js': 'export function next() { return 1n; }' }, ['node'], [
+				'number.js can not be proven to match the type of \'next\'. It has type () ~> Any.',
+			]);
+		});
+		it('native: Eine als rein deklarierte Funktion braucht @pure', () => {
+			expectImplementationErrors('() -> Integer', { 'number.ts': 'export function next(): bigint { return 1n; }' }, ['node'], [
+				'number.ts does not match the purity of \'next\'. Mark the function with @pure or declare it with ~>.',
+			]);
+			expectImplementationErrors(
+				'(callback: () :> Integer) :> Integer',
+				{ 'number.ts': 'export function next(callback: () => bigint): bigint { return 1n; }' },
+				['node'],
+				['number.ts does not match the purity of \'next\'. Mark the function with @pure or declare it with ~>.']);
+			expectImplementationErrors(
+				'(callback: () :> Integer) :> Integer',
+				{ 'number.ts': '/** @pure */\nexport function next(callback: () => bigint): bigint { return callback(); }' },
+				['node'],
+				[]);
+		});
+		it('native: Eine reine Implementierung passt zu einer unreinen Signatur', () => {
+			expectImplementationErrors('() ~> Integer', { 'number.ts': '/** @pure */\nexport function next(): bigint { return 1n; }' }, ['node'], []);
+			expectImplementationErrors('(callback: () :> Integer) ~> Integer', { 'number.ts': '/** @pure */\nexport function next(callback: () => bigint): bigint { return callback(); }' }, ['node'], []);
+		});
+		it('native: Ein Wert, der keine Funktion ist', () => {
+			expectImplementationErrors('Float', { 'number.ts': 'export const next: number = 1.5;' }, ['node'], []);
+			expectImplementationErrors('Any', { 'number.ts': 'export function next(): bigint { return 1n; }' }, ['node'], []);
+		});
+		it('native: Ein Name von Object.prototype gilt nicht als Export', () => {
+			const documents: ParsedDocuments = {};
+			loadFile(path('text.jul'), documents, createInMemoryHost({
+				[path('text.jul')]: 'toString = native(() ~> Text)',
+				[path('text.ts')]: 'export const other = 1;',
+			}, { platforms: ['node'] }));
+			expect(documents[path('text.jul')]!.checked!.errors.map(error => error.message)).to.deep.equal(['text.ts does not export \'toString\'.']);
+		});
+		it('native: Jede Fassung wird geprüft', () => {
+			expectImplementationErrors(
+				'() ~> Integer',
+				{ 'number.ts': 'export function next(): bigint { return 1n; }', 'number.browser.ts': '' },
+				['node', 'browser'],
+				['number.browser.ts does not export \'next\'.']);
+		});
+		it('native: Der Elementtyp darf vom Argument abhängen', () => {
+			const signature = '(values: List(Any)) ~> List(TypeOf(values)/ElementType)';
+			expectImplementationErrors(signature, { 'number.ts': 'export function next<T>(values: T[]): T[] { return values; }' }, ['node'], []);
+			expectImplementationErrors(signature, { 'number.ts': 'export function next(values: string[]): string[] { return values; }' }, ['node'], [
+				'number.ts does not match the type of \'next\'.\nInvalid return value\n  Can not assign List(Text) to List(TypeOf(values)/ElementType).\n    Can not assign Text to TypeOf(values)/ElementType.',
+			]);
+		});
+		it('native: Die core-lib braucht keine Datei daneben, sie hat die Runtime', () => {
+			const documents: ParsedDocuments = {};
+			loadFile(path('core-lib.jul'), documents, createInMemoryHost({ [path('core-lib.jul')]: 'next = native(() ~> Integer)' }, { platforms: ['node', 'native'] }));
+			expect(documents[path('core-lib.jul')]!.checked!.errors).to.deep.equal([]);
+		});
+		it('native: Die Fassung für node darf Module von Node importieren, auch wenn es ein Ziel browser gibt', () => {
+			const documents: ParsedDocuments = {};
+			loadFile(path('number.jul'), documents, createInMemoryHost({
+				[path('number.jul')]: 'next = native(() ~> Text)',
+				[path('number.node.ts')]: 'import { tmpdir } from \'os\';\nimport { join } from \'./paths.node.js\';\nexport function next(): string { return join(tmpdir()); }',
+				[path('paths.node.ts')]: 'import { resolve } from \'path\';\nexport function join(folder: string): string { return resolve(folder); }',
+				[path('number.browser.ts')]: 'export function next(): string { return location.href; }',
+			}, { platforms: ['node', 'browser'] }));
+			expect(Object.values(documents).flatMap(document => document.checked!.errors.map(error => error.message))).to.deep.equal([]);
+		});
+		//#endregion Implementierung passt nicht
 		//#endregion native
 		it('ohne Ziele wird nichts aufgelöst', () => {
 			expectDomErrors({ 'dom.ts': 'import \'./missing.js\';\nexport const a = 1;' }, [], []);

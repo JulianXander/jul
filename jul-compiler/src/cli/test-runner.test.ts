@@ -4,7 +4,7 @@ import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { pathToFileURL } from 'url';
 
-import { createTestReport, formatLoadFailure, formatTestResult, formatTestSummary, toCwdRelativeLocation, toReportResult } from './test-runner.js';
+import { createTestReport, formatLoadFailure, formatTestResult, formatTestSummary, getTestPlatforms, toCwdRelativeLocation, toReportResult } from './test-runner.js';
 import { stripAnsi } from '../test-util.js';
 
 describe('toCwdRelativeLocation', () => {
@@ -19,6 +19,15 @@ describe('toCwdRelativeLocation', () => {
 	it('lässt eine relative Stelle des Emitters stehen', () => {
 		expect(toCwdRelativeLocation({ file: 'b.jul', row: 7, column: 2 }))
 			.to.deep.equal({ file: 'b.jul', row: 7, column: 2 });
+	});
+});
+
+describe('getTestPlatforms', () => {
+	it('node ist immer dabei', () => {
+		expect(getTestPlatforms([{ platform: 'browser', outputFolderPath: 'out', cli: false }])).to.deep.equal(['browser', 'node']);
+	});
+	it('node nur einmal', () => {
+		expect(getTestPlatforms([{ platform: 'node', outputFolderPath: 'out', cli: false }])).to.deep.equal(['node']);
 	});
 });
 

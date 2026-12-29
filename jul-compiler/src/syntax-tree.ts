@@ -1,7 +1,7 @@
 import { CompilerError, Positioned } from './compiler-errors.js';
 import type { CheckResult } from './checker/check-result.js';
 import type { JsonValue } from './runtime/runtime.js';
-import { Extension, NonEmptyArray } from './util.js';
+import { Extension, JsPlatform, NonEmptyArray } from './util.js';
 
 export interface ParsedFile {
 	filePath: string;
@@ -41,7 +41,8 @@ export interface ParsedFile {
 	 */
 	hasDefaultExport: boolean;
 	/**
-	 * Die Dateien, die mitgeladen werden. Bei .jul vom Parser aus den Pfaden der Importe, bei .ts/.js
+	 * Die Dateien, die mitgeladen werden. Bei .jul vom Parser aus den Pfaden der Importe, dazu vom
+	 * project-loader die Implementierungen zu native (platforms), bei .ts/.js
 	 * vom project-loader beim Laden aus foreignImports: nur lokale Dateien, für alle Plattformen der
 	 * Ziele zusammen. npm-Pakete werden aufgelöst, aber nicht geladen.
 	 */
@@ -100,6 +101,11 @@ export interface ImportedDependency {
 	 * Das Pfad-Textliteral im import - dort meldet der Loader, wenn die Datei fehlt.
 	 */
 	source: Positioned;
+	/**
+	 * Gesetzt, wenn die Datei die Definitionen mit native implementiert: für diese Ziele. Auf den
+	 * übrigen gehört sie nicht zum Programm. Setzt der project-loader.
+	 */
+	platforms?: readonly JsPlatform[];
 }
 
 export interface ParsedExpressions2 extends ParsedExpressions {

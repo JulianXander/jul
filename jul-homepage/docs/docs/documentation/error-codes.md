@@ -1442,6 +1442,9 @@ Importierbar sind `.jul`, `.json`, `.yaml`, `.ts` und `.js`. Innerhalb von npm-P
 
 Der angegebene Pfad existiert nicht. Er wird relativ zur importierenden Datei aufgelöst.
 
+An `native` heißt der Fehler, dass für eines der Ziele die Datei mit der
+[Implementierung](handbook#eine-implementierung-je-ziel) fehlt.
+
 ```jul
 werte = import(§./gibtsnicht.jul§)
 ```
@@ -1621,6 +1624,31 @@ importieren.
 (nowMs) = import(§./native-util.ts§)    # Fehler bei platform: native
 ```
 
+Eine Funktion für alle Ziele nennt ihren Typ mit `native`, siehe [Eine Implementierung je
+Ziel](handbook#eine-implementierung-je-ziel).
+
+### JUL3188 — Implementierung passt nicht zu native {#jul3188}
+
+`semantic` · `error` · `… does not export '…'.`, `… does not match the type of '…'.`, `… can not be proven to match the type of '…'.` oder `… does not match the purity of '…'.`
+
+Die Datei neben einer `.jul`-Datei [implementiert](handbook#eine-implementierung-je-ziel) eine Definition mit
+`native` nicht so, wie ihr Typ es verlangt. Die Meldung nennt die Datei.
+
+```jul
+# clock.jul
+nowMs = native(() ~> Integer)
+```
+
+```ts
+// clock.ts
+export function nowMs(): number { return Date.now(); }    // Fehler, number ist Float, nicht Integer
+```
+
+Richtig ist `export function nowMs(): bigint { return BigInt(Date.now()); }`.
+
+Eine Funktion mit `->` braucht `@pure` im JSDoc, sonst gilt sie als unrein. In einer `.js`-Datei haben Parameter und
+Rückgabewert den Typ `Any`.
+
 ---
 
 ## Namen und Gültigkeitsbereiche
@@ -1740,15 +1768,16 @@ f = (pair: [Integer Integer]) =>
 	first.add(second)
 ```
 
-### JUL3208 — native außerhalb der core-lib {#jul3208}
+### JUL3208 — native an nicht unterstützter Stelle {#jul3208}
 
-`semantic` · `error` · `'native' is only available in the core library. Import a function from a .ts file instead.`
+`semantic` · `error` · `'native' is only supported as the direct value of a top-level definition.`
 
-`native` gibt es nur in der core-lib. Eine eigene Funktion in JavaScript oder TypeScript kommt über einen Import ins Projekt.
+`native(Typ)` steht nur direkt als Wert einer Definition auf oberster Ebene. Ihr Name ist der Name der
+[Implementierung](handbook#eine-implementierung-je-ziel) in der Datei daneben.
 
 ```jul
-double = native((value: Integer) -> Integer)   # Fehler
-(double) = import(§./double.ts§)                                        # ok
+double = native((value: Integer) -> Integer)            # ok
+f = () => native((value: Integer) -> Integer)           # Fehler
 ```
 
 ---
@@ -2046,11 +2075,11 @@ f = (a: Rational)
 
 Richtig ist `[Integer] => Integer`.
 
-### JUL5155 — Is außerhalb einer nativen Signatur {#jul5155}
+### JUL5155 — Is außerhalb der core-lib {#jul5155}
 
-`type` · `error` · `Is is only allowed as return type of a native signature.`
+`type` · `error` · `Is is only allowed as return type of a native signature in the core library.`
 
-`Is(parameter Typ)` steht nur als Rückgabetyp der Signatur in `native(...)`. Die Funktion liefert dann
+`Is(parameter Typ)` steht nur in der core-lib, als Rückgabetyp der Signatur in `native(...)`. Die Funktion liefert dann
 `Boolean`: `true` heißt, der Parameter liegt im Typ, `false`, dass er nicht darin liegt.
 
 ```jul

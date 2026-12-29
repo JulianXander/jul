@@ -2644,6 +2644,7 @@ function emitBundled(code: string): { js: string; runtimeNames: string[]; mappin
 	return emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, {
 		moduleJs: '$$m1',
 		getImportedModule: importedPath => testBundleModules[importedPath],
+		getImplementation: () => undefined,
 	});
 }
 
@@ -2713,6 +2714,7 @@ describe('Emitter Modul im Bundle', () => {
 		expect(() => emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, {
 			moduleJs: '$m1',
 			getImportedModule: () => undefined,
+			getImplementation: () => undefined,
 		})).to.throw('must start with $$');
 	});
 	it('untypisiertes JSON', () => {
@@ -2736,6 +2738,7 @@ describe('Emitter Modul im Bundle', () => {
 		const { compiled } = emitToJs(documents[join(root, 'main.jul')]!, files[join(root, 'main.jul')]!, documents, {
 			moduleJs: '$$m1',
 			getModuleJs: filePath => filePath === join(root, 'util.ts') ? '$$require(2)' : undefined,
+			platform: 'node',
 		});
 		expect(compiled.split('\n')[0]).to.equal('const count = _fromTs($$require(2).count, ["f",[],null,"i"]);');
 	});
@@ -2750,15 +2753,35 @@ describe('Emitter Modul im Bundle', () => {
 		const { compiled } = emitToJs(documents[join(root, 'main.jul')]!, files[join(root, 'main.jul')]!, documents, {
 			moduleJs: '$$m1',
 			getModuleJs: filePath => filePath === join(root, 'util.ts') ? '$$require(2)' : undefined,
+			platform: 'node',
 		});
 		expect(compiled.split('\n')[0]).to.equal('const load = _fromTs($$require(2).load, ["f",[],null,["d",{"size":"i"}]]);');
+	});
+	it('native: Umgewandelt wird nach dem Typ der Implementierung, nicht nach der Signatur', () => {
+		const root = resolve('/emitter-bundle-test');
+		const files = {
+			[join(root, 'main.jul')]: 'next = native((value: Integer) ~> Integer)\nsame = native((value: Integer) ~> Integer)',
+			[join(root, 'main.ts')]: 'type CanonicalInteger = number | bigint;\nexport function next(value: bigint): bigint { return value; }\nexport function same(value: CanonicalInteger): CanonicalInteger { return value; }',
+		};
+		const documents: ParsedDocuments = {};
+		loadFile(join(root, 'main.jul'), documents, createInMemoryHost(files, { platforms: ['node'] }));
+		expect(documents[join(root, 'main.jul')]!.checked!.errors).to.deep.equal([]);
+		const { compiled } = emitToJs(documents[join(root, 'main.jul')]!, files[join(root, 'main.jul')]!, documents, {
+			moduleJs: '$$m1',
+			getModuleJs: () => '$$require(2)',
+			platform: 'node',
+		});
+		expect(compiled.split('\n').slice(0, 2)).to.deep.equal([
+			'const next = _fromTs($$require(2).next, ["f",["i"],null,"i"]);',
+			'const same = $$require(2).same;',
+		]);
 	});
 	it('YAML legt den Wert in der Bindung ab', () => {
 		const filePath = join(resolve('/emitter-bundle-test'), 'data.yaml');
 		const code = 'a: 1\nb: text';
 		const documents: ParsedDocuments = {};
 		loadFile(filePath, documents, createInMemoryHost({ [filePath]: code }));
-		const { compiled } = emitToJs(documents[filePath]!, code, documents, { moduleJs: '$$m1', getModuleJs: () => undefined });
+		const { compiled } = emitToJs(documents[filePath]!, code, documents, { moduleJs: '$$m1', getModuleJs: () => undefined, platform: 'node' });
 		expect(compiled).to.equal('var $$m1 = {"a":1,"b":"text"};');
 	});
 });
@@ -2779,7 +2802,7 @@ function emitWithErrors(code: string, otherFiles: { [fileName: string]: string; 
 	const documents: ParsedDocuments = {};
 	loadFile(filePath, documents, createInMemoryHost({ ...files, [filePath]: code }));
 	const document = documents[filePath]!;
-	return emitToJs(document, code, documents, { moduleJs: '$$m0', getModuleJs: () => undefined }, { checkAssertions: true }).compiled;
+	return emitToJs(document, code, documents, { moduleJs: '$$m0', getModuleJs: () => undefined, platform: 'node' }, { checkAssertions: true }).compiled;
 }
 
 /**
@@ -3154,7 +3177,7 @@ describe('Emitter Coverage', () => {
 		const code = 'f = (a: Integer) =>\n\tb = \n\ta ?\n\t\t[1] => \n\ta\nlog(f(1))';
 		const documents: ParsedDocuments = {};
 		loadFile(filePath, documents, createInMemoryHost({ [filePath]: code }));
-		const js = emitToJs(documents[filePath]!, code, documents, { moduleJs: '$$m0', getModuleJs: () => undefined }, { coverage: true }).compiled;
+		const js = emitToJs(documents[filePath]!, code, documents, { moduleJs: '$$m0', getModuleJs: () => undefined, platform: 'node' }, { coverage: true }).compiled;
 		const syntaxErrors = typescript.transpileModule(js, { reportDiagnostics: true }).diagnostics ?? [];
 		expect(syntaxErrors.map(error => typescript.flattenDiagnosticMessageText(error.messageText, '\n'))).to.deep.equal([]);
 		expect(js).to.contain('_coverageCounts[');

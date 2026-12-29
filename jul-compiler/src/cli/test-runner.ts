@@ -12,7 +12,7 @@ import { ParsedDocuments } from '../checker/checker.js';
 import { CompilerError, ErrorCode, errorInfos, Positioned } from '../compiler-errors.js';
 import { hasBuildBlockingError, loadFile, ProjectHost } from '../project/project-loader.js';
 import { createFileSystemHost } from '../project/node-host.js';
-import { isTestFilePath } from '../util.js';
+import { isTestFilePath, Platform } from '../util.js';
 import { executingDirectory } from '../node-util.js';
 import { BuildTarget, formatBundleErrors, getNotFoundErrors, getPlatforms, ProjectError, readRuntimeSource, reportErrors, runtimeSourcePath } from './build.js';
 import { colorize, ConsoleColor, durationSuffix, LiveRenderer, pluralize } from './console-output.js';
@@ -50,6 +50,14 @@ export interface TestProjectOptions {
 }
 
 /**
+ * Die Ziele des Projekts und immer node, weil die Tests dort laufen: Auch ein Projekt nur für den Browser oder nur für
+ * native braucht dafür die Implementierungen zu native.
+ */
+export function getTestPlatforms(targets: BuildTarget[]): Platform[] {
+	return [...new Set<Platform>([...getPlatforms(targets), 'node'])];
+}
+
+/**
  * Checkt alle *.test.jul unterhalb von rootFolder samt ihrer Importe, bündelt sie im Testmodus
  * (TestBundleOptions) und führt die Tests aus. Anders als compileProject entsteht keine Datei: Das
  * Bundle wird über einen Module-Hook aus dem Speicher geladen, im laufenden Prozess.
@@ -83,7 +91,7 @@ export async function testProject(
 	//#region load
 	renderer.startStep('compiling');
 	const host: ProjectHost = {
-		...createFileSystemHost({ reportBranchingFallback: hints, platforms: getPlatforms(targets) }),
+		...createFileSystemHost({ reportBranchingFallback: hints, platforms: getTestPlatforms(targets) }),
 		onParsed: parsed => renderer.updateDetail(parsed.filePath),
 		onProgress: () => renderer.tick(),
 	};

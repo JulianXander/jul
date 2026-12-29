@@ -1,7 +1,8 @@
 import { expect } from 'chai';
 import { builtinModules } from 'module';
 import { join, resolve } from 'path';
-import { createModuleResolver, JsPlatform, ModuleResolution, nodeBuiltinModules } from './module-resolver.js';
+import type { JsPlatform } from '../util.js';
+import { createModuleResolver, ModuleResolution, nodeBuiltinModules } from './module-resolver.js';
 import { ImportKind } from '../syntax-tree.js';
 import { createInMemoryHost } from './project-loader.js';
 import { reportAtCaller } from '../test-util.js';

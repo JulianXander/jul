@@ -143,6 +143,8 @@ export type IrExpression = {
 		 * Nur auf oberster Ebene.
 		 */
 		| { readonly kind: 'import'; readonly path: string; readonly exportName: string | undefined; }
+		/** Was die Implementierung für das Ziel unter diesem Namen liefert. Nur auf oberster Ebene. */
+		| { readonly kind: 'native'; readonly name: string; }
 		//#region Tests
 		| { readonly kind: 'registerTest'; readonly position: IrPosition; readonly name: IrExpression; readonly callback: IrExpression; }
 		| IrAssert

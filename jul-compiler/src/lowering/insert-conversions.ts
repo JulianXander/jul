@@ -156,6 +156,7 @@ function convertExpression(expression: IrExpression): IrExpression {
 		case 'listBuilder':
 		case 'builtList':
 		case 'import':
+		case 'native':
 		case 'missing':
 		case 'convert':
 			return expression;

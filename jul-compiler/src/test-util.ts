@@ -16,6 +16,7 @@ import { _createRandom } from './runtime/test-runtime.js';
 export const standaloneModule: BundleEmitOptions = {
 	moduleJs: '$$m0',
 	getImportedModule: () => undefined,
+	getImplementation: () => undefined,
 };
 
 // eslint-disable-next-line no-control-regex

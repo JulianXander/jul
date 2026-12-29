@@ -643,6 +643,42 @@ export function next(value: CanonicalInteger): CanonicalInteger {
 }
 ```
 
+#### Eine Implementierung je Ziel
+`native(Typ)` nennt nur den Typ einer Funktion. Die Implementierung steht unter demselben Namen in der
+gleichnamigen Datei daneben:
+```
+# random.jul
+shuffle = native((values: List(Any)) ~> List(TypeOf(values)/ElementType))
+```
+```ts
+// random.ts
+export function shuffle<T>(values: T[]): T[] {
+	return values.toSorted(() => Math.random() - 0.5);
+}
+```
+Wer die Funktion verwendet, importiert die `.jul`-Datei: `(shuffle) = import(§./random.jul§)`.
+
+Welche Datei gilt, hängt vom Ziel ab ([Build](#build)). Für `node` und `browser` ist es die erste, die es
+gibt:
+
+1. `random.node.ts` oder `random.browser.ts`
+2. `random.node.js` oder `random.browser.js`
+3. `random.ts`
+4. `random.js`
+
+Für `native` ist es `random.c`. Fehlt die Datei für ein Ziel, ist das ein Fehler
+([JUL3120](error-codes#jul3120)).
+
+Der Compiler prüft jede `.ts`-Datei gegen den Typ in `native`: Sie muss den Namen exportieren, die
+Signatur muss passen, und eine Funktion mit `->` braucht `@pure` ([JUL3188](error-codes#jul3188)). Bei
+einer `.js`-Datei ist der Rückgabewert `Any` und passt nur zu `Any`. Eine `.c`-Datei muss vorhanden sein,
+geprüft wird sie nicht.
+
+`native` steht nur als Wert einer Definition auf oberster Ebene ([JUL3208](error-codes#jul3208)).
+
+Eine Datei mit `.node.ts` oder `.browser.ts` am Ende gehört nur zu diesem Ziel. `random.node.ts` darf also
+Module von Node importieren, auch wenn `browser` unter den Zielen steht.
+
 ### Kommentare
 ```
 # hallo
@@ -705,7 +741,8 @@ ausführbar. Jeder Build leert die Ausgabeordner vorher, deshalb dürfen die Aus
 weder gleich sein noch einander enthalten.
 
 `platform: native` steht für ein Programm ohne JavaScript. `jul check` und der Editor melden dafür jeden
-Import einer `.ts`- oder `.js`-Datei ([JUL3187](error-codes#jul3187)). Bauen lässt sich dieses Ziel noch
+Import einer `.ts`- oder `.js`-Datei ([JUL3187](error-codes#jul3187)). Eine Funktion mit einer
+[Implementierung je Ziel](#eine-implementierung-je-ziel) gibt es auch dort. Bauen lässt sich dieses Ziel noch
 nicht, `jul` bricht mit einer Meldung ab.
 
 Ins Bundle kommen alle importierten Dateien, auch `.ts` und `.js` samt den Dateien, die sie

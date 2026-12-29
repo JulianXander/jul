@@ -58,7 +58,7 @@ Jeder Schritt endet mit etwas, das läuft.
 6. **Spiellogik von yugioh ohne Oberfläche:** `engine-bench` unter Windows und auf dem Gerät, gegen Node gemessen. Aus
    `native-util.ts` ersetzen, was der Einstieg erreicht (`shuffleArray`, `nowMs`, `jsonLength`, Kommandozeile). *Hier zeigt sich, ob das
    Gerät schnell genug für die KI ist.*
-7. **C-Funktionen einbinden** und darauf eine kleine Bibliothek für Bild, Ton und Tasten. Bilder und Tasten kommen in JUL als Streams an.
+7. **C-Funktionen einbinden** (`native(Typ)` mit einer `.c`-Datei daneben, die Sprache kann es schon, es fehlt das Übersetzen) und darauf eine kleine Bibliothek für Bild, Ton und Tasten. Bilder und Tasten kommen in JUL als Streams an.
 8. **Erstes Spiel:** Tic-Tac-Toe aus `jul-examples` mit eigener Oberfläche für 640×480.
 9. **Paket:** Der Build legt Startskript und Ordner fertig zum Kopieren ab, mit Protokoll in `log.txt`.
 

@@ -38,6 +38,7 @@ const testBundle: BundleEmitOptions = {
 	getImportedModule: path => path.endsWith('.ts')
 		? { js: '$$require(1)', foreign: true, hasDefaultExport: true }
 		: { js: '$$m1', foreign: false, hasDefaultExport: false },
+	getImplementation: () => ({ js: '$$require(1)', typeScriptType: undefined }),
 };
 
 /** files: weitere Dateien, die code importiert */

@@ -104,7 +104,7 @@ function benchFolder(folder: string, save: boolean, note: string): void {
 		sources.forEach(([filePath, code]) => {
 			const parsed = checkedDocuments[filePath];
 			if (parsed) {
-				emitToJs(parsed, code, checkedDocuments, { moduleJs: '$$m0', getModuleJs: () => '$$m1' });
+				emitToJs(parsed, code, checkedDocuments, { moduleJs: '$$m0', getModuleJs: () => '$$m1', platform: 'node' });
 			}
 		}));
 	resetCheckerStats();

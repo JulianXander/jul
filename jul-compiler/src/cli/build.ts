@@ -5,8 +5,7 @@ import { ParsedDocuments } from '../checker/checker.js';
 import { ErrorCode, errorInfos } from '../compiler-errors.js';
 import { hasBuildBlockingError, loadFile, ProjectHost } from '../project/project-loader.js';
 import { createFileSystemHost } from '../project/node-host.js';
-import { isJsPlatform, JsPlatform, Platform } from '../project/module-resolver.js';
-import { changeExtension } from '../util.js';
+import { changeExtension, isJsPlatform, JsPlatform, Platform } from '../util.js';
 import { executingDirectory, tryCreateDirectory } from '../node-util.js';
 import { colorize, ConsoleColor, durationSuffix, formatBytes, formatErrors, formatSummary, LiveRenderer } from './console-output.js';
 

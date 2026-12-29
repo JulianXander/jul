@@ -65,7 +65,7 @@ export function getDefinitionLocations(
 		foundSymbol.symbol)];
 }
 
-function toDefinitionLocation(filePath: string | undefined, positioned: Positioned): DefinitionLocation {
+export function toDefinitionLocation(filePath: string | undefined, positioned: Positioned): DefinitionLocation {
 	return {
 		filePath: filePath,
 		startRowIndex: positioned.startRowIndex,

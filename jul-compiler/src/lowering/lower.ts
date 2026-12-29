@@ -2,7 +2,7 @@ import { type BranchTest, getBranchDispatch } from '../checker/branch-dispatch.j
 import { type CheckResult, getCalledParameterNames, getTypeInfo } from '../checker/check-result.js';
 import { resolveAlias, typesOverlap } from '../checker/type-algebra.js';
 import { getAssertCallArguments, getCheckedEscapableName, getJunction, getTestCallArguments, julHasDefaultExport } from '../parser/parser-utils.js';
-import { getPathFromImport, isImportFunction, isImportFunctionCall, isNamedFunction } from '../parser/parser.js';
+import { getPathFromImport, isImportFunction, isImportFunctionCall, isNamedFunction, isNativeDefinition } from '../parser/parser.js';
 import * as runtime from '../runtime/runtime.js';
 import {
 	builtinAny,
@@ -234,6 +234,9 @@ function lowerDefinition(definition: ParseSingleDefinition, place: Place): IrSta
 		return [{ kind: 'evaluate', position: position, value: value ? lowerExpression(value, place) : missing }];
 	}
 	const variable = place.scope.find(name.name)!;
+	if (isNativeDefinition(definition)) {
+		return [{ kind: 'define', position: position, variable: variable, value: { kind: 'native', type: getType(definition.value, place.file), name: name.name } }];
+	}
 	const compound = value && statements && getCompound(value, place);
 	if (compound) {
 		const inputs = lowerOperands(compound.inputs, place);
@@ -998,8 +1001,8 @@ function lowerText(literal: ParseTextLiteral, type: CompileTimeType | undefined,
 }
 
 function lowerReference(reference: ParseReference, type: CompileTimeType | undefined, scope: Scope): IrExpression {
-	if (isImportFunction(reference)) {
-		// import gibt es zur Laufzeit nicht, ohne Aufruf ist es ein Fehler (JUL3140).
+	if (isImportFunction(reference) || isNamedFunction(reference, 'native')) {
+		// Beide gibt es zur Laufzeit nicht, ohne Aufruf sind sie ein Fehler (JUL3140, JUL3208).
 		return missing;
 	}
 	const name = reference.name.name;
@@ -1039,9 +1042,10 @@ function isEvaluatedDuringOwnDefinition(reference: ParseReference, name: string)
 
 function lowerCall(call: ParseFunctionCall, type: CompileTimeType | undefined, place: Place): IrExpression {
 	const { functionExpression } = call;
-	// import ist nur als Wert einer Definition auf oberster Ebene erlaubt (JUL3140).
+	// Beide sind nur als Wert einer Definition auf oberster Ebene erlaubt (JUL3140, JUL3208).
 	if (!functionExpression
-		|| isImportFunction(functionExpression)) {
+		|| isImportFunction(functionExpression)
+		|| isNamedFunction(functionExpression, 'native')) {
 		return missing;
 	}
 	if (isNamedFunction(functionExpression, 'assert')) {

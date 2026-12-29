@@ -9,8 +9,8 @@ import type { _getLoadFailure, _runTests, _takeCoverageCounters, LoadFailure } f
 import { getTypeScript } from '../typescript-module.js';
 import { emitToJs } from './emit-file.js';
 import type { SourceMapping } from './js-printer.js';
-import { createModuleResolver, JsPlatform, ModuleResolver, ResolverHost } from '../project/module-resolver.js';
-import { changeExtension, Extension, isForeignExtension } from '../util.js';
+import { createModuleResolver, ModuleResolver, ResolverHost } from '../project/module-resolver.js';
+import { changeExtension, Extension, isForeignExtension, JsPlatform } from '../util.js';
 
 /**
  * Bündelt geladene, fehlerfreie Dateien samt allem, was sie importieren, in ein Skript bzw.
@@ -186,7 +186,8 @@ export function bundle(options: BundleOptions): BundleResult {
 		const document = documents[filePath];
 		if (document && !isForeignExtension(document.extension)) {
 			document.dependencies?.forEach(dependency => {
-				if (documents[dependency.fullPath]) {
+				if (documents[dependency.fullPath]
+					&& (!dependency.platforms || dependency.platforms.includes(platform))) {
 					visit(dependency.fullPath);
 				}
 			});
@@ -255,6 +256,7 @@ export function bundle(options: BundleOptions): BundleResult {
 		const emitted = emitToJs(document, sourceCode, documents, {
 			moduleJs: getModuleJs(module.filePath)!,
 			getModuleJs: getModuleJs,
+			platform: platform,
 		}, {
 			checkAssertions: options.checkAssertions,
 			coverage: isCovered,
@@ -278,6 +280,7 @@ export function bundle(options: BundleOptions): BundleResult {
 		const emitted = emitToJs(documents[filePath]!, readCode(host, filePath), documents, {
 			moduleJs: `$$m${modules.length + unbundledCount++}`,
 			getModuleJs: getModuleJs,
+			platform: platform,
 		}, {
 			checkAssertions: options.checkAssertions,
 			coverage: true,

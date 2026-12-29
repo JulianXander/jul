@@ -208,6 +208,34 @@ export function fieldsEqual(values1: { [key: string]: any; }, values2: { [key: s
 // 	};
 // }
 
+//#region Plattform
+
+/**
+ * Eine Plattform, die JS ausführt. Nur auf ihr gibt es .ts, .js und npm-Pakete.
+ */
+export type JsPlatform = 'node' | 'browser';
+
+/**
+ * Die Plattform eines Ziels, siehe targets in der jul-config.yaml.
+ */
+export type Platform = JsPlatform | 'native';
+
+export function isJsPlatform(platform: Platform): platform is JsPlatform {
+	return platform !== 'native';
+}
+
+/**
+ * x.node.ts und x.browser.js laufen nur auf der Plattform in ihrem Namen, jede andere .ts/.js-Datei auf allen, die JS
+ * ausführen. Der Name entscheidet und nicht der Importeur, sonst hinge die Prüfung einer Datei davon ab, wer sie zuerst lädt.
+ */
+export function runsOnPlatform(foreignFilePath: string, platform: JsPlatform): boolean {
+	const namedPlatform = /\.(node|browser)\.[jt]s$/.exec(foreignFilePath)?.[1];
+	return namedPlatform === undefined
+		|| namedPlatform === platform;
+}
+
+//#endregion Plattform
+
 //#region extension
 
 export enum Extension {

@@ -99,7 +99,7 @@ function emitModules(compiler: Compiler, filePaths: string[], host: ReturnType<C
 					parsed,
 					source.code,
 					documents,
-					{ moduleJs: '$$m0', getModuleJs: () => '$$m1' },
+					{ moduleJs: '$$m0', getModuleJs: () => '$$m1', platform: 'node' },
 					options,
 				);
 				return {

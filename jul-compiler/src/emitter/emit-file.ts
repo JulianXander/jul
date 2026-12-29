@@ -1,9 +1,9 @@
 import { load } from 'js-yaml';
 import { join } from '../path-util.js';
 import { getFileCheckResult } from '../checker/check-result.js';
-import { ParsedDocuments } from '../checker/checker.js';
+import { getExportedType, ParsedDocuments } from '../checker/checker.js';
 import { ParsedFile } from '../syntax-tree.js';
-import { Extension, isForeignExtension } from '../util.js';
+import { Extension, isForeignExtension, type JsPlatform } from '../util.js';
 import { emitModule, type EmitOptions } from './emitter.js';
 import type { BundleEmitOptions } from './ir-to-js.js';
 import type { SourceMapping } from './js-printer.js';
@@ -25,6 +25,8 @@ export interface BundleFileOptions {
 	 * BundleEmitOptions.moduleJs.
 	 */
 	getModuleJs: (filePath: string) => string | undefined;
+	/** Das Ziel bestimmt, welche Datei eine Definition mit native implementiert. */
+	platform: JsPlatform;
 }
 
 /**
@@ -100,6 +102,23 @@ function getBundleEmitOptions(bundleOptions: BundleFileOptions, parsed: ParsedFi
 			const js = document && bundleOptions.getModuleJs(filePath);
 			return js
 				? { js: js, foreign: isForeignExtension(document.extension), hasDefaultExport: !!document.hasDefaultExport }
+				: undefined;
+		},
+		getImplementation: name => {
+			const filePath = parsed.dependencies
+				?.find(dependency => dependency.platforms?.includes(bundleOptions.platform))
+				?.fullPath;
+			const document = filePath === undefined
+				? undefined
+				: documents[filePath];
+			const js = document && bundleOptions.getModuleJs(document.filePath);
+			return js
+				? {
+					js: `${js}.${name}`,
+					typeScriptType: document.extension === Extension.ts
+						? getExportedType(document, name)
+						: undefined,
+				}
 				: undefined;
 		},
 	};

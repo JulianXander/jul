@@ -4854,6 +4854,18 @@ export function isTopLevelImport(importExpression: ParseFunctionCall): boolean {
 		&& !parent.parent;
 }
 
+/**
+ * `name = native(Typ)` auf oberster Ebene: Die Implementierung von name steht in der gleichnamigen Datei
+ * daneben, je Ziel in ihrer Sprache.
+ */
+export function isNativeDefinition(expression: PositionedExpression): expression is ParseSingleDefinition & { value: ParseFunctionCall; } {
+	return expression.type === 'definition'
+		&& !expression.parent
+		&& expression.value?.type === 'functionCall'
+		&& !!expression.value.functionExpression
+		&& isNamedFunction(expression.value.functionExpression, 'native');
+}
+
 export function isImportFunction(functionExpression: SimpleExpression): boolean {
 	return isNamedFunction(functionExpression, 'import');
 }

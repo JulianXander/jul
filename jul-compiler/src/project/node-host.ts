@@ -7,7 +7,7 @@ import { functionLiteralToEvaluableJs } from '../emitter/emitter.js';
 import { setTypeScript } from '../typescript-module.js';
 import { executingDirectory, isFile, readTextFile } from '../node-util.js';
 import { ProjectHost, SourceReadResult } from './project-loader.js';
-import type { Platform } from './module-resolver.js';
+import type { Platform } from '../util.js';
 
 /**
  * Der Zugang des Compilers zum Dateisystem unter Node. Parser, Checker und Loader lesen selbst

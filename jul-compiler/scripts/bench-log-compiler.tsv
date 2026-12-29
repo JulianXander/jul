@@ -1056,3 +1056,7 @@
 2026-12-29 17:52:09	843903e3+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1786.85	1885.72	1885.72	Eigener Durchgang für convert, vom JS-Build nicht aufgerufen
 2026-12-29 17:52:09	843903e3+	-	ADV-DEV-56627	yugioh	parse	10	122.35	145.00	145.00	Eigener Durchgang für convert, vom JS-Build nicht aufgerufen
 2026-12-29 17:52:09	843903e3+	-	ADV-DEV-56627	yugioh	emit	10	115.88	122.84	122.84	Eigener Durchgang für convert, vom JS-Build nicht aufgerufen
+2026-12-29 18:30:33	59d463ce+	-	ADV-DEV-56627	yugioh	parse+check	1	31506.27	31506.27	31506.27	native(Typ) in Projekten
+2026-12-29 18:30:33	59d463ce+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1904.56	2456.86	2456.86	native(Typ) in Projekten
+2026-12-29 18:30:33	59d463ce+	-	ADV-DEV-56627	yugioh	parse	10	126.18	164.71	164.71	native(Typ) in Projekten
+2026-12-29 18:30:33	59d463ce+	-	ADV-DEV-56627	yugioh	emit	10	131.70	149.63	149.63	native(Typ) in Projekten

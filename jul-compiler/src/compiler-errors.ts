@@ -323,6 +323,11 @@ export enum ErrorCode {
 	 * Programm führt kein JS aus. Hält den Build der übrigen Ziele nicht auf, für sie gilt er nicht.
 	 */
 	foreignCodeOnNative = 3187,
+	/**
+	 * Die Datei neben einer .jul-Datei, die `name = native(Typ)` implementiert, exportiert name nicht oder
+	 * mit einem Typ, der nicht zur Signatur passt. Auch die Reinheit zählt.
+	 */
+	implementationMismatch = 3188,
 	//#endregion 3100 Import und Modulauflösung
 
 	//#region 3200 Namensauflösung und Scopes
@@ -350,10 +355,10 @@ export enum ErrorCode {
 	 */
 	destructuringAsResult = 3207,
 	/**
-	 * `native` außerhalb der core-lib. Es nennt nur den Typ einer Implementierung aus `runtime.ts`, für eine
-	 * eigene gibt es dort nichts, das JS riefe eine Funktion auf, die fehlt.
+	 * `native` nennt den Typ einer Implementierung, die unter dem Namen der Definition in der Datei
+	 * daneben steht. Ohne Definition auf oberster Ebene gibt es diesen Namen nicht.
 	 */
-	nativeOutsideCoreLib = 3208,
+	unsupportedNativePosition = 3208,
 	//#endregion 3200 Namensauflösung und Scopes
 	//#endregion 2000 semantic
 
@@ -578,6 +583,7 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.topLevelAwaitInBundle]: { type: 'semantic', severity: 'error', blocksBuild: true },
 	[ErrorCode.importMetaInBundle]: { type: 'semantic', severity: 'error', blocksBuild: true },
 	[ErrorCode.foreignCodeOnNative]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.implementationMismatch]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.alreadyDefined]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.notDefined]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.usedBeforeDefined]: { type: 'semantic', severity: 'error' },
@@ -586,7 +592,7 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.discardRead]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.discardAsResult]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.destructuringAsResult]: { type: 'semantic', severity: 'error' },
-	[ErrorCode.nativeOutsideCoreLib]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.unsupportedNativePosition]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.definitionTypeMismatch]: { type: 'type', severity: 'error' },
 	[ErrorCode.typeNotProven]: { type: 'type', severity: 'error' },
 	[ErrorCode.callOfAny]: { type: 'type', severity: 'error' },
