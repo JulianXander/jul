@@ -4,7 +4,7 @@ Idee, nicht entschieden. Frage: Lassen sich Stapelüberlauf und Speichermangel s
 und Speicher bekannt sind? Für beliebige Programme ist das nicht entscheidbar, ein Compiler kann aber ablehnen, was er nicht
 beweisen kann.
 
-Unabhängig davon gilt der Vorschlag in [native-vorbereitung.md](../wip/native-vorbereitung.md) (S5): Beides endet nativ mit einer
+Unabhängig davon ist entschieden ([entscheidungen.md](../entscheidungen.md), „Native: kein falscher Speicherzugriff“): Beides endet nativ mit einer
 Meldung, nie mit einem falschen Speicherzugriff.
 
 ## Stack: Analyse im nativen Backend

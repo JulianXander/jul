@@ -47,7 +47,7 @@ Jeder Schritt endet mit etwas, das läuft.
 1. **Durchstich ohne JUL.** Ein von Hand geschriebenes C-Programm mit SDL2: farbiges Bild, eine Taste ändert die Farbe, eine beendet.
    Gebaut mit `zig cc`, gestartet über ein Startskript in `/roms/ports`. Nebenbei notieren: `ldd --version`, SDL2-Version, freier
    Speicher, Tastennamen. *Klärt alle Unbekannten des Geräts, bevor am Compiler etwas gebaut wird.*
-2. **Vorarbeiten** aus [native-vorbereitung.md](native-vorbereitung.md), Punkte 1 bis 5 der Reihenfolge dort. Vor allem die
+2. **Vorarbeiten** aus [native-vorbereitung.md](native-vorbereitung.md), alles vor dem nativen Durchstich. Vor allem die
    Zwischendarstellung, aus der C entsteht.
 3. **Ziel `native` in der Config:** `platform: native` mit Betriebssystem und Prozessor. Fehler melden für `.ts`/`.js`, `runJs` und alles
    andere, was es nativ nicht gibt. Fehler im Code halten den Build für dieses Ziel auf.
@@ -74,6 +74,6 @@ Jeder Schritt endet mit etwas, das läuft.
 ## Risiken
 
 - **Die Zwischendarstellung ist der größte Teil der Arbeit** und bringt für sich genommen nichts Sichtbares.
-- **Falsche Typen werden zu Speicherfehlern.** Jede Lücke im Checker wiegt nativ schwerer, deshalb die Laufzeitprüfungen an
-  unbewiesenen Stellen (S5 im Audit).
+- **Falsche Typen werden zu Speicherfehlern.** Jede Lücke im Checker wiegt nativ schwerer. Unbewiesene Stellen sind
+  deshalb Fehler, und jeder Fehler hält den Build auf (S5 im Audit).
 - **Der Prozessor ist schwach.** Ob die KI von yugioh dort spielbar ist, weiß erst Schritt 6.

@@ -101,10 +101,10 @@ Schritte:
 **Entschieden und umgesetzt:** Eine unbewiesene Stelle (JUL5010, JUL5011) ist ein Fehler, für jedes Ziel. Der Ausweg ist eine
 Verzweigung, wo nötig mit `crash`.
 
-**Vorschlag, noch nicht entschieden:**
+**Entschieden (29.12.2026), umzusetzen mit dem Ziel `native`** (Begründung in [entscheidungen.md](../entscheidungen.md)):
 - Für native hält jeder Fehler den Build auf.
 - Stapelüberlauf und Speichermangel enden nativ wie `crash`: Abbruch mit Meldung, nie ein falscher Speicherzugriff.
-- Funktionen von außen brauchen an der Grenze einen festen Typ.
+- Funktionen von außen brauchen an der Grenze einen festen Typ, `Any` ist dort ein Fehler.
 
 ## Architektur
 
@@ -176,6 +176,6 @@ Der Plan dafür steht in [r36s-target.md](r36s-target.md).
 ## Vorgeschlagene Reihenfolge
 
 1. A3, Schritt 1 (erledigt).
-2. S5: den Rest entscheiden (Fehler halten den nativen Build auf, Stapel und Speicher, Funktionen von außen). Danach A2.
+2. A2. S5 ist entschieden.
 3. A1 mit A4, nur mit JS als Ziel. Danach Audit-Punkt 3: Falten auf der Zwischendarstellung statt auf erzeugtem JS.
 4. A5 und A6, dann ein erster nativer Durchstich mit einem Programm ohne Streams, Regex und Netz.

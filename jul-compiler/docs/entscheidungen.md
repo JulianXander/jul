@@ -58,6 +58,17 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Verworfen: bei gleichwertigen Optionen die vertrautere Schreibweise nehmen,** weil LLMs JUL kaum kennen und Ungewohntes
   Tokens kostet. Der Nachteil schwindet mit mehr JUL-Code im Training, die Schreibweise bliebe dauerhaft.
 
+## Native: kein falscher Speicherzugriff (29.12.2026)
+
+- **Angenommen,** noch nicht umgesetzt (das Ziel `native` gibt es noch nicht). Drei Regeln:
+  - **Jeder Fehler hält den nativen Build auf.**
+  - **Stapelüberlauf und Speichermangel enden wie `crash`:** Abbruch mit Meldung.
+  - **Funktionen von außen (C) brauchen an der Grenze einen festen Typ,** `Any` ist dort ein Fehler.
+- **Begründung:** In JS ergibt ein falscher Typ einen falschen Wert oder eine Exception. Nativ liest das Programm fremden Speicher und
+  rechnet unbemerkt falsch weiter. Der Code verlässt sich auf die geprüften Typen, also müssen sie stimmen.
+- **Abweichung von JS:** Dort wird auch fehlerhafter Code gebaut und läuft. Zum Ausprobieren von halbfertigem Code bleibt das JS-Ziel.
+- **Rest:** Die Signatur einer C-Funktion wird geglaubt. Ist sie falsch, hilft keine der Regeln.
+
 ## Kein JS-Text in der core-lib (29.12.2026)
 
 - **Angenommen** (umgesetzt). `native` nennt nur noch den Typ und bei `Error` und `Fraction` die Felder. Die Implementierung steht allein
