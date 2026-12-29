@@ -4,7 +4,10 @@ import { getFileCheckResult } from '../checker/check-result.js';
 import { ParsedDocuments } from '../checker/checker.js';
 import { ParsedFile } from '../syntax-tree.js';
 import { Extension } from '../util.js';
-import { BundleEmitOptions, EmitOptions, jsonValueToJs, SourceMapping, syntaxTreeToJsWithMappings } from './emitter.js';
+import { emitModule, type EmitOptions } from './emitter.js';
+import type { BundleEmitOptions } from './ir-to-js.js';
+import type { SourceMapping } from './js-printer.js';
+import { jsonValueToJs } from './js-text.js';
 
 /**
  * Der Emit eines einzelnen geladenen JUL-Moduls für das Bundle, ohne Dateisystem (bundler.ts).
@@ -53,11 +56,10 @@ export function emitToJs(
 			// checkResult trägt die typeInfo, die der Emitter für billigere Laufzeittests braucht. Ohne
 			// Check ein leeres Ergebnis: dann ohne Typen.
 			const expressions = (parsed.checked ?? parsed.syntax).expressions ?? [];
-			const emitted = syntaxTreeToJsWithMappings(
+			const emitted = emitModule(
 				getFileCheckResult(parsed),
 				expressions,
 				getBundleEmitOptions(bundle, parsed, documents),
-				sourceFilePath,
 				{ ...options, sourceCode: sourceCode },
 			);
 			return {

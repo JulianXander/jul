@@ -1,7 +1,7 @@
 # Entwurf: Zwischendarstellung zwischen Checker und Backend
 
 Entwurf vom 29.12.2026 zu A1, A2 und A4 aus [native-vorbereitung.md](native-vorbereitung.md). Entschieden ist, dass es die Schicht
-gibt und dass sie zuerst nur JS bedient. Form und Schritte sind ein Vorschlag, die offenen Fragen stehen am Ende.
+gibt und dass sie zuerst nur JS bedient. Der Build benutzt sie seit dem 29.12.2026, offen ist Schritt 6 (`convert`).
 
 ## Ziel
 
@@ -12,13 +12,13 @@ parse → check → absenken → Zwischendarstellung → JS (heute)
                                                → C  (später, r36s-target.md)
 ```
 
-Heute macht [emitter.ts](../../src/emitter/emitter.ts) beides zugleich und liefert Strings. Vier Folgen:
+Vorher machte der Emitter beides zugleich und lieferte Strings. Vier Folgen:
 
-- Ein zweites Backend müsste Endrekursion, Vorziehen, Kurzschluss, benannte Argumente und die Listenschleifen nachbauen.
-- Beim Vorziehen fällt dieselbe Entscheidung zweimal: `containsHoistable` sagt voraus, was der Emitter später tut. Irrt es sich,
-  ist die Auswertungsreihenfolge falsch.
+- Ein zweites Backend hätte Endrekursion, Vorziehen, Kurzschluss, benannte Argumente und die Listenschleifen nachbauen müssen.
+- Beim Vorziehen fiel dieselbe Entscheidung zweimal: `containsHoistable` sagte voraus, was der Emitter später tut. Irrte es sich,
+  war die Auswertungsreihenfolge falsch.
 - Wo ein Wert den Typ wechselt, steht nirgends. JS braucht das nicht, C schon.
-- Der Zustand liegt in Modulvariablen (`useTypeInfo`, `hoistContext`, `temporaryCount` …).
+- Der Zustand lag in Modulvariablen (`useTypeInfo`, `hoistContext`, `temporaryCount` …).
 
 **Nicht Ziel:** schnelleres JS, neue Optimierungen, Speicherverwaltung, Layout im Speicher, Falten von Konstanten.
 
@@ -156,7 +156,7 @@ ersten `convert` ein Verpacken, aus dem zweiten ein Auspacken.
 | **Baum mit den drei Regeln** (Empfehlung) | JS bleibt lesbar und so schnell wie heute, das Backend druckt fast eins zu eins | C legt die Reihenfolge der Argumente nicht fest, das C-Backend braucht einen kleinen Durchgang, der Aufrufe in Variablen zieht |
 | Jeder Operand ein Name oder eine Konstante (ANF) | Reihenfolge steht für jedes Backend ausdrücklich da, Referenzzählung wird einfach | JS bekäme für jeden Teilausdruck eine Variable oder müsste sie wieder einsetzen. Dieses Einsetzen wäre neue, fehleranfällige Logik |
 | Sprunggraph mit SSA | beste Grundlage für eigene Optimierungen | JS bräuchte die Schleifen und Verzweigungen zurück. Optimieren können V8 und der C-Compiler selbst |
-| JS-Syntaxbaum ([emitter-js-ast.md](../backlog/emitter-js-ast.md)) | kleinerer Umbau | die Sprachlogik bliebe im JS-Backend |
+| JS-Syntaxbaum im Emitter | kleinerer Umbau | die Sprachlogik bliebe im JS-Backend |
 
 Aus dem Baum lässt sich ANF mechanisch herstellen, umgekehrt nicht ohne Analyse. Deshalb steht der Baum vorn, und das C-Backend macht
 daraus bei Bedarf ANF.
@@ -168,7 +168,7 @@ PureScript übersetzt über einen kleinen funktionalen Kern (CoreFn), an dem auc
 
 ## Was wohin gehört
 
-| Heute im Emitter | Künftig |
+| Früher im Emitter | Jetzt |
 |---|---|
 | Endrekursion, samt Ausnahmen (Closure, Rest-Parameter) | Absenkung |
 | Vorziehen, Ausgänge (`Exit`) | Absenkung. `containsHoistable` entfällt |
@@ -223,39 +223,28 @@ Umgesetzt: `ValueKind` in [branch-dispatch.ts](../../src/checker/branch-dispatch
   Zwischendarstellung gefaltet wird, ist eine eigene Entscheidung: Ein Interpreter dafür wäre eine zweite Umsetzung der Semantik, und das
   wurde beim Falten schon einmal verworfen ([entscheidungen.md](../entscheidungen.md)).
 - **Compilezeit:** Ein Baum mehr je Datei. `npm run bench` misst das Emittieren unter `emit`.
-- **`backlog/emitter-js-ast.md` erledigt sich:** Die Knoten tragen Positionen, und das Backend kennt beim Drucken den Vorrang. Marker und
-  verstreute Klammerregeln entfallen.
 
 ## Schritte
 
-Der neue Weg entsteht neben dem alten und wird erst benutzt, wenn er alles kann. Der alte Emitter ist so lange die Referenz. Ein
-Mischbetrieb mit Knoten, die fertiges JS enthalten, ist verworfen: Er trüge JS-Begriffe in die Schicht, die sie loswerden soll.
+Der neue Weg entstand neben dem alten, der bis zum Umschalten die Referenz war. Schritt 7 ist vorgezogen: `convert` ändert am JS nichts, und
+ohne den alten Emitter ist jede Sprachänderung nur noch an einer Stelle fällig.
 
 1. **Vergleich und Messung (erledigt).** `npm run compare-emitted` vergleicht das JS mit dem eines beliebigen Commits, über yugioh,
-   `jul-examples`, die Fixtures von `bench-runtime` und erzeugte Programme. `npm run bench` misst auch das Emittieren. Ab Schritt 3 kommt
-   der Vergleich der beiden Wege im selben Stand dazu.
+   `jul-examples`, die Fixtures von `bench-runtime` und erzeugte Programme. `npm run bench` misst auch das Emittieren. Ab Schritt 3 kam
+   bis zum Umschalten der Vergleich der beiden Wege im selben Stand dazu.
 2. **Laufzeitarten (A4)** im alten Emitter umstellen (erledigt).
 3. **Gerüst (erledigt):** Knoten, Prüfer, JS-Backend für Konstanten, Variablen, Funktionen, Aufrufe, Records, Listen, Typen als Werte.
    Siehe „Stand“.
 4. **Verzweigung und Vorziehen,** danach **Endrekursion,** danach **Listenschleifen** (erledigt). Siehe „Stand“ und „Probe für C“.
 5. **Rest (erledigt):** Importe, JSON, Tests, `assert`, Coverage, Source Maps, Constant Folding, Messinstrumente. Siehe „Stand“.
 6. **`convert`** an allen Stellen, der Prüfer verlangt ihn ab hier. Dafür bekommt jede Variable einen Typ (siehe „Probe für C“).
-7. **Umschalten und den alten Weg löschen,** im selben Commit. `architektur.md`, `CLAUDE.md` und `backlog/emitter-js-ast.md` nachziehen.
-
-**Maßstab beim Umschalten:** Das JS ist gleich bis auf Namen von Hilfsvariablen und Klammern, jede andere Abweichung ist einzeln
-begründet. Dazu Suite, Soundness und Fuzzer mit mehreren Seeds, yugioh-Tests, Mutationstest auf der Absenkung, `bench-runtime` und die
-yugioh-Suche vorher und nachher.
+7. **Umschalten und den alten Weg löschen (erledigt).** Messung und Entscheidungen stehen in [entscheidungen.md](../entscheidungen.md),
+   „Zwischendarstellung zwischen Checker und Backend“.
 
 ## Stand
 
-`src/lowering/` (Knoten, Absenkung, Prüfer) und `src/emitter/ir-to-js.ts` können alles, was der direkte Weg kann, der Build benutzt sie noch
-nicht. `src/emitter/lowered-emitter.ts` hat dieselben Eingänge wie der direkte Weg, beim Umschalten genügt es, die Aufrufer umzustellen.
-`npm run compare-emitted -- --lowered` vergleicht je Datei mit dem direkten Weg, im Build und mit Prüfungen und Zählern für Tests. Der
-Fuzzer vergleicht mit. Die Tests zu den Meldungen von `assert` und zur Coverage laufen auf beiden Wegen.
-
-**Probe mit umgeschaltetem Stand (29.12.2026, danach zurückgenommen):** Rot waren nur Tests, die den Text des JS vergleichen (rund 200,
-sie sind beim Umschalten anzupassen), und die Zähler-Baseline: Der Checker rechnet `upperBoundOf` 3785 statt 4119 mal, weil das Backend
-Typen seltener fragt. Die Tests von yugioh bestehen, auch mit Coverage, Soundness und Fuzzer sind ohne Fund.
+Der Build geht über `src/lowering/` (Knoten, Absenkung, Prüfer) und `src/emitter/ir-to-js.ts`. Der Prüfer läuft in den Tests und im
+Fuzzer (`scripts/lowering-check.ts`).
 
 Abweichungen von der Skizze oben:
 
@@ -280,7 +269,7 @@ Abweichungen von der Skizze oben:
 - **`measured` umschließt eine Messstelle.** Ob ein Vergleich überhaupt zu zählen ist, weiß erst das Backend.
 - **Listen entstehen über `listBuilder`, `append` und `builtList`.** Eine Liste selbst ändert sich nie.
 
-Gewollt anders als der direkte Weg:
+Gewollt anders als der alte Emitter:
 
 - Benannte Argumente sind nach der Absenkung gewöhnliche, `equal(first = a second = b)` wird also auch zum Operator, und der Empfänger
   wird nicht mehr zweimal übersetzt.
@@ -289,9 +278,8 @@ Gewollt anders als der direkte Weg:
 - Eine Verzweigung auf oberster Ebene oder in der Bedingung eines `assert`, die Anweisungen braucht, wird eine einzige Funktion statt einer
   je Zweig.
 - Der Zähler eines Zweigs steht in der Source Map beim Zweig statt bei der Verzweigung.
-- Ein Wert kommt nur in eine Hilfsvariable, wenn danach Anweisungen laufen und man die Reihenfolge merken könnte. Der direkte Weg legt in
-  so einer Anweisung jeden Aufruf in eine. Der Vergleich setzt solche Hilfsvariablen ein und sieht die Reihenfolge deshalb nicht, die
-  prüft `evaluation-order.test.ts` an erzeugten Programmen, die auf beiden Wegen laufen.
+- Ein Wert kommt nur in eine Hilfsvariable, wenn danach Anweisungen laufen und man die Reihenfolge merken könnte. Der alte Emitter legte in
+  so einer Anweisung jeden Aufruf in eine. Die Reihenfolge prüft `evaluation-order.test.ts` an erzeugten Programmen.
 
 YAML und JSON ohne Typen gehen weiter ohne Syntaxbaum direkt vom Wert zu JS (`emit-file.ts`).
 
@@ -335,17 +323,6 @@ Der Ablauf überträgt sich eins zu eins: `compute` wird eine Deklaration mit Bl
 
 ## Risiken
 
-- **Doppelte Pflege während der Schritte 3 bis 6.** Eine Sprachänderung am Emitter wäre in beiden Wegen fällig. In dieser Zeit
-  sollte daran nichts anderes gebaut werden.
 - **Die Form passt nicht zu C.** Bis zum Durchstich prüft das nur die Probe oben, an einem kleinen Beispiel.
 - **Generische Funktionen:** Ein Wert vom Typ `T` hat nativ keine feste Darstellung. `convert` macht den Übergang am Aufruf sichtbar, ob
   verpackt oder je Typ eine eigene Fassung erzeugt wird, entscheidet das C-Backend.
-
-## Offene Entscheidungen
-
-| Frage | Empfehlung |
-|---|---|
-| Baum oder ANF | Baum mit den drei Regeln |
-| Typ je Wert: Typ des Checkers oder eigene Darstellungstypen | Typ des Checkers. Layouts leitet das native Backend daraus ab, JS braucht sie nicht |
-| Neuer Weg neben dem alten oder Umbau an Ort und Stelle | daneben, mit dem alten als Referenz. Umbau an Ort und Stelle ließe sich nur an den Tests prüfen |
-| Muss das JS gleich bleiben | ja, bis auf Hilfsnamen und Klammern. Verbesserungen kommen danach einzeln und gemessen |

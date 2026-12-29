@@ -3,7 +3,7 @@ import { join, resolve } from 'path';
 import { ParsedDocuments } from '../src/checker/checker.js';
 import { getFileCheckResult } from '../src/checker/check-result.js';
 import { errorInfos } from '../src/compiler-errors.js';
-import { syntaxTreeToJsWithMappings } from '../src/emitter/emitter.js';
+import { emitModule } from '../src/emitter/emitter.js';
 import { createFileSystemHost } from '../src/project/node-host.js';
 import { loadFile } from '../src/project/project-loader.js';
 
@@ -554,7 +554,7 @@ export function compileFixture(file: string): { js: string; runtimeNames: string
 		throw new Error(`${file}: ${errors.map(error => `${error.startRowIndex + 1}: ${error.message}`).join('\n')}`);
 	}
 	// Der Block des Moduls wie im Bundle, die Runtime kommt vom Aufrufer. Die Fixtures importieren nichts.
-	return syntaxTreeToJsWithMappings(getFileCheckResult(parsed), expressions.expressions ?? [], {
+	return emitModule(getFileCheckResult(parsed), expressions.expressions ?? [], {
 		moduleJs: '$$m0',
 		getImportedModule: () => undefined,
 	});

@@ -1,5 +1,14 @@
 import type { IrPosition } from '../lowering/ir.js';
-import type { SourceMapping } from './emitter.js';
+
+/**
+ * Zuordnung einer Stelle im erzeugten JS zu einer Stelle im Quelltext, alles 0-basiert.
+ */
+export interface SourceMapping {
+	generatedLine: number;
+	generatedColumn: number;
+	sourceLine: number;
+	sourceColumn: number;
+}
 
 /**
  * JS als Baum aus Textstücken. Einrückung und Stellen für die Source Map ergeben sich erst beim Ausgeben, wer JS

@@ -108,17 +108,11 @@ Verzweigung, wo nötig mit `crash`.
 
 ## Architektur
 
-### A1 Es gibt keine Schicht zwischen Syntaxbaum und JS (größter Punkt)
+### A1 Es gibt keine Schicht zwischen Syntaxbaum und JS
 
-`emitter.ts` (3628 Zeilen) erzeugt aus dem Syntaxbaum direkt Strings. Darin steckt Sprachlogik, die jedes Ziel braucht:
-Endrekursion als Schleife, Auswertungsreihenfolge und Vorziehen, `and`/`or` kurzschließend, Zuordnung benannter Argumente,
-ausgelassene Argumente, Listenfunktionen als Schleife, Wahl des Branch-Tests, wegfallende `assert`. Ein zweiter Emitter
-müsste alles nachbauen und bei jeder Sprachänderung mitziehen.
-
-**Vorschlag:** eine typisierte Zwischendarstellung mit festgelegter Auswertungsreihenfolge, ohne JS-Begriffe. Der JS-Emitter wird
-zuerst darauf umgestellt, ohne neues Ziel, abgesichert durch Suite, Soundness-Test und `bench-runtime`. Das macht einen Teil von
-[backlog/emitter-js-ast.md](../backlog/emitter-js-ast.md) überflüssig, davor lohnt sich dieser Umbau nicht.
-Ausgearbeitet zusammen mit A2 und A4 in [zwischendarstellung.md](zwischendarstellung.md).
+Erledigt: Die Zwischendarstellung (`src/lowering/`) enthält die Sprachlogik, die jedes Ziel braucht: Endrekursion als Schleife,
+Auswertungsreihenfolge und Vorziehen, `and`/`or` kurzschließend, Zuordnung benannter Argumente, Listenfunktionen als Schleife, Wahl des
+Branch-Tests, wegfallende `assert`. Das JS-Backend (`ir-to-js.ts`) ist das erste und bisher einzige.
 
 ### A2 Übergänge zwischen Typen stehen nirgends
 
@@ -126,7 +120,8 @@ Geht ein Wert von einem Typ in einen anderen über (`Integer` an `Any`, einstell
 muss native verpacken oder die Stelligkeit anpassen. JS braucht nichts davon. Prüfen muss native nichts: Ein unbewiesener Übergang
 (`Any` an `Integer`) ist ein Fehler.
 
-**Vorschlag:** Der Checker schreibt je Übergang Quelle und Ziel ins `CheckResult`, die Zwischendarstellung liest sie dort.
+**Vorschlag:** Der Checker schreibt je Übergang Quelle und Ziel ins `CheckResult`, die Zwischendarstellung liest sie dort. Ausgearbeitet in
+[zwischendarstellung.md](zwischendarstellung.md), Schritt 6.
 
 ### A3 Die core-lib hängt an einer JS-Runtime
 
@@ -177,6 +172,6 @@ Der Plan dafür steht in [r36s-target.md](r36s-target.md).
 ## Vorgeschlagene Reihenfolge
 
 1. A3, Schritt 1 (erledigt).
-2. A1 mit A2 und A4, nur mit JS als Ziel ([zwischendarstellung.md](zwischendarstellung.md)).
+2. A1 und A4 (erledigt), dann A2 ([zwischendarstellung.md](zwischendarstellung.md)), nur mit JS als Ziel.
    Danach über Audit-Punkt 3 entscheiden: Falten auf der Zwischendarstellung statt auf erzeugtem JS.
 3. A5 und A6, dann ein erster nativer Durchstich mit einem Programm ohne Streams, Regex und Netz.

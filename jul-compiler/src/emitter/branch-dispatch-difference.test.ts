@@ -5,7 +5,7 @@ import { parseCode } from '../parser/parser.js';
 import { checkTypes } from '../checker/checker.js';
 import { ErrorCode } from '../compiler-errors.js';
 import { getFileCheckResult } from '../checker/check-result.js';
-import { syntaxTreeToJs } from './emitter.js';
+import { emitModule } from './emitter.js';
 import * as runtime from '../runtime/runtime.js';
 import { standaloneModule } from '../test-util.js';
 
@@ -198,12 +198,12 @@ function getDispatchDifferences(type: string, branches: string, form: EmitForm =
 		callback: getCallbackCode,
 	}[form](type, branches);
 	const parsed = parseCode(code, 'dummy.jul');
-	const referenceJs = syntaxTreeToJs(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule);
+	const referenceJs = emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule).js;
 	checkTypes(parsed, {});
 	// Ein unerreichbarer branch ist nur eine Warnung, und dass der Emitter ihn weglassen darf, ist hier ein eigener Fall.
 	const typeErrors = parsed.checked?.errors.filter(error => error.code !== ErrorCode.unreachableBranch);
 	expect(typeErrors, 'Typfehler').to.deep.equal([]);
-	const dispatchJs = syntaxTreeToJs(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule);
+	const dispatchJs = emitModule(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule).js;
 	expect(dispatchJs, 'kein Dispatch emittiert').not.to.contain('_branch(');
 	switch (form) {
 		case 'statement':

@@ -1,7 +1,7 @@
 # Source Maps: spätere Stufen
 
 Heute bildet die Map des Bundles jedes Statement auf seinen Anfang in der `.jul`-Datei ab (siehe
-„Source Maps auf Statement-Ebene über Marker“ in [entscheidungen.md](../entscheidungen.md)). Hier
+„Source Maps auf Statement-Ebene“ in [entscheidungen.md](../entscheidungen.md)). Hier
 stehen Ausbaustufen ohne Entscheidung.
 
 ## Stream-Testquellen und Stream-Inspektor
@@ -29,10 +29,9 @@ zuordnen.
 
 ## Mapping auf Ausdrucksebene
 
-Marker zusätzlich in `expressionToJs` für Aufrufe, Referenzen und Literale setzen. Das bringt
-Spalten-Breakpoints und genaue Fehlerstellen in verschachtelten Aufrufen. Bewusst zuordnen muss man
-dabei synthetisierten Code (`branchDispatchToJs`, `namedArgumentsToDirectCallJs`, die Arrow-Hülle um
-ein nicht triviales Branching-Argument). Erst angehen, wenn Breakpoints pro Zeile im Alltag zu grob
+Bisher trägt nur jede Anweisung der Zwischendarstellung eine Position. Sie zusätzlich an Aufrufe, Referenzen
+und Literale zu schreiben, bringt Spalten-Breakpoints und genaue Fehlerstellen in verschachtelten Aufrufen.
+Bewusst zuordnen muss man dabei, was die Absenkung selbst erzeugt (Tests einer Verzweigung, Hilfsvariablen). Erst angehen, wenn Breakpoints pro Zeile im Alltag zu grob
 sind.
 
 ## Werte im Debugger in JUL-Schreibweise

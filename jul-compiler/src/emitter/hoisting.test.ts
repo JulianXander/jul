@@ -1,8 +1,8 @@
 import { expect } from 'chai';
-import { compileF, type JulFunction } from './emit-test-util.js';
+import { compileF } from './emit-test-util.js';
 
 /**
- * Vorziehen aus Ausdrücken (HoistContext im Emitter): Schleifen, branchings und Aufrufe werden vor die Anweisung
+ * Vorziehen aus Ausdrücken (Place.statements in lower.ts): Schleifen, branchings und Aufrufe werden vor die Anweisung
  * gezogen, in der sie stehen. Die Tests führen den erzeugten Code aus und prüfen über `say` (protokolliert sein
  * Argument und gibt es zurück) die Reihenfolge der Auswertung und dass bedingt ausgewertete Teile (zweiter
  * Operand von and/or, ein Arm eines branchings) nur bei Bedarf laufen.
@@ -10,23 +10,18 @@ import { compileF, type JulFunction } from './emit-test-util.js';
 
 type Run = (...args: unknown[]) => { result: unknown; said: unknown[]; };
 
-/** Führt f mit `say` als erstem Argument aus, direkt emittiert und über die Zwischendarstellung. js stammt vom direkten Weg. */
+/** Führt f mit `say` als erstem Argument aus. */
 function compileWithSay(code: string): { js: string; run: Run; } {
-	const { direct, lowered } = compileF(code);
-	const runF = (f: JulFunction, args: unknown[]): ReturnType<Run> => {
-		const said: unknown[] = [];
-		const say = (value: unknown): unknown => {
-			said.push(value);
-			return value;
-		};
-		return { result: f(say, ...args), said: said };
-	};
+	const { js, f } = compileF(code);
 	return {
-		js: direct.js,
+		js: js,
 		run: (...args) => {
-			const result = runF(direct.f, args);
-			expect(runF(lowered.f, args), 'über die Zwischendarstellung').to.deep.equal(result);
-			return result;
+			const said: unknown[] = [];
+			const say = (value: unknown): unknown => {
+				said.push(value);
+				return value;
+			};
+			return { result: f(say, ...args), said: said };
 		},
 	};
 }
@@ -40,7 +35,7 @@ describe('Emitter Vorziehen aus Ausdrücken: Reihenfolge der Auswertung', () => 
 			(t: Text) => say(2)
 			() => say(3)
 	)`);
-		expect(js, 'branching nicht vorgezogen').to.contain('_branchingOut');
+		expect(js, 'branching nicht vorgezogen').to.contain('_result$');
 		expect(run('a')).to.deep.equal({ result: 3, said: [1, 2] });
 		expect(run(undefined)).to.deep.equal({ result: 4, said: [1, 3] });
 	});
@@ -50,7 +45,7 @@ describe('Emitter Vorziehen aus Ausdrücken: Reihenfolge der Auswertung', () => 
 		say(1)
 		xs.map((value) => say(value)).length()
 	)`);
-		expect(js, 'Schleife nicht vorgezogen').to.contain('_listOut');
+		expect(js, 'Schleife nicht vorgezogen').to.contain('_result$');
 		expect(run([5, 6])).to.deep.equal({ result: 3, said: [1, 5, 6] });
 	});
 	it('die Liste von aggregate läuft vor einem vorgezogenen Startwert', () => {
@@ -83,7 +78,7 @@ describe('Emitter Vorziehen aus Ausdrücken: bedingt ausgewertete Positionen', (
 			(t: Text) => say(true)
 			() => say(false)
 	)`);
-		expect(js, 'and nicht in Anweisungen aufgelöst').to.contain('if (_t');
+		expect(js, 'and nicht in Anweisungen aufgelöst').to.match(/if \(_\w+\$\d+\)/);
 		expect(run('a', false)).to.deep.equal({ result: false, said: [false] });
 		expect(run('a', true)).to.deep.equal({ result: true, said: [true, true] });
 		expect(run(undefined, true)).to.deep.equal({ result: false, said: [true, false] });
@@ -95,7 +90,7 @@ describe('Emitter Vorziehen aus Ausdrücken: bedingt ausgewertete Positionen', (
 			(t: Text) => say(true)
 			() => say(false)
 	)`);
-		expect(js, 'or nicht in Anweisungen aufgelöst').to.contain('if (!_t');
+		expect(js, 'or nicht in Anweisungen aufgelöst').to.match(/if \(!_\w+\$\d+\)/);
 		expect(run('a', true)).to.deep.equal({ result: true, said: [true] });
 		expect(run('a', false)).to.deep.equal({ result: true, said: [false, true] });
 	});

@@ -10,6 +10,30 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Zwischendarstellung zwischen Checker und Backend (29.12.2026)
+
+- **Angenommen** (umgesetzt, offen ist nur `convert`, siehe [wip/zwischendarstellung.md](wip/zwischendarstellung.md)). Der geprüfte Syntaxbaum
+  wird in einen eigenen Baum abgesenkt (`lowering/`), aus dem das Backend JS schreibt (`ir-to-js.ts`). Der Emitter, der direkt aus dem
+  Syntaxbaum Strings zusammensetzte, ist gelöscht.
+- **Begründung:** Endrekursion, Vorziehen, Kurzschluss, benannte Argumente und Listenschleifen braucht jedes Ziel, im alten Emitter waren sie mit
+  JS-Text verwoben. Er entschied außerdem zweimal, ob ein Ausdruck Anweisungen braucht, und wo das nicht übereinstimmte, lief der Code
+  in falscher Reihenfolge.
+- **Form:** ein Baum aus Anweisungen und Ausdrücken. Ein Ausdruck enthält nie eine Anweisung, ausgewertet wird von links nach rechts, jeder
+  Wert trägt den Typ des Checkers. Variablen sind Objekte, Namen vergibt das Backend.
+- **Verworfen: jeder Operand ein Name oder eine Konstante (ANF).** JS bekäme für jeden Teilausdruck eine Variable oder müsste sie wieder
+  einsetzen. Aus dem Baum lässt sich ANF für ein natives Backend mechanisch herstellen, umgekehrt nicht.
+- **Verworfen: Sprunggraph mit SSA.** JS bräuchte Schleifen und Verzweigungen zurück, optimieren können V8 und der C-Compiler selbst.
+- **Verworfen: nur ein JS-Syntaxbaum im Emitter.** Der kleinere Umbau, aber die Sprachlogik bliebe im JS-Backend. Seine Vorteile gibt es
+  auch so: Klammern setzt das Backend nach Vorrang, Stellen für die Source Map trägt der Baum, Markerzeichen im Text sind weg. Ein roher
+  JS-Baum für Optimierungen nach dem Emittieren fehlt weiter, bisher braucht ihn nichts.
+- **Verworfen: Mischbetrieb mit Knoten, die fertiges JS enthalten.** Er trüge JS in die Schicht, die es loswerden soll. Der neue Weg entstand
+  neben dem alten und wurde bis zum Umschalten je Anweisung mit ihm verglichen.
+- **Gleich geblieben ist das JS** bis auf Namen von Hilfsvariablen und Klammern. Gewollt anders: Benannte Argumente werden auch zum Operator,
+  Endrekursion wird auch mit Listenschleife im Rumpf oder mit Empfänger zur Schleife, und eine Verzweigung auf oberster Ebene, die Anweisungen
+  braucht, wird eine Funktion statt einer je Zweig.
+- **Messung** (alt gegen neu, abwechselnd): yugioh-Suche −0,8 % (95 %: −3,3 bis +2,4 %) bei gleichen Entscheidungen, `bench-runtime` im Mittel
+  −1,0 %, Emittieren von yugioh 123 ms wie vorher.
+
 ## Zugriff auf `Any` ist ein Fehler (29.12.2026)
 
 - **Angenommen** (umgesetzt, JUL5012). `a/name`, `a/1` und `(name) = a` sind Fehler, wenn über `a` nichts bekannt ist, auch bei einem
@@ -941,7 +965,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Idee:** Ins Bundle kommt nur der Teil der Runtime, den das Programm erreicht. Der Compiler
   entscheidet das selbst, statt es dem Tree-Shaking eines fremden Bundlers zu überlassen.
 - **Umsetzung:** `shakeRuntime` zerlegt `runtime.js` mit dem TS-Parser in Deklarationen und behält
-  die, die von den Runtime-Namen der Module aus erreichbar sind (`getUsedRuntimeNames` je Modul).
+  die, die von den Runtime-Namen der Module aus erreichbar sind (`EmittedModule.runtimeNames` je Modul).
   Erreichbarkeit geht nach Namen, das schätzt nach oben ab. Eine weggelassene Deklaration wird durch
   ihre Zeilenumbrüche ersetzt, die Map der Runtime gilt weiter.
 - **Voraussetzung:** Die Runtime hat beim Laden keine Seiteneffekte, jeder Aufruf auf oberster Ebene
@@ -956,7 +980,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Weiter offen:** Runtime in Module aufteilen oder als Paket referenzieren
   ([backlog/runtime-linking.md](backlog/runtime-linking.md)).
 
-## Source Maps auf Statement-Ebene über Marker
+## Source Maps auf Statement-Ebene
 
 - **26.09.2026, angenommen** (umgesetzt, seit dem eigenen Bundler aus den Zuordnungen aller Module in
   einem Durchgang).
@@ -965,12 +989,9 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Mapping auf Statement-Ebene:** jeder Ausdruck auf oberster Ebene und in einem Funktionsrumpf, auf
   seinen Anfang. Das reicht für die richtige Zeile im Stacktrace und Breakpoints pro Zeile. Ausdrucksebene
   ist eine spätere Stufe ([backlog/source-maps.md](backlog/source-maps.md)).
-- **Marker im erzeugten String, verworfen: `SourceNode`.** Der Emitter setzt Strings zusammen. Mit
-  `SourceNode` müsste jede Funktion des Emitters statt eines Strings einen Knoten liefern, damit eine
-  Position durch alle umgebenden Strings getragen wird. Stattdessen schreibt der Emitter an jeden
-  Statement-Anfang einen Marker `\u0001<row>:<column>\u0002`, ein Durchlauf über den fertigen String
-  entfernt die Marker und liefert die Zuordnungen (`extractSourceMappings`). Die Steuerzeichen kommen
-  in gültigem JS nur in String-Literalen vor, und dort escapt der Emitter sie.
+- **Die Stellen trägt der Baum:** Jede Anweisung der Zwischendarstellung hat ihre Position, die Zuordnungen
+  entstehen beim Ausgeben (`js-printer.ts`). Bis 29.12.2026 schrieb der Emitter Strings und darin Markerzeichen,
+  die ein zweiter Durchlauf wieder entfernte.
 - **Im Build eine `.map`-Datei neben dem Bundle, im Testlauf inline**, weil der Testlauf nichts schreibt.
   Für Stacktraces im Build braucht Node `--enable-source-maps`, bei `cli: true` steht es im Shebang
   (`#!/usr/bin/env -S node --enable-source-maps`).
@@ -1036,10 +1057,8 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   Erzeugung), `Object.defineProperty(fn, 'name', …)` (352 Bytes je Closure, wirkt nicht im CPU-Profil),
   Namen nur in einem Profiling-Build (gemessen würde ein anderes Bundle). Ebenso ein Schalter in
   `EmitOptions`: Die Emitter-Tests prüften dann eine Ausgabe, die es im Build nie gibt.
-- **Bekannte Lücken:** Ist bei benannten Argumenten (`((_arg0, …) => f(…))(…)`) die aufgerufene Funktion
-  selbst ein Literal, steht ihre Zuweisung im Arrow, die Deklaration außen: korrekt, nur eingefangen
-  (Kontext statt Register), selten, nicht gemessen. Die Modulfunktionen fremder Module im Bundle bleiben ohne Namen.
-- **Verweise:** `reserveFunctionName` und `withFunctionNameScope` in `emitter.ts`, Tests im Abschnitt
+- **Bekannte Lücke:** Die Modulfunktionen fremder Module im Bundle bleiben ohne Namen.
+- **Verweise:** `createFunctionName` in `ir-to-js.ts`, Tests im Abschnitt
   „Namen anonymer Funktionen“ in `emitter.test.ts`, yugioh `docs/jul-findings.md` Finding 93.
 
 ## Branching: `?` am Zeilenende hinter den Argumenten

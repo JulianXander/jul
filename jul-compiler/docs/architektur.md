@@ -12,23 +12,23 @@ flowchart TB
 		direction LR
 		parse["parsen (parser/)"] --> deps[Importe laden] --> check["prüfen (checker/)"]
 		deps -- je Import --> parse
-		check -. Constant Folding .-> translator["Übersetzer (emitter/, über initCoreLib)"]
+		check -. Constant Folding .-> translator["Übersetzer (lowering/ und emitter/, über initCoreLib)"]
 	end
 	subgraph build[Ausgabe erzeugen]
 		direction LR
-		emitFile["JS je Modul (emitter/)"] --> bundler["bündeln (emitter/)"] --> output[JS-Bundle]
+		lower["absenken je Modul (lowering/)"] --> emitFile["JS je Modul (emitter/)"] --> bundler["bündeln (emitter/)"] --> output[JS-Bundle]
 		runtime[runtime/] -.-> bundler
 	end
 	load -- ParsedDocuments --> build
 ```
 
 Pro Datei: parsen, Abhängigkeiten rekursiv laden, prüfen. Erst wenn alle Dateien geladen sind, wird
-emittiert und gebündelt. Den Einstieg bildet immer `loadFile` (`project/project-loader.ts`), derselbe
+jede in die Zwischendarstellung abgesenkt, daraus JS erzeugt und gebündelt. Den Einstieg bildet immer `loadFile` (`project/project-loader.ts`), derselbe
 Weg für CLI, Language Server, Playground, Bench und Tests. Wer `loadFile` aufruft, entscheidet, ob
 danach emittiert wird: der Language Server nie, `jul check` nie, `jul`, `jul test` und der
 Playground auch bei Fehlern im Code.
 
-Zwischen den Schritten liegen drei Datenstrukturen:
+Zwischen den Schritten liegen vier Datenstrukturen:
 
 - **`ParsedFile`** (`syntax-tree.ts`): der Syntaxbaum einer Datei, mit Ids, die der Parser je Datei
   vergibt. Nach dem Parsen unverändert.
@@ -37,6 +37,10 @@ Zwischen den Schritten liegen drei Datenstrukturen:
   `ParsedFile.checkResult` an der Datei, ein neuer Lauf (`recheckFile`) ersetzt es ohne Neuparsen.
 - **`ParsedDocuments`**: alle geladenen Dateien nach Pfad. Der Checker liest darüber die
   Ergebnisse importierter Dateien, der Bundler die Module.
+- **`IrModule`** (`lowering/ir.ts`): die Zwischendarstellung einer Datei, ein Baum aus Anweisungen und
+  Ausdrücken. Die Sprachlogik ist darin entschieden: Reihenfolge der Auswertung, Verzweigungen,
+  Endrekursion, Listenschleifen, Zuordnung der Argumente. Dem Backend bleiben Namen, Klammern und die
+  Wahl der Operatoren. Sie lebt nur, bis das JS der Datei erzeugt ist.
 
 ## Bausteine quer zur Pipeline
 
@@ -45,9 +49,9 @@ des Constant Folding, die Typalgebra nutzen zu viele Stellen für einen Pfeil:
 
 - **Typalgebra** (`checker/type-algebra.ts`): die Typen zur Compilezeit (`CompileTimeType`) und die
   Operationen darauf, etwa Teilmenge (`subtypeRelation`), Vereinigung, Schnitt, Feldzugriff und
-  Darstellung als Text. Der Checker rechnet mit ihr, der Emitter entscheidet mit ihr über die
-  Emission (etwa ob ein Operand laut Typ sicher ein Integer ist), der Language Server zeigt mit ihr
-  Typen in Hover und Completion an. Damit alle drei sie direkt nutzen können, importiert sie nichts aus
+  Darstellung als Text. Der Checker rechnet mit ihr, Absenkung und Emitter entscheiden mit ihr über das
+  erzeugte JS (etwa ob ein Operand laut Typ sicher ein Integer ist), der Language Server zeigt mit ihr
+  Typen in Hover und Completion an. Damit alle sie direkt nutzen können, importiert sie nichts aus
   `checker.ts`. Ihre Konzepte und Invarianten stehen in [typsystem.md](typsystem.md).
 - **Constant Folding** (`checker/constant-folding.ts`): Der Checker berechnet Werte schon zur
   Compilezeit, wenn alle Eingaben bekannt sind, und das Ergebnis wird zum Literaltyp. Für
@@ -63,8 +67,8 @@ des Constant Folding, die Typalgebra nutzen zu viele Stellen für einen Pfeil:
 | `parser/` | Quelltext → Syntaxbaum. JUL zeilen- und einrückungsbasiert, dazu `.json`, `.yaml`, `.ts` und `.js` in denselben Baum. Anweisungen in Kommentaren (`#ignore`). |
 | `project/` | Laden eines Projekts: `loadFile`/`recheckFile`, Auflösen von Importen (`module-resolver.ts`), der `ProjectHost` als einziger Zugang zu Dateien. `node-host.ts` ist der Host fürs Dateisystem, `createInMemoryHost` der für Tests und Browser. |
 | `checker/` | Typprüfung und alles, was dafür am Typ hängt: Typalgebra, Branch-Dispatch, Constant Folding, Stream-Lebensdauer, Regex-Analyse, Referenzindex für den Language Server. |
-| `lowering/` | Syntaxbaum + `CheckResult` → Zwischendarstellung (`ir.ts`), in der die Sprachlogik für jedes Backend schon entschieden ist, dazu ihr Prüfer. Im Aufbau, der Build benutzt sie noch nicht ([wip/zwischendarstellung.md](wip/zwischendarstellung.md)). |
-| `emitter/` | Syntaxbaum + `CheckResult` → JS je Modul (`emitter.ts`, `emit-file.ts`), Bündeln samt Importen fremder Module (`bundler.ts`). Daneben im Aufbau: Zwischendarstellung → JS (`ir-to-js.ts`). |
+| `lowering/` | Syntaxbaum + `CheckResult` → Zwischendarstellung (`ir.ts`), in der die Sprachlogik für jedes Backend schon entschieden ist, dazu ihr Prüfer (`verify-ir.ts`, nur in Tests und Fuzzer). |
+| `emitter/` | Zwischendarstellung → JS (`ir-to-js.ts`), der Weg dorthin je Modul (`emitter.ts`, `emit-file.ts`), Bündeln samt Importen fremder Module (`bundler.ts`). |
 | `runtime/` | `runtime.ts` (Laufzeit-Helper und Builtins), `test-runtime.ts`, `core-lib.jul` (Standardbibliothek in JUL), `runtime-shaking.ts` (schneidet die Runtime aufs Benutzte zu). |
 | `testing/` | Bausteine für `jul test`, die auch im Browser laufen: Coverage, Stack-Positionen. |
 | `formatter/` | Formatieren von Klammerlisten, genutzt vom Language Server. |

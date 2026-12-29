@@ -8,8 +8,7 @@ import { parseCode } from '../parser/parser.js';
 import '../project/node-host.js';
 import * as runtime from '../runtime/runtime.js';
 import { standaloneModule } from '../test-util.js';
-import { syntaxTreeToJs } from './emitter.js';
-import { emitLowered } from './lowered-emitter.js';
+import { emitModule } from './emitter.js';
 
 /** Für Tests, die das erzeugte JS ausführen */
 
@@ -20,20 +19,14 @@ export interface CompiledF {
 	f: JulFunction;
 }
 
-/** Kompiliert den Code mit Typinformation und liefert f daraus, direkt emittiert und über die Zwischendarstellung */
-export function compileF(code: string): { direct: CompiledF; lowered: CompiledF; } {
+/** Kompiliert den Code mit Typinformation und liefert f daraus */
+export function compileF(code: string): CompiledF {
 	const parsed = parseCode(code, 'dummy.jul');
 	checkTypes(parsed, {});
 	const errors = parsed.checked!.errors.filter(({ code: errorCode }) => errorInfos[errorCode].severity === 'error');
 	expect(errors, 'Typfehler').to.deep.equal([]);
-	const checkResult = getFileCheckResult(parsed);
-	const expressions = parsed.checked!.expressions!;
-	const directJs = syntaxTreeToJs(checkResult, expressions, standaloneModule);
-	const loweredJs = emitLowered(checkResult, expressions, standaloneModule).js;
-	return {
-		direct: { js: directJs, f: evaluateF(directJs) },
-		lowered: { js: loweredJs, f: evaluateF(loweredJs) },
-	};
+	const { js } = emitModule(getFileCheckResult(parsed), parsed.checked!.expressions!, standaloneModule);
+	return { js: js, f: evaluateF(js) };
 }
 
 const runtimeEntries = Object.entries(runtime);

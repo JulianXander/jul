@@ -61,8 +61,6 @@ export interface LoweringOptions {
 	/** Für jul test --coverage: Jedes Funktionsliteral zählt, wie oft es läuft. */
 	coverage?: boolean;
 	measurements?: readonly Measurement[];
-	/** Die Definitionen der ganzen Datei, wenn nur ein Teil davon abgesenkt wird */
-	fileExpressions?: readonly ParseExpression[];
 }
 
 export type Measurement = Extract<IrExpression, { kind: 'measured'; }>['measurement'];
@@ -111,7 +109,7 @@ export function lowerModule(checkResult: CheckResult, expressions: readonly Pars
 		measurements: options.measurements ?? [],
 	};
 	const scope = new Scope();
-	defineVariables(options.fileExpressions ?? expressions, scope);
+	defineVariables(expressions, scope);
 	const lastExpression = julHasDefaultExport([...expressions])
 		? expressions.at(-1)
 		: undefined;

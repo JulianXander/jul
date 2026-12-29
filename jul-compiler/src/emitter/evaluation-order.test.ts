@@ -238,15 +238,11 @@ function runF(f: JulFunction, x: number): unknown {
 const checkProperty = createPropertyCheck(seed => ({ program: createProgramFactory(seed) }), ({ code }: Program) => code, 100);
 
 describe('Reihenfolge der Auswertung', () => {
-	it('direkt emittiert und über die Zwischendarstellung wie geschrieben', () => {
+	it('wie geschrieben', () => {
 		checkProperty(({ program }) => {
 			const { code, evaluate } = program();
-			const { direct, lowered } = compileF(code);
-			return [0, 1].every(x => {
-				const expected = JSON.stringify(evaluate([x]));
-				return JSON.stringify(runF(direct.f, x)) === expected
-					&& JSON.stringify(runF(lowered.f, x)) === expected;
-			});
+			const { f } = compileF(code);
+			return [0, 1].every(x => JSON.stringify(runF(f, x)) === JSON.stringify(evaluate([x])));
 		});
 	});
 });

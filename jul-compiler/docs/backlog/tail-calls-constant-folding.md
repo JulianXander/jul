@@ -4,8 +4,8 @@ Idee, keine Entscheidung.
 
 ## Kontext
 
-Der Emitter schreibt einen Selbstaufruf in Tail-Position als `while (true)`-Schleife (siehe
-`analyzeTailCalls` in [emitter.ts](../../src/emitter/emitter.ts)), JS führt keine Tail Calls selbst
+Die Absenkung macht aus einem Selbstaufruf in Tail-Position eine Schleife
+([tail-calls.ts](../../src/lowering/tail-calls.ts)), JS führt keine Tail Calls selbst
 aus. Das gilt nur für die Emission einer ganzen Datei. Das constant folding im Checker emittiert
 Nutzerfunktionen über `functionLiteralToEvaluableJs` ohne Typinformation und ohne diese Umformung:
 Jeder rekursive Schritt läuft über den budgetierten `_createFunction`-Wrapper und verbraucht einen

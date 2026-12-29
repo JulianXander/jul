@@ -4,12 +4,13 @@ import { getOperands } from './ir-util.js';
 /**
  * Prüft die Zwischendarstellung einer Datei ohne Fehler: Variablen sind definiert, bevor ihr Wert gebraucht wird, jeder
  * Weg durch eine Funktion endet mit return oder restart, jeder Weg durch ein compute weist seine Variable zu, Sprünge
- * haben ein Ziel, jeder Name ohne Definition ist ein Builtin, jeder Wert hat einen Typ, und es gibt keine Lücken. Läuft in den Tests und beim Vergleich der Emitter, nicht im Build.
+ * haben ein Ziel, jeder Name ohne Definition ist ein Builtin, jeder Wert hat einen Typ, und es gibt keine
+ * Lücken. Läuft in den Tests und im Fuzzer, nicht im Build.
  */
 export function findIrProblems(module: IrModule, options: IrVerifyOptions): string[] {
 	const problems: string[] = [];
 	const scope = new VerifyScope(module.statements.flatMap(getDefinedVariables), createFlow(undefined, []));
-	const verifier: Verifier = { problems: problems, isBuiltin: options.isBuiltin, isOuterName: options.isOuterName ?? (() => false), unusedCounterIds: new Set(module.counterIds) };
+	const verifier: Verifier = { problems: problems, isBuiltin: options.isBuiltin, unusedCounterIds: new Set(module.counterIds) };
 	verifyStatements(module.statements, scope, verifier);
 	if (module.value) {
 		verifyExpression(module.value.expression, scope, verifier);
@@ -23,14 +24,11 @@ export function findIrProblems(module: IrModule, options: IrVerifyOptions): stri
 
 export interface IrVerifyOptions {
 	isBuiltin: (name: string) => boolean;
-	/** Der Name einer Definition der Datei, wenn module nur ein Ausschnitt davon ist */
-	isOuterName?: (name: string) => boolean;
 }
 
 interface Verifier {
 	readonly problems: string[];
 	readonly isBuiltin: (name: string) => boolean;
-	readonly isOuterName: (name: string) => boolean;
 	readonly unusedCounterIds: Set<number>;
 	/** In der Bedingung eines assert die Ids, die sie sich noch nicht gemerkt hat */
 	readonly unrecordedIds?: Set<number>;
@@ -260,17 +258,13 @@ function verifyBuilder(builder: IrVariable, scope: VerifyScope, verifier: Verifi
 	}
 }
 
-function verifyVariable(variable: IrVariable, scope: VerifyScope, { problems, isOuterName }: Verifier): void {
+function verifyVariable(variable: IrVariable, scope: VerifyScope, { problems }: Verifier): void {
 	if (scope.isInitialized(variable)) {
 		return;
 	}
-	if (scope.isDefined(variable)) {
-		problems.push(`variable ${variable.name} is used before its definition`);
-		return;
-	}
-	if (variable.name === undefined || variable.isGenerated || !isOuterName(variable.name)) {
-		problems.push(`variable ${variable.name} is not defined`);
-	}
+	problems.push(scope.isDefined(variable)
+		? `variable ${variable.name} is used before its definition`
+		: `variable ${variable.name} is not defined`);
 }
 
 function verifyExpression(expression: IrExpression, scope: VerifyScope, verifier: Verifier): void {

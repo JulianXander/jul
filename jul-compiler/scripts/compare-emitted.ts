@@ -4,10 +4,9 @@ import { join, resolve } from 'path';
 import { pathToFileURL } from 'url';
 import { parseArgs } from 'util';
 
-import { compareLowered, type LoweredComparison } from './compare-lowered.js';
 import { describeJsDifference, getJsDifference } from './js-difference.js';
-import { createFileSystemHost } from '../src/project/node-host.js';
-import { createInMemoryHost } from '../src/project/project-loader.js';
+// Lädt die core-lib, aus der createProgramGenerator die Builtins kennt
+import '../src/project/node-host.js';
 import { createProgramGenerator, programToCode } from './soundness-programs.js';
 
 /**
@@ -17,7 +16,6 @@ import { createProgramGenerator, programToCode } from './soundness-programs.js';
  *
  * Aufruf: npm run compare-emitted [-- Optionen] [ordner…]
  *   --against HEAD     der frühere Stand, ein beliebiger Commit
- *   --lowered          statt mit einem früheren Stand den Weg über die Zwischendarstellung mit dem direkten, siehe unten
  *   --programs 1000    Zahl der Programme aus dem Soundness-Generator
  *   --seed 42          ihr Seed
  *   --show 5           so viele Unterschiede zeigen
@@ -25,9 +23,6 @@ import { createProgramGenerator, programToCode } from './soundness-programs.js';
  * Ohne Ordner: jul-examples, die Fixtures von bench-runtime und yugioh, falls vorhanden. Beide Stände prüfen und
  * emittieren selbst, eine Änderung am Checker zeigt sich also auch. Der frühere Stand liegt derweil unter
  * .compare-emitted. Was als gleich zählt, steht in js-difference.ts. Exit-Code 1 bei Unterschieden.
- *
- * Mit --lowered je Datei, bei einem Unterschied je Anweisung auf oberster Ebene, im Build und mit Prüfungen und Zählern
- * für Tests, dazu die Prüfung der Zwischendarstellung (verify-ir.ts).
  */
 
 //#region Compilerstände
@@ -219,7 +214,6 @@ async function main(): Promise<void> {
 	const { values, positionals } = parseArgs({
 		options: {
 			against: { type: 'string', default: 'HEAD' },
-			lowered: { type: 'boolean', default: false },
 			programs: { type: 'string', default: '1000' },
 			seed: { type: 'string', default: '42' },
 			show: { type: 'string', default: '5' },
@@ -237,18 +231,6 @@ async function main(): Promise<void> {
 	const programs = Object.fromEntries(Array.from({ length: Number(values.programs) }, (_, index) =>
 		[`programm-${index}.jul`, programToCode(createProgram())]));
 	const programsName = `erzeugte Programme, Seed ${values.seed}`;
-	if (values.lowered) {
-		const comparisons = [
-			...folders.map((folder): [string, LoweredComparison] =>
-				[folder, compareLowered(findJulFiles(folder), createFileSystemHost({ platforms: ['node'] }))]),
-			[programsName, compareLowered(Object.keys(programs), createInMemoryHost(programs))] as const,
-		];
-		for (const [name, { outputCount, equalCount, improvedCount, differences }] of comparisons) {
-			console.log(`${name}: ${outputCount} Ausgaben, ${equalCount} gleich, ${improvedCount} gewollt anders, ${differences.length} verschieden`);
-		}
-		showDifferences(comparisons.flatMap(([, comparison]) => comparison.differences), Number(values.show));
-		return;
-	}
 	rmSync(workFolder, { recursive: true, force: true });
 	let comparisons: [string, Comparison][];
 	try {

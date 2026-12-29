@@ -12,7 +12,7 @@ let ts: typeof typescript;
 
 /**
  * runtime.js ohne die Definitionen, die von `usedNames` aus nicht erreichbar sind. `usedNames` sind
- * die Runtime-Namen, die die emittierten Dateien importieren (getUsedRuntimeNames).
+ * die Runtime-Namen, die die emittierten Dateien brauchen (EmittedModule.runtimeNames).
  *
  * Voraussetzung: Die Runtime hat beim Laden keine Seiteneffekte, jede Anweisung auf oberster Ebene
  * ist eine Deklaration (scripts/check-runtime-purity.mjs). Nur dann ist es sicher, eine Deklaration

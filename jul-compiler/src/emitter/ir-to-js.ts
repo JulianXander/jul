@@ -19,7 +19,6 @@ import * as runtime from '../runtime/runtime.js';
 import * as testRuntime from '../runtime/test-runtime.js';
 import { builtinFloat, builtinInteger, type CompileTimeType } from '../syntax-tree.js';
 import { escapeReservedJsVariableName, Extension } from '../util.js';
-import type { BundleEmitOptions, SourceMapping } from './emitter.js';
 import { branchTestToJs } from './js-branch-dispatch.js';
 import {
 	floatArithmeticOperators,
@@ -31,7 +30,7 @@ import {
 	mayProduceNegativeZero,
 	primitiveType,
 } from './js-operators.js';
-import { block, commaSeparated, getFirstCharacter, indent, join, type Js, line, printJs } from './js-printer.js';
+import { block, commaSeparated, getFirstCharacter, indent, join, type Js, line, printJs, type SourceMapping } from './js-printer.js';
 import { escapeStringForBacktickJs, fractionToJs, integerToJs, regexSourceToJs, stringToJs } from './js-text.js';
 import { getTsConversionSpec } from './ts-conversion.js';
 
@@ -39,6 +38,40 @@ import { getTsConversionSpec } from './ts-conversion.js';
  * Das JS-Backend der Zwischendarstellung (lowering/ir.ts). Hier fallen nur Entscheidungen, die für JS eigen sind:
  * Namen, Klammern, und welche Builtins mit welchen Operandentypen ein JS-Operator werden.
  */
+
+/**
+ * Wie das Modul im Bundle steht (Bundler): in einem eigenen Block, seine Namen bleiben darin lokal
+ * und brauchen keine Umbenennung. Nach außen geht nur moduleJs, als var, die aus dem Block
+ * hinausreicht: der Wert einer Datei mit Wert, sonst ein Objekt aller Definitionen. Statt import
+ * stehen Bindungen an die Module, die im Bundle davor stehen, am Anfang des Blocks, wie ES-Module
+ * ihre Importe vor dem übrigen Code auswerten. Die Runtime steht im Bundle außerhalb der Blöcke,
+ * ihre Namen sind dort frei.
+ */
+export interface BundleEmitOptions {
+	/**
+	 * Die Bindung, unter der das Modul seinen Wert ablegt. Muss mit $$ beginnen, so heißt kein Name,
+	 * den der Emitter erzeugt: Ein JUL-Name beginnt mit einem Buchstaben, ein Hilfsname mit _, eine
+	 * anonyme Funktion auf oberster Ebene mit $ und einem Buchstaben (createFunctionName). Damit
+	 * verdeckt kein Name im Block die Bindungen anderer Module.
+	 */
+	moduleJs: string;
+	/**
+	 * Zum Pfad wie im import: wie das Modul im Bundle erreichbar ist. Ein JUL-Modul über seine
+	 * Bindung (das Objekt seiner Definitionen bzw. sein Wert), ein fremdes Modul über seine Exporte
+	 * (foreign, der default-Export ist dann ein Feld, falls es einen hat). undefined, wenn die Datei
+	 * nicht geladen wurde, der Import bindet dann undefined.
+	 */
+	getImportedModule: (importedPath: string) => ImportedModule | undefined;
+}
+
+export interface ImportedModule {
+	js: string;
+	foreign: boolean;
+	/**
+	 * ParsedFile.hasDefaultExport: Ein Wertimport aus fremdem Code bindet dann den default-Export.
+	 */
+	hasDefaultExport: boolean;
+}
 
 export interface EmittedModule {
 	js: string;

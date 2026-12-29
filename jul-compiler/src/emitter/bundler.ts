@@ -8,7 +8,7 @@ import { shakeRuntime } from '../runtime/runtime-shaking.js';
 import type { _getLoadFailure, _runTests, _takeCoverageCounters, LoadFailure } from '../runtime/test-runtime.js';
 import { getTypeScript } from '../typescript-module.js';
 import { emitToJs, isForeignModule } from './emit-file.js';
-import { SourceMapping } from './emitter.js';
+import type { SourceMapping } from './js-printer.js';
 import { createModuleResolver, ModuleResolver, Platform, ResolverHost } from '../project/module-resolver.js';
 import { changeExtension, Extension } from '../util.js';
 

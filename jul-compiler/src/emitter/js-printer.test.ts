@@ -25,6 +25,11 @@ describe('printJs', () => {
 			{ generatedLine: 2, generatedColumn: 2, sourceLine: 3, sourceColumn: 4 },
 		]);
 	});
+	it('Stelle nach einem Textstück, das mit einem Zeilenumbruch beginnt', () => {
+		expect(printJs(['ab', '\nc', position(1, 2)]).mappings).to.deep.equal([
+			{ generatedLine: 1, generatedColumn: 1, sourceLine: 1, sourceColumn: 2 },
+		]);
+	});
 	it('erstes Zeichen hinter leeren Stücken und Stellen', () => {
 		expect(getFirstCharacter([position(0, 0), '', [indent('{')]])).to.equal('{');
 		expect(getFirstCharacter([[], ''])).to.equal(undefined);

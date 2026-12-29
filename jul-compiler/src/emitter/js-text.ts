@@ -18,9 +18,8 @@ export function fractionToJs(numerator: runtime.RuntimeInteger, denominator: run
 	return `/*#__PURE__*/ new _Fraction(${integerToJs(runtime._toBigInt(numerator))}, ${integerToJs(runtime._toBigInt(denominator))})`;
 }
 
-/** Zeilenumbrüche beenden ein Regex-Literal, die Marker der Source Map stünden darin unmaskiert. */
-// eslint-disable-next-line no-control-regex
-const notInRegexLiteral = /[\n\r\u2028\u2029\u0001\u0002]/;
+/** Zeilenumbrüche beenden ein Regex-Literal. */
+const notInRegexLiteral = /[\n\r\u2028\u2029]/;
 
 /**
  * Ein gültiges Pattern wird ein JS-Regex-Literal. Immer mit Flag u: Text ist eine Folge von Codepoints, ohne das
@@ -67,34 +66,64 @@ export function stringToJs(value: string): string {
 
 /** ${ begänne eine Interpolation, und JS macht in einem Template aus einem Wagenrücklauf einen Zeilenumbruch. */
 export function escapeStringForBacktickJs(value: string): string {
-	return escapeSourceMapMarkers(value
+	return value
 		.replaceAll('\\', '\\\\')
 		.replaceAll('`', '\\`')
 		.replaceAll('${', '\\${')
-		.replaceAll('\r', '\\r'));
+		.replaceAll('\r', '\\r');
 }
 
 function escapeStringForSingleQuoteJs(value: string): string {
-	return escapeSourceMapMarkers(value
+	return value
 		.replaceAll('\\', '\\\\')
 		.replaceAll('\'', '\\\'')
 		.replaceAll('\n', '\\n')
-		.replaceAll('\r', '\\r'));
+		.replaceAll('\r', '\\r');
 }
 
 /**
- * Die Steuerzeichen kommen in gültigem JS nur in String- und Template-Literalen vor, und deren
- * Inhalt escapen escapeStringForBacktickJs/escapeStringForSingleQuoteJs. Ein Markerzeichen im
- * erzeugten JS stammt also immer von sourcePositionMarkerJs.
+ * Das JS einer untypisierten .json-Datei, ohne Umweg über einen Syntaxbaum. Dieselben Werte wie
+ * der Baum aus jsonValueToParsedExpressions: Integer kanonisch, Brüche als _Fraction, Dictionaries als
+ * Objekte, null und leere Kollektionen als undefined. Die Runtime-Namen entstehen beim Erzeugen, das
+ * JS danach zu durchsuchen wäre bei großen Dateien teuer.
  */
-export const markerStart = '\u0001';
-export const markerEnd = '\u0002';
+export function jsonValueToJs(value: runtime.JsonValue, moduleJs: string): { js: string; runtimeNames: string[]; } {
+	const runtimeNames = new Set<string>();
+	const js = `var ${moduleJs} = ${jsonValueToJsExpression(value, runtimeNames)};`;
+	return { js: js, runtimeNames: [...runtimeNames] };
+}
 
-/**
- * Nach dem Escapen der Backslashes, sonst würde der Backslash der Escape-Sequenz verdoppelt.
- */
-function escapeSourceMapMarkers(escapedValue: string): string {
-	return escapedValue
-		.replaceAll(markerStart, '\\u0001')
-		.replaceAll(markerEnd, '\\u0002');
+function jsonValueToJsExpression(value: runtime.JsonValue | null, runtimeNames: Set<string>): string {
+	switch (typeof value) {
+		case 'bigint':
+			return integerToJs(value);
+		case 'number':
+			// _parseJson liefert ganze Zahlen im sicheren Bereich als number (kanonisch), nie einen Float
+			return '' + value;
+		case 'boolean':
+			return '' + value;
+		case 'string':
+			// Ein JSON-String-Literal ist auch ein gültiges JS-Literal.
+			return JSON.stringify(value);
+		case 'object': {
+			if (value === null) {
+				return 'undefined';
+			}
+			if (Array.isArray(value)) {
+				return `[${value.map(element => jsonValueToJsExpression(element, runtimeNames)).join(',')}]`;
+			}
+			if (value instanceof runtime._Fraction) {
+				runtimeNames.add('_Fraction');
+				return fractionToJs(value.numerator, value.denominator);
+			}
+			const fieldsJs = Object.entries(value).map(([key, fieldValue]) => {
+				return `${JSON.stringify(key)}:${jsonValueToJsExpression(fieldValue, runtimeNames)}`;
+			});
+			return `{${fieldsJs.join(',')}}`;
+		}
+		case 'undefined':
+			return 'undefined';
+		default:
+			throw new Error(`Unexpected jsonValue type: ${typeof value}`);
+	}
 }

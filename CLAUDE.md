@@ -64,7 +64,7 @@ Aufrufe ohne `/*#__PURE__*/`), die das Tree-Shaking still kaputt machen, ohne da
 `npm run fuzz -- --seed 42 --seconds 20 [ordner]` in `jul-compiler` mutiert echte `.jul`-Dateien
 (Standard: `jul-examples`) und sucht Eingaben, bei denen Parser, Checker oder Emitter werfen, hängen,
 Positionen außerhalb der Datei melden, das Faltbudget überziehen, ungültiges JS erzeugen oder in
-fehlerfreiem Code einen undefinierten Namen verwenden. Ob ein Ergebnis **richtig** ist, prüft er
+fehlerfreiem Code einen undefinierten Namen verwenden oder dort die Zwischendarstellung unvollständig ist. Ob ein Ergebnis **richtig** ist, prüft er
 nicht, dafür sind Tests da. Er ist kein Test-Gate: nach einem Umbau an Parser, Checker oder Emitter aufrufen, mit
 mehreren Seeds. Funde liegen verkleinert in `scripts/fuzz-findings/` (nicht im Git), ein behobener Fund
 kommt als Test in die Suite (Regel „Bugfix per Test“ unter „Tests“).
@@ -73,8 +73,6 @@ kommt als Test in die Suite (Regel „Bugfix per Test“ unter „Tests“).
 
 `npm run compare-emitted -- --against <commit>` in `jul-compiler` vergleicht das erzeugte JS mit dem eines früheren Stands
 (Standard: `HEAD`) und zeigt die Unterschiede. Nach jedem Umbau am Emitter aufrufen, der das JS nicht ändern soll.
-Mit `--lowered` vergleicht es stattdessen den Weg über die Zwischendarstellung (`src/lowering/`, im Aufbau) mit dem
-direkten, nach jeder Änderung an einem der beiden aufrufen.
 
 ### Property-Tests mit neuen Seeds
 
@@ -105,7 +103,7 @@ oder ohne Wirkung, das entscheidet ein Blick in den Quelltext (`jul-compiler/doc
 
 Pipeline, Ordner, Datenstrukturen und Grenzen stehen mit Diagramm in
 `jul-compiler/docs/architektur.md`, dort vor einem Umbau nachlesen. Kurz: parse → Abhängigkeiten
-rekursiv laden → check → emit → bundle, Einstieg immer `loadFile` (`project/project-loader.ts`).
+rekursiv laden → check → lower → emit → bundle, Einstieg immer `loadFile` (`project/project-loader.ts`).
 Konzepte und Invarianten der Typalgebra stehen in `jul-compiler/docs/typsystem.md`, vor einer Änderung
 an `checker/` lesen. Die Regeln, die beim Schreiben von Code ständig gelten:
 
@@ -119,6 +117,8 @@ an `checker/` lesen. Die Regeln, die beim Schreiben von Code ständig gelten:
   das in den Tests).
 - `checker/` importiert nichts aus `emitter/`, `lowering/` oder `project/`, `lowering/` nichts aus `emitter/` oder `project/`, `checker/type-algebra.ts` nichts aus
   `checker.ts`. Der Checker gehört in keinen Importzyklus, weil er beim Laden die core-lib prüft.
+- **Sprachlogik gehört in `lowering/`**, nicht in den Emitter: `emitter/ir-to-js.ts` entscheidet nur, was für JS eigen ist
+  (Namen, Klammern, Operator oder Builtin). `lowering/` kennt kein JS.
 - Emittiert wird auch bei Fehlern (`jul`, `jul test`, Playground), nur `jul check`, Projektfehler
   (Einstieg fehlt) und Fehler mit `blocksBuild` in `errorInfos` (zyklischer Import, JUL3180) halten
   den Build auf, der Exit-Code ist bei Fehlern 1. Der Emitter sieht deshalb auch unvollständige
@@ -131,8 +131,7 @@ an `checker/` lesen. Die Regeln, die beim Schreiben von Code ständig gelten:
 ### Sprachkern: core-lib und runtime
 
 `src/runtime/runtime.ts` enthält die Laufzeit-Helper für generiertes JS und die Implementierung der
-Builtins, `core-lib.jul` die in JUL geschriebene Standardbibliothek, die sie über
-`native(Typ §js ... §)` einbindet. Ein neues Builtin braucht daher meist **beide**
+Builtins, `core-lib.jul` ihre Typen (`native(Typ)`). Ein neues Builtin braucht daher meist **beide**
 Seiten: Implementierung in `runtime.ts` und Deklaration mit Typ in `core-lib.jul`.
 
 **Die Klammer kodiert die Rolle.** Runde Klammern sind Bindungsstellen, und zwar genau drei: die

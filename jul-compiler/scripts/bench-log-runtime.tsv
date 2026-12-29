@@ -3727,3 +3727,103 @@
 2026-12-29 12:04:16	8c84788c+	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	22.58	25.50	25.50	JUL3004 verworfene Ergebnisse
 2026-12-29 12:04:16	8c84788c+	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	99.34	114.50	114.50	JUL3004 verworfene Ergebnisse
 2026-12-29 12:04:16	8c84788c+	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	57.69	61.80	61.80	JUL3004 verworfene Ergebnisse
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	deep-equal/lists	15	38.31	42.32	42.32	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	deep-equal/dictionaries	15	107.95	118.45	118.45	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	deep-equal/nested	15	354.11	371.10	371.10	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	recursion/sumTo	15	6526.40	6775.35	6775.35	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	branching/emptyOrComplex	15	6.12	6.75	6.75	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	branching/textListOrDictionary	15	6.36	7.24	7.24	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	branching/tagField	15	6.78	7.26	7.26	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	branching/literalUnion	15	6.99	10.40	10.40	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	branching/emptyOrIntegerUnion	15	6.65	8.26	8.26	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	branching/errorOrBoundState	15	6.42	12.82	12.82	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	branching/notGuard	15	6.20	6.81	6.81	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	branching/notRecordGuard	15	6.17	6.44	6.44	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	branching/emptyOrBoundState	15	6.05	6.34	6.34	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	branching/boundStateHead	15	6.08	6.27	6.27	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	branching/boundHead	15	6.12	12.33	12.33	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	branching/textOrBoundHead	15	6.55	11.01	11.01	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	branching/greaterCall	15	6.35	6.50	6.50	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	named-arguments/positional	15	5.47	6.64	6.64	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	named-arguments/namedInOrder	15	5.42	5.63	5.63	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	callbacks/countAbove	15	279.07	309.89	309.89	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	float-arithmetic/scale	15	8.09	8.54	8.54	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	float-arithmetic/sumOrZero	15	6.90	7.99	7.99	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	comparison/countEqual	15	83.83	100.88	100.88	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	comparison/countDifferent	15	238.35	259.95	259.95	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	callbacks/countSmall	15	28.40	33.14	33.14	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithIndex	15	140.34	158.31	158.31	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithoutIndex	15	106.73	124.50	124.50	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	list-search/containsBoth	15	11.38	14.07	14.07	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	list-search/hasAnyOf	15	203.18	218.37	218.37	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	board-update/removeCards	15	231.42	250.64	250.64	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	list-search/removeIfPresent	15	167.85	177.10	177.10	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	list-concat/flattenShort	15	27.02	30.85	30.85	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	list-concat/concatLists	15	22.64	25.00	25.00	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	list-concat/mergeDictionaries	15	35.45	40.29	40.29	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	record-update/nextTurn	15	22.30	25.99	25.99	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	record-update/nextTwice	15	37.98	41.31	41.31	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	field-access/unitScore	15	7.37	9.07	9.07	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	object-shapes/sumAtk	15	74.74	83.17	83.17	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	object-shapes/attackRound	15	1207.57	1253.56	1253.56	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	json/small	15	4103.29	4303.10	4303.10	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	json/large	15	4076052.00	4282224.00	4282224.00	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	json/texts	15	484761.50	495667.50	495667.50	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	streams/mapPushes	15	992.31	1072.61	1072.61	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	streams/mergeOuterPushes	15	4639.41	4986.31	4986.31	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	streams/mergeInnerPushes	15	1457.28	1529.21	1529.21	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	streams/mergeReads	15	6549.49	7639.66	7639.66	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	streams/switchOuterPushes	15	4107.21	4322.61	4322.61	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	25.22	29.36	29.36	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	117.59	122.27	122.27	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:17:28	9d1a7ce9	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	65.98	68.58	68.58	vor dem Umschalten auf die Zwischendarstellung
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	deep-equal/lists	15	39.69	48.57	48.57	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	deep-equal/dictionaries	15	107.32	114.71	114.71	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	deep-equal/nested	15	361.75	368.31	368.31	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	recursion/sumTo	15	6036.25	7724.25	7724.25	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrComplex	15	6.16	6.68	6.68	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	branching/textListOrDictionary	15	6.28	7.96	7.96	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	branching/tagField	15	6.82	7.74	7.74	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	branching/literalUnion	15	6.82	7.04	7.04	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrIntegerUnion	15	7.00	10.39	10.39	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	branching/errorOrBoundState	15	6.59	11.18	11.18	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	branching/notGuard	15	6.18	6.61	6.61	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	branching/notRecordGuard	15	6.04	6.28	6.28	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrBoundState	15	6.19	7.23	7.23	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	branching/boundStateHead	15	6.02	6.28	6.28	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	branching/boundHead	15	5.91	6.47	6.47	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	branching/textOrBoundHead	15	6.49	9.15	9.15	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	branching/greaterCall	15	6.50	6.97	6.97	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	named-arguments/positional	15	5.43	6.66	6.66	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	named-arguments/namedInOrder	15	5.44	5.93	5.93	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	callbacks/countAbove	15	269.71	287.11	287.11	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/scale	15	7.98	8.69	8.69	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/sumOrZero	15	6.43	6.95	6.95	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	comparison/countEqual	15	84.56	95.21	95.21	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	comparison/countDifferent	15	240.64	267.06	267.06	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	callbacks/countSmall	15	26.75	32.09	32.09	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithIndex	15	137.80	146.60	146.60	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithoutIndex	15	105.24	137.14	137.14	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	list-search/containsBoth	15	10.34	12.54	12.54	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	list-search/hasAnyOf	15	152.43	158.34	158.34	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	board-update/removeCards	15	204.23	218.13	218.13	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	list-search/removeIfPresent	15	134.81	138.45	138.45	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	list-concat/flattenShort	15	25.55	28.90	28.90	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	list-concat/concatLists	15	21.99	25.36	25.36	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	list-concat/mergeDictionaries	15	35.57	37.53	37.53	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	record-update/nextTurn	15	21.69	24.14	24.14	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	record-update/nextTwice	15	37.47	39.39	39.39	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	field-access/unitScore	15	7.34	8.34	8.34	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	object-shapes/sumAtk	15	75.00	77.43	77.43	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	object-shapes/attackRound	15	1184.37	1220.05	1220.05	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	json/small	15	4141.43	4254.65	4254.65	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	json/large	15	4058518.00	4267174.00	4267174.00	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	json/texts	15	481619.50	508052.50	508052.50	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	streams/mapPushes	15	1081.17	1175.04	1175.04	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	streams/mergeOuterPushes	15	4986.58	5177.70	5177.70	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	streams/mergeInnerPushes	15	1691.48	2007.88	2007.88	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	streams/mergeReads	15	7396.71	8187.72	8187.72	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	streams/switchOuterPushes	15	4079.81	4340.34	4340.34	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	24.76	27.38	27.38	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	112.76	118.10	118.10	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:34:22	9d1a7ce9+	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	62.31	63.97	63.97	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht

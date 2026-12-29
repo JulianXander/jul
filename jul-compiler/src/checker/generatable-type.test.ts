@@ -1,4 +1,4 @@
-import { syntaxTreeToJs } from '../emitter/emitter.js';
+import { emitModule } from '../emitter/emitter.js';
 import { parseCode } from '../parser/parser.js';
 // Lädt die core-lib für den Checker
 import '../project/node-host.js';
@@ -67,7 +67,7 @@ function getParameterTypes(typeText: string) {
 	if (functionType.julType !== 'function') {
 		throw new Error('Die letzte Definition ist keine Funktion.');
 	}
-	const js = syntaxTreeToJs(checkResult, expressions, standaloneModule);
+	const js = emitModule(checkResult, expressions, standaloneModule).js;
 	const f = new Function(...runtimeNames, `${js}\nreturn $$m0.f;`)(...runtimeValues) as { params: runtime.Params; };
 	return {
 		checkedType: (functionType.ParamsType as ParametersType).singleNames[0]!.type!,

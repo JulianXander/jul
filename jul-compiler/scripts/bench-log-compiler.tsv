@@ -1048,3 +1048,7 @@
 2026-12-29 16:12:46	bf6c230f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1931.72	1995.67	1995.67	Zwischendarstellung Schritt 5, Build noch auf dem direkten Weg
 2026-12-29 16:12:46	bf6c230f+	-	ADV-DEV-56627	yugioh	parse	10	134.53	184.97	184.97	Zwischendarstellung Schritt 5, Build noch auf dem direkten Weg
 2026-12-29 16:12:46	bf6c230f+	-	ADV-DEV-56627	yugioh	emit	10	133.05	139.11	139.11	Zwischendarstellung Schritt 5, Build noch auf dem direkten Weg
+2026-12-29 16:33:53	9d1a7ce9+	-	ADV-DEV-56627	yugioh	parse+check	1	32728.62	32728.62	32728.62	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:33:53	9d1a7ce9+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1845.04	2015.63	2015.63	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:33:53	9d1a7ce9+	-	ADV-DEV-56627	yugioh	parse	10	130.81	142.86	142.86	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht
+2026-12-29 16:33:53	9d1a7ce9+	-	ADV-DEV-56627	yugioh	emit	10	122.84	125.49	125.49	auf die Zwischendarstellung umgeschaltet, alter Emitter gelöscht

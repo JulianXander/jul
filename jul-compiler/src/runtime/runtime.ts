@@ -2105,7 +2105,7 @@ function _toJson(value: RuntimeType): string | Error {
 //#region builtins
 // Die Implementierung aller Builtins. core-lib.jul nennt nur ihre Typen: Sie wird geparst und geprüft, damit der
 // Checker sie kennt (builtInSymbols), aber nie emittiert. Jedes kompilierte Modul importiert die Exporte dieser
-// Datei, die es benutzt (siehe getUsedRuntimeNames in emitter.ts). Referenzen auf Builtins schreibt der Emitter
+// Datei, die es benutzt (EmittedModule.runtimeNames in ir-to-js.ts). Referenzen auf Builtins schreibt der Emitter
 // als einfache JS-Identifier, die hierher auflösen. Dass Namen und Parameter zusammenpassen, prüft
 // runtime.test.ts.
 //

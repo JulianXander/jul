@@ -1,10 +1,15 @@
 import { getEmittedJsProblem } from '../../scripts/emitted-js-check.js';
 import { expect } from 'chai';
+// Lädt die core-lib für den Checker
+import '../project/node-host.js';
 import { parseCode } from '../parser/parser.js';
 import { checkTypes } from '../checker/checker.js';
 import { getFileCheckResult } from '../checker/check-result.js';
 import { ErrorCode, errorInfos } from '../compiler-errors.js';
-import { EmitOptions, functionLiteralToEvaluableJs, getUsedRuntimeNames, ImportedModule, jsonValueToJs, SourceMapping, syntaxTreeToJs, syntaxTreeToJsWithMappings } from './emitter.js';
+import { emitModule, type EmitOptions, functionLiteralToEvaluableJs } from './emitter.js';
+import type { ImportedModule } from './ir-to-js.js';
+import type { SourceMapping } from './js-printer.js';
+import { jsonValueToJs } from './js-text.js';
 import { forEachChild, ParseFunctionLiteral, ParseSingleDefinition, PositionedExpression } from '../syntax-tree.js';
 import { reportAtCaller, standaloneModule } from '../test-util.js';
 import * as runtime from '../runtime/runtime.js';
@@ -17,7 +22,7 @@ import { createInMemoryHost, loadFile } from '../project/project-loader.js';
 const expectEmit = reportAtCaller((code: string, result: string) => {
 	const parsed = parseCode(code, 'dummy.jul');
 	const syntaxTree = parsed.syntax.expressions!;
-	const compiled = syntaxTreeToJs(getFileCheckResult(parsed), syntaxTree, standaloneModule);
+	const compiled = emitModule(getFileCheckResult(parsed), syntaxTree, standaloneModule).js;
 	expect(compiled).to.equal(result);
 });
 
@@ -85,39 +90,39 @@ describe('Emitter', () => {
 	});
 	it('functionLiteral', () => {
 		expectEmit('(a b) => log(a)', `let $fn1;
-var $$m0 = ($fn1 = (a, b) => {
-		return log(a)
-	});`);
+var $$m0 = $fn1 = (a, b) => {
+	return log(a);
+};`);
 	});
 	it('function-return-type-check', () => {
 		expectEmit(`() =>
 	a: Integer = 1`, `let $fn1;
-var $$m0 = ($fn1 = () => {
-		const a = 1;
-		return a;
-	});`);
+var $$m0 = $fn1 = () => {
+	const a = 1;
+	return a;
+};`);
 	});
 	it('multiline-function-body', () => {
 		expectEmit('(a b) =>\n\tlog(a)\n\tlog(b)', `let $fn1;
-var $$m0 = ($fn1 = (a, b) => {
-		log(a);
-		return log(b)
-	});`);
+var $$m0 = $fn1 = (a, b) => {
+	log(a);
+	return log(b);
+};`);
 	});
 	it('branching', () => {
 		expectEmit('_ = 4 ?\n\t(a) => log(a)\n\t(b) => log(b)', `let $branch1, $branch2;
 _branch(
 	[4],
 	_createFunction(
-		($branch1 = (a) => {
-			return log(a)
-		}),
+		$branch1 = (a) => {
+			return log(a);
+		},
 		{singleNames: [{name: 'a'}]},
 	),
 	_createFunction(
-		($branch2 = (b) => {
-			return log(b)
-		}),
+		$branch2 = (b) => {
+			return log(b);
+		},
 		{singleNames: [{name: 'b'}]},
 	),
 );
@@ -127,7 +132,7 @@ var $$m0 = {};`);
 		expectEmit('[a: String]', `var $$m0 = {
 	[_julTypeSymbol]: 'dictionaryLiteral',
 	Fields: {'a': _String},
-}`);
+};`);
 	});
 	it('[a: String b]', () => {
 		expectEmit('[a: String b]', `var $$m0 = {
@@ -136,7 +141,7 @@ var $$m0 = {};`);
 		'a': _String,
 		'b': Any,
 	},
-}`);
+};`);
 	});
 	// Ein Feld, das fehlen darf, trägt das Kennzeichen am Typ des Felds.
 	it('[a: String b?: String]', () => {
@@ -146,7 +151,7 @@ var $$m0 = {};`);
 		'a': _String,
 		'b': _optionalField(_String),
 	},
-}`);
+};`);
 	});
 	// Der gespreadete Typ ist selbst ein Typobjekt, übernommen werden seine Fields.
 	it('dictionary-type-spread', () => {
@@ -156,7 +161,7 @@ var $$m0 = {};`);
 		...a.Fields,
 		'b': _String,
 	},
-}`);
+};`);
 	});
 	it('[1 ...a ...b]', () => {
 		expectEmit('[1 ...a ...b]', `var $$m0 = [
@@ -168,18 +173,18 @@ var $$m0 = {};`);
 	it('type-function', () => {
 		expectEmit('Any => []', `let $fn1;
 var $$m0 = _createFunction(
-	($fn1 = () => {
-		return undefined
-	}),
+	$fn1 = () => {
+		return undefined;
+	},
 	{type: Any},
 );`);
 	});
 	it('empty-type-function', () => {
 		expectEmit('Empty => []', `let $fn1;
 var $$m0 = _createFunction(
-	($fn1 = () => {
-		return undefined
-	}),
+	$fn1 = () => {
+		return undefined;
+	},
 	{type: Empty},
 );`);
 	});
@@ -197,14 +202,10 @@ function emitCheckedFunctionBody(code: string, options: EmitOptions = {}, expect
 	const checked = parsed.checked!;
 	const errors = checked.errors.filter(error => errorInfos[error.code].severity === 'error');
 	expect(errors.map(error => error.code)).to.deep.equal(expectedErrors);
-	const compiled = syntaxTreeToJs(parsed.checkResult!, checked.expressions!, standaloneModule, 'dummy.jul', { ...options, sourceCode: code });
+	const compiled = emitModule(parsed.checkResult!, checked.expressions!, standaloneModule, { ...options, sourceCode: code }).js;
 	const functionStart = compiled.indexOf('const f = (');
 	const bodyStart = compiled.indexOf(' => {', functionStart) + ' => {'.length;
-	// Mit Parametertypen folgt ein _createFunction, sonst endet f nach dem Arrow.
-	const bodyEndWithParams = compiled.indexOf('\n\t}\n\t_createFunction(\n\tf,', bodyStart);
-	const bodyEnd = bodyEndWithParams >= 0
-		? bodyEndWithParams
-		: compiled.indexOf('\n\t};', bodyStart);
+	const bodyEnd = compiled.indexOf('\n};', bodyStart);
 	expect(functionStart, 'f fehlt').to.be.greaterThan(-1);
 	expect(bodyEnd, 'Ende von f nicht gefunden').to.be.greaterThan(-1);
 	return compiled.slice(bodyStart, bodyEnd);
@@ -217,7 +218,7 @@ const expectBranchingEmit = reportAtCaller((code: string, bodyJs: string) => {
 /** Fälle, in denen die Typen keinen billigeren Test hergeben: dort bleibt der volle Check über _branch */
 const expectBranchingFallback = reportAtCaller((code: string) => {
 	// Davor höchstens die Deklaration der Namen der branches.
-	expect(emitCheckedFunctionBody(code)).to.match(/^\n\t\t(let [^;]*;\n\t\t)?return _branch\(/);
+	expect(emitCheckedFunctionBody(code)).to.match(/^\n\t(let [^;]*;\n\t)?return _branch\(/);
 });
 
 describe('Emitter branching mit Typinformation', () => {
@@ -228,10 +229,10 @@ describe('Emitter branching mit Typinformation', () => {
 	a ?
 		[Integer] => 1
 		() => 2`, `
-		if (typeof a === '${kind}') {
-			return 1
-		}
-		return 2`);
+	if (typeof a === '${kind}') {
+		return 1;
+	}
+	return 2;`);
 		};
 		expectKind('9007199254740991', 'number');
 		expectKind('-9007199254740991', 'number');
@@ -243,10 +244,10 @@ describe('Emitter branching mit Typinformation', () => {
 	x ?
 		[[a: Integer b: Text]] => 1
 	2`, `
-		if (x !== undefined) {
-			return 1
-		}
-		return 2`);
+	if (x !== undefined) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('verschiedene Laufzeitarten werden mit typeof und Array.isArray unterschieden', () => {
 		expectBranchingEmit(`f = (x: Or(Text List(Integer) [name: Text])) =>
@@ -254,60 +255,60 @@ describe('Emitter branching mit Typinformation', () => {
 		[Text] => 1
 		[List(Integer)] => 2
 	3`, `
-		if (typeof x === 'string') {
-			return 1
-		}
-		if (Array.isArray(x)) {
-			return 2
-		}
-		return 3`);
+	if (typeof x === 'string') {
+		return 1;
+	}
+	if (Array.isArray(x)) {
+		return 2;
+	}
+	return 3;`);
 	});
 	it('Literal-Kopf wird zu Gleichheitsvergleich', () => {
 		expectBranchingEmit(`f = (x: Integer) =>
 	x ?
 		[1] => 1
 	2`, `
-		if (x === 1) {
-			return 1
-		}
-		return 2`);
+	if (x === 1) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Branch mit Parameter bekommt das Argument direkt', () => {
 		expectBranchingEmit(`f = (x: Or([] Text)) =>
 	x ?
 		(t: Text) => t
 	§leer§`, `
-		if (x !== undefined) {
-			const t = x;
-			return t
-		}
-		return \`leer\``);
+	if (x !== undefined) {
+		const t = x;
+		return t;
+	}
+	return \`leer\`;`);
 	});
 	it('erster Branch deckt alles ab: kein Test, keine weiteren Branches', () => {
 		expectBranchingEmit(`f = (x: Text) =>
 	x ?
 		[Text] => 1
 	2`, `
-		return 1`);
+	return 1;`);
 	});
 	it('nicht erschöpfend: nach dem letzten Test folgt _noBranchMatched', () => {
 		expectBranchingEmit(`f = (x: Or(Text Integer)) =>
 	x ?
 		[Text] => 1`, `
-		if (typeof x === 'string') {
-			return 1
-		}
-		return _noBranchMatched(x);`);
+	if (typeof x === 'string') {
+		return 1;
+	}
+	return _noBranchMatched(x);`);
 	});
 	it('letzter Literal-Branch fängt den Rest: Aufruf ohne Test statt offenem Zweig', () => {
 		expectBranchingEmit(`f = (x: Or(§a§ §b§)) =>
 	x ?
 		[§a§] => 1
 		[§b§] => 2`, `
-		if (x === 'a') {
-			return 1
-		}
-		return 2`);
+	if (x === 'a') {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Branch, der keinen der noch möglichen Werte fängt, entfällt', () => {
 		expectBranchingEmit(`f = (x: Or([] §a§)) =>
@@ -315,20 +316,20 @@ describe('Emitter branching mit Typinformation', () => {
 		[§a§] => 1
 		[Text] => 2
 	3`, `
-		if (x === 'a') {
-			return 1
-		}
-		return 3`);
+	if (x === 'a') {
+		return 1;
+	}
+	return 3;`);
 	});
 	it('unterscheidendes Feld wird direkt verglichen', () => {
 		expectBranchingEmit(`f = (x: Or([kind: §circle§ radius: Float] [kind: §rect§ width: Float])) =>
 	x ?
 		[[kind: §circle§ radius: Float]] => 1
 	2`, `
-		if (x?.['kind'] === 'circle') {
-			return 1
-		}
-		return 2`);
+	if (x?.['kind'] === 'circle') {
+		return 1;
+	}
+	return 2;`);
 	});
 	// position-driver in yugioh: undefined?.['type'] ist undefined, Empty wird also sicher verfehlt
 	it('unterscheidendes Feld neben Empty', () => {
@@ -336,10 +337,10 @@ describe('Emitter branching mit Typinformation', () => {
 	x ?
 		[[type: §pass§]] => 1
 	2`, `
-		if (x?.['type'] === 'pass') {
-			return 1
-		}
-		return 2`);
+	if (x?.['type'] === 'pass') {
+		return 1;
+	}
+	return 2;`);
 	});
 	// blackwing in yugioh: Der Kopf ist eine Union von Records, das Feld wird mit mehreren Werten verglichen
 	it('unterscheidendes Feld bei Union von Records als Kopf', () => {
@@ -347,10 +348,10 @@ describe('Emitter branching mit Typinformation', () => {
 	x ?
 		[Or([type: §a§] [type: §b§ id: Integer])] => 1
 	2`, `
-		if (x?.['type'] === 'a' || x?.['type'] === 'b') {
-			return 1
-		}
-		return 2`);
+	if (x?.['type'] === 'a' || x?.['type'] === 'b') {
+		return 1;
+	}
+	return 2;`);
 	});
 	// scripted-ai in yugioh
 	it('unterscheidendes Feld bei Not(Union von Records) neben Empty', () => {
@@ -358,10 +359,10 @@ describe('Emitter branching mit Typinformation', () => {
 	x ?
 		[Not(Or([type: §a§] [type: §b§]))] => 1
 	2`, `
-		if (!(x?.['type'] === 'a' || x?.['type'] === 'b')) {
-			return 1
-		}
-		return 2`);
+	if (!(x?.['type'] === 'a' || x?.['type'] === 'b')) {
+		return 1;
+	}
+	return 2;`);
 	});
 	// CardActionUiEvent in yugioh: Ein Record fasst mehrere Werte des Tag-Felds zusammen.
 	it('unterscheidendes Feld mit Union aus Literalen', () => {
@@ -369,10 +370,10 @@ describe('Emitter branching mit Typinformation', () => {
 	x ?
 		[Or([event: Or(§a§ §b§)] [event: §c§ id: Integer])] => 1
 	2`, `
-		if (x?.['event'] === 'a' || x?.['event'] === 'b' || x?.['event'] === 'c') {
-			return 1
-		}
-		return 2`);
+	if (x?.['event'] === 'a' || x?.['event'] === 'b' || x?.['event'] === 'c') {
+		return 1;
+	}
+	return 2;`);
 	});
 	// Das Glied mit event §b§ oder §c§ liegt nur zum Teil im Kopf, das Feld entscheidet nicht.
 	it('Rückfall: Feldwerte eines Glieds nur zum Teil im Kopf', () => {
@@ -404,9 +405,9 @@ f = (x: Or([] Text)) =>
 			[Empty] => 1
 			() => 2
 	)`, `
-		return g(x === undefined
-				? 1
-				: 2)`);
+	return g(x === undefined
+		? 1
+		: 2);`);
 	});
 	// Ein branch mit Parameter-Kopf ist kein einzelner Ausdruck: Das branching wird vor die Anweisung
 	// gezogen, als if-Blöcke im benannten Block.
@@ -418,16 +419,16 @@ f = (x: Or([] Text)) =>
 			(t: Text) => t
 			() => 2
 	)`, `
-		let _branchingOut0;
-		_branching0: {
-			if (x !== undefined) {
-				const t = x;
-				_branchingOut0 = t;
-				break _branching0;
-			}
-			_branchingOut0 = 2;
+	let _result$0;
+	_result$0: {
+		if (x !== undefined) {
+			const t = x;
+			_result$0 = t;
+			break _result$0;
 		}
-		return g(_branchingOut0)`);
+		_result$0 = 2;
+	}
+	return g(_result$0);`);
 	});
 	// Als Wert einer Definition: if-Blöcke im benannten Block, nur der Catch-all ohne break.
 	it('branching als Wert einer Definition wird zu if-Blöcken im benannten Block', () => {
@@ -436,15 +437,15 @@ f = (x: Or([] Text)) =>
 		[Empty] => 1
 		() => 2
 	y`, `
-		let y;
-		_branching0: {
-			if (x === undefined) {
-				y = 1;
-				break _branching0;
-			}
-			y = 2;
+	let y;
+	y: {
+		if (x === undefined) {
+			y = 1;
+			break y;
 		}
-		return y`);
+		y = 2;
+	}
+	return y;`);
 	});
 	// Die Definition ist selbst der letzte Ausdruck und damit der Rückgabewert.
 	it('branching als Wert der letzten Definition eines Rumpfs', () => {
@@ -452,15 +453,15 @@ f = (x: Or([] Text)) =>
 	y = x ?
 		[Empty] => 1
 		() => 2`, `
-		let y;
-		_branching0: {
-			if (x === undefined) {
-				y = 1;
-				break _branching0;
-			}
-			y = 2;
+	let y;
+	y: {
+		if (x === undefined) {
+			y = 1;
+			break y;
 		}
-		return y;`);
+		y = 2;
+	}
+	return y;`);
 	});
 	// Der innere Catch-all steht im Block des äußeren branch und muss den benannten Block verlassen,
 	// der äußere Catch-all nicht.
@@ -473,19 +474,19 @@ f = (x: Or([] Text)) =>
 				() => 2
 		() => 3
 	y.add(1)`, `
-		let y;
-		_branching0: {
-			if (x !== undefined) {
-				if (n === 0) {
-					y = 1;
-					break _branching0;
-				}
-				y = 2;
-				break _branching0;
+	let y;
+	y: {
+		if (x !== undefined) {
+			if (n === 0) {
+				y = 1;
+				break y;
 			}
-			y = 3;
+			y = 2;
+			break y;
 		}
-		return (y + 1)`);
+		y = 3;
+	}
+	return y + 1;`);
 	});
 	it('branching mit Hilfsargument als Wert einer Definition', () => {
 		expectBranchingEmit(`g = (y: Or([] Text)) => y
@@ -496,17 +497,17 @@ f = (x: Or([] Text)) =>
 			z
 		() => 2
 	r.add(1)`, `
-		let r;
-		_branching0: {
-			const _arg3 = g(x);
-			if (_arg3 !== undefined) {
-				const z = 1;
-				r = z;
-				break _branching0;
-			}
-			r = 2;
+	let r;
+	r: {
+		const _argument$0 = g(x);
+		if (_argument$0 !== undefined) {
+			const z = 1;
+			r = z;
+			break r;
 		}
-		return (r + 1)`);
+		r = 2;
+	}
+	return r + 1;`);
 	});
 	it('branching als Ergebnis eines aggregate-Callbacks', () => {
 		expectBranchingEmit(`f = (xs: List(Integer)) =>
@@ -518,21 +519,21 @@ f = (x: Or([] Text)) =>
 				[0] => accumulator
 				() => accumulator.add(value)
 	)`, `
-		const _listValues = xs;
-		let _listAccumulator = 0;
-		if (!_listValues) {
-			return _listAccumulator;
+	const _values$0 = xs;
+	let _accumulator$1 = 0;
+	if (_values$0 === undefined) {
+		return _accumulator$1;
+	}
+	for (let _index$2 = 0; _index$2 < _values$0.length; _index$2++) {
+		const accumulator = _accumulator$1;
+		const value = _values$0[_index$2];
+		if (value === 0) {
+			_accumulator$1 = accumulator;
+			continue;
 		}
-		for (let _listIndex = 0; _listIndex < _listValues.length; _listIndex++) {
-			const accumulator = _listAccumulator;
-			const value = _listValues[_listIndex];
-			if (value === 0) {
-				_listAccumulator = accumulator;
-				continue;
-			}
-			_listAccumulator = _addInteger(accumulator, value);
-		}
-		return _listAccumulator;`);
+		_accumulator$1 = _addInteger(accumulator, value);
+	}
+	return _accumulator$1;`);
 	});
 	// exists verlässt die Schleife im step selbst, das continue folgt nur im Block.
 	it('branching als Ergebnis eines exists-Callbacks', () => {
@@ -543,23 +544,23 @@ f = (x: Or([] Text)) =>
 				[Empty] => false
 				() => true
 	)`, `
-		const _listValues = xs;
-		if (!_listValues) {
-			return false;
-		}
-		for (let _listIndex = 0; _listIndex < _listValues.length; _listIndex++) {
-			const value = _listValues[_listIndex];
-			if (value === undefined) {
-				if (false) {
-					return true;
-				}
-				continue;
-			}
-			if (true) {
+	const _values$0 = xs;
+	if (_values$0 === undefined) {
+		return false;
+	}
+	for (let _index$1 = 0; _index$1 < _values$0.length; _index$1++) {
+		const value = _values$0[_index$1];
+		if (value === undefined) {
+			if (false) {
 				return true;
 			}
+			continue;
 		}
-		return false;`);
+		if (true) {
+			return true;
+		}
+	}
+	return false;`);
 	});
 	it('branching als Ergebnis eines filterMap-Callbacks', () => {
 		expectBranchingEmit(`f = (xs: List(Integer)) =>
@@ -569,26 +570,26 @@ f = (x: Or([] Text)) =>
 				[0] => []
 				() => value
 	)`, `
-		const _listValues = xs;
-		if (!_listValues) {
-			return undefined;
-		}
-		const _listResult = [];
-		for (let _listIndex = 0; _listIndex < _listValues.length; _listIndex++) {
-			const value = _listValues[_listIndex];
-			if (value === 0) {
-				const _listMapped = undefined;
-				if (_listMapped !== undefined) {
-					_listResult.push(_listMapped);
-				}
-				continue;
+	const _values$0 = xs;
+	if (_values$0 === undefined) {
+		return undefined;
+	}
+	const _list$1 = [];
+	for (let _index$2 = 0; _index$2 < _values$0.length; _index$2++) {
+		const value = _values$0[_index$2];
+		if (value === 0) {
+			const _mapped$3 = undefined;
+			if (!(_mapped$3 === undefined)) {
+				_list$1.push(_mapped$3);
 			}
-			const _listMapped = value;
-			if (_listMapped !== undefined) {
-				_listResult.push(_listMapped);
-			}
+			continue;
 		}
-		return _listResult.length ? _listResult : undefined;`);
+		const _mapped$4 = value;
+		if (!(_mapped$4 === undefined)) {
+			_list$1.push(_mapped$4);
+		}
+	}
+	return _list$1.length ? _list$1 : undefined;`);
 	});
 	// jul-examples aggregate.jul: Ein berechneter Wert als Kopf heißt "gleich diesem Wert". Sein Typ
 	// (hier GreaterInteger(1)) beschreibt nur, welche Werte er haben kann, ein Test darauf wäre falsch.
@@ -617,11 +618,11 @@ f = (x: Or([] Text)) =>
 	g(x) ?
 		[Text] => 1
 	2`, `
-		const _arg3 = g(x);
-		if (_arg3 !== undefined) {
-			return 1
-		}
-		return 2`);
+	const _argument$0 = g(x);
+	if (_argument$0 !== undefined) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Rückfall: Any in einem Glied, die Teilmengenprüfung wäre dort permissiv', () => {
 		expectBranchingFallback(`f = (x: Or([] [a: Any])) =>
@@ -636,10 +637,10 @@ f = (x: Or([] Text)) =>
 	x ?
 		[Empty] => 1
 	2`, `
-		if (x === undefined) {
-			return 1
-		}
-		return 2`);
+	if (x === undefined) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Rückfall: Liste mit Any gegen Liste mit engerem Elementtyp', () => {
 		expectBranchingFallback(`f = (x: Or(Text List(Any))) =>
@@ -653,10 +654,10 @@ f = (x: Or([] Text)) =>
 	x ?
 		[Empty] => 1
 	2`, `
-		if (x === undefined) {
-			return 1
-		}
-		return 2`);
+	if (x === undefined) {
+		return 1;
+	}
+	return 2;`);
 	});
 	// Float und Integer teilen die Laufzeitart number, der Vergleich träfe auch 2.5f
 	it('Rückfall: Grenze gegen And mit Float', () => {
@@ -692,10 +693,10 @@ f = (x: Or(Text List(Integer))) =>
 	key ?
 		[Empty] => 1
 	2`, `
-		if (key === undefined) {
-			return 1
-		}
-		return 2`);
+	if (key === undefined) {
+		return 1;
+	}
+	return 2;`);
 	});
 	// Eine Länge ist eine positive ganze Zahl.
 	it('LengthOf gegen Literal wird zu Gleichheitsvergleich', () => {
@@ -703,11 +704,11 @@ f = (x: Or(Text List(Integer))) =>
 	values.length() ?
 		[1] => 1
 	2`, `
-		const _arg2 = length(values);
-		if (_arg2 === 1) {
-			return 1
-		}
-		return 2`);
+	const _argument$0 = length(values);
+	if (_argument$0 === 1) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Rückfall: komplexe Typen, die sich nur tief in der Struktur unterscheiden', () => {
 		expectBranchingFallback(`f = (x: Or(List(Integer) List(Or(Integer Text)))) =>
@@ -722,70 +723,70 @@ f = (x: Or(Text List(Integer))) =>
 	x ?
 		[Error] => 1
 	2`, `
-		if (x instanceof Error) {
-			return 1
-		}
-		return 2`);
+	if (x instanceof Error) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('bound im Record: Empty gegen Record mit PositiveInteger-Feld wird zu undefined-Vergleich', () => {
 		expectBranchingEmit(`f = (x: Or([] [a: PositiveInteger])) =>
 	x ?
 		[Empty] => 1
 	2`, `
-		if (x === undefined) {
-			return 1
-		}
-		return 2`);
+	if (x === undefined) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('bound im Record: Kopf mit dem Record-Typ wird zu undefined-Vergleich', () => {
 		expectBranchingEmit(`f = (x: Or([] [a: PositiveInteger])) =>
 	x ?
 		[[a: PositiveInteger]] => 1
 	2`, `
-		if (x !== undefined) {
-			return 1
-		}
-		return 2`);
+	if (x !== undefined) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('bound im Record: unterscheidendes Feld wird direkt verglichen', () => {
 		expectBranchingEmit(`f = (x: Or([kind: §a§ id: PositiveInteger] [kind: §b§ id: PositiveInteger])) =>
 	x ?
 		[[kind: §a§ id: PositiveInteger]] => 1
 	2`, `
-		if (x?.['kind'] === 'a') {
-			return 1
-		}
-		return 2`);
+	if (x?.['kind'] === 'a') {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('bound als Glied: Text gegen PositiveInteger wird zu typeof', () => {
 		expectBranchingEmit(`f = (x: Or(Text PositiveInteger)) =>
 	x ?
 		[Text] => 1
 	2`, `
-		if (typeof x === 'string') {
-			return 1
-		}
-		return 2`);
+	if (typeof x === 'string') {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('bound als Glied: Kopf PositiveInteger auf Or([] PositiveInteger) wird zu undefined-Vergleich', () => {
 		expectBranchingEmit(`f = (x: Or([] PositiveInteger)) =>
 	x ?
 		[PositiveInteger] => 1
 	2`, `
-		if (x !== undefined) {
-			return 1
-		}
-		return 2`);
+	if (x !== undefined) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('bound im Record: Record mit PositiveInteger-Feld ist Teilmenge von Record mit Integer-Feld', () => {
 		expectBranchingEmit(`f = (x: Or(Text [a: PositiveInteger])) =>
 	x ?
 		[[a: Integer]] => 1
 	2`, `
-		if (typeof x !== 'string') {
-			return 1
-		}
-		return 2`);
+	if (typeof x !== 'string') {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Rückfall: Record mit Integer-Feld ist keine Teilmenge von Record mit PositiveInteger-Feld', () => {
 		expectBranchingFallback(`f = (x: Or(Text [a: Integer])) =>
@@ -799,20 +800,20 @@ f = (x: Or(Text List(Integer))) =>
 	x ?
 		[PositiveInteger] => 1
 	2`, `
-		if (x > 0) {
-			return 1
-		}
-		return 2`);
+	if (x > 0) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Kopf PositiveInteger auf Or([] Integer): erst typeof, dann Vergleich', () => {
 		expectBranchingEmit(`f = (x: Or([] Integer)) =>
 	x ?
 		[PositiveInteger] => 1
 	2`, `
-		if (((typeof x === 'number' || typeof x === 'bigint') && x > 0)) {
-			return 1
-		}
-		return 2`);
+	if (((typeof x === 'number' || typeof x === 'bigint') && x > 0)) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Rückfall: bound in einem Glied mit Any bleibt unbrauchbar', () => {
 		expectBranchingFallback(`f = (x: Or([] [a: PositiveInteger b: Any])) =>
@@ -829,16 +830,16 @@ f = (x: Phase) =>
 		[Or(§main1§ §main2§)] => 2
 		[Or(§battle§)] => 3
 	4`, `
-		if (x === 'draw' || x === 'standby') {
-			return 1
-		}
-		if (x === 'main1' || x === 'main2') {
-			return 2
-		}
-		if (x === 'battle') {
-			return 3
-		}
-		return 4`);
+	if (x === 'draw' || x === 'standby') {
+		return 1;
+	}
+	if (x === 'main1' || x === 'main2') {
+		return 2;
+	}
+	if (x === 'battle') {
+		return 3;
+	}
+	return 4;`);
 	});
 	it('Kopf mit Union von Integer-Literalen und Empty wird zu Gleichheitsvergleichen', () => {
 		expectBranchingEmit(`f = (x: Or([] 1 2 3 4 5 6 7 8)) =>
@@ -846,23 +847,23 @@ f = (x: Phase) =>
 		[Or([] 1 2 3 4)] => 0
 		[Or(5 6)] => 1
 	2`, `
-		if (x === undefined || x === 1 || x === 2 || x === 3 || x === 4) {
-			return 0
-		}
-		if (x === 5 || x === 6) {
-			return 1
-		}
-		return 2`);
+	if (x === undefined || x === 1 || x === 2 || x === 3 || x === 4) {
+		return 0;
+	}
+	if (x === 5 || x === 6) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Kopf mit Union von Literalen: Glieder außerhalb des Kopfs entfallen', () => {
 		expectBranchingEmit(`f = (x: Or(§a§ §b§ §c§)) =>
 	x ?
 		[Or(§a§ §z§)] => 1
 	2`, `
-		if (x === 'a') {
-			return 1
-		}
-		return 2`);
+	if (x === 'a') {
+		return 1;
+	}
+	return 2;`);
 	});
 	// Der Test nach Laufzeitart greift zuerst: a und b sind die einzigen Texte im Typ.
 	it('Kopf mit Union von Literalen, Argument mit anderer Laufzeitart: typeof reicht', () => {
@@ -870,10 +871,10 @@ f = (x: Phase) =>
 	x ?
 		[Or(§a§ §b§)] => 1
 	2`, `
-		if (typeof x === 'string') {
-			return 1
-		}
-		return 2`);
+	if (typeof x === 'string') {
+		return 1;
+	}
+	return 2;`);
 	});
 	// Text wird nur zum Teil gefangen. Der Vergleich mit den Werten ist trotzdem für jeden Wert exakt.
 	it('Kopf mit Union von Literalen, Argument mit Text: Vergleich mit den Werten', () => {
@@ -881,20 +882,20 @@ f = (x: Phase) =>
 	x ?
 		[Or(§a§ §b§)] => 1
 	2`, `
-		if (x === 'a' || x === 'b') {
-			return 1
-		}
-		return 2`);
+	if (x === 'a' || x === 'b') {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Kopf mit Union von Literalen, Argument mit Integer: Vergleich mit den Werten', () => {
 		expectBranchingEmit(`f = (x: Or([] Integer)) =>
 	x ?
 		[Or(1 2)] => 1
 	2`, `
-		if (x === 1 || x === 2) {
-			return 1
-		}
-		return 2`);
+	if (x === 1 || x === 2) {
+		return 1;
+	}
+	return 2;`);
 	});
 	// scenario-driver in yugioh: Nach dem Not-branch bleibt der ganze Integer-Bereich möglich, nicht nur
 	// was der Kopf ganz fängt.
@@ -903,47 +904,47 @@ f = (x: Phase) =>
 	x ?
 		[Not(Or(1 2 3 4 5))] => 1
 	2`, `
-		if (!(x === 1 || x === 2 || x === 3 || x === 4 || x === 5)) {
-			return 1
-		}
-		return 2`);
+	if (!(x === 1 || x === 2 || x === 3 || x === 4 || x === 5)) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Kopf GreaterInteger mit Literal-Grenze auf Integer wird zu Vergleich', () => {
 		expectBranchingEmit(`f = (x: Integer) =>
 	x ?
 		[GreaterInteger(1)] => 1
 	2`, `
-		if (x > 1) {
-			return 1
-		}
-		return 2`);
+	if (x > 1) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Kopf LessInteger mit Literal-Grenze auf Integer wird zu Vergleich', () => {
 		expectBranchingEmit(`f = (x: Integer) =>
 	x ?
 		[LessInteger(1)] => 1
 	2`, `
-		if (x < 1) {
-			return 1
-		}
-		return 2`);
+	if (x < 1) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Kopf mit Grenze, Argument mit anderer Laufzeitart: erst typeof, dann Vergleich', () => {
 		expectBranchingEmit(`f = (x: Or(Text Integer)) =>
 	x ?
 		[GreaterInteger(1)] => 1
 	2`, `
-		if (((typeof x === 'number' || typeof x === 'bigint') && x > 1)) {
-			return 1
-		}
-		return 2`);
+	if (((typeof x === 'number' || typeof x === 'bigint') && x > 1)) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Kopf mit Grenze, die das Argument statisch erfüllt: kein Test', () => {
 		expectBranchingEmit(`f = (x: GreaterInteger(5)) =>
 	x ?
 		[GreaterInteger(1)] => 1
 	2`, `
-		return 1`);
+	return 1;`);
 	});
 	it('Rückfall: Kopf mit Grenze, die erst zur Laufzeit feststeht', () => {
 		expectBranchingFallback(`f = (x: Integer count: Integer) =>
@@ -956,60 +957,60 @@ f = (x: Phase) =>
 	x ?
 		[Not(Integer)] => 1
 	2`, `
-		if (x === undefined) {
-			return 1
-		}
-		return 2`);
+	if (x === undefined) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Kopf Not(Liste) auf Or([] List(Integer)) wird zum undefined-Vergleich', () => {
 		expectBranchingEmit(`f = (x: Or([] List(Integer))) =>
 	x ?
 		[Not(List(Integer))] => 1
 	2`, `
-		if (x === undefined) {
-			return 1
-		}
-		return 2`);
+	if (x === undefined) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Kopf Not(Literal) wird zum verneinten Gleichheitsvergleich', () => {
 		expectBranchingEmit(`f = (x: Or(§up§ §down§)) =>
 	x ?
 		[Not(§up§)] => 1
 	2`, `
-		if (!(x === 'up')) {
-			return 1
-		}
-		return 2`);
+	if (!(x === 'up')) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Kopf Not(Union von Literalen) auf Or([] 1 2) wird zum undefined-Vergleich', () => {
 		expectBranchingEmit(`f = (x: Or([] 1 2)) =>
 	x ?
 		[Not(Or(1 2))] => 1
 	2`, `
-		if (x === undefined) {
-			return 1
-		}
-		return 2`);
+	if (x === undefined) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Kopf Not(Record) mit unterscheidendem Feld wird zum verneinten Feldvergleich', () => {
 		expectBranchingEmit(`f = (x: Or([kind: §circle§ radius: Float] [kind: §rect§ width: Float])) =>
 	x ?
 		[Not([kind: §circle§ radius: Float])] => 1
 	2`, `
-		if (!(x?.['kind'] === 'circle')) {
-			return 1
-		}
-		return 2`);
+	if (!(x?.['kind'] === 'circle')) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('nach Kopf Not(Text) bleibt Text: der folgende Text-Branch braucht keinen Test, kein _noBranchMatched', () => {
 		expectBranchingEmit(`f = (x: Or([] Text)) =>
 	x ?
 		[Not(Text)] => 1
 		[Text] => 2`, `
-		if (x === undefined) {
-			return 1
-		}
-		return 2`);
+	if (x === undefined) {
+		return 1;
+	}
+	return 2;`);
 	});
 	it('Rückfall: Kopf Not mit Grenze, die erst zur Laufzeit feststeht', () => {
 		expectBranchingFallback(`f = (x: Integer count: Integer) =>
@@ -1026,23 +1027,23 @@ const expectCallEmit = reportAtCaller((code: string, bodyJs: string, expectedErr
 describe('Emitter Integer-Arithmetik mit Typinformation', () => {
 	it('Literal im sicheren Bereich wird number, darüber bigint', () => {
 		expectCallEmit(`f = (a: Integer) => add(a 9007199254740991 9007199254740992 -9007199254740992)`, `
-		return _addInteger(_addInteger(_addInteger(a, 9007199254740991), 9007199254740992n), -9007199254740992n)`);
+	return _addInteger(_addInteger(_addInteger(a, 9007199254740991), 9007199254740992n), -9007199254740992n);`);
 	});
 	it('add mit zwei Integer wird zum Integer-Helfer', () => {
 		expectCallEmit(`f = (a: Integer b: Integer) => add(a b)`, `
-		return _addInteger(a, b)`);
+	return _addInteger(a, b);`);
 	});
 	it('Präfix-Form mit Literal', () => {
 		expectCallEmit(`f = (a: PositiveInteger) => a.add(1)`, `
-		return _addInteger(a, 1)`);
+	return _addInteger(a, 1);`);
 	});
 	it('subtract mit negativem Literal', () => {
 		expectCallEmit(`f = (a: Integer) => a.subtract(-1)`, `
-		return _subtractInteger(a, -1)`);
+	return _subtractInteger(a, -1);`);
 	});
 	it('verschachtelt und variadisch', () => {
 		expectCallEmit(`f = (a: Integer b: Integer c: Integer) => multiply(add(a b c) 2)`, `
-		return _multiplyInteger(_addInteger(_addInteger(a, b), c), 2)`);
+	return _multiplyInteger(_addInteger(_addInteger(a, b), c), 2);`);
 	});
 	it('Rückfall: Rational-Operand bleibt beim Runtime-Aufruf', () => {
 		expect(emitCheckedFunctionBody(`f = (a: Integer b: Rational) => add(a b)`)).to.contain('add(');
@@ -1062,19 +1063,19 @@ f = (search: Search) => search(1).add(1)`)).to.contain('_addInteger(');
 describe('Emitter Float-Arithmetik mit Typinformation', () => {
 	it('ohne möglichen Überlauf: JS-Operator ohne Prüfung', () => {
 		expectCallEmit(`f = (a: Float) => divideFloat(a 2f)`, `
-		return (a / 2)`);
+	return a / 2;`);
 	});
 	it('mit möglichem Überlauf: JS-Operator mit Prüfung', () => {
 		expectCallEmit(`f = (a: Float b: Float) => addFloat(a b)`, `
-		return _checkFloat(a + b)`);
+	return _checkFloat(a + b);`);
 	});
 	it('mehr als zwei Operanden linksassoziativ', () => {
 		expectCallEmit(`f = (a: Float b: Float c: Float) => multiplyFloat(a b c)`, `
-		return _checkFloat(a * b * c)`);
+	return _checkFloat(a * b * c);`);
 	});
 	it('Präfix-Form, verschachtelt mit negativem Literal', () => {
 		expectCallEmit(`f = (a: Float) => a.divideFloat(2f).subtractFloat(-1f)`, `
-		return ((a / 2) - -1)`);
+	return a / 2 - -1;`);
 	});
 	it('Rückfall: Spread bleibt beim Runtime-Aufruf', () => {
 		expect(emitCheckedFunctionBody(`f = (a: List(Float)) => addFloat(...a)`)).to.contain('addFloat(');
@@ -1088,65 +1089,65 @@ describe('Emitter Integer-Arithmetik mit bekanntem Bereich', () => {
 	const between = (min: number, max: number) => `And(GreaterInteger(${min - 1}) LessInteger(${max + 1}))`;
 	it('ein Faktor mit dem höchsten Wert 0 kann mit einem negativen -0 ergeben', () => {
 		expectCallEmit(`f = (a: ${between(-4, 0)} b: ${between(-4, -1)}) => multiply(a b)`, `
-		return (a * b + 0)`);
+	return a * b + 0;`);
 		expectCallEmit(`f = (a: ${between(-4, -1)} b: ${between(-4, 0)}) => multiply(a b)`, `
-		return (a * b + 0)`);
+	return a * b + 0;`);
 	});
 	it('ein Faktor mit dem niedrigsten Wert 0 kann mit einem negativen -0 ergeben', () => {
 		expectCallEmit(`f = (a: ${between(0, 4)} b: ${between(-4, -1)}) => multiply(a b)`, `
-		return (a * b + 0)`);
+	return a * b + 0;`);
 	});
 	it('ohne 0 in einem der Faktoren gibt es kein -0', () => {
 		expectCallEmit(`f = (a: ${between(1, 4)} b: ${between(-4, -1)}) => multiply(a b)`, `
-		return (a * b)`);
+	return a * b;`);
 	});
 	it('ein nach einer Seite offener Faktor braucht den Helfer', () => {
 		expectCallEmit(`f = (a: GreaterInteger(0) b: ${between(1, 4)}) => multiply(a b)`, `
-		return _multiplyInteger(a, b)`);
+	return _multiplyInteger(a, b);`);
 		expectCallEmit(`f = (a: ${between(1, 4)} b: LessInteger(0)) => multiply(a b)`, `
-		return _multiplyInteger(a, b)`);
+	return _multiplyInteger(a, b);`);
 	});
 	it('beide Operanden und Ergebnis im sicheren Bereich: JS-Operator ohne Prüfung', () => {
 		expectCallEmit(`f = (a: And(GreaterInteger(-1) LessInteger(100)) b: And(GreaterInteger(-1) LessInteger(100))) => add(a b)`, `
-		return (a + b)`);
+	return a + b;`);
 	});
 	it('subtract und Literal-Operand ohne Klammern', () => {
 		expectCallEmit(`f = (a: And(GreaterInteger(0) LessInteger(100))) => a.subtract(1)`, `
-		return (a - 1)`);
+	return a - 1;`);
 	});
 	it('variadisch: jeder Schritt im sicheren Bereich', () => {
 		expectCallEmit(`f = (a: And(GreaterInteger(0) LessInteger(100)) b: And(GreaterInteger(0) LessInteger(100))) => add(a b 1)`, `
-		return ((a + b) + 1)`);
+	return a + b + 1;`);
 	});
 	it('Ergebnis genau an der Grenze 2^53 - 1: JS-Operator', () => {
 		expectCallEmit(`f = (a: And(GreaterInteger(0) LessInteger(9007199254740991))) => a.add(1)`, `
-		return (a + 1)`);
+	return a + 1;`);
 	});
 	it('Ergebnis kann den sicheren Bereich verlassen: Helfer', () => {
 		expectCallEmit(`f = (a: And(GreaterInteger(0) LessInteger(9007199254740992))) => a.add(1)`, `
-		return _addInteger(a, 1)`);
+	return _addInteger(a, 1);`);
 	});
 	it('Bereich nur einseitig bekannt: Helfer', () => {
 		expectCallEmit(`f = (a: PositiveInteger b: And(GreaterInteger(0) LessInteger(100))) => add(a b)`, `
-		return _addInteger(a, b)`);
+	return _addInteger(a, b);`);
 	});
 	it('multiply mit nichtnegativen Faktoren ohne Korrektur', () => {
 		expectCallEmit(`f = (a: And(GreaterInteger(-1) LessInteger(100))) => a.multiply(3)`, `
-		return (a * 3)`);
+	return a * 3;`);
 	});
 	it('multiply mit möglichem -0 bekommt + 0', () => {
 		expectCallEmit(`f = (a: And(GreaterInteger(-1) LessInteger(100))) => a.multiply(-3)`, `
-		return (a * -3 + 0)`);
+	return a * -3 + 0;`);
 	});
 	it('multiply mit offenem Faktor: Helfer', () => {
 		expectCallEmit(`f = (a: And(GreaterInteger(-1) LessInteger(100)) b: Integer) => multiply(a b)`, `
-		return _multiplyInteger(a, b)`);
+	return _multiplyInteger(a, b);`);
 	});
 	it('Index im Callback ist durch die Länge beschränkt', () => {
 		expect(emitCheckedFunctionBody(`f = (values: List(Text)) => values.map((value index) => index.add(1))`)).to.contain('(index + 1)');
 	});
 	it('Länge minus 1 ohne Prüfung', () => {
-		expect(emitCheckedFunctionBody(`f = (values: List(Text)) => values.length().subtract(1)`)).to.contain(' - 1)');
+		expect(emitCheckedFunctionBody(`f = (values: List(Text)) => values.length().subtract(1)`)).to.contain('return length(values) - 1;');
 	});
 });
 
@@ -1155,44 +1156,42 @@ describe('Emitter benannte Argumente mit Typinformation', () => {
 		expectCallEmit(`g = (a: Integer b: Integer) => a
 f = (x: Integer) =>
 	g(a = x b = 1)`, `
-		return g(
-			x,
-			1,
-		)`);
+	return g(
+		x,
+		1,
+	);`);
 	});
 	it('fehlender letzter Parameter entfällt', () => {
 		expectCallEmit(`g = (a: Integer b: Or([] Integer)) => a
 f = (x: Integer) =>
 	g(a = x)`, `
-		return g(x)`);
+	return g(x);`);
 	});
 	it('fehlender Parameter in der Mitte wird undefined', () => {
 		expectCallEmit(`g = (a: Or([] Integer) b: Integer) => b
 f = (x: Integer) =>
 	g(b = x)`, `
-		return g(
-			undefined,
-			x,
-		)`);
+	return g(
+		undefined,
+		x,
+	);`);
 	});
 	it('prefixArgument geht an den ersten Parameter', () => {
 		expectCallEmit(`g = (a: Integer b: Integer) => a
 f = (x: Integer) =>
 	x.g(b = 1)`, `
-		return g(
-			x,
-			1,
-		)`);
+	return g(
+		x,
+		1,
+	);`);
 	});
 	it('überzähliges nicht-triviales Argument wird trotzdem ausgewertet', () => {
 		expectCallEmit(`h = (y: Integer) => y
 g = (a: Integer) => a
 f = (x: Integer) =>
 	g(a = x c = h(x))`, `
-		return ((_arg0, _arg1) => g(_arg0))(
-			x,
-			h(x),
-		)`);
+	const _value$0 = h(x);
+	return g(x);`);
 	});
 	// Der eigene Typ steht beim rekursiven Aufruf noch nicht fest (Any): Die Namen kommen vom Literal.
 	it('rekursiver Aufruf mit Namen wird positional', () => {
@@ -1200,51 +1199,51 @@ f = (x: Integer) =>
 	n ?
 		[0] => acc
 	f(n = subtract(n 1) acc = add(acc n))`, `
+	while (true) {
 		if (n === 0) {
-			return acc
+			return acc;
 		}
-		return f(
-			_subtractInteger(n, 1),
-			_addInteger(acc, n),
-		)`);
+		[n, acc] = [_subtractInteger(n, 1), _addInteger(acc, n)];
+		continue;
+	}`);
 	});
 	// Ohne bekannte Parameterliste (Any, JUL5011) gehen die Werte der Reihe nach, die Namen entfallen.
 	it('Aufruf eines Any-Werts mit Namen wird positional in geschriebener Reihenfolge', () => {
 		expectCallEmit(`f = (g: Any) =>
 	g(a = 1 b = 2)`, `
-		return g(
-			1,
-			2,
-		)`, [ErrorCode.callOfAny]);
+	return g(
+		1,
+		2,
+	);`, [ErrorCode.callOfAny]);
 	});
 	it('Builtin wird direkt aufgerufen', () => {
 		expectCallEmit(`f = (x: Integer) =>
 	modulo(dividend = x divisor = 3)`, `
-		return modulo(
-			x,
-			3,
-		)`);
+	return modulo(
+		x,
+		3,
+	);`);
 	});
 	it('funktionswertiger Parameter wird direkt aufgerufen', () => {
 		expectCallEmit(`f = (g: (a: Integer) -> Integer) =>
 	g(a = 1)`, `
-		return g(1)`);
+	return g(1);`);
 	});
 	it('Funktion mit Typ-Kopf bekommt die Argumente in Parameterreihenfolge, sie liest sie nicht', () => {
 		expectCallEmit(`MyType = [a: Integer b: Integer]
 typeFunction = MyType => 1
 f = () =>
 	typeFunction(a = 1 b = 2)`, `
-		return typeFunction(
-			1,
-			2,
-		)`);
+	return typeFunction(
+		1,
+		2,
+	);`);
 	});
 	it('List-Spread in der Argumentliste ist ein JS-Spread', () => {
 		expectCallEmit(`g = (a: Integer b: Integer) => a
 f = (values: [Integer Integer]) =>
 	g(...values)`, `
-		return g(...values ?? [])`);
+	return g(...values ?? []);`);
 	});
 });
 
@@ -1259,177 +1258,182 @@ const expectAssertRemoved = reportAtCaller((code: string, bodyJs: string) => {
 });
 
 describe('Emitter assert', () => {
+	it('checkAssertions braucht den Quelltext', () => {
+		const parsed = parseCode('a = 1', 'dummy.jul');
+		expect(() => emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule, { checkAssertions: true }))
+			.to.throw('checkAssertions needs sourceCode');
+	});
 	it('ohne checkAssertions fällt die Zeile samt Argumenten weg', () => {
 		expectAssertRemoved(`f = (a: Integer) =>
 	assert(§positiv§ greaterInteger(a 0))
 	a`, `
-		return a`);
+	return a;`);
 	});
 	it('ohne checkAssertions wird es als letzte Zeile zu Empty', () => {
 		expectAssertRemoved(`f = (a: Integer) =>
 	assert(§positiv§ greaterInteger(a 0))`, `
-		return undefined`);
+	return undefined;`);
 	});
 	it('die Bedingung merkt sich ihre Werte, die Meldung entsteht nur bei einem Bruch', () => {
 		expectAssertEmit(`f = (a: Integer) =>
 	assert(§positiv§ greaterInteger(a 0))
 	a`, `
-		_assert(
-			(_v) => greaterInteger(
-				_v(0, a),
-				0,
-			),
-			() => ({ message: \`positiv\`, line: ['greaterInteger(', 0, ' 0)'] }),
-			'dummy.jul',
-			2,
-			2,
-		);
-		return a`);
+	_assert(
+		(_v) => greaterInteger(
+			_v(0, a),
+			0,
+		),
+		() => ({ message: \`positiv\`, line: ['greaterInteger(', 0, ' 0)'] }),
+		'dummy.jul',
+		2,
+		2,
+	);
+	return a;`);
 	});
 	it('als letzte Zeile liefert es undefined', () => {
 		expectAssertEmit(`f = (a: Integer) =>
 	assert(§a ist §(a)§ equal(a 0))`, `
-		return _assert(
-			(_v) => _v(0, a) === 0,
-			() => ({ message: \`a ist \${a}\`, line: ['equal(', 0, ' 0)'] }),
-			'dummy.jul',
-			2,
-			2,
-		)`);
+	return _assert(
+		(_v) => _v(0, a) === 0,
+		() => ({ message: \`a ist \${a}\`, line: ['equal(', 0, ' 0)'] }),
+		'dummy.jul',
+		2,
+		2,
+	);`);
 	});
 	it('mit Zwischenwerten unter den Argumenten ein Baum', () => {
 		expectAssertEmit(`f = (a: Integer) =>
 	assert(§m§ a.equal(3).not())
 	a`, `
-		_assert(
-			(_v) => !_v(0, _v(1, a) === 3),
-			() => ({ message: \`m\`, tree: [['a.equal(3).not()', 0], ['a.equal(3)', 1], ['a', 2]] }),
-			'dummy.jul',
-			2,
-			2,
-		);
-		return a`);
+	_assert(
+		(_v) => !_v(0, _v(1, a) === 3),
+		() => ({ message: \`m\`, tree: [['a.equal(3).not()', 0], ['a.equal(3)', 1], ['a', 2]] }),
+		'dummy.jul',
+		2,
+		2,
+	);
+	return a;`);
 	});
 	it('equal merkt sich beide Operanden, auch ein Literal', () => {
 		expectAssertEmit(`f = (a: Any) =>
 	assert(§m§ equal(a [1]))
 	a`, `
-		_assert(
-			(_v) => equal(
-				_v(0, a),
-				_v(1, [1]),
-			),
-			() => ({ message: \`m\`, line: ['equal(', 0, ' [1])'], comparisons: [[-1, 0, 1]], source: 'equal(a [1])' }),
-			'dummy.jul',
-			2,
-			2,
-		);
-		return a`);
+	_assert(
+		(_v) => equal(
+			_v(0, a),
+			_v(1, [1]),
+		),
+		() => ({ message: \`m\`, line: ['equal(', 0, ' [1])'], comparisons: [[-1, 0, 1]], source: 'equal(a [1])' }),
+		'dummy.jul',
+		2,
+		2,
+	);
+	return a;`);
 	});
 	it('equal mit zwei Texten merkt sich beide Operanden', () => {
 		expectAssertEmit(`f = (a: Text b: Or([] Text)) =>
 	assert(§m§ a.equal(b))
 	a`, `
-		_assert(
-			(_v) => _v(0, a) === _v(1, b),
-			() => ({ message: \`m\`, line: ['equal(', 0, ' ', 1, ')'], comparisons: [[-1, 0, 1]], source: 'a.equal(b)' }),
-			'dummy.jul',
-			2,
-			2,
-		);
-		return a`);
+	_assert(
+		(_v) => _v(0, a) === _v(1, b),
+		() => ({ message: \`m\`, line: ['equal(', 0, ' ', 1, ')'], comparisons: [[-1, 0, 1]], source: 'a.equal(b)' }),
+		'dummy.jul',
+		2,
+		2,
+	);
+	return a;`);
 	});
 	it('equal mit einem kurzen Text-Literal hat keine Unterschiede zu zeigen', () => {
 		expectAssertEmit(`f = (a: Text) =>
 	assert(§m§ a.equal(§b§))
 	a`, `
-		_assert(
-			(_v) => _v(0, a) === \`b\`,
-			() => ({ message: \`m\`, line: ['equal(', 0, ' §b§)'] }),
-			'dummy.jul',
-			2,
-			2,
-		);
-		return a`);
+	_assert(
+		(_v) => _v(0, a) === \`b\`,
+		() => ({ message: \`m\`, line: ['equal(', 0, ' §b§)'] }),
+		'dummy.jul',
+		2,
+		2,
+	);
+	return a;`);
 	});
 	it('exists merkt sich den Index des letzten Aufrufs', () => {
 		expectAssertEmit(`f = (a: List(Integer)) =>
 	assert(§m§ a.exists((value) => value.equal(1)))
 	a`, `
-		_assert(
-			(_v) => {
-				let f$exists1;
-				return exists(
+	_assert(
+		(_v) => {
+			let f$exists1;
+			return exists(
 				_v(0, a),
-				_recordIndex(_v, 1, (f$exists1 = (value) => {
-						return value === 1
-					})),
+				_recordIndex(_v, 1, f$exists1 = (value) => {
+					return value === 1;
+				}),
 			);
-			},
-			() => ({ message: \`m\`, line: ['exists(', 0, ' (value) => value.equal(1))'], entries: [[-1, true, 0, 1]] }),
-			'dummy.jul',
-			2,
-			2,
-		);
-		return a`);
+		},
+		() => ({ message: \`m\`, line: ['exists(', 0, ' (value) => value.equal(1))'], entries: [[-1, true, 0, 1]] }),
+		'dummy.jul',
+		2,
+		2,
+	);
+	return a;`);
 	});
 	it('and bleibt &&', () => {
 		expectAssertEmit(`f = (a: Boolean b: Boolean) =>
 	assert(§m§ and(a b))
 	a`, `
-		_assert(
-			(_v) => _v(0, a) && _v(1, b),
-			() => ({ message: \`m\`, line: ['and(', 0, ' ', 1, ')'] }),
-			'dummy.jul',
-			2,
-			2,
-		);
-		return a`);
+	_assert(
+		(_v) => _v(0, a) && _v(1, b),
+		() => ({ message: \`m\`, line: ['and(', 0, ' ', 1, ')'] }),
+		'dummy.jul',
+		2,
+		2,
+	);
+	return a;`);
 	});
 	it('Präfixform wie Listenform', () => {
 		expectAssertEmit(`f = (a: Boolean) =>
 	§m§.assert(a)
 	a`, `
-		_assert(
-			() => a,
-			() => ({ message: \`m\` }),
-			'dummy.jul',
-			2,
-			2,
-		);
-		return a`);
+	_assert(
+		() => a,
+		() => ({ message: \`m\` }),
+		'dummy.jul',
+		2,
+		2,
+	);
+	return a;`);
 	});
 	it('benannte Argumente wie Listenform', () => {
 		expectAssertEmit(`f = (a: Boolean) =>
 	assert(message = §m§ condition = a)
 	a`, `
-		_assert(
-			() => a,
-			() => ({ message: \`m\` }),
-			'dummy.jul',
-			2,
-			2,
-		);
-		return a`);
+	_assert(
+		() => a,
+		() => ({ message: \`m\` }),
+		'dummy.jul',
+		2,
+		2,
+	);
+	return a;`);
 	});
 	// Auch außerhalb von *.test.jul: geprüft wird jede Datei, die ein Test lädt.
 	it('der Helfer kommt in die Runtime-Namen einer Nicht-Testdatei', () => {
 		const code = 'f = (a: Integer) =>\n\tassert(§m§ greaterInteger(a 0))\n\ta';
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		const { runtimeNames } = syntaxTreeToJsWithMappings(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule, 'dummy.jul', { checkAssertions: true, sourceCode: code });
+		const { runtimeNames } = emitModule(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule, { checkAssertions: true, sourceCode: code });
 		expect(runtimeNames).to.include('_assert');
 	});
 	it('ohne checkAssertions fällt es auf oberster Ebene weg', () => {
 		const parsed = parseCode('a = 1\nassert(§m§ greaterInteger(a 0))\nb = 2', 'dummy.jul');
 		checkTypes(parsed, {});
-		const compiled = syntaxTreeToJs(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule, 'dummy.jul');
+		const compiled = emitModule(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule).js;
 		expect(compiled).to.equal('const a = 1;\nconst b = 2;\nvar $$m0 = { a, b };');
 	});
 });
 const expectTestEmit = reportAtCaller((code: string, result: string) => {
 	const parsed = parseCode(code, 'dummy.test.jul');
-	const compiled = syntaxTreeToJs(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule, 'dummy.test.jul');
+	const compiled = emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule).js;
 	expect(compiled).to.equal(result);
 });
 
@@ -1439,9 +1443,9 @@ describe('Emitter test', () => {
 		expectTestEmit('test(§a§ () => log(1))', `let $test1;
 var $$m0 = test(
 	\`a\`,
-	($test1 = () => {
-			return log(1)
-		}),
+	$test1 = () => {
+		return log(1);
+	},
 	{ file: 'dummy.test.jul', row: 1, column: 1 },
 );`);
 	});
@@ -1450,9 +1454,9 @@ var $$m0 = test(
 		expectTestEmit('test(name = §a§ callback = () => [])', `let $test1;
 var $$m0 = test(
 	\`a\`,
-	($test1 = () => {
-			return undefined
-		}),
+	$test1 = () => {
+		return undefined;
+	},
 	{ file: 'dummy.test.jul', row: 1, column: 1 },
 );`);
 	});
@@ -1469,7 +1473,7 @@ const expectMapping = reportAtCaller((
 	generatedJs: string,
 ) => {
 	const parsed = parseCode(code, 'dummy.jul');
-	const { js, mappings } = syntaxTreeToJsWithMappings(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule);
+	const { js, mappings } = emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule);
 	const mapping = mappings.find(candidate =>
 		candidate.sourceLine === sourceLine
 		&& candidate.sourceColumn === sourceColumn);
@@ -1503,29 +1507,23 @@ describe('Emitter source map', () => {
 	it('statement-after-nested-function', () => {
 		expectMapping('f = (x: Integer) =>\n\tg = (y: Integer) =>\n\t\ty\n\tg(x)', 3, 1, 'return g(x)');
 	});
-	// Ein Markerzeichen aus dem Quelltext darf nicht als Marker gelesen werden.
-	it('marker-character-in-text-is-escaped', () => {
+	it('Steuerzeichen im Text ändern die Zuordnung nicht', () => {
 		const parsed = parseCode('a = §x\u0001y\u0002z§', 'dummy.jul');
-		const { js, mappings } = syntaxTreeToJsWithMappings(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule);
-		expect(js).to.equal('const a = `x\\u0001y\\u0002z`;\nvar $$m0 = { a };');
+		const { js, mappings } = emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule);
+		expect(js).to.equal('const a = `x\u0001y\u0002z`;\nvar $$m0 = { a };');
 		expect(mappings).to.have.length(1);
-	});
-	it('constant-folding-emits-without-markers', () => {
-		const parsed = parseCode('f = (x: Integer) =>\n\ty = x\n\ty', 'dummy.jul');
-		const literal = (parsed.syntax.expressions![0] as ParseSingleDefinition).value as ParseFunctionLiteral;
-		expect(functionLiteralToEvaluableJs(getFileCheckResult(parsed), literal)).to.not.match(/[\u0001\u0002]/);
 	});
 });
 
 const expectRuntimeNames = reportAtCaller((code: string, names: string[], filePath: string = 'dummy.jul') => {
 	const parsed = parseCode(code, filePath);
-	const { runtimeNames } = syntaxTreeToJsWithMappings(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule, filePath);
+	const { runtimeNames } = emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule);
 	expect(runtimeNames).to.deep.equal(names);
 });
 
 const expectTestRuntimeNames = reportAtCaller((code: string, names: string[]) => {
 	const parsed = parseCode(code, 'dummy.test.jul');
-	const { testRuntimeNames } = syntaxTreeToJsWithMappings(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule, 'dummy.test.jul');
+	const { testRuntimeNames } = emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule);
 	expect(testRuntimeNames).to.deep.equal(names);
 });
 
@@ -1545,8 +1543,8 @@ describe('Emitter Runtime-Namen', () => {
 	it('Branching verwendet _branch', () => {
 		expectRuntimeNames('_ = 4 ?\n\t(a) => log(a)\n\t(b) => log(b)', ['_branch', '_createFunction', 'log']);
 	});
-	it('Builtin-Name in einem Textliteral zählt mit', () => {
-		expectRuntimeNames('a = §map§', ['map']);
+	it('Builtin-Name in einem Textliteral oder als Feldname zählt nicht', () => {
+		expectRuntimeNames('a = [map = §filter§]\nb = a/map', []);
 	});
 	it('Testdatei verwendet aus der Runtime nur die benutzten Namen', () => {
 		expectRuntimeNames('test(§x§ () => log(1))', ['log'], 'dummy.test.jul');
@@ -1557,17 +1555,13 @@ describe('Emitter Runtime-Namen', () => {
 	it('Testdatei ohne test-Aufruf verwendet die Test-Runtime nicht', () => {
 		expectTestRuntimeNames('x = 1', []);
 	});
-	it('Scan: Bezeichner hinter einem Punkt ist ein Feldzugriff', () => {
-		expect(getUsedRuntimeNames('values.map(f); x?.filter', ['map', 'filter'])).to.deep.equal([]);
-	});
-	it('Scan: Bezeichner hinter einem Spread ist eine Referenz', () => {
-		expect(getUsedRuntimeNames('[...map]', ['map'])).to.deep.equal(['map']);
-	});
-	it('Scan: Namen mit $ und Unterstrich', () => {
-		expect(getUsedRuntimeNames('combine$(a); _branch(b)', ['_branch', 'combine$', 'combine'])).to.deep.equal(['_branch', 'combine$']);
-	});
-	it('Scan: Suffix einer Zahl ist kein Bezeichner', () => {
-		expect(getUsedRuntimeNames('f(1)', ['n'])).to.deep.equal([]);
+	it('die Test-Runtime gibt es nur in Testdateien und mit Coverage', () => {
+		const getNames = (code: string, options: EmitOptions = {}): string[] => {
+			const parsed = parseCode(code, 'dummy.jul');
+			return emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule, options).testRuntimeNames;
+		};
+		expect(getNames('test(§a§ () => log(1))')).to.deep.equal([]);
+		expect(getNames('a = 1', { coverage: true })).to.deep.equal(['_coverageCounters']);
 	});
 });
 
@@ -1580,7 +1574,7 @@ function runEmitted(code: string, resultName?: string): unknown {
 	const parsed = parseCode(code, 'dummy.jul');
 	checkTypes(parsed, {});
 	expect(parsed.checked?.errors).to.deep.equal([]);
-	const compiled = syntaxTreeToJs(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule);
+	const compiled = emitModule(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule).js;
 	const body = compiled + (resultName ? `\nreturn $$m0.${resultName};` : '\nreturn $$m0;');
 	const runtimeNames = Object.keys(runtime);
 	return new Function(...runtimeNames, body)(...runtimeNames.map(name => (runtime as { [name: string]: unknown; })[name]));
@@ -1590,7 +1584,7 @@ function emitChecked(code: string): string {
 	const parsed = parseCode(code, 'dummy.jul');
 	checkTypes(parsed, {});
 	expect(parsed.checked?.errors).to.deep.equal([]);
-	return syntaxTreeToJs(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule);
+	return emitModule(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule).js;
 }
 
 const expectEmitChecked = reportAtCaller((code: string, result: string) => {
@@ -1724,7 +1718,10 @@ describe('Emitter equal und not als Operator', () => {
 	it('equal als Operand von and wird geklammert', () => {
 		expectEmitChecked(
 			'x = 1\ny = 2\nresult = and(equal(x y) not(equal(y x)))',
-			'const x = 1;\nconst y = 2;\nconst result = (x === y) && (y !== x);\nvar $$m0 = { x, y, result };',
+			`const x = 1;
+const y = 2;
+const result = x === y && y !== x;
+var $$m0 = { x, y, result };`,
 		);
 	});
 	it('equal mit Spread bleibt ein Funktionsaufruf', () => {
@@ -2069,13 +2066,13 @@ describe('Emitter Tail-Call-Optimierung', () => {
 	n ?
 		[0] => sum
 	f(subtract(n 1) add(sum n))`, `
-		while (true) {
-			if (n === 0) {
-				return sum
-			}
-			;[n, sum] = [_subtractInteger(n, 1), _addInteger(sum, n)];
-			continue;
-		}`);
+	while (true) {
+		if (n === 0) {
+			return sum;
+		}
+		[n, sum] = [_subtractInteger(n, 1), _addInteger(sum, n)];
+		continue;
+	}`);
 	});
 	it('die Rekursion überläuft den Stack nicht', () => {
 		const code = [
@@ -2145,7 +2142,7 @@ f = Pair => 1`);
 describe('Emitter: params nur, wo die Laufzeit sie liest', () => {
 	const emitUnchecked = (code: string): string => {
 		const parsed = parseCode(code, 'dummy.jul');
-		return syntaxTreeToJs(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule);
+		return emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule).js;
 	};
 
 	it('Funktionsliteral ohne Typen ist ein nacktes Arrow', () => {
@@ -2205,15 +2202,15 @@ describe('Emitter exists als Schleife', () => {
 	});
 	it('die Schreibweise mit Präfix wird ebenfalls zur Schleife', () => {
 		const code = `${listOf3}\nresult = values.exists((value) => equal(value 3))`;
-		expect(emitChecked(code)).to.contain('_listValues');
+		expect(emitChecked(code)).to.contain('_values$');
 		expect(runEmitted(code, 'result')).to.equal(true);
 	});
 	it('der Index ist 1-basiert und wird nur mit zweitem Parameter gebildet', () => {
 		const withIndex = `${listOf3}\nresult = exists(values (value index) => equal(index 3))`;
-		expect(emitChecked(withIndex)).to.contain('(_listIndex + 1)');
+		expect(emitChecked(withIndex)).to.match(/_index\$\d+ \+ 1/);
 		expect(runEmitted(withIndex, 'result')).to.equal(true);
 		const withoutIndex = `${listOf3}\nresult = exists(values (value) => equal(value 3))`;
-		expect(emitChecked(withoutIndex)).to.not.contain('BigInt');
+		expect(emitChecked(withoutIndex)).to.contain('_index$').and.not.match(/_index\$\d+ \+ 1/);
 	});
 	it('der Rumpf darf mehrere Anweisungen haben', () => {
 		const code = [
@@ -2225,7 +2222,7 @@ describe('Emitter exists als Schleife', () => {
 			'		equal(doubled 6)',
 			')',
 		].join('\n');
-		expect(emitChecked(code)).to.contain('_listValues');
+		expect(emitChecked(code)).to.contain('_values$');
 		expect(runEmitted(code, 'result')).to.equal(true);
 	});
 	it('der Callback sieht Werte der Umgebung', () => {
@@ -2248,8 +2245,8 @@ describe('Emitter exists als Schleife', () => {
 			'result = and(contains([1 2 3] 3) not(contains([1 2 3] 9)) not(contains([] 1)))',
 		].join('\n');
 		const js = emitChecked(code);
-		expect(js).to.contain('_listValues');
-		expect(js).to.not.contain('(() =>');
+		expect(js).to.contain('_values$');
+		expect(js).to.not.contain('})()');
 		expect(runEmitted(code, 'result')).to.equal(true);
 	});
 	it('als Rückgabewert: aggregate, filter und map in Armen einer Verzweigung', () => {
@@ -2274,8 +2271,8 @@ describe('Emitter exists als Schleife', () => {
 		].join('\n');
 		const js = emitChecked(code);
 		expect(js).to.contain('let found;');
-		expect(js).to.contain('break _list');
-		expect(js).to.not.contain('(() =>');
+		expect(js).to.contain('break found;');
+		expect(js).to.not.contain('})()');
 		expect(runEmitted(code, 'result')).to.equal(true);
 	});
 	it('als Definition: verschachtelte Definitionen im Callback bekommen eigene Labels', () => {
@@ -2293,8 +2290,7 @@ describe('Emitter exists als Schleife', () => {
 			'result = f([[1 2] [3 4]])',
 		].join('\n');
 		const js = emitChecked(code);
-		// Die Arme der Verzweigung im Ausdruck bleiben IIFEs, nur Listenschleifen nicht mehr
-		expect(js).to.not.match(/\(\(\) => \{\s*const _listValues/);
+		expect(js).to.not.contain('})()');
 		expect(runEmitted(code, 'result')).to.equal(110);
 	});
 	it('auf oberster Ebene bleibt die Definition eine IIFE', () => {
@@ -2305,12 +2301,12 @@ describe('Emitter exists als Schleife', () => {
 	it('ein Callback als Wert bleibt ein Funktionsaufruf', () => {
 		const code = `${listOf3}\nisTwo = (value: Integer) => equal(value 2)\nresult = exists(values isTwo)`;
 		const js = emitChecked(code);
-		expect(js).to.not.contain('_listValues');
+		expect(js).to.not.contain('_values$');
 		expect(runEmitted(code, 'result')).to.equal(true);
 	});
 	it('ein Callback mit Typ-Guard bleibt ein Funktionsaufruf', () => {
 		const code = `${listOf3}\nresult = exists(values (value: Integer) => equal(value 2))`;
-		expect(emitChecked(code)).to.not.contain('_listValues');
+		expect(emitChecked(code)).to.not.contain('_values$');
 		expect(runEmitted(code, 'result')).to.equal(true);
 	});
 });
@@ -2318,7 +2314,7 @@ describe('Emitter exists als Schleife', () => {
 describe('Emitter filter, map und filterMap als Schleife', () => {
 	const listOf3 = 'values = [1 2 3]';
 	const expectLoop = (code: string) => {
-		expect(emitChecked(code)).to.contain('_listValues');
+		expect(emitChecked(code)).to.contain('_values$');
 	};
 	it('filter behält die passenden Elemente', () => {
 		const code = `${listOf3}\nresult = filter(values (value) => greaterInteger(value 1))`;
@@ -2362,12 +2358,12 @@ describe('Emitter filter, map und filterMap als Schleife', () => {
 			'f = (values: List(Or([] Integer))) => filterMap(values (value) => value)',
 			'result = f([[] 5 [] 7])',
 		].join('\n');
-		expect(emitChecked(code)).to.contain('_listValues');
+		expect(emitChecked(code)).to.contain('_values$');
 		expect(runEmitted(code, 'result')).to.deep.equal([5, 7]);
 	});
 	it('ein Callback als Wert bleibt ein Funktionsaufruf', () => {
 		const code = `${listOf3}\ninc = (value: Integer) => add(value 1)\nresult = map(values inc)`;
-		expect(emitChecked(code)).to.not.contain('_listValues');
+		expect(emitChecked(code)).to.not.contain('_values$');
 		expect(runEmitted(code, 'result')).to.deep.equal([2, 3, 4]);
 	});
 	it('verkettete Aufrufe bleiben richtig geordnet', () => {
@@ -2379,7 +2375,7 @@ describe('Emitter filter, map und filterMap als Schleife', () => {
 describe('Emitter all, findFirst und aggregate als Schleife', () => {
 	const listOf3 = 'values = [1 2 3]';
 	const expectLoop = (code: string) => {
-		expect(emitChecked(code)).to.contain('_listValues');
+		expect(emitChecked(code)).to.contain('_values$');
 	};
 	it('all ist true, wenn jedes Element passt', () => {
 		const code = `${listOf3}\nresult = all(values (value) => greaterInteger(value 0))`;
@@ -2439,7 +2435,7 @@ describe('Emitter all, findFirst und aggregate als Schleife', () => {
 	});
 	it('aggregate mit Callback als Wert bleibt ein Funktionsaufruf', () => {
 		const code = `${listOf3}\nsum = (accumulator: Rational value: Integer) => add(accumulator value)\nresult = values.aggregate(Rational 0 sum)`;
-		expect(emitChecked(code)).to.not.contain('_listValues');
+		expect(emitChecked(code)).to.not.contain('_values$');
 		expect(runEmitted(code, 'result')).to.equal(6);
 	});
 });
@@ -2451,43 +2447,43 @@ const expectBodyAndResult = reportAtCaller((code: string, bodyJs: string, callJs
 });
 
 describe('Emitter Ausgänge: Rumpf, branching und Listenschleife verschachtelt ohne IIFE', () => {
-	// Die innere Schleife gibt ihr Ergebnis über eine Hilfsvariable an den step der äußeren: Ihr continue und ihr
-	// _listResult kämen der äußeren sonst in die Quere.
+	// Die innere Schleife gibt ihr Ergebnis über eine Hilfsvariable an die äußere: Ihr continue und ihre Liste kämen
+	// der äußeren sonst in die Quere.
 	it('Listenschleife als Ergebnis eines Callbacks', () => {
 		expectBodyAndResult(`f = (rows: List(List(Integer))) =>
 	rows.map(
 		(row = value) =>
 			row.filter((value) => greaterInteger(value 1))
 	)`, `
-		const _listValues = rows;
-		if (!_listValues) {
-			return undefined;
-		}
-		const _listResult = [];
-		for (let _listIndex = 0; _listIndex < _listValues.length; _listIndex++) {
-			const row = _listValues[_listIndex];
-			let _listOut0;
-			_list0: {
-				const _listValues = row;
-				if (!_listValues) {
-					_listOut0 = undefined;
-					break _list0;
-				}
-				const _listResult = [];
-				for (let _listIndex = 0; _listIndex < _listValues.length; _listIndex++) {
-					const value = _listValues[_listIndex];
-					if (greaterInteger(
-						value,
-						1,
-					)) {
-						_listResult.push(_listValues[_listIndex]);
-					}
-				}
-				_listOut0 = _listResult.length ? _listResult : undefined;
+	const _values$0 = rows;
+	if (_values$0 === undefined) {
+		return undefined;
+	}
+	const _list$1 = [];
+	for (let _index$2 = 0; _index$2 < _values$0.length; _index$2++) {
+		const row = _values$0[_index$2];
+		let _result$3;
+		_result$3: {
+			const _values$4 = row;
+			if (_values$4 === undefined) {
+				_result$3 = undefined;
+				break _result$3;
 			}
-			_listResult.push(_listOut0);
+			const _list$5 = [];
+			for (let _index$6 = 0; _index$6 < _values$4.length; _index$6++) {
+				const value = _values$4[_index$6];
+				if (greaterInteger(
+					value,
+					1,
+				)) {
+					_list$5.push(_values$4[_index$6]);
+				}
+			}
+			_result$3 = _list$5.length ? _list$5 : undefined;
 		}
-		return _listResult.length ? _listResult : undefined;`, 'f([[1 2 3] [1]])', [[2, 3], undefined]);
+		_list$1.push(_result$3);
+	}
+	return _list$1.length ? _list$1 : undefined;`, 'f([[1 2 3] [1]])', [[2, 3], undefined]);
 	});
 	it('Listenschleife in einem Arm einer Definition', () => {
 		expectBodyAndResult(`f = (values: Or([] List(Integer))) =>
@@ -2495,27 +2491,27 @@ describe('Emitter Ausgänge: Rumpf, branching und Listenschleife verschachtelt o
 		[Empty] => 0
 		(list: List(Integer)) => list.aggregate(Integer 0 (accumulator value) => add(accumulator value))
 	sum.add(1)`, `
-		let sum;
-		_branching0: {
-			if (values === undefined) {
-				sum = 0;
-				break _branching0;
-			}
-			const list = values;
-			const _listValues = list;
-			let _listAccumulator = 0;
-			if (!_listValues) {
-				sum = _listAccumulator;
-				break _branching0;
-			}
-			for (let _listIndex = 0; _listIndex < _listValues.length; _listIndex++) {
-				const accumulator = _listAccumulator;
-				const value = _listValues[_listIndex];
-				_listAccumulator = _addInteger(accumulator, value);
-			}
-			sum = _listAccumulator;
+	let sum;
+	sum: {
+		if (values === undefined) {
+			sum = 0;
+			break sum;
 		}
-		return _addInteger(sum, 1)`, 'f([1 2 3])', 7);
+		const list = values;
+		const _values$0 = list;
+		let _accumulator$1 = 0;
+		if (_values$0 === undefined) {
+			sum = _accumulator$1;
+			break sum;
+		}
+		for (let _index$2 = 0; _index$2 < _values$0.length; _index$2++) {
+			const accumulator = _accumulator$1;
+			const value = _values$0[_index$2];
+			_accumulator$1 = _addInteger(accumulator, value);
+		}
+		sum = _accumulator$1;
+	}
+	return _addInteger(sum, 1);`, 'f([1 2 3])', 7);
 	});
 	it('Listenschleife in einem Arm eines Callback-Ergebnisses', () => {
 		expectBodyAndResult(`f = (rows: List(Or([] List(Integer)))) =>
@@ -2525,37 +2521,37 @@ describe('Emitter Ausgänge: Rumpf, branching und Listenschleife verschachtelt o
 				[Empty] => false
 				(list: List(Integer)) => list.exists((value) => equal(value 2))
 	)`, `
-		const _listValues = rows;
-		if (!_listValues) {
-			return undefined;
+	const _values$0 = rows;
+	if (_values$0 === undefined) {
+		return undefined;
+	}
+	const _list$1 = [];
+	for (let _index$2 = 0; _index$2 < _values$0.length; _index$2++) {
+		const row = _values$0[_index$2];
+		if (row === undefined) {
+			_list$1.push(false);
+			continue;
 		}
-		const _listResult = [];
-		for (let _listIndex = 0; _listIndex < _listValues.length; _listIndex++) {
-			const row = _listValues[_listIndex];
-			if (row === undefined) {
-				_listResult.push(false);
-				continue;
+		const list = row;
+		let _result$3;
+		_result$3: {
+			const _values$4 = list;
+			if (_values$4 === undefined) {
+				_result$3 = false;
+				break _result$3;
 			}
-			const list = row;
-			let _listOut0;
-			_list0: {
-				const _listValues = list;
-				if (!_listValues) {
-					_listOut0 = false;
-					break _list0;
+			for (let _index$5 = 0; _index$5 < _values$4.length; _index$5++) {
+				const value = _values$4[_index$5];
+				if (value === 2) {
+					_result$3 = true;
+					break _result$3;
 				}
-				for (let _listIndex = 0; _listIndex < _listValues.length; _listIndex++) {
-					const value = _listValues[_listIndex];
-					if (value === 2) {
-						_listOut0 = true;
-						break _list0;
-					}
-				}
-				_listOut0 = false;
 			}
-			_listResult.push(_listOut0);
+			_result$3 = false;
 		}
-		return _listResult.length ? _listResult : undefined;`, 'f([[1 2] [] [3]])', [true, false, false]);
+		_list$1.push(_result$3);
+	}
+	return _list$1.length ? _list$1 : undefined;`, 'f([[1 2] [] [3]])', [true, false, false]);
 	});
 	it('Definition als letzter Ausdruck eines Callbacks', () => {
 		expectBodyAndResult(`f = (values: List(Integer)) =>
@@ -2563,17 +2559,17 @@ describe('Emitter Ausgänge: Rumpf, branching und Listenschleife verschachtelt o
 		(value) =>
 			doubled = value.add(value)
 	)`, `
-		const _listValues = values;
-		if (!_listValues) {
-			return undefined;
-		}
-		const _listResult = [];
-		for (let _listIndex = 0; _listIndex < _listValues.length; _listIndex++) {
-			const value = _listValues[_listIndex];
-			const doubled = _addInteger(value, value);
-			_listResult.push(doubled);
-		}
-		return _listResult.length ? _listResult : undefined;`, 'f([1 2])', [2, 4]);
+	const _values$0 = values;
+	if (_values$0 === undefined) {
+		return undefined;
+	}
+	const _list$1 = [];
+	for (let _index$2 = 0; _index$2 < _values$0.length; _index$2++) {
+		const value = _values$0[_index$2];
+		const doubled = _addInteger(value, value);
+		_list$1.push(doubled);
+	}
+	return _list$1.length ? _list$1 : undefined;`, 'f([1 2])', [2, 4]);
 	});
 });
 
@@ -2585,7 +2581,7 @@ describe('Emitter untypisiertes JSON', () => {
 	// Der Baum ist die Referenz: die untypisierte Datei muss zur Laufzeit dieselben Werte liefern.
 	const expectSameValue = reportAtCaller((json: string) => {
 		const parsed = parseCode(json, 'data.json');
-		const fromTree = syntaxTreeToJs(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule, 'data.json');
+		const fromTree = emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule).js;
 		const untyped = parseCode(json, 'data.json', true);
 		expect(untyped.syntax.expressions).to.equal(undefined);
 		const direct = jsonValueToJs(untyped.jsonValue, '$$m0').js;
@@ -2645,10 +2641,10 @@ const testBundleModules: { [importedPath: string]: ImportedModule; } = {
 
 function emitBundled(code: string): { js: string; runtimeNames: string[]; mappings: SourceMapping[]; } {
 	const parsed = parseCode(code, 'dummy.jul');
-	return syntaxTreeToJsWithMappings(getFileCheckResult(parsed), parsed.syntax.expressions!, {
+	return emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, {
 		moduleJs: '$$m1',
 		getImportedModule: importedPath => testBundleModules[importedPath],
-	}, 'dummy.jul');
+	});
 }
 
 const expectBundleEmit = reportAtCaller((code: string, result: string) => {
@@ -2714,7 +2710,7 @@ describe('Emitter Modul im Bundle', () => {
 	// Anonyme Funktionen auf oberster Ebene heißen $<Art><n>, ein $m1 könnte darauf treffen.
 	it('Bindung ohne $$ am Anfang wird abgelehnt', () => {
 		const parsed = parseCode('a = 1', 'dummy.jul');
-		expect(() => syntaxTreeToJsWithMappings(getFileCheckResult(parsed), parsed.syntax.expressions!, {
+		expect(() => emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, {
 			moduleJs: '$m1',
 			getImportedModule: () => undefined,
 		})).to.throw('must start with $$');
@@ -2890,7 +2886,11 @@ describe('Emitter mit Fehlern im Code', () => {
 		expectValidJs('f = (a: Integer) =>\n\tb = 1\n\ta ?\n\t\t[1] => 3\n\t\t(b) => b');
 	});
 	it('_ als Ergebnis liefert undefined', () => {
-		expect(emitWithErrors('f = () =>\n\t_ = 1')).to.equal('const f = () => {\n\t\t1;\n\t\treturn undefined;\n\t};\nvar $$m0 = { f };');
+		expect(emitWithErrors('f = () =>\n\t_ = 1')).to.equal(`const f = () => {
+	1;
+	return undefined;
+};
+var $$m0 = { f };`);
 	});
 	it('Parameter eines inline erzeugten Callbacks doppelt', () => {
 		expectValidJs('x = [1 2].map((a a) => a)');
@@ -2966,7 +2966,7 @@ describe('Record als Anweisung', () => {
 function emitLastDefinition(code: string): string {
 	const parsed = parseCode(code, 'dummy.jul');
 	checkTypes(parsed, {});
-	const compiled = syntaxTreeToJs(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule, 'dummy.jul');
+	const compiled = emitModule(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule).js;
 	// Danach steht nur noch die Bindung des Moduls.
 	return compiled.split('\n').at(-2)!;
 }
@@ -2996,7 +2996,7 @@ describe('Emitter regex', () => {
 	});
 	it('mit unbekannten Gruppen ohne zu werfen', () => {
 		expect(emitCheckedFunctionBody('f = (inner: Regex) => regex§^§(inner)$§'))
-			.to.equal('\n\t\treturn _tryCreateRegex([\'^\', \'$\'], [inner])');
+			.to.equal('\n\treturn _tryCreateRegex([\'^\', \'$\'], [inner]);');
 	});
 	it('das erzeugte Literal matcht wie das Pattern', () => {
 		const js = emitLastDefinition('p = regex§^a/(?<rest>.*)$§').replace('const p = ', 'return ').replace(/;$/, '');
@@ -3040,7 +3040,7 @@ function emitForCoverage(code: string, coverage: boolean): CoverageEmit {
 	const errors = parsed.checked!.errors.filter(error => errorInfos[error.code].severity === 'error');
 	expect(errors.map(error => error.message)).to.deep.equal([]);
 	const expressions = parsed.checked!.expressions!;
-	const { js, coverageIds } = syntaxTreeToJsWithMappings(parsed.checkResult!, expressions, standaloneModule, 'dummy.jul', { coverage });
+	const { js, coverageIds } = emitModule(parsed.checkResult!, expressions, standaloneModule, { coverage });
 	const literalIds: number[] = [];
 	const collect = (expression: PositionedExpression): undefined => {
 		if (expression.type === 'functionLiteral') {
@@ -3080,7 +3080,7 @@ describe('Emitter Coverage', () => {
 	});
 	it('ein Funktionsliteral zählt als erste Anweisung im Rumpf', () => {
 		const { js, literalIds } = emitForCoverage('f = (x: Integer) => x', true);
-		expect(js).to.contain(`(x) => {\n\t\t_coverageCounts[${literalIds[0]}]++;\n\t\treturn x`);
+		expect(js).to.contain(`(x) => {\n\t_coverageCounts[${literalIds[0]}]++;\n\treturn x;`);
 	});
 	it('das Zähler-Array kommt aus der Test-Runtime, unter dem Pfad der Datei', () => {
 		const { js, literalIds } = emitForCoverage('f = (x: Integer) => x', true);
@@ -3124,14 +3124,14 @@ describe('Emitter Coverage', () => {
 	n ?
 		[0] => sum
 	f(subtract(n 1) add(sum n))`, true);
-		expect(js).to.contain(`_coverageCounts[${literalIds[0]}]++;\n\t\twhile (true) {`);
+		expect(js).to.contain(`_coverageCounts[${literalIds[0]}]++;\n\twhile (true) {`);
 	});
 	it('Callback als Schleife bleibt bis auf den Zähler gleich', () => {
 		expectCoverageNeutral('values = [1 2 3]\nresult = values.map((value) => add(value 10))', 1);
 	});
 	it('Callback als Schleife zählt je Durchlauf', () => {
 		const { js, literalIds } = emitForCoverage('values = [1 2 3]\nresult = values.map((value) => add(value 10))', true);
-		expect(js.indexOf(`_coverageCounts[${literalIds[0]}]++;`)).to.be.greaterThan(js.indexOf('for (let _listIndex'));
+		expect(js.indexOf(`_coverageCounts[${literalIds[0]}]++;`)).to.be.greaterThan(js.indexOf('for (let _index$'));
 	});
 	it('ein unerreichbarer Arm bekommt keinen Zähler', () => {
 		const { coverageIds, literalIds } = emitForCoverage(`f = (x: Integer) =>
@@ -3174,15 +3174,15 @@ describe('Emitter Namen anonymer Funktionen', () => {
 		expectNamedBody(`g = (h: Any) => h
 f = () =>
 	log(g((a) => a) g((b) => b))`, `
-		let f$g1, f$g2;
-		return log(
-			g((f$g1 = (a) => {
-						return a
-					})),
-			g((f$g2 = (b) => {
-						return b
-					})),
-		)`);
+	let f$g1, f$g2;
+	return log(
+		g(f$g1 = (a) => {
+			return a;
+		}),
+		g(f$g2 = (b) => {
+			return b;
+		}),
+	);`);
 	});
 	// In einem Funktionsrumpf wird das Argument einer ?-Kette in eine Hilfsvariable gezogen, das Ergebnis
 	// ebenso: kein Arrow um das Argument, die Reihenfolge der Auswertung bleibt.
@@ -3196,69 +3196,64 @@ f = (x: Or([] Text)) =>
 		0
 	)
 	r.add(1)`, `
-		const _t0 = g(x);
-		const _t1 = _t0 !== undefined
-			? 1
-			: 2;
-		const r = ((_t1) + 0);
-		return _addInteger(r, 1)`);
+	const _argument$0 = g(x);
+	const r = (_argument$0 !== undefined
+		? 1
+		: 2) + 0;
+	return _addInteger(r, 1);`);
 	});
-	// Auf oberster Ebene wird nicht vorgezogen. Das Präfix-Argument wird vor der IIFE emittiert, läuft aber
-	// in ihr. Läge die Deklaration außen, finge die IIFE die Variable ein.
-	it('Listenschleife als IIFE deklariert die Namen ihres Präfix-Arguments', () => {
-		const parsed = parseCode(`xs = [1 2]
-r = log(xs.filter((value) => value.equal(1)).map((value) => [value]))`, 'dummy.jul');
-		checkTypes(parsed, {});
-		const compiled = syntaxTreeToJs(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule, 'dummy.jul');
-		expect(compiled).to.contain(`const r = log((r$map1 = () => {
-			let r$filter1;
-			const _listValues = (r$filter1 = () => {
-			const _listValues = xs;`);
+	// Auf oberster Ebene wird nicht vor die Definition gezogen, sondern an den Anfang der Funktion, die das Ergebnis berechnet.
+	it('verkettete Listenschleifen auf oberster Ebene stehen in einer einzigen Funktion', () => {
+		const js = emitChecked(`xs = [1 2]
+r = log(xs.filter((value) => value.equal(1)).map((value) => [value]))`);
+		expect(js).to.match(/^let r\$map1;\n/);
+		expect(js).to.contain('const r = log((r$map1 = () => {\n\tlet _result$0;\n\t_result$0: {\n\t\tconst _values$1 = xs;');
+		expect(js.split('=>')).to.have.length(2);
 	});
 	// Im Funktionsrumpf werden beide Listenschleifen nacheinander vor die Anweisung gezogen.
 	it('verkettete Listenschleifen im Argument werden nacheinander vorgezogen', () => {
 		expectNamedBody(`f = (xs: List(Integer)) =>
 	log(xs.filter((value) => value.equal(1)).map((value) => [value]))`, `
-		let _listOut0;
-		_list0: {
-			const _listValues = xs;
-			if (!_listValues) {
-				_listOut0 = undefined;
-				break _list0;
-			}
-			const _listResult = [];
-			for (let _listIndex = 0; _listIndex < _listValues.length; _listIndex++) {
-				const value = _listValues[_listIndex];
-				if (value === 1) {
-					_listResult.push(_listValues[_listIndex]);
-				}
-			}
-			_listOut0 = _listResult.length ? _listResult : undefined;
+	let _result$0;
+	_result$0: {
+		const _values$1 = xs;
+		if (_values$1 === undefined) {
+			_result$0 = undefined;
+			break _result$0;
 		}
-		let _listOut1;
-		_list1: {
-			const _listValues = _listOut0;
-			if (!_listValues) {
-				_listOut1 = undefined;
-				break _list1;
+		const _list$2 = [];
+		for (let _index$3 = 0; _index$3 < _values$1.length; _index$3++) {
+			const value = _values$1[_index$3];
+			if (value === 1) {
+				_list$2.push(_values$1[_index$3]);
 			}
-			const _listResult = [];
-			for (let _listIndex = 0; _listIndex < _listValues.length; _listIndex++) {
-				const value = _listValues[_listIndex];
-				_listResult.push([value]);
-			}
-			_listOut1 = _listResult.length ? _listResult : undefined;
 		}
-		return log(_listOut1)`);
+		_result$0 = _list$2.length ? _list$2 : undefined;
+	}
+	let _result$4;
+	_result$4: {
+		const _values$5 = _result$0;
+		if (_values$5 === undefined) {
+			_result$4 = undefined;
+			break _result$4;
+		}
+		const _list$6 = [];
+		for (let _index$7 = 0; _index$7 < _values$5.length; _index$7++) {
+			const value = _values$5[_index$7];
+			_list$6.push([value]);
+		}
+		_result$4 = _list$6.length ? _list$6 : undefined;
+	}
+	return log(_result$4);`);
 	});
 	it('auf oberster Ebene steht die Deklaration am Anfang des Moduls', () => {
 		const parsed = parseCode('x = log((a) => a)', 'dummy.jul');
 		checkTypes(parsed, {});
-		const compiled = syntaxTreeToJs(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule, 'dummy.jul');
+		const compiled = emitModule(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule).js;
 		expect(compiled).to.equal(`let x$log1;
-const x = log((x$log1 = (a) => {
-			return a
-		}));
+const x = log(x$log1 = (a) => {
+	return a;
+});
 var $$m0 = { x };`);
 	});
 });
@@ -3269,7 +3264,7 @@ var $$m0 = { x };`);
 const expectValue = reportAtCaller((code: string, value: unknown) => {
 	const parsed = parseCode(code, 'dummy.jul');
 	checkTypes(parsed, {});
-	const js = syntaxTreeToJs(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule);
+	const js = emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule).js;
 	const runtimeNames = Object.keys(runtime);
 	const run = new Function(...runtimeNames, `${js}\nreturn $$m0;`);
 	expect(run(...runtimeNames.map(name => (runtime as { [name: string]: unknown; })[name])).r).to.deep.equal(value);

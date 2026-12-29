@@ -1,10 +1,12 @@
 import { expect } from 'chai';
 
-import { compareFile } from '../../scripts/compare-lowered.js';
+import { findLoweringProblems } from '../../scripts/lowering-check.js';
 import { getFileCheckResult } from '../checker/check-result.js';
 import { builtInSymbols } from '../checker/checker.js';
-import { irModuleToJs } from '../emitter/ir-to-js.js';
-import { foldedFunctionLiteralToJs } from '../emitter/lowered-emitter.js';
+import { functionLiteralToEvaluableJs } from '../emitter/emitter.js';
+import { type BundleEmitOptions, irModuleToJs } from '../emitter/ir-to-js.js';
+// Lädt die core-lib für den Checker
+import '../project/node-host.js';
 import { createInMemoryHost, loadFile } from '../project/project-loader.js';
 import { builtinEmpty, builtinInteger, builtinText, type ParsedFile, type ParseFunctionLiteral, type ParseListLiteral, type ParseSingleDefinition } from '../syntax-tree.js';
 import { reportAtCaller, standaloneModule } from '../test-util.js';
@@ -13,28 +15,29 @@ import { hasNoEffect } from './ir-util.js';
 import { lowerModule, type LoweringOptions } from './lower.js';
 import { findIrProblems } from './verify-ir.js';
 
+/** Jede importierte Datei: eigene unter $$m1, fremde unter $$require(1) */
+const testBundle: BundleEmitOptions = {
+	moduleJs: '$$m0',
+	getImportedModule: path => path.endsWith('.ts')
+		? { js: '$$require(1)', foreign: true, hasDefaultExport: true }
+		: { js: '$$m1', foreign: false, hasDefaultExport: false },
+};
+
 /** files: weitere Dateien, die code importiert */
 function load(code: string, files: { [path: string]: string; } = {}, filePath: string = 'main.jul'): ParsedFile {
 	return loadFile(filePath, {}, createInMemoryHost({ ...files, [filePath]: code }), code);
 }
 
-/** Im Build und mit Prüfungen und Zählern für Tests, je Anweisung und für die ganze Datei */
-const expectNoDifferences = (parsed: ParsedFile, code: string): void => {
-	const problems = compareFile(parsed, code)
-		// Mit Zähler besteht jeder Zweig aus Anweisungen, auf oberster Ebene wird die Verzweigung dann eine Funktion.
-		.filter(({ variant, problem }) => problem && !(variant === 'Test' && problem.kind === 'improved'))
-		.map(({ variant, problem }) => `${variant}: ${problem!.text}`);
-	expect(problems).to.deep.equal([]);
-};
-
-/** Beide Wege ergeben dasselbe JS, und die Zwischendarstellung ist vollständig. */
-const expectSame = reportAtCaller((code: string, files?: { [path: string]: string; }, filePath?: string) => {
+/** Das JS der ganzen Datei, und die Zwischendarstellung ist vollständig, auch mit Prüfungen und Zählern für Tests. */
+const expectJs = reportAtCaller((code: string, js: string, files?: { [path: string]: string; }, filePath?: string) => {
 	const parsed = load(code, files, filePath);
 	expect(parsed.checked?.errors.map(error => error.message)).to.deep.equal([]);
-	expectNoDifferences(parsed, code);
+	expect(findLoweringProblems(parsed, code)).to.deep.equal([]);
+	const module = lowerModule(getFileCheckResult(parsed), parsed.checked!.expressions!, {});
+	expect(irModuleToJs(module, testBundle).js).to.equal(js);
 });
 
-/** Der Weg über die Zwischendarstellung für die ganze Datei, wo er vom direkten abweichen soll */
+/** Wie expectJs, auch mit Fehlern im Code. isStart: js ist nur der Anfang. */
 const expectLoweredJs = reportAtCaller((code: string, js: string, isStart: boolean = false, options: LoweringOptions = {}) => {
 	const parsed = load(code);
 	const module = lowerModule(getFileCheckResult(parsed), parsed.checked!.expressions!, options);
@@ -46,150 +49,806 @@ const expectLoweredJs = reportAtCaller((code: string, js: string, isStart: boole
 const expectFoldedJs = reportAtCaller((code: string, js: string) => {
 	const parsed = load(code);
 	const literal = (parsed.checked!.expressions![0] as ParseSingleDefinition).value as ParseFunctionLiteral;
-	expect(foldedFunctionLiteralToJs(getFileCheckResult(parsed), literal).slice(0, js.length)).to.equal(js);
+	expect(functionLiteralToEvaluableJs(getFileCheckResult(parsed), literal).slice(0, js.length)).to.equal(js);
 });
 
 /** Mit Fehlern im Code entsteht trotzdem gültiges JS. */
 const expectTolerated = reportAtCaller((code: string) => {
 	const parsed = load(code);
 	expect(parsed.checked?.errors).to.not.deep.equal([]);
-	expectNoDifferences(parsed, code);
+	expect(findLoweringProblems(parsed, code)).to.deep.equal([]);
 });
 
 describe('Zwischendarstellung', () => {
 	//#region Werte
 	it('Zahlen', () => {
-		expectSame('a = [1 -1 9007199254740993 1.5 -2.5f 0f]');
+		expectJs('a = [1 -1 9007199254740993 1.5 -2.5f 0f]', `const a = [
+	1,
+	-1,
+	9007199254740993n,
+	/*#__PURE__*/ new _Fraction(3, 2),
+	-2.5,
+	0,
+];
+var $$m0 = { a };`);
 	});
 	it('Empty und Boolean', () => {
-		expectSame('a = [[] true false]');
+		expectJs('a = [[] true false]', `const a = [
+	undefined,
+	true,
+	false,
+];
+var $$m0 = { a };`);
 	});
 	it('Text mit Sonderzeichen und eingesetzten Werten', () => {
-		expectSame('f = (a: Text b: Integer) => §x ${1} ` \\ (a) - (b.add(1))§');
+		expectJs('f = (a: Text b: Integer) => §x ${1} ` \\ (a) - (b.add(1))§', `const f = (a, b) => {
+	return \`x \\\${1} \\\` \\\\ (a) - (b.add(1))\`;
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'a',
+			type: _Text,
+		},
+		{
+			name: 'b',
+			type: Integer,
+		},
+	]},
+);
+var $$m0 = { f };`);
 	});
 	it('Text über mehrere Zeilen', () => {
-		expectSame('a = §\n\tx\n\ty\n§');
+		expectJs('a = §\n\tx\n\ty\n§', `const a = \`x
+y\`;
+var $$m0 = { a };`);
 	});
 	it('Regex', () => {
-		expectSame('a = regex§a/b§');
+		expectJs('a = regex§a/b§', `const a = /a\\/b/u;
+var $$m0 = { a };`);
 	});
 	it('Regex mit eingesetztem Pattern', () => {
-		expectSame('digits = regex§[0-9]+§\na = regex§x§(digits)y§(digits)§');
+		expectJs('digits = regex§[0-9]+§\na = regex§x§(digits)y§(digits)§', `const digits = /[0-9]+/u;
+const a = _createRegex(['x', 'y', ''], [digits, digits]);
+var $$m0 = { digits, a };`);
 	});
 	it('Regex mit unbekanntem Pattern', () => {
-		expectSame('f = (a: Regex) => regex§x§(a)§');
+		expectJs('f = (a: Regex) => regex§x§(a)§', `const f = (a) => {
+	return _tryCreateRegex(['x', ''], [a]);
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: _Regex,
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('Liste mit Spread', () => {
-		expectSame('f = (a: Or([] List(Integer))) => [1 ...a]');
+		expectJs('f = (a: Or([] List(Integer))) => [1 ...a]', `const f = (a) => {
+	return [
+		1,
+		...a ?? [],
+	];
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: Or(
+			undefined,
+			List(Integer),
+		),
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('Dictionary mit Spread und reserviertem Namen', () => {
-		expectSame('f = (a: [b: Integer]) => [...a class = 1]');
+		expectJs('f = (a: [b: Integer]) => [...a class = 1]', `const f = (a) => {
+	return {
+		...a,
+		'class': 1,
+	};
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: {
+			[_julTypeSymbol]: 'dictionaryLiteral',
+			Fields: {'b': Integer},
+		},
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('nur Spreads', () => {
-		expectSame('f = (a: [b: Integer] c: [d: Integer]) => [...a ...c]');
+		expectJs('f = (a: [b: Integer] c: [d: Integer]) => [...a ...c]', `const f = (a, c) => {
+	return _combineObject(
+		a,
+		c,
+	);
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'a',
+			type: {
+				[_julTypeSymbol]: 'dictionaryLiteral',
+				Fields: {'b': Integer},
+			},
+		},
+		{
+			name: 'c',
+			type: {
+				[_julTypeSymbol]: 'dictionaryLiteral',
+				Fields: {'d': Integer},
+			},
+		},
+	]},
+);
+var $$m0 = { f };`);
 	});
 	it('Zugriff auf Feld und Element', () => {
-		expectSame('f = (a: [b: [Integer Text]]) => a/b/2');
+		expectJs('f = (a: [b: [Integer Text]]) => a/b/2', `const f = (a) => {
+	return a?.['b']?.[2 - 1];
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: {
+			[_julTypeSymbol]: 'dictionaryLiteral',
+			Fields: {'b': [
+				Integer,
+				_Text,
+			]},
+		},
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('Datei mit Wert', () => {
-		expectSame('[a = 1]');
+		expectJs('[a = 1]', `var $$m0 = {'a': 1};`);
 	});
 	//#endregion Werte
 
 	//#region Funktionen und Aufrufe
 	it('Rest-Parameter, der Empty sein kann', () => {
-		expectSame('f = (a: Integer ...rest: Or([] List(Integer))) => [a rest]');
+		expectJs('f = (a: Integer ...rest: Or([] List(Integer))) => [a rest]', `const f = (a, ...rest) => {
+	if (!rest.length) { rest = undefined; }
+	return [
+		a,
+		rest,
+	];
+};
+_createFunction(
+	f,
+	{
+		singleNames: [{
+			name: 'a',
+			type: Integer,
+		}],
+		rest: {
+			name: 'rest',
+			type: Or(
+				undefined,
+				List(Integer),
+			),
+		},
+	},
+);
+var $$m0 = { f };`);
 	});
 	it('Rest-Parameter mit mindestens einem Element', () => {
-		expectSame('f = (...rest: List(Integer)) => rest');
+		expectJs('f = (...rest: List(Integer)) => rest', `const f = (...rest) => {
+	return rest;
+};
+_createFunction(
+	f,
+	{rest: {
+		name: 'rest',
+		type: List(Integer),
+	}},
+);
+var $$m0 = { f };`);
 	});
 	it('Parametertyp, der einen früheren Parameter nennt', () => {
-		expectSame('f = (m: Integer n: GreaterInteger(m)) => [m n]');
+		expectJs('f = (m: Integer n: GreaterInteger(m)) => [m n]', `const f = (m, n) => {
+	return [
+		m,
+		n,
+	];
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'm',
+			type: Integer,
+		},
+		{
+			name: 'n',
+			getType: ([m]) => GreaterInteger(m),
+		},
+	]},
+);
+var $$m0 = { f };`);
 	});
 	it('Parametertyp, der den vorletzten Parameter nennt', () => {
-		expectSame('f = (T: Type _ value: T) => value');
+		expectJs('f = (T: Type _ value: T) => value', `const f = (T, _1, value) => {
+	return value;
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'T',
+			type: Type,
+		},
+		{name: '_'},
+		{
+			name: 'value',
+			getType: ([T]) => T,
+		},
+	]},
+);
+var $$m0 = { f };`);
 	});
 	it('umbenannter Parameter', () => {
-		expectSame('f = (a: List(Integer)) => a.findLast((x = value) => x.equal(1))');
+		expectJs('f = (a: List(Integer)) => a.findLast((x = value) => x.equal(1))', `const f = (a) => {
+	let f$findLast1;
+	return findLast(
+		a,
+		f$findLast1 = (x) => {
+			return x === 1;
+		},
+	);
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: List(Integer),
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('Funktion mit einem Typ als Kopf', () => {
-		expectSame('f = [Integer] => 1');
+		expectJs('f = [Integer] => 1', `const f = () => {
+	return 1;
+};
+_createFunction(
+	f,
+	{head: [Integer]},
+);
+var $$m0 = { f };`);
 	});
 	it('Typ der ganzen Argumentkollektion als Kopf', () => {
-		expectSame('f = Any => 1');
+		expectJs('f = Any => 1', `const f = () => {
+	return 1;
+};
+_createFunction(
+	f,
+	{type: Any},
+);
+var $$m0 = { f };`);
 	});
 	it('Funktionstyp mit dem Namen eines früheren Parameters', () => {
-		expectSame('f = (m: Integer g: (x: GreaterInteger(m)) :> Integer) => [m g]');
+		expectJs('f = (m: Integer g: (x: GreaterInteger(m)) :> Integer) => [m g]', `const f = (m, g) => {
+	return [
+		m,
+		g,
+	];
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'm',
+			type: Integer,
+		},
+		{
+			name: 'g',
+			type: _Function,
+		},
+	]},
+);
+var $$m0 = { f };`);
 	});
 	it('_ als Parameter und als Definition', () => {
-		expectSame('f = (_ _ c: Integer) =>\n\t_ = log(c)\n\tc');
+		expectJs('f = (_ _ c: Integer) =>\n\t_ = log(c)\n\tc', `const f = (_0, _1, c) => {
+	log(c);
+	return c;
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{name: '_'},
+		{name: '_'},
+		{
+			name: 'c',
+			type: Integer,
+		},
+	]},
+);
+var $$m0 = { f };`);
 	});
 	it('Definitionen und Destructuring im Rumpf', () => {
-		expectSame('f = (a: [b: Integer class: Integer]) =>\n\tx = a/b\n\t(b y = class) = a\n\tg = () => [x y]\n\t[g() b]');
+		expectJs('f = (a: [b: Integer class: Integer]) =>\n\tx = a/b\n\t(b y = class) = a\n\tg = () => [x y]\n\t[g() b]', `const f = (a) => {
+	const x = a?.['b'];
+	let b;
+	let y;
+	{
+		const _temp = a;
+		const _isArray = Array.isArray(_temp);
+		b = _isArray ? _temp[0] : _temp?.b;
+		y = _isArray ? _temp[1] : _temp?.class;
+	}
+	const g = () => {
+		return [
+			x,
+			y,
+		];
+	};
+	return [
+		g(),
+		b,
+	];
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: {
+			[_julTypeSymbol]: 'dictionaryLiteral',
+			Fields: {
+				'b': Integer,
+				'class': Integer,
+			},
+		},
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('Definition als Ergebnis', () => {
-		expectSame('f = (a: Integer) =>\n\tb = a');
+		expectJs('f = (a: Integer) =>\n\tb = a', `const f = (a) => {
+	const b = a;
+	return b;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: Integer,
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('Namen verschachtelter anonymer Funktionen', () => {
-		expectSame('f = (g: Any) =>\n\ta = [() => 1 () => [() => 2]]\n\ta');
+		expectJs('f = (g: Any) =>\n\ta = [() => 1 () => [() => 2]]\n\ta', `const f = (g) => {
+	let f$fn1, f$fn2;
+	const a = [
+		f$fn1 = () => {
+			return 1;
+		},
+		f$fn2 = () => {
+			let f$fn3;
+			return [f$fn3 = () => {
+				return 2;
+			}];
+		},
+	];
+	return a;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'g',
+		type: Any,
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('anonyme Funktion in einem Literal als Argument', () => {
-		expectSame('x = log([a = [() => 1]])');
+		expectJs('x = log([a = [() => 1]])', `let x$log1;
+const x = log({'a': [x$log1 = () => {
+	return 1;
+}]});
+var $$m0 = { x };`);
 	});
 	it('benannte Argumente mit Empfänger', () => {
-		expectSame('g = (a: Integer b: Or([] Integer) c: Integer) => [a b c]\nx = 1.g(c = 3)');
+		expectJs('g = (a: Integer b: Or([] Integer) c: Integer) => [a b c]\nx = 1.g(c = 3)', `const g = (a, b, c) => {
+	return [
+		a,
+		b,
+		c,
+	];
+};
+_createFunction(
+	g,
+	{singleNames: [
+		{
+			name: 'a',
+			type: Integer,
+		},
+		{
+			name: 'b',
+			type: Or(
+				undefined,
+				Integer,
+			),
+		},
+		{
+			name: 'c',
+			type: Integer,
+		},
+	]},
+);
+const x = g(
+	1,
+	undefined,
+	3,
+);
+var $$m0 = { g, x };`);
 	});
 	it('benannte Argumente, ein ausgelassener in der Mitte', () => {
-		expectSame('g = (a: Integer b: Or([] Integer) c: Integer) => [a b c]\nx = g(a = 1 c = 3)');
+		expectJs('g = (a: Integer b: Or([] Integer) c: Integer) => [a b c]\nx = g(a = 1 c = 3)', `const g = (a, b, c) => {
+	return [
+		a,
+		b,
+		c,
+	];
+};
+_createFunction(
+	g,
+	{singleNames: [
+		{
+			name: 'a',
+			type: Integer,
+		},
+		{
+			name: 'b',
+			type: Or(
+				undefined,
+				Integer,
+			),
+		},
+		{
+			name: 'c',
+			type: Integer,
+		},
+	]},
+);
+const x = g(
+	1,
+	undefined,
+	3,
+);
+var $$m0 = { g, x };`);
 	});
 	it('benannter Rest', () => {
-		expectSame('g = (a: Integer ...rest: Or([] List(Any))) => [a rest]\nx = g(a = 1 rest = [2 3])');
+		expectJs('g = (a: Integer ...rest: Or([] List(Any))) => [a rest]\nx = g(a = 1 rest = [2 3])', `const g = (a, ...rest) => {
+	if (!rest.length) { rest = undefined; }
+	return [
+		a,
+		rest,
+	];
+};
+_createFunction(
+	g,
+	{
+		singleNames: [{
+			name: 'a',
+			type: Integer,
+		}],
+		rest: {
+			name: 'rest',
+			type: Or(
+				undefined,
+				List(Any),
+			),
+		},
+	},
+);
+const x = g(
+	1,
+	...[
+		2,
+		3,
+	] ?? [],
+);
+var $$m0 = { g, x };`);
 	});
 	it('Empfänger und Spread als Argument', () => {
-		expectSame('g = (...values: Or([] List(Integer))) => values\nf = (a: List(Integer)) => 1.g(...a)');
+		expectJs('g = (...values: Or([] List(Integer))) => values\nf = (a: List(Integer)) => 1.g(...a)', `const g = (...values) => {
+	if (!values.length) { values = undefined; }
+	return values;
+};
+_createFunction(
+	g,
+	{rest: {
+		name: 'values',
+		type: Or(
+			undefined,
+			List(Integer),
+		),
+	}},
+);
+const f = (a) => {
+	return g(
+		1,
+		...a ?? [],
+	);
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: List(Integer),
+	}]},
+);
+var $$m0 = { g, f };`);
 	});
 	it('assert fällt ohne Prüfung weg', () => {
-		expectSame('f = (a: Integer) =>\n\tassert(§positive§ a.greaterInteger(0))\n\ta');
+		expectJs('f = (a: Integer) =>\n\tassert(§positive§ a.greaterInteger(0))\n\ta', `const f = (a) => {
+	return a;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: Integer,
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	//#endregion Funktionen und Aufrufe
 
 	//#region Operatoren
 	it('and und or verschachtelt', () => {
-		expectSame('f = (a: Boolean b: Boolean c: Boolean) => a.and(b.or(c)).or(a.and(b.and(c)))');
+		expectJs('f = (a: Boolean b: Boolean c: Boolean) => a.and(b.or(c)).or(a.and(b.and(c)))', `const f = (a, b, c) => {
+	return a && (b || c) || a && (b && c);
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'a',
+			type: _Boolean,
+		},
+		{
+			name: 'b',
+			type: _Boolean,
+		},
+		{
+			name: 'c',
+			type: _Boolean,
+		},
+	]},
+);
+var $$m0 = { f };`);
 	});
 	it('Ergebnis von or als Spread', () => {
-		expectSame('f = (a: Boolean b: Boolean) => [[a.or(b)] a.or(b).equal(b)]');
+		expectJs('f = (a: Boolean b: Boolean) => [[a.or(b)] a.or(b).equal(b)]', `const f = (a, b) => {
+	return [
+		[a || b],
+		(a || b) === b,
+	];
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'a',
+			type: _Boolean,
+		},
+		{
+			name: 'b',
+			type: _Boolean,
+		},
+	]},
+);
+var $$m0 = { f };`);
 	});
 	it('equal ohne und mit Vergleich nach Inhalt', () => {
-		expectSame('f = (a: Any b: Any) => [a.equal(1) a.equal(b) a.equal([1]) not(a.equal(b)) not(a.equal(1))]');
+		expectJs('f = (a: Any b: Any) => [a.equal(1) a.equal(b) a.equal([1]) not(a.equal(b)) not(a.equal(1))]', `const f = (a, b) => {
+	return [
+		a === 1,
+		a === b || typeof a === 'object' && equal(a, b),
+		equal(
+			a,
+			[1],
+		),
+		!(a === b || typeof a === 'object' && equal(a, b)),
+		a !== 1,
+	];
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'a',
+			type: Any,
+		},
+		{
+			name: 'b',
+			type: Any,
+		},
+	]},
+);
+var $$m0 = { f };`);
 	});
 	it('Operator nur mit bekannter Zahl von Operanden', () => {
-		expectSame('f = (a: [Boolean] b: [Integer Integer]) => [not(...a) add(...b) equal(...b)]');
+		expectJs('f = (a: [Boolean] b: [Integer Integer]) => [not(...a) add(...b) equal(...b)]', `const f = (a, b) => {
+	return [
+		not(...a ?? []),
+		add(...b ?? []),
+		equal(...b ?? []),
+	];
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'a',
+			type: [_Boolean],
+		},
+		{
+			name: 'b',
+			type: [
+				Integer,
+				Integer,
+			],
+		},
+	]},
+);
+var $$m0 = { f };`);
 	});
 	it('fehlende und überzählige Operanden', () => {
 		expectTolerated('a = [equal() not() not(true false) subtract(1 2 3) subtractFloat(1f 2f 3f) addFloat(1f §a§)]');
 		expectLoweredJs('a = [not() not(true false)]', 'const a = [\n\t!undefined,\n\tnot(\n\t\ttrue,\n\t\tfalse,\n\t),\n];\nvar $$m0 = { a };');
 	});
+	it('mit einem überzähligen Operanden bleibt es beim Aufruf', () => {
+		const expectCall = reportAtCaller((name: string, operands: string[], operandsJs: string[] = operands) => {
+			expectLoweredJs(`a = ${name}(${operands.join(' ')})`, `const a = ${name}(\n${operandsJs.map(operand => `\t${operand},\n`).join('')});\nvar $$m0 = { a };`);
+		});
+		expectCall('equal', ['1', '2', '3']);
+		expectCall('subtract', ['1', '2', '3']);
+		expectCall('subtractFloat', ['1f', '2f', '3f'], ['1', '2', '3']);
+	});
 	it('assert als Ergebnis ist ohne Prüfung Empty', () => {
-		expectSame('f = (a: Integer) => assert(§positive§ a.greaterInteger(0))');
+		expectJs('f = (a: Integer) => assert(§positive§ a.greaterInteger(0))', `const f = (a) => {
+	return undefined;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: Integer,
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('not eines Operators', () => {
-		expectSame('f = (a: Boolean b: Boolean) => not(a.and(b))');
+		expectJs('f = (a: Boolean b: Boolean) => not(a.and(b))', `const f = (a, b) => {
+	return !(a && b);
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'a',
+			type: _Boolean,
+		},
+		{
+			name: 'b',
+			type: _Boolean,
+		},
+	]},
+);
+var $$m0 = { f };`);
 	});
 	it('Rechnung mit Integern im und außerhalb des sicheren Bereichs', () => {
-		expectSame([
+		expectJs([
 			'Small = And(GreaterInteger(-9) LessInteger(9))',
 			'f = (a: Small b: Small c: Integer) => [a.add(b).multiply(a) a.multiply(b).subtract(b.subtract(a)) a.add(b c)]',
-		].join('\n'));
+		].join('\n'), `const Small = And(
+	GreaterInteger(-9),
+	LessInteger(9),
+);
+const f = (a, b, c) => {
+	return [
+		_multiplyInteger(a + b, a),
+		_subtractInteger(a * b + 0, b - a),
+		_addInteger(a + b, c),
+	];
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'a',
+			type: Small,
+		},
+		{
+			name: 'b',
+			type: Small,
+		},
+		{
+			name: 'c',
+			type: Integer,
+		},
+	]},
+);
+var $$m0 = { Small, f };`);
 	});
 	it('Rechnung mit Integer und Bruch', () => {
-		expectSame('f = (a: Integer b: Rational) => [a.add(b) b.subtract(a) a.multiply(1.5)]');
+		expectJs('f = (a: Integer b: Rational) => [a.add(b) b.subtract(a) a.multiply(1.5)]', `const f = (a, b) => {
+	return [
+		add(
+			a,
+			b,
+		),
+		subtract(
+			b,
+			a,
+		),
+		multiply(
+			a,
+			/*#__PURE__*/ new _Fraction(3, 2),
+		),
+	];
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'a',
+			type: Integer,
+		},
+		{
+			name: 'b',
+			type: Rational,
+		},
+	]},
+);
+var $$m0 = { f };`);
 	});
 	it('Float-Rechnungen verschachtelt', () => {
-		expectSame('x = [1f.addFloat(2f).multiplyFloat(3f) 1f.subtractFloat(2f.addFloat(3f)) 2f.multiplyFloat(3f.divideFloat(4f))]');
+		expectJs('x = [1f.addFloat(2f).multiplyFloat(3f) 1f.subtractFloat(2f.addFloat(3f)) 2f.multiplyFloat(3f.divideFloat(4f))]', `const x = [
+	_checkFloat((1 + 2) * 3),
+	1 - (2 + 3),
+	2 * (3 / 4),
+];
+var $$m0 = { x };`);
 	});
 	it('Rechnung mit Floats', () => {
-		expectSame('f = (a: Float b: Float) => [a.addFloat(b) a.divideFloat(4f) 1f.addFloat(2f) 1f.subtractFloat(2f.multiplyFloat(3f))]');
+		expectJs('f = (a: Float b: Float) => [a.addFloat(b) a.divideFloat(4f) 1f.addFloat(2f) 1f.subtractFloat(2f.multiplyFloat(3f))]', `const f = (a, b) => {
+	return [
+		_checkFloat(a + b),
+		a / 4,
+		1 + 2,
+		1 - 2 * 3,
+	];
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'a',
+			type: Float,
+		},
+		{
+			name: 'b',
+			type: Float,
+		},
+	]},
+);
+var $$m0 = { f };`);
 	});
 	it('benannte Argumente werden auch zum Operator', () => {
 		expectLoweredJs('x = equal(first = 1 second = 2)', 'const x = 1 === 2;\nvar $$m0 = { x };');
@@ -198,51 +857,418 @@ describe('Zwischendarstellung', () => {
 
 	//#region Typen als Werte
 	it('Dictionary-Typ mit optionalem Feld und Spread', () => {
-		expectSame('A = [a: Integer b?: Text]\nB = [...A c: Integer]');
+		expectJs('A = [a: Integer b?: Text]\nB = [...A c: Integer]', `const A = {
+	[_julTypeSymbol]: 'dictionaryLiteral',
+	Fields: {
+		'a': Integer,
+		'b': _optionalField(_Text),
+	},
+};
+const B = {
+	[_julTypeSymbol]: 'dictionaryLiteral',
+	Fields: {
+		...A.Fields,
+		'c': Integer,
+	},
+};
+var $$m0 = { A, B };`);
 	});
 	it('Funktionstyp', () => {
-		expectSame('A = List((a: Integer) :> Integer)');
+		expectJs('A = List((a: Integer) :> Integer)', `const A = List(_Function);
+var $$m0 = { A };`);
 	});
 	it('rekursiver Typ', () => {
-		expectSame('Tree = [children: Or([] List(Tree))]');
+		expectJs('Tree = [children: Or([] List(Tree))]', `const Tree = {
+	[_julTypeSymbol]: 'dictionaryLiteral',
+	Fields: {'children': Or(
+		undefined,
+		List(_lazyType('Tree', () => Tree)),
+	)},
+};
+var $$m0 = { Tree };`);
 	});
 	it('rekursive Typfunktion', () => {
-		expectSame('Tree = (T: Type) => [value: T children: Or([] List(Tree(T)))]');
+		expectJs('Tree = (T: Type) => [value: T children: Or([] List(Tree(T)))]', `const Tree = (T) => {
+	return {
+		[_julTypeSymbol]: 'dictionaryLiteral',
+		Fields: {
+			'value': T,
+			'children': Or(
+				undefined,
+				List(_lazyType('Tree', () => Tree(T))),
+			),
+		},
+	};
+};
+_createFunction(
+	Tree,
+	{singleNames: [{
+		name: 'T',
+		type: Type,
+	}]},
+);
+var $$m0 = { Tree };`);
 	});
 	//#endregion Typen als Werte
 
 	//#region Verzweigung
 	it('als Ergebnis, das Argument unter neuem Namen', () => {
-		expectSame('f = (a: Or([] Integer Text)) =>\n\ta ?\n\t\t[Integer] => 1\n\t\t(t: Text) => t\n\t\t() => 2');
+		expectJs('f = (a: Or([] Integer Text)) =>\n\ta ?\n\t\t[Integer] => 1\n\t\t(t: Text) => t\n\t\t() => 2', `const f = (a) => {
+	if (a !== undefined && typeof a !== 'string') {
+		return 1;
+	}
+	if (a !== undefined) {
+		const t = a;
+		return t;
+	}
+	return 2;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: Or(
+			undefined,
+			Integer,
+			_Text,
+		),
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('nicht erschöpfend', () => {
-		expectSame('f = (a: Integer) =>\n\ta ?\n\t\t[1] => 2\n\t\t[2] => 3');
+		expectJs('f = (a: Integer) =>\n\ta ?\n\t\t[1] => 2\n\t\t[2] => 3', `const f = (a) => {
+	if (a === 1) {
+		return 2;
+	}
+	if (a === 2) {
+		return 3;
+	}
+	return _noBranchMatched(a);
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: Integer,
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('jede Art von Test', () => {
-		expectSame('f = (a: Or([] Integer Float Rational Text Boolean List(Integer) Date Error)) =>\n\ta ?\n\t\t[Text] => 1\n\t\t[Or([] Boolean)] => 2\n\t\t[Date] => 3\n\t\t[Or(5 6)] => 4\n\t\t() => 5');
-		expectSame('f = (a: Or([kind: §a§] [kind: §b§])) =>\n\ta ?\n\t\t[[kind: §a§]] => 1\n\t\t() => 2');
-		expectSame('f = (a: Or(Integer Text)) =>\n\ta ?\n\t\t[GreaterInteger(3)] => 1\n\t\t[Not(Text)] => 2\n\t\t() => 3');
-		expectSame('f = (a: Or(Integer Rational Text) b: Or([x: Integer] Stream(Integer))) =>\n\tc = a ?\n\t\t[Integer] => 1\n\t\t[Rational] => 2\n\t\t() => 3\n\tb ?\n\t\t[Stream(Integer)] => c\n\t\t() => 4');
+		expectJs('f = (a: Or([] Integer Float Rational Text Boolean List(Integer) Date Error)) =>\n\ta ?\n\t\t[Text] => 1\n\t\t[Or([] Boolean)] => 2\n\t\t[Date] => 3\n\t\t[Or(5 6)] => 4\n\t\t() => 5', `const f = (a) => {
+	if (typeof a === 'string') {
+		return 1;
+	}
+	if (a === undefined || typeof a === 'boolean') {
+		return 2;
+	}
+	if (a instanceof Date) {
+		return 3;
+	}
+	if (a === 5 || a === 6) {
+		return 4;
+	}
+	return 5;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: Or(
+			undefined,
+			Integer,
+			Float,
+			Rational,
+			_Text,
+			_Boolean,
+			List(Integer),
+			_Date,
+			_Error,
+		),
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (a: Or([kind: §a§] [kind: §b§])) =>\n\ta ?\n\t\t[[kind: §a§]] => 1\n\t\t() => 2', `const f = (a) => {
+	if (a?.['kind'] === 'a') {
+		return 1;
+	}
+	return 2;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: Or(
+			{
+				[_julTypeSymbol]: 'dictionaryLiteral',
+				Fields: {'kind': \`a\`},
+			},
+			{
+				[_julTypeSymbol]: 'dictionaryLiteral',
+				Fields: {'kind': \`b\`},
+			},
+		),
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (a: Or(Integer Text)) =>\n\ta ?\n\t\t[GreaterInteger(3)] => 1\n\t\t[Not(Text)] => 2\n\t\t() => 3', `const f = (a) => {
+	if (((typeof a === 'number' || typeof a === 'bigint') && a > 3)) {
+		return 1;
+	}
+	if (typeof a !== 'string') {
+		return 2;
+	}
+	return 3;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: Or(
+			Integer,
+			_Text,
+		),
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (a: Or(Integer Rational Text) b: Or([x: Integer] Stream(Integer))) =>\n\tc = a ?\n\t\t[Integer] => 1\n\t\t[Rational] => 2\n\t\t() => 3\n\tb ?\n\t\t[Stream(Integer)] => c\n\t\t() => 4', `const f = (a, b) => {
+	let c;
+	c: {
+		if (typeof a === 'number' || typeof a === 'bigint') {
+			c = 1;
+			break c;
+		}
+		if (typeof a !== 'string') {
+			c = 2;
+			break c;
+		}
+		c = 3;
+	}
+	if (_isStream(b)) {
+		return c;
+	}
+	return 4;
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'a',
+			type: Or(
+				Integer,
+				Rational,
+				_Text,
+			),
+		},
+		{
+			name: 'b',
+			type: Or(
+				{
+					[_julTypeSymbol]: 'dictionaryLiteral',
+					Fields: {'x': Integer},
+				},
+				Stream(Integer),
+			),
+		},
+	]},
+);
+var $$m0 = { f };`);
 	});
 	it('als Definition, verschachtelt und mit einem Argument, das kein Name ist', () => {
-		expectSame('f = (a: Or([] Text) b: Boolean) =>\n\tx = a ?\n\t\t[Text] =>\n\t\t\tb ?\n\t\t\t\t[true] => 1\n\t\t\t\t() => 2\n\t\t() => 3\n\ty = b.not() ?\n\t\t[true] => x\n\t\t() => 4\n\t[x y]');
+		expectJs('f = (a: Or([] Text) b: Boolean) =>\n\tx = a ?\n\t\t[Text] =>\n\t\t\tb ?\n\t\t\t\t[true] => 1\n\t\t\t\t() => 2\n\t\t() => 3\n\ty = b.not() ?\n\t\t[true] => x\n\t\t() => 4\n\t[x y]', `const f = (a, b) => {
+	let x;
+	x: {
+		if (a !== undefined) {
+			if (b === true) {
+				x = 1;
+				break x;
+			}
+			x = 2;
+			break x;
+		}
+		x = 3;
+	}
+	let y;
+	y: {
+		const _argument$0 = !b;
+		if (_argument$0 === true) {
+			y = x;
+			break y;
+		}
+		y = 4;
+	}
+	return [
+		x,
+		y,
+	];
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'a',
+			type: Or(
+				undefined,
+				_Text,
+			),
+		},
+		{
+			name: 'b',
+			type: _Boolean,
+		},
+	]},
+);
+var $$m0 = { f };`);
 	});
 	it('mitten im Ausdruck: Werte als conditional, sonst Anweisungen davor', () => {
-		expectSame('f = (a: Or([] Text)) => [\n\ta ?\n\t\t[Text] => 1\n\t\t() => log(2)\n]');
-		expectSame('f = (a: Or([] Text)) => [\n\tlog(1)\n\ta ?\n\t\t[Text] =>\n\t\t\tb = log(3)\n\t\t\t[b b]\n\t\t() => 2\n\tlog(4)\n]');
-		expectSame('f = (a: Or([] Text)) =>\n\t_ = a ?\n\t\t[Text] =>\n\t\t\tb = 1\n\t\t\tb\n\t\t() => 2\n\t3');
+		expectJs('f = (a: Or([] Text)) => [\n\ta ?\n\t\t[Text] => 1\n\t\t() => log(2)\n]', `const f = (a) => {
+	return [a !== undefined
+		? 1
+		: log(2)];
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: Or(
+			undefined,
+			_Text,
+		),
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (a: Or([] Text)) => [\n\tlog(1)\n\ta ?\n\t\t[Text] =>\n\t\t\tb = log(3)\n\t\t\t[b b]\n\t\t() => 2\n\tlog(4)\n]', `const f = (a) => {
+	const _value$0 = log(1);
+	let _result$1;
+	_result$1: {
+		if (a !== undefined) {
+			const b = log(3);
+			_result$1 = [
+				b,
+				b,
+			];
+			break _result$1;
+		}
+		_result$1 = 2;
+	}
+	return [
+		_value$0,
+		_result$1,
+		log(4),
+	];
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: Or(
+			undefined,
+			_Text,
+		),
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (a: Or([] Text)) =>\n\t_ = a ?\n\t\t[Text] =>\n\t\t\tb = 1\n\t\t\tb\n\t\t() => 2\n\t3', `const f = (a) => {
+	let _result$0;
+	_result$0: {
+		if (a !== undefined) {
+			const b = 1;
+			_result$0 = b;
+			break _result$0;
+		}
+		_result$0 = 2;
+	}
+	_result$0;
+	return 3;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: Or(
+			undefined,
+			_Text,
+		),
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('Zweige, die denselben Namen definieren, nebeneinander in einem Ausdruck', () => {
-		expectSame('f = (a: Or([] Text)) => [\n\tlog(a) ?\n\t\t(t) => [t t]\n\tlog(a) ?\n\t\t(t) => [t t]\n]');
+		expectJs('f = (a: Or([] Text)) => [\n\tlog(a) ?\n\t\t(t) => [t t]\n\tlog(a) ?\n\t\t(t) => [t t]\n]', `const f = (a) => {
+	let _result$0;
+	_result$0: {
+		const _argument$1 = log(a);
+		const t = _argument$1;
+		_result$0 = [
+			t,
+			t,
+		];
+	}
+	let _result$2;
+	_result$2: {
+		const _argument$3 = log(a);
+		const t = _argument$3;
+		_result$2 = [
+			t,
+			t,
+		];
+	}
+	return [
+		_result$0,
+		_result$2,
+	];
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: Or(
+			undefined,
+			_Text,
+		),
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('ein Zweig, der nichts mehr fängt, fällt weg', () => {
 		expectTolerated('f = (a: Integer) =>\n\ta ?\n\t\t[Date] => 1\n\t\t[2] => 3\n\t\t() => 2');
 	});
 	it('ohne billigen Test entscheidet die Laufzeit', () => {
-		expectSame('f = (a: Any) =>\n\ta ?\n\t\t(b: List(Integer)) => b\n\t\t() => 2');
+		expectJs('f = (a: Any) =>\n\ta ?\n\t\t(b: List(Integer)) => b\n\t\t() => 2', `const f = (a) => {
+	let f$branch1, f$branch2;
+	return _branch(
+		[a],
+		_createFunction(
+			f$branch1 = (b) => {
+				return b;
+			},
+			{singleNames: [{
+				name: 'b',
+				type: List(Integer),
+			}]},
+		),
+		_createFunction(
+			f$branch2 = () => {
+				return 2;
+			},
+			{},
+		),
+	);
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: Any,
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('auf oberster Ebene: Werte als conditional, sonst eine Funktion', () => {
-		expectSame('a = log(1)\nb = a ?\n\t[Any] => 1');
+		expectJs('a = log(1)\nb = a ?\n\t[Any] => 1', `const a = log(1);
+const b = 1;
+var $$m0 = { a, b };`);
 		expectLoweredJs('a: Or(Integer Text) = 1\nb = a ?\n\t[Integer] =>\n\t\tc = 1\n\t\tc\n\t() => 2', [
 			'let b$branching1;',
 			'const a = 1;',
@@ -257,58 +1283,608 @@ describe('Zwischendarstellung', () => {
 		].join('\n'));
 	});
 	it('ein späterer Operand von and und or mit Anweisungen', () => {
-		expectSame('f = (a: Or([] Text) b: Boolean) => [\n\tb.and(\n\t\tb\n\t\ta ?\n\t\t\t[Text] =>\n\t\t\t\tc = b\n\t\t\t\tc\n\t\t\t() => true\n\t)\n\tb.or(\n\t\ta ?\n\t\t\t(t: Text) => t.equal(§a§)\n\t\t\t() => true\n\t)\n]');
+		expectJs('f = (a: Or([] Text) b: Boolean) => [\n\tb.and(\n\t\tb\n\t\ta ?\n\t\t\t[Text] =>\n\t\t\t\tc = b\n\t\t\t\tc\n\t\t\t() => true\n\t)\n\tb.or(\n\t\ta ?\n\t\t\t(t: Text) => t.equal(§a§)\n\t\t\t() => true\n\t)\n]', `const f = (a, b) => {
+	let _junction$0 = b;
+	if (_junction$0) {
+		_junction$0 = b;
+	}
+	if (_junction$0) {
+		let _result$1;
+		_result$1: {
+			if (a !== undefined) {
+				const c = b;
+				_result$1 = c;
+				break _result$1;
+			}
+			_result$1 = true;
+		}
+		_junction$0 = _result$1;
+	}
+	let _junction$2 = b;
+	if (!_junction$2) {
+		let _result$3;
+		_result$3: {
+			if (a !== undefined) {
+				const t = a;
+				_result$3 = t === \`a\`;
+				break _result$3;
+			}
+			_result$3 = true;
+		}
+		_junction$2 = _result$3;
+	}
+	return [
+		_junction$0,
+		_junction$2,
+	];
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'a',
+			type: Or(
+				undefined,
+				_Text,
+			),
+		},
+		{
+			name: 'b',
+			type: _Boolean,
+		},
+	]},
+);
+var $$m0 = { f };`);
 	});
 	//#endregion Verzweigung
 
 	//#region Listenschleifen
 	it('jede Listenfunktion', () => {
-		expectSame('f = (xs: List(Integer)) => xs.exists((value) => value.equal(1))');
-		expectSame('f = (xs: List(Integer)) => xs.all((value) => value.equal(1))');
-		expectSame('f = (xs: List(Integer)) => xs.findFirst((value index) => index.equal(value))');
-		expectSame('f = (xs: List(Integer)) => xs.filter((value) => value.equal(1))');
-		expectSame('f = (xs: List(Integer)) => xs.map((value index) => [value index])');
-		expectSame('f = (xs: List(Or([] Integer))) => xs.filterMap((value) => value)');
-		expectSame('f = (xs: List(Integer)) => xs.aggregate(Integer 0 (accumulator value index) => add(accumulator value index))');
+		expectJs('f = (xs: List(Integer)) => xs.exists((value) => value.equal(1))', `const f = (xs) => {
+	const _values$0 = xs;
+	if (_values$0 === undefined) {
+		return false;
+	}
+	for (let _index$1 = 0; _index$1 < _values$0.length; _index$1++) {
+		const value = _values$0[_index$1];
+		if (value === 1) {
+			return true;
+		}
+	}
+	return false;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'xs',
+		type: List(Integer),
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (xs: List(Integer)) => xs.all((value) => value.equal(1))', `const f = (xs) => {
+	const _values$0 = xs;
+	if (_values$0 === undefined) {
+		return true;
+	}
+	for (let _index$1 = 0; _index$1 < _values$0.length; _index$1++) {
+		const value = _values$0[_index$1];
+		if (value !== 1) {
+			return false;
+		}
+	}
+	return true;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'xs',
+		type: List(Integer),
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (xs: List(Integer)) => xs.findFirst((value index) => index.equal(value))', `const f = (xs) => {
+	const _values$0 = xs;
+	if (_values$0 === undefined) {
+		return undefined;
+	}
+	for (let _index$1 = 0; _index$1 < _values$0.length; _index$1++) {
+		const value = _values$0[_index$1];
+		const index = _index$1 + 1;
+		if (index === value) {
+			return _values$0[_index$1];
+		}
+	}
+	return undefined;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'xs',
+		type: List(Integer),
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (xs: List(Integer)) => xs.filter((value) => value.equal(1))', `const f = (xs) => {
+	const _values$0 = xs;
+	if (_values$0 === undefined) {
+		return undefined;
+	}
+	const _list$1 = [];
+	for (let _index$2 = 0; _index$2 < _values$0.length; _index$2++) {
+		const value = _values$0[_index$2];
+		if (value === 1) {
+			_list$1.push(_values$0[_index$2]);
+		}
+	}
+	return _list$1.length ? _list$1 : undefined;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'xs',
+		type: List(Integer),
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (xs: List(Integer)) => xs.map((value index) => [value index])', `const f = (xs) => {
+	const _values$0 = xs;
+	if (_values$0 === undefined) {
+		return undefined;
+	}
+	const _list$1 = [];
+	for (let _index$2 = 0; _index$2 < _values$0.length; _index$2++) {
+		const value = _values$0[_index$2];
+		const index = _index$2 + 1;
+		_list$1.push([
+			value,
+			index,
+		]);
+	}
+	return _list$1.length ? _list$1 : undefined;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'xs',
+		type: List(Integer),
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (xs: List(Or([] Integer))) => xs.filterMap((value) => value)', `const f = (xs) => {
+	const _values$0 = xs;
+	if (_values$0 === undefined) {
+		return undefined;
+	}
+	const _list$1 = [];
+	for (let _index$2 = 0; _index$2 < _values$0.length; _index$2++) {
+		const value = _values$0[_index$2];
+		const _mapped$3 = value;
+		if (!(_mapped$3 === undefined)) {
+			_list$1.push(_mapped$3);
+		}
+	}
+	return _list$1.length ? _list$1 : undefined;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'xs',
+		type: List(Or(
+			undefined,
+			Integer,
+		)),
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (xs: List(Integer)) => xs.aggregate(Integer 0 (accumulator value index) => add(accumulator value index))', `const f = (xs) => {
+	const _values$0 = xs;
+	let _accumulator$1 = 0;
+	if (_values$0 === undefined) {
+		return _accumulator$1;
+	}
+	for (let _index$2 = 0; _index$2 < _values$0.length; _index$2++) {
+		const accumulator = _accumulator$1;
+		const value = _values$0[_index$2];
+		const index = _index$2 + 1;
+		_accumulator$1 = _addInteger(_addInteger(accumulator, value), index);
+	}
+	return _accumulator$1;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'xs',
+		type: List(Integer),
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('Ergebnis über jeden Ausgang', () => {
-		expectSame('f = (xs: List(Integer)) =>\n\ta = xs.exists((value) => value.equal(1))\n\tb = [xs.map((value) => value) xs.all(() => true)]\n\t[a b]');
-		expectSame('f = (xs: List(List(Integer))) => xs.map((value) => value.map((x = value) => x))');
+		expectJs('f = (xs: List(Integer)) =>\n\ta = xs.exists((value) => value.equal(1))\n\tb = [xs.map((value) => value) xs.all(() => true)]\n\t[a b]', `const f = (xs) => {
+	let a;
+	a: {
+		const _values$0 = xs;
+		if (_values$0 === undefined) {
+			a = false;
+			break a;
+		}
+		for (let _index$1 = 0; _index$1 < _values$0.length; _index$1++) {
+			const value = _values$0[_index$1];
+			if (value === 1) {
+				a = true;
+				break a;
+			}
+		}
+		a = false;
+	}
+	let _result$2;
+	_result$2: {
+		const _values$3 = xs;
+		if (_values$3 === undefined) {
+			_result$2 = undefined;
+			break _result$2;
+		}
+		const _list$4 = [];
+		for (let _index$5 = 0; _index$5 < _values$3.length; _index$5++) {
+			const value = _values$3[_index$5];
+			_list$4.push(value);
+		}
+		_result$2 = _list$4.length ? _list$4 : undefined;
+	}
+	let _result$6;
+	_result$6: {
+		const _values$7 = xs;
+		if (_values$7 === undefined) {
+			_result$6 = true;
+			break _result$6;
+		}
+		for (let _index$8 = 0; _index$8 < _values$7.length; _index$8++) {
+			if (!true) {
+				_result$6 = false;
+				break _result$6;
+			}
+		}
+		_result$6 = true;
+	}
+	const b = [
+		_result$2,
+		_result$6,
+	];
+	return [
+		a,
+		b,
+	];
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'xs',
+		type: List(Integer),
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (xs: List(List(Integer))) => xs.map((value) => value.map((x = value) => x))', `const f = (xs) => {
+	const _values$0 = xs;
+	if (_values$0 === undefined) {
+		return undefined;
+	}
+	const _list$1 = [];
+	for (let _index$2 = 0; _index$2 < _values$0.length; _index$2++) {
+		const value = _values$0[_index$2];
+		let _result$3;
+		_result$3: {
+			const _values$4 = value;
+			if (_values$4 === undefined) {
+				_result$3 = undefined;
+				break _result$3;
+			}
+			const _list$5 = [];
+			for (let _index$6 = 0; _index$6 < _values$4.length; _index$6++) {
+				const x = _values$4[_index$6];
+				_list$5.push(x);
+			}
+			_result$3 = _list$5.length ? _list$5 : undefined;
+		}
+		_list$1.push(_result$3);
+	}
+	return _list$1.length ? _list$1 : undefined;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'xs',
+		type: List(List(Integer)),
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('Callback mit Verzweigung und Definition', () => {
-		expectSame('f = (xs: List(Or([] Integer))) =>\n\txs.map(\n\t\t(value) =>\n\t\t\tx = value\n\t\t\tx ?\n\t\t\t\t[Empty] => 1\n\t\t\t\t() => 2\n\t)');
+		expectJs('f = (xs: List(Or([] Integer))) =>\n\txs.map(\n\t\t(value) =>\n\t\t\tx = value\n\t\t\tx ?\n\t\t\t\t[Empty] => 1\n\t\t\t\t() => 2\n\t)', `const f = (xs) => {
+	const _values$0 = xs;
+	if (_values$0 === undefined) {
+		return undefined;
+	}
+	const _list$1 = [];
+	for (let _index$2 = 0; _index$2 < _values$0.length; _index$2++) {
+		const value = _values$0[_index$2];
+		const x = value;
+		if (x === undefined) {
+			_list$1.push(1);
+			continue;
+		}
+		_list$1.push(2);
+	}
+	return _list$1.length ? _list$1 : undefined;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'xs',
+		type: List(Or(
+			undefined,
+			Integer,
+		)),
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('kein Callback mit Rest, zu vielen Parametern oder als eines von mehreren Argumenten', () => {
-		expectSame('f = (xs: List(Integer)) => xs.map((...values) => values)');
-		expectSame('f = (xs: List(Integer)) => xs.map((value index more) => value)');
+		expectJs('f = (xs: List(Integer)) => xs.map((...values) => values)', `const f = (xs) => {
+	let f$map1;
+	return map(
+		xs,
+		f$map1 = (...values) => {
+			if (!values.length) { values = undefined; }
+			return values;
+		},
+	);
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'xs',
+		type: List(Integer),
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (xs: List(Integer)) => xs.map((value index more) => value)', `const f = (xs) => {
+	let f$map1;
+	return map(
+		xs,
+		f$map1 = (value, index, more) => {
+			return value;
+		},
+	);
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'xs',
+		type: List(Integer),
+	}]},
+);
+var $$m0 = { f };`);
 		expectTolerated('f = (xs: List(Integer)) => xs.map(1 (value) => value)');
 		expectTolerated('f = (xs: List(Integer)) => xs.map(...[1] (value) => value)');
 	});
 	it('auf oberster Ebene eine Funktion', () => {
-		expectSame('x = [1 2].map((value) => value)');
+		expectJs('x = [1 2].map((value) => value)', `let x$map1;
+const x = (x$map1 = () => {
+	const _values$0 = [
+		1,
+		2,
+	];
+	if (_values$0 === undefined) {
+		return undefined;
+	}
+	const _list$1 = [];
+	for (let _index$2 = 0; _index$2 < _values$0.length; _index$2++) {
+		const value = _values$0[_index$2];
+		_list$1.push(value);
+	}
+	return _list$1.length ? _list$1 : undefined;
+})();
+var $$m0 = { x };`);
 	});
 	it('Listenschleife nur mit Funktionsliteral ohne Typ', () => {
-		expectSame('x = [1 2].map(log)');
-		expectSame('f = (xs: List(Integer)) => xs.map((value: Integer) => value)');
-		expectSame('f = (xs: List(Integer)) => map(xs (value) => value)');
+		expectJs('x = [1 2].map(log)', `const x = map(
+	[
+		1,
+		2,
+	],
+	log,
+);
+var $$m0 = { x };`);
+		expectJs('f = (xs: List(Integer)) => xs.map((value: Integer) => value)', `const f = (xs) => {
+	let f$map1;
+	return map(
+		xs,
+		_createFunction(
+			f$map1 = (value) => {
+				return value;
+			},
+			{singleNames: [{
+				name: 'value',
+				type: Integer,
+			}]},
+		),
+	);
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'xs',
+		type: List(Integer),
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (xs: List(Integer)) => map(xs (value) => value)', `const f = (xs) => {
+	const _values$0 = xs;
+	if (_values$0 === undefined) {
+		return undefined;
+	}
+	const _list$1 = [];
+	for (let _index$2 = 0; _index$2 < _values$0.length; _index$2++) {
+		const value = _values$0[_index$2];
+		_list$1.push(value);
+	}
+	return _list$1.length ? _list$1 : undefined;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'xs',
+		type: List(Integer),
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	//#endregion Listenschleifen
 
 	//#region Endrekursion
 	it('ein und mehrere Parameter', () => {
-		expectSame('f = (n: Integer) :> Integer =>\n\tn ?\n\t\t[0] => 1\n\t\t() => f(n.subtract(1))');
-		expectSame('f = (n: Integer _ m: Integer) :> Integer =>\n\tn ?\n\t\t[0] => m\n\t\t() => f(n.subtract(1) 2 m.add(n))');
+		expectJs('f = (n: Integer) :> Integer =>\n\tn ?\n\t\t[0] => 1\n\t\t() => f(n.subtract(1))', `const f = (n) => {
+	while (true) {
+		if (n === 0) {
+			return 1;
+		}
+		n = _subtractInteger(n, 1);
+		continue;
+	}
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'n',
+		type: Integer,
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (n: Integer _ m: Integer) :> Integer =>\n\tn ?\n\t\t[0] => m\n\t\t() => f(n.subtract(1) 2 m.add(n))', `const f = (n, _1, m) => {
+	while (true) {
+		if (n === 0) {
+			return m;
+		}
+		[n, _1, m] = [_subtractInteger(n, 1), 2, _addInteger(m, n)];
+		continue;
+	}
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'n',
+			type: Integer,
+		},
+		{name: '_'},
+		{
+			name: 'm',
+			type: Integer,
+		},
+	]},
+);
+var $$m0 = { f };`);
 	});
 	it('nicht mit einer Closure, einem Rest oder weniger Argumenten', () => {
-		expectSame('f = (n: Integer) :> Any =>\n\tn ?\n\t\t[0] => () => n\n\t\t() => f(n.subtract(1))');
-		expectSame('f = (n: Integer ...rest: Or([] List(Integer))) :> Any =>\n\tn ?\n\t\t[0] => rest\n\t\t() => f(n.subtract(1))');
-		expectSame('f = (n: Integer m: Or([] Integer)) :> Any =>\n\tn ?\n\t\t[0] => m\n\t\t() => f(n.subtract(1))');
+		expectJs('f = (n: Integer) :> Any =>\n\tn ?\n\t\t[0] => () => n\n\t\t() => f(n.subtract(1))', `const f = (n) => {
+	let f$fn1;
+	if (n === 0) {
+		return f$fn1 = () => {
+			return n;
+		};
+	}
+	return f(_subtractInteger(n, 1));
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'n',
+		type: Integer,
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (n: Integer ...rest: Or([] List(Integer))) :> Any =>\n\tn ?\n\t\t[0] => rest\n\t\t() => f(n.subtract(1))', `const f = (n, ...rest) => {
+	if (!rest.length) { rest = undefined; }
+	if (n === 0) {
+		return rest;
+	}
+	return f(_subtractInteger(n, 1));
+};
+_createFunction(
+	f,
+	{
+		singleNames: [{
+			name: 'n',
+			type: Integer,
+		}],
+		rest: {
+			name: 'rest',
+			type: Or(
+				undefined,
+				List(Integer),
+			),
+		},
+	},
+);
+var $$m0 = { f };`);
+		expectJs('f = (n: Integer m: Or([] Integer)) :> Any =>\n\tn ?\n\t\t[0] => m\n\t\t() => f(n.subtract(1))', `const f = (n, m) => {
+	if (n === 0) {
+		return m;
+	}
+	return f(_subtractInteger(n, 1));
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'n',
+			type: Integer,
+		},
+		{
+			name: 'm',
+			type: Or(
+				undefined,
+				Integer,
+			),
+		},
+	]},
+);
+var $$m0 = { f };`);
 	});
 	it('nicht mit einer Closure in einem Literal', () => {
-		expectSame('f = (n: Integer) :> Any =>\n\tn ?\n\t\t[0] => [() => n]\n\t\t() => f(n.subtract(1))');
+		expectJs('f = (n: Integer) :> Any =>\n\tn ?\n\t\t[0] => [() => n]\n\t\t() => f(n.subtract(1))', `const f = (n) => {
+	let f$fn1;
+	if (n === 0) {
+		return [f$fn1 = () => {
+			return n;
+		}];
+	}
+	return f(_subtractInteger(n, 1));
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'n',
+		type: Integer,
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('nicht, wenn mit dem Ergebnis noch etwas geschieht', () => {
-		expectSame('f = (n: Integer) :> Integer =>\n\tn ?\n\t\t[0] => 1\n\t\t() => f(n.subtract(1)).add(1)');
+		expectJs('f = (n: Integer) :> Integer =>\n\tn ?\n\t\t[0] => 1\n\t\t() => f(n.subtract(1)).add(1)', `const f = (n) => {
+	if (n === 0) {
+		return 1;
+	}
+	return _addInteger(f(_subtractInteger(n, 1)), 1);
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'n',
+		type: Integer,
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('auch mit Listenschleife im Rumpf und mit Empfänger', () => {
 		expectLoweredJs('f = (n: Integer xs: List(Integer)) :> Boolean =>\n\tfound = xs.exists((value) => value.equal(n))\n\tfound ?\n\t\t[true] => true\n\t\t() => n.f(xs)', [
@@ -344,49 +1920,206 @@ describe('Zwischendarstellung', () => {
 	//#region Import
 	it('Import einer Datei und einzelner Definitionen, vor dem übrigen Code', () => {
 		const files = { 'b.jul': 'a = 1\nc = §x§' };
-		expectSame('x = 1\nb = import(§./b.jul§)\ny = [x b/a]', files);
-		expectSame('x = 1\n(a d = c) = import(§./b.jul§)\ny = [x a d]', files);
+		expectJs('x = 1\nb = import(§./b.jul§)\ny = [x b/a]', `const b = $$m1;
+const x = 1;
+const y = [
+	x,
+	b?.['a'],
+];
+var $$m0 = { x, b, y };`, files);
+		expectJs('x = 1\n(a d = c) = import(§./b.jul§)\ny = [x a d]', `const a = $$m1.a;
+const d = $$m1.c;
+const x = 1;
+const y = [
+	x,
+	a,
+	d,
+];
+var $$m0 = { x, y };`, files);
 	});
 	it('Import von Daten', () => {
-		expectSame('x = import(§./b.json§)\ny = x', { 'b.json': '{ "a": [1, 2.5, null, true, "x"] }' });
+		expectJs('x = import(§./b.json§)\ny = x', `const x = $$m1;
+const y = x;
+var $$m0 = { x, y };`, { 'b.json': '{ "a": [1, 2.5, null, true, "x"] }' });
 	});
 	it('Import aus TypeScript, umgewandelt wird nur, was Integer enthält', () => {
 		const files = {
 			'b.ts': 'export function count(value: bigint): bigint { return value; }\nexport const name = "x";',
 			'c.ts': 'export default function count(value: bigint): bigint { return value; }',
 		};
-		expectSame('(count name) = import(§./b.ts§)\ny = [count(1) name]', files);
-		expectSame('b = import(§./b.ts§)\ny = b/name', files);
-		expectSame('count = import(§./c.ts§)\ny = [count]', files);
+		expectJs('(count name) = import(§./b.ts§)\ny = [count(1) name]', `const count = _fromTs($$require(1).count, ["f",["i"],null,"i"]);
+const name = $$require(1).name;
+const y = [
+	count(1),
+	name,
+];
+var $$m0 = { y };`, files);
+		expectJs('b = import(§./b.ts§)\ny = b/name', `const b = _fromTs($$require(1).default, ["d",{"count":["f",["i"],null,"i"]}]);
+const y = b?.['name'];
+var $$m0 = { b, y };`, files);
+		expectJs('count = import(§./c.ts§)\ny = [count]', `const count = $$require(1).default;
+const y = [count];
+var $$m0 = { count, y };`, files);
 	});
 	it('Import einer Datei, die nicht geladen ist', () => {
 		expectLoweredJs('(a) = import(§./b.jul§)', 'const a = undefined;\nvar $$m0 = {};');
 	});
 	it('typisiertes JSON', () => {
-		expectSame('{ "a": [1, -2.5, null, true, "x§"], "class": {} }', {}, 'main.json');
+		expectJs('{ "a": [1, -2.5, null, true, "x§"], "class": {} }', `var $$m0 = {
+	'a': [
+		1,
+		/*#__PURE__*/ new _Fraction(-5, 2),
+		undefined,
+		true,
+		\`x§\`,
+	],
+	'class': undefined,
+};`, {}, 'main.json');
 	});
 	//#endregion Import
 
 	//#region Tests
 	it('test mit seiner Stelle, auch benannt', () => {
-		expectSame('test(§a§ () => assert(§b§ equal(1 1)))\ntest(name = §c§ callback = () => assert(§d§ true))', {}, 'main.test.jul');
+		expectJs('test(§a§ () => assert(§b§ equal(1 1)))\ntest(name = §c§ callback = () => assert(§d§ true))', `let $test1, $test2;
+test(
+	\`a\`,
+	$test1 = () => {
+		return undefined;
+	},
+	{ file: 'main.test.jul', row: 1, column: 1 },
+);
+var $$m0 = test(
+	\`c\`,
+	$test2 = () => {
+		return undefined;
+	},
+	{ file: 'main.test.jul', row: 2, column: 1 },
+);`, {}, 'main.test.jul');
 	});
 	it('assert: jede Art, Zwischenwerte zu zeigen', () => {
-		expectSame('f = (a: Integer) => assert(§Zeile§ a.greaterInteger(0))');
-		expectSame('f = (a: Integer) => assert(§Baum§ a.add(1).greaterInteger(0).and(a.equal(2).not()))');
-		expectSame('f = (a: List(Integer) b: List(Integer)) => assert(§Unterschiede§ a.equal(b))');
-		expectSame('f = (a: List(Integer)) => assert(§Einträge§ a.exists((value) => value.equal(1)).and(a.all((value) => value.equal(2))))');
-		expectSame('f = (a: () :> Boolean) => assert(§ohne Werte§ a())');
-		expectSame('f = (a: Boolean) => assert(§selbst der Wert§ a)');
+		expectJs('f = (a: Integer) => assert(§Zeile§ a.greaterInteger(0))', `const f = (a) => {
+	return undefined;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: Integer,
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (a: Integer) => assert(§Baum§ a.add(1).greaterInteger(0).and(a.equal(2).not()))', `const f = (a) => {
+	return undefined;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: Integer,
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (a: List(Integer) b: List(Integer)) => assert(§Unterschiede§ a.equal(b))', `const f = (a, b) => {
+	return undefined;
+};
+_createFunction(
+	f,
+	{singleNames: [
+		{
+			name: 'a',
+			type: List(Integer),
+		},
+		{
+			name: 'b',
+			type: List(Integer),
+		},
+	]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (a: List(Integer)) => assert(§Einträge§ a.exists((value) => value.equal(1)).and(a.all((value) => value.equal(2))))', `const f = (a) => {
+	return undefined;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: List(Integer),
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (a: () :> Boolean) => assert(§ohne Werte§ a())', `const f = (a) => {
+	return undefined;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: _Function,
+	}]},
+);
+var $$m0 = { f };`);
+		expectJs('f = (a: Boolean) => assert(§selbst der Wert§ a)', `const f = (a) => {
+	return undefined;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: _Boolean,
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('assert: die Meldung entsteht nur bei Bedarf, ihre Listenschleife steht in ihr', () => {
-		expectSame('f = (a: List(Text)) => assert(§x (a.map((value) => value).length())§ a.equal(a))');
+		expectJs('f = (a: List(Text)) => assert(§x (a.map((value) => value).length())§ a.equal(a))', `const f = (a) => {
+	return undefined;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: List(_Text),
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('assert mitten im Rumpf und mit Verzweigung in der Bedingung', () => {
-		expectSame('f = (a: Or(Integer Text)) =>\n\tassert(\n\t\t§x§\n\t\ta ?\n\t\t\t[Integer] => true\n\t\t\t[Text] => false\n\t)\n\ta');
+		expectJs('f = (a: Or(Integer Text)) =>\n\tassert(\n\t\t§x§\n\t\ta ?\n\t\t\t[Integer] => true\n\t\t\t[Text] => false\n\t)\n\ta', `const f = (a) => {
+	return a;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: Or(
+			Integer,
+			_Text,
+		),
+	}]},
+);
+var $$m0 = { f };`);
 	});
 	it('Zähler: Arme und Schleifenrumpf zählen selbst, Endrekursion nur den Aufruf', () => {
-		expectSame('f = (a: List(Integer)) => a.map((value) => value.add(1))');
+		expectJs('f = (a: List(Integer)) => a.map((value) => value.add(1))', `const f = (a) => {
+	const _values$0 = a;
+	if (_values$0 === undefined) {
+		return undefined;
+	}
+	const _list$1 = [];
+	for (let _index$2 = 0; _index$2 < _values$0.length; _index$2++) {
+		const value = _values$0[_index$2];
+		_list$1.push(_addInteger(value, 1));
+	}
+	return _list$1.length ? _list$1 : undefined;
+};
+_createFunction(
+	f,
+	{singleNames: [{
+		name: 'a',
+		type: List(Integer),
+	}]},
+);
+var $$m0 = { f };`);
 		expectLoweredJs('f = (n: Integer) =>\n\tn ?\n\t\t[0] => n\n\t\t() => f(n.subtract(1))', [
 			'const _coverageCounts = _coverageCounters(\'main.jul\', 15);',
 			'const f = (n) => {',
@@ -468,7 +2201,7 @@ describe('Zwischendarstellung', () => {
 	it('Falten: eine Funktion ohne Definition', () => {
 		const parsed = load('[() => 1]');
 		const list = parsed.checked!.expressions![0] as ParseListLiteral;
-		const js = foldedFunctionLiteralToJs(getFileCheckResult(parsed), list.values[0] as ParseFunctionLiteral);
+		const js = functionLiteralToEvaluableJs(getFileCheckResult(parsed), list.values[0] as ParseFunctionLiteral);
 		expect(js).to.equal('let _folded$0 = () => {\n\treturn 1;\n};\n_folded$0 = _createFunction(\n\t_folded$0,\n\t{},\n);\nreturn _folded$0;');
 	});
 	//#endregion Falten

@@ -2,7 +2,7 @@
 
 ## Ausgangslage
 
-`x ?` wird zu `_branch(args, b1, b2, …)` ([emitter.ts](../src/emitter.ts), `case 'branching'`).
+`x ?` wird zu `_branch(args, b1, b2, …)` ([lower.ts](../../src/lowering/lower.ts)).
 `_branch` ([runtime.ts](../src/runtime.ts)) probiert jeden Branch mit `tryAssignArgs`, also mit einem
 vollständigen strukturellen Typcheck (`_isOfType`). Bei `x: Or([] MyComplexType)` wird so
 `MyComplexType` Feld für Feld geprüft, obwohl nur `x !== undefined` zu entscheiden ist.
@@ -45,9 +45,9 @@ es auch die benannten, `_callFunction` und `assignArgs` gibt es nicht mehr.
 
 ### `src/checker/branch-dispatch.ts`
 
-Das Modul wird vom Emitter aufgerufen, nicht vom Checker. So kostet es im Language Server nichts, und
-Checker-Snapshot und Zähler-Gate bleiben unberührt. Der Emitter nutzt es nur beim Emittieren einer ganzen
-Datei (`syntaxTreeToJs`), nicht beim Constant Folding mitten im Checklauf (`functionLiteralToEvaluableJs`).
+Das Modul wird von der Absenkung aufgerufen, nicht vom Checker. So kostet es im Language Server nichts, und
+Checker-Snapshot und Zähler-Gate bleiben unberührt. Sie nutzt es nur für eine ganze
+Datei (`lowerModule`), nicht beim Constant Folding mitten im Checklauf (`functionLiteralToEvaluableJs`).
 
 `getBranchDispatch(branching)` liefert je Branch einen Test und ob das Branching erschöpfend ist, oder
 `undefined` für den Rückfall auf `_branch`:
