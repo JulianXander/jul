@@ -100,6 +100,7 @@ export function createNativeProgram(
 			'#include "runtime.c"',
 			...[...program.literals].map(([text, name]) => textLiteralToC(name, text)),
 			...[...program.largeIntegers].map(([value, name]) => largeIntegerLiteralToC(name, value)),
+			...[...program.fractions.values()].map(({ name, partsC }) => `JUL_FRACTION_LITERAL(${name}, ${partsC});`),
 			...[...program.shapes.values()].map(({ name, keys }) =>
 				`JUL_SHAPE_LITERAL(${name}, ${keys.length}, ${keys.map(key => program.getTextC(key)).join(', ')});`),
 			...program.globals,

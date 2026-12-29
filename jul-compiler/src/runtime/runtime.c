@@ -2,7 +2,7 @@
  * Die Laufzeit nativer Programme. Der Compiler bindet sie am Anfang des erzeugten C ein (emitter/c/native-program.ts), es gibt
  * deshalb keine Header-Datei.
  *
- * Speicher: Große Integer, Texte, Listen, Dictionaries, Funktionen und Errors zählen, wie viele Stellen auf sie verweisen, und verschwinden mit der letzten.
+ * Speicher: Große Integer, Brüche, Texte, Listen, Dictionaries, Funktionen und Errors zählen, wie viele Stellen auf sie verweisen, und verschwinden mit der letzten.
  * Sie sind unveränderlich und enthalten nur, was es vor ihnen gab, Zyklen entstehen also nicht. Eine Funktion, die sich selbst
  * aufruft, verwendet dafür self und keine Kopie ihres eigenen Werts.
  * - Argumente sind geliehen: Der Aufrufer behält seinen Verweis, bis der Aufruf fertig ist.
@@ -38,6 +38,7 @@ typedef unsigned char JulEmpty;
 
 typedef enum JulKind {
 	JUL_KIND_LARGE_INTEGER,
+	JUL_KIND_FRACTION,
 	JUL_KIND_TEXT,
 	JUL_KIND_LIST,
 	JUL_KIND_SHAPE,
@@ -89,6 +90,7 @@ typedef struct JulText {
 		{ { { JUL_STATIC }, JUL_KIND_TEXT, 0 }, length, content }
 #define JUL_TEXT(name) ((JulText *)&(name))
 
+struct JulFraction;
 struct JulList;
 struct JulDictionary;
 struct JulFunction;
@@ -102,6 +104,7 @@ typedef enum JulTag {
 	JUL_TAG_INTEGER,
 	JUL_TAG_FLOAT,
 	JUL_TAG_LARGE_INTEGER,
+	JUL_TAG_FRACTION,
 	JUL_TAG_TEXT,
 	JUL_TAG_LIST,
 	JUL_TAG_DICTIONARY,
@@ -118,6 +121,7 @@ typedef struct JulValue {
 		double floating;
 		JulObject *object;
 		JulLargeInteger *largeInteger;
+		struct JulFraction *fraction;
 		JulText *text;
 		struct JulList *list;
 		struct JulDictionary *dictionary;
@@ -129,6 +133,19 @@ typedef struct JulValue {
 static bool jul_is_counted(JulValue value) {
 	return value.tag >= JUL_TAG_LARGE_INTEGER;
 }
+
+/* Immer gekürzt, der Nenner ist größer als 1, das Vorzeichen steht im Zähler. Beide sind Integer. */
+typedef struct JulFraction {
+	JulObject object;
+	JulValue numerator;
+	JulValue denominator;
+} JulFraction;
+
+/* Ein Bruch aus dem Quellcode. Seine Teile stehen in den beiden Formen darunter da, statische Werte erlauben in C keinen Aufruf. */
+#define JUL_FRACTION_LITERAL(name, numerator, denominator) \
+	static JulFraction name = { { { JUL_STATIC }, JUL_KIND_FRACTION, 0 }, numerator, denominator }
+#define JUL_STATIC_INTEGER(integerValue) { .tag = JUL_TAG_INTEGER, .value.integer = integerValue }
+#define JUL_STATIC_LARGE_INTEGER(name) { .tag = JUL_TAG_LARGE_INTEGER, .value.largeInteger = JUL_LARGE_INTEGER(name) }
 
 /* Nie leer, das ist Empty. */
 typedef struct JulList {
@@ -325,6 +342,12 @@ static __attribute__((noinline)) void jul_free_object(JulObject *object) {
 			case JUL_KIND_LARGE_INTEGER:
 			case JUL_KIND_TEXT:
 				break;
+			case JUL_KIND_FRACTION: {
+				JulFraction *fraction = (JulFraction *)current;
+				jul_release_parts(&fraction->numerator, 1, &toFree);
+				jul_release_parts(&fraction->denominator, 1, &toFree);
+				break;
+			}
 			case JUL_KIND_LIST: {
 				JulList *list = (JulList *)current;
 				jul_release_parts(list->elements, list->length, &toFree);
@@ -404,6 +427,7 @@ static void jul_release_object(JulObject *object) {
 	} \
 	JUL_DEFINE_REFERENCE(name, type *, NULL)
 
+JUL_DEFINE_OBJECT_REFERENCE(fraction, JulFraction)
 JUL_DEFINE_OBJECT_REFERENCE(text, JulText)
 JUL_DEFINE_OBJECT_REFERENCE(list, JulList)
 JUL_DEFINE_OBJECT_REFERENCE(shape, JulShape)
@@ -454,6 +478,10 @@ static JulValue jul_tag_large_integer(JulLargeInteger *value) {
 	return (JulValue){ .tag = JUL_TAG_LARGE_INTEGER, .value.largeInteger = value };
 }
 
+static JulValue jul_tag_fraction(JulFraction *value) {
+	return (JulValue){ .tag = JUL_TAG_FRACTION, .value.fraction = value };
+}
+
 static JulValue jul_tag_text(JulText *value) {
 	return (JulValue){ .tag = JUL_TAG_TEXT, .value.text = value };
 }
@@ -486,6 +514,7 @@ static bool jul_is_float(JulValue value) {
 		|| (value.tag == JUL_TAG_INTEGER && !jul_is_large_integer(value));
 }
 
+/* Ein Integer oder ein Float, kein Bruch */
 static bool jul_is_number(JulValue value) {
 	return value.tag == JUL_TAG_INTEGER || value.tag == JUL_TAG_FLOAT || value.tag == JUL_TAG_LARGE_INTEGER;
 }
@@ -518,6 +547,11 @@ static double jul_untag_float(JulValue value) {
 	return value.tag == JUL_TAG_FLOAT
 		? value.value.floating
 		: (double)value.value.integer;
+}
+
+static JulFraction *jul_untag_fraction(JulValue value) {
+	jul_expect_tag(value, JUL_TAG_FRACTION);
+	return value.value.fraction;
 }
 
 static JulText *jul_untag_text(JulValue value) {
@@ -670,7 +704,18 @@ static JulValue jul_subtract_magnitudes(const JulIntegerView *larger, const JulI
 	return jul_finish_integer(result);
 }
 
+/* Rechnungen mit Brüchen, siehe unten. */
+static JulValue jul_add_fractions(JulValue first, JulValue second, bool isSubtraction);
+static JulValue jul_multiply_fractions(JulValue first, JulValue second);
+
+static bool jul_has_fraction(JulValue first, JulValue second) {
+	return first.tag == JUL_TAG_FRACTION || second.tag == JUL_TAG_FRACTION;
+}
+
 static __attribute__((noinline)) JulValue jul_add_large(JulValue first, JulValue second, bool isSubtraction) {
+	if (jul_has_fraction(first, second)) {
+		return jul_add_fractions(first, second, isSubtraction);
+	}
 	JulIntegerView firstView;
 	JulIntegerView secondView;
 	jul_view_integer(first, &firstView);
@@ -701,6 +746,9 @@ static JulValue jul_subtract(JulValue first, JulValue second) {
 }
 
 static __attribute__((noinline)) JulValue jul_multiply_large(JulValue first, JulValue second) {
+	if (jul_has_fraction(first, second)) {
+		return jul_multiply_fractions(first, second);
+	}
 	JulIntegerView firstView;
 	JulIntegerView secondView;
 	jul_view_integer(first, &firstView);
@@ -741,9 +789,9 @@ static uint32_t jul_divide_by_digit(uint32_t *digits, int64_t length, uint32_t d
 /*
  * Der Rest der schriftlichen Division (Knuth, The Art of Computer Programming, Band 2, 4.3.1, Algorithmus D). rest enthält den Dividenden,
  * darüber eine Stelle mit 0, danach den Rest. Beide sind so weit verschoben, dass das höchste Bit des Divisors gesetzt ist. Er hat
- * mindestens zwei Stellen, der Dividend nicht weniger.
+ * mindestens zwei Stellen, der Dividend nicht weniger. quotientDigits bekommt restLength - divisorLength Stellen, NULL, wenn ihn niemand braucht.
  */
-static void jul_reduce_digits(uint32_t *rest, int64_t restLength, const uint32_t *divisor, int64_t divisorLength) {
+static void jul_reduce_digits(uint32_t *rest, int64_t restLength, const uint32_t *divisor, int64_t divisorLength, uint32_t *quotientDigits) {
 	uint64_t highest = divisor[divisorLength - 1];
 	uint64_t next = divisor[divisorLength - 2];
 	for (int64_t offset = restLength - divisorLength - 1; offset >= 0; offset--) {
@@ -771,12 +819,16 @@ static void jul_reduce_digits(uint32_t *rest, int64_t restLength, const uint32_t
 		/* Die höchste Stelle ist danach 0 und wird nicht mehr gelesen. */
 		if (((uint64_t)part[divisorLength] - carry - borrow) >> 63) {
 			/* Die Schätzung war um 1 zu groß. */
+			quotient--;
 			carry = 0;
 			for (int64_t index = 0; index < divisorLength; index++) {
 				carry += (uint64_t)part[index] + divisor[index];
 				part[index] = (uint32_t)carry;
 				carry >>= 32;
 			}
+		}
+		if (quotientDigits) {
+			quotientDigits[offset] = (uint32_t)quotient;
 		}
 	}
 }
@@ -792,50 +844,77 @@ static void jul_shift_digits(uint32_t *target, const uint32_t *source, int64_t l
 	target[length] = (uint32_t)carry;
 }
 
-static __attribute__((noinline)) JulValue jul_modulo_large(JulValue dividend, JulValue divisor) {
+/* Liefert den Rest. quotient bekommt den Quotienten, zur Null hin gerundet, NULL, wenn ihn niemand braucht. */
+static __attribute__((noinline)) JulValue jul_divide_large(JulValue dividend, JulValue divisor, JulValue *quotient) {
 	JulIntegerView dividendView;
 	JulIntegerView divisorView;
 	jul_view_integer(dividend, &dividendView);
 	jul_view_integer(divisor, &divisorView);
 	int64_t divisorLength = divisorView.length;
 	if (jul_order_magnitudes(&dividendView, &divisorView) < 0) {
+		if (quotient) {
+			*quotient = jul_tag_integer(0);
+		}
 		return jul_retain_tagged(dividend);
 	}
-	JulLargeInteger *result = jul_allocate_large_integer(dividendView.isNegative, dividendView.length + 1);
+	bool isQuotientNegative = dividendView.isNegative != divisorView.isNegative;
+	JulLargeInteger *rest = jul_allocate_large_integer(dividendView.isNegative, dividendView.length + 1);
 	if (divisorLength == 1) {
-		memcpy(result->digits, dividendView.digits, (size_t)dividendView.length * sizeof(uint32_t));
-		result->digits[0] = jul_divide_by_digit(result->digits, dividendView.length, divisorView.digits[0]);
-		result->length = 1;
-		return jul_finish_integer(result);
+		JulLargeInteger *digits = jul_allocate_large_integer(isQuotientNegative, dividendView.length);
+		memcpy(digits->digits, dividendView.digits, (size_t)dividendView.length * sizeof(uint32_t));
+		rest->digits[0] = jul_divide_by_digit(digits->digits, dividendView.length, divisorView.digits[0]);
+		rest->length = 1;
+		if (quotient) {
+			*quotient = jul_finish_integer(digits);
+		}
+		else {
+			jul_release_object(&digits->object);
+		}
+		return jul_finish_integer(rest);
 	}
+	JulLargeInteger *quotientDigits = quotient ? jul_allocate_large_integer(isQuotientNegative, rest->length - divisorLength) : NULL;
 	int shift = __builtin_clz(divisorView.digits[divisorLength - 1]);
 	uint32_t *shiftedDivisor = jul_allocate_bytes((size_t)(divisorLength + 1) * sizeof(uint32_t));
 	jul_shift_digits(shiftedDivisor, divisorView.digits, divisorLength, shift);
-	jul_shift_digits(result->digits, dividendView.digits, dividendView.length, shift);
-	jul_reduce_digits(result->digits, result->length, shiftedDivisor, divisorLength);
+	jul_shift_digits(rest->digits, dividendView.digits, dividendView.length, shift);
+	jul_reduce_digits(rest->digits, rest->length, shiftedDivisor, divisorLength, quotient ? quotientDigits->digits : NULL);
 	free(shiftedDivisor);
+	if (quotient) {
+		*quotient = jul_finish_integer(quotientDigits);
+	}
 	/* Der Rest ist kleiner als der Divisor. Zurück um shift Bits. */
 	for (int64_t index = 0; index < divisorLength; index++) {
-		uint64_t pair = (uint64_t)(index + 1 < divisorLength ? result->digits[index + 1] : 0) << 32 | result->digits[index];
-		result->digits[index] = (uint32_t)(pair >> shift);
+		uint64_t pair = (uint64_t)(index + 1 < divisorLength ? rest->digits[index + 1] : 0) << 32 | rest->digits[index];
+		rest->digits[index] = (uint32_t)(pair >> shift);
 	}
-	result->length = divisorLength;
-	return jul_finish_integer(result);
+	rest->length = divisorLength;
+	return jul_finish_integer(rest);
 }
 
 /* Das Vorzeichen folgt dem Dividenden. Bei -1 liefe die Division des Prozessors über, der Rest ist immer 0. */
 static JulValue jul_modulo(JulValue dividend, JulValue divisor) {
 	return dividend.tag == JUL_TAG_INTEGER && divisor.tag == JUL_TAG_INTEGER
 		? jul_tag_integer(divisor.value.integer == -1 ? 0 : dividend.value.integer % divisor.value.integer)
-		: jul_modulo_large(dividend, divisor);
+		: jul_divide_large(dividend, divisor, NULL);
+}
+
+/* Zur Null hin gerundet */
+static JulValue jul_get_quotient(JulValue dividend, JulValue divisor) {
+	/* Nur der Quotient der kleinsten Zahl durch -1 passt nicht in 64 Bit. */
+	if (dividend.tag == JUL_TAG_INTEGER && divisor.tag == JUL_TAG_INTEGER && divisor.value.integer != -1) {
+		return jul_tag_integer(dividend.value.integer / divisor.value.integer);
+	}
+	JulValue quotient;
+	jul_release_tagged(jul_divide_large(dividend, divisor, &quotient));
+	return quotient;
 }
 
 static JulValue jul_max_integer(JulValue first, JulValue second) {
 	return jul_retain_tagged(jul_order_integers(first, second) > 0 ? first : second);
 }
 
-/* Beliebig viele Operanden, von links nach rechts verrechnet */
-static JulValue jul_combine_integers(JulValue (*combine)(JulValue first, JulValue second), int64_t count, const JulValue *integers) {
+/* Mindestens ein Operand, von links nach rechts verrechnet */
+static JulValue jul_combine_numbers(JulValue (*combine)(JulValue first, JulValue second), int64_t count, const JulValue *integers) {
 	JulValue result = jul_retain_tagged(integers[0]);
 	for (int64_t index = 1; index < count; index++) {
 		jul_assign_tagged(&result, combine(result, integers[index]));
@@ -848,6 +927,107 @@ static int64_t jul_clamp_integer(JulValue value) {
 	return value.tag == JUL_TAG_LARGE_INTEGER
 		? value.value.largeInteger->isNegative ? INT64_MIN : INT64_MAX
 		: jul_untag_integer(value);
+}
+
+/* --- Bruch --- */
+
+/* Der größte gemeinsame Teiler, positiv. Höchstens eine der beiden Zahlen ist 0. */
+static JulValue jul_get_common_divisor(JulValue first, JulValue second) {
+	JUL_OWNED(tagged) JulValue divisor = jul_retain_tagged(first);
+	JUL_OWNED(tagged) JulValue rest = jul_retain_tagged(second);
+	while (rest.tag != JUL_TAG_INTEGER || rest.value.integer != 0) {
+		JulValue next = jul_modulo(divisor, rest);
+		jul_assign_tagged(&divisor, jul_take_tagged(&rest));
+		rest = next;
+	}
+	return jul_order_integers(divisor, jul_tag_integer(0)) < 0
+		? jul_subtract(jul_tag_integer(0), divisor)
+		: jul_take_tagged(&divisor);
+}
+
+/* Zähler durch Nenner, gekürzt. Geht es auf, ist es ein Integer. */
+static JulValue jul_create_rational(JulValue numerator, JulValue denominator) {
+	JUL_OWNED(tagged) JulValue divisor = jul_get_common_divisor(numerator, denominator);
+	if (jul_order_integers(denominator, jul_tag_integer(0)) < 0) {
+		/* Das Vorzeichen gehört in den Zähler. */
+		jul_assign_tagged(&divisor, jul_subtract(jul_tag_integer(0), divisor));
+	}
+	JUL_OWNED(tagged) JulValue reducedNumerator = jul_get_quotient(numerator, divisor);
+	JUL_OWNED(tagged) JulValue reducedDenominator = jul_get_quotient(denominator, divisor);
+	if (reducedDenominator.tag == JUL_TAG_INTEGER && reducedDenominator.value.integer == 1) {
+		return jul_take_tagged(&reducedNumerator);
+	}
+	JulFraction *fraction = jul_allocate(JUL_KIND_FRACTION, sizeof(JulFraction));
+	fraction->numerator = jul_take_tagged(&reducedNumerator);
+	fraction->denominator = jul_take_tagged(&reducedDenominator);
+	return jul_tag_fraction(fraction);
+}
+
+/* Geliehen. Ein Integer ist sein eigener Zähler. */
+static JulValue jul_get_numerator(JulValue rational) {
+	return rational.tag == JUL_TAG_FRACTION
+		? rational.value.fraction->numerator
+		: rational;
+}
+
+static JulValue jul_get_denominator(JulValue rational) {
+	return rational.tag == JUL_TAG_FRACTION
+		? rational.value.fraction->denominator
+		: jul_tag_integer(1);
+}
+
+static JulValue jul_add_fractions(JulValue first, JulValue second, bool isSubtraction) {
+	JulValue firstDenominator = jul_get_denominator(first);
+	JulValue secondDenominator = jul_get_denominator(second);
+	JUL_OWNED(tagged) JulValue firstNumerator = jul_multiply(jul_get_numerator(first), secondDenominator);
+	JUL_OWNED(tagged) JulValue secondNumerator = jul_multiply(jul_get_numerator(second), firstDenominator);
+	JUL_OWNED(tagged) JulValue numerator = isSubtraction
+		? jul_subtract(firstNumerator, secondNumerator)
+		: jul_add(firstNumerator, secondNumerator);
+	JUL_OWNED(tagged) JulValue denominator = jul_multiply(firstDenominator, secondDenominator);
+	return jul_create_rational(numerator, denominator);
+}
+
+static JulValue jul_multiply_fractions(JulValue first, JulValue second) {
+	JUL_OWNED(tagged) JulValue numerator = jul_multiply(jul_get_numerator(first), jul_get_numerator(second));
+	JUL_OWNED(tagged) JulValue denominator = jul_multiply(jul_get_denominator(first), jul_get_denominator(second));
+	return jul_create_rational(numerator, denominator);
+}
+
+/* Exakt */
+static JulValue jul_divide(JulValue dividend, JulValue divisor) {
+	JUL_OWNED(tagged) JulValue numerator = jul_multiply(jul_get_numerator(dividend), jul_get_denominator(divisor));
+	JUL_OWNED(tagged) JulValue denominator = jul_multiply(jul_get_denominator(dividend), jul_get_numerator(divisor));
+	return jul_create_rational(numerator, denominator);
+}
+
+/* Zur nächsten ganzen Zahl, die nicht kleiner ist */
+static JulValue jul_round_up(JulValue value) {
+	if (value.tag != JUL_TAG_FRACTION) {
+		return jul_retain_tagged(value);
+	}
+	/* Ein Bruch geht nie auf. Zur Null hin gerundet ist ein negativer schon fertig. */
+	JUL_OWNED(tagged) JulValue quotient = jul_get_quotient(value.value.fraction->numerator, value.value.fraction->denominator);
+	return jul_order_integers(value.value.fraction->numerator, jul_tag_integer(0)) > 0
+		? jul_add(quotient, jul_tag_integer(1))
+		: jul_take_tagged(&quotient);
+}
+
+static int64_t jul_get_bit_length(JulValue integer) {
+	JulIntegerView view;
+	jul_view_integer(integer, &view);
+	return view.length * 32 - (view.length ? __builtin_clz(view.digits[view.length - 1]) : 0);
+}
+
+/* integer * 2^bitCount */
+static JulValue jul_shift_left(JulValue integer, int64_t bitCount) {
+	JulIntegerView view;
+	jul_view_integer(integer, &view);
+	int64_t digitCount = bitCount / 32;
+	JulLargeInteger *result = jul_allocate_large_integer(view.isNegative, view.length + digitCount + 1);
+	memset(result->digits, 0, (size_t)digitCount * sizeof(uint32_t));
+	jul_shift_digits(&result->digits[digitCount], view.digits, view.length, (int)(bitCount % 32));
+	return jul_finish_integer(result);
 }
 
 /* Der nächste Float, in der Mitte zwischen zweien der gerade. Unendlich, wenn der Betrag zu groß ist. */
@@ -876,6 +1056,43 @@ static double jul_integer_to_float(JulValue value) {
 	/* Ab 2^1024 ist der Betrag für jeden Float zu groß. */
 	double magnitude = ldexp((double)(highest | (isInexact ? 1 : 0)), exponent > 2000 ? 2000 : (int)exponent);
 	return view.isNegative ? -magnitude : magnitude;
+}
+
+static bool jul_is_safe_integer(JulValue value) {
+	return value.tag == JUL_TAG_INTEGER && !jul_is_large_integer(value);
+}
+
+/* Wie jul_integer_to_float, auch für Brüche */
+static double jul_rational_to_float(JulValue value) {
+	if (value.tag != JUL_TAG_FRACTION) {
+		return jul_integer_to_float(value);
+	}
+	JulValue numerator = value.value.fraction->numerator;
+	JulValue denominator = value.value.fraction->denominator;
+	if (jul_is_safe_integer(numerator) && jul_is_safe_integer(denominator)) {
+		/* Beide sind exakte Floats, gerundet wird nur der Quotient. */
+		return (double)numerator.value.integer / (double)denominator.value.integer;
+	}
+	/*
+	 * Mit einer Zweierpotenz so skalieren, dass der ganzzahlige Quotient mindestens 63 Bit hat, mehr als ein Float. Die kleinsten
+	 * Floats haben weniger Bits, ihr letzter Schritt ist 2^-1074: Ein Bit dahinter genügt zum Runden. Mehr rundete zweimal.
+	 */
+	int64_t shift = 64 + jul_get_bit_length(denominator) - jul_get_bit_length(numerator);
+	if (shift > 1075) {
+		shift = 1075;
+	}
+	JUL_OWNED(tagged) JulValue scaledNumerator = jul_shift_left(numerator, shift > 0 ? shift : 0);
+	JUL_OWNED(tagged) JulValue scaledDenominator = jul_shift_left(denominator, shift < 0 ? -shift : 0);
+	JUL_OWNED(tagged) JulValue quotient = jul_get_quotient(scaledNumerator, scaledDenominator);
+	/* Vom Rest zählt nur, dass es ihn gibt, das steht in einem weiteren Bit. */
+	JUL_OWNED(tagged) JulValue rest = jul_modulo(scaledNumerator, scaledDenominator);
+	int64_t sticky = rest.tag == JUL_TAG_INTEGER && rest.value.integer == 0 ? 0
+		: jul_order_integers(numerator, jul_tag_integer(0)) < 0 ? -1
+		: 1;
+	JUL_OWNED(tagged) JulValue doubled = jul_shift_left(quotient, 1);
+	JUL_OWNED(tagged) JulValue roundable = jul_add(doubled, jul_tag_integer(sticky));
+	/* Ab 2^1024 ist der Betrag für jeden Float zu groß. */
+	return ldexp(jul_integer_to_float(roundable), shift < -2000 ? 2000 : (int)-(shift + 1));
 }
 
 /* Exakt. Der Betrag ist mindestens 2^63, value also ganzzahlig. */
@@ -1037,6 +1254,85 @@ static JulText *jul_large_integer_to_text(const JulLargeInteger *value) {
 	return text;
 }
 
+static JulText *jul_integer_to_text(JulValue value) {
+	if (value.tag == JUL_TAG_LARGE_INTEGER) {
+		return jul_large_integer_to_text(value.value.largeInteger);
+	}
+	char buffer[JUL_NUMBER_TEXT_SIZE];
+	int length = snprintf(buffer, sizeof(buffer), "%" PRId64, jul_untag_integer(value));
+	JulText *text = jul_allocate_text(length);
+	memcpy(text->bytes, buffer, (size_t)length);
+	return text;
+}
+
+/* Wie oft sich value durch factor teilen lässt. value ist danach der Rest der Zerlegung. */
+static int64_t jul_remove_factor(JulValue *value, int64_t factor) {
+	int64_t count = 0;
+	while (true) {
+		JUL_OWNED(tagged) JulValue rest = jul_modulo(*value, jul_tag_integer(factor));
+		if (rest.value.integer != 0) {
+			return count;
+		}
+		jul_assign_tagged(value, jul_get_quotient(*value, jul_tag_integer(factor)));
+		count++;
+	}
+}
+
+/* Als Literal: 0.5, wenn der Bruch eine Dezimalzahl ist, sonst 1/3 */
+static JulText *jul_fraction_to_text(const JulFraction *fraction) {
+	JulValue numerator = fraction->numerator;
+	JulValue denominator = fraction->denominator;
+	JUL_OWNED(tagged) JulValue rest = jul_retain_tagged(denominator);
+	int64_t twoCount = jul_remove_factor(&rest, 2);
+	int64_t fiveCount = jul_remove_factor(&rest, 5);
+	if (rest.tag != JUL_TAG_INTEGER || rest.value.integer != 1) {
+		JUL_OWNED(text) JulText *numeratorText = jul_integer_to_text(numerator);
+		JUL_OWNED(text) JulText *denominatorText = jul_integer_to_text(denominator);
+		JulText *text = jul_allocate_text(numeratorText->byteLength + 1 + denominatorText->byteLength);
+		memcpy(text->bytes, numeratorText->bytes, (size_t)numeratorText->byteLength);
+		text->bytes[numeratorText->byteLength] = '/';
+		memcpy(&text->bytes[numeratorText->byteLength + 1], denominatorText->bytes, (size_t)denominatorText->byteLength);
+		return text;
+	}
+	/* Der Nenner ist 2^twoCount * 5^fiveCount. Was zur Zehnerpotenz fehlt, kommt in den Zähler. */
+	int64_t decimalPlaces = twoCount > fiveCount ? twoCount : fiveCount;
+	JulValue missingFactor = jul_tag_integer(twoCount > fiveCount ? 5 : 2);
+	JUL_OWNED(tagged) JulValue digits = jul_retain_tagged(numerator);
+	for (int64_t count = twoCount < fiveCount ? twoCount : fiveCount; count < decimalPlaces; count++) {
+		jul_assign_tagged(&digits, jul_multiply(digits, missingFactor));
+	}
+	JUL_OWNED(text) JulText *digitsText = jul_integer_to_text(digits);
+	bool isNegative = digitsText->bytes[0] == '-';
+	const char *source = &digitsText->bytes[isNegative ? 1 : 0];
+	int64_t digitCount = digitsText->byteLength - (isNegative ? 1 : 0);
+	/* Vor dem Punkt steht mindestens eine Stelle. */
+	int64_t zeroCount = digitCount > decimalPlaces ? 0 : decimalPlaces + 1 - digitCount;
+	int64_t wholeCount = digitCount + zeroCount - decimalPlaces;
+	JulText *text = jul_allocate_text(digitsText->byteLength + zeroCount + 1);
+	char *end = text->bytes;
+	if (isNegative) {
+		*end++ = '-';
+	}
+	for (int64_t index = 0; index < digitCount + zeroCount; index++) {
+		if (index == wholeCount) {
+			*end++ = '.';
+		}
+		*end++ = index < zeroCount ? '0' : source[index - zeroCount];
+	}
+	return text;
+}
+
+/* Eine Zahl, deren Text beliebig lang sein kann */
+static bool jul_is_long_number(JulValue value) {
+	return value.tag == JUL_TAG_LARGE_INTEGER || value.tag == JUL_TAG_FRACTION;
+}
+
+static JulText *jul_long_number_to_text(JulValue value) {
+	return value.tag == JUL_TAG_FRACTION
+		? jul_fraction_to_text(value.value.fraction)
+		: jul_integer_to_text(value);
+}
+
 /* Die Bytes eines Texts oder einer Zahl bis 64 Bit. buffer hat JUL_NUMBER_TEXT_SIZE Bytes. */
 static const char *jul_get_bytes(JulValue part, char *buffer, int64_t *byteLength) {
 	if (part.tag == JUL_TAG_INTEGER) {
@@ -1054,12 +1350,12 @@ static const char *jul_get_bytes(JulValue part, char *buffer, int64_t *byteLengt
 
 static JulText *jul_join_texts(const JulValue *parts, int64_t count, const JulText *separator);
 
-/* Dasselbe mit großen Integern. Ihre Länge steht erst fest, wenn der Text da ist. */
-static __attribute__((noinline)) JulText *jul_join_large_integers(const JulValue *parts, int64_t count, const JulText *separator) {
+/* Dasselbe mit großen Integern und Brüchen. Ihre Länge steht erst fest, wenn der Text da ist. */
+static __attribute__((noinline)) JulText *jul_join_long_numbers(const JulValue *parts, int64_t count, const JulText *separator) {
 	JulValue *texts = jul_allocate_bytes((size_t)count * sizeof(JulValue));
 	for (int64_t index = 0; index < count; index++) {
-		texts[index] = parts[index].tag == JUL_TAG_LARGE_INTEGER
-			? jul_tag_text(jul_large_integer_to_text(parts[index].value.largeInteger))
+		texts[index] = jul_is_long_number(parts[index])
+			? jul_tag_text(jul_long_number_to_text(parts[index]))
 			: jul_retain_tagged(parts[index]);
 	}
 	JulText *result = jul_join_texts(texts, count, separator);
@@ -1072,8 +1368,8 @@ static __attribute__((noinline)) JulText *jul_join_large_integers(const JulValue
 
 static JulText *jul_join_texts(const JulValue *parts, int64_t count, const JulText *separator) {
 	for (int64_t index = 0; index < count; index++) {
-		if (parts[index].tag == JUL_TAG_LARGE_INTEGER) {
-			return jul_join_large_integers(parts, count, separator);
+		if (jul_is_long_number(parts[index])) {
+			return jul_join_long_numbers(parts, count, separator);
 		}
 	}
 	char buffer[JUL_NUMBER_TEXT_SIZE];
@@ -1493,10 +1789,18 @@ static const JulValue *jul_find_field(JulValue value, const JulText *key) {
 		: &dictionary->values[index];
 }
 
-/* Ein fehlendes Feld ist Empty. Ein Error hat das Feld message. */
+JUL_TEXT_LITERAL(jul_numerator, 9, "numerator");
+JUL_TEXT_LITERAL(jul_denominator, 11, "denominator");
+
+/* Ein fehlendes Feld ist Empty. Auch ein Error und ein Bruch haben Felder. */
 static JulValue jul_get_field(JulValue dictionary, const JulText *key) {
 	if (dictionary.tag == JUL_TAG_ERROR && jul_texts_equal(key, JUL_TEXT(jul_message))) {
 		return jul_tag_text(dictionary.value.error->message);
+	}
+	if (dictionary.tag == JUL_TAG_FRACTION) {
+		return jul_texts_equal(key, JUL_TEXT(jul_numerator)) ? dictionary.value.fraction->numerator
+			: jul_texts_equal(key, JUL_TEXT(jul_denominator)) ? dictionary.value.fraction->denominator
+			: jul_tag_empty(JUL_EMPTY);
 	}
 	const JulValue *field = jul_find_field(dictionary, key);
 	return field
@@ -2057,6 +2361,10 @@ static bool jul_values_equal(JulValue first, JulValue second) {
 			return first.value.floating == second.value.floating;
 		case JUL_TAG_LARGE_INTEGER:
 			return jul_order_integers(first, second) == 0;
+		case JUL_TAG_FRACTION:
+			/* Beide sind gekürzt. */
+			return jul_order_integers(first.value.fraction->numerator, second.value.fraction->numerator) == 0
+				&& jul_order_integers(first.value.fraction->denominator, second.value.fraction->denominator) == 0;
 		case JUL_TAG_TEXT:
 			return jul_texts_equal(first.value.text, second.value.text);
 		case JUL_TAG_LIST:
@@ -2174,10 +2482,13 @@ static void jul_add_value(JulTextBuilder *builder, JulValue value, bool isNested
 			}
 			break;
 		}
-		case JUL_TAG_LARGE_INTEGER: {
-			JulText *text = jul_large_integer_to_text(value.value.largeInteger);
+		case JUL_TAG_LARGE_INTEGER:
+		case JUL_TAG_FRACTION: {
+			JulText *text = jul_long_number_to_text(value);
 			jul_add_text(builder, text);
-			jul_add_characters(builder, "n");
+			if (value.tag == JUL_TAG_LARGE_INTEGER) {
+				jul_add_characters(builder, "n");
+			}
 			jul_release_text(text);
 			break;
 		}

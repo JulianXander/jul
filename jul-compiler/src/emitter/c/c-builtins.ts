@@ -1,4 +1,3 @@
-import { UnsupportedError } from './unsupported.js';
 import { type CValue, emptyValue, type Representation, takeOwnership, withRepresentation } from './value-representation.js';
 
 interface BuiltinCall extends CValue {
@@ -26,11 +25,13 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 	not: ([value]) => ({ c: `!(${withRepresentation(value!, 'boolean')})`, representation: 'boolean' }),
 	//#endregion Boolean
 	//#region Number
-	add: integerChain('jul_add'),
-	multiply: integerChain('jul_multiply'),
-	subtract: args => integerCall('jul_subtract', args.slice(0, 2)),
-	modulo: args => integerCall('jul_modulo', args.slice(0, 2)),
-	maxInteger: integerChain('jul_max_integer'),
+	add: exactChain('jul_add'),
+	multiply: exactChain('jul_multiply'),
+	subtract: args => exactCall('jul_subtract', args.slice(0, 2)),
+	divide: args => exactCall('jul_divide', args.slice(0, 2)),
+	modulo: args => exactCall('jul_modulo', args.slice(0, 2)),
+	roundUp: args => exactCall('jul_round_up', args.slice(0, 1)),
+	maxInteger: exactChain('jul_max_integer'),
 	greaterInteger: ([first, second]) => ({ c: integerOrderToC(first!, '>', second!), representation: 'boolean' }),
 	addFloat: (args, getResult) => floatResult(args.map(floatToC).join(' + '), getResult),
 	subtractFloat: ([minuend, subtrahend], getResult) => floatResult(`${floatToC(minuend)} - ${floatToC(subtrahend)}`, getResult),
@@ -41,7 +42,7 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 	rationalToFloat: ([value], getResult) => value!.representation === 'integer'
 		// Jeder Integer mit 64 Bit liegt im Bereich von Float.
 		? { c: `(double)${value!.c}`, representation: 'float' }
-		: floatResult(`jul_integer_to_float(${integersToC([value!])})`, getResult),
+		: floatResult(`jul_rational_to_float(${taggedToC(value)})`, getResult),
 	floatToInteger: ([value, rounding]) => ({ c: `jul_float_to_integer(${floatToC(value)}, ${textToC(rounding)})`, representation: 'tagged' }),
 	//#endregion Number
 	//#region Text
@@ -158,25 +159,17 @@ function listCall(name: string, representation: Representation): Builtin {
 	return ([values, callback]) => ({ c: `jul_${name}(${taggedToC(values)}, ${functionToC(callback)})`, representation: representation });
 }
 
-/** Beliebig viele Operanden, von links nach rechts verrechnet */
-function integerChain(functionC: string): Builtin {
+/** Mindestens ein Operand, von links nach rechts verrechnet */
+function exactChain(functionC: string): Builtin {
 	return args => args.length === 2
-		? integerCall(functionC, args)
+		? exactCall(functionC, args)
 		: {
-			c: `jul_combine_integers(${functionC}, ${args.length}, (JulValue[]){${integersToC(args)}})`,
+			c: `jul_combine_numbers(${functionC}, ${args.length}, (JulValue[]){${args.map(taggedToC).join(', ')}})`,
 			representation: 'tagged',
 		};
 }
 
-function integerCall(functionC: string, args: readonly CValue[]): BuiltinCall {
-	return { c: `${functionC}(${integersToC(args)})`, representation: 'tagged' };
-}
-
-/** Gerechnet wird bisher nur mit Integern. Brüche gibt es nativ nicht, ein Argument mit Kennung ist deshalb auch einer. */
-function integersToC(args: readonly CValue[]): string {
-	if (!args.length
-		|| args.some(({ representation }) => !['integer', 'tagged', 'never'].includes(representation))) {
-		throw new UnsupportedError('an exact calculation with other numbers than Integer');
-	}
-	return args.map(taggedToC).join(', ');
+/** Integer und Brüche unterscheidet erst die Laufzeit. */
+function exactCall(functionC: string, args: readonly CValue[]): BuiltinCall {
+	return { c: `${functionC}(${args.map(taggedToC).join(', ')})`, representation: 'tagged' };
 }

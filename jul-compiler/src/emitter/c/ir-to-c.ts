@@ -65,6 +65,8 @@ export class Program {
 	readonly prototypes: string[] = [];
 	readonly literals = new Map<string, string>();
 	readonly largeIntegers = new Map<bigint, string>();
+	/** Zähler/Nenner → der Name des Bruchs und seine Teile */
+	readonly fractions = new Map<string, { readonly name: string; readonly partsC: string; }>();
 	/** Die Schlüssel eines Dictionary-Literals → der Name ihrer Form */
 	readonly shapes = new Map<string, { readonly name: string; readonly keys: readonly string[]; }>();
 	/** Listen im Aufbau: Sie sind noch kein Wert. */
@@ -144,12 +146,27 @@ export class Program {
 		return name;
 	}
 
-	/** Ein Integer aus dem Quellcode, der nicht in 64 Bit passt */
-	getLargeIntegerC(value: bigint): string {
+	/** Der Name eines Integers aus dem Quellcode, der nicht in 64 Bit passt */
+	getLargeInteger(value: bigint): string {
 		const known = this.largeIntegers.get(value);
 		const name = known ?? this.createName('integer');
 		this.largeIntegers.set(value, name);
-		return `jul_tag_large_integer(JUL_LARGE_INTEGER(${name}))`;
+		return name;
+	}
+
+	/** Ein Bruch aus dem Quellcode */
+	getFraction(numerator: bigint, denominator: bigint): CValue {
+		const id = `${numerator}/${denominator}`;
+		const known = this.fractions.get(id);
+		const name = known?.name ?? this.createName('fraction');
+		if (!known) {
+			// Im C stehen große Integer vor den Brüchen.
+			const [numeratorC, denominatorC] = [numerator, denominator].map(value => fitsInto64Bits(value)
+				? `JUL_STATIC_INTEGER(${smallIntegerToC(value)})`
+				: `JUL_STATIC_LARGE_INTEGER(${this.getLargeInteger(value)})`);
+			this.fractions.set(id, { name: name, partsC: `${numeratorC}, ${denominatorC}` });
+		}
+		return { c: `&${name}`, representation: 'fraction', owned: `&${name}` };
 	}
 
 	getTextC(text: string): string {
@@ -581,7 +598,7 @@ function expressionToC(expression: IrExpression, body: Body, block: Block): CVal
 		case 'function':
 			return functionValueToC(expression.function, undefined, body, block);
 		case 'fraction':
-			throw new UnsupportedError('a fraction');
+			return program.getFraction(expression.numerator, expression.denominator);
 		case 'regex':
 			throw new UnsupportedError('a regex');
 		case 'match':
@@ -662,17 +679,22 @@ function floatToC(value: number): string {
 }
 
 function integerToC(value: bigint, program: Program): CValue {
-	if (BigInt.asIntN(64, value) !== value) {
-		const c = program.getLargeIntegerC(value);
-		return { c: c, representation: 'tagged', owned: c };
+	if (fitsInto64Bits(value)) {
+		return { c: smallIntegerToC(value), representation: 'integer' };
 	}
-	return {
-		// Das Minus gehört in C nicht zum Literal, 9223372036854775808 allein wäre zu groß.
-		c: value === -(2n ** 63n)
-			? 'INT64_MIN'
-			: `INT64_C(${value})`,
-		representation: 'integer',
-	};
+	const c = `jul_tag_large_integer(JUL_LARGE_INTEGER(${program.getLargeInteger(value)}))`;
+	return { c: c, representation: 'tagged', owned: c };
+}
+
+function fitsInto64Bits(value: bigint): boolean {
+	return BigInt.asIntN(64, value) === value;
+}
+
+function smallIntegerToC(value: bigint): string {
+	// Das Minus gehört in C nicht zum Literal, 9223372036854775808 allein wäre zu groß.
+	return value === -(2n ** 63n)
+		? 'INT64_MIN'
+		: `INT64_C(${value})`;
 }
 
 function textToC(parts: readonly (string | IrExpression)[], body: Body, block: Block): CValue {
@@ -683,7 +705,7 @@ function textToC(parts: readonly (string | IrExpression)[], body: Body, block: B
 	}
 	const partsC = parts.map(part => {
 		if (typeof part !== 'string' && !canBePartOfText(part.type)) {
-			throw new UnsupportedError('a value other than a Text, an Integer or a Float inside of a text');
+			throw new UnsupportedError('a value other than a Text or a number inside of a text');
 		}
 		return withRepresentation(typeof part === 'string'
 			? textLiteralToC(part, program)
@@ -1013,6 +1035,7 @@ function valueKindsTestToC(kinds: readonly ValueKind[], otherKinds: readonly Val
 		switch (kind) {
 			case 'empty':
 			case 'boolean':
+			case 'fraction':
 			case 'text':
 			case 'list':
 			case 'dictionary':

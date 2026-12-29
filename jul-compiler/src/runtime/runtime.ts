@@ -1342,23 +1342,29 @@ export function _checkFloat(result: number): number | Error {
 		: new Error('Float overflow.');
 }
 
-/** Zähler durch Nenner, auch wenn einer von beiden für einen Float zu groß ist. */
+/** Der Float, der dem Bruch am nächsten liegt, in der Mitte zwischen zweien der gerade. Unendlich, wenn der Betrag zu groß ist. */
 function divideToFloat(numerator: RuntimeInteger, denominator: RuntimeInteger): number {
-	const floatNumerator = Number(numerator);
-	const floatDenominator = Number(denominator);
-	if (Number.isFinite(floatNumerator) && Number.isFinite(floatDenominator)) {
-		return floatNumerator / floatDenominator;
+	if (typeof numerator === 'number' && typeof denominator === 'number') {
+		// Beide sind exakte Floats, gerundet wird nur der Quotient.
+		return numerator / denominator;
 	}
-	// Mit einer Zweierpotenz so skalieren, dass der ganzzahlige Quotient mindestens 60 Bit hat, mehr als ein Float
-	// auflöst. Zurück geht es in zwei Schritten, weil 2^-shift allein schon 0 oder Infinity sein kann.
 	const bigNumerator = _toBigInt(numerator);
 	const bigDenominator = _toBigInt(denominator);
-	const shift = 64 + getHexBitLength(bigDenominator) - getHexBitLength(bigNumerator);
-	const quotient = shift >= 0
-		? (bigNumerator << BigInt(shift)) / bigDenominator
-		: bigNumerator / (bigDenominator << BigInt(-shift));
-	const firstShift = Math.trunc(shift / 2);
-	return Number(quotient) * 2 ** -firstShift * 2 ** -(shift - firstShift);
+	// Mit einer Zweierpotenz so skalieren, dass der ganzzahlige Quotient mindestens 60 Bit hat, mehr als ein Float auflöst.
+	// Die kleinsten Floats haben weniger Bits, der letzte Schritt ist 2^-1074: Zwei Bit dahinter genügen zum Runden. Mehr
+	// verschoben rundete erst Number und dann noch einmal die Multiplikation.
+	const shift = Math.min(64 + getHexBitLength(bigDenominator) - getHexBitLength(bigNumerator), 1076);
+	const scaledNumerator = shift >= 0 ? bigNumerator << BigInt(shift) : bigNumerator;
+	const scaledDenominator = shift >= 0 ? bigDenominator : bigDenominator << BigInt(-shift);
+	const quotient = scaledNumerator / scaledDenominator;
+	// Vom Rest zählt nur, ob es einen gibt. Das steht im niedrigsten Bit des Betrags.
+	const hasRemainder = scaledNumerator % scaledDenominator !== 0n;
+	const roundable = !hasRemainder || quotient % 2n !== 0n
+		? quotient
+		: quotient + (bigNumerator < 0n ? -1n : 1n);
+	// Zurück in zwei Schritten, weil 2^-1076 selbst 0 ist. Der erste bleibt exakt.
+	const firstShift = Math.min(shift, 1000);
+	return Number(roundable) * 2 ** -firstShift * 2 ** -(shift - firstShift);
 }
 
 /** Die Bitlänge des Betrags, aufgerundet auf ein Vielfaches von 4. */

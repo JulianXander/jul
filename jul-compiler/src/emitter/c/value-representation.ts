@@ -12,13 +12,14 @@ import { UnsupportedError } from './unsupported.js';
  */
 export type Representation = UntaggedRepresentation | 'tagged' | 'never';
 /** integer: ein Integer, der laut Typ in 64 Bit passt */
-export type UntaggedRepresentation = 'empty' | 'boolean' | 'integer' | 'float' | 'text' | 'list' | 'dictionary' | 'function' | 'error';
+export type UntaggedRepresentation = 'empty' | 'boolean' | 'integer' | 'float' | 'fraction' | 'text' | 'list' | 'dictionary' | 'function' | 'error';
 
 const cTypes: { readonly [representation in Representation]: string; } = {
 	empty: 'JulEmpty',
 	boolean: 'bool',
 	integer: 'int64_t',
 	float: 'double',
+	fraction: 'JulFraction *',
 	text: 'JulText *',
 	list: 'JulList *',
 	dictionary: 'JulDictionary *',
@@ -104,6 +105,7 @@ const kindRepresentations: { readonly [kind in ValueKind]?: UntaggedRepresentati
 	error: 'error',
 	number: 'float',
 	largeInteger: 'integer',
+	fraction: 'fraction',
 };
 
 const unsupportedKinds: { readonly [kind in ValueKind]: string; } = {
@@ -128,6 +130,7 @@ const unsupportedKinds: { readonly [kind in ValueKind]: string; } = {
  */
 export function isCounted(representation: Representation): boolean {
 	switch (representation) {
+		case 'fraction':
 		case 'text':
 		case 'list':
 		case 'dictionary':
@@ -160,6 +163,7 @@ export const tags: { readonly [representation in UntaggedRepresentation]: string
 	boolean: 'JUL_TAG_BOOLEAN',
 	integer: 'JUL_TAG_INTEGER',
 	float: 'JUL_TAG_FLOAT',
+	fraction: 'JUL_TAG_FRACTION',
 	text: 'JUL_TAG_TEXT',
 	list: 'JUL_TAG_LIST',
 	dictionary: 'JUL_TAG_DICTIONARY',
@@ -206,7 +210,7 @@ function isNumber(representation: Representation): boolean {
 export function canBePartOfText(type: CompileTimeType | undefined): boolean {
 	const kinds = type && getValueKinds(getErasedType(type));
 	return kinds !== undefined
-		&& [...kinds].every(kind => kind === 'text' || kind === 'number' || kind === 'largeInteger');
+		&& [...kinds].every(kind => kind === 'text' || kind === 'number' || kind === 'largeInteger' || kind === 'fraction');
 }
 
 /** Der geliehene Wert in einer anderen Darstellung. Den Wechsel erlaubt der Typ, er steht als convert im Programm. */

@@ -143,6 +143,12 @@ describe('createNativeProgram', () => {
 		const c = getC('log(-18446744073709551621 -18446744073709551621)');
 		expect(c.match(/^JUL_LARGE_INTEGER_LITERAL\(integer_\d+, true, 3, UINT32_C\(5\), UINT32_C\(0\), UINT32_C\(1\)\);$/gm)).to.have.length(1);
 	});
+	it('Ein Bruch aus dem Quellcode steht gekürzt da, einmal je Wert', () => {
+		const c = getC('log(0.5 2/4 -18446744073709551616/3)');
+		expect(c.match(/^JUL_FRACTION_LITERAL\(.*$/gm)).to.have.length(2);
+		expect(c).to.match(/^JUL_FRACTION_LITERAL\(fraction_\d+, JUL_STATIC_INTEGER\(INT64_C\(1\)\), JUL_STATIC_INTEGER\(INT64_C\(2\)\)\);$/m);
+		expect(c).to.match(/^JUL_FRACTION_LITERAL\(fraction_\d+, JUL_STATIC_LARGE_INTEGER\(integer_\d+\), JUL_STATIC_INTEGER\(INT64_C\(3\)\)\);$/m);
+	});
 	it('Ein Integer liegt nur ohne Kennung, wenn sein Typ in 64 Bit passt', () => {
 		const getParameter = (type: string): string | undefined => /^static bool f_\d+\((.*) a_\d+\);$/m.exec(getC(`f = (a: ${type}) => a.greaterInteger(2)\nlog(f(1))`))?.[1];
 		expect(getParameter('Integer')).to.equal('JulValue');
@@ -162,10 +168,10 @@ describe('createNativeProgram', () => {
 		expect(getC(code('9007199254740992'))).not.to.contain('9007199254740992');
 	});
 	it('Jede Stelle wird gemeldet, eine Folge daraus nicht', () => {
-		expectUnsupported('a = 0.5\nlog(a)\nlog(1.5)', ['1: A fraction', '3: A fraction']);
+		expectUnsupported('a = toLowerCase(§A§)\nlog(a)\nlog(toLowerCase(§B§))', ['1: The core library function \'toLowerCase\'', '3: The core library function \'toLowerCase\'']);
 	});
 	it('Die Meldung steht in der Funktion, die etwas nicht kann', () => {
-		expectUnsupported('f = (a: Integer) =>\n\tb = [a 0.5]\n\tb/1\nlog(f(1))', ['2: A fraction']);
+		expectUnsupported('f = (a: Text) =>\n\tb = [a toLowerCase(a)]\n\tb/1\nlog(f(§A§))', ['2: The core library function \'toLowerCase\'']);
 	});
 	it('Eine Funktion wird erst als Wert zum Objekt, einmal im Programm', () => {
 		const definitions = 'f = (value: Integer) :> Integer => value\ncall = (g: (value: Integer) :> Integer) => g(1)\n';
@@ -196,9 +202,6 @@ describe('createNativeProgram', () => {
 		const definition = 'run = (f: Any) => equal(f [])\n';
 		expect(getC(`${definition}log(run(not))`)).to.match(/^JUL_FUNCTION_LITERAL\(not_\d+, not_\d+\);$/m);
 		expectUnsupported(`${definition}log(run(add))`, ['2: The core library value \'add\'']);
-	});
-	it('Ein Bruch als Ergebnis', () => {
-		expectUnsupported('f = (a: Integer) => a.divide(2)\nlog(f(1))', ['2: A fraction']);
 	});
 	it('assert mit checkAssertions', () => {
 		const code = 'f = (a: Integer) => assert(§a§ equal(a 1))\nf(2)';

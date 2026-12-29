@@ -1651,14 +1651,14 @@ Rückgabewert den Typ `Any`.
 
 ### JUL3189 — Nicht unterstützt bei native {#jul3189}
 
-`semantic` · `error` · `A fraction is not supported for platform native yet.`
+`semantic` · `error` · `The core library function 'toLowerCase' is not supported for platform native yet.`
 
 Das Programm verwendet etwas, das es für `platform: native` noch nicht gibt. Die Meldung kommt beim Bauen mit
 `jul`, nicht im Editor und nicht bei `jul check`. Code, den das Programm nicht erreicht, wird nicht gemeldet.
 
 ```jul
-half = 0.5    # Fehler beim Bauen für platform: native
-log(half)
+name = toLowerCase(§JUL§)    # Fehler beim Bauen für platform: native
+log(name)
 ```
 
 ---

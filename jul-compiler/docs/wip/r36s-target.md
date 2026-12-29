@@ -64,7 +64,8 @@ Jeder Schritt endet mit etwas, das läuft.
      vielen Argumenten (`add`, `log`) geht noch nicht als Wert.
    - Float und Error (erledigt), mit `parseFloat`, `parseInteger` und `floatToInteger`.
    - Große Integer (erledigt): bis 64 Bit direkt im Wert, darüber als Objekt.
-   - Als Nächstes Brüche.
+   - Brüche (erledigt).
+   - Als Nächstes Verzweigungen, die den vollen Typ zur Laufzeit prüfen: zwischen Integer und Float, `Decimal`.
    - Ganze Importe (`.json`, `.yaml`): in yugioh die häufigste Lücke nach den Tests und `.ts`-Importen.
    - Zu messen an `engine-bench`: ob große Dictionaries einen Index über ihre Schlüssel brauchen (gesucht wird linear) und ob sich ein nur
      einmal benutzter Wert ändern statt kopieren lässt.

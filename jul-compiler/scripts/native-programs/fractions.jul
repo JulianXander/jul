@@ -1,0 +1,62 @@
+# Verhindert, dass der Compiler schon alles ausrechnet
+read = (value: Rational) ~> Rational =>
+	log(§read§)
+	value
+half = read(0.5)
+third = read(1/3)
+two = read(2)
+large = read(100000000000000000000000000000)
+
+# Rechnen
+log(half.add(third) third.subtract(half) third.multiply(3) half.multiply(third) half.divide(1/3) two.divide(6))
+log(add(half half) add(half third two) multiply(half two third -1) half.subtract(half) add(half))
+readDivisor = (value: NonZeroRational) ~> NonZeroRational =>
+	log(§read§)
+	value
+divisor = readDivisor(1/3)
+largeDivisor = readDivisor(100000000000000000000000000000)
+divideBy = (dividend: Rational by: NonZeroRational) => dividend.divide(by)
+log(divideBy(third -0.5) divideBy(-1 divisor) divideBy(two -4) divideBy(third largeDivisor))
+log(divideBy(large divisor) divideBy(large.add(1) largeDivisor) divideBy(large.add(half) largeDivisor) divideBy(divideBy(1 largeDivisor) largeDivisor))
+log(roundUp(half) roundUp(third.multiply(-1)) roundUp(-1.5) roundUp(two) roundUp(large.add(third)) roundUp(large.multiply(-1).subtract(half)))
+
+# Als Text: dezimal, wenn es aufgeht
+log(half 0.05 -0.05 12.375 1/3 -7/12 0.000001 123456789012345678901234567890.5 1/123456789012345678901234567890)
+log(§a§(half)b§(third)c§(half.add(half))§ [half [x = third y = 1.25]])
+show = (value: Decimal) => §§(value)§
+log(show(-0.125))
+
+# Vergleichen und verzweigen
+same = (first: Any second: Any) => equal(first second)
+log(same(half 0.5) same(half third) same(half.add(half) 1) same(half 0.5f) same([half] [1/2]) same(half two))
+kind = (value: Or(Text Integer Fraction [])) :> Text =>
+	value ?
+		[Text] => §Text§
+		[Fraction] => §Fraction§
+		[Integer] => §Integer§
+		() => §Empty§
+log([half two third.multiply(3) large third.divide(7)].map((value) => kind(value)))
+log(kind(§x§) kind([]))
+
+# Umwandeln
+convert = (value: Rational) =>
+	float = rationalToFloat(value)
+	float ?
+		[Error] => float/message
+		() => §§(float)§
+log(convert(half) convert(third) convert(third.multiply(-1)) convert(large.add(third)) convert(divideBy(third largeDivisor)))
+log(convert(453318440770452277669/510909528594874618685))
+
+# In Funktionen und Schleifen
+harmonic = (count: Integer) => range(1 count).aggregate(
+	Rational
+	0
+	(accumulator value) => accumulator.add(divideBy(1 value))
+)
+log(harmonic(1) harmonic(4) harmonic(60))
+combine = (first: Rational second: Rational operation: (minuend: Rational subtrahend: Rational) :> Rational) => operation(first second)
+log(combine(half third subtract))
+parts = (value: Fraction) => [value/numerator value/denominator]
+log(parts(-7/12) parts(100000000000000000000000000000/3))
+(numerator denominator) = 5/4
+log(numerator denominator)

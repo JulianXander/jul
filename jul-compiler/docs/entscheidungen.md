@@ -10,6 +10,15 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Brüche in nativen Programmen, `rationalToFloat` rundet genau (29.12.2026)
+
+- **Angenommen** (umgesetzt, `emitter/c/`, `runtime.c`). Ein Bruch ist ein Objekt mit Zähler und Nenner, immer gekürzt, wie in JS. `Rational` ist
+  ein Wert mit Kennung. `add`, `subtract` und `multiply` rechnen zuerst mit Integern in 64 Bit, erst der langsame Weg für große Zahlen fragt nach
+  Brüchen. Reine Integer-Rechnungen kostet das nichts.
+- **`rationalToFloat` liefert den nächstgelegenen Float,** in beiden Zielen. JS rundete vorher Zähler, Nenner und Quotient einzeln: War einer der
+  beiden größer als 2^53, lag das Ergebnis in etwa einem von drei Fällen um einen Schritt daneben. Verworfen: das nativ genauso nachbauen. Die
+  core-lib verspricht den nächstgelegenen, und zwei sichere Integer brauchen weiter nur eine Division.
+
 ## Große Integer in nativen Programmen (29.12.2026)
 
 - **Angenommen** (umgesetzt, `emitter/c/`, `runtime.c`). Integer ist auch nativ unbeschränkt. Bis 64 Bit liegt die Zahl direkt im Wert, darüber

@@ -1,12 +1,13 @@
+import * as runtime from '../src/runtime/runtime.js';
 import { createRandom } from '../src/test-util.js';
 import { runNative } from './native-run.js';
 
 /**
- * Rechnet nativ mit zufälligen Integern und vergleicht mit bigint. Fehler im Übertrag oder in der geschätzten Stelle einer Division zeigen
+ * Rechnet nativ exakt mit zufälligen Integern und ihren Brüchen und vergleicht mit bigint und der JS-Runtime. Fehler im Übertrag oder in der geschätzten Stelle einer Division zeigen
  * sich nur bei seltenen Werten: Stellen aus lauter Nullen oder Einsen und Zahlen neben den Grenzen von 32, 53 und 64 Bit.
  */
 
-export interface IntegerDifference {
+export interface NumberDifference {
 	readonly first: bigint;
 	readonly second: bigint;
 	readonly expected: string;
@@ -32,6 +33,8 @@ function createPairs(seed: number, count: number): [bigint, bigint][] {
 		() => ((createMagnitude(2) >> 11n | 2n ** 52n) * 2n + 1n << BigInt(int(100))) + BigInt(int(2) - 1),
 		// Der größte Float und was darüber liegt
 		() => 2n ** 1024n - 2n ** 970n + BigInt(int(2) - 1),
+		// Als Nenner ergibt er einen der kleinsten Floats, die weniger Bits haben.
+		() => createMagnitude(33 + int(1)),
 		() => BigInt(int(20)),
 	];
 	const create = (): bigint => {
@@ -56,6 +59,21 @@ function createPairs(seed: number, count: number): [bigint, bigint][] {
 	});
 }
 
+function calculateFraction(first: bigint, second: bigint): unknown[] {
+	const [dividend, divisor] = [first, second].map(runtime._toCanonicalInteger) as [runtime.RuntimeInteger, runtime.RuntimeInteger];
+	const fraction = runtime.divide(dividend, divisor);
+	const float = runtime.rationalToFloat(fraction);
+	return [
+		fraction,
+		runtime.add(fraction, dividend),
+		runtime.subtract(fraction, runtime.divide(1, 3)),
+		runtime.multiply(fraction, fraction),
+		runtime.divide(fraction, divisor),
+		runtime.roundUp(fraction),
+		float instanceof Error ? float.message : float,
+	];
+}
+
 function calculate(first: bigint, second: bigint): string {
 	const float = Number(first);
 	return [
@@ -68,10 +86,11 @@ function calculate(first: bigint, second: bigint): string {
 		first === second,
 		Number.isFinite(float) ? float : 'Float overflow.',
 		Number.isFinite(float) ? BigInt(float) : 0,
+		...second ? calculateFraction(first, second) : ['-'],
 	].join(' ');
 }
 
-export function compareIntegers(seed: number, count: number, folderPath: string): IntegerDifference[] {
+export function compareNumbers(seed: number, count: number, folderPath: string): NumberDifference[] {
 	const pairs = createPairs(seed, count);
 	const code = [
 		'parse = (text: Text) :> Integer =>',
@@ -88,6 +107,17 @@ export function compareIntegers(seed: number, count: number, folderPath: string)
 		'\tfloat ?',
 		'\t\t[Error] => §§(float/message) 0§',
 		'\t\t() => §§(float) §(floatToInteger(float §nearest§))§',
+		'showRational = (value: Rational) :> Text =>',
+		'\tfloat = rationalToFloat(value)',
+		'\tfloat ?',
+		'\t\t[Error] => float/message',
+		'\t\t() => §§(float)§',
+		'showFraction = (dividend: Integer divisor: Integer) :> Text =>',
+		'\tdivisor ?',
+		'\t\t[0] => §-§',
+		'\t\t() =>',
+		'\t\t\tfraction = dividend.divide(divisor)',
+		'\t\t\t§§(fraction) §(fraction.add(dividend)) §(fraction.subtract(1/3)) §(fraction.multiply(fraction)) §(fraction.divide(divisor)) §(roundUp(fraction)) §(showRational(fraction))§',
 		'showBoolean = (value: Boolean) :> Text =>',
 		'\tvalue ?',
 		'\t\t[true] => §true§',
@@ -98,13 +128,14 @@ export function compareIntegers(seed: number, count: number, folderPath: string)
 		'\t\tshowBoolean(first.greaterInteger(second))',
 		'\t\tshowBoolean(first.equal(second))',
 		'\t\tshowFloat(first)',
+		'\t\tshowFraction(first second)',
 		'\t)',
 		'showAll = (pairs: List([Text Text])) => pairs.forEach((pair = value) => show(parse(pair/1) parse(pair/2)))',
 		...Array.from({ length: Math.ceil(count / pairsPerList) }, (_, index) =>
 			`showAll([${pairs.slice(index * pairsPerList, (index + 1) * pairsPerList).map(([first, second]) => `[§${first}§ §${second}§]`).join(' ')}])`),
 	].join('\n');
 	const lines = runNative(code, folderPath);
-	return pairs.flatMap(([first, second], index): IntegerDifference[] => {
+	return pairs.flatMap(([first, second], index): NumberDifference[] => {
 		const expected = calculate(first, second);
 		const actual = lines[index] ?? '';
 		return expected === actual

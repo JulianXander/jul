@@ -122,7 +122,8 @@ function combinePrograms(programs: readonly ComparedProgram[]): string {
 
 /** Welchen Wert eine Verzweigung ohne passenden Zweig in ihrer Meldung nennt, schreibt JS anders: Ein Dictionary ist dort [object Object]. */
 function hideUnmatchedValues(output: string): string {
-	return output.replaceAll(/\[Error: .*? did not match any branch\]/g, '[Error: … did not match any branch]');
+	// Der Wert kann selbst so ein Error sein.
+	return output.replaceAll(/\[Error: .*? did not match any branch\]( did not match any branch\])*/g, '[Error: … did not match any branch]');
 }
 
 /** JS stellt Felder, deren Schlüssel wie eine Zahl aussieht, nach vorn. Dann zählt nur, dass dieselben Zeichen dastehen. */

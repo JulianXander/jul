@@ -1309,6 +1309,9 @@ describe('rationalToFloat', () => {
 		expect(rationalToFloat(divide(1, 10n ** 310n))).to.equal(1e-310);
 		expect(rationalToFloat(divide(1, 10n ** 400n))).to.equal(0);
 	});
+	it('rundet nur einmal, auch wenn Zähler und Nenner keine Floats sind', () => {
+		expect(rationalToFloat(divide(453318440770452277669n, 510909528594874618685n))).to.equal(0.887277326804196);
+	});
 	it('returns Error for a fraction beyond the float range', () => {
 		expect(rationalToFloat(divide(10n ** 400n, 3))).to.be.instanceOf(Error);
 	});
@@ -1468,6 +1471,18 @@ function createRandomValues(seed: number) {
 
 const expectForRandomValues = createPropertyCheck(createRandomValues);
 
+/** Der exakte Wert eines Floats */
+function floatToRational(value: number) {
+	// 2^1074 macht jeden Float ganzzahlig, der Faktor wird dafür in endlichen Schritten angewandt.
+	let scaled = value;
+	let exponent = 0;
+	while (!Number.isInteger(scaled)) {
+		scaled *= 2;
+		exponent++;
+	}
+	return divide(BigInt(scaled), 2n ** BigInt(exponent));
+}
+
 describe('Eigenschaften', () => {
 	it('parseJson(toJson(x)) ist x, mit demselben Typ', () => {
 		expectForRandomValues(values => {
@@ -1600,20 +1615,32 @@ describe('Eigenschaften', () => {
 			return result instanceof Error || Number.isFinite(result);
 		});
 	});
-	it('ein Float, exakt als Bruch geschrieben, ergibt über rationalToFloat denselben Float', () => {
-		// 2^1074 macht jeden Float ganzzahlig, der Faktor wird dafür in endlichen Schritten angewandt.
-		const toRational = (value: number) => {
-			let scaled = value;
-			let exponent = 0;
-			while (!Number.isInteger(scaled)) {
-				scaled *= 2;
-				exponent++;
-			}
-			return divide(BigInt(scaled), 2n ** BigInt(exponent));
+	it('rationalToFloat liefert den nächstgelegenen Float', () => {
+		const view = new DataView(new ArrayBuffer(8));
+		const getNeighbor = (value: number, bitOffset: bigint): number => {
+			view.setFloat64(0, value);
+			view.setBigInt64(0, view.getBigInt64(0) + bitOffset);
+			return view.getFloat64(0);
 		};
 		expectForRandomValues(values => {
+			const create = () => _toCanonicalInteger(BigInt(1 + values.int(2 ** 31)) ** BigInt(1 + values.int(12)));
+			// Bis zu den kleinsten Floats, die weniger Bits haben
+			const rational = divide(create(), multiply(create(), 2n ** BigInt(values.pick([0, 0, values.int(1100)]))));
+			const value = rationalToFloat(rational) as number;
+			/** Auf welcher Seite der Mitte zwischen value und seinem Nachbarn liegt der Bruch? 1: darüber */
+			const compareWithMiddle = (bitOffset: bigint): number => {
+				const difference = subtract(multiply(rational, 2), add(floatToRational(value), floatToRational(getNeighbor(value, bitOffset))));
+				return Math.sign(Number(typeof difference === 'object' ? difference.numerator : difference));
+			};
+			return compareWithMiddle(1n) <= 0
+				// Unter 0 liegt kein Nachbar, der Bruch ist positiv.
+				&& (value === 0 || compareWithMiddle(-1n) >= 0);
+		});
+	});
+	it('ein Float, exakt als Bruch geschrieben, ergibt über rationalToFloat denselben Float', () => {
+		expectForRandomValues(values => {
 			const value = values.float();
-			return rationalToFloat(toRational(value)) === value;
+			return rationalToFloat(floatToRational(value)) === value;
 		});
 	});
 	it('parseFloat(String(x)) ist x', () => {

@@ -19,9 +19,9 @@ export function runNative(code: string, folderPath: string): string[] {
 	mkdirSync(folderPath, { recursive: true });
 	writeFileSync(join(folderPath, 'program.c'), native.c);
 	const programPath = resolve(compileC(folderPath, getOwnMachine(), { checkLeaks: true, isOptimized: false }));
-	const { stdout, stderr, status, signal } = spawnSync(programPath, [], { encoding: 'utf8', timeout: 20000 });
+	const { stdout, stderr, status, signal, error } = spawnSync(programPath, [], { encoding: 'utf8', timeout: 20000, maxBuffer: Infinity });
 	if (status !== 0) {
-		throw new Error(`Exit-Code ${status ?? signal} nach ${stdout.split('\n').length - 1} Zeilen: ${stderr}`);
+		throw new Error(`Exit-Code ${status ?? error?.message ?? signal} nach ${stdout.split('\n').length - 1} Zeilen: ${stderr}`);
 	}
 	return stdout.trimEnd().split('\n');
 }
