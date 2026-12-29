@@ -10,6 +10,34 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Property-Tests mit `testProperty` (30.12.2026)
+
+- **Angenommen** (umgesetzt, `runtime/test-runtime.ts`, `checker/generatable-type.ts`). Ein Test prüft eine Regel für viele Werte, `jul test`
+  erzeugt sie aus den Parametertypen des Callbacks. Der Typ beschreibt den Generator schon, andere Sprachen brauchen dafür eigene
+  Generatoren daneben.
+- **Verworfen: `property` als Name.** Funktionen sind Verben, und es ließe sich als Feld eines Dictionary lesen. **Verworfen: `test`
+  schaltet selbst um**, wenn der Callback Parameter hat. Ein versehentlicher Parameter machte aus einem Beispieltest still einen
+  Zufallstest.
+- **Fester Seed, je Test eine eigene Folge** aus Seed, Datei und Name. Ein Lauf ist wiederholbar, und ein neuer Test davor oder
+  `--name` ändert die Werte nicht. Der Preis: Ohne Codeänderung findet ein normaler Lauf nichts Neues, dafür gibt es `--seed random`.
+- **Kleine Wertebereiche laufen vollständig.** Für einen reinen Callback ist das ein Beweis. Listen und Dictionarys zählen nie als
+  vollständig: Ihre Höchstlänge ist eine Einstellung und steht nicht im Typ.
+- **Verkleinern mit höchstens 1000 Versuchen, verworfen: Zeitlimit.** Damit hinge das gemeldete Gegenbeispiel vom Rechner ab. 4000
+  Versuche brachten in yugioh kaum kleinere Beispiele. Ein Kandidat zählt nur, wenn er am selben `assert` oder an derselben Exception
+  scheitert.
+- **Ein nicht erzeugbarer Typ ist ein Fehler.** Ein Test, der nichts prüft, darf nicht grün sein.
+- **Prädikate** bekommen Werte ihres Parametertyps, die sie dann filtern. Verworfen: Ein Prädikat allein ist ein Fehler. Der Checker
+  vereinfacht `And(Integer isEven)` zu `isEven` und kann beides nicht unterscheiden.
+- **Einstellungen als drittes Argument, verworfen: in der `jul-config.yaml`.** Die passenden Werte sind je Test verschieden.
+- **Verworfen: eigene Generatoren als Argument.** Was kein Typ beschreibt, baut der Test aus einer Liste von Entscheidungen: Jede Zahl
+  wählt per Modulo einen der gerade erlaubten Schritte. So lässt sich auch ein Spielverlauf verkleinern, ein Seed als Parameter nicht.
+- **Der Checker prüft den Callback mit einer eigenen Regel.** „Funktion mit beliebigen Parametern“ lässt sich als Typ nicht ausdrücken,
+  wegen der Kontravarianz müsste der Parametertyp leer sein.
+- **Erprobt in yugioh:** Der dortige Fuzzer mit eigenen Seeds und eigenem Startskript besteht jetzt aus `testProperty`-Aufrufen. Zwei absichtlich
+  eingebaute Fehler fand er mit 40 Spielen je Test. Lange Listen entscheiden: Mit bis zu 400 Einträgen fanden 200 Spiele den
+  häufigeren Fehler 101-mal, mit kurzen (im Mittel 10) 4-mal.
+- **Offen:** [jul-prove.md](backlog/jul-prove.md), [mutationstest.md](backlog/mutationstest.md) und Kleineres in der `TODO`.
+
 ## Brüche in nativen Programmen, `rationalToFloat` rundet genau (29.12.2026)
 
 - **Angenommen** (umgesetzt, `emitter/c/`, `runtime.c`). Ein Bruch ist ein Objekt mit Zähler und Nenner, immer gekürzt, wie in JS. `Rational` ist

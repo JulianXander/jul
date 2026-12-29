@@ -960,6 +960,8 @@ absoluten Pfaden und 1-basierten Positionen:
 {"type":"coverage","coveredCount":4,"functionCount":4,"files":[{"file":"…/fibonacci.jul","functions":[{"name":"fibonacciHelper","start":{"row":9,"column":19},"end":{"row":16,"column":70},"count":10},{"start":{"row":15,"column":3},"end":{"row":15,"column":18},"count":10},{"start":{"row":16,"column":2},"end":{"row":16,"column":70},"count":48},…],"branchings":[{"start":{"row":14,"column":2},"end":{"row":16,"column":70},"arms":[1,2]}],"lines":[{"row":9,"count":1},{"row":14,"count":10},{"row":15,"count":10},{"row":16,"count":48},…]}]}
 {"type":"finished","testCount":2,"failedCount":1,"skippedCount":0}
 ```
+`cases` steht bei einem bestandenen `testProperty` und nennt die Zahl der Fälle (`count`) und ob das alle Werte waren
+(`isComplete`), `seed` steht in `finished`, wenn `--seed` angegeben ist.
 `failure` fehlt bei einem bestandenen Test, `failureLocation` gibt es nur, wenn ein `assert`
 verletzt ist oder der Test geworfen hat, ebenso `stack`, den Stacktrace. `compileFailed` steht da, wenn der Lauf gar nicht
 beginnt, etwa wegen eines zyklischen Imports. `coverage` gibt es nur mit
@@ -969,7 +971,7 @@ Zeile mit Code eine Anzahl. Eine Zeile zählt wie das innerste Funktionsliteral,
 steht, die erste Zeile einer Funktion wie die Definition, die Zeile eines Arms wie der Arm.
 Zeilen auf oberster Ebene zählen 1, wenn die Datei geladen wurde.
 
-In VSCode erscheinen alle Tests im **Test Explorer**, neben jedem `test(...)` steht ein ▶ zum
+In VSCode erscheinen alle Tests im **Test Explorer**, neben jedem `test(...)` und `testProperty(...)` steht ein ▶ zum
 Ausführen und Debuggen. Ein fehlgeschlagener Test zeigt seine Meldung an der Stelle im Editor.
 Das Profil **Coverage** startet den Lauf mit `--coverage` und färbt im Editor Zeilen, Arme und
 Funktionen ein. Ausgeführt wird mit dem global installierten `jul`.
@@ -978,8 +980,85 @@ Steht schon beim Compilieren fest, dass die Bedingung eines `assert` in einer Te
 meldet der Compiler den fehlschlagenden Test sofort als Fehler ([JUL5200](error-codes#jul5200)), auch
 im Editor. `jul test` führt den Test trotzdem aus und meldet ihn als fehlgeschlagen.
 
-`test` ist nur in Testdateien erlaubt ([JUL2700](error-codes#jul2700)), und eine Testdatei lässt
+`test` und `testProperty` sind nur in Testdateien erlaubt ([JUL2700](error-codes#jul2700)), und eine Testdatei lässt
 sich nur aus einer anderen Testdatei importieren ([JUL3150](error-codes#jul3150)).
+
+#### Viele Werte prüfen
+`testProperty` prüft eine Regel für viele Werte statt für ein Beispiel. Der Callback hat Parameter, und `jul test`
+erzeugt die Werte aus deren Typen:
+```jul live title="property.test.jul"
+testProperty(
+	§add ist kommutativ§
+	(a: Integer b: Integer) => assert(§gleich§ equal(add(a b) add(b a)))
+)
+testProperty(
+	§zweimal not§
+	(value: Boolean) => assert(§unverändert§ equal(not(not(value)) value))
+)
+```
+Bestanden ist der Test, wenn der Callback für jeden Wert durchläuft, ohne dass ein `assert` verletzt ist oder etwas
+wirft. Für Name und Stelle gelten dieselben Regeln wie bei `test`, beide teilen sich die Namen einer Datei.
+
+Gibt es höchstens so viele Werte wie Fälle, läuft jeder genau einmal, bei mehreren Parametern jede
+Kombination. Sonst ist es eine Stichprobe, in der Randwerte wie 0, die Grenzen eines Bereichs und der leere Text häufig sind.
+Die Ausgabe unterscheidet beides:
+```text
+✓ add ist kommutativ - 100 cases
+✓ zweimal not - all 2 cases
+```
+Listen und Dictionarys sind immer eine Stichprobe.
+
+Scheitert ein Fall, sucht `jul test` nach einfacheren Werten, die am selben Fehler scheitern, und meldet sie. Bei
+`(a: Integer b: PositiveInteger) => assert(§größer als b§ greaterInteger(add(a b) b))`:
+```text
+✗ Summe ist größer (zahlen.test.jul:1:1)
+    assert failed: größer als b (zahlen.test.jul:3:37)
+      greaterInteger(add(a b) b)  →  false
+        add(a b)                  →  1
+          a                       →  0
+          b                       →  1
+        b                         →  1
+    case 1 of 100, seed 1, simplified:
+      a = 0
+      b = 1
+```
+Ab vier gleichen Einträgen hintereinander steht in einer Liste einer mit der Anzahl: `[(17× 0) 5]`.
+
+Das dritte Argument ändert die Zahl der Fälle (sonst 100) und die Höchstlänge erzeugter Listen und Dictionarys
+(sonst 20). Listen in Listen sind kürzer:
+```jul
+testProperty(
+	§map behält die Länge§
+	(values: List(Integer)) =>
+		assert(§gleich lang§ equal(values.map((value) => value.add(1)).length() values.length()))
+	[cases = 500 maxListLength = 200]
+)
+```
+
+Jeder Lauf prüft dieselben Werte, solange Name, Datei und Parametertypen gleich bleiben. Andere Werte ergibt `--seed`, eine
+Zahl oder `random`. Der verwendete Seed steht in der Ausgabe, mit ihm lässt sich der Lauf wiederholen. `--cases` legt die Zahl
+der Fälle für alle `testProperty` des Laufs fest und geht vor die Einstellung im Test:
+```shell
+jul test --seed random --cases 5000
+jul test --seed 2522419742 --cases 5000
+```
+
+Erzeugt werden Zahlen, `Boolean`, `Text`, `Date`, `Error`, Literale, Listen, Tupel, Dictionarys und Vereinigungen
+daraus, auch rekursive Typen. Bei `And` muss ein Teil erzeugbar sein, die übrigen, etwa `Not(0)` oder ein Prädikat, wählen aus. Ein
+Prädikat allein bekommt Werte seines Parametertyps. Erfüllt von 1000 Versuchen keiner den Typ, schlägt der Test fehl. Für andere Typen
+wie `Any`, Funktionen und Streams meldet der Compiler [JUL2707](error-codes#jul2707).
+
+Eine Bedingung zwischen Parametern prüft eine Verzweigung im Callback. Die übrigen Fälle zählen als bestanden, bei
+einer seltenen Bedingung prüft der Test also wenig:
+```jul
+testProperty(
+	§Abstand ist positiv§
+	(first: Integer second: Integer) =>
+		greaterInteger(second first) ?
+			[false] => []
+		assert(§positiv§ greaterInteger(subtract(second first) 0))
+)
+```
 
 ### Debuggen
 Der Build schreibt neben das Bundle seine Source Map `bundle.js.map`. Stacktraces und der Debugger

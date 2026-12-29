@@ -1,0 +1,4 @@
+entryFilePath: time-of-day.jul
+targets:
+  - platform: node
+    outputFolder: out

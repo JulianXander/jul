@@ -60,10 +60,32 @@ test(§Zahl§ () => assert(§verdoppelt§ equal(double(21) 42)))
 test(§Text§ () => assert(§verdoppelt§ equal(double(§21§) 42)))
 ```
 
+## Viele Werte prüfen
+
+`testProperty` prüft eine Regel für viele Werte. Der Callback hat Parameter, die Werte entstehen aus ihren Typen. Gibt es nur
+wenige, laufen alle. Scheitert einer, steht ein möglichst einfaches Gegenbeispiel in der Meldung. `absolute` ist für
+eine Zahl falsch, „Prüfen“ zeigt sie.
+
+```jul live
+absolute = (number: Integer) :> Integer =>
+	greaterInteger(number -2) ?
+		[true] => number
+	multiply(number -1)
+
+testProperty(
+	§nie negativ§
+	(number: Integer) => assert(§nicht negativ§ greaterInteger(absolute(number) -1))
+)
+testProperty(
+	§zweimal not§
+	(value: Boolean) => assert(§unverändert§ equal(not(not(value)) value))
+)
+```
+
 ## Tests im eigenen Projekt
 
 `jul test` führt alle Dateien mit der Endung `.test.jul` eines Projekts aus. In VSCode stehen die
-Tests im Test Explorer.
+Tests im Test Explorer. `jul test --seed random` prüft in jedem `testProperty` neue Werte.
 
 ## Coverage
 

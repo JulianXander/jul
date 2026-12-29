@@ -89,6 +89,9 @@ der Bereiche und nur bei gleicher Stichprobengröße.
 - **`cli/`:** `cli.ts`, `build.ts` und `native-build.ts` haben keine Tests, sie lesen und schreiben Dateien. Belegt sind sie
   nur durch die Aufrufe auf `jul-examples` und yugioh.
 - **`server.ts`:** nur der Snapshot, siehe oben.
+- **`testProperty`:** Ob der Checker nur erzeugbare Typen zulässt, vergleicht `generatable-type.test.ts` mit dem Generator, ob erzeugte
+  Werte zum Typ passen, prüft ein Property-Test in `test-runtime.test.ts`. Im Playground läuft `testProperty` nur in der Probe von
+  `check-browser`, nicht in einem echten Browser.
 - **Extension und Skripte der Homepage:** keine Tests, nur `tsc` prüft die Extension. Nach dem Umzug der CLI in einen anderen
   Ordner fand der Test Explorer sie unter Windows deshalb unbemerkt nicht mehr. Der Pfad kommt jetzt aus `bin` in der
   `package.json` des Compilers.

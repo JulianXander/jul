@@ -1149,6 +1149,8 @@ H = (T: Type) => T              # keine Warnung
 
 ## Testdateien
 
+JUL2700 bis JUL2704 gelten für `test` und `testProperty`, die Meldung nennt den jeweiligen Namen.
+
 ### JUL2700 — `test` außerhalb einer Testdatei {#jul2700}
 
 `semantic` · `error` · `'test' is only allowed in *.test.jul files.`
@@ -1209,6 +1211,48 @@ verwendet.
 ```jul
 registriere = test      # Fehler
 tests = [test]          # Fehler
+```
+
+### JUL2705 — Callback von `testProperty` passt nicht {#jul2705}
+
+`semantic` · `error` · `The callback of 'testProperty' must be a function.` bzw. `The callback of 'testProperty' must return Empty.`
+
+Der Callback von `testProperty` ist eine Funktion, die `[]` liefert.
+
+```jul
+testProperty(§a§ §Text§)                          # Fehler
+testProperty(§b§ (value: Integer) => value)       # Fehler
+testProperty(§c§ (value: Integer) => assert(§gleich§ equal(add(value 0) value)))
+```
+
+### JUL2706 — Callback von `testProperty` ohne Parameter {#jul2706}
+
+`semantic` · `error` · `The callback of 'testProperty' must have at least one named parameter. Use 'test' to run it once.`
+
+Der Callback von `testProperty` hat mindestens einen benannten Parameter. Ohne Parameter gibt es keine Werte zu
+erzeugen, dafür ist `test` da.
+
+```jul
+testProperty(§a§ () => assert(§Summe§ equal(add(1 2) 3)))    # Fehler
+test(§b§ () => assert(§Summe§ equal(add(1 2) 3)))
+```
+
+### JUL2707 — Parametertyp von `testProperty` nicht erzeugbar {#jul2707}
+
+`semantic` · `error` · `Can not generate values for parameter 'value': No values can be generated for type Any.`
+
+Zu jedem Parameter des Callbacks erzeugt `testProperty` Werte aus seinem Typ. Gemeldet wird ein Parameter ohne Typ, mit einem
+Typ, der einen anderen Parameter nennt, mit einem Typ ohne endlichen Wert und mit einem Typ, zu dem sich keine Werte
+erzeugen lassen: `Any`, Funktionen, Streams, `Blob`, `Regex`, `Type`, `Not` allein und Prädikate ohne Parametertyp.
+
+```jul
+testProperty(§a§ (value) => [])                                           # Fehler
+testProperty(§b§ (value: Any) => [])                                      # Fehler
+testProperty(§c§ (first: Integer second: GreaterInteger(first)) => [])    # Fehler
+Endless = [next: Endless]
+testProperty(§d§ (value: Endless) => [])                                  # Fehler
+testProperty(§e§ (value: Not(0)) => [])                                   # Fehler
+testProperty(§f§ (value: And(Integer Not(0))) => [])
 ```
 
 ---

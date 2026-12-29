@@ -56,6 +56,6 @@ Mutiert wird nur Projektcode, nicht `*.test.jul`.
 
 ## Reihenfolge
 
-Nach `testProperty` ([property-tests.md](../wip/property-tests.md)): Das findet selbst Fehler, der
+Nach `testProperty` ([Entscheidung](../entscheidungen.md#property-tests-mit-testproperty-30122026)): Das findet selbst Fehler, der
 Mutationstest zeigt nur, wo Tests fehlen. Danach ergänzen sie sich, ein überlebender Mutant ist oft der
 Hinweis auf eine fehlende Eigenschaft.

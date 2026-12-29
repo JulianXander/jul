@@ -58,19 +58,22 @@ jul check --hints
 ```
 
 `test` checkt alle `*.test.jul` unterhalb des Config-Ordners samt Importen und führt deren
-`test(...)`-Aufrufe aus; Exit-Code 1, sobald einer fehlschlägt. Es wird nichts geschrieben, das
+`test(...)`- und `testProperty(...)`-Aufrufe aus; Exit-Code 1, sobald einer fehlschlägt. Es wird nichts geschrieben, das
 erzeugte JS wird im Speicher gehalten und über Module-Hooks geladen (braucht Node ≥ 22.15).
 Mit `--name` laufen nur die Tests genau
 dieses Namens; gecheckt werden trotzdem alle Testdateien. Passt kein Test, endet der Lauf mit
 Exit-Code 1. `--file` beschränkt den Lauf auf diese Testdateien, beide Optionen sind wiederholbar.
 `--report <pfad>` schreibt je Ergebnis eine JSON-Zeile, darüber liest der Test Explorer der
 VSCode-Extension die Ergebnisse.
+`testProperty` erzeugt bei jedem Lauf dieselben Werte. `--seed <zahl|random>` ergibt andere, `--cases <zahl>` legt die Zahl
+der Fälle fest.
 
 ```bash
 cd ../jul-examples/fibonacci
 jul test
 jul test --name "die 12. Zahl ist 144"
 jul test --file fibonacci.test.jul --name "die 12. Zahl ist 144" --report report.jsonl
+jul test --seed random --cases 5000
 ```
 
 `todo` listet alle `#TODO`-Kommentare der `*.jul` unterhalb des Config-Ordners, je Zeile

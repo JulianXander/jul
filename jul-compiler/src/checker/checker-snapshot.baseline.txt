@@ -181,6 +181,19 @@ multiLineHtml: Text
 pageSize: 10
 sql: Text
 table: §Customer§
+=== time-of-day/time-of-day.jul ===
+MinuteOfDay: TypeOf(And(GreaterInteger(-1) LessInteger(1440)))
+TimeOfDay: TypeOf([   hours: Integer   minutes: Integer ])
+addMinutes: (   minuteOfDay: Integer   minutes: Integer ) -> Integer
+end: [   hours: 0   minutes: 15 ]
+minutesPerDay: 1440
+toMinuteOfDay: (timeOfDay: TimeOfDay) -> Integer
+toTimeOfDay: (minuteOfDay: Integer) -> TimeOfDay
+=== time-of-day/time-of-day.test.jul ===
+MinuteOfDay: TypeOf(And(GreaterInteger(-1) LessInteger(1440)))
+addMinutes: (   minuteOfDay: Integer   minutes: Integer ) -> Integer
+toMinuteOfDay: (timeOfDay: TimeOfDay) -> Integer
+toTimeOfDay: (minuteOfDay: Integer) -> TimeOfDay
 === type-checking-test.jul ===
 t1: TypeOf(true)
 t2: TypeOf(false)

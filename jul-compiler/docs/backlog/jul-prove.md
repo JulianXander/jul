@@ -1,6 +1,6 @@
 # Eigenschaften beweisen: `jul prove`
 
-Idee, keine Entscheidung. Setzt `testProperty` voraus ([Plan](../wip/property-tests.md)).
+Idee, keine Entscheidung. Setzt `testProperty` voraus ([Entscheidung](../entscheidungen.md#property-tests-mit-testproperty-30122026)).
 
 Ein eigener Befehl, der dieselben `testProperty`-Aufrufe einem SMT-Solver (etwa Z3) gibt. Drei
 mögliche Antworten:
