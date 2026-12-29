@@ -19,7 +19,9 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   (`crash`) machen es genauso.
 - **Nur für Programmierfehler.** Ein erwartbarer Fehler bleibt ein `Error`-Wert.
 - **Kosten:** Geprüft wird in jedem Build, soweit der Typ den Fall offen lässt. Gegen Empty ist das ein Vergleich, gegen `Any` der ganze
-  Wert. In der KI-Suche von yugioh (`memoizeSearch`, der `GameState` je Knoten) dauert ein Durchgang damit 7,5 statt 1,8 s.
+  Wert. In der KI-Suche von yugioh (der `GameState` je Knoten) dauerte ein Durchgang damit 7,5 statt 1,8 s.
+- **Werte über TypeScript:** Statt einen Wert durch TypeScript zu reichen und als `Any` zurückzubekommen, übergibt JUL eine Funktion ohne
+  Parameter, die ihn aus ihrer Umgebung nimmt. So braucht es weder Prüfung noch Behauptung.
 - **Verworfen: ganz ohne Abbruch.** Der unmögliche Fall wandert in den Rückgabetyp. In yugioh müssten 156 Aufrufer von `getGameCard`
   ihn behandeln, meist ohne sinnvolle Antwort.
 - **Verworfen: `expect(value Type)`,** eine immer geprüfte Umwandlung. Sie verhält sich gleich, braucht aber eine Sonderregel im

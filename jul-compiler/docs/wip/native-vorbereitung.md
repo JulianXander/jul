@@ -67,7 +67,7 @@ Untersucht an yugioh (`assume` in einer Kopie entfernt, geprüft mit Checker und
 |---|---|
 | `getElapsedMs` | ja, umgestellt: erst runden, dann ganzzahlig abziehen |
 | zwei Stellen in `deck-logic.test.jul` | `assume` war überflüssig, entfernt |
-| `memoizeGameStateSearch` | ja, aber nicht über die TypeScript-Signatur allein, siehe unten |
+| `memoizeGameStateSearch` | ja, mit einer anderen Schnittstelle zu TypeScript, siehe unten |
 | `toCardDataId` (Tests) | im Prinzip, der Checker kennt die Schlüssel der großen Kartendatei nicht |
 | `setGameCard` | mit `map` statt `setElement`, eine falsche Id bliebe dann aber still ohne Wirkung. Deshalb `crash` |
 | `getGameCard` | bei der Erzeugung der Id ja, nach dem Speichern im `GameState` nein, siehe unten |
@@ -79,32 +79,25 @@ Nachbarfeld `cards` beziehen. Mit fester Kartenzahl im Typ (Tupel) ist auch der 
 Zahl hängt aber von den Decks ab. Es bräuchte einen `GameState` mit der Kartenzahl als Parameter, den jede Signatur weiterreicht,
 und einen Listentyp mit bekannter Länge.
 
-**`memoizeSearch`:** `State` steht nur im Callback `search`, an zwei Stellen. Die Rückgabe lässt sich als
-`TypeOf(search)/ParamsType/gameState` schreiben, das versteht der Checker heute. Am Callback selbst bleibt aber `Any` (JUL5010), weil ein
-Parameter seinen eigenen Typ nicht nennen kann (JUL3202). Lässt der Callback den Parameter weg, kommt außerdem `Empty` statt `Any` heraus.
-**Vertagt (29.12.2026),** das `assume` bleibt dort vorerst. Erwogen:
-- **`memoize` in der core-lib** mit dem Typ als Argument: Der Typ ist in einer Probe bewiesen, zurückgestellt bleibt es trotzdem. Ein
-  allgemeiner Schlüssel kennt die Regel von yugioh nicht, `effect` und `cardData` einer Karte wegzulassen, offen sind auch
-  das Erzwingen der Reinheit und mehrere Parameter. Mit Alpha-Beta braucht die Suche ohnehin eine eigene Transpositionstabelle.
-- **Der Typ als Argument der TypeScript-Funktion** (`StateType: JulType<State>`, beim Import `StateType: Type`): braucht eine neue Regel
-  im TypeScript-Import, noch nicht überzeugend.
-- **Verzweigung mit `crash` im Callback:** ohne `assume` fehlerfrei, prüft aber je Suchknoten den ganzen `GameState`. Ein Durchgang der
-  Suche dauert 7,5 statt 1,8 s, bei gleichen Zügen.
-- **Parametertypen, die sich auf sich selbst beziehen:** großer Umbau im Checker, in yugioh nur für diese Stelle.
+**`memoizeSearch` (gelöst):** TypeScript bekam den State und reichte ihn an einen Callback zurück, dort kam er als `Any` an. Jetzt bekommt
+es ihn nur noch als Schlüssel, dazu eine Funktion ohne Parameter, die bei einem Fehltreffer rechnet
+(`getTableScore(nodeState nodeDepth () => …)`). Der Typ bleibt in JUL, die Suche ist gleich schnell. Verworfen:
+- **Verzweigung mit `crash` im Callback:** prüft je Suchknoten den ganzen `GameState`, 7,5 statt 1,8 s je Durchgang.
+- **`memoize` in der core-lib:** Ein allgemeiner Schlüssel kennt die Regel von yugioh nicht, `effect` und `cardData` wegzulassen.
+- **Neue Regeln für Typparameter aus TypeScript** (Typ als Argument, Parametertypen mit Bezug auf sich selbst): nicht mehr nötig.
 
 `crash` ist rein (`->`): Gleiche Eingabe bricht immer gleich ab, und kein Code kann darauf reagieren. Als unrein machte es über
 `getGameCard` fast die ganze Spiellogik unrein. Folge: Ein Aufruf mit unbenutztem Ergebnis darf wegfallen, als Prüfung ohne Ergebnis
 taugt `crash` nicht, dafür gibt es `assert`.
 
 Schritte:
-1. Beweisen, was geht: `getElapsedMs` und die zwei überflüssigen `assume` (erledigt), `memoizeSearch` (vertagt).
+1. Beweisen, was geht: `getElapsedMs` und die zwei überflüssigen `assume` (erledigt), `memoizeSearch` (erledigt).
 2. `crash(message: Text) -> Never` in core-lib und Runtime (erledigt). Die Quellposition steht im Stacktrace, `jul test` nennt sie.
    Offen: Ein Test kann nicht erwarten, dass etwas abbricht.
 3. Soundness-Generator um `crash` erweitern (erledigt).
 4. yugioh umstellen (erledigt): `getGameCard`, `setGameCard`, die Testhilfen und die Tests. Den Tests genügt eine Hilfsfunktion
    `expectValue`, die Empty und Error ausschließt, den Ergebnistyp leitet der Checker ab. Suchzeit unverändert.
 5. `jul-examples` und Homepage umstellen, dann `assume` samt Laufzeitprüfung, Fehlercodes und Tests entfernen. `assert` bleibt.
-   Setzt eine Lösung für `memoizeSearch` voraus, es ist die letzte Stelle.
 
 **Vorschlag, noch nicht entschieden:**
 - Eine unbewiesene Stelle (JUL5010) ist ein Fehler, für jedes Ziel. Schreibaufwand zählt nicht, und yugioh hat keine solche Stelle.
