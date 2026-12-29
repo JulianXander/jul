@@ -1,0 +1,7 @@
+(greeting shout even) = import(§./lib/values-lib.jul§)
+log(greeting shout(greeting) even(10) even(7))
+same = (first: Any second: Any) => equal(first second)
+log(same(1 1) same(1 §1§) same(§a§ §a§) same([] []) same(true false) same(9007199254740993 9007199254740993))
+log(§ein "Text" mit \ und ?? und %§ [] true 9007199254740993)
+log(§§)
+log()

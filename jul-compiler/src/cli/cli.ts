@@ -33,11 +33,12 @@ function loadConfig(configPathOption: string | undefined): {
 	const rootFolder = dirname(configFilePath);
 	return {
 		rootFolder: rootFolder,
-		targets: config.targets.map(target => ({
-			platform: target.platform,
-			outputFolderPath: join(rootFolder, target.outputFolder),
-			cli: target.cli ?? false,
-		})),
+		targets: config.targets.map((target): BuildTarget => {
+			const outputFolderPath = join(rootFolder, target.outputFolder);
+			return target.platform === 'native'
+				? { platform: target.platform, outputFolderPath: outputFolderPath, machine: target }
+				: { platform: target.platform, outputFolderPath: outputFolderPath, cli: target.cli ?? false };
+		}),
 		config: config,
 	};
 }

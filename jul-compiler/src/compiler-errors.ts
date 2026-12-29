@@ -328,6 +328,10 @@ export enum ErrorCode {
 	 * mit einem Typ, der nicht zur Signatur passt. Auch die Reinheit zählt.
 	 */
 	implementationMismatch = 3188,
+	/**
+	 * Richtiger Code, den der Compiler für native noch nicht übersetzen kann. Meldet erst der Build für dieses Ziel.
+	 */
+	unsupportedOnNative = 3189,
 	//#endregion 3100 Import und Modulauflösung
 
 	//#region 3200 Namensauflösung und Scopes
@@ -584,6 +588,7 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.importMetaInBundle]: { type: 'semantic', severity: 'error', blocksBuild: true },
 	[ErrorCode.foreignCodeOnNative]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.implementationMismatch]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.unsupportedOnNative]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.alreadyDefined]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.notDefined]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.usedBeforeDefined]: { type: 'semantic', severity: 'error' },

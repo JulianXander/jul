@@ -4,23 +4,36 @@ import { load } from 'js-yaml';
 import { dirname, join, resolve, sep } from 'path';
 import configSchema from './jul-config-schema.json' with { type: 'json' };
 import { readTextFile } from '../node-util.js';
-import type { Platform } from '../util.js';
+import type { JsPlatform, Platform } from '../util.js';
 
 export const configFileName = 'jul-config.yaml';
 
 /**
  * Eine Plattform samt Ausgabe. jul baut alle Ziele einer Config.
  */
-export interface TargetConfiguration {
-	platform: Platform;
+export type TargetConfiguration = {
 	/**
 	 * Relativ zum Config-Ordner.
 	 */
 	outputFolder: string;
-	/**
-	 * Nur bei node. Default: false
-	 */
-	cli?: boolean;
+} & (
+		| {
+			platform: JsPlatform;
+			/**
+			 * Nur bei node. Default: false
+			 */
+			cli?: boolean;
+		}
+		| { platform: 'native'; } & NativeMachine
+	);
+
+export type NativeSystem = 'linux' | 'windows';
+export type NativeProcessor = 'x64' | 'arm64';
+
+/** Der Rechner, auf dem ein natives Programm läuft. Gebaut werden kann es auf jedem anderen. */
+export interface NativeMachine {
+	system: NativeSystem;
+	processor: NativeProcessor;
 }
 
 export interface JulCompilerConfiguration {

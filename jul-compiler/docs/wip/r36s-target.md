@@ -1,7 +1,7 @@
 # Plan: Kompilieren für den R36S (ArkOS)
 
-Angelegt am 29.12.2026. **Stand:** nichts begonnen. Schritt 1 braucht nur das Gerät, alles ab Schritt 3 die Vorarbeiten aus
-[native-vorbereitung.md](native-vorbereitung.md).
+Angelegt am 29.12.2026. **Stand:** Schritt 3 bis auf die Bibliotheken je Ziel und Schritt 4 sind umgesetzt (`src/emitter/c/`, `runtime.c`). Schritt 1
+steht aus, er braucht das Gerät. Als Nächstes kommt Schritt 5.
 
 **Ziel:** `jul` baut aus einem JUL-Projekt ein natives Programm, das auf dem R36S aus dem Menü „Ports“ startet, ein Bild
 zeigt und auf die Tasten reagiert.
@@ -25,7 +25,7 @@ Es gibt Nachbauten des Geräts und mehrere Fassungen von ArkOS. Maßgeblich ist 
 
 ## Weg zum Binary
 
-**Vorschlag: Der Compiler erzeugt C, `zig cc` übersetzt es.**
+**Entschieden: Der Compiler erzeugt C, `zig cc` übersetzt es** ([entscheidungen.md](../entscheidungen.md)). Erprobt mit Zig 0.17.1.
 
 | Weg | Für | Gegen |
 |---|---|---|
@@ -33,12 +33,15 @@ Es gibt Nachbauten des Geräts und mehrere Fassungen von ArkOS. Maßgeblich ist 
 | LLVM-IR direkt | volle Kontrolle, etwa bei Endaufrufen | deutlich mehr Arbeit, eigene Anbindung an C-Bibliotheken |
 | JS-Bundle mit eingebetteter JS-Engine | kein neues Backend | kein Gewinn an Geschwindigkeit, auf dem Gerät vermutlich zu langsam, löst nichts aus dem Audit |
 
-Zu prüfen in Schritt 1: ob `zig cc -target aarch64-linux-gnu.2.28` auf dem Gerät läuft. Belegt ist die Schreibweise mit
-glibc-Version bisher nur über [cargo-zigbuild](https://github.com/rust-cross/cargo-zigbuild/). Eine niedrige Version ist
-Absicht: Ein Programm läuft mit jeder neueren glibc, nicht mit einer älteren.
+Unter Windows entsteht mit `zig cc -target aarch64-linux-gnu.2.28` ein Programm für aarch64, das nur glibc 2.17 verlangt. Zu prüfen in
+Schritt 1: ob es auf dem Gerät läuft. Eine niedrige Version ist Absicht: Ein Programm läuft mit jeder neueren glibc, nicht mit einer älteren.
 
 **Testen ohne Gerät:** Dasselbe C baut `zig cc` auch für Windows. WSL ist auf dem Entwicklungsrechner nicht installiert, für
 Logik und Speicher reicht der Lauf unter Windows, für Bild und Tasten das Gerät.
+
+**Zig fest anbinden, ohne es mitzuliefern (offen, eigener Schritt):** Der Compiler legt die genaue Version fest, lädt sie beim ersten Build
+für `native`, prüft die Prüfsumme und legt sie in einem Cache-Ordner ab. `JUL_ZIG` zeigt auf ein vorhandenes Zig. Bisher gibt es nur
+`JUL_ZIG` und das `zig` aus dem PATH, ohne Prüfung der Version.
 
 ## Schritte
 
@@ -49,10 +52,14 @@ Jeder Schritt endet mit etwas, das läuft.
    Speicher, Tastennamen. *Klärt alle Unbekannten des Geräts, bevor am Compiler etwas gebaut wird.*
 2. **Vorarbeiten** aus [native-vorbereitung.md](native-vorbereitung.md), alles vor dem nativen Durchstich. Die
    Zwischendarstellung, aus der C entsteht, ist fertig.
-3. **Ziel `native` in der Config:** `platform: native` gibt es, Fehler für `.ts`/`.js` auch. Es fehlen Betriebssystem und Prozessor und
-   Fehler für `runJs` und alles andere, was es nativ nicht gibt. Fehler im Code halten den Build für dieses Ziel auf.
-4. **Kleinste Sprache nativ:** Integer, Boolean, Text, Funktionen, Verzweigung, `log`. Integer mit 64 Bit, bei Überlauf
-   zunächst Abbruch mit Meldung, nicht falsch weiterrechnen.
+3. **Ziel `native` in der Config** (erledigt): mit `system` und `processor`, Fehler für `.ts`/`.js`, Fehler im Code halten den Build für dieses
+   Ziel auf. `runJs` und alles andere, was es nativ nicht gibt, meldet erst der Build (JUL3189), noch nicht `jul check`.
+4. **Kleinste Sprache nativ** (erledigt): Integer, Boolean, Text, Funktionen, Verzweigung, `log`. Integer mit 64 Bit, bei Überlauf
+   zunächst Abbruch mit Meldung, nicht falsch weiterrechnen. Offen daraus:
+   - Texte werden nicht freigegeben, das kommt mit der Referenzzählung in Schritt 5.
+   - Ein Stapelüberlauf beendet das Programm ohne Meldung, er soll wie `crash` enden.
+   - `checkAssertions`, `jul test` und Coverage gibt es nativ nicht.
+   - Funktionen als Wert gehen nicht, erst mit den Closures.
 5. **Werte auf dem Heap:** Record, Liste, Dictionary, Closures, große Integer, Brüche, Float. Speicher über Referenzzählung.
    Ab hier läuft der Soundness-Generator gegen beide Ziele und vergleicht die Ausgaben, dazu eine Zählung nicht freigegebener Objekte.
 6. **Spiellogik von yugioh ohne Oberfläche:** `engine-bench` unter Windows und auf dem Gerät, gegen Node gemessen. Aus
@@ -67,8 +74,6 @@ Jeder Schritt endet mit etwas, das läuft.
 Der Ablauf überträgt sich eins zu eins (von Hand an einem Beispiel probiert, nicht kompiliert): `compute` wird eine Deklaration mit Block,
 `leave` ein `goto`, `convert` das Ein- oder Auspacken. Offen ist:
 
-- **Reihenfolge der Argumente.** C legt sie nicht fest. Das Backend braucht einen Durchgang, der Aufrufe in Variablen zieht.
-- **`unmatched` liefert in JS einen Error als Wert,** auch wo der Typ `Text` verspricht. Nativ muss es abbrechen.
 - **`runtimeParameters` hängt an jeder Funktion mit Parametertypen,** auch wenn niemand sie als Prädikat verwendet. Nativ wäre
   das je Funktion ein Typobjekt.
 - **`captures` fehlt.** C braucht für Closures die Variablen von außen, sie lassen sich aus dem Baum berechnen.
@@ -82,7 +87,6 @@ Der Ablauf überträgt sich eins zu eins (von Hand an einem Beispiel probiert, n
 
 | Frage | Tendenz | Fällig vor |
 |---|---|---|
-| Sprache der nativen Laufzeit | C, damit ein Werkzeug genügt. Möglichst viele Builtins in JUL selbst (Punkt A3 im Audit) | Schritt 4 |
 | Zyklen bei der Referenzzählung | entstehen nur über Funktionen und Streams. Erst messen, was in echten Programmen hängen bleibt | Schritt 5 |
 | Regex nativ | erst, wenn ein Zielprogramm es braucht (S4 im Audit) | Schritt 6 |
 | Zeichnen direkt über SDL2 oder eine eigene Beschreibung der Oberfläche | offen, hängt daran, ob yugioh eine Oberfläche fürs Gerät bekommen soll | Schritt 7 |

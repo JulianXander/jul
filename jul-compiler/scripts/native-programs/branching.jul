@@ -1,0 +1,48 @@
+describe = (value: Or([] Integer Text Boolean)) =>
+	value ?
+		[[]] => §leer§
+		[§x§] => §ix§
+		[Text] => §Text ${value}§
+		[Integer] =>
+			big = value.greaterInteger(10)
+			big ?
+				[true] => §groß§
+				[false] => §klein§
+		[Boolean] => §bool§
+log(describe([]) describe(§x§) describe(§ä€😀§) describe(5) describe(50) describe(false))
+
+sign = (value: Integer) =>
+	value ?
+		[GreaterInteger(0)] => 1
+		[0] => 0
+		() => -1
+log(sign(5) sign(0) sign(-5))
+
+onlySmall = (value: Or([] Integer Text)) :> Or([] Integer) =>
+	value ?
+		[LessInteger(10)] => value
+		() => []
+log(onlySmall(3) onlySmall(30) onlySmall(§3§) onlySmall([]))
+
+digit = (value: Integer) =>
+	value ?
+		[Or(1 2 3)] => §eins bis drei§
+		[Not(4)] => §sonst§
+		() => §vier§
+log(digit(2) digit(4) digit(9))
+
+late = sign(7) ?
+	[1] => §oben§
+	() => §unten§
+log(late)
+
+isFirst = (value: Integer) =>
+	and(
+		value.greaterInteger(0)
+		value ?
+			[1] => true
+			() =>
+				log(value)
+				false
+	)
+log(isFirst(1) isFirst(2) isFirst(0))

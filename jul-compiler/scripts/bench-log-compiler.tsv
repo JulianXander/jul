@@ -1060,3 +1060,7 @@
 2026-12-29 18:30:33	59d463ce+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1904.56	2456.86	2456.86	native(Typ) in Projekten
 2026-12-29 18:30:33	59d463ce+	-	ADV-DEV-56627	yugioh	parse	10	126.18	164.71	164.71	native(Typ) in Projekten
 2026-12-29 18:30:33	59d463ce+	-	ADV-DEV-56627	yugioh	emit	10	131.70	149.63	149.63	native(Typ) in Projekten
+2026-12-29 19:49:40	c703f040+	-	ADV-DEV-56627	yugioh	parse+check	1	32689.45	32689.45	32689.45	C-Backend, erste Stufe (JS-Weg unveraendert)
+2026-12-29 19:49:40	c703f040+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1824.10	1959.70	1959.70	C-Backend, erste Stufe (JS-Weg unveraendert)
+2026-12-29 19:49:40	c703f040+	-	ADV-DEV-56627	yugioh	parse	10	125.68	140.37	140.37	C-Backend, erste Stufe (JS-Weg unveraendert)
+2026-12-29 19:49:40	c703f040+	-	ADV-DEV-56627	yugioh	emit	10	124.70	127.38	127.38	C-Backend, erste Stufe (JS-Weg unveraendert)

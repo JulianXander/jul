@@ -31,18 +31,26 @@ describe('Config', () => {
 			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: node')).to.throw(`must have required property 'outputFolder'`);
 		});
 		it('config-target-cli-on-node', () => {
-			expect(parseConfig(`entryFilePath: main.jul\n${nodeTarget}\n    cli: true`).targets[0]!.cli).to.equal(true);
+			expect(parseConfig(`entryFilePath: main.jul\n${nodeTarget}\n    cli: true`).targets).to.deep.equal([
+				{ platform: 'node', outputFolder: 'out', cli: true },
+			]);
 		});
 		it('config-target-cli-on-browser-is-rejected', () => {
 			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: browser\n    outputFolder: out\n    cli: false')).to.throw('/targets/0/cli is not allowed here');
 		});
 		it('config-target-native', () => {
-			expect(parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: native\n    outputFolder: out').targets).to.deep.equal([
-				{ platform: 'native', outputFolder: 'out' },
+			expect(parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: native\n    system: linux\n    processor: arm64\n    outputFolder: out').targets).to.deep.equal([
+				{ platform: 'native', system: 'linux', processor: 'arm64', outputFolder: 'out' },
 			]);
 		});
+		it('config-target-native-without-machine-is-rejected', () => {
+			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: native\n    outputFolder: out')).to.throw(`must have required property 'system'`);
+		});
+		it('config-target-system-on-node-is-rejected', () => {
+			expect(() => parseConfig(`entryFilePath: main.jul\n${nodeTarget}\n    system: linux`)).to.throw('/targets/0/system is not allowed here');
+		});
 		it('config-target-cli-on-native-is-rejected', () => {
-			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: native\n    outputFolder: out\n    cli: true')).to.throw('/targets/0/cli is not allowed here');
+			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: native\n    system: linux\n    processor: x64\n    outputFolder: out\n    cli: true')).to.throw('/targets/0/cli is not allowed here');
 		});
 		it('config-two-targets', () => {
 			expect(parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: browser\n    outputFolder: out/main\n  - platform: node\n    outputFolder: out/cli\n    cli: true').targets).to.deep.equal([

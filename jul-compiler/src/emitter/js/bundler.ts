@@ -470,7 +470,7 @@ function isForeignFile(filePath: string, documents: ParsedDocuments): boolean {
 	return !document || isForeignExtension(document.extension);
 }
 
-function readCode(host: ResolverHost, filePath: string): string {
+export function readCode(host: ResolverHost, filePath: string): string {
 	const result = host.readSource(filePath);
 	if (result.type !== 'code') {
 		throw new Error(`Could not read ${filePath} for the bundle: ${result.type}`);

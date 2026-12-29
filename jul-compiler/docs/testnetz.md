@@ -41,6 +41,7 @@ Gate.
 | `npm run soundness` | Passt das Ergebnis fehlerfrei geprüfter Programme zu ihrem Typ? Dieselbe Prüfung wie in der Suite, mit Tausenden Programmen | nach einem Umbau an Checker, Emitter, Runtime oder core-lib, mit mehreren neuen Seeds |
 | `npm run mutate` | Merkt die Suite einen Fehler im Compiler? | nach neuen Tests oder einem Umbau mit `--changed`, sonst als Stichprobe |
 | `npm run compare-emitted -- --against <commit>` | Erzeugt der Compiler noch dasselbe JS wie zum Commit? Über `jul-examples`, die Fixtures von `bench-runtime`, yugioh und erzeugte Programme, Namen von Hilfsvariablen und Klammern zählen nicht | nach einem Umbau am Emitter, der das JS nicht ändern soll. Sonst, um die Änderungen anzusehen |
+| `npm run compare-native` | Gibt ein natives Programm dasselbe aus wie unter Node, mit demselben Exit-Code? Über die Programme in `scripts/native-programs`. Braucht Zig | nach einer Änderung an `emitter/c/`, `lowering/` oder `runtime.c` |
 | `npm run bench` | Sind Parser, Checker und Emitter auf yugioh langsamer geworden? | vor und nach einem Umbau daran |
 | `npm run bench-runtime` | Ist der erzeugte Code langsamer geworden? | vor und nach einem Umbau an Emitter oder Runtime |
 | `npx tsx scripts/bench-handwritten.ts` | Wie weit ist das erzeugte JS von handgeschriebenem entfernt? Ohne Protokoll, die Zahlen stehen in [sprachvergleich.md](sprachvergleich.md) | nach einem größeren Umbau an Emitter oder Runtime |
@@ -85,7 +86,7 @@ der Bereiche und nur bei gleicher Stichprobengröße.
 
 ## Bekannte Lücken
 
-- **`cli/`:** `cli.ts` und `build.ts` haben keine Tests, sie lesen und schreiben Dateien. Belegt sind sie
+- **`cli/`:** `cli.ts`, `build.ts` und `native-build.ts` haben keine Tests, sie lesen und schreiben Dateien. Belegt sind sie
   nur durch die Aufrufe auf `jul-examples` und yugioh.
 - **`server.ts`:** nur der Snapshot, siehe oben.
 - **Performance:** Ohne Uhr geprüft wird nur der Checker (Zähler-Gate). Werden Parser, Emitter, Runtime oder
@@ -104,9 +105,12 @@ der Bereiche und nur bei gleicher Stichprobengröße.
 - **Erzeugtes JS wird nur im Soundness-Test und in Einzelfällen ausgeführt.** Sonst wird nur geprüft, ob es gültig ist
   und jeder Name definiert (`scripts/emitted-js-check.ts`). Greift ein Name vor seiner Definition zu oder rechnet das JS
   etwas Falsches, fällt das in einem Programmteil, den kein Generator schreibt, nicht auf.
-- **Typwechsel führt niemand aus.** Der Prüfer der Zwischendarstellung verlangt, dass jeder Wechsel als `convert` dasteht. Ob
-  ein Backend ihn richtig ausführen kann, zeigt erst das erste, das ihn braucht. Ohne `convert` bleiben Spread, Destructuring und
+- **Typwechsel:** Der Prüfer der Zwischendarstellung verlangt, dass jeder Wechsel als `convert` dasteht. Ausgeführt werden sie nur im
+  nativen Backend, bisher für Empty, Boolean, Integer, Text und Unions daraus. Ohne `convert` bleiben Spread, Destructuring und
   Builtins, dort prüft er nichts.
+- **Native Programme:** `compare-native` vergleicht nur wenige von Hand geschriebene Programme. Der Soundness-Generator läuft nicht gegen das
+  native Ziel, seine Programme bestehen fast alle aus Listen und Records, die es noch nicht gibt. In der Suite steht nur, wie das C
+  aussieht, übersetzt wird es dort nicht. Programme für Linux/arm64 entstehen, ausgeführt hat sie noch niemand.
 - **Lücken im Emitter werden zu `undefined`.** Trifft er einen Knoten, den der Checker hätte melden müssen, ist das JS
   gültig. `import` im Rumpf einer Funktion war so ein Fall. In fehlerfreiem Code meldet der Fuzzer so eine Lücke
   (`verify-ir.ts`), in fehlerhaftem ist offen, was das JS tut.

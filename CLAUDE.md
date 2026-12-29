@@ -74,6 +74,12 @@ kommt als Test in die Suite (Regel „Bugfix per Test“ unter „Tests“).
 `npm run compare-emitted -- --against <commit>` in `jul-compiler` vergleicht das erzeugte JS mit dem eines früheren Stands
 (Standard: `HEAD`) und zeigt die Unterschiede. Nach jedem Umbau am Emitter aufrufen, der das JS nicht ändern soll.
 
+### Native Programme vergleichen
+
+`npm run compare-native` in `jul-compiler` baut die Programme aus `scripts/native-programs` für Node und als natives Programm und
+vergleicht Ausgabe und Exit-Code. Nach jeder Änderung an `emitter/c/`, `lowering/` oder `runtime.c` aufrufen, vorher `npm run build`. Es braucht
+Zig, `JUL_ZIG` nennt den Pfad, sonst gilt das `zig` aus dem PATH.
+
 ### Property-Tests mit neuen Seeds
 
 `npm run properties -- --seed 42 --seconds 20` in `jul-compiler` lässt die Property-Tests der Suite mit immer
@@ -103,7 +109,7 @@ oder ohne Wirkung, das entscheidet ein Blick in den Quelltext (`jul-compiler/doc
 
 Pipeline, Ordner, Datenstrukturen und Grenzen stehen mit Diagramm in
 `jul-compiler/docs/architektur.md`, dort vor einem Umbau nachlesen. Kurz: parse → Abhängigkeiten
-rekursiv laden → check → lower → emit → bundle, Einstieg immer `loadFile` (`project/project-loader.ts`).
+rekursiv laden → check → lower → emit → bundle (für `native`: lower → C → `zig cc`), Einstieg immer `loadFile` (`project/project-loader.ts`).
 Konzepte und Invarianten der Typalgebra stehen in `jul-compiler/docs/typsystem.md`, vor einer Änderung
 an `checker/` lesen. Die Regeln, die beim Schreiben von Code ständig gelten:
 
@@ -117,6 +123,7 @@ an `checker/` lesen. Die Regeln, die beim Schreiben von Code ständig gelten:
   das in den Tests).
 - `checker/` importiert nichts aus `emitter/`, `lowering/` oder `project/`, `lowering/` nichts aus `emitter/` oder `project/`, `checker/type-algebra.ts` nichts aus
   `checker.ts`. Der Checker gehört in keinen Importzyklus, weil er beim Laden die core-lib prüft.
+- Für `native` hält jeder Fehler den Build auf, ein falscher Typ wäre dort ein falscher Speicherzugriff.
 - **Sprachlogik gehört in `lowering/`**, nicht in den Emitter: `emitter/js/ir-to-js.ts` entscheidet nur, was für JS eigen ist
   (Namen, Klammern, Operator oder Builtin). `lowering/` kennt kein JS.
 - Emittiert wird auch bei Fehlern (`jul`, `jul test`, Playground), nur `jul check`, Projektfehler

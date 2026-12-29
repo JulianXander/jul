@@ -763,7 +763,7 @@ function findFirstUncheckableType(types: readonly CompileTimeType[], visitedAlia
 }
 
 /** Die Laufzeitarten, die ein Wert dieses Typs haben kann. undefined = nicht bestimmbar. */
-function getValueKinds(type: CompileTimeType): Set<ValueKind> | undefined {
+export function getValueKinds(type: CompileTimeType): Set<ValueKind> | undefined {
 	const resolved = resolveAlias(type);
 	switch (resolved.julType) {
 		case 'never':

@@ -1,0 +1,10 @@
+read = (value: Integer) :> Integer =>
+	log(value)
+	value
+log(
+	read(1) ?
+		[0] => 5
+		(other) =>
+			log(§sonst§)
+			other.add(1)
+)

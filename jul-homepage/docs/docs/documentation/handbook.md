@@ -742,8 +742,23 @@ weder gleich sein noch einander enthalten.
 
 `platform: native` steht für ein Programm ohne JavaScript. `jul check` und der Editor melden dafür jeden
 Import einer `.ts`- oder `.js`-Datei ([JUL3187](error-codes#jul3187)). Eine Funktion mit einer
-[Implementierung je Ziel](#eine-implementierung-je-ziel) gibt es auch dort. Bauen lässt sich dieses Ziel noch
-nicht, `jul` bricht mit einer Meldung ab.
+[Implementierung je Ziel](#eine-implementierung-je-ziel) prüft `jul check` auch dort.
+`system` (`linux` oder `windows`) und `processor` (`x64` oder `arm64`) nennen die Maschine, auf der das
+Programm läuft. Sie muss nicht die sein, auf der gebaut wird:
+```yaml
+targets:
+  - platform: native
+    system: linux
+    processor: arm64
+    outputFolder: out/device
+```
+Im Ausgabeordner liegt danach `program`, bei Windows `program.exe`, und daneben der erzeugte C-Code. Der Build braucht
+[Zig](https://ziglang.org), entweder im `PATH` oder unter dem Pfad in der Umgebungsvariable `JUL_ZIG`. Enthält der Code
+Fehler, wird dieses Ziel nicht gebaut.
+
+Native Programme gibt es bisher nur für einen Teil der Sprache: Integer bis 64 Bit, Boolean, Text, Empty und
+Unions daraus, eigene Funktionen, Verzweigungen und einige Funktionen der core-lib wie `add` und `log`. Alles andere meldet der Build
+([JUL3189](error-codes#jul3189)). Wird ein Integer größer als 64 Bit, bricht das Programm mit einer Meldung ab.
 
 Ins Bundle kommen alle importierten Dateien, auch `.ts` und `.js` samt den Dateien, die sie
 importieren. Neben `bundle.js` liegt `bundle.js.map` (siehe [Debuggen](#debuggen)). npm-Pakete, die

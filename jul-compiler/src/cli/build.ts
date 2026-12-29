@@ -1,12 +1,14 @@
 import { chmodSync, readFileSync, rmSync, statSync, writeFileSync } from 'fs';
 import { join, relative, resolve } from 'path';
-import { bundle, BundleError, BundleOptions, RuntimeSource } from '../emitter/js/bundler.js';
+import { bundle, BundleError, BundleOptions, readCode, RuntimeSource } from '../emitter/js/bundler.js';
 import { ParsedDocuments } from '../checker/checker.js';
 import { ErrorCode, errorInfos } from '../compiler-errors.js';
 import { hasBuildBlockingError, loadFile, ProjectHost } from '../project/project-loader.js';
 import { createFileSystemHost } from '../project/node-host.js';
-import { changeExtension, isJsPlatform, JsPlatform, Platform } from '../util.js';
+import { changeExtension, JsPlatform, Platform } from '../util.js';
 import { executingDirectory, tryCreateDirectory } from '../node-util.js';
+import type { NativeMachine } from './config.js';
+import { buildNative } from './native-build.js';
 import { colorize, ConsoleColor, durationSuffix, formatBytes, formatErrors, formatSummary, LiveRenderer } from './console-output.js';
 
 /**
@@ -18,16 +20,18 @@ const bundleFileName = 'bundle.js';
 /**
  * Ein Ziel des Builds mit Ausgabeordner, relativ zum Arbeitsverzeichnis aufgelöst.
  */
-export interface BuildTarget {
-	platform: Platform;
+export type BuildTarget = JsBuildTarget | NativeBuildTarget;
+
+interface JsBuildTarget {
+	platform: JsPlatform;
 	outputFolderPath: string;
 	cli: boolean;
 }
 
-type JsBuildTarget = BuildTarget & { platform: JsPlatform; };
-
-function isJsBuildTarget(target: BuildTarget): target is JsBuildTarget {
-	return isJsPlatform(target.platform);
+interface NativeBuildTarget {
+	platform: 'native';
+	outputFolderPath: string;
+	machine: NativeMachine;
 }
 
 /**
@@ -45,11 +49,7 @@ export function compileProject(
 	// Bei checkOnly entsteht kein Output, also auch nichts aufzuräumen.
 	const builtTargets = checkOnly
 		? []
-		: targets.filter(isJsBuildTarget);
-	// Vor dem Aufräumen, sonst wäre der letzte Build der übrigen Ziele weg.
-	if (!checkOnly && builtTargets.length < targets.length) {
-		throw new Error('Building for platform native is not supported yet. jul check checks the code for it.');
-	}
+		: targets;
 	const renderer = new LiveRenderer();
 	renderer.start(entryFilePath);
 	//#region 1. cleanup out
@@ -97,16 +97,23 @@ export function compileProject(
 	//#region 4. build targets
 	// Pfad und Größe je Bundle, damit ein unerwartet großes Bundle (z.B. ein versehentlich
 	// mitgebündelter Import) sofort auffällt.
-	const bundleLines: string[] = [];
+	const outputLines: string[] = [];
 	const runtime = readRuntimeSource(runtimeSourcePath);
 	for (const target of builtTargets) {
-		const bundlePath = buildTarget(target, entryFilePath, documents, host, checkAssertions, runtime, renderer);
-		if (!bundlePath) {
-			renderer.finish([`${colorize('bundling failed', ConsoleColor.lightRed)} ${summary} ${durationSuffix(startTime)}`]);
+		if (target.platform === 'native' && hasError) {
+			// Anders als in JS wird aus einem falschen Typ dort ein falscher Speicherzugriff.
+			outputLines.push(`${relative(process.cwd(), target.outputFolderPath)}  ${colorize('not built, platform native needs code without errors', ConsoleColor.lightRed)}`);
+			continue;
+		}
+		const outputPath = target.platform === 'native'
+			? buildNativeTarget(target, entryFilePath, documents, host, checkAssertions, renderer)
+			: buildJsTarget(target, entryFilePath, documents, host, checkAssertions, runtime, renderer);
+		if (!outputPath) {
+			renderer.finish([`${colorize('build failed', ConsoleColor.lightRed)} ${summary} ${durationSuffix(startTime)}`]);
 			process.exitCode = 1;
 			return;
 		}
-		bundleLines.push(`${relative(process.cwd(), bundlePath)}  ${colorize(formatBytes(statSync(bundlePath).size), ConsoleColor.cyan)}`);
+		outputLines.push(`${relative(process.cwd(), outputPath)}  ${colorize(formatBytes(statSync(outputPath).size), ConsoleColor.cyan)}`);
 	}
 	if (hasError) {
 		process.exitCode = 1;
@@ -115,7 +122,7 @@ export function compileProject(
 		`${hasError
 			? colorize('build finished with errors', ConsoleColor.lightRed)
 			: colorize('build finished successfully', ConsoleColor.green)} ${summary} ${durationSuffix(startTime)}`,
-		...bundleLines,
+		...outputLines,
 	]);
 	//#endregion 4. build targets
 }
@@ -131,7 +138,7 @@ export function getPlatforms(targets: BuildTarget[]): Platform[] {
  * Bündelt das Projekt für ein Ziel und schreibt Bundle und Map in dessen Ausgabeordner. Liefert den
  * Pfad des Bundles, undefined, wenn das Bündeln scheitert (die Fehler sind dann ausgegeben).
  */
-function buildTarget(
+function buildJsTarget(
 	target: JsBuildTarget,
 	entryFilePath: string,
 	documents: ParsedDocuments,
@@ -168,6 +175,28 @@ function buildTarget(
 	}
 	renderer.finishStep('done');
 	return bundlePath;
+}
+
+/** Der Pfad des Programms, undefined, wenn sich das Projekt für native nicht übersetzen lässt (die Fehler sind dann ausgegeben). */
+function buildNativeTarget(
+	{ outputFolderPath, machine }: NativeBuildTarget,
+	entryFilePath: string,
+	documents: ParsedDocuments,
+	host: ProjectHost,
+	checkAssertions: boolean,
+	renderer: LiveRenderer,
+): string | undefined {
+	renderer.startStep(`building ${relative(process.cwd(), outputFolderPath)}`);
+	const result = buildNative(entryFilePath, documents, outputFolderPath, machine, checkAssertions
+		? filePath => readCode(host, filePath)
+		: undefined);
+	if (result.type === 'errors') {
+		renderer.finishStep('failed');
+		renderer.log(formatBundleErrors(result.errors, host));
+		return undefined;
+	}
+	renderer.finishStep('done');
+	return result.filePath;
 }
 
 /**

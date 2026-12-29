@@ -112,7 +112,7 @@ Verzweigung, wo nötig mit `crash`.
 
 Erledigt: Die Zwischendarstellung (`src/lowering/`) enthält die Sprachlogik, die jedes Ziel braucht: Endrekursion als Schleife,
 Auswertungsreihenfolge und Vorziehen, `and`/`or` kurzschließend, Zuordnung benannter Argumente, Listenfunktionen als Schleife, Wahl des
-Branch-Tests, wegfallende `assert`. Das JS-Backend (`ir-to-js.ts`) ist das erste und bisher einzige.
+Branch-Tests, wegfallende `assert`. Darauf arbeiten das JS-Backend (`ir-to-js.ts`) und das C-Backend (`ir-to-c.ts`).
 
 ### A2 Übergänge zwischen Typen stehen nirgends
 
@@ -163,6 +163,9 @@ behandelt der Entwurf [backlog/ziele-und-importe.md](../backlog/ziele-und-import
 `jul test` und der Soundness-Test führen JS im eigenen Prozess aus. Für ein zweites Ziel fehlt ein Lauf, der dasselbe Programm auf
 beiden baut und die Ausgaben vergleicht. Das ist die wichtigste Absicherung, der Generator dafür existiert.
 
+Zum Teil erledigt: `npm run compare-native` vergleicht von Hand geschriebene Programme. Der Generator folgt, sobald es nativ Listen und
+Records gibt, ohne sie bleibt von seinen Programmen fast nichts übrig.
+
 ## R36S
 
 Der Plan dafür steht in [r36s-target.md](r36s-target.md).
@@ -176,4 +179,4 @@ Der Plan dafür steht in [r36s-target.md](r36s-target.md).
 
 1. A3, Schritt 1 (erledigt).
 2. A1, A2 und A4 (erledigt), nur mit JS als Ziel. Danach über Audit-Punkt 3 entscheiden: Falten auf der Zwischendarstellung statt auf erzeugtem JS.
-3. A5 und A6, dann ein erster nativer Durchstich mit einem Programm ohne Streams, Regex und Netz.
+3. A5 und A6. Der erste native Durchstich ist gemacht, weiter geht es in [r36s-target.md](r36s-target.md).

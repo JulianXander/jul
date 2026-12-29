@@ -1,0 +1,8 @@
+greeting = §hallo§
+log(§lib geladen§)
+shout = (text: Text) => §${text}!§
+even = (n: Integer) :> Boolean =>
+	n ?
+		[0] => true
+		[1] => false
+		() => even(n.subtract(2))

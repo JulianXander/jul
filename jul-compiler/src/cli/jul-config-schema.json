@@ -17,7 +17,7 @@
 				"type": "object",
 				"properties": {
 					"platform": {
-						"description": "node: runs with Node.js. browser: runs in a web page. native: runs without JavaScript, only jul check and jul test support it so far.",
+						"description": "node: runs with Node.js. browser: runs in a web page. native: a program without JavaScript, supports only a small part of the language so far.",
 						"enum": [
 							"node",
 							"browser",
@@ -32,6 +32,20 @@
 						"description": "Only for platform node. Add shebang #!/usr/bin/env -S node --enable-source-maps and make the bundle executable",
 						"type": "boolean",
 						"default": false
+					},
+					"system": {
+						"description": "Only for platform native. Operating system the program runs on.",
+						"enum": [
+							"linux",
+							"windows"
+						]
+					},
+					"processor": {
+						"description": "Only for platform native. Processor the program runs on.",
+						"enum": [
+							"x64",
+							"arm64"
+						]
 					}
 				},
 				"required": [
@@ -39,21 +53,46 @@
 					"outputFolder"
 				],
 				"additionalProperties": false,
-				"if": {
-					"properties": {
-						"platform": {
-							"enum": [
-								"browser",
-								"native"
+				"allOf": [
+					{
+						"if": {
+							"properties": {
+								"platform": {
+									"enum": [
+										"browser",
+										"native"
+									]
+								}
+							}
+						},
+						"then": {
+							"properties": {
+								"cli": false
+							}
+						}
+					},
+					{
+						"if": {
+							"properties": {
+								"platform": {
+									"const": "native"
+								}
+							}
+						},
+						"then": {
+							"required": [
+								"system",
+								"processor"
 							]
+						},
+						"else": {
+							"properties": {
+								"system": false,
+								"processor": false
+							}
 						}
 					}
-				},
-				"then": {
-					"properties": {
-						"cli": false
-					}
-				}
+				]
 			}
 		},
 		"checkAssertions": {

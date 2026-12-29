@@ -70,6 +70,8 @@
 	-optional jul format [--write] in der cli
 	-nach demselben muster: JUL1104 windows-zeilenende (\r entfernen), JUL1103 leerzeichen-einrückung (fehler trägt expectedIndent, durch tabs ersetzen), imports sortieren (docs/backlog/imports-sortieren.md)
 	-kommentar- und leerzeilen zwischen den folgezeilen einer einzeiligen klammerliste parst der parser nicht wieder her, dort bleibt es bei JUL1110
+-native programme (docs/wip/r36s-target.md)
+	-was log ausgibt, legt heute console.log fest: Empty als undefined, große Integer mit n, §100%d§ als erstes argument wird als format gelesen (log(§100%d§ 5) zeigt 1005). als regel der sprache festlegen, dann in beiden zielen gleich umsetzen. nativ ist es bis dahin nachgebaut, ohne die %-formate
 -bibliotheken je ziel (entwurf: docs/backlog/ziele-und-importe.md)
 	-httpRequest, runJs aus corelib rausziehen in node/browser libs
 	-customTypes? z.b. Blob, File in targetlibs
@@ -84,7 +86,6 @@
 	-npm-pakete bei browser ohne map: die mitgelieferte map eines pakets auswerten
 	-aus fremden modulen fällt nichts ungenutztes heraus: erst wenn ein paket das bundle sichtbar aufbläht, scope hoisting auch für fremden code (scope-analyse von typescript)
 	-var $$mN = { … } nennt alle definitionen, ein minifier könnte ungenutzte nicht entfernen. heute ohne folgen (kein minifier). falls nötig: der bundler nennt dem emitter nur die namen, die ein anderes modul importiert
-	-native binaries: eigenes vorhaben, eine plattform native in targets (docs/entscheidungen.md, Ziele in der Config)
 	?check-browser ohne webpack: out/browser.js als vm.SourceTextModule im leeren kontext laden, importe über createModuleResolver (browser) auflösen, node-module als fehler, commonjs-pakete (source-map 0.6) in eine modulfunktion. spart webpack als devDependency in compiler und language server, das pinnen (5.114.1) und etwa 10 s in build-all; verliert die größe des minifizierten bündels und fehler, die nur webpack beim bündeln hat
 -crud screen example mit fake rest backend
 	?realtime

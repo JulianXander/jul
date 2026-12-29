@@ -17,8 +17,9 @@ flowchart TB
 	subgraph build[Ausgabe erzeugen]
 		direction LR
 		lower["4 absenken je Modul (lowering/)"] -- IrModule, die Zwischendarstellung --> emitFile["5 JS je Modul (emitter/js/)"] --> bundler["6 bündeln (emitter/js/)"] --> output[JS-Bundle]
-		runtime[runtime/] -.-> bundler
-		lower -. IrModule .-> convert["Typwechsel einsetzen und prüfen (lowering/), nur Tests und Fuzzer"]
+		runtime["runtime.ts (runtime/)"] -.-> bundler
+		lower -- IrModule --> convert["Typwechsel einsetzen (lowering/)"] -- ConvertedIrModule --> toC["5 C für das ganze Projekt (emitter/c/)"] --> zig["6 übersetzen mit zig cc (cli/)"] --> program[natives Programm]
+		runtimeC["runtime.c (runtime/)"] -.-> zig
 	end
 	load -- ParsedDocuments --> build
 ```
@@ -32,15 +33,21 @@ Die Phasen in ihrer Reihenfolge:
 5. **JS erzeugen** (`emitter/js/`): Zwischendarstellung → JS.
 6. **Bündeln** (`emitter/js/`): JS aller Module und die Runtime → ein JS-Bundle.
 
-Die Phasen 1 bis 3 laufen je Datei in `loadFile`. Erst wenn alle Dateien geladen sind, folgen 4 und 5
-je Modul und 6 einmal für das ganze Projekt.
+Für `platform: native` sind die letzten beiden Phasen andere:
+
+5. **C erzeugen** (`emitter/c/`): Zwischendarstellung mit eingesetzten Typwechseln → eine C-Datei für das ganze Projekt, nur mit
+   den Funktionen, die das Programm erreicht.
+6. **Übersetzen** (`cli/native-build.ts`): Die C-Datei bindet `runtime.c` ein, `zig cc` macht daraus das Programm.
+
+Die Phasen 1 bis 3 laufen je Datei in `loadFile`. Erst wenn alle Dateien geladen sind, folgen für JS 4 und 5
+je Modul und 6 einmal für das ganze Projekt, für native 4 je Modul und 5 und 6 einmal.
 
 Den Einstieg bildet immer `loadFile` (`project/project-loader.ts`), derselbe
 Weg für CLI, Language Server, Playground, Bench und Tests. Zu einer Datei mit `native(Typ)` lädt er wie einen Import die
 gleichnamigen `.ts`/`.js`-Dateien daneben, die sie je Ziel implementieren. Der Checker prüft jede davon, der Bundler nimmt die seines
 Ziels. Wer `loadFile` aufruft, entscheidet, ob
 danach emittiert wird: der Language Server nie, `jul check` nie, `jul`, `jul test` und der
-Playground auch bei Fehlern im Code.
+Playground auch bei Fehlern im Code, außer für `native`: Dort hält jeder Fehler den Build auf.
 
 Zwischen den Schritten liegen vier Datenstrukturen:
 
@@ -54,9 +61,9 @@ Zwischen den Schritten liegen vier Datenstrukturen:
 - **`IrModule`** (`lowering/ir.ts`): die Zwischendarstellung einer Datei, ein Baum aus Anweisungen und
   Ausdrücken. Die Sprachlogik ist darin entschieden: Reihenfolge der Auswertung, Verzweigungen,
   Endrekursion, Listenschleifen, Zuordnung der Argumente. Dem Backend bleiben Namen, Klammern und die
-  Wahl der Operatoren. Sie lebt nur, bis das JS der Datei erzeugt ist. Für ein Backend, bei dem der Typ die
+  Wahl der Operatoren. Sie lebt nur, bis der Zielcode erzeugt ist. Für ein Backend, bei dem der Typ die
   Darstellung eines Werts bestimmt, macht `insertConversions` daraus ein `ConvertedIrModule`, in dem jeder Wechsel
-  des Typs als `convert` dasteht. Der JS-Build ruft das nicht auf, der Prüfer schon.
+  des Typs als `convert` dasteht. Der native Build und der Prüfer (`verify-ir.ts`) rufen das auf, der JS-Build nicht.
 
 ## Bausteine quer zur Pipeline
 
@@ -85,14 +92,14 @@ Ordner der Phasen, in Reihenfolge:
 | 1 | `parser/` | Quelltext → Syntaxbaum. JUL zeilen- und einrückungsbasiert, dazu `.json`, `.yaml`, `.ts` und `.js` in denselben Baum. Anweisungen in Kommentaren (`#ignore`). |
 | 2 | `project/` | Laden eines Projekts: `loadFile`/`recheckFile`, Auflösen von Importen (`module-resolver.ts`), der `ProjectHost` als einziger Zugang zu Dateien. `node-host.ts` ist der Host fürs Dateisystem, `createInMemoryHost` der für Tests und Browser. |
 | 3 | `checker/` | Typprüfung und alles, was dafür am Typ hängt: Typalgebra, Branch-Dispatch, Constant Folding, Stream-Lebensdauer, Regex-Analyse, Referenzindex für den Language Server. |
-| 4 | `lowering/` | Syntaxbaum + `CheckResult` → Zwischendarstellung (`ir.ts`), in der die Sprachlogik für jedes Backend schon entschieden ist, dazu der Durchgang, der jeden Typwechsel sichtbar macht (`insert-conversions.ts`), und der Prüfer (`verify-ir.ts`), beide nur in Tests und Fuzzer. |
-| 5, 6 | `emitter/` | Je Backend ein Unterordner, bisher nur `js/`: Zwischendarstellung → JS (`ir-to-js.ts`), der Weg dorthin je Modul (`emitter.ts`, `emit-file.ts`), Bündeln samt Importen fremder Module (`bundler.ts`). |
+| 4 | `lowering/` | Syntaxbaum + `CheckResult` → Zwischendarstellung (`ir.ts`), in der die Sprachlogik für jedes Backend schon entschieden ist, dazu der Durchgang, der jeden Typwechsel sichtbar macht (`insert-conversions.ts`), und der Prüfer (`verify-ir.ts`), der nur in Tests und Fuzzer läuft. |
+| 5, 6 | `emitter/` | Je Backend ein Unterordner. `js/`: Zwischendarstellung → JS (`ir-to-js.ts`), der Weg dorthin je Modul (`emitter.ts`, `emit-file.ts`), Bündeln samt Importen fremder Module (`bundler.ts`). `c/`: Zwischendarstellung → C (`ir-to-c.ts`), das ganze Programm (`native-program.ts`), die Darstellung der Werte nach ihrem Typ (`value-representation.ts`). |
 
 Übrige Ordner:
 
 | Ordner | Zuständigkeit |
 |---|---|
-| `runtime/` | `runtime.ts` (Laufzeit-Helper und Builtins), `test-runtime.ts`, `core-lib.jul` (Standardbibliothek in JUL), `runtime-shaking.ts` (schneidet die Runtime aufs Benutzte zu). |
+| `runtime/` | `runtime.ts` (Laufzeit-Helper und Builtins), `test-runtime.ts`, `core-lib.jul` (Standardbibliothek in JUL), `runtime-shaking.ts` (schneidet die Runtime aufs Benutzte zu), `runtime.c` (Laufzeit nativer Programme). |
 | `testing/` | Bausteine für `jul test`, die auch im Browser laufen: Coverage, Stack-Positionen. |
 | `formatter/` | Formatieren von Klammerlisten, genutzt vom Language Server. |
 | `cli/` | Befehle `jul`, `jul check`, `jul test`, `jul todo`: Config, Build, Testlauf, Konsolenausgabe. |

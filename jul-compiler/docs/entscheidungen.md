@@ -10,6 +10,23 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Native Programme über C und Zig (29.12.2026)
+
+- **Angenommen** (erste Stufe umgesetzt, `emitter/c/`, `runtime.c`, JUL3189). Für `platform: native` erzeugt der Compiler C, `zig cc` übersetzt es.
+- **Warum Zig:** Es baut unter Windows Programme für Linux und ARM, die Version der glibc steht im Ziel. Ein Programm läuft mit jeder neueren glibc,
+  nicht mit einer älteren. Zig steht nur in `native-build.ts`, das C übersetzen auch GCC und Clang.
+- **Zig wird nicht mitgeliefert,** entpackt sind es 398 MB. Wer nur JS baut, braucht es nicht.
+- **Der Typ bestimmt die Darstellung.** Ein `Integer` ist ein `int64_t`, eine Union ein Wert mit Kennung. Den Übergang macht `convert` aus der
+  Zwischendarstellung. Verworfen: jeder Wert mit Kennung, dann kostet jede Rechnung ein Aus- und Einpacken.
+- **Eine C-Datei für das ganze Projekt, nur mit erreichten Funktionen.** Was niemand aufruft, muss sich nicht übersetzen lassen.
+- **Was noch nicht geht, ist ein Fehler an seiner Stelle** (JUL3189), alle auf einmal und ohne Folgefehler. Nie falsch weiterrechnen: Ein Überlauf
+  über 64 Bit bricht das Programm ab, bis es große Integer gibt.
+- **Jeder Aufruf ist eine eigene C-Anweisung,** C legt die Reihenfolge von Argumenten nicht fest.
+- **Fehler im Code halten den Build auf,** anders als in JS. Ein falscher Typ wäre ein falscher Speicherzugriff.
+- **Betriebssystem und Prozessor stehen in der Config,** ohne Vorgabe. Sonst hinge das Ergebnis vom Rechner ab, der baut.
+- **Verworfen: LLVM-IR direkt.** Mehr Kontrolle, aber deutlich mehr Arbeit und eine eigene Anbindung an C-Bibliotheken.
+- **Verworfen: JS-Bundle mit eingebetteter JS-Engine.** Kein Gewinn an Geschwindigkeit, auf schwachen Geräten vermutlich zu langsam.
+
 ## `native(Typ)` in Projekten: eine Datei je Ziel (29.12.2026)
 
 - **Angenommen** (umgesetzt, JUL3188, JUL3208). `shuffle = native(Typ)` in `random.jul` nennt den Typ, die Implementierung steht als
@@ -42,7 +59,6 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Geprüft wird für jedes Ziel der Config,** nicht nur für das gebaute. Go, Rust und Zig zeigen den Preis der anderen Wahl: Code für die
   übrigen Ziele bricht unbemerkt.
 - **Der Fehler hält den Build der JS-Ziele nicht auf,** für sie gilt er nicht.
-- **Bauen für `native` bricht ab, bevor etwas aufgeräumt wird.** Solange es kein Backend gibt, ist das Ziel zum Prüfen da.
 - **Bundler und Resolver nehmen nur `JsPlatform`,** `native` kommt dort laut Typ nicht an.
 
 ## Typwechsel als eigener Durchgang über die Zwischendarstellung (29.12.2026)

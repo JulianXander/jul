@@ -3,3 +3,4 @@ out
 scripts/fuzz-findings
 .mutate
 .compare-emitted
+.compare-native
