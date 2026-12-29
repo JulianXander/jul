@@ -25,12 +25,7 @@ Nummern wie in [typsystem-audit.md](typsystem-audit.md).
 | 1 Caches bei jeder Prüfung geleert | keine, betrifft nur den Editor | unabhängig |
 | 2 Vergleiche rekursiver Typen ungecacht | keine | unabhängig |
 | 3 Zuweisbarkeit führt Nutzercode aus | Gefaltet wird mit der JS-Laufzeit. Rechnet native anders, hängt ein Ergebnis davon ab, ob gefaltet wurde | mit der Zwischendarstellung (A1) |
-| 4 Cachebarkeit über globalen Zähler | Ein falsches Ja im Cache ist in JS ein falscher Wert, in native ein Lesen im falschen Speicherlayout | vorher |
 | 5 Anzeigedaten im Interning-Schlüssel | Gleiche Records mit verschiedenem Aliasnamen sind zwei Typen und bekämen zwei Layouts. Ein eigener Schlüssel fürs Layout genügt | mit dem Backend |
-
-Dazu kommen aus [testnetz.md](../testnetz.md) zwei bekannte Lücken: Ein Kopf, der an einem Parameter hängt
-(`[GreaterInteger(a)]`), und eine Verzweigung über `List(Any)` gelten ohne Auffangzweig als erschöpfend. Beide **vorher**
-schließen, aus demselben Grund wie Punkt 4.
 
 ## Sprachregeln, die heute aus JS kommen
 
@@ -59,8 +54,33 @@ ist die Änderung heute klein. Die Kosten von `compareOrdinal` in JS vorher mess
 Sprache, sichtbar ist sie in `toList`, `toJson`, `findField` und `log`. Zwei Ziele mit verschiedener Reihenfolge machen jeden
 Vergleich zwischen ihnen unbrauchbar.
 
-**Offen:** Einfügereihenfolge (klar, kostet in JS etwas, ungemessen) oder die heutige Reihenfolge als Regel (kostet nichts,
-trägt aber eine Eigenheit von JS in die Sprache).
+Heute hängt auch in reinem JUL das Ergebnis an etwas, das `equal` nicht sieht:
+
+```jul
+first = [b = 1 a = 2]
+second = [a = 2 b = 1]
+equal(first second)                    # true
+equal(toList(first) toList(second))    # false
+```
+
+| | Wie in JS (heute) | Einfügereihenfolge | Sortiert nach Schlüssel |
+|---|---|---|---|
+| Regel | ganzzahlige Schlüssel aufsteigend, dann Einfügereihenfolge | wie geschrieben | nach Codepoints, wie `compareOrdinal` |
+| Gleiche Werte, gleiches Ergebnis | nein | nein | **ja** |
+| Kosten in JS | keine | Schlüssel wie `§1§` müssen kodiert werden, auch an der Grenze zu TS und JSON. `getField` 21 auf 24 ns | nur beim Durchlaufen, siehe unten |
+| Kosten nativ | jeder Record braucht zur Laufzeit seine Reihenfolge, denn `[b = 1 a = 2]` und `[a = 2 b = 1]` haben denselben Typ | ebenso | keine, die Felder liegen sortiert im Layout |
+| Ausgabe von `toJson` | wie geschrieben | wie geschrieben | alphabetisch, stabile Diffs, aber zusammengehörige Felder stehen nicht beieinander |
+| Andere Sprachen (aus dem Gedächtnis) | JavaScript | Python, Roc | Elm, Haskell (`Map`), Rust (`BTreeMap`) |
+
+Gemessen in JS je Aufruf, Schlüssel unsortiert: `toList` mit 5 Feldern 0,03 auf 0,42 µs, mit 50 Feldern 4,8 auf 5,5 µs, mit 1000
+147 auf 277 µs, auf den Kartendaten von yugioh (3678 Schlüssel) 0,66 auf 0,84 ms. Nach Codepoints statt UTF-16 kostet das Sortieren etwa
+ein Viertel mehr. Lesen, Ändern und `equal` kosten nichts zusätzlich.
+
+In yugioh sortieren drei der sieben Aufrufe von `toList` das Ergebnis ohnehin, einer zählt nur. Sichtbar würde die Änderung in der
+Deckauswahl der beiden Startdialoge (nach Titel statt nach Anlage) und in exportiertem JSON.
+
+**Entschieden (29.12.2026), noch nicht umgesetzt:** sortiert nach Schlüssel, nach Codepoints. Es ist die einzige Regel, bei der gleiche Werte immer gleiche Ergebnisse liefern, und nativ
+die billigste. Wer eine andere Reihenfolge braucht, nimmt eine Liste.
 
 ### S4 Regex
 
@@ -111,6 +131,14 @@ Zwischendarstellung lesen dieselbe Angabe.
 2. Trennen, was ein Ziel wirklich selbst liefern muss (Zahlen, Text, Listen- und Dictionary-Zugriff, Streams), und was sich in JUL
    schreiben lässt (`findFirst`, `exists`, `mapDictionary` …). Dafür muss die core-lib emittiert werden, bisher wird sie nur
    geprüft. Laufzeit und Bundle vorher messen.
+3. Die core-lib in drei Schichten aufteilen:
+   - **Kern:** `import`, `native`, `assume`, `assert`, `test` und die Typen, für jedes Ziel gleich.
+   - **Gemeinsame Bibliothek:** in JUL geschrieben (`findFirst`, `exists` …), für jedes Ziel gleich.
+   - **Je Ziel:** die Implementierungen der Grundfunktionen und eigene Bibliotheken (HTTP und `runJs` für JS, später Bild und
+     Tasten für den R36S).
+
+   Die Signatur steht nur einmal. Die Implementierungen sind echte Dateien je Ziel (TypeScript, C) statt Text in der
+   core-lib, der Editor springt von der Signatur dorthin. Ein Test meldet je Ziel jede fehlende Funktion.
 
 ### A4 JS-Laufzeitarten im Checker
 
@@ -130,6 +158,8 @@ beiden baut und die Ausgaben vergleicht. Das ist die wichtigste Absicherung, der
 
 ## R36S
 
+Der Plan dafür steht in [r36s-target.md](r36s-target.md).
+
 - Prozessor RK3326, aarch64. Die glibc-Version des Geräts am Gerät prüfen (`ldd --version`), das Binary darf keine neuere verlangen.
 - Bild, Ton und Eingabe gehen über C-Bibliotheken (üblich ist SDL2), das hängt an A5.
 - Die Oberfläche von yugioh baut auf dem DOM auf (`dom.ts`, 1427 Zeilen) und läuft dort nicht. Übertragbar sind Spiellogik und KI,
@@ -137,9 +167,8 @@ beiden baut und die Ausgaben vergleicht. Das ist die wichtigste Absicherung, der
 
 ## Vorgeschlagene Reihenfolge
 
-1. Audit-Punkt 4 und die zwei Lücken bei erschöpfenden Verzweigungen.
-2. S1, S2 und S3 entscheiden und in JS umsetzen.
-3. A3, Schritt 1.
-4. A2.
-5. A1 mit A4, nur mit JS als Ziel. Danach Audit-Punkt 3: Falten auf der Zwischendarstellung statt auf erzeugtem JS.
-6. A5 und A6, dann ein erster nativer Durchstich mit einem Programm ohne Streams, Regex und Netz.
+1. S1, S2 und S3 in JS umsetzen, alle drei sind entschieden.
+2. A3, Schritt 1.
+3. A2.
+4. A1 mit A4, nur mit JS als Ziel. Danach Audit-Punkt 3: Falten auf der Zwischendarstellung statt auf erzeugtem JS.
+5. A5 und A6, dann ein erster nativer Durchstich mit einem Programm ohne Streams, Regex und Netz.
