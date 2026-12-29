@@ -24,7 +24,10 @@ export default function Home() {
 			<header className={styles.hero}>
 				<JulLogo className={styles.logo} />
 				<p className={styles.tagline}>
-					<u>J</u>avaScript <u>U</u>niversal <u>L</u>anguage
+					{siteConfig.tagline}
+				</p>
+				<p className={styles.subline}>
+					Der Compiler prüft, was sonst Mensch oder LLM im Kopf behalten müsste.
 				</p>
 			</header>
 			<main className={styles.main}>

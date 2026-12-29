@@ -32,7 +32,7 @@ const shikiPlugin = [
 /** @type {import('@docusaurus/types').Config} */
 const config = {
 	title: 'JUL',
-	tagline: 'JavaScript Universal Language',
+	tagline: 'Die Universalsprache für Code, dem man vertrauen kann.',
 	favicon: 'img/favicon.svg',
 
 	url: 'https://julianxander.github.io',

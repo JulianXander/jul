@@ -17,11 +17,12 @@
 	font-family: var(--ifm-font-family-monospace);
 	font-size: clamp(1rem, 4vw, 1.5rem);
 	font-weight: bold;
+	text-align: center;
 }
 
-/* Nur die Anfangsbuchstaben unterstrichen, wie im Kürzel. */
-.tagline u {
-	text-underline-offset: 0.2em;
+.subline {
+	margin: 0.5rem 0 0;
+	text-align: center;
 }
 
 .main {

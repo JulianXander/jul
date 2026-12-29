@@ -300,7 +300,7 @@ export function isTypeSymbol(symbolType: ResolvedType | undefined): boolean {
 /**
  * `sortText` für ein Completion-Item: kein Filter, nur Umsortierung - an einer Typ-Position
  * stehen Typ-Symbole zuerst, an einer Wert-Position Wert-Symbole; beide bleiben aber immer
- * sichtbar (Prinzip Freiheit, siehe docs/completion-relevance.md in jul-compiler).
+ * sichtbar, weil die Einordnung der Position falsch sein kann.
  * `undefined`, wenn `positionKind` unbekannt ist - dann wird nicht sortiert, sondern das
  * bisherige (alphabetische) Verhalten beibehalten.
  */

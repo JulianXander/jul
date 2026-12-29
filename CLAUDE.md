@@ -206,7 +206,7 @@ AST-basiertes Migrationswerkzeug (`migrate-*.mjs`), dessen Kopfkommentar das Vor
   auch wenn der lokale Patch kleiner wäre. Keine Sonderfälle für einzelne Aufrufer, keine Flags oder
   Kopien, um eine Stelle zu umgehen, kein „vorerst“. Ist der saubere Weg unklar oder zu groß für
   die Aufgabe, erst nachfragen statt provisorisch umsetzen. Umfang ist kein Gegenargument
-  (vgl. Prinzip „Endzustand“ in `design-principles.md`, hier für den Code statt für die Sprache).
+  (vgl. „Umstellungskosten zählen nicht“ in `design-principles.md`, hier für den Code statt für die Sprache).
 - **TS-Typen statt Disziplin.** Gilt eine Regel nur per Kommentar oder Konvention und lässt sie
   sich mit dem TypeScript-Typsystem erzwingen (eigene Typen für Sichten wie `UpperBoundView`,
   String-Unions statt `boolean | undefined`), wird sie eingebaut, sofern der Bench keinen

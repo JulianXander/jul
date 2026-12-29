@@ -10,6 +10,17 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Ziel der Sprache, Korrektheit vor Freiheit (29.12.2026)
+
+- **Angenommen.** JUL ist eine Universalsprache, deren Code man vertrauen kann, auch wenn ihn ein LLM geschrieben hat
+  ([design-principles.md](design-principles.md), „Ziel“). JavaScript ist nur das erste Compile-Ziel.
+- **Folge:** Ein verpasster Fehler gilt als teurer als eine Meldung zu viel, vorher war es umgekehrt. Das Prinzip „Freiheit“ ist
+  aufgelöst: Was nicht entscheidbar ist, regelt „Korrektheit“, was nicht verboten wird, „Iterierbarkeit“.
+- **Noch nicht umgesetzt:** Der Checker fällt an manchen Stellen still auf `Any` zurück.
+- **Verworfen: Tests oder Beweise verlangen.** Sie bleiben freiwillige Ausbaustufen, sonst leidet die schnelle Iteration.
+- **Verworfen: bei gleichwertigen Optionen die vertrautere Schreibweise nehmen,** weil LLMs JUL kaum kennen und Ungewohntes
+  Tokens kostet. Der Nachteil schwindet mit mehr JUL-Code im Training, die Schreibweise bliebe dauerhaft.
+
 ## `crash` statt `assume` (29.12.2026)
 
 - **Angenommen** (umgesetzt, `assume` gibt es nicht mehr). `crash(message)` bricht das Programm ab und kehrt nie zurück, sein Rückgabetyp ist der leere
