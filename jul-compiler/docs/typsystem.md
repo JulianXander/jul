@@ -43,7 +43,7 @@ Derselbe Typ existiert zweimal, in verschiedener Form und mit verschiedener Aufg
   konstanten Wert faltet, damit beide Seiten nicht auseinanderlaufen.
 - **Der statische Typ spart Prüfungen.** Wo der Checker beweist, dass ein Wert passt, entfällt der Test.
   Beim Branching über einem typisierten Argument leitet der Emitter einen billigen Test ab, der nur
-  die Branches unterscheidet, die für diesen Typ noch in Frage kommen (`emitter/branch-dispatch.ts`).
+  die Branches unterscheidet, die für diesen Typ noch in Frage kommen (`checker/branch-dispatch.ts`).
   Richtig ist das nur, wenn für jeden Wert des statischen Typs derselbe Branch gewählt wird wie mit
   dem vollen Test. `branch-dispatch-difference.test.ts` vergleicht beides.
 - **Die Laufzeit sieht weniger.** Was nur zur Compilezeit existiert, muss der Checker garantieren,

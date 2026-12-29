@@ -4,7 +4,7 @@ import { isAbsolute, join, relative, resolve } from 'path';
 import { RawSourceMap } from 'source-map';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { format } from 'util';
-import { bundle, TestBundleExports } from '../emitter/bundler.js';
+import { bundle, TestBundleExports } from '../emitter/js/bundler.js';
 import type { TestFailure, TestLocation, TestResult } from '../runtime/test-runtime.js';
 import { CoverageTotals, FileCoverage, getCoverageTotals, getFileCoverage } from '../testing/coverage.js';
 import { collapseStack } from '../testing/stack-text.js';

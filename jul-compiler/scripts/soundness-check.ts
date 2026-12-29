@@ -2,7 +2,7 @@ import { getFileCheckResult, getTypeInfo } from '../src/checker/check-result.js'
 import { checkTypes, ParsedDocuments } from '../src/checker/checker.js';
 import { dereferenceArgumentTypesNested, resolveAlias, typeToString } from '../src/checker/type-algebra.js';
 import { errorInfos } from '../src/compiler-errors.js';
-import { emitModule } from '../src/emitter/emitter.js';
+import { emitModule } from '../src/emitter/js/emitter.js';
 import { parseCode } from '../src/parser/parser.js';
 // Lädt die core-lib für den Checker
 import '../src/project/node-host.js';

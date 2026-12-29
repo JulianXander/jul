@@ -1,23 +1,23 @@
-import { getEmittedJsProblem } from '../../scripts/emitted-js-check.js';
+import { getEmittedJsProblem } from '../../../scripts/emitted-js-check.js';
 import { expect } from 'chai';
 // Lädt die core-lib für den Checker
-import '../project/node-host.js';
-import { parseCode } from '../parser/parser.js';
-import { checkTypes } from '../checker/checker.js';
-import { getFileCheckResult } from '../checker/check-result.js';
-import { ErrorCode, errorInfos } from '../compiler-errors.js';
+import '../../project/node-host.js';
+import { parseCode } from '../../parser/parser.js';
+import { checkTypes } from '../../checker/checker.js';
+import { getFileCheckResult } from '../../checker/check-result.js';
+import { ErrorCode, errorInfos } from '../../compiler-errors.js';
 import { emitModule, type EmitOptions, functionLiteralToEvaluableJs } from './emitter.js';
 import type { ImportedModule } from './ir-to-js.js';
 import type { SourceMapping } from './js-printer.js';
 import { jsonValueToJs } from './js-text.js';
-import { forEachChild, ParseFunctionLiteral, ParseSingleDefinition, PositionedExpression } from '../syntax-tree.js';
-import { reportAtCaller, standaloneModule } from '../test-util.js';
-import * as runtime from '../runtime/runtime.js';
+import { forEachChild, ParseFunctionLiteral, ParseSingleDefinition, PositionedExpression } from '../../syntax-tree.js';
+import { reportAtCaller, standaloneModule } from '../../test-util.js';
+import * as runtime from '../../runtime/runtime.js';
 import { join, resolve } from 'path';
 import typescript from 'typescript';
-import { ParsedDocuments } from '../checker/checker.js';
+import { ParsedDocuments } from '../../checker/checker.js';
 import { emitToJs } from './emit-file.js';
-import { createInMemoryHost, loadFile } from '../project/project-loader.js';
+import { createInMemoryHost, loadFile } from '../../project/project-loader.js';
 
 const expectEmit = reportAtCaller((code: string, result: string) => {
 	const parsed = parseCode(code, 'dummy.jul');

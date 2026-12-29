@@ -938,7 +938,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 
 ## Eigener Bundler statt webpack
 
-- **20.12.2026, angenommen** (umgesetzt, `bundle` in `src/emitter/bundler.ts`, Resolver in
+- **20.12.2026, angenommen** (umgesetzt, `bundle` in `src/emitter/js/bundler.ts`, Resolver in
   `src/project/module-resolver.ts`).
 - **Idee:** Der Compiler bündelt selbst, ohne webpack, `source-map-loader` und `es-module-lexer`, mit
   einem Bundler für CLI, `jul test` und Playground. Er liest nur über den `ProjectHost`, läuft also

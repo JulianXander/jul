@@ -1,5 +1,5 @@
-import { getIntegerHull, isProvenSubtype, type IntegerHull } from '../checker/type-algebra.js';
-import { extname } from '../path-util.js';
+import { getIntegerHull, isProvenSubtype, type IntegerHull } from '../../checker/type-algebra.js';
+import { extname } from '../../path-util.js';
 import type {
 	IrAssert,
 	IrDestructuringField,
@@ -14,11 +14,11 @@ import type {
 	IrRuntimeParameters,
 	IrStatement,
 	IrVariable,
-} from '../lowering/ir.js';
-import * as runtime from '../runtime/runtime.js';
-import * as testRuntime from '../runtime/test-runtime.js';
-import { builtinFloat, builtinInteger, type CompileTimeType } from '../syntax-tree.js';
-import { escapeReservedJsVariableName, Extension } from '../util.js';
+} from '../../lowering/ir.js';
+import * as runtime from '../../runtime/runtime.js';
+import * as testRuntime from '../../runtime/test-runtime.js';
+import { builtinFloat, builtinInteger, type CompileTimeType } from '../../syntax-tree.js';
+import { escapeReservedJsVariableName, Extension } from '../../util.js';
 import { branchTestToJs } from './js-branch-dispatch.js';
 import {
 	floatArithmeticOperators,

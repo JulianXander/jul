@@ -1,12 +1,12 @@
 import { expect } from 'chai';
 // Lädt die core-lib für den Checker
-import '../project/node-host.js';
-import { parseCode } from '../parser/parser.js';
-import { checkTypes } from '../checker/checker.js';
+import '../../project/node-host.js';
+import { parseCode } from '../../parser/parser.js';
+import { checkTypes } from '../../checker/checker.js';
 import { emitModule } from './emitter.js';
-import * as runtime from '../runtime/runtime.js';
-import { _runTests, test } from '../runtime/test-runtime.js';
-import { reportAtCaller, standaloneModule } from '../test-util.js';
+import * as runtime from '../../runtime/runtime.js';
+import { _runTests, test } from '../../runtime/test-runtime.js';
+import { reportAtCaller, standaloneModule } from '../../test-util.js';
 
 /**
  * Die Meldung eines verletzten assert, vom JUL-Code bis zum Text: Die Tests führen den erzeugten Code aus und

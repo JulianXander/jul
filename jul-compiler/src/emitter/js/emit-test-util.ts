@@ -1,13 +1,13 @@
 import { expect } from 'chai';
 
-import { getFileCheckResult } from '../checker/check-result.js';
-import { checkTypes } from '../checker/checker.js';
-import { errorInfos } from '../compiler-errors.js';
-import { parseCode } from '../parser/parser.js';
+import { getFileCheckResult } from '../../checker/check-result.js';
+import { checkTypes } from '../../checker/checker.js';
+import { errorInfos } from '../../compiler-errors.js';
+import { parseCode } from '../../parser/parser.js';
 // Lädt die core-lib für den Checker
-import '../project/node-host.js';
-import * as runtime from '../runtime/runtime.js';
-import { standaloneModule } from '../test-util.js';
+import '../../project/node-host.js';
+import * as runtime from '../../runtime/runtime.js';
+import { standaloneModule } from '../../test-util.js';
 import { emitModule } from './emitter.js';
 
 /** Für Tests, die das erzeugte JS ausführen */

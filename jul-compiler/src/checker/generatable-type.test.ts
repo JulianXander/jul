@@ -1,4 +1,4 @@
-import { emitModule } from '../emitter/emitter.js';
+import { emitModule } from '../emitter/js/emitter.js';
 import { parseCode } from '../parser/parser.js';
 // Lädt die core-lib für den Checker
 import '../project/node-host.js';

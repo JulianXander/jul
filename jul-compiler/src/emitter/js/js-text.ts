@@ -1,4 +1,4 @@
-import * as runtime from '../runtime/runtime.js';
+import * as runtime from '../../runtime/runtime.js';
 
 /** Werte als JS-Literale. */
 

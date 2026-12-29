@@ -3,7 +3,7 @@ import { Script } from 'vm';
 import typescript from 'typescript';
 
 import type { ParsedDocuments } from '../src/checker/checker.js';
-import { emitToJs } from '../src/emitter/emit-file.js';
+import { emitToJs } from '../src/emitter/js/emit-file.js';
 import type { ParsedFile } from '../src/syntax-tree.js';
 
 /**

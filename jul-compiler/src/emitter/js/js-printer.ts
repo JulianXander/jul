@@ -1,4 +1,4 @@
-import type { IrPosition } from '../lowering/ir.js';
+import type { IrPosition } from '../../lowering/ir.js';
 
 /**
  * Zuordnung einer Stelle im erzeugten JS zu einer Stelle im Quelltext, alles 0-basiert.

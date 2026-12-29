@@ -34,19 +34,23 @@ const workFolder = join(compilerRoot, '.compare-emitted');
 interface Compiler {
 	loader: typeof import('../src/project/project-loader.js');
 	nodeHost: typeof import('../src/project/node-host.js');
-	emitFile: typeof import('../src/emitter/emit-file.js');
-	emitter: typeof import('../src/emitter/emitter.js');
+	emitFile: typeof import('../src/emitter/js/emit-file.js');
+	emitter: typeof import('../src/emitter/js/emitter.js');
 	checkResult: typeof import('../src/checker/check-result.js');
 }
 
 async function importCompiler(sourceFolder: string): Promise<Compiler> {
 	const importModule = (path: string): Promise<any> => import(pathToFileURL(join(sourceFolder, path)).href);
+	// Ältere Commits haben den Emitter noch ohne Unterordner je Backend.
+	const emitterFolder = existsSync(join(sourceFolder, 'emitter/js'))
+		? 'emitter/js'
+		: 'emitter';
 	return {
 		// Zuerst: prüft die core-lib
 		nodeHost: await importModule('project/node-host.ts'),
 		loader: await importModule('project/project-loader.ts'),
-		emitFile: await importModule('emitter/emit-file.ts'),
-		emitter: await importModule('emitter/emitter.ts'),
+		emitFile: await importModule(`${emitterFolder}/emit-file.ts`),
+		emitter: await importModule(`${emitterFolder}/emitter.ts`),
 		checkResult: await importModule('checker/check-result.ts'),
 	};
 }

@@ -1,6 +1,6 @@
 import { chmodSync, readFileSync, rmSync, statSync, writeFileSync } from 'fs';
 import { join, relative, resolve } from 'path';
-import { bundle, BundleError, BundleOptions, RuntimeSource } from '../emitter/bundler.js';
+import { bundle, BundleError, BundleOptions, RuntimeSource } from '../emitter/js/bundler.js';
 import { ParsedDocuments } from '../checker/checker.js';
 import { ErrorCode, errorInfos } from '../compiler-errors.js';
 import { hasBuildBlockingError, loadFile, ProjectHost } from '../project/project-loader.js';

@@ -1,13 +1,13 @@
 import { expect } from 'chai';
 // Lädt die core-lib für den Checker
-import '../project/node-host.js';
-import { parseCode } from '../parser/parser.js';
-import { checkTypes } from '../checker/checker.js';
-import { ErrorCode } from '../compiler-errors.js';
-import { getFileCheckResult } from '../checker/check-result.js';
+import '../../project/node-host.js';
+import { parseCode } from '../../parser/parser.js';
+import { checkTypes } from '../../checker/checker.js';
+import { ErrorCode } from '../../compiler-errors.js';
+import { getFileCheckResult } from '../../checker/check-result.js';
 import { emitModule } from './emitter.js';
-import * as runtime from '../runtime/runtime.js';
-import { standaloneModule } from '../test-util.js';
+import * as runtime from '../../runtime/runtime.js';
+import { standaloneModule } from '../../test-util.js';
 
 /**
  * Differenzprüfung des Branch-Dispatch (getBranchDispatch): Für ein branching über einem typisierten

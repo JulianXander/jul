@@ -1,4 +1,4 @@
-import { createPropertyCheck, createRandomPrimitives } from '../test-util.js';
+import { createPropertyCheck, createRandomPrimitives } from '../../test-util.js';
 import { compileF, type JulFunction } from './emit-test-util.js';
 
 /**

@@ -1,7 +1,7 @@
-import type { CheckResult } from '../checker/check-result.js';
-import { lowerFoldedFunction, lowerModule, type Measurement } from '../lowering/lower.js';
-import type { ParseExpression, ParseFunctionLiteral } from '../syntax-tree.js';
-import { isTestFilePath } from '../util.js';
+import type { CheckResult } from '../../checker/check-result.js';
+import { lowerFoldedFunction, lowerModule, type Measurement } from '../../lowering/lower.js';
+import type { ParseExpression, ParseFunctionLiteral } from '../../syntax-tree.js';
+import { isTestFilePath } from '../../util.js';
 import { foldedFunctionToJs, irModuleToJs, type BundleEmitOptions, type EmittedModule } from './ir-to-js.js';
 
 /** Der Weg vom geprüften Syntaxbaum über die Zwischendarstellung (lowering/) zu JS (ir-to-js.ts) */

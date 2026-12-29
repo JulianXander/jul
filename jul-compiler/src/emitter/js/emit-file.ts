@@ -1,9 +1,9 @@
 import { load } from 'js-yaml';
-import { join } from '../path-util.js';
-import { getFileCheckResult } from '../checker/check-result.js';
-import { getExportedType, ParsedDocuments } from '../checker/checker.js';
-import { ParsedFile } from '../syntax-tree.js';
-import { Extension, isForeignExtension, type JsPlatform } from '../util.js';
+import { join } from '../../path-util.js';
+import { getFileCheckResult } from '../../checker/check-result.js';
+import { getExportedType, ParsedDocuments } from '../../checker/checker.js';
+import { ParsedFile } from '../../syntax-tree.js';
+import { Extension, isForeignExtension, type JsPlatform } from '../../util.js';
 import { emitModule, type EmitOptions } from './emitter.js';
 import type { BundleEmitOptions } from './ir-to-js.js';
 import type { SourceMapping } from './js-printer.js';

@@ -1,7 +1,7 @@
-import { isFunctionType, isParametersType, resolveAlias } from '../checker/type-algebra.js';
-import type { TsConversionSpec } from '../runtime/runtime.js';
-import type { CompileTimeType } from '../syntax-tree.js';
-import { isDefined } from '../util.js';
+import { isFunctionType, isParametersType, resolveAlias } from '../../checker/type-algebra.js';
+import type { TsConversionSpec } from '../../runtime/runtime.js';
+import type { CompileTimeType } from '../../syntax-tree.js';
+import { isDefined } from '../../util.js';
 
 /**
  * Wie ein Wert dieses Typs an der Grenze zu TypeScript umgewandelt wird (runtime.ts, TsConversionSpec).

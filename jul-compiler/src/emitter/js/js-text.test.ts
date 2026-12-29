@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { createPropertyCheck, createRandomPrimitives } from '../test-util.js';
+import { createPropertyCheck, createRandomPrimitives } from '../../test-util.js';
 import { escapeStringForBacktickJs, regexSourceToJs, stringToJs } from './js-text.js';
 
 function evaluate(js: string): unknown {

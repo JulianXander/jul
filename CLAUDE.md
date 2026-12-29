@@ -117,7 +117,7 @@ an `checker/` lesen. Die Regeln, die beim Schreiben von Code ständig gelten:
   das in den Tests).
 - `checker/` importiert nichts aus `emitter/`, `lowering/` oder `project/`, `lowering/` nichts aus `emitter/` oder `project/`, `checker/type-algebra.ts` nichts aus
   `checker.ts`. Der Checker gehört in keinen Importzyklus, weil er beim Laden die core-lib prüft.
-- **Sprachlogik gehört in `lowering/`**, nicht in den Emitter: `emitter/ir-to-js.ts` entscheidet nur, was für JS eigen ist
+- **Sprachlogik gehört in `lowering/`**, nicht in den Emitter: `emitter/js/ir-to-js.ts` entscheidet nur, was für JS eigen ist
   (Namen, Klammern, Operator oder Builtin). `lowering/` kennt kein JS.
 - Emittiert wird auch bei Fehlern (`jul`, `jul test`, Playground), nur `jul check`, Projektfehler
   (Einstieg fehlt) und Fehler mit `blocksBuild` in `errorInfos` (zyklischer Import, JUL3180) halten

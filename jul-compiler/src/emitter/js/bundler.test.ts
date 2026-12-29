@@ -2,12 +2,12 @@ import { expect } from 'chai';
 import { SourceMap, SourceMapPayload } from 'module';
 import { dirname, join, resolve } from 'path';
 import { SourceMapConsumer, SourceMapGenerator } from 'source-map';
-import { ParsedDocuments } from '../checker/checker.js';
-import { ErrorCode } from '../compiler-errors.js';
-import { reportAtCaller } from '../test-util.js';
+import { ParsedDocuments } from '../../checker/checker.js';
+import { ErrorCode } from '../../compiler-errors.js';
+import { reportAtCaller } from '../../test-util.js';
 import { bundle, BundleError, BundleOptions, BundleResult, shebang, TestBundleExports } from './bundler.js';
-import { JsPlatform } from '../util.js';
-import { createInMemoryHost, hasBuildBlockingError, loadFile } from '../project/project-loader.js';
+import { JsPlatform } from '../../util.js';
+import { createInMemoryHost, hasBuildBlockingError, loadFile } from '../../project/project-loader.js';
 
 // Ein ausgedachter Ordner - die Dateien gibt es nur im Speicher.
 const root = resolve('/bundler-test');

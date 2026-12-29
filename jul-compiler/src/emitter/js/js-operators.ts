@@ -1,5 +1,5 @@
-import { createNormalizedUnionType, type IntegerHull } from '../checker/type-algebra.js';
-import { builtinBoolean, builtinEmpty, builtinFloat, builtinInteger, builtinText } from '../syntax-tree.js';
+import { createNormalizedUnionType, type IntegerHull } from '../../checker/type-algebra.js';
+import { builtinBoolean, builtinEmpty, builtinFloat, builtinInteger, builtinText } from '../../syntax-tree.js';
 import { maxSafeBigInt } from './js-text.js';
 
 /** Welche Builtins mit passenden Operandentypen ein JS-Operator werden. */

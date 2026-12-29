@@ -3,8 +3,8 @@ import { expect } from 'chai';
 import { findLoweringProblems } from '../../scripts/lowering-check.js';
 import { getFileCheckResult } from '../checker/check-result.js';
 import { builtInSymbols } from '../checker/checker.js';
-import { functionLiteralToEvaluableJs } from '../emitter/emitter.js';
-import { type BundleEmitOptions, irModuleToJs } from '../emitter/ir-to-js.js';
+import { functionLiteralToEvaluableJs } from '../emitter/js/emitter.js';
+import { type BundleEmitOptions, irModuleToJs } from '../emitter/js/ir-to-js.js';
 // Lädt die core-lib für den Checker
 import '../project/node-host.js';
 import { createInMemoryHost, loadFile } from '../project/project-loader.js';

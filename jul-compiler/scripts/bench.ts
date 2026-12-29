@@ -8,7 +8,7 @@ import { checkerStats, resetCheckerStats } from '../src/checker/checker-stats.js
 import { loadFile, ProjectHost } from '../src/project/project-loader.js';
 import { createFileSystemHost } from '../src/project/node-host.js';
 import { parseCode } from '../src/parser/parser.js';
-import { emitToJs } from '../src/emitter/emit-file.js';
+import { emitToJs } from '../src/emitter/js/emit-file.js';
 import {
 	alarmingDeviation,
 	appendEntries,

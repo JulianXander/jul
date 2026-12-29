@@ -1,16 +1,16 @@
 import type typescript from 'typescript';
 import { Mapping, RawSourceMap, SourceMapConsumer, SourceMapGenerator } from 'source-map';
-import { ParsedDocuments } from '../checker/checker.js';
-import { CompilerError, ErrorCode } from '../compiler-errors.js';
-import { getForeignImports, getPositionFromTsNode } from '../parser/typescript-parser.js';
-import { basename, dirname, extname, join, relative } from '../path-util.js';
-import { shakeRuntime } from '../runtime/runtime-shaking.js';
-import type { _getLoadFailure, _runTests, _takeCoverageCounters, LoadFailure } from '../runtime/test-runtime.js';
-import { getTypeScript } from '../typescript-module.js';
+import { ParsedDocuments } from '../../checker/checker.js';
+import { CompilerError, ErrorCode } from '../../compiler-errors.js';
+import { getForeignImports, getPositionFromTsNode } from '../../parser/typescript-parser.js';
+import { basename, dirname, extname, join, relative } from '../../path-util.js';
+import { shakeRuntime } from '../../runtime/runtime-shaking.js';
+import type { _getLoadFailure, _runTests, _takeCoverageCounters, LoadFailure } from '../../runtime/test-runtime.js';
+import { getTypeScript } from '../../typescript-module.js';
 import { emitToJs } from './emit-file.js';
 import type { SourceMapping } from './js-printer.js';
-import { createModuleResolver, ModuleResolver, ResolverHost } from '../project/module-resolver.js';
-import { changeExtension, Extension, isForeignExtension, JsPlatform } from '../util.js';
+import { createModuleResolver, ModuleResolver, ResolverHost } from '../../project/module-resolver.js';
+import { changeExtension, Extension, isForeignExtension, JsPlatform } from '../../util.js';
 
 /**
  * Bündelt geladene, fehlerfreie Dateien samt allem, was sie importieren, in ein Skript bzw.

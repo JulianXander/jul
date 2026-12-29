@@ -1,4 +1,4 @@
-import type { BranchTest, LiteralValue, ValueKind } from '../checker/branch-dispatch.js';
+import type { BranchTest, LiteralValue, ValueKind } from '../../checker/branch-dispatch.js';
 import { integerToJs, stringToJs } from './js-text.js';
 
 /**

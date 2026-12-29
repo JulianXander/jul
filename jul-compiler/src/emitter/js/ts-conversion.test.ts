@@ -1,12 +1,12 @@
 import { expect } from 'chai';
 
-import { getFileCheckResult, getTypeInfo } from '../checker/check-result.js';
-import { createInMemoryHost, loadFile } from '../project/project-loader.js';
+import { getFileCheckResult, getTypeInfo } from '../../checker/check-result.js';
+import { createInMemoryHost, loadFile } from '../../project/project-loader.js';
 // Lädt die core-lib für den Checker
-import '../project/node-host.js';
-import type { TsConversionSpec } from '../runtime/runtime.js';
-import { builtinInteger, builtinText, createCompileTimeDictionaryType, createCompileTimeListType, createCompileTimeTupleType, type CompileTimeListType, type ParseSingleDefinition } from '../syntax-tree.js';
-import { reportAtCaller } from '../test-util.js';
+import '../../project/node-host.js';
+import type { TsConversionSpec } from '../../runtime/runtime.js';
+import { builtinInteger, builtinText, createCompileTimeDictionaryType, createCompileTimeListType, createCompileTimeTupleType, type CompileTimeListType, type ParseSingleDefinition } from '../../syntax-tree.js';
+import { reportAtCaller } from '../../test-util.js';
 import { getTsConversionSpec } from './ts-conversion.js';
 
 /** Die Umwandlung für den Export value aus ts */

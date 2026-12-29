@@ -16,7 +16,7 @@ flowchart TB
 	end
 	subgraph build[Ausgabe erzeugen]
 		direction LR
-		lower["4 absenken je Modul (lowering/)"] -- IrModule, die Zwischendarstellung --> emitFile["5 JS je Modul (emitter/)"] --> bundler["6 bündeln (emitter/)"] --> output[JS-Bundle]
+		lower["4 absenken je Modul (lowering/)"] -- IrModule, die Zwischendarstellung --> emitFile["5 JS je Modul (emitter/js/)"] --> bundler["6 bündeln (emitter/js/)"] --> output[JS-Bundle]
 		runtime[runtime/] -.-> bundler
 		lower -. IrModule .-> convert["Typwechsel einsetzen und prüfen (lowering/), nur Tests und Fuzzer"]
 	end
@@ -29,8 +29,8 @@ Die Phasen in ihrer Reihenfolge:
 2. **Importe laden** (`project/`): Jede importierte Datei durchläuft rekursiv die Phasen 1 bis 3.
 3. **Prüfen** (`checker/`): Syntaxbaum → `CheckResult`.
 4. **Absenken** (`lowering/`): Syntaxbaum und `CheckResult` → Zwischendarstellung.
-5. **JS erzeugen** (`emitter/`): Zwischendarstellung → JS.
-6. **Bündeln** (`emitter/`): JS aller Module und die Runtime → ein JS-Bundle.
+5. **JS erzeugen** (`emitter/js/`): Zwischendarstellung → JS.
+6. **Bündeln** (`emitter/js/`): JS aller Module und die Runtime → ein JS-Bundle.
 
 Die Phasen 1 bis 3 laufen je Datei in `loadFile`. Erst wenn alle Dateien geladen sind, folgen 4 und 5
 je Modul und 6 einmal für das ganze Projekt.
@@ -86,7 +86,7 @@ Ordner der Phasen, in Reihenfolge:
 | 2 | `project/` | Laden eines Projekts: `loadFile`/`recheckFile`, Auflösen von Importen (`module-resolver.ts`), der `ProjectHost` als einziger Zugang zu Dateien. `node-host.ts` ist der Host fürs Dateisystem, `createInMemoryHost` der für Tests und Browser. |
 | 3 | `checker/` | Typprüfung und alles, was dafür am Typ hängt: Typalgebra, Branch-Dispatch, Constant Folding, Stream-Lebensdauer, Regex-Analyse, Referenzindex für den Language Server. |
 | 4 | `lowering/` | Syntaxbaum + `CheckResult` → Zwischendarstellung (`ir.ts`), in der die Sprachlogik für jedes Backend schon entschieden ist, dazu der Durchgang, der jeden Typwechsel sichtbar macht (`insert-conversions.ts`), und der Prüfer (`verify-ir.ts`), beide nur in Tests und Fuzzer. |
-| 5, 6 | `emitter/` | Zwischendarstellung → JS (`ir-to-js.ts`), der Weg dorthin je Modul (`emitter.ts`, `emit-file.ts`), Bündeln samt Importen fremder Module (`bundler.ts`). |
+| 5, 6 | `emitter/` | Je Backend ein Unterordner, bisher nur `js/`: Zwischendarstellung → JS (`ir-to-js.ts`), der Weg dorthin je Modul (`emitter.ts`, `emit-file.ts`), Bündeln samt Importen fremder Module (`bundler.ts`). |
 
 Übrige Ordner:
 
@@ -125,6 +125,7 @@ flowchart LR
   Constant Folding übersetzt Nutzerfunktionen mit dem Emitter, bekommt ihn aber über `initCoreLib`
   herein.
 - `lowering/` importiert nichts aus `emitter/` oder `project/`: Die Zwischendarstellung kennt kein JS.
+- Backends in `emitter/` importieren nichts voneinander. Was sie gemeinsam brauchen, gehört in `lowering/`.
 - `emitter/` und `project/` stehen auf derselben Stufe und importieren sich gegenseitig (`⇄`): Der
   Emitter löst Importe fremder Module über
   `project/module-resolver.ts` auf, `project/node-host.ts` reicht den Emitter an `initCoreLib`.

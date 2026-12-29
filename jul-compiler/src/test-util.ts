@@ -5,7 +5,7 @@ import { expect } from 'chai';
 import { CheckResult, getTypeInfo } from './checker/check-result.js';
 import type { ParsedDocuments } from './checker/checker.js';
 import { errorInfos, Positioned } from './compiler-errors.js';
-import type { BundleEmitOptions } from './emitter/ir-to-js.js';
+import type { BundleEmitOptions } from './emitter/js/ir-to-js.js';
 import { forEachChild, ParseExpressionBase, PositionedExpression } from './syntax-tree.js';
 import { _createRandom } from './runtime/test-runtime.js';
 
