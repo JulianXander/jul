@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import type { ParsedDocuments } from '../../checker/checker.js';
-import { ErrorCode } from '../../compiler-errors.js';
+import { ErrorCode, errorInfos } from '../../compiler-errors.js';
 // Lädt die core-lib für den Checker
 import '../../project/node-host.js';
 import { createInMemoryHost, loadFile } from '../../project/project-loader.js';
@@ -15,7 +15,8 @@ import { createNativeProgram, type NativeProgramResult } from './native-program.
 function translate(code: string, otherFiles: { [filePath: string]: string; } = {}, getAssertSource?: (filePath: string) => string): NativeProgramResult {
 	const documents: ParsedDocuments = {};
 	loadFile('main.jul', documents, createInMemoryHost({ ...otherFiles, 'main.jul': code }));
-	expect(Object.values(documents).flatMap(({ checked }) => checked!.errors.map(({ message }) => message))).to.deep.equal([]);
+	const errors = Object.values(documents).flatMap(({ checked }) => checked!.errors.filter(({ code: errorCode }) => errorInfos[errorCode].severity === 'error'));
+	expect(errors.map(({ message }) => message)).to.deep.equal([]);
 	return createNativeProgram('main.jul', documents, getAssertSource);
 }
 
@@ -67,7 +68,7 @@ describe('createNativeProgram', () => {
 	});
 	it('Jeder Aufruf steht als eigene Anweisung da, C legt die Reihenfolge von Argumenten nicht fest', () => {
 		const c = getC('f = (a: Integer) :> Integer =>\n\tlog(a)\n\ta\nlog(f(1) f(2))');
-		expect(c).to.match(/ = f_\d+\(INT64_C\(1\)\);\n\tint64_t result_\d+ = f_\d+\(INT64_C\(2\)\);\n.* = jul_log\(2, /);
+		expect(c).to.match(/ = f_\d+\(jul_tag_integer\(INT64_C\(1\)\)\);\n.* result_\d+ = f_\d+\(jul_tag_integer\(INT64_C\(2\)\)\);\n.* = jul_log\(2, /);
 	});
 	it('Eine Funktion, die niemand aufruft, kommt nicht ins Programm und stört nicht', () => {
 		expectC('unused = (values: List(Integer)) => values', [
@@ -82,7 +83,7 @@ describe('createNativeProgram', () => {
 	});
 	it('Ein Import ist dieselbe Funktion und dieselbe Variable', () => {
 		const c = getC('(f a) = import(§./b.jul§)\nlog(f(a) f(2))', { 'b.jul': 'f = (n: Integer) => n\na = f(1)' });
-		expect(c.match(/^static int64_t f_\d+\(int64_t n_\d+\) \{$/gm)).to.have.length(1);
+		expect(c.match(/^static JulValue f_\d+\(JulValue n_\d+\) \{$/gm)).to.have.length(1);
 		expect(c.match(/^static int64_t a_\d+;$/gm)).to.have.length(1);
 	});
 	it('Eine Verzweigung als letzter Ausdruck der Datei verlässt nur sich selbst, nicht main', () => {
@@ -118,7 +119,7 @@ describe('createNativeProgram', () => {
 	});
 	it('Eine Verzweigung auf oberster Ebene ist auch in einer Funktion sichtbar', () => {
 		const c = getC('read = (n: Integer) :> Integer =>\n\tlog(n)\n\tn\na = read(1) ?\n\t[0] => 5\n\t(b) =>\n\t\tlog(b)\n\t\tb\nf = () => log(a)\nf()');
-		expect(c.match(/^static int64_t a_\d+;$/gm)).to.have.length(1);
+		expect(c.match(/^static JulValue a_\d+;$/gm)).to.have.length(1);
 	});
 	it('Ein Typ braucht keinen Code, außer als Wert', () => {
 		getC('Point = [x: Integer]\nf = (a: Point) => a/x\nlog(f([x = 1]))');
@@ -138,8 +139,27 @@ describe('createNativeProgram', () => {
 	it('Trifft kein Zweig, entsteht ein Error', () => {
 		expect(getC('f = (a: Integer) =>\n\ta ?\n\t\t[1] => 5\nlog(f(1))')).to.contain(' = jul_no_branch_matched(');
 	});
-	it('Ein Integer mit mehr als 64 Bit', () => {
-		expectUnsupported('log(9223372036854775808)', ['1: The integer 9223372036854775808 outside of 64 bits']);
+	it('Ein Integer mit mehr als 64 Bit steht zur Basis 2^32 da, einmal je Wert', () => {
+		const c = getC('log(-18446744073709551621 -18446744073709551621)');
+		expect(c.match(/^JUL_LARGE_INTEGER_LITERAL\(integer_\d+, true, 3, UINT32_C\(5\), UINT32_C\(0\), UINT32_C\(1\)\);$/gm)).to.have.length(1);
+	});
+	it('Ein Integer liegt nur ohne Kennung, wenn sein Typ in 64 Bit passt', () => {
+		const getParameter = (type: string): string | undefined => /^static bool f_\d+\((.*) a_\d+\);$/m.exec(getC(`f = (a: ${type}) => a.greaterInteger(2)\nlog(f(1))`))?.[1];
+		expect(getParameter('Integer')).to.equal('JulValue');
+		expect(getParameter('GreaterInteger(0)')).to.equal('JulValue');
+		expect(getParameter('And(GreaterInteger(-9223372036854775809) LessInteger(9223372036854775808))')).to.equal('int64_t');
+		expect(getParameter('And(GreaterInteger(-9223372036854775809) LessInteger(9223372036854775809))')).to.equal('JulValue');
+		expect(getParameter('And(GreaterInteger(0) LessInteger(10) Not(5))')).to.equal('int64_t');
+	});
+	it('Verglichen wird ohne Aufruf, wenn beide Integer in 64 Bit passen', () => {
+		expect(getC('f = (a: And(GreaterInteger(0) LessInteger(10))) => a.greaterInteger(2)\nlog(f(1))')).to.match(/a_\d+ > INT64_C\(2\)/);
+		expect(getC('f = (a: Integer) => a.greaterInteger(2)\nlog(f(1))')).to.match(/jul_order_integers\(a_\d+, jul_tag_integer\(INT64_C\(2\)\)\) > 0/);
+	});
+	it('Ein Float ist nie eine ganze Zahl, die nur ein Integer sein kann', () => {
+		const code = (literal: string): string => `f = (a: Float) =>\n\ta ?\n\t\t[${literal}] => 1\n\t\t() => 2\nlog(f(0.5f))`;
+		expect(getC(code('4'))).to.match(/a_\d+ == 4\.0/);
+		expect(getC(code('9007199254740992f'))).to.match(/a_\d+ == 9007199254740992\.0/);
+		expect(getC(code('9007199254740992'))).not.to.contain('9007199254740992');
 	});
 	it('Jede Stelle wird gemeldet, eine Folge daraus nicht', () => {
 		expectUnsupported('a = 0.5\nlog(a)\nlog(1.5)', ['1: A fraction', '3: A fraction']);
@@ -154,7 +174,7 @@ describe('createNativeProgram', () => {
 	});
 	it('Ein Funktionswert behält nur, was er verwendet, eine Variable auf oberster Ebene sieht er auch so', () => {
 		const c = getC('top = (a: Integer) :> Integer =>\n\tlog(a)\n\ta\nglobal = top(1)\ncreate = (used: Integer unused: Text) => (b: Integer) => [used global b]\nlog(create(2 §x§)(3))');
-		expect(c).to.match(/ = jul_create_function\(function_\d+, 1, \(JulValue\[\]\)\{jul_tag_integer\(used_\d+\)\}\);/);
+		expect(c).to.match(/ = jul_create_function\(function_\d+, 1, \(JulValue\[\]\)\{jul_retain_tagged\(used_\d+\)\}\);/);
 	});
 	it('Eine lokale Funktion ruft sich über self auf, eine Kopie wäre ein Zyklus', () => {
 		const c = getC('f = (a: Integer) =>\n\tloop = (n: Integer) :> Integer =>\n\t\tn ?\n\t\t\t[0] => 0\n\t\t\t() => loop(n.subtract(1)).add(1)\n\tloop(a)\nlog(f(3))');

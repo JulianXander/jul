@@ -75,7 +75,7 @@ kanonische Integer, denn sie sind als Felder lesbar, und `equal` vergleicht sie.
   es kein `Integer`, so wie `NaN` kein `Float` ist: Branches und jede andere Laufzeitprüfung lehnen
   es ab. Ohne Prüfung fällt es nicht auf.
 
-## Andere Targets (LLVM, WebAssembly)
+## Andere Targets (C, WebAssembly)
 
 Die Invariante ist das übliche Modell für unbeschränkte Ganzzahlen: kleine Werte direkt, große als Bignum (Fixnum und
 Bignum in Lisp, `Integer` in Haskell, Zarith in OCaml, `int` in Python). Nur die Grenze der kleinen Darstellung hängt vom
@@ -84,7 +84,7 @@ Target ab, sie ist im Code nicht sichtbar. Welche Integer auch Floats sind, legt
 | Target | kleine Darstellung | Überlaufprüfung | große Darstellung |
 |---|---|---|---|
 | JS | `number`, \|v\| ≤ 2^53 − 1 | Bereichsvergleich nach der Rechnung | `bigint` |
-| LLVM | `i64` ungeboxt oder getaggt (63 Bit mit Tag-Bit) | `llvm.sadd.with.overflow` | Zeiger auf Bignum |
+| C (native) | `int64_t`, ohne Kennung, wenn der Typ in 64 Bit passt | `__builtin_add_overflow` | Zeiger auf Stellen zur Basis 2^32 |
 | WebAssembly | `i64`, mit WasmGC `i31ref` für getaggte kleine Werte | Vergleich | Bignum im linearen Speicher oder GC-Objekt |
 
 Die Bereichsrechnung ist auf allen Targets der Hebel: Ein Typ mit bekanntem Bereich lässt sich ungeboxt als

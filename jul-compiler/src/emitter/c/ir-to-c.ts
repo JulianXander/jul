@@ -2,7 +2,7 @@ import type { BranchTest, LiteralValue, ValueKind } from '../../checker/branch-d
 import type { IrExpression, IrField, IrFunction, IrListElement, IrSpread, IrStatement, IrVariable } from '../../lowering/ir.js';
 import { withoutConversions } from '../../lowering/ir-util.js';
 import { getResultType, getSingleParameterTypes } from '../../lowering/value-types.js';
-import { builtins, typeArgumentIndexes } from './c-builtins.js';
+import { builtins, integerOrderToC, typeArgumentIndexes } from './c-builtins.js';
 import { AlreadyReportedError, UnsupportedError } from './unsupported.js';
 import {
 	canBePartOfText,
@@ -64,6 +64,7 @@ export class Program {
 	readonly countedGlobals: string[] = [];
 	readonly prototypes: string[] = [];
 	readonly literals = new Map<string, string>();
+	readonly largeIntegers = new Map<bigint, string>();
 	/** Die Schlüssel eines Dictionary-Literals → der Name ihrer Form */
 	readonly shapes = new Map<string, { readonly name: string; readonly keys: readonly string[]; }>();
 	/** Listen im Aufbau: Sie sind noch kein Wert. */
@@ -141,6 +142,14 @@ export class Program {
 		const name = this.createName('text');
 		this.literals.set(text, name);
 		return name;
+	}
+
+	/** Ein Integer aus dem Quellcode, der nicht in 64 Bit passt */
+	getLargeIntegerC(value: bigint): string {
+		const known = this.largeIntegers.get(value);
+		const name = known ?? this.createName('integer');
+		this.largeIntegers.set(value, name);
+		return `jul_tag_large_integer(JUL_LARGE_INTEGER(${name}))`;
 	}
 
 	getTextC(text: string): string {
@@ -502,7 +511,7 @@ function expressionToC(expression: IrExpression, body: Body, block: Block): CVal
 	const { program } = body;
 	switch (expression.kind) {
 		case 'constant':
-			return constantToC(expression.value);
+			return constantToC(expression.value, program);
 		case 'text':
 			return textToC(expression.parts, body, block);
 		case 'variable': {
@@ -627,18 +636,18 @@ function expressionToC(expression: IrExpression, body: Body, block: Block): CVal
 	}
 }
 
-function constantToC(value: undefined | boolean | bigint | number): CValue {
+function constantToC(value: undefined | boolean | bigint | number, program: Program): CValue {
 	switch (typeof value) {
 		case 'undefined':
 			return emptyValue;
 		case 'boolean':
 			return { c: String(value), representation: 'boolean' };
 		case 'bigint':
-			return { c: integerToC(value), representation: 'integer' };
+			return integerToC(value, program);
 		case 'number':
 			// 1f ist derselbe Wert wie 1.
 			if (Number.isSafeInteger(value)) {
-				return { c: integerToC(BigInt(value)), representation: 'integer' };
+				return integerToC(BigInt(value), program);
 			}
 			return { c: floatToC(value), representation: 'float' };
 	}
@@ -652,14 +661,18 @@ function floatToC(value: number): string {
 		: `${text}.0`;
 }
 
-function integerToC(value: bigint): string {
+function integerToC(value: bigint, program: Program): CValue {
 	if (BigInt.asIntN(64, value) !== value) {
-		throw new UnsupportedError(`the integer ${value} outside of 64 bits`);
+		const c = program.getLargeIntegerC(value);
+		return { c: c, representation: 'tagged', owned: c };
 	}
-	// Das Minus gehört in C nicht zum Literal, 9223372036854775808 allein wäre zu groß.
-	return value === -(2n ** 63n)
-		? 'INT64_MIN'
-		: `INT64_C(${value})`;
+	return {
+		// Das Minus gehört in C nicht zum Literal, 9223372036854775808 allein wäre zu groß.
+		c: value === -(2n ** 63n)
+			? 'INT64_MIN'
+			: `INT64_C(${value})`,
+		representation: 'integer',
+	};
 }
 
 function textToC(parts: readonly (string | IrExpression)[], body: Body, block: Block): CValue {
@@ -970,7 +983,11 @@ function testToC(test: BranchTest, value: CValue, program: Program): string {
 			if (!['tagged', 'integer', 'float'].includes(value.representation)) {
 				return 'false';
 			}
-			const compareC = `${withRepresentation(value, family)} ${relation === 'greater' ? '>' : '<'} ${withRepresentation(constantToC(bound as bigint | number), family)}`;
+			const operator = relation === 'greater' ? '>' : '<';
+			const boundValue = constantToC(bound as bigint | number, program);
+			const compareC = family === 'integer'
+				? integerOrderToC(value, operator, boundValue)
+				: `${withRepresentation(value, family)} ${operator} ${withRepresentation(boundValue, family)}`;
 			return test.guarded
 				? bothOf(valueKindsTestToC(family === 'integer' ? numberKinds : ['number'], [], value), compareC)
 				: compareC;
@@ -1019,7 +1036,9 @@ function numberTestToC(kinds: readonly ValueKind[], otherKinds: readonly ValueKi
 		return 'false';
 	}
 	if (!otherKinds.some(kind => numberKinds.includes(kind))) {
-		return anyOf([hasRepresentation(value, 'integer'), hasRepresentation(value, 'float')]);
+		return representation === 'tagged'
+			? `jul_is_number(${value.c})`
+			: 'true';
 	}
 	return `${kinds.includes('number') ? 'jul_is_float' : 'jul_is_large_integer'}(${withRepresentation(value, 'tagged')})`;
 }
@@ -1027,10 +1046,19 @@ function numberTestToC(kinds: readonly ValueKind[], otherKinds: readonly ValueKi
 function literalTestToC(literal: LiteralValue | undefined, value: CValue, program: Program): string {
 	const constant = typeof literal === 'string'
 		? textLiteralToC(literal, program)
-		: constantToC(literal);
+		: constantToC(literal, program);
+	if (constant.representation === 'tagged') {
+		// Ein Integer, der nicht in 64 Bit passt
+		return value.representation === 'tagged'
+			? `jul_values_equal(${value.c}, ${constant.c})`
+			: 'false';
+	}
 	const representation = constant.representation as UntaggedRepresentation;
 	if (representation === 'integer' && value.representation === 'float') {
-		return `${value.c} == ${Number(literal)}.0`;
+		// Eine größere ganze Zahl ist entweder ein Float oder ein Integer.
+		return Number.isSafeInteger(Number(literal))
+			? `${value.c} == ${Number(literal)}.0`
+			: 'false';
 	}
 	const scalarC = scalarOf(value, representation);
 	return scalarC === undefined

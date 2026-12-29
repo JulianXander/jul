@@ -10,6 +10,22 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Große Integer in nativen Programmen (29.12.2026)
+
+- **Angenommen** (umgesetzt, `emitter/c/`, `runtime.c`). Integer ist auch nativ unbeschränkt. Bis 64 Bit liegt die Zahl direkt im Wert, darüber
+  verweist er auf ein Objekt mit ihren Stellen zur Basis 2^32. Was in 64 Bit passt, liegt nie als Objekt, sonst müsste jeder Vergleich beide
+  Formen kennen.
+- **Der Typ entscheidet:** Nur wenn sein Bereich in 64 Bit passt, ist ein Integer ein `int64_t`. Sonst ist er ein Wert mit Kennung, derselbe
+  wie bei `Any` und in Listen.
+- **Kosten:** Reine Rekursion und Schleifen über unbeschränkte Integer brauchen unter Windows x64 etwa doppelt so lang wie mit `int64_t` und
+  Abbruch bei Überlauf (`fibonacci(40)` 0,9 s statt 0,45 s, eine Summe über 200 Millionen Schritte 0,55 s statt 0,2 s).
+- **Verworfen: ein Wort mit Kennungsbit** (63 Bit oder Zeiger), eine eigene Darstellung nur für Integer. Unter Windows wäre die Rekursion um gut
+  40 % schneller, weil 16 Bytes dort über den Speicher übergeben werden. Mit der Aufrufregel von Linux, die sie in Registern übergibt, sind beide
+  gleich schnell, nur eine reine Schleife ist mit dem Wort um ein Drittel schneller. Das wiegt eine weitere Darstellung samt Umwandlungen nicht auf.
+  Gemessen in C von Hand unter x64, auf ARM noch nicht.
+- **Verworfen: eine fertige Bibliothek** (GMP). Sie müsste für jedes Ziel mitgebaut werden. Multiplikation, Division und Umwandlung in Text
+  brauchen hier quadratisch viele Schritte, das merkt man erst bei Zahlen mit Tausenden Stellen.
+
 ## Float und Error in nativen Programmen (29.12.2026)
 
 - **Angenommen** (umgesetzt, `emitter/c/`, `runtime.c`). Ein Float ist ein `double`, ein Error ein Objekt mit seiner Meldung.
@@ -67,7 +83,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   Zwischendarstellung. Verworfen: jeder Wert mit Kennung, dann kostet jede Rechnung ein Aus- und Einpacken.
 - **Eine C-Datei für das ganze Projekt, nur mit erreichten Funktionen.** Was niemand aufruft, muss sich nicht übersetzen lassen.
 - **Was noch nicht geht, ist ein Fehler an seiner Stelle** (JUL3189), alle auf einmal und ohne Folgefehler. Nie falsch weiterrechnen: Ein Überlauf
-  über 64 Bit bricht das Programm ab, bis es große Integer gibt.
+  über 64 Bit bricht das Programm nicht ab, die Zahl wird zu einem Objekt (siehe „Große Integer in nativen Programmen“).
 - **Jeder Aufruf ist eine eigene C-Anweisung,** C legt die Reihenfolge von Argumenten nicht fest.
 - **Fehler im Code halten den Build auf,** anders als in JS. Ein falscher Typ wäre ein falscher Speicherzugriff.
 - **Betriebssystem und Prozessor stehen in der Config,** ohne Vorgabe. Sonst hinge das Ergebnis vom Rechner ab, der baut.

@@ -38,7 +38,7 @@ export interface GeneratedDifference {
 export interface GeneratedComparison {
 	/** Programme ohne Fehler im Code */
 	readonly validCount: number;
-	/** Davon die, die sich für native übersetzen lassen und keine großen Integer brauchen */
+	/** Davon die, die sich für native übersetzen lassen */
 	readonly comparedCount: number;
 	readonly differences: readonly GeneratedDifference[];
 }
@@ -162,17 +162,12 @@ export function compareGenerated(seed: number, seconds: number, folderPath: stri
 	mkdirSync(folderPath, { recursive: true });
 	writeFileSync(join(folderPath, 'program.c'), combinePrograms(programs));
 	const programPath = resolve(compileC(folderPath, getOwnMachine(), { checkLeaks: true, isOptimized: false }));
-	let overflowCount = 0;
 	const differences = programs.flatMap(({ code, expected }, index): GeneratedDifference[] => {
 		const { stdout, stderr, status, signal } = spawnSync(programPath, [String(index)], { encoding: 'utf8', timeout: 20000 });
 		const actual = `${stdout}${stderr}${status ? '' : signal ?? ''}`.trimEnd();
-		if (stderr.includes('integers outside of 64 bits')) {
-			overflowCount++;
-			return [];
-		}
 		return isSameOutput(expected.trimEnd(), actual)
 			? []
 			: [{ code: code, expected: expected, actual: actual }];
 	});
-	return { validCount: validCount, comparedCount: programs.length - overflowCount, differences: [...exceptions, ...differences] };
+	return { validCount: validCount, comparedCount: programs.length, differences: [...exceptions, ...differences] };
 }

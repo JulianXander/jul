@@ -2,7 +2,7 @@
  * Die Laufzeit nativer Programme. Der Compiler bindet sie am Anfang des erzeugten C ein (emitter/c/native-program.ts), es gibt
  * deshalb keine Header-Datei.
  *
- * Speicher: Texte, Listen, Dictionaries, Funktionen und Errors zählen, wie viele Stellen auf sie verweisen, und verschwinden mit der letzten.
+ * Speicher: Große Integer, Texte, Listen, Dictionaries, Funktionen und Errors zählen, wie viele Stellen auf sie verweisen, und verschwinden mit der letzten.
  * Sie sind unveränderlich und enthalten nur, was es vor ihnen gab, Zyklen entstehen also nicht. Eine Funktion, die sich selbst
  * aufruft, verwendet dafür self und keine Kopie ihres eigenen Werts.
  * - Argumente sind geliehen: Der Aufrufer behält seinen Verweis, bis der Aufruf fertig ist.
@@ -36,7 +36,15 @@
 typedef unsigned char JulEmpty;
 #define JUL_EMPTY ((JulEmpty)0)
 
-typedef enum JulKind { JUL_KIND_TEXT, JUL_KIND_LIST, JUL_KIND_SHAPE, JUL_KIND_DICTIONARY, JUL_KIND_FUNCTION, JUL_KIND_ERROR } JulKind;
+typedef enum JulKind {
+	JUL_KIND_LARGE_INTEGER,
+	JUL_KIND_TEXT,
+	JUL_KIND_LIST,
+	JUL_KIND_SHAPE,
+	JUL_KIND_DICTIONARY,
+	JUL_KIND_FUNCTION,
+	JUL_KIND_ERROR
+} JulKind;
 
 /* Der Anfang jedes Werts, der eigenen Speicher hat */
 typedef struct JulObject {
@@ -52,6 +60,21 @@ typedef struct JulObject {
 } JulObject;
 
 #define JUL_STATIC INT64_C(-1)
+
+/* Ein Integer, der nicht in 64 Bit passt. Was passt, liegt nie so: Derselbe Wert hat immer dieselbe Form. */
+typedef struct JulLargeInteger {
+	JulObject object;
+	bool isNegative;
+	int64_t length;
+	/* Der Betrag zur Basis 2^32, die niedrigste Stelle zuerst, die höchste ist nicht 0 */
+	uint32_t digits[];
+} JulLargeInteger;
+
+/* Ein großer Integer aus dem Quellcode */
+#define JUL_LARGE_INTEGER_LITERAL(name, isNegative, count, ...) \
+	static struct { JulObject object; bool negative; int64_t length; uint32_t digits[count]; } name = \
+		{ { { JUL_STATIC }, JUL_KIND_LARGE_INTEGER, 0 }, isNegative, count, { __VA_ARGS__ } }
+#define JUL_LARGE_INTEGER(name) ((JulLargeInteger *)&(name))
 
 /* UTF-8, ohne 0 am Ende */
 typedef struct JulText {
@@ -71,13 +94,14 @@ struct JulDictionary;
 struct JulFunction;
 struct JulError;
 
-/* Ab JUL_TAG_TEXT hat der Wert eigenen Speicher. */
+/* Ab JUL_TAG_LARGE_INTEGER hat der Wert eigenen Speicher, siehe jul_is_counted. */
 typedef enum JulTag {
 	JUL_TAG_EMPTY,
 	JUL_TAG_BOOLEAN,
 	/* Auch jede ganze Zahl bis ±JUL_MAX_SAFE_INTEGER, die aus einem Float kommt: Derselbe Wert hat immer dieselbe Kennung. */
 	JUL_TAG_INTEGER,
 	JUL_TAG_FLOAT,
+	JUL_TAG_LARGE_INTEGER,
 	JUL_TAG_TEXT,
 	JUL_TAG_LIST,
 	JUL_TAG_DICTIONARY,
@@ -93,6 +117,7 @@ typedef struct JulValue {
 		int64_t integer;
 		double floating;
 		JulObject *object;
+		JulLargeInteger *largeInteger;
 		JulText *text;
 		struct JulList *list;
 		struct JulDictionary *dictionary;
@@ -100,6 +125,10 @@ typedef struct JulValue {
 		struct JulError *error;
 	} value;
 } JulValue;
+
+static bool jul_is_counted(JulValue value) {
+	return value.tag >= JUL_TAG_LARGE_INTEGER;
+}
 
 /* Nie leer, das ist Empty. */
 typedef struct JulList {
@@ -279,7 +308,7 @@ static void jul_release_part(JulObject *object, JulObject **toFree) {
 
 static void jul_release_parts(const JulValue *values, int64_t count, JulObject **toFree) {
 	for (int64_t index = 0; index < count; index++) {
-		if (values[index].tag >= JUL_TAG_TEXT) {
+		if (jul_is_counted(values[index])) {
 			jul_release_part(values[index].value.object, toFree);
 		}
 	}
@@ -293,6 +322,7 @@ static __attribute__((noinline)) void jul_free_object(JulObject *object) {
 		JulObject *current = toFree;
 		toFree = current->nextToFree;
 		switch (current->kind) {
+			case JUL_KIND_LARGE_INTEGER:
 			case JUL_KIND_TEXT:
 				break;
 			case JUL_KIND_LIST: {
@@ -382,14 +412,14 @@ JUL_DEFINE_OBJECT_REFERENCE(function, JulFunction)
 JUL_DEFINE_OBJECT_REFERENCE(error, JulError)
 
 static JulValue jul_retain_tagged(JulValue value) {
-	if (value.tag >= JUL_TAG_TEXT) {
+	if (jul_is_counted(value)) {
 		jul_retain_object(value.value.object);
 	}
 	return value;
 }
 
 static void jul_release_tagged(JulValue value) {
-	if (value.tag >= JUL_TAG_TEXT) {
+	if (jul_is_counted(value)) {
 		jul_release_object(value.value.object);
 	}
 }
@@ -420,6 +450,10 @@ static JulValue jul_tag_float(double value) {
 		: (JulValue){ .tag = JUL_TAG_FLOAT, .value.floating = value };
 }
 
+static JulValue jul_tag_large_integer(JulLargeInteger *value) {
+	return (JulValue){ .tag = JUL_TAG_LARGE_INTEGER, .value.largeInteger = value };
+}
+
 static JulValue jul_tag_text(JulText *value) {
 	return (JulValue){ .tag = JUL_TAG_TEXT, .value.text = value };
 }
@@ -440,14 +474,20 @@ static JulValue jul_tag_error(JulError *value) {
 	return (JulValue){ .tag = JUL_TAG_ERROR, .value.error = value };
 }
 
+/* Ein Integer, der kein Float ist */
 static bool jul_is_large_integer(JulValue value) {
-	return value.tag == JUL_TAG_INTEGER
-		&& (value.value.integer > JUL_MAX_SAFE_INTEGER || value.value.integer < -JUL_MAX_SAFE_INTEGER);
+	return value.tag == JUL_TAG_LARGE_INTEGER
+		|| (value.tag == JUL_TAG_INTEGER
+			&& (value.value.integer > JUL_MAX_SAFE_INTEGER || value.value.integer < -JUL_MAX_SAFE_INTEGER));
 }
 
 static bool jul_is_float(JulValue value) {
 	return value.tag == JUL_TAG_FLOAT
 		|| (value.tag == JUL_TAG_INTEGER && !jul_is_large_integer(value));
+}
+
+static bool jul_is_number(JulValue value) {
+	return value.tag == JUL_TAG_INTEGER || value.tag == JUL_TAG_FLOAT || value.tag == JUL_TAG_LARGE_INTEGER;
 }
 
 static void jul_expect_tag(JulValue value, JulTag tag) {
@@ -507,42 +547,348 @@ static JulError *jul_untag_error(JulValue value) {
 
 /* --- Integer --- */
 
-/* Integer ist in JUL unbeschränkt, hier gibt es nur 64 Bit. Lieber abbrechen als falsch rechnen. */
-static _Noreturn void jul_integer_overflow(void) {
-	jul_abort_with("integers outside of 64 bits are not supported for platform native yet");
+/*
+ * Integer ist in JUL unbeschränkt. Bis 64 Bit liegt er direkt im Wert, darüber ist er ein JulLargeInteger. Ist der Bereich laut Typ
+ * kleiner, rechnet das Programm mit int64_t (emitter/c/value-representation.ts).
+ */
+
+/* Zahlen bis 64 Bit haben so viele Stellen zur Basis 2^32. */
+#define JUL_SMALL_LENGTH 2
+
+/* Der Betrag samt Vorzeichen, gleich für beide Formen */
+typedef struct JulIntegerView {
+	bool isNegative;
+	int64_t length;
+	const uint32_t *digits;
+	/* Hierher verweist digits, wenn der Wert in 64 Bit passt. */
+	uint32_t smallDigits[JUL_SMALL_LENGTH];
+} JulIntegerView;
+
+/* Ohne die Nullen an den höchsten Stellen */
+static int64_t jul_trim_digits(const uint32_t *digits, int64_t length) {
+	while (length > 0 && digits[length - 1] == 0) {
+		length--;
+	}
+	return length;
 }
 
-static int64_t jul_add(int64_t first, int64_t second) {
-	int64_t result;
-	if (__builtin_add_overflow(first, second, &result)) {
-		jul_integer_overflow();
+static void jul_view_integer(JulValue value, JulIntegerView *view) {
+	if (value.tag == JUL_TAG_LARGE_INTEGER) {
+		view->isNegative = value.value.largeInteger->isNegative;
+		view->length = value.value.largeInteger->length;
+		view->digits = value.value.largeInteger->digits;
+		return;
 	}
-	return result;
+	int64_t integer = jul_untag_integer(value);
+	/* Ohne Vorzeichen gerechnet hat auch die kleinste Zahl einen Betrag. */
+	uint64_t magnitude = integer < 0 ? 0 - (uint64_t)integer : (uint64_t)integer;
+	view->isNegative = integer < 0;
+	view->smallDigits[0] = (uint32_t)magnitude;
+	view->smallDigits[1] = (uint32_t)(magnitude >> 32);
+	view->digits = view->smallDigits;
+	view->length = jul_trim_digits(view->smallDigits, JUL_SMALL_LENGTH);
 }
 
-static int64_t jul_subtract(int64_t first, int64_t second) {
-	int64_t result;
-	if (__builtin_sub_overflow(first, second, &result)) {
-		jul_integer_overflow();
-	}
-	return result;
+static JulLargeInteger *jul_allocate_large_integer(bool isNegative, int64_t length) {
+	JulLargeInteger *integer = jul_allocate(JUL_KIND_LARGE_INTEGER, sizeof(JulLargeInteger) + (size_t)length * sizeof(uint32_t));
+	integer->isNegative = isNegative;
+	integer->length = length;
+	return integer;
 }
 
-static int64_t jul_multiply(int64_t first, int64_t second) {
-	int64_t result;
-	if (__builtin_mul_overflow(first, second, &result)) {
-		jul_integer_overflow();
+/* Bringt das Ergebnis einer Rechnung in die Form, die sein Wert verlangt. Übernimmt integer. */
+static JulValue jul_finish_integer(JulLargeInteger *integer) {
+	integer->length = jul_trim_digits(integer->digits, integer->length);
+	if (integer->length <= JUL_SMALL_LENGTH) {
+		uint64_t magnitude = 0;
+		for (int64_t index = integer->length - 1; index >= 0; index--) {
+			magnitude = magnitude << 32 | integer->digits[index];
+		}
+		bool isNegative = integer->isNegative;
+		if (magnitude <= (uint64_t)INT64_MAX + (isNegative ? 1 : 0)) {
+			jul_release_object(&integer->object);
+			return jul_tag_integer((int64_t)(isNegative ? 0 - magnitude : magnitude));
+		}
 	}
-	return result;
+	return jul_tag_large_integer(integer);
+}
+
+static int jul_order_magnitudes(const JulIntegerView *first, const JulIntegerView *second) {
+	if (first->length != second->length) {
+		return first->length > second->length ? 1 : -1;
+	}
+	for (int64_t index = first->length - 1; index >= 0; index--) {
+		if (first->digits[index] != second->digits[index]) {
+			return first->digits[index] > second->digits[index] ? 1 : -1;
+		}
+	}
+	return 0;
+}
+
+static __attribute__((noinline)) int jul_order_large_integers(JulValue first, JulValue second) {
+	JulIntegerView firstView;
+	JulIntegerView secondView;
+	jul_view_integer(first, &firstView);
+	jul_view_integer(second, &secondView);
+	if (firstView.isNegative != secondView.isNegative) {
+		return firstView.isNegative ? -1 : 1;
+	}
+	int order = jul_order_magnitudes(&firstView, &secondView);
+	return firstView.isNegative ? -order : order;
+}
+
+/* Größer als 0, wenn first größer ist, 0 bei gleichen Zahlen */
+static int jul_order_integers(JulValue first, JulValue second) {
+	return first.tag == JUL_TAG_INTEGER && second.tag == JUL_TAG_INTEGER
+		? (first.value.integer > second.value.integer) - (first.value.integer < second.value.integer)
+		: jul_order_large_integers(first, second);
+}
+
+static JulValue jul_add_magnitudes(const JulIntegerView *first, const JulIntegerView *second, bool isNegative) {
+	const JulIntegerView *longer = first->length >= second->length ? first : second;
+	const JulIntegerView *shorter = longer == first ? second : first;
+	JulLargeInteger *result = jul_allocate_large_integer(isNegative, longer->length + 1);
+	uint64_t carry = 0;
+	for (int64_t index = 0; index < longer->length; index++) {
+		carry += (uint64_t)longer->digits[index] + (index < shorter->length ? shorter->digits[index] : 0);
+		result->digits[index] = (uint32_t)carry;
+		carry >>= 32;
+	}
+	result->digits[longer->length] = (uint32_t)carry;
+	return jul_finish_integer(result);
+}
+
+/* larger ist mindestens so groß wie smaller. */
+static JulValue jul_subtract_magnitudes(const JulIntegerView *larger, const JulIntegerView *smaller, bool isNegative) {
+	JulLargeInteger *result = jul_allocate_large_integer(isNegative, larger->length);
+	uint64_t borrow = 0;
+	for (int64_t index = 0; index < larger->length; index++) {
+		uint64_t difference = (uint64_t)larger->digits[index] - (index < smaller->length ? smaller->digits[index] : 0) - borrow;
+		result->digits[index] = (uint32_t)difference;
+		borrow = difference >> 63;
+	}
+	return jul_finish_integer(result);
+}
+
+static __attribute__((noinline)) JulValue jul_add_large(JulValue first, JulValue second, bool isSubtraction) {
+	JulIntegerView firstView;
+	JulIntegerView secondView;
+	jul_view_integer(first, &firstView);
+	jul_view_integer(second, &secondView);
+	bool isSecondNegative = secondView.isNegative != isSubtraction;
+	if (firstView.isNegative == isSecondNegative) {
+		return jul_add_magnitudes(&firstView, &secondView, isSecondNegative);
+	}
+	return jul_order_magnitudes(&firstView, &secondView) >= 0
+		? jul_subtract_magnitudes(&firstView, &secondView, firstView.isNegative)
+		: jul_subtract_magnitudes(&secondView, &firstView, isSecondNegative);
+}
+
+static JulValue jul_add(JulValue first, JulValue second) {
+	int64_t result;
+	return first.tag == JUL_TAG_INTEGER && second.tag == JUL_TAG_INTEGER
+		&& !__builtin_add_overflow(first.value.integer, second.value.integer, &result)
+		? jul_tag_integer(result)
+		: jul_add_large(first, second, false);
+}
+
+static JulValue jul_subtract(JulValue first, JulValue second) {
+	int64_t result;
+	return first.tag == JUL_TAG_INTEGER && second.tag == JUL_TAG_INTEGER
+		&& !__builtin_sub_overflow(first.value.integer, second.value.integer, &result)
+		? jul_tag_integer(result)
+		: jul_add_large(first, second, true);
+}
+
+static __attribute__((noinline)) JulValue jul_multiply_large(JulValue first, JulValue second) {
+	JulIntegerView firstView;
+	JulIntegerView secondView;
+	jul_view_integer(first, &firstView);
+	jul_view_integer(second, &secondView);
+	JulLargeInteger *result = jul_allocate_large_integer(firstView.isNegative != secondView.isNegative, firstView.length + secondView.length);
+	memset(result->digits, 0, (size_t)result->length * sizeof(uint32_t));
+	for (int64_t firstIndex = 0; firstIndex < firstView.length; firstIndex++) {
+		uint64_t carry = 0;
+		for (int64_t secondIndex = 0; secondIndex < secondView.length; secondIndex++) {
+			carry += (uint64_t)firstView.digits[firstIndex] * secondView.digits[secondIndex] + result->digits[firstIndex + secondIndex];
+			result->digits[firstIndex + secondIndex] = (uint32_t)carry;
+			carry >>= 32;
+		}
+		result->digits[firstIndex + secondView.length] = (uint32_t)carry;
+	}
+	return jul_finish_integer(result);
+}
+
+static JulValue jul_multiply(JulValue first, JulValue second) {
+	int64_t result;
+	return first.tag == JUL_TAG_INTEGER && second.tag == JUL_TAG_INTEGER
+		&& !__builtin_mul_overflow(first.value.integer, second.value.integer, &result)
+		? jul_tag_integer(result)
+		: jul_multiply_large(first, second);
+}
+
+/* Teilt digits an Ort und Stelle und liefert den Rest. */
+static uint32_t jul_divide_by_digit(uint32_t *digits, int64_t length, uint32_t divisor) {
+	uint64_t rest = 0;
+	for (int64_t index = length - 1; index >= 0; index--) {
+		rest = rest << 32 | digits[index];
+		digits[index] = (uint32_t)(rest / divisor);
+		rest %= divisor;
+	}
+	return (uint32_t)rest;
+}
+
+/*
+ * Der Rest der schriftlichen Division (Knuth, The Art of Computer Programming, Band 2, 4.3.1, Algorithmus D). rest enthält den Dividenden,
+ * darüber eine Stelle mit 0, danach den Rest. Beide sind so weit verschoben, dass das höchste Bit des Divisors gesetzt ist. Er hat
+ * mindestens zwei Stellen, der Dividend nicht weniger.
+ */
+static void jul_reduce_digits(uint32_t *rest, int64_t restLength, const uint32_t *divisor, int64_t divisorLength) {
+	uint64_t highest = divisor[divisorLength - 1];
+	uint64_t next = divisor[divisorLength - 2];
+	for (int64_t offset = restLength - divisorLength - 1; offset >= 0; offset--) {
+		uint32_t *part = &rest[offset];
+		uint64_t top = (uint64_t)part[divisorLength] << 32 | part[divisorLength - 1];
+		/* Die nächste Stelle des Quotienten, geschätzt aus den höchsten Stellen. Danach ist sie höchstens um 1 zu groß. */
+		uint64_t quotient = top / highest;
+		uint64_t remainder = top % highest;
+		while (quotient > UINT32_MAX || quotient * next > (remainder << 32 | part[divisorLength - 2])) {
+			quotient--;
+			remainder += highest;
+			if (remainder > UINT32_MAX) {
+				break;
+			}
+		}
+		uint64_t carry = 0;
+		uint64_t borrow = 0;
+		for (int64_t index = 0; index < divisorLength; index++) {
+			carry += quotient * divisor[index];
+			uint64_t difference = (uint64_t)part[index] - (uint32_t)carry - borrow;
+			part[index] = (uint32_t)difference;
+			borrow = difference >> 63;
+			carry >>= 32;
+		}
+		/* Die höchste Stelle ist danach 0 und wird nicht mehr gelesen. */
+		if (((uint64_t)part[divisorLength] - carry - borrow) >> 63) {
+			/* Die Schätzung war um 1 zu groß. */
+			carry = 0;
+			for (int64_t index = 0; index < divisorLength; index++) {
+				carry += (uint64_t)part[index] + divisor[index];
+				part[index] = (uint32_t)carry;
+				carry >>= 32;
+			}
+		}
+	}
+}
+
+/* Schreibt source um shift Bits (0 bis 31) nach links verschoben nach target, mit einer Stelle mehr. */
+static void jul_shift_digits(uint32_t *target, const uint32_t *source, int64_t length, int shift) {
+	uint64_t carry = 0;
+	for (int64_t index = 0; index < length; index++) {
+		carry |= (uint64_t)source[index] << shift;
+		target[index] = (uint32_t)carry;
+		carry >>= 32;
+	}
+	target[length] = (uint32_t)carry;
+}
+
+static __attribute__((noinline)) JulValue jul_modulo_large(JulValue dividend, JulValue divisor) {
+	JulIntegerView dividendView;
+	JulIntegerView divisorView;
+	jul_view_integer(dividend, &dividendView);
+	jul_view_integer(divisor, &divisorView);
+	int64_t divisorLength = divisorView.length;
+	if (jul_order_magnitudes(&dividendView, &divisorView) < 0) {
+		return jul_retain_tagged(dividend);
+	}
+	JulLargeInteger *result = jul_allocate_large_integer(dividendView.isNegative, dividendView.length + 1);
+	if (divisorLength == 1) {
+		memcpy(result->digits, dividendView.digits, (size_t)dividendView.length * sizeof(uint32_t));
+		result->digits[0] = jul_divide_by_digit(result->digits, dividendView.length, divisorView.digits[0]);
+		result->length = 1;
+		return jul_finish_integer(result);
+	}
+	int shift = __builtin_clz(divisorView.digits[divisorLength - 1]);
+	uint32_t *shiftedDivisor = jul_allocate_bytes((size_t)(divisorLength + 1) * sizeof(uint32_t));
+	jul_shift_digits(shiftedDivisor, divisorView.digits, divisorLength, shift);
+	jul_shift_digits(result->digits, dividendView.digits, dividendView.length, shift);
+	jul_reduce_digits(result->digits, result->length, shiftedDivisor, divisorLength);
+	free(shiftedDivisor);
+	/* Der Rest ist kleiner als der Divisor. Zurück um shift Bits. */
+	for (int64_t index = 0; index < divisorLength; index++) {
+		uint64_t pair = (uint64_t)(index + 1 < divisorLength ? result->digits[index + 1] : 0) << 32 | result->digits[index];
+		result->digits[index] = (uint32_t)(pair >> shift);
+	}
+	result->length = divisorLength;
+	return jul_finish_integer(result);
 }
 
 /* Das Vorzeichen folgt dem Dividenden. Bei -1 liefe die Division des Prozessors über, der Rest ist immer 0. */
-static int64_t jul_modulo(int64_t dividend, int64_t divisor) {
-	return divisor == -1 ? 0 : dividend % divisor;
+static JulValue jul_modulo(JulValue dividend, JulValue divisor) {
+	return dividend.tag == JUL_TAG_INTEGER && divisor.tag == JUL_TAG_INTEGER
+		? jul_tag_integer(divisor.value.integer == -1 ? 0 : dividend.value.integer % divisor.value.integer)
+		: jul_modulo_large(dividend, divisor);
 }
 
-static int64_t jul_max(int64_t first, int64_t second) {
-	return first > second ? first : second;
+static JulValue jul_max_integer(JulValue first, JulValue second) {
+	return jul_retain_tagged(jul_order_integers(first, second) > 0 ? first : second);
+}
+
+/* Beliebig viele Operanden, von links nach rechts verrechnet */
+static JulValue jul_combine_integers(JulValue (*combine)(JulValue first, JulValue second), int64_t count, const JulValue *integers) {
+	JulValue result = jul_retain_tagged(integers[0]);
+	for (int64_t index = 1; index < count; index++) {
+		jul_assign_tagged(&result, combine(result, integers[index]));
+	}
+	return result;
+}
+
+/* Für Positionen und Anzahlen: Was nicht in 64 Bit passt, liegt hinter jedem Ende. */
+static int64_t jul_clamp_integer(JulValue value) {
+	return value.tag == JUL_TAG_LARGE_INTEGER
+		? value.value.largeInteger->isNegative ? INT64_MIN : INT64_MAX
+		: jul_untag_integer(value);
+}
+
+/* Der nächste Float, in der Mitte zwischen zweien der gerade. Unendlich, wenn der Betrag zu groß ist. */
+static double jul_integer_to_float(JulValue value) {
+	if (value.tag == JUL_TAG_INTEGER) {
+		return (double)value.value.integer;
+	}
+	JulIntegerView view;
+	jul_view_integer(value, &view);
+	/* Die höchsten 64 Bit, mehr als ein Float hat. Vom Rest zählt nur, ob er 0 ist, das steht im niedrigsten Bit. */
+	int zeroCount = __builtin_clz(view.digits[view.length - 1]);
+	uint64_t highest = 0;
+	bool isInexact = false;
+	int bitCount = 0;
+	for (int64_t index = view.length - 1; index >= 0; index--) {
+		uint32_t digit = view.digits[index];
+		int digitBits = index == view.length - 1 ? 32 - zeroCount : 32;
+		int usedBits = digitBits < 64 - bitCount ? digitBits : 64 - bitCount;
+		if (usedBits > 0) {
+			highest = highest << usedBits | digit >> (digitBits - usedBits);
+			bitCount += usedBits;
+		}
+		isInexact = isInexact || (usedBits < 32 && (digit & (UINT32_MAX >> usedBits >> (32 - digitBits))) != 0);
+	}
+	int64_t exponent = view.length * 32 - zeroCount - bitCount;
+	/* Ab 2^1024 ist der Betrag für jeden Float zu groß. */
+	double magnitude = ldexp((double)(highest | (isInexact ? 1 : 0)), exponent > 2000 ? 2000 : (int)exponent);
+	return view.isNegative ? -magnitude : magnitude;
+}
+
+/* Exakt. Der Betrag ist mindestens 2^63, value also ganzzahlig. */
+static JulValue jul_whole_float_to_integer(double value) {
+	int exponent;
+	/* Ein Float hat 53 Bit. */
+	uint64_t mantissa = (uint64_t)ldexp(frexp(fabs(value), &exponent), DBL_MANT_DIG);
+	int shift = exponent - DBL_MANT_DIG;
+	uint32_t digits[JUL_SMALL_LENGTH] = { (uint32_t)mantissa, (uint32_t)(mantissa >> 32) };
+	JulLargeInteger *result = jul_allocate_large_integer(value < 0, shift / 32 + JUL_SMALL_LENGTH + 1);
+	memset(result->digits, 0, (size_t)result->length * sizeof(uint32_t));
+	jul_shift_digits(&result->digits[shift / 32], digits, JUL_SMALL_LENGTH, shift % 32);
+	return jul_finish_integer(result);
 }
 
 /* --- Text --- */
@@ -659,8 +1005,39 @@ static int64_t jul_print_float(double value, char *buffer) {
 	return end - buffer;
 }
 
+/* So viele Dezimalziffern passen in eine Stelle zur Basis 2^32. */
+#define JUL_CHUNK_DIGITS 9
+#define JUL_CHUNK_BASE 1000000000
 
-/* Die Bytes eines Texts oder einer Zahl. buffer hat JUL_NUMBER_TEXT_SIZE Bytes. */
+/* Der Text gehört dem Aufrufer. */
+static JulText *jul_large_integer_to_text(const JulLargeInteger *value) {
+	size_t size = (size_t)value->length * sizeof(uint32_t);
+	uint32_t *rest = jul_allocate_bytes(size);
+	memcpy(rest, value->digits, size);
+	/* Eine Stelle hat weniger als 10 Dezimalziffern. Geschrieben wird von hinten. */
+	int64_t capacity = value->length * 10 + JUL_CHUNK_DIGITS + 1;
+	char *buffer = jul_allocate_bytes((size_t)capacity);
+	int64_t start = capacity;
+	int64_t length = value->length;
+	while (length > 0) {
+		uint32_t chunk = jul_divide_by_digit(rest, length, JUL_CHUNK_BASE);
+		length = jul_trim_digits(rest, length);
+		for (int index = 0; index < JUL_CHUNK_DIGITS && (length > 0 || chunk > 0); index++) {
+			buffer[--start] = (char)('0' + chunk % 10);
+			chunk /= 10;
+		}
+	}
+	if (value->isNegative) {
+		buffer[--start] = '-';
+	}
+	JulText *text = jul_allocate_text(capacity - start);
+	memcpy(text->bytes, &buffer[start], (size_t)(capacity - start));
+	free(buffer);
+	free(rest);
+	return text;
+}
+
+/* Die Bytes eines Texts oder einer Zahl bis 64 Bit. buffer hat JUL_NUMBER_TEXT_SIZE Bytes. */
 static const char *jul_get_bytes(JulValue part, char *buffer, int64_t *byteLength) {
 	if (part.tag == JUL_TAG_INTEGER) {
 		*byteLength = snprintf(buffer, JUL_NUMBER_TEXT_SIZE, "%" PRId64, part.value.integer);
@@ -675,7 +1052,30 @@ static const char *jul_get_bytes(JulValue part, char *buffer, int64_t *byteLengt
 	return text->bytes;
 }
 
+static JulText *jul_join_texts(const JulValue *parts, int64_t count, const JulText *separator);
+
+/* Dasselbe mit großen Integern. Ihre Länge steht erst fest, wenn der Text da ist. */
+static __attribute__((noinline)) JulText *jul_join_large_integers(const JulValue *parts, int64_t count, const JulText *separator) {
+	JulValue *texts = jul_allocate_bytes((size_t)count * sizeof(JulValue));
+	for (int64_t index = 0; index < count; index++) {
+		texts[index] = parts[index].tag == JUL_TAG_LARGE_INTEGER
+			? jul_tag_text(jul_large_integer_to_text(parts[index].value.largeInteger))
+			: jul_retain_tagged(parts[index]);
+	}
+	JulText *result = jul_join_texts(texts, count, separator);
+	for (int64_t index = 0; index < count; index++) {
+		jul_release_tagged(texts[index]);
+	}
+	free(texts);
+	return result;
+}
+
 static JulText *jul_join_texts(const JulValue *parts, int64_t count, const JulText *separator) {
+	for (int64_t index = 0; index < count; index++) {
+		if (parts[index].tag == JUL_TAG_LARGE_INTEGER) {
+			return jul_join_large_integers(parts, count, separator);
+		}
+	}
 	char buffer[JUL_NUMBER_TEXT_SIZE];
 	int64_t separatorLength = separator ? separator->byteLength : 0;
 	int64_t byteLength = count > 1 ? (count - 1) * separatorLength : 0;
@@ -744,7 +1144,7 @@ static double jul_max_float(double first, double second) {
 }
 
 /* rounding: "down", "up", "towardZero" oder "nearest", bei .5 weg von der Null */
-static int64_t jul_float_to_integer(double value, const JulText *rounding) {
+static JulValue jul_float_to_integer(double value, const JulText *rounding) {
 	double rounded;
 	switch (rounding->bytes[0]) {
 		case 'd': rounded = floor(value); break;
@@ -754,10 +1154,9 @@ static int64_t jul_float_to_integer(double value, const JulText *rounding) {
 		default: jul_unreachable();
 	}
 	/* 2^63 ist die erste Zahl, die nicht mehr passt, -2^63 passt noch. */
-	if (rounded >= 0x1p63 || rounded < -0x1p63) {
-		jul_integer_overflow();
-	}
-	return (int64_t)rounded;
+	return rounded >= 0x1p63 || rounded < -0x1p63
+		? jul_whole_float_to_integer(rounded)
+		: jul_tag_integer((int64_t)rounded);
 }
 
 /* Die Länge des Leerraums am Anfang, wie String.trim in JavaScript ihn versteht */
@@ -886,13 +1285,28 @@ static JulValue jul_parse_integer(const JulText *text) {
 	if (!isValid) {
 		return jul_tag_error(jul_create_error(JUL_TEXT(jul_invalid_integer)));
 	}
-	int64_t value = 0;
-	for (int64_t index = start; index < text->byteLength; index++) {
-		int64_t digit = text->bytes[index] - '0';
-		/* Negativ gerechnet passt auch die kleinste Zahl. */
-		value = jul_subtract(jul_multiply(value, 10), digit);
+	int64_t digitCount = text->byteLength - start;
+	/* Je 9 Dezimalziffern höchstens eine Stelle zur Basis 2^32 */
+	JulLargeInteger *result = jul_allocate_large_integer(isNegative, digitCount / JUL_CHUNK_DIGITS + 1);
+	int64_t length = 0;
+	/* Der erste Teil ist kürzer, wenn die Länge nicht aufgeht. */
+	int64_t chunkEnd = start + (digitCount - 1) % JUL_CHUNK_DIGITS + 1;
+	for (int64_t index = start; index < text->byteLength; chunkEnd += JUL_CHUNK_DIGITS) {
+		uint64_t carry = 0;
+		for (; index < chunkEnd; index++) {
+			carry = carry * 10 + (uint64_t)(text->bytes[index] - '0');
+		}
+		for (int64_t position = 0; position < length; position++) {
+			carry += (uint64_t)result->digits[position] * JUL_CHUNK_BASE;
+			result->digits[position] = (uint32_t)carry;
+			carry >>= 32;
+		}
+		if (carry) {
+			result->digits[length++] = (uint32_t)carry;
+		}
 	}
-	return jul_tag_integer(isNegative ? value : jul_subtract(0, value));
+	result->length = length;
+	return jul_finish_integer(result);
 }
 
 /* --- Liste --- */
@@ -1009,7 +1423,7 @@ static JulValue jul_get_range(JulValue values, int64_t start, int64_t end) {
 }
 
 static JulValue jul_slice(JulValue values, int64_t start, JulValue end) {
-	return jul_get_range(values, start, end.tag == JUL_TAG_EMPTY ? INT64_MAX : jul_untag_integer(end));
+	return jul_get_range(values, start, end.tag == JUL_TAG_EMPTY ? INT64_MAX : jul_clamp_integer(end));
 }
 
 static JulValue jul_flatten(JulValue values) {
@@ -1021,18 +1435,18 @@ static JulValue jul_flatten(JulValue values) {
 	return jul_finish_list(&builder);
 }
 
-static JulValue jul_range(int64_t start, int64_t end) {
-	if (start > end) {
+static JulValue jul_range(JulValue start, JulValue end) {
+	if (jul_order_integers(start, end) > 0) {
 		return jul_tag_empty(JUL_EMPTY);
 	}
-	int64_t length;
-	if (__builtin_sub_overflow(end, start, &length)
-		|| length >= INT64_MAX / (int64_t)sizeof(JulValue) - (int64_t)sizeof(JulList)) {
+	JulValue difference = jul_subtract(end, start);
+	int64_t maxLength = (INT64_MAX - (int64_t)sizeof(JulList)) / (int64_t)sizeof(JulValue);
+	if (difference.tag != JUL_TAG_INTEGER || difference.value.integer >= maxLength) {
 		jul_abort_with("out of memory");
 	}
-	JulList *list = jul_allocate_list(length + 1);
-	for (int64_t index = 0; index <= length; index++) {
-		list->elements[index] = jul_tag_integer(start + index);
+	JulList *list = jul_allocate_list(difference.value.integer + 1);
+	for (int64_t index = 0; index < list->length; index++) {
+		list->elements[index] = jul_add(start, jul_tag_integer(index));
 	}
 	return jul_tag_list(list);
 }
@@ -1641,6 +2055,8 @@ static bool jul_values_equal(JulValue first, JulValue second) {
 			return first.value.integer == second.value.integer;
 		case JUL_TAG_FLOAT:
 			return first.value.floating == second.value.floating;
+		case JUL_TAG_LARGE_INTEGER:
+			return jul_order_integers(first, second) == 0;
 		case JUL_TAG_TEXT:
 			return jul_texts_equal(first.value.text, second.value.text);
 		case JUL_TAG_LIST:
@@ -1756,6 +2172,13 @@ static void jul_add_value(JulTextBuilder *builder, JulValue value, bool isNested
 			if (jul_is_large_integer(value)) {
 				jul_add_characters(builder, "n");
 			}
+			break;
+		}
+		case JUL_TAG_LARGE_INTEGER: {
+			JulText *text = jul_large_integer_to_text(value.value.largeInteger);
+			jul_add_text(builder, text);
+			jul_add_characters(builder, "n");
+			jul_release_text(text);
 			break;
 		}
 		case JUL_TAG_TEXT:

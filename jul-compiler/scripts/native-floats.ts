@@ -1,14 +1,6 @@
-import { spawnSync } from 'child_process';
-import { mkdirSync, writeFileSync } from 'fs';
-import { join, resolve } from 'path';
-import type { ParsedDocuments } from '../src/checker/checker.js';
-import { compileC, getOwnMachine } from '../src/cli/native-build.js';
-import { createNativeProgram } from '../src/emitter/c/native-program.js';
-// Lädt die core-lib für den Checker
-import '../src/project/node-host.js';
-import { createInMemoryHost, loadFile } from '../src/project/project-loader.js';
 import { parseFloat } from '../src/runtime/runtime.js';
 import { createRandom } from '../src/test-util.js';
+import { runNative } from './native-run.js';
 
 /**
  * Vergleicht, wie parseFloat zufällige Zahlen liest und wie sie als Text aussehen. Nativ steht beides in runtime.c, und Fehler darin zeigen
@@ -62,17 +54,7 @@ export function compareFloats(seed: number, count: number, folderPath: string): 
 		'showAll = (texts: List(Text)) => texts.forEach((text = value) => log(show(text)))',
 		...lists.map(list => `showAll([${list.map(text => `§${text}§`).join(' ')}])`),
 	].join('\n');
-	const documents: ParsedDocuments = {};
-	loadFile('main.jul', documents, createInMemoryHost({ 'main.jul': code }));
-	const native = createNativeProgram('main.jul', documents);
-	if (native.type === 'errors') {
-		throw new Error(native.errors.map(({ message }) => message).join('\n'));
-	}
-	mkdirSync(folderPath, { recursive: true });
-	writeFileSync(join(folderPath, 'program.c'), native.c);
-	const programPath = resolve(compileC(folderPath, getOwnMachine(), { checkLeaks: true, isOptimized: false }));
-	const { stdout, stderr } = spawnSync(programPath, [], { encoding: 'utf8', timeout: 20000 });
-	const lines = `${stdout}${stderr}`.split('\n');
+	const lines = runNative(code, folderPath);
 	return texts.flatMap((text, index): FloatDifference[] => {
 		const value = parseFloat(text);
 		const expected = value instanceof Error

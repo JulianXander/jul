@@ -1,0 +1,79 @@
+# Verhindert, dass der Compiler schon alles ausrechnet
+read = (value: Integer) ~> Integer =>
+	log(§read§)
+	value
+one = read(1)
+largest = read(9223372036854775807)
+smallest = read(-9223372036854775808)
+
+# Über 64 Bit hinaus und wieder zurück
+above = largest.add(one)
+below = smallest.subtract(one)
+log(above below above.subtract(one) below.add(one) smallest.multiply(-1) above.multiply(above))
+log(add(largest largest one -5) multiply(largest 4 -4) maxInteger(one above below) maxInteger(below smallest) add(above) maxInteger(below))
+factorial = (n: Integer) :> Integer =>
+	n ?
+		[LessInteger(2)] => 1
+		() => n.multiply(factorial(n.subtract(1)))
+log(factorial(20) factorial(21) factorial(60))
+double = (count: Integer value: Integer) :> Integer =>
+	count ?
+		[0] => value
+		() => double(count.subtract(1) value.add(value))
+power = double(200 1)
+log(power power.subtract(power) power.subtract(power.subtract(5)))
+rest = (dividend: Integer divisor: Integer) =>
+	divisor ?
+		[0] => 0
+		() => dividend.modulo(divisor)
+log(rest(power 1000000007) rest(power.multiply(-1) 1000000007) rest(power above) rest(factorial(60) factorial(30).add(1)))
+log(rest(read(7) above) rest(read(-7) below) rest(smallest -1) rest(smallest above))
+
+# Vergleichen
+log(greaterInteger(above largest) greaterInteger(below smallest) greaterInteger(above power) greaterInteger(power.multiply(-1) below) greaterInteger(above above))
+same = (first: Any second: Any) => equal(first second)
+# Auf zwei Wegen zum selben Wert, einer führt über 64 Bit hinaus
+log(same(above.multiply(-1) largest.multiply(-1).subtract(one)) same(below.add(one) smallest) same(above.subtract(one) largest))
+log(same(above largest.add(one)) same(above below) same(above 9223372036854775808) same(largest above) same([above] [largest.add(1)]))
+describe = (value: Integer) :> Text =>
+	value ?
+		[9223372036854775808] => §2^63§
+		[LessInteger(-9223372036854775809)] => §kleiner als 65 Bit§
+		[GreaterInteger(1000000000000000000000)] => §sehr groß§
+		[GreaterInteger(9007199254740991)] => §kein Float§
+		() => §sonst§
+log([above below below.subtract(1) power largest one].map((value) => describe(value)))
+kind = (value: Or(Text Integer [])) :> Text =>
+	value ?
+		[Text] => §Text§
+		[Integer] => §Integer§
+		() => §Empty§
+log([kind(above) kind(one) kind(§x§) kind(largest) kind([]) kind(power)])
+
+# In Texten, Listen, Records und Funktionen
+log(§a§(above)b§(below)c§ [above [large = power]])
+addTo = (first: Integer) => (value: Integer) :> Integer => value.add(first)
+log([one above].map(addTo(above)))
+log([above below one].sort(
+	(first second) =>
+		first.greaterInteger(second) ?
+			[true] => §greater§
+			() => §less§
+))
+
+# Lesen und umwandeln
+show = (value: Or(Integer Float Error)) =>
+	value ?
+		[Error] => value/message
+		() => §§(value)§
+parse = (text: Text) => show(parseInteger(text))
+log(parse(§123456789012345678901234567890§) parse(§-000000000000000000000000000012§) parse(§-9223372036854775809§) parse(§9223372036854775807§) parse(§-0§) parse(§12a§))
+log(show(rationalToFloat(above)) show(rationalToFloat(power.add(1))) show(rationalToFloat(double(2000 1))) show(rationalToFloat(below)))
+round = (value: Float) => floatToInteger(value §down§)
+log(round(9223372036854775808f) round(-9223372036854775808f) round(-1000000000000000000000000f))
+
+# Als Position
+values = [1 2 3]
+log(range(above above.add(2)) range(above one) range(largest.subtract(1) above) values.slice(below above) values.slice(above) values.slice(one below))
+position = (index: PositiveInteger) => values.getElement(index)
+log(position(3) position(9223372036854775808))

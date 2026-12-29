@@ -1,16 +1,17 @@
 import { getValueKinds, type ValueKind } from '../../checker/branch-dispatch.js';
 import { getErasedType, getUpperBoundChoices, upperBoundsFit } from '../../checker/type-algebra.js';
-import { builtinFloat, builtinInteger, type CompileTimeType } from '../../syntax-tree.js';
+import { builtinFloat, type CompileTimeType, createCompileTimeBoundType, createIntegerLiteral } from '../../syntax-tree.js';
 import { UnsupportedError } from './unsupported.js';
 
 /**
  * Wie ein Wert in C liegt. Das entscheidet sein Typ:
  * - eine eigene, wenn jeder Wert des Typs dieselbe hat (Integer, Text …)
  * - tagged, wenn der Wert seine Darstellung selbst nennen muss (Or(Integer Text), Any). Eine ganze Zahl, die auch ein Float ist, nennt
- *   sich dort immer integer: 1 und 1f sind derselbe Wert.
+ *   sich dort immer integer: 1 und 1f sind derselbe Wert. Auch ein Integer, dessen Typ über 64 Bit hinausreicht, liegt so.
  * - never: Einen solchen Wert gibt es nicht, das Programm kommt hier nicht an.
  */
 export type Representation = UntaggedRepresentation | 'tagged' | 'never';
+/** integer: ein Integer, der laut Typ in 64 Bit passt */
 export type UntaggedRepresentation = 'empty' | 'boolean' | 'integer' | 'float' | 'text' | 'list' | 'dictionary' | 'function' | 'error';
 
 const cTypes: { readonly [representation in Representation]: string; } = {
@@ -51,6 +52,12 @@ export function isTypeOfTypes(type: CompileTimeType | undefined): boolean {
 		&& choices.every(({ julType }) => julType === 'typeOf' || julType === 'type');
 }
 
+/** Was in beide Grenzen passt, ist ein Integer mit 64 Bit. */
+const smallIntegerBounds: readonly CompileTimeType[] = [
+	createCompileTimeBoundType('greater', 'integer', createIntegerLiteral(-(2n ** 63n) - 1n)),
+	createCompileTimeBoundType('less', 'integer', createIntegerLiteral(2n ** 63n)),
+];
+
 function getChoiceRepresentation(choice: CompileTimeType): Representation {
 	const kinds = getValueKinds(choice);
 	if (!kinds) {
@@ -66,7 +73,7 @@ function getChoiceRepresentation(choice: CompileTimeType): Representation {
 	}
 	if ((kinds.has('number') || kinds.has('largeInteger'))
 		&& [...kinds].every(kind => kind === 'number' || kind === 'largeInteger')) {
-		if (upperBoundsFit(choice, builtinInteger)) {
+		if (smallIntegerBounds.every(bound => upperBoundsFit(choice, bound))) {
 			return 'integer';
 		}
 		return upperBoundsFit(choice, builtinFloat)

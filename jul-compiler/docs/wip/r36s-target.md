@@ -54,8 +54,7 @@ Jeder Schritt endet mit etwas, das läuft.
    Zwischendarstellung, aus der C entsteht, ist fertig.
 3. **Ziel `native` in der Config** (erledigt): mit `system` und `processor`, Fehler für `.ts`/`.js`, Fehler im Code halten den Build für dieses
    Ziel auf. `runJs` und alles andere, was es nativ nicht gibt, meldet erst der Build (JUL3189), noch nicht `jul check`.
-4. **Kleinste Sprache nativ** (erledigt): Integer, Boolean, Text, Funktionen, Verzweigung, `log`. Integer mit 64 Bit, bei Überlauf
-   zunächst Abbruch mit Meldung, nicht falsch weiterrechnen. Offen daraus:
+4. **Kleinste Sprache nativ** (erledigt): Integer, Boolean, Text, Funktionen, Verzweigung, `log`. Offen daraus:
    - Ein Stapelüberlauf beendet das Programm ohne Meldung, er soll wie `crash` enden.
    - `checkAssertions`, `jul test` und Coverage gibt es nativ nicht.
 5. **Werte auf dem Heap:** Speicher über Referenzzählung.
@@ -64,7 +63,8 @@ Jeder Schritt endet mit etwas, das läuft.
    - Funktionen als Wert und alle Funktionen der core-lib mit Callback über Listen und Dictionaries (erledigt). Eine core-lib-Funktion mit beliebig
      vielen Argumenten (`add`, `log`) geht noch nicht als Wert.
    - Float und Error (erledigt), mit `parseFloat`, `parseInteger` und `floatToInteger`.
-   - Als Nächstes große Integer, dann Brüche.
+   - Große Integer (erledigt): bis 64 Bit direkt im Wert, darüber als Objekt.
+   - Als Nächstes Brüche.
    - Ganze Importe (`.json`, `.yaml`): in yugioh die häufigste Lücke nach den Tests und `.ts`-Importen.
    - Zu messen an `engine-bench`: ob große Dictionaries einen Index über ihre Schlüssel brauchen (gesucht wird linear) und ob sich ein nur
      einmal benutzter Wert ändern statt kopieren lässt.

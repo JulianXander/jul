@@ -99,6 +99,7 @@ export function createNativeProgram(
 		c: [
 			'#include "runtime.c"',
 			...[...program.literals].map(([text, name]) => textLiteralToC(name, text)),
+			...[...program.largeIntegers].map(([value, name]) => largeIntegerLiteralToC(name, value)),
 			...[...program.shapes.values()].map(({ name, keys }) =>
 				`JUL_SHAPE_LITERAL(${name}, ${keys.length}, ${keys.map(key => program.getTextC(key)).join(', ')});`),
 			...program.globals,
@@ -162,6 +163,15 @@ function createError(filePath: string, { startRowIndex, startColumnIndex }: IrPo
 		endRowIndex: startRowIndex,
 		endColumnIndex: startColumnIndex + 1,
 	};
+}
+
+/** Ein großer Integer, der schon beim Start da ist, zur Basis 2^32 */
+function largeIntegerLiteralToC(name: string, value: bigint): string {
+	const digits: string[] = [];
+	for (let rest = value < 0n ? -value : value; rest > 0n; rest >>= 32n) {
+		digits.push(`UINT32_C(${BigInt.asUintN(32, rest)})`);
+	}
+	return `JUL_LARGE_INTEGER_LITERAL(${name}, ${value < 0n}, ${digits.length}, ${digits.join(', ')});`;
 }
 
 /** Ein Text, der schon beim Start da ist. Alles außer einfachen Zeichen steht als Oktalzahl, die liest C immer dreistellig. */
