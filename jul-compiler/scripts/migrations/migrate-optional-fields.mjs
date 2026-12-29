@@ -44,7 +44,7 @@ const keepIndex = argv.indexOf('--keep');
 const keep = new Set(keepIndex < 0 ? [] : argv[keepIndex + 1].split(','));
 const targets = argv.filter((arg, index) =>
 	!arg.startsWith('--')
-	&& index !== keepIndex + 1);
+	&& (keepIndex < 0 || index !== keepIndex + 1));
 if (!targets.length) {
 	console.error('Keine Ziele angegeben.');
 	process.exit(1);

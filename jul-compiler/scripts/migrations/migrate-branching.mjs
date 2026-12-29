@@ -52,7 +52,7 @@ const shadowDir = shadowIndex < 0
 const targets = argv.filter((arg, index) =>
 	!arg.startsWith('--')
 	&& index !== compilerIndex + 1
-	&& index !== shadowIndex + 1);
+	&& (shadowIndex < 0 || index !== shadowIndex + 1));
 if (!targets.length) {
 	console.error('Keine Ziele angegeben.');
 	process.exit(1);
