@@ -63,7 +63,8 @@ des Constant Folding, die Typalgebra nutzen zu viele Stellen für einen Pfeil:
 | `parser/` | Quelltext → Syntaxbaum. JUL zeilen- und einrückungsbasiert, dazu `.json`, `.yaml`, `.ts` und `.js` in denselben Baum. Anweisungen in Kommentaren (`#ignore`). |
 | `project/` | Laden eines Projekts: `loadFile`/`recheckFile`, Auflösen von Importen (`module-resolver.ts`), der `ProjectHost` als einziger Zugang zu Dateien. `node-host.ts` ist der Host fürs Dateisystem, `createInMemoryHost` der für Tests und Browser. |
 | `checker/` | Typprüfung und alles, was dafür am Typ hängt: Typalgebra, Branch-Dispatch, Constant Folding, Stream-Lebensdauer, Regex-Analyse, Referenzindex für den Language Server. |
-| `emitter/` | Syntaxbaum + `CheckResult` → JS je Modul (`emitter.ts`, `emit-file.ts`), Bündeln samt Importen fremder Module (`bundler.ts`). |
+| `lowering/` | Syntaxbaum + `CheckResult` → Zwischendarstellung (`ir.ts`), in der die Sprachlogik für jedes Backend schon entschieden ist, dazu ihr Prüfer. Im Aufbau, der Build benutzt sie noch nicht ([wip/zwischendarstellung.md](wip/zwischendarstellung.md)). |
+| `emitter/` | Syntaxbaum + `CheckResult` → JS je Modul (`emitter.ts`, `emit-file.ts`), Bündeln samt Importen fremder Module (`bundler.ts`). Daneben im Aufbau: Zwischendarstellung → JS (`ir-to-js.ts`). |
 | `runtime/` | `runtime.ts` (Laufzeit-Helper und Builtins), `test-runtime.ts`, `core-lib.jul` (Standardbibliothek in JUL), `runtime-shaking.ts` (schneidet die Runtime aufs Benutzte zu). |
 | `testing/` | Bausteine für `jul test`, die auch im Browser laufen: Coverage, Stack-Positionen. |
 | `formatter/` | Formatieren von Klammerlisten, genutzt vom Language Server. |
@@ -89,13 +90,14 @@ Node-Einstieg importiert `node-host.ts` daher vor dem ersten `loadFile`, der Bro
 
 ```mermaid
 flowchart LR
-	cli[cli/] --> middle["emitter/ ⇄ project/"] --> checker[checker/] --> parser[parser/] --> runtime[runtime/]
+	cli[cli/] --> middle["emitter/ ⇄ project/"] --> lowering[lowering/] --> checker[checker/] --> parser[parser/] --> runtime[runtime/]
 ```
 
 - `parser/` importiert aus dem Compiler nur `runtime/`.
 - `checker/` importiert nur `parser/` und `runtime/`, nichts aus `emitter/` oder `project/`.
   Constant Folding übersetzt Nutzerfunktionen mit dem Emitter, bekommt ihn aber über `initCoreLib`
   herein.
+- `lowering/` importiert nichts aus `emitter/` oder `project/`: Die Zwischendarstellung kennt kein JS.
 - `emitter/` und `project/` stehen auf derselben Stufe und importieren sich gegenseitig (`⇄`): Der
   Emitter löst Importe fremder Module über
   `project/module-resolver.ts` auf, `project/node-host.ts` reicht den Emitter an `initCoreLib`.

@@ -34,21 +34,27 @@ export function getEmittedJsProblem(
 		{ moduleJs: '$$m0', getModuleJs: () => importedModuleJs },
 		{ checkAssertions: true },
 	);
-	try {
-		// Übersetzt nur. Der Rumpf einer Funktion, weil das Bundle strict ist und nichts global definiert.
-		new Script(`(async () => {'use strict';\n${compiled}\n})`);
-	}
-	catch (error) {
-		return `ungültiges JS: ${(error as Error).message}`;
-	}
-	if (!withoutErrors) {
-		return undefined;
+	const syntaxProblem = getJsSyntaxProblem(compiled);
+	if (syntaxProblem
+		|| !withoutErrors) {
+		return syntaxProblem;
 	}
 	const knownNames = new Set([importedModuleJs, ...runtimeNames, ...testRuntimeNames]);
 	const unknownNames = getFreeNames(compiled).filter(name => !knownNames.has(name) && !(name in globalThis));
 	return unknownNames.length
 		? `undefinierter Name im JS: ${unknownNames.join(', ')}`
 		: undefined;
+}
+
+export function getJsSyntaxProblem(js: string): string | undefined {
+	try {
+		// Übersetzt nur. Der Rumpf einer Funktion, weil das Bundle strict ist und nichts global definiert.
+		new Script(`(async () => {'use strict';\n${js}\n})`);
+		return undefined;
+	}
+	catch (error) {
+		return `ungültiges JS: ${(error as Error).message}`;
+	}
 }
 
 //#region Freie Namen

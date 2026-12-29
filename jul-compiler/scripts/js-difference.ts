@@ -37,6 +37,20 @@ export function getJsDifference(oldJs: string, newJs: string): JsDifference | un
 	return compareNodes(oldSide.sourceFile, newSide.sourceFile, oldSide, newSide);
 }
 
+/** Der Grund mit den Zeilen um die Abweichung in beiden Fassungen */
+export function describeJsDifference(oldJs: string, newJs: string, { reason, oldLine, newLine }: JsDifference): string {
+	return [
+		`  ${reason}`,
+		...getContext(oldJs, oldLine).map(line => `  - ${line}`),
+		...getContext(newJs, newLine).map(line => `  + ${line}`),
+	].join('\n');
+}
+
+/** Die Zeile mit zweien davor und danach */
+function getContext(js: string, line: number): string[] {
+	return js.split('\n').slice(Math.max(0, line - 2), line + 3).map(text => text.slice(0, 160));
+}
+
 function createSide(js: string): Side {
 	const sourceFile = parseJs(js);
 	return {

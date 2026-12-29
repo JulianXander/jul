@@ -7,6 +7,7 @@ import { initialFoldBudget } from '../src/checker/constant-folding.js';
 import { createInMemoryHost, loadFile } from '../src/project/project-loader.js';
 import '../src/project/node-host.js';
 import { CompilerError, errorInfos } from '../src/compiler-errors.js';
+import { compareFile } from './compare-lowered.js';
 import { getEmittedJsProblem } from './emitted-js-check.js';
 import { createRandom, getPositionProblem } from '../src/test-util.js';
 
@@ -14,7 +15,8 @@ import { createRandom, getPositionProblem } from '../src/test-util.js';
  * Mutations-Fuzzer für Parser, Checker und Emitter. Kein Test-Gate, sondern eine Suche nach Eingaben,
  * bei denen parse + check + emit eine Exception werfen, nicht in endlicher Zeit fertig werden,
  * Fehlerpositionen außerhalb der Datei melden, ungültiges JS erzeugen oder in fehlerfreiem Code einen
- * Namen verwenden, den niemand definiert. Die Zusage "nur Diagnostics, nie ein Throw" trägt den
+ * Namen verwenden, den niemand definiert, oder bei denen der Weg über die Zwischendarstellung anderes JS
+ * ergibt als der direkte. Die Zusage "nur Diagnostics, nie ein Throw" trägt den
  * Language Server beim Tippen, emittiert wird auch bei Fehlern (jul, jul test, Playground).
  * Aufruf: npm run fuzz [-- --seed 42 --seconds 20 --timeout 1000 ordner]
  * Gleicher Seed, gleiche Eingaben (solange der Korpus gleich bleibt). Funde landen verkleinert
@@ -23,7 +25,7 @@ import { createRandom, getPositionProblem } from '../src/test-util.js';
 
 //#region Typen
 
-type FindingKind = 'exception' | 'hang' | 'position' | 'budget' | 'emit';
+type FindingKind = 'exception' | 'hang' | 'position' | 'budget' | 'emit' | 'lowering';
 
 interface Finding {
 	kind: FindingKind;
@@ -87,6 +89,14 @@ function checkInput(files: { [path: string]: string; }, request: WorkerRequest):
 				// Ohne die Namen: Dieselbe Ursache trifft in jeder Datei andere
 				signature: `emit ${jsProblem.replace(/'[^']*'|(?<=im JS: ).*/, '…')}`,
 				detail: jsProblem,
+			};
+		}
+		const loweringProblem = compareFile(parsed).find(({ problem }) => problem?.kind === 'different')?.problem;
+		if (loweringProblem) {
+			return {
+				kind: 'lowering',
+				signature: `lowering ${loweringProblem.text.split('\n')[0]!.replace(/\d+/g, 'N')}`,
+				detail: loweringProblem.text,
 			};
 		}
 		return undefined;

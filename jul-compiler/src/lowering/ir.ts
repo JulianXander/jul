@@ -1,0 +1,159 @@
+import type { CompileTimeType } from '../syntax-tree.js';
+
+/**
+ * Die Zwischendarstellung zwischen Checker und Backend: ein Baum aus Anweisungen und Ausdrücken, in dem die
+ * Sprachlogik schon entschieden ist. Ein Backend wählt nur noch Schreibweise und Darstellung.
+ *
+ * - Ein Ausdruck enthält nie eine Anweisung, außer im Rumpf einer Funktion.
+ * - Ausgewertet wird von links nach rechts, Operanden vor der Operation. Ausnahmen sind and und or (bis das Ergebnis
+ *   feststeht) und lazyType (erst bei Bedarf).
+ */
+
+//#region Variablen
+
+/**
+ * Verglichen wird das Objekt, nicht der Name. Namen im erzeugten Code vergibt das Backend, name ist der Name aus dem
+ * JUL-Code, für Lesbarkeit und Stacktraces.
+ */
+export interface IrVariable {
+	/** undefined: ein Parameter, der nichts bindet */
+	readonly name: string | undefined;
+}
+
+//#endregion Variablen
+
+//#region Anweisungen
+
+/** 0-basiert, die Stelle im JUL-Code */
+export interface IrPosition {
+	readonly startRowIndex: number;
+	readonly startColumnIndex: number;
+}
+
+export type IrStatement = {
+	readonly position: IrPosition;
+} & (
+		| { readonly kind: 'define'; readonly variable: IrVariable; readonly value: IrExpression; }
+		/** value ist eine Liste oder ein Dictionary. Aus einer Liste zählt die Position (0-basiert), sonst der Schlüssel. */
+		| { readonly kind: 'destructure'; readonly value: IrExpression; readonly fields: readonly IrDestructuringField[]; }
+		/** Nur auswerten, das Ergebnis nimmt niemand. */
+		| { readonly kind: 'evaluate'; readonly value: IrExpression; }
+		| { readonly kind: 'return'; readonly value: IrExpression; }
+	);
+
+export interface IrDestructuringField {
+	readonly variable: IrVariable;
+	readonly index: number;
+	readonly key: string;
+}
+
+//#endregion Anweisungen
+
+//#region Ausdrücke
+
+export type IrExpression = {
+	/** undefined nur in fehlerhaftem Code und bei Ausdrücken, die der Checker nicht bewertet (Typen von Parametern) */
+	readonly type: CompileTimeType | undefined;
+} & (
+		/** undefined ist Empty, number ein Float */
+		| { readonly kind: 'constant'; readonly value: undefined | boolean | bigint | number; }
+		| { readonly kind: 'fraction'; readonly numerator: bigint; readonly denominator: bigint; }
+		/** Teile der Reihe nach, ein Ausdruck wird als Text eingesetzt */
+		| { readonly kind: 'text'; readonly parts: readonly (string | IrExpression)[]; }
+		/** Das Pattern in Stücken, zwischen je zwei Stücken steht ein eingesetztes Pattern */
+		| { readonly kind: 'regex'; readonly sources: readonly string[]; readonly patterns: readonly IrExpression[]; }
+		| { readonly kind: 'variable'; readonly variable: IrVariable; }
+		/** Eine Definition der core-lib */
+		| { readonly kind: 'builtin'; readonly name: string; }
+		| { readonly kind: 'call'; readonly callee: IrExpression; readonly arguments: readonly IrListElement[]; }
+		/** Mindestens ein Operand, ausgewertet bis zum ersten false (and) bzw. true (or) */
+		| { readonly kind: 'and' | 'or'; readonly operands: readonly IrExpression[]; }
+		| { readonly kind: 'list'; readonly elements: readonly IrListElement[]; }
+		| { readonly kind: 'dictionary'; readonly fields: readonly (IrField | IrSpread)[]; }
+		/** Nur Spreads: Ob eine Liste oder ein Dictionary entsteht, zeigen erst die Werte. */
+		| { readonly kind: 'combine'; readonly values: readonly IrExpression[]; }
+		| { readonly kind: 'field'; readonly source: IrExpression; readonly key: string; }
+		/** index ist 1-basiert */
+		| { readonly kind: 'element'; readonly source: IrExpression; readonly index: number; }
+		| { readonly kind: 'function'; readonly function: IrFunction; }
+		//#region Typen als Werte
+		| { readonly kind: 'dictionaryType'; readonly fields: readonly (IrTypeField | IrSpread)[]; }
+		/** Ein Funktionstyp. Zur Laufzeit unterscheiden sich die Signaturen nicht. */
+		| { readonly kind: 'functionType'; }
+		/** Ein Typ, der sich selbst enthält: value wird erst ausgewertet, wenn jemand hineinsieht. */
+		| { readonly kind: 'lazyType'; readonly name: string; readonly value: IrExpression; }
+		//#endregion Typen als Werte
+		/** Eine Lücke im fehlerhaften Code */
+		| { readonly kind: 'missing'; }
+	);
+
+export interface IrSpread {
+	readonly kind: 'spread';
+	readonly value: IrExpression;
+}
+
+/** Der Spread einer Liste, Empty trägt nichts bei */
+export type IrListElement = IrExpression | IrSpread;
+
+export interface IrField {
+	readonly kind: 'singleField';
+	readonly key: string;
+	readonly value: IrExpression;
+}
+
+export interface IrTypeField {
+	readonly kind: 'singleField';
+	readonly key: string;
+	readonly value: IrExpression;
+	/** Das Feld darf im Wert fehlen. */
+	readonly optional: boolean;
+}
+
+//#endregion Ausdrücke
+
+//#region Funktionen
+
+export interface IrFunction {
+	readonly parameters: readonly IrVariable[];
+	readonly rest?: IrRestParameter;
+	readonly body: readonly IrStatement[];
+	/** Nur wenn die Laufzeit prüft, ob Argumente passen */
+	readonly runtimeParameters?: IrRuntimeParameters;
+	/** Name der Funktion, an die diese übergeben wird, für Stacktraces */
+	readonly receiverName?: string;
+}
+
+export interface IrRestParameter {
+	readonly variable: IrVariable;
+	/** Bleiben keine Argumente übrig, ist der Rest Empty statt einer leeren Liste. false: Das kommt nicht vor. */
+	readonly mayBeEmpty: boolean;
+}
+
+/** Wogegen die Laufzeit Argumente prüft, etwa wenn die Funktion als Typ dient */
+export type IrRuntimeParameters =
+	| { readonly kind: 'parameters'; readonly single: readonly IrRuntimeParameter[]; readonly rest?: IrRuntimeParameter; }
+	/** Ein Tupel: prüft die Positionen, die es nennt, weitere Argumente sind erlaubt. */
+	| { readonly kind: 'positions'; readonly type: IrExpression; }
+	/** Der Typ der ganzen Argumentkollektion */
+	| { readonly kind: 'collection'; readonly type: IrExpression; };
+
+export interface IrRuntimeParameter {
+	readonly name: string;
+	/** Der Name im Argument, wenn der Parameter umbenannt ist */
+	readonly source?: string;
+	readonly type?: IrExpression;
+	/**
+	 * Die früheren Parameter, von denen type abhängt, an ihrer Position, sonst undefined. Hängt er von einem ab, wird
+	 * er für jeden Aufruf neu berechnet.
+	 */
+	readonly typeDependencies: readonly (IrVariable | undefined)[];
+}
+
+//#endregion Funktionen
+
+export interface IrModule {
+	readonly statements: readonly IrStatement[];
+	/** Eine Datei ohne Definitionen hat einen Wert statt Exporten. */
+	readonly value?: { readonly position: IrPosition; readonly expression: IrExpression; };
+	readonly exports: readonly IrVariable[];
+}

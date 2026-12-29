@@ -235,7 +235,8 @@ Mischbetrieb mit Knoten, die fertiges JS enthalten, ist verworfen: Er trüge JS-
    `jul-examples`, die Fixtures von `bench-runtime` und erzeugte Programme. `npm run bench` misst auch das Emittieren. Ab Schritt 3 kommt
    der Vergleich der beiden Wege im selben Stand dazu.
 2. **Laufzeitarten (A4)** im alten Emitter umstellen (erledigt).
-3. **Gerüst:** Knoten, Prüfer, JS-Backend für Konstanten, Variablen, Funktionen, Aufrufe, Records, Listen, Typen als Werte.
+3. **Gerüst (erledigt):** Knoten, Prüfer, JS-Backend für Konstanten, Variablen, Funktionen, Aufrufe, Records, Listen, Typen als Werte.
+   Siehe „Stand“.
 4. **Verzweigung und Vorziehen,** danach **Endrekursion,** danach **Listenschleifen.**
 5. **Rest:** Importe, JSON und YAML, Coverage, `assert`, Source Maps, Constant Folding.
 6. **`convert`** an allen Stellen, der Prüfer verlangt ihn ab hier.
@@ -244,6 +245,26 @@ Mischbetrieb mit Knoten, die fertiges JS enthalten, ist verworfen: Er trüge JS-
 **Maßstab beim Umschalten:** Das JS ist gleich bis auf Namen von Hilfsvariablen und Klammern, jede andere Abweichung ist einzeln
 begründet. Dazu Suite, Soundness und Fuzzer mit mehreren Seeds, yugioh-Tests, Mutationstest auf der Absenkung, `bench-runtime` und die
 yugioh-Suche vorher und nachher.
+
+## Stand
+
+`src/lowering/` (Knoten, Absenkung, Prüfer) und `src/emitter/ir-to-js.ts` stehen, der Build benutzt sie noch nicht. Was die Absenkung nicht
+kennt, wirft `NotLoweredError`. `npm run compare-emitted -- --lowered` vergleicht je Anweisung auf oberster Ebene mit dem direkten Weg und
+zählt, was fehlt und warum. Der Fuzzer vergleicht mit.
+
+Abweichungen von der Skizze oben:
+
+- **Kein Knoten für Rechnungen.** `add`, `equal` und `not` bleiben Aufrufe von Builtins, das Backend wählt anhand der Operandentypen. So
+  steht in der Darstellung nichts, was nur für JS gilt.
+- **`destructure` ist eine Anweisung.** Ob der Wert eine Liste oder ein Dictionary ist, zeigt sich zur Laufzeit.
+- **Typen als Werte haben eigene Knoten** (`dictionaryType`, `functionType`, `lazyType`) statt eines `typeValue`: Felder und Spreads sind
+  Ausdrücke, die ausgewertet werden.
+- **Eine Position trägt nur die Anweisung,** wie die Source Map heute.
+
+Gewollt anders als der direkte Weg: Benannte Argumente sind nach der Absenkung gewöhnliche, `equal(first = a second = b)` wird also auch
+zum Operator, und der Empfänger wird nicht mehr zweimal übersetzt.
+
+Offen für Schritt 5: die Messinstrumente `JUL_COUNT_COPIES` und `JUL_COUNT_COMPARISONS`, die der direkte Weg beim Emittieren einbaut.
 
 ## Risiken
 

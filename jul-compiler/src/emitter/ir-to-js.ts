@@ -1,0 +1,643 @@
+import { getIntegerHull, isProvenSubtype, type IntegerHull } from '../checker/type-algebra.js';
+import type {
+	IrDestructuringField,
+	IrExpression,
+	IrFunction,
+	IrListElement,
+	IrModule,
+	IrRuntimeParameter,
+	IrRuntimeParameters,
+	IrStatement,
+	IrVariable,
+} from '../lowering/ir.js';
+import * as runtime from '../runtime/runtime.js';
+import * as testRuntime from '../runtime/test-runtime.js';
+import { builtinFloat, builtinInteger, type CompileTimeType } from '../syntax-tree.js';
+import { escapeReservedJsVariableName } from '../util.js';
+import type { SourceMapping } from './emitter.js';
+import {
+	floatArithmeticOperators,
+	getIntegerOperationBounds,
+	integerArithmeticOperators,
+	type IntegerHelper,
+	isSafeIntegerHull,
+	maxJsLength,
+	mayProduceNegativeZero,
+	primitiveType,
+} from './js-operators.js';
+import { block, commaSeparated, getFirstCharacter, indent, join, type Js, line, printJs } from './js-printer.js';
+import { escapeStringForBacktickJs, fractionToJs, integerToJs, regexSourceToJs, stringToJs } from './js-text.js';
+
+/**
+ * Das JS-Backend der Zwischendarstellung (lowering/ir.ts). Hier fallen nur Entscheidungen, die für JS eigen sind:
+ * Namen, Klammern, und welche Builtins mit welchen Operandentypen ein JS-Operator werden.
+ */
+
+export interface EmittedModule {
+	js: string;
+	mappings: SourceMapping[];
+	/** Die Namen, die das JS aus der Runtime bzw. Test-Runtime braucht */
+	runtimeNames: string[];
+	testRuntimeNames: string[];
+}
+
+/** moduleJs: Name der Bindung, in der das Modul seinen Wert ablegt */
+export function irModuleToJs(module: IrModule, moduleJs: string): EmittedModule {
+	const context: ModuleContext = { usedNames: new Set(), functionCounts: new Map() };
+	const scope: FunctionScope = { module: context, assignedNames: [] };
+	const statements = module.statements.map(statement => statementToJs(statement, scope));
+	const { value } = module;
+	const bindingJs: Js = value
+		? [{ kind: 'position', position: value.position }, 'var ', moduleJs, ' = ', operandToJs(expressionToJs(value.expression, scope), Precedence.assignment), ';']
+		: ['var ', moduleJs, ' = ', exportsToJs(module.exports), ';'];
+	const { js, mappings } = printJs(join([...declareAssignedNames(scope), ...statements, bindingJs], line));
+	return {
+		js: js,
+		mappings: mappings,
+		runtimeNames: Object.keys(runtime).filter(name => context.usedNames.has(name)),
+		testRuntimeNames: Object.keys(testRuntime).filter(name => context.usedNames.has(name)),
+	};
+}
+
+function exportsToJs(variables: readonly IrVariable[]): Js {
+	return variables.length
+		? ['{ ', join(variables.map(variable => {
+			const name = variable.name!;
+			const nameJs = escapeReservedJsVariableName(name);
+			return nameJs === name
+				? name
+				: `${name}: ${nameJs}`;
+		}), ', '), ' }']
+		: '{}';
+}
+
+//#region Zustand
+
+interface ModuleContext {
+	/** Namen, die das JS nicht selbst definiert */
+	readonly usedNames: Set<string>;
+	/** Vergebene Namen anonymer Funktionen je Präfix */
+	readonly functionCounts: Map<string, number>;
+}
+
+/** Eine erzeugte JS-Funktion, deren Rumpf gerade entsteht, oder das Modul */
+interface FunctionScope {
+	readonly module: ModuleContext;
+	/** Hilfsnamen, die in diesem Rumpf zugewiesen werden, er deklariert sie am Anfang */
+	readonly assignedNames: string[];
+	/** Die Definition, nach der anonyme Funktionen heißen */
+	readonly definition?: EnclosingDefinition;
+}
+
+/** Die innerste umgebende Definition einer Funktion, sonst die äußerste Definition */
+interface EnclosingDefinition {
+	readonly nameJs: string;
+	readonly isFunction: boolean;
+}
+
+/** Ein Name aus der Runtime */
+function useName(name: string, { module }: FunctionScope): string {
+	module.usedNames.add(name);
+	return name;
+}
+
+function declareAssignedNames({ assignedNames }: FunctionScope): Js[] {
+	return assignedNames.length
+		? [`let ${assignedNames.join(', ')};`]
+		: [];
+}
+
+//#endregion Zustand
+
+//#region Vorrang
+
+/** Bindet stärker, je größer */
+const enum Precedence {
+	assignment,
+	or,
+	and,
+	equality,
+	additive,
+	multiplicative,
+	unary,
+	/** Zugriff und Aufruf */
+	member,
+	primary,
+}
+
+interface JsExpression {
+	readonly js: Js;
+	readonly precedence: Precedence;
+}
+
+/** Mit Klammern, wenn der Ausdruck schwächer bindet als verlangt */
+function operandToJs({ js, precedence }: JsExpression, minimum: Precedence): Js {
+	return precedence < minimum
+		? ['(', js, ')']
+		: js;
+}
+
+/** Ein { am Anfang einer Anweisung oder eines Arrow-Rumpfs ist in JS ein Block. */
+function withoutLeadingBrace(js: Js): Js {
+	return getFirstCharacter(js) === '{'
+		? ['(', js, ')']
+		: js;
+}
+
+function primary(js: Js): JsExpression {
+	return { js: js, precedence: Precedence.primary };
+}
+
+function callJs(calleeJs: Js, args: readonly Js[]): JsExpression {
+	return { js: [calleeJs, '(', commaSeparated(args), ')'], precedence: Precedence.member };
+}
+
+/** Alle Operatoren hier sind linksassoziativ. */
+function binaryJs(left: JsExpression, operatorJs: string, right: JsExpression, precedence: Precedence): JsExpression {
+	return {
+		js: [operandToJs(left, precedence), ` ${operatorJs} `, operandToJs(right, precedence + 1)],
+		precedence: precedence,
+	};
+}
+
+//#endregion Vorrang
+
+//#region Anweisungen
+
+function statementToJs(statement: IrStatement, scope: FunctionScope): Js {
+	return [{ kind: 'position', position: statement.position }, unpositionedStatementToJs(statement, scope)];
+}
+
+function unpositionedStatementToJs(statement: IrStatement, scope: FunctionScope): Js {
+	switch (statement.kind) {
+		case 'define':
+			return definitionToJs(statement.variable, statement.value, scope);
+		case 'destructure':
+			return destructuringToJs(statement.value, statement.fields, scope);
+		case 'evaluate':
+			return [withoutLeadingBrace(expressionToJs(statement.value, scope).js), ';'];
+		case 'return':
+			return ['return ', expressionToJs(statement.value, scope).js, ';'];
+	}
+}
+
+function definitionToJs(variable: IrVariable, value: IrExpression, scope: FunctionScope): Js {
+	const nameJs = variableToJs(variable);
+	const isFunction = value.kind === 'function';
+	const ownScope: FunctionScope = {
+		...scope,
+		definition: isFunction || !scope.definition
+			? { nameJs: nameJs, isFunction: isFunction }
+			: scope.definition,
+	};
+	if (!isFunction) {
+		return ['const ', nameJs, ' = ', expressionToJs(value, ownScope).js, ';'];
+	}
+	const { runtimeParameters } = value.function;
+	const parametersJs = runtimeParameters && runtimeParametersToJs(runtimeParameters, ownScope);
+	const functionJs: Js = ['const ', nameJs, ' = ', functionToJs(value.function, ownScope), ';'];
+	return parametersJs
+		// Nach der Definition statt darum herum: So bekommt die Funktion ihren Namen von der Variable.
+		? [functionJs, line, callJs(useName('_createFunction', scope), [nameJs, parametersJs]).js, ';']
+		: functionJs;
+}
+
+/** Ob der Wert eine Liste oder ein Dictionary ist, entscheidet sich zur Laufzeit. */
+function destructuringToJs(value: IrExpression, fields: readonly IrDestructuringField[], scope: FunctionScope): Js {
+	return join([
+		...fields.map(({ variable }) => `let ${variableToJs(variable)};`),
+		block([
+			['const _temp = ', expressionToJs(value, scope).js, ';'],
+			'const _isArray = Array.isArray(_temp);',
+			...fields.map(({ variable, index, key }) =>
+				`${variableToJs(variable)} = _isArray ? _temp[${index}] : _temp?.${key};`),
+		]),
+	], line);
+}
+
+//#endregion Anweisungen
+
+//#region Ausdrücke
+
+/** JUL-Namen verdecken einander nicht, der Name aus dem JUL-Code ist also schon eindeutig. */
+function variableToJs({ name }: IrVariable): string {
+	if (name === undefined) {
+		throw new Error('variable without name is used');
+	}
+	return escapeReservedJsVariableName(name);
+}
+
+function expressionToJs(expression: IrExpression, scope: FunctionScope): JsExpression {
+	switch (expression.kind) {
+		case 'constant':
+			return constantToJs(expression.value);
+		case 'fraction':
+			useName('_Fraction', scope);
+			return primary(fractionToJs(expression.numerator, expression.denominator));
+		case 'text':
+			return primary(['`', ...expression.parts.map(part => typeof part === 'string'
+				? escapeStringForBacktickJs(part)
+				: ['${', expressionToJs(part, scope).js, '}']), '`']);
+		case 'regex': {
+			const { sources, patterns } = expression;
+			if (!patterns.length) {
+				return primary(regexSourceToJs(sources[0]!));
+			}
+			// Bei unbekannten Gruppen setzt die Runtime das Pattern zusammen, ohne zu werfen.
+			const helperJs = useName(expression.type?.julType === 'regex' ? '_createRegex' : '_tryCreateRegex', scope);
+			const patternsJs = patterns.map(pattern => operandToJs(expressionToJs(pattern, scope), Precedence.assignment));
+			return { js: [helperJs, '([', sources.map(stringToJs).join(', '), '], [', join(patternsJs, ', '), '])'], precedence: Precedence.member };
+		}
+		case 'variable':
+			return primary(variableToJs(expression.variable));
+		case 'builtin':
+			return primary(useName(escapeReservedJsVariableName(expression.name), scope));
+		case 'call':
+			return callToJs(expression, scope);
+		case 'and':
+		case 'or': {
+			const [first, ...rest] = expression.operands.map(operand => expressionToJs(operand, scope));
+			const [operatorJs, precedence] = expression.kind === 'and'
+				? ['&&', Precedence.and] as const
+				: ['||', Precedence.or] as const;
+			return rest.reduce((left, right) => binaryJs(left, operatorJs, right, precedence), first!);
+		}
+		case 'list':
+			return primary(['[', commaSeparated(listElementsToJs(expression.elements, scope)), ']']);
+		case 'dictionary':
+			return dictionaryToJs(expression.fields.map(field => field.kind === 'spread'
+				? ['...', expressionToJs(field.value, scope).js]
+				: fieldToJs(stringToJs(field.key), expressionToJs(field.value, scope).js)));
+		case 'combine':
+			return callJs(useName('_combineObject', scope), expression.values.map(value => expressionToJs(value, scope).js));
+		case 'field':
+			return accessToJs(expression.source, stringToJs(expression.key), scope);
+		case 'element':
+			return accessToJs(expression.source, `${expression.index} - 1`, scope);
+		case 'function':
+			return anonymousFunctionToJs(expression.function, scope);
+		case 'dictionaryType':
+			return dictionaryToJs([
+				fieldToJs(`[${useName('_julTypeSymbol', scope)}]`, '\'dictionaryLiteral\''),
+				fieldToJs('Fields', dictionaryToJs(expression.fields.map(field => {
+					const value = expressionToJs(field.value, scope);
+					if (field.kind === 'spread') {
+						// Der Wert ist selbst ein Typobjekt.
+						return ['...', operandToJs(value, Precedence.member), '.Fields'];
+					}
+					return fieldToJs(stringToJs(field.key), field.optional
+						? callJs(useName('_optionalField', scope), [value.js]).js
+						: value.js);
+				})).js),
+			]);
+		case 'functionType':
+			return primary(useName('_Function', scope));
+		case 'lazyType':
+			return {
+				js: [useName('_lazyType', scope), '(', stringToJs(expression.name), ', ', expressionArrowToJs('', expression.value, scope), ')'],
+				precedence: Precedence.member,
+			};
+		case 'missing':
+			return primary('undefined');
+	}
+}
+
+function constantToJs(value: undefined | boolean | bigint | number): JsExpression {
+	const js = typeof value === 'bigint'
+		? integerToJs(value)
+		: `${value}`;
+	return {
+		js: js,
+		precedence: js.startsWith('-')
+			? Precedence.unary
+			: Precedence.primary,
+	};
+}
+
+function listElementsToJs(elements: readonly IrListElement[], scope: FunctionScope): Js[] {
+	return elements.map(element => element.kind === 'spread'
+		// ?? lässt sich nicht mit && und || mischen.
+		? ['...', operandToJs(expressionToJs(element.value, scope), Precedence.equality), ' ?? []']
+		: expressionToJs(element, scope).js);
+}
+
+function dictionaryToJs(fields: readonly Js[]): JsExpression {
+	return primary(['{', commaSeparated(fields), '}']);
+}
+
+function fieldToJs(keyJs: string, valueJs: Js): Js {
+	return [keyJs, ': ', valueJs];
+}
+
+/** Von Empty ist jedes Feld Empty. */
+function accessToJs(source: IrExpression, keyJs: string, scope: FunctionScope): JsExpression {
+	return {
+		js: [operandToJs(expressionToJs(source, scope), Precedence.member), '?.[', keyJs, ']'],
+		precedence: Precedence.member,
+	};
+}
+
+//#endregion Ausdrücke
+
+//#region Aufrufe
+
+type IrCall = Extract<IrExpression, { kind: 'call'; }>;
+
+function callToJs(call: IrCall, scope: FunctionScope): JsExpression {
+	const { callee } = call;
+	// Builtins lassen sich nicht überdecken, der Name genügt.
+	const operatorJs = callee.kind === 'builtin'
+		? operatorCallToJs(callee.name, call, scope)
+		: undefined;
+	return operatorJs
+		?? callJs(operandToJs(expressionToJs(callee, scope), Precedence.member), listElementsToJs(call.arguments, scope));
+}
+
+/** Ein Builtin, das mit diesen Operanden ein JS-Operator wird. undefined: Es bleibt beim Aufruf. */
+function operatorCallToJs(name: string, call: IrCall, scope: FunctionScope): JsExpression | undefined {
+	const operands = getOperands(call);
+	if (!operands) {
+		return undefined;
+	}
+	switch (name) {
+		case 'equal':
+			return equalToJs(operands, false, scope);
+		case 'not':
+			return notToJs(operands, scope);
+		default:
+			return integerArithmeticToJs(name, operands, scope)
+				?? floatArithmeticToJs(name, operands, call.type, scope);
+	}
+}
+
+/** undefined mit Spread: Dann steht die Zahl der Operanden nicht fest. */
+function getOperands(call: IrCall): IrExpression[] | undefined {
+	const operands = call.arguments.filter(argument => argument.kind !== 'spread');
+	return operands.length === call.arguments.length
+		? operands
+		: undefined;
+}
+
+const undefinedJs = primary('undefined');
+
+/**
+ * Ist eine Seite sicher kein Objekt, genügt ===. Lassen die Typen Objekte zu und darf man die Operanden wiederholen,
+ * entscheidet vor dem Aufruf meist schon === bzw. typeof: V8 baut den Aufruf in großen Funktionen nicht ein, das
+ * kostete in yugioh 5 % der Suchzeit (docs/entscheidungen.md). undefined, wenn es beim Aufruf bleibt.
+ */
+function equalToJs(operands: readonly IrExpression[], negated: boolean, scope: FunctionScope): JsExpression | undefined {
+	if (operands.length > 2) {
+		return undefined;
+	}
+	const isStrict = operands.length < 2
+		|| operands.some(operand => isProven(operand, primitiveType));
+	if (!isStrict
+		&& !operands.every(isRepeatable)) {
+		return undefined;
+	}
+	// Ein weggelassenes Argument ist Empty.
+	const [left = undefinedJs, right = undefinedJs] = operands.map(operand => expressionToJs(operand, scope));
+	if (isStrict) {
+		return binaryJs(left, negated ? '!==' : '===', right, Precedence.equality);
+	}
+	const typeofJs: JsExpression = { js: ['typeof ', operandToJs(left, Precedence.unary)], precedence: Precedence.unary };
+	const guarded = binaryJs(
+		binaryJs(left, '===', right, Precedence.equality),
+		'||',
+		binaryJs(
+			binaryJs(typeofJs, '===', primary('\'object\''), Precedence.equality),
+			'&&',
+			{ js: [useName('equal', scope), '(', left.js, ', ', right.js, ')'], precedence: Precedence.member },
+			Precedence.and),
+		Precedence.or);
+	return negated
+		? negate(guarded)
+		: guarded;
+}
+
+/** Ein Name oder ein Zugriff darauf: billig und ohne Wirkung */
+function isRepeatable(expression: IrExpression): boolean {
+	switch (expression.kind) {
+		case 'variable':
+		case 'builtin':
+			return true;
+		case 'field':
+		case 'element':
+			return isRepeatable(expression.source);
+		default:
+			return false;
+	}
+}
+
+function notToJs(operands: readonly IrExpression[], scope: FunctionScope): JsExpression | undefined {
+	const [operand] = operands;
+	if (operands.length > 1) {
+		return undefined;
+	}
+	if (!operand) {
+		return negate(undefinedJs);
+	}
+	const comparedOperands = operand.kind === 'call'
+		&& operand.callee.kind === 'builtin'
+		&& operand.callee.name === 'equal'
+		? getOperands(operand)
+		: undefined;
+	return (comparedOperands && equalToJs(comparedOperands, true, scope))
+		?? negate(expressionToJs(operand, scope));
+}
+
+function negate(operand: JsExpression): JsExpression {
+	return { js: ['!', operandToJs(operand, Precedence.unary)], precedence: Precedence.unary };
+}
+
+/**
+ * add, subtract und multiply rechnen in der Runtime mit Integer und Fraction. Sind alle Operanden Integer, genügt der
+ * Helfer für Integer, und bleibt laut Typen alles im sicheren Bereich, der JS-Operator (docs/integer-darstellung.md).
+ */
+function integerArithmeticToJs(name: string, operands: readonly IrExpression[], scope: FunctionScope): JsExpression | undefined {
+	const operator = integerArithmeticOperators[name];
+	if (!operator
+		|| operands.length < operator.minOperands
+		|| operands.length > operator.maxOperands
+		|| !operands.every(operand => isProven(operand, builtinInteger))) {
+		return undefined;
+	}
+	return operands
+		.map((operand): IntegerOperand => ({ ...expressionToJs(operand, scope), bounds: getIntegerHull(operand.type!, maxJsLength) }))
+		.reduce((left, right) => integerOperationToJs(operator.helperJs, left, right, scope));
+}
+
+interface IntegerOperand extends JsExpression {
+	readonly bounds: IntegerHull;
+}
+
+function integerOperationToJs(helperJs: IntegerHelper, left: IntegerOperand, right: IntegerOperand, scope: FunctionScope): IntegerOperand {
+	const bounds = getIntegerOperationBounds(helperJs, left.bounds, right.bounds);
+	if (![left.bounds, right.bounds, bounds].every(isSafeIntegerHull)) {
+		return {
+			js: [useName(helperJs, scope), '(', left.js, ', ', right.js, ')'],
+			precedence: Precedence.member,
+			bounds: bounds,
+		};
+	}
+	switch (helperJs) {
+		case '_addInteger':
+			return { ...binaryJs(left, '+', right, Precedence.additive), bounds: bounds };
+		case '_subtractInteger':
+			return { ...binaryJs(left, '-', right, Precedence.additive), bounds: bounds };
+		case '_multiplyInteger': {
+			const product = binaryJs(left, '*', right, Precedence.multiplicative);
+			return {
+				// 0 * -5 ergibt in JS -0, + 0 macht daraus 0.
+				...mayProduceNegativeZero(left.bounds, right.bounds)
+					? binaryJs(product, '+', primary('0'), Precedence.additive)
+					: product,
+				bounds: bounds,
+			};
+		}
+	}
+}
+
+/** Geprüft wird nur, wenn die Rechnung laut ihrem Typ überlaufen kann, und auch bei mehreren Operanden nur das Ende. */
+function floatArithmeticToJs(
+	name: string,
+	operands: readonly IrExpression[],
+	type: CompileTimeType | undefined,
+	scope: FunctionScope,
+): JsExpression | undefined {
+	const operator = floatArithmeticOperators[name];
+	if (!operator
+		|| operands.length < 2
+		|| operands.length > operator.maxOperands
+		|| !operands.every(operand => isProven(operand, builtinFloat))) {
+		return undefined;
+	}
+	const { operatorJs } = operator;
+	const precedence = operatorJs === '+' || operatorJs === '-'
+		? Precedence.additive
+		: Precedence.multiplicative;
+	const operation = operands
+		.map(operand => expressionToJs(operand, scope))
+		.reduce((left, right) => binaryJs(left, operatorJs, right, precedence));
+	return type && isProvenSubtype(type, builtinFloat)
+		? operation
+		: callJs(useName('_checkFloat', scope), [operation.js]);
+}
+
+function isProven({ type }: IrExpression, target: CompileTimeType): boolean {
+	return !!type && isProvenSubtype(type, target);
+}
+
+//#endregion Aufrufe
+
+//#region Funktionen
+
+/**
+ * Eine Funktion ohne eigene Definition bekommt einen Namen, damit CPU-Profile, Stacktraces und Heap-Snapshots sie
+ * zuordnen: `<Definition>$<Empfänger><n>`, etwa updatePendingTriggers$filter2. n zählt in Quellreihenfolge.
+ * Ein JUL-Name enthält $ höchstens am Ende, der Name sieht also nie wie ein geschriebener aus.
+ *
+ * Die Zuweisung im Ausdruck (`name = () => {…}`) gibt ihr den Namen, ohne sie zu einem function-Ausdruck zu machen
+ * (docs/entscheidungen.md). Die Variable liest niemand.
+ */
+function anonymousFunctionToJs(irFunction: IrFunction, scope: FunctionScope): JsExpression {
+	const nameJs = createFunctionName(irFunction.receiverName ?? 'fn', scope);
+	const { runtimeParameters } = irFunction;
+	const parametersJs = runtimeParameters && runtimeParametersToJs(runtimeParameters, scope);
+	const assignmentJs = [nameJs, ' = ', functionToJs(irFunction, scope)];
+	scope.assignedNames.push(nameJs);
+	return parametersJs
+		? callJs(useName('_createFunction', scope), [assignmentJs, parametersJs])
+		: { js: assignmentJs, precedence: Precedence.assignment };
+}
+
+function createFunctionName(receiverName: string, { module, definition }: FunctionScope): string {
+	const prefix = `${definition?.nameJs ?? ''}$${receiverName}`;
+	const count = (module.functionCounts.get(prefix) ?? 0) + 1;
+	module.functionCounts.set(prefix, count);
+	// Sonst hießen test, elfter Aufruf, und test1, erster Aufruf, beide test11.
+	return /\d$/.test(prefix)
+		? `${prefix}$$${count}`
+		: `${prefix}${count}`;
+}
+
+function functionToJs({ parameters, rest, body }: IrFunction, outerScope: FunctionScope): Js {
+	const scope: FunctionScope = { ...outerScope, assignedNames: [] };
+	const parameterNamesJs = parameters.map(getParameterNameJs);
+	const restNameJs = rest && getParameterNameJs(rest.variable, parameters.length);
+	const statements = body.map(statement => statementToJs(statement, scope));
+	return [
+		'(',
+		[...parameterNamesJs, ...restNameJs === undefined ? [] : [`...${restNameJs}`]].join(', '),
+		') => ',
+		block([
+			...declareAssignedNames(scope),
+			// JS gibt dem Rest ohne übrige Argumente ein leeres Array.
+			...rest?.mayBeEmpty
+				? [`if (!${restNameJs}.length) { ${restNameJs} = undefined; }`]
+				: [],
+			...statements,
+		]),
+	];
+}
+
+/** Mehrere gleichnamige Parameter sind in JS ein Fehler, einer ohne Namen heißt deshalb nach seiner Position. */
+function getParameterNameJs(variable: IrVariable, index: number): string {
+	return variable.name === undefined
+		? `_${index}`
+		: variableToJs(variable);
+}
+
+function expressionArrowToJs(parametersJs: string, value: IrExpression, outerScope: FunctionScope): Js {
+	const scope: FunctionScope = { ...outerScope, assignedNames: [] };
+	const { js } = expressionToJs(value, scope);
+	const declarations = declareAssignedNames(scope);
+	return [`(${parametersJs}) => `, declarations.length
+		? block([...declarations, ['return ', js, ';']])
+		: withoutLeadingBrace(js)];
+}
+
+function runtimeParametersToJs(parameters: IrRuntimeParameters, scope: FunctionScope): Js {
+	switch (parameters.kind) {
+		case 'positions':
+			return dictionaryToJs([fieldToJs('head', expressionToJs(parameters.type, scope).js)]).js;
+		case 'collection':
+			return dictionaryToJs([fieldToJs('type', expressionToJs(parameters.type, scope).js)]).js;
+		case 'parameters': {
+			const { single, rest } = parameters;
+			return dictionaryToJs([
+				...single.length
+					? [fieldToJs('singleNames', ['[', commaSeparated(single.map(parameter => runtimeParameterToJs(parameter, scope))), ']'])]
+					: [],
+				...rest
+					? [fieldToJs('rest', runtimeParameterToJs(rest, scope))]
+					: [],
+			]).js;
+		}
+	}
+}
+
+/**
+ * Der Typ steht neben der Funktion und wird mit ihr angelegt. Nennt er frühere Parameter, haben die dort noch keinen
+ * Wert, dann wird er eine Funktion der früheren Argumente: `getType: ([m]) => GreaterInteger(m)`
+ */
+function runtimeParameterToJs({ name, source, type, typeDependencies }: IrRuntimeParameter, scope: FunctionScope): Js {
+	const lastDependencyIndex = typeDependencies.findLastIndex(variable => variable);
+	const dependenciesJs = typeDependencies
+		.slice(0, lastDependencyIndex + 1)
+		.map(variable => variable ? variableToJs(variable) : '')
+		.join(', ');
+	return dictionaryToJs([
+		fieldToJs('name', stringToJs(name)),
+		...source === undefined
+			? []
+			: [fieldToJs('source', stringToJs(source))],
+		...type
+			? [dependenciesJs
+				? fieldToJs('getType', expressionArrowToJs(`[${dependenciesJs}]`, type, scope))
+				: fieldToJs('type', expressionToJs(type, scope).js)]
+			: [],
+	]).js;
+}
+
+//#endregion Funktionen

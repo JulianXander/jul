@@ -4,7 +4,10 @@ import { join, resolve } from 'path';
 import { pathToFileURL } from 'url';
 import { parseArgs } from 'util';
 
-import { getJsDifference } from './js-difference.js';
+import { compareLowered, type LoweredComparison } from './compare-lowered.js';
+import { describeJsDifference, getJsDifference } from './js-difference.js';
+import { createFileSystemHost } from '../src/project/node-host.js';
+import { createInMemoryHost } from '../src/project/project-loader.js';
 import { createProgramGenerator, programToCode } from './soundness-programs.js';
 
 /**
@@ -14,6 +17,7 @@ import { createProgramGenerator, programToCode } from './soundness-programs.js';
  *
  * Aufruf: npm run compare-emitted [-- Optionen] [ordner…]
  *   --against HEAD     der frühere Stand, ein beliebiger Commit
+ *   --lowered          statt mit einem früheren Stand den Weg über die Zwischendarstellung mit dem direkten, siehe unten
  *   --programs 1000    Zahl der Programme aus dem Soundness-Generator
  *   --seed 42          ihr Seed
  *   --show 5           so viele Unterschiede zeigen
@@ -21,6 +25,9 @@ import { createProgramGenerator, programToCode } from './soundness-programs.js';
  * Ohne Ordner: jul-examples, die Fixtures von bench-runtime und yugioh, falls vorhanden. Beide Stände prüfen und
  * emittieren selbst, eine Änderung am Checker zeigt sich also auch. Der frühere Stand liegt derweil unter
  * .compare-emitted. Was als gleich zählt, steht in js-difference.ts. Exit-Code 1 bei Unterschieden.
+ *
+ * Mit --lowered einzeln je Anweisung auf oberster Ebene, dazu die Prüfung der Zwischendarstellung (verify-ir.ts). Was
+ * die Absenkung noch nicht kennt, zählt nicht als Unterschied, sondern steht mit Zahl und Grund dabei.
  */
 
 //#region Compilerstände
@@ -178,12 +185,7 @@ function compareModules(oldModules: EmittedModules, newModules: EmittedModules):
 			? undefined
 			: getJsDifference(oldModule.js, newModule.js);
 		if (difference) {
-			result.differences.push([
-				key,
-				`  ${difference.reason}`,
-				...getContext(oldModule.js, difference.oldLine).map(line => `  - ${line}`),
-				...getContext(newModule.js, difference.newLine).map(line => `  + ${line}`),
-			].join('\n'));
+			result.differences.push(`${key}\n${describeJsDifference(oldModule.js, newModule.js, difference)}`);
 			continue;
 		}
 		if (oldModule.details !== newModule.details) {
@@ -198,11 +200,6 @@ function compareModules(oldModules: EmittedModules, newModules: EmittedModules):
 		}
 	}
 	return result;
-}
-
-/** Die Zeile mit zweien davor und danach */
-function getContext(js: string, line: number): string[] {
-	return js.split('\n').slice(Math.max(0, line - 2), line + 3).map(text => text.slice(0, 160));
 }
 
 function getDetailsDifference(oldDetails: string, newDetails: string): string {
@@ -222,6 +219,7 @@ async function main(): Promise<void> {
 	const { values, positionals } = parseArgs({
 		options: {
 			against: { type: 'string', default: 'HEAD' },
+			lowered: { type: 'boolean', default: false },
 			programs: { type: 'string', default: '1000' },
 			seed: { type: 'string', default: '42' },
 			show: { type: 'string', default: '5' },
@@ -235,6 +233,23 @@ async function main(): Promise<void> {
 			join(compilerRoot, 'scripts/bench-runtime'),
 			resolve('C:/Projects/privat/yugioh'),
 		].filter(folder => existsSync(folder));
+	const createProgram = createProgramGenerator(Number(values.seed));
+	const programs = Object.fromEntries(Array.from({ length: Number(values.programs) }, (_, index) =>
+		[`programm-${index}.jul`, programToCode(createProgram())]));
+	const programsName = `erzeugte Programme, Seed ${values.seed}`;
+	if (values.lowered) {
+		const comparisons = [
+			...folders.map((folder): [string, LoweredComparison] =>
+				[folder, compareLowered(findJulFiles(folder), createFileSystemHost({ platforms: ['node'] }))]),
+			[programsName, compareLowered(Object.keys(programs), createInMemoryHost(programs))] as const,
+		];
+		for (const [name, { statementCount, equalCount, improvedCount, notLowered, differences }] of comparisons) {
+			console.log(`${name}: ${statementCount} Anweisungen, ${equalCount} gleich, ${improvedCount} gewollt anders, ${differences.length} verschieden`);
+			console.log(`  noch nicht abgesenkt: ${[...notLowered].sort(([, first], [, second]) => second - first).map(([construct, count]) => `${count} ${construct}`).join(', ')}`);
+		}
+		showDifferences(comparisons.flatMap(([, comparison]) => comparison.differences), Number(values.show));
+		return;
+	}
 	rmSync(workFolder, { recursive: true, force: true });
 	let comparisons: [string, Comparison][];
 	try {
@@ -245,9 +260,6 @@ async function main(): Promise<void> {
 				emitModules(oldCompiler, filePaths, createHost(oldCompiler)),
 				emitModules(newCompiler, filePaths, createHost(newCompiler)),
 			);
-		const createProgram = createProgramGenerator(Number(values.seed));
-		const programs = Object.fromEntries(Array.from({ length: Number(values.programs) }, (_, index) =>
-			[`programm-${index}.jul`, programToCode(createProgram())]));
 		comparisons = [
 			...folders.map((folder): [string, Comparison] => [
 				folder,
@@ -255,7 +267,7 @@ async function main(): Promise<void> {
 				compare(findJulFiles(folder), compiler => compiler.nodeHost.createFileSystemHost({ platforms: ['node'] })),
 			]),
 			[
-				`erzeugte Programme, Seed ${values.seed}`,
+				programsName,
 				compare(Object.keys(programs), compiler => compiler.loader.createInMemoryHost(programs)),
 			],
 		];
@@ -266,8 +278,11 @@ async function main(): Promise<void> {
 	for (const [name, { moduleCount, identicalCount, equivalentCount, differences }] of comparisons) {
 		console.log(`${name}: ${moduleCount} Ausgaben, ${identicalCount} gleich, ${equivalentCount} gleich bis auf Namen und Klammern, ${differences.length} verschieden`);
 	}
-	const differences = comparisons.flatMap(([, comparison]) => comparison.differences);
-	const shownCount = Math.min(Number(values.show), differences.length);
+	showDifferences(comparisons.flatMap(([, comparison]) => comparison.differences), Number(values.show));
+}
+
+function showDifferences(differences: string[], limit: number): void {
+	const shownCount = Math.min(limit, differences.length);
 	differences.slice(0, shownCount).forEach(difference => console.log(`\n${difference}`));
 	if (differences.length > shownCount) {
 		console.log(`\n… und ${differences.length - shownCount} weitere (--show ${differences.length})`);

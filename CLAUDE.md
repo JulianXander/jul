@@ -73,6 +73,8 @@ kommt als Test in die Suite (Regel „Bugfix per Test“ unter „Tests“).
 
 `npm run compare-emitted -- --against <commit>` in `jul-compiler` vergleicht das erzeugte JS mit dem eines früheren Stands
 (Standard: `HEAD`) und zeigt die Unterschiede. Nach jedem Umbau am Emitter aufrufen, der das JS nicht ändern soll.
+Mit `--lowered` vergleicht es stattdessen den Weg über die Zwischendarstellung (`src/lowering/`, im Aufbau) mit dem
+direkten, nach jeder Änderung an einem der beiden aufrufen.
 
 ### Property-Tests mit neuen Seeds
 
@@ -115,7 +117,7 @@ an `checker/` lesen. Die Regeln, die beim Schreiben von Code ständig gelten:
   je Datei und Lauf, gelesen nur über `checker/check-result.ts`. Es gilt nur für Knoten und Symbole
   der eigenen Datei, für eine andere Datei deren Ergebnis nehmen (`JUL_VERIFY_NODE_OWNERSHIP` prüft
   das in den Tests).
-- `checker/` importiert nichts aus `emitter/` oder `project/`, `checker/type-algebra.ts` nichts aus
+- `checker/` importiert nichts aus `emitter/`, `lowering/` oder `project/`, `lowering/` nichts aus `emitter/` oder `project/`, `checker/type-algebra.ts` nichts aus
   `checker.ts`. Der Checker gehört in keinen Importzyklus, weil er beim Laden die core-lib prüft.
 - Emittiert wird auch bei Fehlern (`jul`, `jul test`, Playground), nur `jul check`, Projektfehler
   (Einstieg fehlt) und Fehler mit `blocksBuild` in `errorInfos` (zyklischer Import, JUL3180) halten

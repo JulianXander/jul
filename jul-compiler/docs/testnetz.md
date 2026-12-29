@@ -35,11 +35,12 @@ Gate.
 
 | Werkzeug | Beantwortet | Wann |
 |---|---|---|
-| `npm run fuzz` | Werfen oder hängen Parser, Checker und Emitter bei kaputtem Code, liegen Positionen in der Datei, ist das erzeugte JS gültig und in fehlerfreiem Code ohne undefinierte Namen? | nach einem Umbau an Parser, Checker oder Emitter, mit mehreren Seeds |
+| `npm run fuzz` | Werfen oder hängen Parser, Checker und Emitter bei kaputtem Code, liegen Positionen in der Datei, ist das erzeugte JS gültig und in fehlerfreiem Code ohne undefinierte Namen, ergibt der Weg über die Zwischendarstellung dasselbe JS? | nach einem Umbau an Parser, Checker oder Emitter, mit mehreren Seeds |
 | `npm run properties` | Halten die Eigenschaften der Property-Tests auch für andere Werte? Dieselben Tests wie in der Suite, mit immer neuen Seeds | nach einem Umbau an Typalgebra oder Runtime und nach einer neuen Eigenschaft, mit mehreren neuen Seeds |
 | `npm run soundness` | Passt das Ergebnis fehlerfrei geprüfter Programme zu ihrem Typ? Dieselbe Prüfung wie in der Suite, mit Tausenden Programmen | nach einem Umbau an Checker, Emitter, Runtime oder core-lib, mit mehreren neuen Seeds |
 | `npm run mutate` | Merkt die Suite einen Fehler im Compiler? | nach neuen Tests oder einem Umbau mit `--changed`, sonst als Stichprobe |
 | `npm run compare-emitted -- --against <commit>` | Erzeugt der Compiler noch dasselbe JS wie zum Commit? Über `jul-examples`, die Fixtures von `bench-runtime`, yugioh und erzeugte Programme, Namen von Hilfsvariablen und Klammern zählen nicht | nach einem Umbau am Emitter, der das JS nicht ändern soll. Sonst, um die Änderungen anzusehen |
+| `npm run compare-emitted -- --lowered` | Ergibt der Weg über die Zwischendarstellung (`lowering/`, `ir-to-js.ts`) dasselbe JS wie der direkte, und ist sie in sich stimmig? Je Anweisung auf oberster Ebene, mit der Zahl der noch nicht abgesenkten | nach jeder Änderung an `lowering/`, `ir-to-js.ts` oder am Emitter |
 | `npm run bench` | Sind Parser, Checker und Emitter auf yugioh langsamer geworden? | vor und nach einem Umbau daran |
 | `npm run bench-runtime` | Ist der erzeugte Code langsamer geworden? | vor und nach einem Umbau an Emitter oder Runtime |
 | `npx tsx scripts/bench-handwritten.ts` | Wie weit ist das erzeugte JS von handgeschriebenem entfernt? Ohne Protokoll, die Zahlen stehen in [sprachvergleich.md](sprachvergleich.md) | nach einem größeren Umbau an Emitter oder Runtime |
@@ -104,6 +105,7 @@ der Bereiche und nur bei gleicher Stichprobengröße.
   und jeder Name definiert (`scripts/emitted-js-check.ts`). Greift ein Name vor seiner Definition zu oder rechnet das JS
   etwas Falsches, fällt das in einem Programmteil, den kein Generator schreibt, nicht auf.
 - **Lücken im Emitter werden zu `undefined`.** Trifft er einen Knoten, den der Checker hätte melden müssen, ist das JS
-  gültig, und keine Prüfung schlägt an. `import` im Rumpf einer Funktion war so ein Fall.
+  gültig, und keine Prüfung schlägt an. `import` im Rumpf einer Funktion war so ein Fall. Für alles, was die
+  Zwischendarstellung schon kennt, meldet der Fuzzer so eine Lücke in fehlerfreiem Code (`verify-ir.ts`).
 - **Bekannte falsche Typen,** die der Generator ebenfalls auslässt, stehen unter „Soundness-Lücken“ in
   [wip/typsystem-audit.md](wip/typsystem-audit.md).
