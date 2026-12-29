@@ -479,7 +479,15 @@ describe('Werte erzeugen', () => {
 	it('nennt den Teil, der nicht erzeugbar ist, auch in einer Alternative', () => {
 		expectUngeneratable({ a: List(Or(Integer, runtime._Function)) }, 'Can not generate values of type Function.');
 	});
-	it('ein Prädikat allein ist nicht erzeugbar', () => {
+	it('zieht für ein Prädikat aus dessen Parametertyp', () => {
+		const isEven = runtime._createFunction((value: number) => value % 2 === 0, { singleNames: [{ name: 'value', type: And(GreaterInteger(0), LessInteger(10)) }] });
+		expectGenerated(isEven, [2, 4, 6, 8]);
+	});
+	it('wirft, wenn kein Wert das Prädikat erfüllt', () => {
+		const isNothing = runtime._createFunction(() => false, { singleNames: [{ name: 'value', type: Integer }] });
+		expect(() => generateValues(isNothing, 1)).to.throw('Found no value of type predicate in 1000 attempts.');
+	});
+	it('ein Prädikat ohne Parametertyp ist nicht erzeugbar', () => {
 		expectUngeneratable(() => true, 'Can not generate values of type predicate.');
 	});
 	it('Not allein ist nicht erzeugbar', () => {

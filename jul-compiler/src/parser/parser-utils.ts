@@ -473,8 +473,26 @@ export function getAssertCallArguments(call: ParseFunctionCall): {
 
 //#region test
 
+/** Die Builtins, die einen Test registrieren. Beide nehmen name und callback und teilen sich die Regeln. */
+export type TestFunctionName = 'test' | 'testProperty';
+
 /**
- * Name- und Callback-Argument eines test-Aufrufs, siehe getArgumentsByParameter.
+ * Welches Test-Builtin der Aufruf nennt. Name statt Symbol wie bei den übrigen Builtins: `test` zu überschatten ist
+ * JUL3203.
+ */
+export function getTestFunctionName(call: ParseFunctionCall): TestFunctionName | undefined {
+	const functionExpression = call.functionExpression;
+	if (functionExpression?.type !== 'reference') {
+		return undefined;
+	}
+	const name = functionExpression.name.name;
+	return name === 'test' || name === 'testProperty'
+		? name
+		: undefined;
+}
+
+/**
+ * Name- und Callback-Argument eines test- oder testProperty-Aufrufs, siehe getArgumentsByParameter.
  */
 export function getTestCallArguments(call: ParseFunctionCall): {
 	name: ParseValueExpression | undefined;

@@ -2679,7 +2679,7 @@ describe('httpBlobRequest$', () => {
 // Export, fällt das erst beim Ausführen auf (z.B. "JsonValue is not defined" in assume unter jul test).
 describe('core-lib.jul und Runtime', () => {
 	// Namen, die der Compiler selbst übersetzt und die deshalb keinen Runtime-Export brauchen
-	const compiledByEmitter = new Set(['true', 'false', 'import', 'test', 'assume', 'assert', 'native']);
+	const compiledByEmitter = new Set(['true', 'false', 'import', 'test', 'testProperty', 'assume', 'assert', 'native']);
 	// Bekannte Lücken, noch ohne Laufzeit-Implementierung
 	const knownMissing = new Set([
 		// TODO Without (runtime.ts)

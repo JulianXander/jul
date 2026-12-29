@@ -10924,6 +10924,95 @@ test(§a§ () => f())`, [ErrorCode.testFails], 'dummy.test.jul');
 	});
 });
 
+describe('testProperty builtin', () => {
+	/** Prüft Code und Stelle (0-basiert) je Fehler, dazu die Meldung. */
+	const expectErrors = reportAtCaller((code: string, expected: [ErrorCode, string, number, number][], filePath: string = 'dummy.test.jul') => {
+		const parsed = parseCode(code, filePath);
+		checkTypes(parsed, {});
+		expect(parsed.checked!.errors.map(error => [error.code, error.message, error.startRowIndex, error.startColumnIndex])).to.deep.equal(expected);
+	});
+	it('ein Callback mit erzeugbaren Parametern ist erlaubt', () => {
+		expectErrors('testProperty(§a§ (a: Integer b: Or([] List(Text))) => assert(§m§ equal(a b)))', []);
+	});
+	it('ein Rest-Parameter ist erlaubt', () => {
+		expectErrors('testProperty(§a§ (...a: List(Integer)) => assert(§m§ equal(a [1])))', []);
+	});
+	it('ein rekursiver Typ ist erlaubt', () => {
+		expectErrors('Tree = [value: Integer children: Or([] List(Tree))]\ntestProperty(§a§ (a: Tree) => assert(§m§ equal(a/value 1)))', []);
+	});
+	it('eine Funktion unter einem Namen ist erlaubt', () => {
+		expectErrors('check = (a: Integer) => assert(§m§ equal(a 1))\ntestProperty(§a§ check)', []);
+	});
+	it('ein Typ aus And mit Prädikat ist erlaubt', () => {
+		expectErrors('isSmall = (a: Integer) => 10.greaterInteger(a)\ntestProperty(§a§ (a: And(Integer isSmall)) => assert(§m§ equal(a 1)))', []);
+	});
+	it('Einstellungen sind einzeln erlaubt', () => {
+		expectErrors('testProperty(§a§ (a: Integer) => assert(§m§ equal(a 1)) [cases = 5])\ntestProperty(§b§ (a: Integer) => assert(§m§ equal(a 1)) [cases = 5 maxListLength = 400])', []);
+	});
+	it('0 Fälle sind nicht erlaubt', () => {
+		const parsed = parseCode('testProperty(§a§ (a: Integer) => assert(§m§ equal(a 1)) [cases = 0])', 'dummy.test.jul');
+		checkTypes(parsed, {});
+		expect(parsed.checked!.errors.map(error => error.code)).to.deep.equal([ErrorCode.argumentTypeMismatch]);
+	});
+	it('außerhalb einer Testdatei', () => {
+		expectErrors('testProperty(§a§ (a: Integer) => [])', [[ErrorCode.testOutsideTestFile, `'testProperty' is only allowed in *.test.jul files.`, 0, 0]], 'dummy.jul');
+	});
+	it('nicht auf oberster Ebene', () => {
+		expectErrors('x = testProperty(§a§ (a: Integer) => [])', [[ErrorCode.testNotTopLevel, `'testProperty' is only allowed at the top level of a file.`, 0, 4]]);
+	});
+	it('nicht direkt aufgerufen', () => {
+		expectErrors('f = testProperty', [[ErrorCode.testNotCalled, `'testProperty' can only be called directly.`, 0, 4]]);
+	});
+	it('Name ist kein Literal', () => {
+		expectErrors('testProperty(§a§(1)§ (a: Integer) => [])', [[ErrorCode.testNameNotLiteral, 'The name of a test must be a text literal without interpolation.', 0, 13]]);
+	});
+	it('teilt sich die Namen mit test', () => {
+		expectErrors('test(§a§ () => [])\ntestProperty(§a§ (a: Integer) => [])', [[ErrorCode.duplicateTestName, `Duplicate test name 'a' in this file.`, 1, 13]]);
+	});
+	it('ohne Parameter', () => {
+		expectErrors('testProperty(§a§ () => [])', [[ErrorCode.propertyWithoutParameters, `The callback of 'testProperty' must have at least one named parameter. Use 'test' to run it once.`, 0, 17]]);
+	});
+	it('ein Typ-Kopf nennt keinen Parameter', () => {
+		expectErrors('testProperty(§a§ [Integer] => [])', [[ErrorCode.propertyWithoutParameters, `The callback of 'testProperty' must have at least one named parameter. Use 'test' to run it once.`, 0, 17]]);
+	});
+	it('kein Callback', () => {
+		expectErrors('testProperty(§a§)', [[ErrorCode.propertyCallbackMismatch, `The callback of 'testProperty' must be a function.`, 0, 0]]);
+	});
+	it('Callback ist keine Funktion', () => {
+		expectErrors('testProperty(§a§ 5)', [[ErrorCode.propertyCallbackMismatch, `The callback of 'testProperty' must be a function.`, 0, 17]]);
+	});
+	it('Callback liefert nicht Empty', () => {
+		expectErrors('testProperty(§a§ (a: Integer) => a)', [[ErrorCode.propertyCallbackMismatch, `The callback of 'testProperty' must return Empty.\nCan not assign Integer to Empty.`, 0, 17]]);
+	});
+	it('Parameter ohne Typ', () => {
+		expectErrors('testProperty(§a§ (a) => [])', [[ErrorCode.propertyParameterNotGeneratable, `Can not generate values for parameter 'a': It has no type.`, 0, 18]]);
+	});
+	it('nennt den Teil des Typs, der nicht erzeugbar ist', () => {
+		expectErrors('testProperty(§a§ (a: Integer b: List(Or(Integer Stream(Text)))) => [])', [[ErrorCode.propertyParameterNotGeneratable, `Can not generate values for parameter 'b': No values can be generated for type Stream(Text).`, 0, 29]]);
+	});
+	it('ein Prädikat mit typisiertem Parameter ist erlaubt', () => {
+		expectErrors('isSmall = (a: Integer) => 10.greaterInteger(a)\ntestProperty(§a§ (a: isSmall) => [])', []);
+	});
+	it('ein Prädikat ohne Parametertyp', () => {
+		expectErrors('isOne = (a) => equal(a 1)\ntestProperty(§a§ (a: isOne) => [])', [[ErrorCode.propertyParameterNotGeneratable, `Can not generate values for parameter 'a': No values can be generated for type isOne.`, 1, 18]]);
+	});
+	it('ein Parametertyp, der einen anderen Parameter nennt', () => {
+		expectErrors('testProperty(§a§ (a: Integer b: GreaterInteger(a)) => [])', [[ErrorCode.propertyParameterNotGeneratable, `Can not generate values for parameter 'b': Its type depends on another parameter.`, 0, 29]]);
+	});
+	it('ein Typ ohne endlichen Wert', () => {
+		expectErrors('Endless = [next: Endless]\ntestProperty(§a§ (a: Endless) => [])', [[ErrorCode.propertyParameterNotGeneratable, `Can not generate values for parameter 'a': Every value of type Endless is infinite.`, 1, 18]]);
+	});
+	it('ein Typ ohne Werte', () => {
+		expectErrors('testProperty(§a§ (a: And(Integer Text)) => [])', [[ErrorCode.propertyParameterNotGeneratable, `Can not generate values for parameter 'a': No values can be generated for type Never.`, 0, 18]]);
+	});
+	it('ein schon gemeldeter Fehler im Parametertyp kommt nicht doppelt', () => {
+		expectErrors('testProperty(§a§ (a: Missing) => [])', [[ErrorCode.notDefined, `'Missing' is not defined.`, 0, 21]]);
+	});
+	it('in der Präfixform', () => {
+		expectErrors('§a§.testProperty((a: Integer) => assert(§m§ equal(a 1)))', []);
+	});
+});
+
 //#endregion test
 
 describe('Warnung bei unknown', () => {
@@ -10950,6 +11039,11 @@ describe('Warnung bei unknown', () => {
 	// Als Empfänger gilt dasselbe wie als Argument: x ist für jeden Aufrufer x.
 	it('receiver-parameter-against-its-own-type-is-no-error', () => {
 		expectCheck(`g = (x: List(Integer) f: (a: TypeOf(x)) :> Any) => x.f()`);
+	});
+	it('unknown-reported-for-property-callback-returning-any', () => {
+		expect(unknownMessages(`anything: Any = 1
+testProperty(§a§ (a: Integer) => anything)`, { filePath: 'dummy.test.jul' })).to.deep.equal([`Return type can not be verified.
+Can not prove that Any is assignable to Empty.`]);
 	});
 	// v hat den Werttyp von s$, nicht den von t$: Für einen Aufrufer kann t$ engere Werte verlangen.
 	it('unknown-reported-for-value-of-other-stream', () => {

@@ -18,7 +18,7 @@ import {
 	_typeToString,
 	normalizeRational,
 } from './runtime.js';
-import type { AssertionViolation, BuiltInType, RuntimeDictionary, RuntimeInteger, RuntimeType } from './runtime.js';
+import type { AssertionViolation, BuiltInType, Params, RuntimeDictionary, RuntimeInteger, RuntimeType } from './runtime.js';
 
 /**
  * Stelle des test-Aufrufs im .jul-Quelltext, 1-basiert. Setzt der Emitter als drittes Argument,
@@ -375,7 +375,7 @@ function setLazyHeights(lazyNodes: LazyNodes): void {
 
 function createValueNode(type: RuntimeType, lazyNodes: LazyNodes): ValueNode {
 	if (typeof type === 'function') {
-		return throwUngeneratable(type);
+		return createPredicateNode(type, lazyNodes);
 	}
 	if (typeof type !== 'object' || type === null || type instanceof _Fraction) {
 		return createLeafNode(() => type);
@@ -466,7 +466,14 @@ function createValueNode(type: RuntimeType, lazyNodes: LazyNodes): ValueNode {
 }
 
 function throwUngeneratable(type: RuntimeType): never {
-	throw new UngeneratableTypeError(`Can not generate values of type ${typeof type === 'function' ? 'predicate' : _typeToString(type)}.`);
+	throw new UngeneratableTypeError(`Can not generate values of type ${getGeneratedTypeText(type)}.`);
+}
+
+/** Ohne den JS-Quelltext eines Prädikats */
+function getGeneratedTypeText(type: RuntimeType): string {
+	return typeof type === 'function'
+		? 'predicate'
+		: _typeToString(type);
 }
 
 function createLeafNode(generate: (random: RandomSource) => unknown): ValueNode {
@@ -520,7 +527,7 @@ function createChoiceNode(nodes: readonly ValueNode[], type: RuntimeType): Value
 }
 
 /**
- * Gezogen wird reihum aus den Teilen, für die es einen Generator gibt, die übrigen (Not, Prädikate) prüfen nur.
+ * Gezogen wird reihum aus den Teilen, für die es einen Generator gibt, die übrigen (etwa Not) prüfen nur.
  * Zahlenbereiche werden vorher geschnitten: Aus GreaterInteger(0) allein träfe kaum ein Wert LessInteger(10).
  */
 function createIntersectionNode(type: BuiltInType & { ChoiceTypes: RuntimeType[]; }, lazyNodes: LazyNodes): ValueNode {
@@ -550,6 +557,11 @@ function createIntersectionNode(type: BuiltInType & { ChoiceTypes: RuntimeType[]
 	if (!nodes.length) {
 		throw firstError ?? new UngeneratableTypeError(`Can not generate values of type ${_typeToString(type)}.`);
 	}
+	return createFilterNode(nodes, type);
+}
+
+/** Zieht reihum aus nodes, bis ein Wert den Typ erfüllt. */
+function createFilterNode(nodes: readonly ValueNode[], type: RuntimeType): ValueNode {
 	return {
 		generate: (random, depth, maxListLength) => {
 			for (let attempt = 0; attempt < maxGenerateAttempts; attempt++) {
@@ -558,10 +570,21 @@ function createIntersectionNode(type: BuiltInType & { ChoiceTypes: RuntimeType[]
 					return value;
 				}
 			}
-			throw new Error(`Found no value of type ${_typeToString(type)} in ${maxGenerateAttempts} attempts.`);
+			throw new Error(`Found no value of type ${getGeneratedTypeText(type)} in ${maxGenerateAttempts} attempts.`);
 		},
 		getHeight: () => Math.min(...nodes.map(node => node.getHeight())),
 	};
+}
+
+/** Ein Prädikat prüft Werte seines Parametertyps. Daraus wird gezogen. */
+function createPredicateNode(predicate: Extract<RuntimeType, Function>, lazyNodes: LazyNodes): ValueNode {
+	const params = 'params' in predicate
+		? predicate.params as Params
+		: undefined;
+	const parameterType = params?.singleNames?.[0]?.type;
+	return parameterType === undefined
+		? throwUngeneratable(predicate)
+		: createFilterNode([createValueNode(parameterType, lazyNodes)], predicate);
 }
 
 function flattenIntersection(type: RuntimeType): RuntimeType[] {

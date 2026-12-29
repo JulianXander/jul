@@ -3,7 +3,8 @@
 Plan, entschieden am 29.12.2026. Es geht um Tests, die JUL-Projekte selbst schreiben, nicht um die
 Property-Tests der Compiler-Suite ([testnetz.md](../testnetz.md)).
 
-**Stand (29.12.2026):** Schritt 1 fertig. Nächster Schritt: 2.
+**Stand (29.12.2026):** Schritte 1 und 2 fertig. Nächster Schritt: 3. Bis Schritt 4 wird `testProperty` geprüft,
+läuft aber noch nicht.
 
 ## Was es wäre
 
@@ -153,10 +154,14 @@ das ein Beweis, ganz ohne Solver. Die Ausgabe sollte beides unterscheiden, etwa 
   und Dictionarys.
 - **`And` und `Not`** durch Erzeugen und Verwerfen unpassender Werte. Bleiben zu wenige übrig, ist das ein
   Fehler. Zahlenbereiche werden vorher geschnitten. Mindestens ein Teil muss erzeugbar sein, die übrigen
-  prüfen nur: Ein Prädikat ist deshalb innerhalb von `And` erlaubt, `Not` allein nicht.
+  prüfen nur, `Not` allein ist deshalb ein Fehler.
+- **Prädikate** werden aus dem Typ ihres Parameters erzeugt und gefiltert: `(a: isSmall)` mit
+  `isSmall = (x: Integer) => …` bekommt ganze Zahlen, für die `isSmall` gilt. Zuerst sollten sie allein ein
+  Fehler sein. Das ging nicht, weil der Checker `And(Integer isSmall)` zu `isSmall` vereinfacht und beide
+  Schreibweisen damit nicht unterscheidet. Ein Prädikat ohne Parametertyp ist ein Fehler.
 - **Rekursive Typen** mit begrenzter Tiefe. Ein Typ ohne endlichen Wert ist ein Fehler.
-- **Ein Fehler sind** `Any`, Funktionen, Streams, Blobs, `Regex`, `Type`, Prädikate als Typ, vorerst auch
-  Parametertypen, die einen anderen Parameter nennen (`(a: Integer b: GreaterInteger(a))`).
+- **Ein Fehler sind** `Any`, Funktionen, Streams, Blobs, `Regex`, `Type`, Prädikate ohne Parametertyp, vorerst
+  auch Parametertypen, die einen anderen Parameter nennen (`(a: Integer b: GreaterInteger(a))`).
 - **Ein Parameter ohne Typ** ist schon im Checker ein Fehler.
 - **Vorbedingungen**, die kein Typ ausdrückt, prüft in der ersten Fassung eine Verzweigung im Callback. Sie
   verwirft Fälle still, das gehört in die öffentliche Doku.
@@ -180,11 +185,13 @@ Jeder Schritt beginnt mit den Tests und lässt Suite und `typecheck` grün.
    - Ein nicht erzeugbarer Typ liefert einen `Error`, der den Teil nennt. Findet sich für ein `And` in 1000
      Versuchen kein Wert, wirft der Generator. `_runTests` muss beides als Fehlschlag melden.
    - Ein Viertel der Listen hat die Höchstlänge. Listen in Listen sind kürzer (Wurzel der Höchstlänge).
-2. **Deklaration und Checker:** `testProperty` in `core-lib.jul`, dazu die Regeln, die heute am Namen `test`
-   hängen (JUL2700 bis JUL2704, `checkTestCall`, `reportDuplicateTestNames`). Beide Namen teilen sich
-   einen Namensraum, weil `--name` und der Test Explorer nur den Namen kennen. Neu ist die Regel für den
-   Callback mit eigenen Fehlercodes: mindestens ein Parameter, jeder mit Typ und erzeugbar, Rückgabe Empty.
-   Checker und Generator müssen sich über „erzeugbar“ einig sein, das prüft ein Test über alle Typarten.
+2. **Deklaration und Checker**, fertig: `testProperty` in `core-lib.jul` mit den Einstellungen `cases` und
+   `maxListLength`. Die Regeln JUL2700 bis JUL2704 gelten für beide Namen, und beide teilen sich einen
+   Namensraum, weil `--name` und der Test Explorer nur den Namen kennen.
+   - `callback` ist als `Any` deklariert, geprüft wird er im Checker: JUL2705 (keine passende Funktion),
+     JUL2706 (kein Parameter), JUL2707 (Parameter ohne Typ oder nicht erzeugbar).
+   - Ob ein Typ erzeugbar ist, entscheidet `checker/generatable-type.ts`. Ein Property-Test vergleicht das mit
+     dem Generator.
 3. **Emitter:** Die Stelle des Aufrufs wie in `testCallToJs`, hinter den optionalen Einstellungen. Mit
    Typ am Parameter bleibt die Parameterliste zur Laufzeit erhalten (`needsRuntimeParams`), dort holt sich
    der Generator die Typen.
@@ -218,8 +225,6 @@ Die Schritte 1 bis 4 ergeben die erste nutzbare Fassung, 5 bis 7 sind danach von
 - **Standardwerte.** Vorschlag: 100 Fälle, Listen bis 20 Einträge. Vor Schritt 4 festlegen.
 - **Playground:** Der Lauf endet dort nach 3 s. Reicht das mit dem Standard, oder braucht es dort weniger
   Fälle? Bei Schritt 4 messen.
-- **Deklaration in der core-lib:** Welchen Typ zeigt `callback`, wenn der Checker ihn selbst prüft? Bei
-  Schritt 2.
 - **Verworfene Fälle:** ein Mittel für Vorbedingungen, das sie zählt und meldet, wenn kaum welche übrig
   bleiben. Erst wenn es in echten Tests fehlt.
 

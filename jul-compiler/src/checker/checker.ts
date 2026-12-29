@@ -99,7 +99,9 @@ import {
 import { Extension, NonEmptyArray, comparePositions, elementsEqual, escapeReservedJsVariableName, forEach, isDefined, isNonEmpty, isTestFilePath, last, mapDictionary } from '../util.js';
 import { coreLibFileName, getPathFromImport, isCoreLibPath, isImportFunctionCall, isTopLevelImport, parseCode } from '../parser/parser.js';
 import { CompilerError, ErrorCode, errorInfos, Positioned } from '../compiler-errors.js';
-import { getCheckedEscapableName, getAssertCallArguments, getExportedSymbols, getJunction, getTestCallArguments, getNameFromValue, getTestName, isInsideFunctionLiteral } from '../parser/parser-utils.js';
+import { getCheckedEscapableName, getAssertCallArguments, getExportedSymbols, getJunction, getTestCallArguments, getNameFromValue, getTestFunctionName, getTestName, isInsideFunctionLiteral } from '../parser/parser-utils.js';
+import type { TestFunctionName } from '../parser/parser-utils.js';
+import { getUngeneratableReason } from './generatable-type.js';
 import { FieldSymbolLocation, getFieldSymbolsFromDictionaryType, ReferenceIndex, ReferenceLocation, resolveCanonicalSymbol, resolveImportBinding } from './reference-index.js';
 import { collectCompletedStreams, collectCompletedStreamsByBody, reportStreamsWithoutEnd, StreamPathsByName } from './stream-lifetime.js';
 import { applyIgnoreComments } from '../parser/comment-directives.js';
@@ -154,6 +156,7 @@ import {
 	fitsNoCaller,
 	subtypeRelation,
 	isUnnamedParameters,
+	openWithBounds,
 	isTupleType,
 	checkAssignability,
 	checkPredicateFunction,
@@ -334,6 +337,7 @@ const invalidAbsorbingTypeFunctionNames = ['ElementAt', 'LengthOf', 'KeyOf', 'Wi
  */
 const directCallOnlyBuiltins = new Map<string, ErrorCode>([
 	['test', ErrorCode.testNotCalled],
+	['testProperty', ErrorCode.testNotCalled],
 	['assume', ErrorCode.assumeNotCalled],
 	['assert', ErrorCode.assertNotCalled],
 ]);
@@ -3389,10 +3393,13 @@ function inferType(
 				?? getSelfReferenceParameterNames(functionExpression);
 			checkArgumentOrder(args, calledParameterNames, !!prefixArgument, errors);
 			checkSpreadArgument(checkContext.result, args, errors);
-			// Name statt Symbol wie bei den übrigen Builtins: `test` zu überschatten ist JUL3203.
-			if (functionExpression.type === 'reference'
-				&& functionExpression.name.name === 'test') {
-				checkTestCall(expression, checkContext.filePath, errors);
+			const testFunctionName = getTestFunctionName(expression);
+			if (testFunctionName) {
+				checkTestCall(expression, testFunctionName, checkContext.filePath, errors);
+			}
+			if (testFunctionName === 'testProperty'
+				&& !hasArgsError) {
+				checkPropertyCallback(expression, checkContext);
 			}
 			// Wie `test`: Name statt Symbol.
 			if (functionExpression.type === 'reference'
@@ -5391,17 +5398,84 @@ function getTestFailsError(checkResult: CheckResult, assertCall: ParseFunctionCa
 }
 
 /**
- * `test` ist nur in *.test.jul erlaubt.
+ * Der Callback von testProperty. Zur Laufzeit entstehen aus seinen Parametertypen die Werte, deshalb muss jeder
+ * erzeugbar sein.
+ */
+function checkPropertyCallback(call: ParseFunctionCall, checkContext: CheckContext): void {
+	const { callback } = getTestCallArguments(call);
+	const reportError = (code: ErrorCode, message: string, position: Positioned): void => {
+		checkContext.file.errors.push({
+			code: code,
+			message: message,
+			startRowIndex: position.startRowIndex,
+			startColumnIndex: position.startColumnIndex,
+			endRowIndex: position.endRowIndex,
+			endColumnIndex: position.endColumnIndex,
+		});
+	};
+	const callbackType = callback
+		? getResolvedUpperBound(getTypeInfo(checkContext.result, callback)?.type ?? builtinInvalid)
+		: undefined;
+	// Schon gemeldet
+	if (callbackType?.julType === 'invalid') {
+		return;
+	}
+	if (!callback || !callbackType || !isFunctionType(callbackType)) {
+		reportError(ErrorCode.propertyCallbackMismatch, `The callback of 'testProperty' must be a function.`, callback ?? call);
+		return;
+	}
+	const returnType = openWithBounds(callbackType, callbackType.ReturnType);
+	const returnAssignability = checkAssignability(returnType, builtinEmpty);
+	if (returnAssignability.assignable === 'no') {
+		reportError(
+			ErrorCode.propertyCallbackMismatch,
+			`The callback of 'testProperty' must return Empty.\n${typeErrorToString(returnAssignability.error)}`,
+			callback);
+	}
+	else {
+		reportUnknown(returnAssignability, checkContext, 'Return', returnType, builtinEmpty, callback);
+	}
+	const paramsType = resolveAlias(callbackType.ParamsType);
+	const parameters = isParametersType(paramsType) && !isUnnamedParameters(paramsType)
+		? [...paramsType.singleNames, ...paramsType.rest ? [paramsType.rest] : []]
+		: [];
+	if (!parameters.length) {
+		reportError(
+			ErrorCode.propertyWithoutParameters,
+			`The callback of 'testProperty' must have at least one named parameter. Use 'test' to run it once.`,
+			callback);
+		return;
+	}
+	const literalParams = callback.type === 'functionLiteral' && callback.params.type === 'parameters'
+		? [...callback.params.singleFields, ...callback.params.rest ? [callback.params.rest] : []]
+		: undefined;
+	parameters.forEach((parameter, index) => {
+		const field = literalParams?.[index];
+		const reason = !parameter.type || (field && !field.typeGuard)
+			? 'It has no type.'
+			: getUngeneratableReason(parameter.type);
+		if (reason !== undefined) {
+			reportError(
+				ErrorCode.propertyParameterNotGeneratable,
+				`Can not generate values for parameter '${parameter.name}': ${reason}`,
+				field ?? callback);
+		}
+	});
+}
+
+/**
+ * `test` und `testProperty` sind nur in *.test.jul erlaubt.
  */
 function checkTestCall(
 	call: ParseFunctionCall,
+	functionName: TestFunctionName,
 	filePath: string,
 	errors: CompilerError[],
 ): void {
 	if (!isTestFilePath(filePath)) {
 		errors.push({
 			code: ErrorCode.testOutsideTestFile,
-			message: `'test' is only allowed in *.test.jul files.`,
+			message: `'${functionName}' is only allowed in *.test.jul files.`,
 			startRowIndex: call.startRowIndex,
 			startColumnIndex: call.startColumnIndex,
 			endRowIndex: call.endRowIndex,
@@ -5412,7 +5486,7 @@ function checkTestCall(
 	if (call.parent) {
 		errors.push({
 			code: ErrorCode.testNotTopLevel,
-			message: `'test' is only allowed at the top level of a file.`,
+			message: `'${functionName}' is only allowed at the top level of a file.`,
 			startRowIndex: call.startRowIndex,
 			startColumnIndex: call.startColumnIndex,
 			endRowIndex: call.endRowIndex,
@@ -5514,9 +5588,7 @@ function isInErasedType(expression: ParseExpression): boolean {
 function reportDuplicateTestNames(file: ParsedExpressions2): void {
 	const names = new Set<string>();
 	file.expressions?.forEach(expression => {
-		if (expression.type !== 'functionCall'
-			|| expression.functionExpression?.type !== 'reference'
-			|| expression.functionExpression.name.name !== 'test') {
+		if (expression.type !== 'functionCall' || !getTestFunctionName(expression)) {
 			return;
 		}
 		const name = getTestName(expression);

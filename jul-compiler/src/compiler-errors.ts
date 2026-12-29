@@ -211,6 +211,19 @@ export enum ErrorCode {
 	 */
 	testNotCalled = 2704,
 	/**
+	 * Der Callback von testProperty ist keine Funktion oder liefert etwas. Eine eigene Regel, weil sich „Funktion
+	 * mit beliebigen Parametern“ als Typ nicht ausdrücken lässt, in der core-lib steht dort Any.
+	 */
+	propertyCallbackMismatch = 2705,
+	/**
+	 * Ohne Parameter liefe derselbe Fall immer wieder.
+	 */
+	propertyWithoutParameters = 2706,
+	/**
+	 * Zum Typ eines Parameters lassen sich keine Werte erzeugen. Ohne diesen Fehler prüfte der Test nichts.
+	 */
+	propertyParameterNotGeneratable = 2707,
+	/**
 	 * Ein Stream aus einer Quelle, die nicht von selbst endet, wird nirgends beendet und auch nicht
 	 * zurückgegeben. Er läuft für immer, siehe docs/stream-lifetimes.md.
 	 */
@@ -541,6 +554,9 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.testNotTopLevel]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.duplicateTestName]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.testNotCalled]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.propertyCallbackMismatch]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.propertyWithoutParameters]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.propertyParameterNotGeneratable]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.streamNeverCompleted]: { type: 'semantic', severity: 'warning' },
 	[ErrorCode.unusedIgnoreComment]: { type: 'semantic', severity: 'warning' },
 	[ErrorCode.invalidIgnoreComment]: { type: 'semantic', severity: 'warning' },

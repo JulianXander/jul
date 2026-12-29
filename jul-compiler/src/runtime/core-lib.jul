@@ -1824,6 +1824,31 @@ test = native(
 		test
 	§
 )
+# Registriert einen Test, der für viele Werte läuft. `jul test` erzeugt sie aus den Parametertypen von
+# callback, bei jedem Lauf dieselben. Bestanden ist er, wenn er für jeden Wert die Regeln von test erfüllt.
+# callback ist eine Funktion mit mindestens einem benannten Parameter, die [] liefert. Jeder Parameter
+# braucht einen Typ, zu dem sich Werte erzeugen lassen, also etwa nicht Any, keine Funktion und kein Stream.
+# Nur in *.test.jul erlaubt. Implementiert in test-runtime.ts, nicht in runtime.ts.
+testProperty = native(
+	(
+		name: Text
+		# Any, weil sich eine Funktion mit beliebigen Parametern als Typ nicht ausdrücken lässt. Der Checker
+		# prüft den Callback selbst.
+		callback: Any
+		settings: Or(
+			[]
+			[
+				# Wie oft callback läuft.
+				cases?: PositiveInteger
+				# Höchstzahl der Elemente einer erzeugten Liste und der Felder eines erzeugten Dictionarys.
+				maxListLength?: PositiveInteger
+			]
+		)
+	) ~> []
+	js§
+		testProperty
+	§
+)
 # Assume that the value is of type ValueType. Not checked in a normal build, jul test checks
 # what the static type of the value leaves open. Make sure the Type fits under all circumstances.
 assume = native(
