@@ -382,6 +382,13 @@ const Expression: RuntimeType = Or(
 
 const Infinite: RuntimeType = [Integer, _lazyType('Infinite', () => Infinite)];
 
+/**
+ * Zwei Typen, die sich gegenseitig nennen. Ob Outer einen endlichen Wert hat, zeigt erst Inner, das danach
+ * aufgelöst wird.
+ */
+const Outer: RuntimeType = { inner: _lazyType('Inner', () => Inner) };
+const Inner: RuntimeType = Or(Integer, { outer: _lazyType('Outer', () => Outer) });
+
 function generateValues(type: RuntimeType, count: number, maxListLength = 5, seed = 42): unknown[] {
 	const generate = _createValueGenerator(type, maxListLength);
 	if (generate instanceof Error) {
@@ -442,6 +449,14 @@ describe('Werte erzeugen', () => {
 		expect(Math.max(...lengths)).to.equal(400);
 		expect(lengths.filter(length => length === 400).length).to.be.greaterThan(20);
 	});
+	it('überschreitet die Höchstlänge einer Liste nie', () => {
+		const lengths = generateValues(List(Integer), 200, 2).map(value => (value as unknown[]).length);
+		expect(new Set(lengths)).to.deep.equal(new Set([1, 2]));
+	});
+	it('erzeugt Werte für Typen, die sich gegenseitig nennen', () => {
+		const type = [_lazyType('Outer', () => Outer)];
+		expect(generateValues(type, 50).every(value => _isOfType(value, type))).to.equal(true);
+	});
 	it('zieht für And mit einem Prädikat, bis es passt', () => {
 		const isEven = runtime._createFunction((value: number) => Number(value) % 2 === 0, { singleNames: [{ name: 'value' }] });
 		const values = generateValues(And(And(GreaterInteger(0), LessInteger(100)), isEven), 50);
@@ -493,6 +508,20 @@ describe('Werte verkleinern', () => {
 	});
 	it('nimmt bei Float die Zahl mit weniger Ziffern', () => {
 		expectShrunk(0.123456789, Float, value => value > 0 && value < 1, 0.1);
+	});
+	it('verkleinert true zu false', () => {
+		expectShrunk(true, _Boolean, () => true, false);
+	});
+	it('verkleinert den Zähler, wenn der Nenner für den Fehler nötig ist', () => {
+		expectShrunk(runtime.divide(100, 3), Fraction, value => value.denominator === 3, runtime.divide(1, 3));
+	});
+	it('rechnet nach einem verkleinerten Feld mit dem neuen Record weiter', () => {
+		const candidates: unknown[] = [];
+		_shrinkValue({ a: 5, b: 5 }, { a: Integer, b: Integer }, candidate => {
+			candidates.push(candidate);
+			return true;
+		}, 100);
+		expect(candidates).to.deep.equal([{ a: 0, b: 5 }, { a: 0, b: 0 }]);
 	});
 	it('verkleinert einen Bruch', () => {
 		expectShrunk(runtime.divide(355, 113), Fraction, () => true, runtime.divide(1, 2));
