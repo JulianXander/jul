@@ -228,7 +228,7 @@ async function main(): Promise<void> {
 		? positionals.map(folder => resolve(folder))
 		: [
 			join(compilerRoot, '../jul-examples'),
-			join(compilerRoot, 'scripts/bench-runtime'),
+			join(compilerRoot, 'scripts/bench/bench-runtime'),
 			resolve('C:/Projects/privat/yugioh'),
 		].filter(folder => existsSync(folder));
 	const createProgram = createProgramGenerator(Number(values.seed));

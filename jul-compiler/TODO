@@ -310,7 +310,7 @@
 	-unbenutzter name (x = f(), JUL3204) ist nur ein hinweis und ohne --hints unsichtbar, auch bei einem Error.
 	 entweder alle unbenutzten namen als fehler oder keine, vorher auszählen
 	-einstiegsdatei ohne definition: der letzte ausdruck gilt als ihr wert (JUL3004 meldet ihn nicht), ein Error bleibt still
--rechnen schneller (docs/sprachvergleich.md, Laufzeit, gemessen mit scripts/bench-handwritten.ts):
+-rechnen schneller (docs/sprachvergleich.md, Laufzeit, gemessen mit scripts/bench/bench-handwritten.ts):
 	-selbstaufruf als schleife: einzelne variablen statt destructuring, sumTo ohne überlaufprüfung 1134 auf 708 ms
 	-überlaufprüfung weglassen, wo der bereich sie ausschließt. sumWithIndex mit + statt _addInteger 105 auf 27,5 ms
 ?default-export: ob eine datei ihren letzten ausdruck exportiert, hängt daran, ob irgendwo auf oberster ebene eine definition steht

@@ -4,12 +4,12 @@
 // Kommentars ist eine Warnung (JUL2903).
 //
 // Das Skript arbeitet über den Parser, nicht per Regex über die ganze Datei: Es parst jede Datei
-// mit dem gebauten Compiler aus ../out und ändert genau die Zeilen, für die der Parser JUL2903
+// mit dem gebauten Compiler aus ../../out und ändert genau die Zeilen, für die der Parser JUL2903
 // meldet. Eine Zeile in einem mehrzeiligen Text-Literal, die zufällig mit "# todo" beginnt, bleibt
 // deshalb unberührt. Der Rest der Zeile nach "todo" bleibt, wie er ist.
 //
 // Aufruf (vorher im Compiler npm run build):
-//   node scripts/migrate-todo.mjs [--write] <ziel...>
+//   node scripts/migrations/migrate-todo.mjs [--write] <ziel...>
 //
 // <ziel> sind Dateien oder Verzeichnisse (rekursiv nach *.jul durchsucht, ohne node_modules und
 // out). Ohne --write bleiben die Quellen unberührt, ausgegeben wird nur, was sich ändern würde.
@@ -17,14 +17,14 @@
 
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'fs';
 import { join } from 'path';
-import { ErrorCode } from '../out/compiler-errors.js';
-import { parseCode } from '../out/parser/parser.js';
+import { ErrorCode } from '../../out/compiler-errors.js';
+import { parseCode } from '../../out/parser/parser.js';
 
 const args = process.argv.slice(2);
 const write = args.includes('--write');
 const targets = args.filter(arg => arg !== '--write');
 if (!targets.length) {
-	console.error('Aufruf: node scripts/migrate-todo.mjs [--write] <ziel...>');
+	console.error('Aufruf: node scripts/migrations/migrate-todo.mjs [--write] <ziel...>');
 	process.exit(1);
 }
 

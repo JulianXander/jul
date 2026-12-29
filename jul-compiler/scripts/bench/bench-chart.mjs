@@ -6,7 +6,7 @@ import { resolve } from 'path';
  * Zeichnet den Verlauf aus bench-log-compiler.tsv als SVG, ein Diagramm je Label.
  * Getrennte y-Achsen statt einer gemeinsamen: die Labels liegen zwei Größenordnungen
  * auseinander, in einem Bild wären die schnellen Werte eine flache Linie auf der Nulllinie.
- * Aufruf: node scripts/bench-chart.mjs [--log pfad] [--target name] [--out pfad]
+ * Aufruf: node scripts/bench/bench-chart.mjs [--log pfad] [--target name] [--out pfad]
  * Bewusste Kopie aus jul-language-server/scripts, die Projekte sind eigene Repos.
  */
 

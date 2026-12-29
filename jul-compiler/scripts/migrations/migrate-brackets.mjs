@@ -12,7 +12,7 @@
 // byte-identisch sein.
 //
 // Aufruf:
-//   node scripts/migrate-brackets.mjs --compiler <altes-out-verzeichnis> [--write] <ziel...>
+//   node scripts/migrations/migrate-brackets.mjs --compiler <altes-out-verzeichnis> [--write] <ziel...>
 //
 // <ziel> sind Dateien oder Verzeichnisse (rekursiv nach *.jul durchsucht).
 // Ohne --write bleiben die Quellen unberuehrt; das Ergebnis landet als Vorschau in

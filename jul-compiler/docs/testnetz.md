@@ -44,7 +44,7 @@ Gate.
 | `npm run compare-native` | Gibt ein natives Programm dasselbe aus wie unter Node, gibt es allen Speicher frei und greift auf nichts Freigegebenes zu? Über die Programme in `scripts/native-programs` und die des Soundness-Generators. Braucht Zig | nach einer Änderung an `emitter/c/`, `lowering/` oder `runtime.c`, mit mehreren neuen Seeds |
 | `npm run bench` | Sind Parser, Checker und Emitter auf yugioh langsamer geworden? | vor und nach einem Umbau daran |
 | `npm run bench-runtime` | Ist der erzeugte Code langsamer geworden? | vor und nach einem Umbau an Emitter oder Runtime |
-| `npx tsx scripts/bench-handwritten.ts` | Wie weit ist das erzeugte JS von handgeschriebenem entfernt? Ohne Protokoll, die Zahlen stehen in [sprachvergleich.md](sprachvergleich.md) | nach einem größeren Umbau an Emitter oder Runtime |
+| `npx tsx scripts/bench/bench-handwritten.ts` | Wie weit ist das erzeugte JS von handgeschriebenem entfernt? Ohne Protokoll, die Zahlen stehen in [sprachvergleich.md](sprachvergleich.md) | nach einem größeren Umbau an Emitter oder Runtime |
 | `npm run bench` in `jul-language-server` | Antwortet der Server langsamer? | vor und nach einem Umbau an Server oder Checker, nach `build-all` |
 | `jul-examples`, yugioh | Hält eine Änderung echten Projekten stand? | bei Änderungen an Parser, Checker oder Emitter |
 

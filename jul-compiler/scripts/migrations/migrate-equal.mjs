@@ -3,7 +3,7 @@
 // Hintergrund: equal verglich Listen, Dictionaries und Brüche nach Identität, deepEqual nach Wert. Jetzt gibt es nur
 // noch equal, und es vergleicht nach Wert.
 //
-// Das Skript arbeitet AST-basiert mit dem gebauten Compiler aus ../out: Es ersetzt jede Referenz auf deepEqual, auch
+// Das Skript arbeitet AST-basiert mit dem gebauten Compiler aus ../../out: Es ersetzt jede Referenz auf deepEqual, auch
 // als Funktionswert. Texte, Kommentare und Felder dieses Namens bleiben unberührt.
 //
 // Ein bisheriges equal, das zwei Werte ohne nachweislich einfachen Typ vergleicht (Kollektion, Bruch, Any), ändert
@@ -11,7 +11,7 @@
 // Funktion davor (der Vergleich großer, gleicher Werte ist teuer), meint er „dasselbe Ding“, eine Id.
 //
 // Aufruf (vorher im Compiler npm run build):
-//   node scripts/migrate-equal.mjs [--write] <ziel...>
+//   node scripts/migrations/migrate-equal.mjs [--write] <ziel...>
 //
 // <ziel> sind Dateien oder Verzeichnisse (rekursiv nach *.jul durchsucht, ohne node_modules und
 // out). Ohne --write bleiben die Quellen unberührt, ausgegeben wird nur, was sich ändern würde.
@@ -21,7 +21,7 @@ import { pathToFileURL } from 'url';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 
-const out = resolve(import.meta.dirname, '../out');
+const out = resolve(import.meta.dirname, '../../out');
 const importOut = path => import(pathToFileURL(join(out, path)).href);
 const { createFileSystemHost } = await importOut('project/node-host.js');
 const { loadFile } = await importOut('project/project-loader.js');
@@ -37,7 +37,7 @@ const args = process.argv.slice(2);
 const write = args.includes('--write');
 const targets = args.filter(arg => arg !== '--write');
 if (!targets.length) {
-	console.error('Aufruf: node scripts/migrate-equal.mjs [--write] <ziel...>');
+	console.error('Aufruf: node scripts/migrations/migrate-equal.mjs [--write] <ziel...>');
 	process.exit(1);
 }
 

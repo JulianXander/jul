@@ -210,7 +210,7 @@ aktive Aufgaben- und Ideenliste.
 
 `C:\Projects\privat\yugioh` ist ein zweites, deutlich größeres JUL-Projekt (eigenes Git-Repo), das
 **ungepinnt** am global installierten Compiler hängt und bei jeder gebauten Sprachänderung bricht,
-bei Syntaxänderungen also mitmigrieren. Dafür gibt es in `jul-compiler/scripts` je Umstellung ein
+bei Syntaxänderungen also mitmigrieren. Dafür gibt es in `jul-compiler/scripts/migrations` je Umstellung ein
 AST-basiertes Migrationswerkzeug (`migrate-*.mjs`), dessen Kopfkommentar das Vorgehen beschreibt.
 
 ## Konventionen

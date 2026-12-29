@@ -3,12 +3,12 @@ import { existsSync } from 'fs';
 import { execFileSync } from 'child_process';
 import { basename, join, resolve } from 'path';
 
-import { ParsedDocuments } from '../src/checker/checker.js';
-import { checkerStats, resetCheckerStats } from '../src/checker/checker-stats.js';
-import { loadFile, ProjectHost } from '../src/project/project-loader.js';
-import { createFileSystemHost } from '../src/project/node-host.js';
-import { parseCode } from '../src/parser/parser.js';
-import { emitToJs } from '../src/emitter/js/emit-file.js';
+import { ParsedDocuments } from '../../src/checker/checker.js';
+import { checkerStats, resetCheckerStats } from '../../src/checker/checker-stats.js';
+import { loadFile, ProjectHost } from '../../src/project/project-loader.js';
+import { createFileSystemHost } from '../../src/project/node-host.js';
+import { parseCode } from '../../src/parser/parser.js';
+import { emitToJs } from '../../src/emitter/js/emit-file.js';
 import {
 	alarmingDeviation,
 	appendEntries,
@@ -35,7 +35,7 @@ import {
  * Aufgewärmt ist der JIT dann durch die Durchläufe davor.
  * Kein Test-Gate, nur Beleg für Umbauten an Parser, Checker und Emitter.
  * Aufruf: npm run bench [--save] [--note "grund"] [ordner...]
- * Mit --save wird die Messung an scripts/bench-log-compiler.tsv angehängt, ohne nur verglichen.
+ * Mit --save wird die Messung an scripts/bench/bench-log-compiler.tsv angehängt, ohne nur verglichen.
  */
 
 const runCount = 10;
@@ -45,7 +45,7 @@ const logPath = resolve(import.meta.dirname, 'bench-log-compiler.tsv');
 const chartScript = resolve(import.meta.dirname, 'bench-chart.mjs');
 // jul-examples ist mit 886 Zeilen zu klein: dort schwankt der Median um mehr als die Alarmschwelle
 const preferredTarget = resolve('C:/Projects/privat/yugioh');
-const fallbackTarget = resolve(import.meta.dirname, '../../jul-examples');
+const fallbackTarget = resolve(import.meta.dirname, '../../../jul-examples');
 
 function findJulFiles(folder: string): string[] {
 	return readdirSync(folder).flatMap(entry => {

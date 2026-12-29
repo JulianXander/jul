@@ -17,12 +17,12 @@ import { BenchCase, benchCases, compileFixture, fixtureFolder, getCaseFunction, 
 
 /**
  * Wall-Clock Messung des erzeugten Codes, nicht des Compilers: die Fixtures unter
- * scripts/bench-runtime werden geparst, gecheckt und emittiert, danach ruft der Bench ihre
+ * scripts/bench/bench-runtime werden geparst, gecheckt und emittiert, danach ruft der Bench ihre
  * Funktionen auf oberster Ebene in einer heißen Schleife auf. Kein Test-Gate, nur Beleg für Umbauten
  * am Emitter und an der Runtime.
  * Emittiert wird gegen src/runtime/runtime.ts (über tsx), also ohne Build und ohne Bundler.
  * Aufruf: npm run bench-runtime [--save] [--note "grund"] [fixture ...]
- * Mit --save wird die Messung an scripts/bench-log-runtime.tsv angehängt, sonst nur verglichen.
+ * Mit --save wird die Messung an scripts/bench/bench-log-runtime.tsv angehängt, sonst nur verglichen.
  * Protokolliert werden ms je normCalls Aufrufe, unabhängig davon, wie viele ein Durchlauf macht:
  * so bleibt ein Fall vergleichbar, wenn seine Aufrufzahl später angepasst werden muss.
  */
@@ -32,7 +32,7 @@ const normCalls = 1_000_000;
 const target = 'bench-runtime';
 const logPath = resolve(import.meta.dirname, 'bench-log-runtime.tsv');
 const chartScript = resolve(import.meta.dirname, 'bench-chart.mjs');
-const runtimeUrl = pathToFileURL(resolve(import.meta.dirname, '../src/runtime/runtime.ts')).href;
+const runtimeUrl = pathToFileURL(resolve(import.meta.dirname, '../../src/runtime/runtime.ts')).href;
 
 async function importFixture(file: string, outFolder: string): Promise<{ [name: string]: unknown; }> {
 	const { js, runtimeNames } = compileFixture(file);

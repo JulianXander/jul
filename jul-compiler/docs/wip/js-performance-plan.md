@@ -18,7 +18,7 @@ möglichst schnelles JS aus unverändertem JUL-Code, ohne neue Syntax, gemessen 
 | Branch-Arme als Anweisungen statt IIFE auch als Wert einer Definition und als Ergebnis eines Listen-Callbacks (`branchingDefinitionToJs`, dritter Teil von Punkt 1) | Suche −8,5 %, `games` −11,1 % |
 | Gemeinsamer Ausgang `Exit` für Rumpf, branching und Listenschleife, beliebig verschachtelt (vierter Teil von Punkt 1) | Suche −4,2 % |
 | Vorziehen aus Ausdrücken: einfache Arme direkt in der ?:-Kette, Sammelpunkt je Anweisung, and/or und ?: als Anweisungen (letzter Teil von Punkt 1) | Suche −9,4 %, `games` −6,4 % |
-| Stabile Objektformen: geschlossene Records, jedes Feld ohne `?` steht im Literal, nur `b?: X` darf fehlen (Migration mit `scripts/migrate-optional-fields.mjs`). Gewonnen hat die Migration selbst, weil `GameCard` und `GameState` immer alle Felder haben. Sortieren der Schlüssel und Ausschreiben der Spreads im Emitter brachten nichts (siehe „Gemessen, kein Gewinn“) | etwa −15 % (166 bis 175 s auf 144 bis 146 s) |
+| Stabile Objektformen: geschlossene Records, jedes Feld ohne `?` steht im Literal, nur `b?: X` darf fehlen (Migration mit `scripts/migrations/migrate-optional-fields.mjs`). Gewonnen hat die Migration selbst, weil `GameCard` und `GameState` immer alle Felder haben. Sortieren der Schlüssel und Ausschreiben der Spreads im Emitter brachten nichts (siehe „Gemessen, kein Gewinn“) | etwa −15 % (166 bis 175 s auf 144 bis 146 s) |
 | Integer als `number` im sicheren Bereich, sonst `bigint` ([integer-darstellung.md](../integer-darstellung.md), 08.11.2026) | Partie Greedy gegen Greedy −16,9 % |
 
 **`flatten` und `_combineObject`** (24.10.2026):
@@ -94,7 +94,7 @@ Tick-Profil (`--prof`), aufgenommen am 24.10.2026 mit Node 24.19 auf yugioh `cb1
 
 ## Offen, nach erwartetem Gewinn geordnet
 
-Je Punkt erst die Fixture in `scripts/bench-runtime` auf dem ungeänderten Compiler messen und mit
+Je Punkt erst die Fixture in `scripts/bench/bench-runtime` auf dem ungeänderten Compiler messen und mit
 `--save` protokollieren, dann ändern. Der yugioh-Bench streut um etwa 10 % und bestätigt danach nur,
 dass der Gewinn im echten Lauf ankommt. Gewinne unter etwa 5 % lassen sich dort nur mit mehreren
 abwechselnden Läufen nachweisen.

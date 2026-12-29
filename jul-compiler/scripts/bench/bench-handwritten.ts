@@ -12,7 +12,7 @@ import { BenchCase, benchCases, compileFixture, getCaseFunction, verify } from '
  * - fast: so schnell wie möglich, Schleifen ohne Zwischenwerte. Die Eingabe bleibt auch hier unverändert, weil
  *   jeder Aufruf dieselbe bekommt. Der Abstand zu JUL ist, was Sprache und Compiler zusammen kosten.
  * Kein Teil des Protokolls: Die Zahlen stehen mit Datum in docs/sprachvergleich.md.
- * Aufruf: npx tsx scripts/bench-handwritten.ts
+ * Aufruf: npx tsx scripts/bench/bench-handwritten.ts
  */
 
 type Lists = { values: number[]; searched: number[]; };
@@ -200,7 +200,7 @@ function measureOnce({ inputs, expected, calls }: BenchCase, fn: Function): numb
 
 const median = (values: number[]): number => values.sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
 
-const runtimeUrl = pathToFileURL(resolve(import.meta.dirname, '../src/runtime/runtime.ts')).href;
+const runtimeUrl = pathToFileURL(resolve(import.meta.dirname, '../../src/runtime/runtime.ts')).href;
 const outFolder = mkdtempSync(join(tmpdir(), 'jul-bench-handwritten-'));
 try {
 	console.log(`ms je ${normCalls} Aufrufe, Median aus ${roundCount} abwechselnden Durchläufen`);

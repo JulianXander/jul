@@ -3,7 +3,7 @@
 // Hintergrund: Die Kennung stand hinter dem öffnenden § und nur im mehrzeiligen Text. Jetzt steht sie
 // davor, einzeilig und mehrzeilig (`regex§^a§`). Die alte Form ist danach ein Text ohne schließendes §.
 //
-// .jul-Dateien stellt das Skript AST-basiert um: Es parst jede Datei mit dem gebauten Parser aus ../out,
+// .jul-Dateien stellt das Skript AST-basiert um: Es parst jede Datei mit dem gebauten Parser aus ../../out,
 // der noch die alte Form kennt, und ersetzt an jedem Text-Literal mit Sprachkennung `§kennung` durch
 // `kennung§`. Ein Text, in dem `§js` nur vorkommt, bleibt unberührt. Deshalb läuft das Skript vor dem
 // Bau des neuen Parsers.
@@ -11,8 +11,8 @@
 // In .ts, .md und .mdx steht JUL-Code in Strings und Codeblöcken, dort ersetzt das Skript die
 // Zeichenfolge `§kennung` vor einem Zeilenende (auch `\n` im String) für die bekannten Kennungen.
 //
-// Aufruf (mit dem alten Stand in ../out):
-//   node scripts/migrate-language-prefix.mjs [--write] <ziel...>
+// Aufruf (mit dem alten Stand in ../../out):
+//   node scripts/migrations/migrate-language-prefix.mjs [--write] <ziel...>
 //
 // <ziel> sind Dateien oder Verzeichnisse (rekursiv nach *.jul, *.ts, *.md, *.mdx durchsucht, ohne
 // node_modules und out). Ohne --write bleiben die Quellen unberührt, ausgegeben wird nur, was sich
@@ -22,7 +22,7 @@ import { pathToFileURL } from 'url';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'fs';
 import { extname, join, resolve } from 'path';
 
-const out = resolve(import.meta.dirname, '../out');
+const out = resolve(import.meta.dirname, '../../out');
 const { parseCode } = await import(pathToFileURL(join(out, 'parser/parser.js')).href);
 const { forEachChild } = await import(pathToFileURL(join(out, 'syntax-tree.js')).href);
 
@@ -33,7 +33,7 @@ const args = process.argv.slice(2);
 const write = args.includes('--write');
 const targets = args.filter(arg => arg !== '--write');
 if (!targets.length) {
-	console.error('Aufruf: node scripts/migrate-language-prefix.mjs [--write] <ziel...>');
+	console.error('Aufruf: node scripts/migrations/migrate-language-prefix.mjs [--write] <ziel...>');
 	process.exit(1);
 }
 

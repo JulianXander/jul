@@ -21,7 +21,7 @@
 // (`name = other/name`), der Empty sein kann. Das ist die verhaltenserhaltende Migration.
 //
 // Aufruf:
-//   node scripts/migrate-optional-fields.mjs [--write] [--keep Typ1,Typ2] [--written-empty] <ziel...>
+//   node scripts/migrations/migrate-optional-fields.mjs [--write] [--keep Typ1,Typ2] [--written-empty] <ziel...>
 //
 // <ziel> sind Dateien oder Verzeichnisse (rekursiv nach *.jul durchsucht). Ohne --write bleibt
 // alles unberührt, das Skript zählt nur. --keep nennt Typen, deren Felder ausgelassen werden, weil
@@ -31,7 +31,7 @@ import { pathToFileURL } from 'url';
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'fs';
 import { join, resolve } from 'path';
 
-const out = resolve(import.meta.dirname, '../out');
+const out = resolve(import.meta.dirname, '../../out');
 const { parseCode } = await import(pathToFileURL(join(out, 'parser/parser.js')).href);
 const { forEachChild } = await import(pathToFileURL(join(out, 'syntax-tree.js')).href);
 

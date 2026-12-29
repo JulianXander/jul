@@ -14,7 +14,7 @@ response$ = httpTextRequest$(url §get§ 5000f)
 [comment-directives.ts](../../src/parser/comment-directives.ts)), hervorgehoben über die Grammatik,
 ohne eigene Diagnose. Jede andere Schreibweise am Anfang eines Kommentars (`# TODO`, `#todo`) ist
 die Warnung JUL2903, umstellen lässt sich eine Codebasis mit
-[migrate-todo.mjs](../../scripts/migrate-todo.mjs). Ein `#TODO` wird nicht zur Beschreibung der
+[migrate-todo.mjs](../../scripts/migrations/migrate-todo.mjs). Ein `#TODO` wird nicht zur Beschreibung der
 folgenden Definition.
 
 Als Diagnose taugt ein TODO nicht: Mit Schweregrad `information` unterstreicht VS Code jede

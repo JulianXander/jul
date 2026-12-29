@@ -18,7 +18,7 @@
 //   Any => ...   matcht auch die Kollektion; [Any] wuerde auf einstellige verengen
 //
 // Aufruf:
-//   node scripts/migrate-branching.mjs --compiler <altes-out-verzeichnis> [--write] <ziel...>
+//   node scripts/migrations/migrate-branching.mjs --compiler <altes-out-verzeichnis> [--write] <ziel...>
 //
 // Nicht idempotent: bereits migrierte Dateien parst der alte Compiler nicht mehr, sie werden
 // mit Warnung uebersprungen. Das ist zugleich der Schutz gegen einen zweiten Lauf.

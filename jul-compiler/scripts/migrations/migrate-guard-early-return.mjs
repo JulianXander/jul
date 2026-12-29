@@ -27,7 +27,7 @@
 // mehr, weil danach der Rest länger ist als der Arm.
 //
 // Aufruf:
-//   node scripts/migrate-guard-early-return.mjs [--compiler <out-verzeichnis>] [--write] <ziel...>
+//   node scripts/migrations/migrate-guard-early-return.mjs [--compiler <out-verzeichnis>] [--write] <ziel...>
 //
 // Ohne --compiler wird jul-compiler/out verwendet, also vorher bauen.
 
@@ -269,7 +269,7 @@ async function main() {
 	const compilerIndex = argv.indexOf('--compiler');
 	const compilerDir = compilerIndex >= 0
 		? resolve(argv[compilerIndex + 1])
-		: join(dirname(fileURLToPath(import.meta.url)), '..', 'out');
+		: join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'out');
 	const targets = argv.filter((arg, index) => !arg.startsWith('--') && (compilerIndex < 0 || index !== compilerIndex + 1));
 	if (!targets.length) {
 		console.error('Keine Ziele angegeben.');

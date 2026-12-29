@@ -167,5 +167,5 @@ billigen Test gefunden hat.
 2. `npm run build-all`, dann einige `jul-examples` bauen und ausführen und die Ausgaben vorher und nachher vergleichen.
 3. `C:\Projects\privat\yugioh` bauen und ausführen, das Verhalten muss gleich bleiben.
 4. `npm run bench-runtime -- --save` vor und nach jedem Schritt. Der Bench wertet die Fixtures unter
-   `scripts/bench-runtime/` aus und misst die Laufzeit des erzeugten Codes, nicht Parse und Check.
+   `scripts/bench/bench-runtime/` aus und misst die Laufzeit des erzeugten Codes, nicht Parse und Check.
 5. `jul-language-server`: `npm test` und `npm run test-snapshot`.

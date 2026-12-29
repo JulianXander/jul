@@ -5,7 +5,7 @@
 // liefert einen Record aus dem lesbaren Stream und der Schreibfunktion:
 // [value$: Stream(X) push: (value: X) ~> []].
 //
-// Das Skript arbeitet AST-basiert: Es parst jede Datei mit dem gebauten Parser aus ../out.
+// Das Skript arbeitet AST-basiert: Es parst jede Datei mit dem gebauten Parser aus ../../out.
 //   counter$ = create$(Integer 0)   ->  counter = createStream(Integer 0)
 //   counter$.push(1)                ->  counter/push(1)
 //   push(counter$ 1)                ->  counter/push(1)
@@ -20,7 +20,7 @@
 // (counter$: Stream(Integer) = create$(...)).
 //
 // Aufruf (vorher im Compiler npm run build):
-//   node scripts/migrate-create-stream.mjs [--write] <ziel...>
+//   node scripts/migrations/migrate-create-stream.mjs [--write] <ziel...>
 //
 // <ziel> sind Dateien oder Verzeichnisse (rekursiv nach *.jul durchsucht, ohne node_modules und
 // out). Ohne --write bleiben die Quellen unberührt, ausgegeben wird nur, was sich ändern würde.
@@ -30,7 +30,7 @@ import { pathToFileURL } from 'url';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 
-const out = resolve(import.meta.dirname, '../out');
+const out = resolve(import.meta.dirname, '../../out');
 const { parseCode } = await import(pathToFileURL(join(out, 'parser/parser.js')).href);
 const { forEachChild } = await import(pathToFileURL(join(out, 'syntax-tree.js')).href);
 
@@ -38,7 +38,7 @@ const args = process.argv.slice(2);
 const write = args.includes('--write');
 const targets = args.filter(arg => arg !== '--write');
 if (!targets.length) {
-	console.error('Aufruf: node scripts/migrate-create-stream.mjs [--write] <ziel...>');
+	console.error('Aufruf: node scripts/migrations/migrate-create-stream.mjs [--write] <ziel...>');
 	process.exit(1);
 }
 

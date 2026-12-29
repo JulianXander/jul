@@ -4,7 +4,7 @@
 // die übrige core-lib trennt (multiply/multiplyFloat). Jetzt gibt es greaterInteger für Integer und
 // greaterFloat für Float, beide mit einer Zusicherung, über die filter & Co. verengen.
 //
-// Das Skript arbeitet AST-basiert: Es parst jede Datei mit dem gebauten Parser aus ../out und
+// Das Skript arbeitet AST-basiert: Es parst jede Datei mit dem gebauten Parser aus ../../out und
 // ersetzt jede Referenz namens greater durch greaterInteger, an genau ihrer Textstelle. Ein Text
 // oder Kommentar, in dem greater vorkommt, bleibt unberührt. Eine eigene Definition namens greater
 // gibt es nicht, core-lib-Namen lassen sich nicht überdecken (JUL3203).
@@ -14,7 +14,7 @@
 // von Hand auf greaterFloat umzustellen.
 //
 // Aufruf (vorher im Compiler npm run build):
-//   node scripts/migrate-greater.mjs [--write] <ziel...>
+//   node scripts/migrations/migrate-greater.mjs [--write] <ziel...>
 //
 // <ziel> sind Dateien oder Verzeichnisse (rekursiv nach *.jul durchsucht, ohne node_modules und
 // out). Ohne --write bleiben die Quellen unberührt, ausgegeben wird nur, was sich ändern würde.
@@ -24,7 +24,7 @@ import { pathToFileURL } from 'url';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 
-const out = resolve(import.meta.dirname, '../out');
+const out = resolve(import.meta.dirname, '../../out');
 const { parseCode } = await import(pathToFileURL(join(out, 'parser/parser.js')).href);
 const { forEachChild } = await import(pathToFileURL(join(out, 'syntax-tree.js')).href);
 
@@ -35,7 +35,7 @@ const args = process.argv.slice(2);
 const write = args.includes('--write');
 const targets = args.filter(arg => arg !== '--write');
 if (!targets.length) {
-	console.error('Aufruf: node scripts/migrate-greater.mjs [--write] <ziel...>');
+	console.error('Aufruf: node scripts/migrations/migrate-greater.mjs [--write] <ziel...>');
 	process.exit(1);
 }
 

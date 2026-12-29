@@ -21,8 +21,8 @@
 // solchen Kette ist ` ?` verboten, sie gehört erst in eine Variable.
 //
 // Aufruf:
-//   node scripts/migrate-branching-postfix.mjs --compiler <out-mit-altem-parser> [--write] <ziel...>
-//   node scripts/migrate-branching-postfix.mjs --text [--write] <datei...>
+//   node scripts/migrations/migrate-branching-postfix.mjs --compiler <out-mit-altem-parser> [--write] <ziel...>
+//   node scripts/migrations/migrate-branching-postfix.mjs --text [--write] <datei...>
 // Ohne --write wird nur gezählt und gemeldet.
 
 import { pathToFileURL } from 'url';

@@ -4,7 +4,7 @@
 // subscribe, map$) sind Funktionen der core-lib, aufgerufen mit `.`. Den aktuellen Wert liefert
 // jetzt die core-lib-Funktion getCurrentValue, ein Stream hat keine Felder mehr.
 //
-// Das Skript arbeitet AST-basiert: Es parst jede Datei mit dem gebauten Parser aus ../out und sucht
+// Das Skript arbeitet AST-basiert: Es parst jede Datei mit dem gebauten Parser aus ../../out und sucht
 // Aufrufe ohne Argumente, deren Funktion ein Feldzugriff namens getValue ist. Den Text zwischen
 // dem Ende der Quelle und dem Ende des Aufrufs (`/getValue()`) ersetzt es durch
 // `.getCurrentValue()`. Ein Text oder Kommentar, in dem getValue vorkommt, bleibt unberührt, ein
@@ -16,7 +16,7 @@
 // Stellen meldet nach der Migration der Checker.
 //
 // Aufruf (vorher im Compiler npm run build):
-//   node scripts/migrate-stream-get-value.mjs [--write] <ziel...>
+//   node scripts/migrations/migrate-stream-get-value.mjs [--write] <ziel...>
 //
 // <ziel> sind Dateien oder Verzeichnisse (rekursiv nach *.jul durchsucht, ohne node_modules und
 // out). Ohne --write bleiben die Quellen unberührt, ausgegeben wird nur, was sich ändern würde.
@@ -26,7 +26,7 @@ import { pathToFileURL } from 'url';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 
-const out = resolve(import.meta.dirname, '../out');
+const out = resolve(import.meta.dirname, '../../out');
 const { parseCode } = await import(pathToFileURL(join(out, 'parser/parser.js')).href);
 const { forEachChild } = await import(pathToFileURL(join(out, 'syntax-tree.js')).href);
 
@@ -37,7 +37,7 @@ const args = process.argv.slice(2);
 const write = args.includes('--write');
 const targets = args.filter(arg => arg !== '--write');
 if (!targets.length) {
-	console.error('Aufruf: node scripts/migrate-stream-get-value.mjs [--write] <ziel...>');
+	console.error('Aufruf: node scripts/migrations/migrate-stream-get-value.mjs [--write] <ziel...>');
 	process.exit(1);
 }
 

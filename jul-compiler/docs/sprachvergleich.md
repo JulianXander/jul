@@ -90,7 +90,7 @@ endless = (n: Integer) :> Integer => endless(add(n 1))
 ### Gegen handgeschriebenes JS
 
 Solange JUL nach JS übersetzt, ist gut geschriebenes JS die Messlatte. Gemessen am 29.12.2026 mit Node 24.19 und
-`npx tsx scripts/bench-handwritten.ts`, ms je 1 Mio. Aufrufe, Median aus 15 abwechselnden Durchläufen. Drei Läufe
+`npx tsx scripts/bench/bench-handwritten.ts`, ms je 1 Mio. Aufrufe, Median aus 15 abwechselnden Durchläufen. Drei Läufe
 wichen beim Verhältnis um höchstens 10 % ab.
 
 - **Unveränderlich:** dieselbe Rechnung mit denselben unveränderlichen Werten, wie man sie in JS schreibt (`some`, `filter`, Spread).

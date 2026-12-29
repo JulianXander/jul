@@ -1,11 +1,11 @@
 import { join, resolve } from 'path';
 
-import { ParsedDocuments } from '../src/checker/checker.js';
-import { getFileCheckResult } from '../src/checker/check-result.js';
-import { errorInfos } from '../src/compiler-errors.js';
-import { emitModule } from '../src/emitter/js/emitter.js';
-import { createFileSystemHost } from '../src/project/node-host.js';
-import { loadFile } from '../src/project/project-loader.js';
+import { ParsedDocuments } from '../../src/checker/checker.js';
+import { getFileCheckResult } from '../../src/checker/check-result.js';
+import { errorInfos } from '../../src/compiler-errors.js';
+import { emitModule } from '../../src/emitter/js/emitter.js';
+import { createFileSystemHost } from '../../src/project/node-host.js';
+import { loadFile } from '../../src/project/project-loader.js';
 
 /**
  * Die Fälle von bench-runtime.ts, getrennt von der Messung: src/runtime/bench-fixtures.test.ts ruft

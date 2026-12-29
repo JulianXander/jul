@@ -26,7 +26,7 @@
 // der nicht der letzte Arm ist, und ein catchAll mit mehreren Namen oder Rest-Parameter.
 //
 // Aufruf:
-//   node scripts/migrate-early-return.mjs --compiler <altes-out-verzeichnis> [--write] <ziel...>
+//   node scripts/migrations/migrate-early-return.mjs --compiler <altes-out-verzeichnis> [--write] <ziel...>
 //
 // Das alte out-Verzeichnis ist der Build vor der Umstellung. Es muss ein node_modules erreichen
 // können, weil der Parser typescript statisch importiert, also z.B. als jul-compiler/out-old.

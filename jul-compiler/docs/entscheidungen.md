@@ -1167,7 +1167,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
     Fälle mit mehreren Argumenten: in yugioh einen, in der core-lib drei Typ-Branchings.
 - **Verworfen dabei:** Mehrere Werte nur als Tupel (`[a b] ?`). Eindeutig, aber die Köpfe würden zu
   `[[Deck Deck AgentKind AgentKind]]`.
-- **Umstellung:** `scripts/migrate-branching-postfix.mjs`. Die alte Schreibweise wird weiter gelesen
+- **Umstellung:** `scripts/migrations/migrate-branching-postfix.mjs`. Die alte Schreibweise wird weiter gelesen
   und gemeldet (JUL1121).
 
 ## Branching mit nachgestelltem Fragezeichen: `(x) ?`
