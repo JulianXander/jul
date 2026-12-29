@@ -10,21 +10,35 @@ oder Modulgrenzen umbaut, passt dieses Dokument im selben Commit an.
 flowchart TB
 	subgraph load["loadFile (project/), je Datei"]
 		direction LR
-		parse["parsen (parser/)"] --> deps[Importe laden] --> check["prüfen (checker/)"]
+		parse["1 parsen (parser/)"] --> deps["2 Importe laden (project/)"] --> check["3 prüfen (checker/)"]
 		deps -- je Import --> parse
 		check -. Constant Folding .-> translator["Übersetzer (lowering/ und emitter/, über initCoreLib)"]
 	end
 	subgraph build[Ausgabe erzeugen]
 		direction LR
-		lower["absenken je Modul (lowering/)"] --> emitFile["JS je Modul (emitter/)"] --> bundler["bündeln (emitter/)"] --> output[JS-Bundle]
+		lower["4 absenken je Modul (lowering/)"] -- IrModule, die Zwischendarstellung --> emitFile["5 JS je Modul (emitter/)"] --> bundler["6 bündeln (emitter/)"] --> output[JS-Bundle]
 		runtime[runtime/] -.-> bundler
+		lower -. IrModule .-> convert["Typwechsel einsetzen und prüfen (lowering/), nur Tests und Fuzzer"]
 	end
 	load -- ParsedDocuments --> build
 ```
 
-Pro Datei: parsen, Abhängigkeiten rekursiv laden, prüfen. Erst wenn alle Dateien geladen sind, wird
-jede in die Zwischendarstellung abgesenkt, daraus JS erzeugt und gebündelt. Den Einstieg bildet immer `loadFile` (`project/project-loader.ts`), derselbe
-Weg für CLI, Language Server, Playground, Bench und Tests. Wer `loadFile` aufruft, entscheidet, ob
+Die Phasen in ihrer Reihenfolge:
+
+1. **Parsen** (`parser/`): Quelltext → Syntaxbaum.
+2. **Importe laden** (`project/`): Jede importierte Datei durchläuft rekursiv die Phasen 1 bis 3.
+3. **Prüfen** (`checker/`): Syntaxbaum → `CheckResult`.
+4. **Absenken** (`lowering/`): Syntaxbaum und `CheckResult` → Zwischendarstellung.
+5. **JS erzeugen** (`emitter/`): Zwischendarstellung → JS.
+6. **Bündeln** (`emitter/`): JS aller Module und die Runtime → ein JS-Bundle.
+
+Die Phasen 1 bis 3 laufen je Datei in `loadFile`. Erst wenn alle Dateien geladen sind, folgen 4 und 5
+je Modul und 6 einmal für das ganze Projekt.
+
+Den Einstieg bildet immer `loadFile` (`project/project-loader.ts`), derselbe
+Weg für CLI, Language Server, Playground, Bench und Tests. Zu einer Datei mit `native(Typ)` lädt er wie einen Import die
+gleichnamigen `.ts`/`.js`-Dateien daneben, die sie je Ziel implementieren. Der Checker prüft jede davon, der Bundler nimmt die seines
+Ziels. Wer `loadFile` aufruft, entscheidet, ob
 danach emittiert wird: der Language Server nie, `jul check` nie, `jul`, `jul test` und der
 Playground auch bei Fehlern im Code.
 
@@ -64,13 +78,20 @@ des Constant Folding, die Typalgebra nutzen zu viele Stellen für einen Pfeil:
 
 ## Ordner
 
+Ordner der Phasen, in Reihenfolge:
+
+| Phase | Ordner | Zuständigkeit |
+|---|---|---|
+| 1 | `parser/` | Quelltext → Syntaxbaum. JUL zeilen- und einrückungsbasiert, dazu `.json`, `.yaml`, `.ts` und `.js` in denselben Baum. Anweisungen in Kommentaren (`#ignore`). |
+| 2 | `project/` | Laden eines Projekts: `loadFile`/`recheckFile`, Auflösen von Importen (`module-resolver.ts`), der `ProjectHost` als einziger Zugang zu Dateien. `node-host.ts` ist der Host fürs Dateisystem, `createInMemoryHost` der für Tests und Browser. |
+| 3 | `checker/` | Typprüfung und alles, was dafür am Typ hängt: Typalgebra, Branch-Dispatch, Constant Folding, Stream-Lebensdauer, Regex-Analyse, Referenzindex für den Language Server. |
+| 4 | `lowering/` | Syntaxbaum + `CheckResult` → Zwischendarstellung (`ir.ts`), in der die Sprachlogik für jedes Backend schon entschieden ist, dazu der Durchgang, der jeden Typwechsel sichtbar macht (`insert-conversions.ts`), und der Prüfer (`verify-ir.ts`), beide nur in Tests und Fuzzer. |
+| 5, 6 | `emitter/` | Zwischendarstellung → JS (`ir-to-js.ts`), der Weg dorthin je Modul (`emitter.ts`, `emit-file.ts`), Bündeln samt Importen fremder Module (`bundler.ts`). |
+
+Übrige Ordner:
+
 | Ordner | Zuständigkeit |
 |---|---|
-| `parser/` | Quelltext → Syntaxbaum. JUL zeilen- und einrückungsbasiert, dazu `.json`, `.yaml`, `.ts` und `.js` in denselben Baum. Anweisungen in Kommentaren (`#ignore`). |
-| `project/` | Laden eines Projekts: `loadFile`/`recheckFile`, Auflösen von Importen (`module-resolver.ts`), der `ProjectHost` als einziger Zugang zu Dateien. `node-host.ts` ist der Host fürs Dateisystem, `createInMemoryHost` der für Tests und Browser. |
-| `checker/` | Typprüfung und alles, was dafür am Typ hängt: Typalgebra, Branch-Dispatch, Constant Folding, Stream-Lebensdauer, Regex-Analyse, Referenzindex für den Language Server. |
-| `lowering/` | Syntaxbaum + `CheckResult` → Zwischendarstellung (`ir.ts`), in der die Sprachlogik für jedes Backend schon entschieden ist, dazu der Durchgang, der jeden Typwechsel sichtbar macht (`insert-conversions.ts`), und der Prüfer (`verify-ir.ts`), beide nur in Tests und Fuzzer. |
-| `emitter/` | Zwischendarstellung → JS (`ir-to-js.ts`), der Weg dorthin je Modul (`emitter.ts`, `emit-file.ts`), Bündeln samt Importen fremder Module (`bundler.ts`). |
 | `runtime/` | `runtime.ts` (Laufzeit-Helper und Builtins), `test-runtime.ts`, `core-lib.jul` (Standardbibliothek in JUL), `runtime-shaking.ts` (schneidet die Runtime aufs Benutzte zu). |
 | `testing/` | Bausteine für `jul test`, die auch im Browser laufen: Coverage, Stack-Positionen. |
 | `formatter/` | Formatieren von Klammerlisten, genutzt vom Language Server. |
