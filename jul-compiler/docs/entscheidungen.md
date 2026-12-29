@@ -36,7 +36,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Erprobt in yugioh:** Der dortige Fuzzer mit eigenen Seeds und eigenem Startskript besteht jetzt aus `testProperty`-Aufrufen. Zwei absichtlich
   eingebaute Fehler fand er mit 40 Spielen je Test. Lange Listen entscheiden: Mit bis zu 400 Einträgen fanden 200 Spiele den
   häufigeren Fehler 101-mal, mit kurzen (im Mittel 10) 4-mal.
-- **Offen:** [jul-prove.md](backlog/jul-prove.md), [mutationstest.md](backlog/mutationstest.md) und Kleineres in der `TODO`.
+- **Offen:** [jul-prove.md](backlog/jul-prove.md), [mutationstest.md](wip/mutationstest.md) und Kleineres in der `TODO`.
 
 ## Brüche in nativen Programmen, `rationalToFloat` rundet genau (29.12.2026)
 
