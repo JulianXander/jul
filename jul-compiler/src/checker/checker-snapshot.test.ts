@@ -9,7 +9,7 @@ import { checkTypes } from './checker.js';
 import { getSymbolTypeInfo, setTypeInfo } from './check-result.js';
 import { upperBoundToString } from './type-algebra.js';
 import { errorInfos } from '../compiler-errors.js';
-import { getEmittedJsProblem } from '../../scripts/emitted-js-check.js';
+import { getEmittedJsProblem } from '../../scripts/emitted-js/emitted-js-check.js';
 import { createInMemoryHost, loadFile } from '../project/project-loader.js';
 import { createFileSystemHost } from '../project/node-host.js';
 import { builtinInvalid, ParsedFile } from '../syntax-tree.js';

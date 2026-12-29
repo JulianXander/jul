@@ -2,9 +2,9 @@ import { Script } from 'vm';
 
 import typescript from 'typescript';
 
-import type { ParsedDocuments } from '../src/checker/checker.js';
-import { emitToJs } from '../src/emitter/js/emit-file.js';
-import type { ParsedFile } from '../src/syntax-tree.js';
+import type { ParsedDocuments } from '../../src/checker/checker.js';
+import { emitToJs } from '../../src/emitter/js/emit-file.js';
+import type { ParsedFile } from '../../src/syntax-tree.js';
 
 /**
  * Prüfung des erzeugten JS, ohne es auszuführen. Genutzt von den Tests und vom Fuzzer (scripts/fuzz.ts),

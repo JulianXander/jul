@@ -7,8 +7,8 @@ import { initialFoldBudget } from '../src/checker/constant-folding.js';
 import { createInMemoryHost, loadFile } from '../src/project/project-loader.js';
 import '../src/project/node-host.js';
 import { CompilerError, errorInfos } from '../src/compiler-errors.js';
-import { getEmittedJsProblem } from './emitted-js-check.js';
-import { findLoweringProblems } from './lowering-check.js';
+import { getEmittedJsProblem } from './emitted-js/emitted-js-check.js';
+import { findLoweringProblems } from './emitted-js/lowering-check.js';
 import { createRandom, getPositionProblem } from '../src/test-util.js';
 
 /**

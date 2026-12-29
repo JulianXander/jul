@@ -103,7 +103,7 @@ der Bereiche und nur bei gleicher Stichprobengröße.
   offenen Längen entscheidet der Wert allein nicht über den Typ, solche Aufrufe zählt das Skript als „nicht
   entscheidbar“.
 - **Erzeugtes JS wird nur im Soundness-Test und in Einzelfällen ausgeführt.** Sonst wird nur geprüft, ob es gültig ist
-  und jeder Name definiert (`scripts/emitted-js-check.ts`). Greift ein Name vor seiner Definition zu oder rechnet das JS
+  und jeder Name definiert (`scripts/emitted-js/emitted-js-check.ts`). Greift ein Name vor seiner Definition zu oder rechnet das JS
   etwas Falsches, fällt das in einem Programmteil, den kein Generator schreibt, nicht auf.
 - **Typwechsel:** Der Prüfer der Zwischendarstellung verlangt, dass jeder Wechsel als `convert` dasteht. Ausgeführt werden sie nur im
   nativen Backend. Ohne `convert` bleiben Spread, Destructuring und

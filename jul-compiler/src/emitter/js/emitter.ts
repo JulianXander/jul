@@ -25,8 +25,8 @@ export interface EmitOptions {
 }
 
 /**
- * Messinstrumente, nur mit gesetzter Umgebungsvariable: Das erzeugte JS zählt seine Kopien (scripts/count-copies.mjs)
- * bzw. Vergleiche (scripts/count-comparisons.mjs).
+ * Messinstrumente, nur mit gesetzter Umgebungsvariable: Das erzeugte JS zählt seine Kopien (scripts/bench/count-copies.mjs)
+ * bzw. Vergleiche (scripts/bench/count-comparisons.mjs).
  */
 const measurements: readonly Measurement[] = typeof process === 'undefined'
 	? []

@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 
-import { findLoweringProblems } from '../../scripts/lowering-check.js';
+import { findLoweringProblems } from '../../scripts/emitted-js/lowering-check.js';
 import { getFileCheckResult } from '../checker/check-result.js';
 import { builtInSymbols } from '../checker/checker.js';
 import { functionLiteralToEvaluableJs } from '../emitter/js/emitter.js';

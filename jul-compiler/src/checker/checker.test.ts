@@ -22,7 +22,7 @@ import {
 	TypePurity,
 } from '../syntax-tree.js';
 import { CompilerError, ErrorCode, errorInfos } from '../compiler-errors.js';
-import { getEmittedJsProblem } from '../../scripts/emitted-js-check.js';
+import { getEmittedJsProblem } from '../../scripts/emitted-js/emitted-js-check.js';
 import { reportAtCaller } from '../test-util.js';
 import { parseCode } from '../parser/parser.js';
 import { coreLibPath, parseFile } from '../project/node-host.js';

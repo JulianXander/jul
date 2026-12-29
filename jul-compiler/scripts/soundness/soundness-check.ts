@@ -1,14 +1,14 @@
-import { getFileCheckResult, getTypeInfo } from '../src/checker/check-result.js';
-import { checkTypes, ParsedDocuments } from '../src/checker/checker.js';
-import { dereferenceArgumentTypesNested, resolveAlias, typeToString } from '../src/checker/type-algebra.js';
-import { errorInfos } from '../src/compiler-errors.js';
-import { emitModule } from '../src/emitter/js/emitter.js';
-import { parseCode } from '../src/parser/parser.js';
+import { getFileCheckResult, getTypeInfo } from '../../src/checker/check-result.js';
+import { checkTypes, ParsedDocuments } from '../../src/checker/checker.js';
+import { dereferenceArgumentTypesNested, resolveAlias, typeToString } from '../../src/checker/type-algebra.js';
+import { errorInfos } from '../../src/compiler-errors.js';
+import { emitModule } from '../../src/emitter/js/emitter.js';
+import { parseCode } from '../../src/parser/parser.js';
 // Lädt die core-lib für den Checker
-import '../src/project/node-host.js';
-import * as runtime from '../src/runtime/runtime.js';
-import { CompileTimeType, createCompileTimeTupleType, ParseExpressionBase } from '../src/syntax-tree.js';
-import { standaloneModule } from '../src/test-util.js';
+import '../../src/project/node-host.js';
+import * as runtime from '../../src/runtime/runtime.js';
+import { CompileTimeType, createCompileTimeTupleType, ParseExpressionBase } from '../../src/syntax-tree.js';
+import { standaloneModule } from '../../src/test-util.js';
 import { crashMessage, TypedValue } from './soundness-programs.js';
 
 /**

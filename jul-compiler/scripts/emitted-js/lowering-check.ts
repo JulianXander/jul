@@ -1,14 +1,14 @@
-import { getFileCheckResult } from '../src/checker/check-result.js';
-import { builtInSymbols } from '../src/checker/checker.js';
-import { errorInfos } from '../src/compiler-errors.js';
-import type { EmitOptions } from '../src/emitter/js/emitter.js';
-import { type BundleEmitOptions, type EmittedModule, irModuleToJs } from '../src/emitter/js/ir-to-js.js';
-import { insertConversions } from '../src/lowering/insert-conversions.js';
-import { lowerModule } from '../src/lowering/lower.js';
-import { findIrProblems } from '../src/lowering/verify-ir.js';
-import * as runtime from '../src/runtime/runtime.js';
-import * as testRuntime from '../src/runtime/test-runtime.js';
-import type { ParsedFile } from '../src/syntax-tree.js';
+import { getFileCheckResult } from '../../src/checker/check-result.js';
+import { builtInSymbols } from '../../src/checker/checker.js';
+import { errorInfos } from '../../src/compiler-errors.js';
+import type { EmitOptions } from '../../src/emitter/js/emitter.js';
+import { type BundleEmitOptions, type EmittedModule, irModuleToJs } from '../../src/emitter/js/ir-to-js.js';
+import { insertConversions } from '../../src/lowering/insert-conversions.js';
+import { lowerModule } from '../../src/lowering/lower.js';
+import { findIrProblems } from '../../src/lowering/verify-ir.js';
+import * as runtime from '../../src/runtime/runtime.js';
+import * as testRuntime from '../../src/runtime/test-runtime.js';
+import type { ParsedFile } from '../../src/syntax-tree.js';
 import { getFreeNames, getJsSyntaxProblem } from './emitted-js-check.js';
 
 /**

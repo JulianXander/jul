@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 
-import { getFreeNames } from '../scripts/emitted-js-check.js';
+import { getFreeNames } from '../scripts/emitted-js/emitted-js-check.js';
 import { reportAtCaller } from './test-util.js';
 
 const expectFreeNames = reportAtCaller((js: string, names: string[]) => {

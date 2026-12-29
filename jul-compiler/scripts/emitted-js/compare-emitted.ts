@@ -6,8 +6,8 @@ import { parseArgs } from 'util';
 
 import { describeJsDifference, getJsDifference } from './js-difference.js';
 // Lädt die core-lib, aus der createProgramGenerator die Builtins kennt
-import '../src/project/node-host.js';
-import { createProgramGenerator, programToCode } from './soundness-programs.js';
+import '../../src/project/node-host.js';
+import { createProgramGenerator, programToCode } from '../soundness/soundness-programs.js';
 
 /**
  * Vergleicht das JS, das der Compiler in diesem Arbeitsverzeichnis erzeugt, mit dem eines früheren Stands, je Modul.
@@ -27,16 +27,16 @@ import { createProgramGenerator, programToCode } from './soundness-programs.js';
 
 //#region Compilerstände
 
-const compilerRoot = join(import.meta.dirname, '..');
+const compilerRoot = join(import.meta.dirname, '../..');
 /** In jul-compiler, damit Node dessen node_modules findet */
 const workFolder = join(compilerRoot, '.compare-emitted');
 
 interface Compiler {
-	loader: typeof import('../src/project/project-loader.js');
-	nodeHost: typeof import('../src/project/node-host.js');
-	emitFile: typeof import('../src/emitter/js/emit-file.js');
-	emitter: typeof import('../src/emitter/js/emitter.js');
-	checkResult: typeof import('../src/checker/check-result.js');
+	loader: typeof import('../../src/project/project-loader.js');
+	nodeHost: typeof import('../../src/project/node-host.js');
+	emitFile: typeof import('../../src/emitter/js/emit-file.js');
+	emitter: typeof import('../../src/emitter/js/emitter.js');
+	checkResult: typeof import('../../src/checker/check-result.js');
 }
 
 async function importCompiler(sourceFolder: string): Promise<Compiler> {

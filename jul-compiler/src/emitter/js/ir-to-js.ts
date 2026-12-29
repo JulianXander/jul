@@ -599,7 +599,7 @@ function descriptionToJs(value: DescriptionValue): string {
 	}
 }
 
-/** Die Zähler legt ein Skript an, bevor das Programm läuft (scripts/count-copies.mjs, scripts/count-comparisons.mjs). */
+/** Die Zähler legt ein Skript an, bevor das Programm läuft (scripts/bench/count-copies.mjs, scripts/bench/count-comparisons.mjs). */
 function measuredToJs({ measurement, site, value }: Extract<IrExpression, { kind: 'measured'; }>, scope: FunctionScope): JsExpression {
 	if (measurement === 'copy') {
 		return callJs('globalThis._julCountCopy', [[stringToJs(site), ', ', expressionToJs(value, scope).js]]);

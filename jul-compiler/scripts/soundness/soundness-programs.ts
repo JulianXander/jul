@@ -9,12 +9,12 @@ import {
 	createIntegerLiteral,
 	createTextLiteral,
 	toRequiredFields,
-} from '../src/syntax-tree.js';
-import { getSymbolTypeInfo } from '../src/checker/check-result.js';
-import { builtInSymbols, coreLibCheckResult } from '../src/checker/checker.js';
-import { asParametersType, resolveAlias } from '../src/checker/type-algebra.js';
-import { divide } from '../src/runtime/runtime.js';
-import { createRandom } from '../src/test-util.js';
+} from '../../src/syntax-tree.js';
+import { getSymbolTypeInfo } from '../../src/checker/check-result.js';
+import { builtInSymbols, coreLibCheckResult } from '../../src/checker/checker.js';
+import { asParametersType, resolveAlias } from '../../src/checker/type-algebra.js';
+import { divide } from '../../src/runtime/runtime.js';
+import { createRandom } from '../../src/test-util.js';
 
 /**
  * Erzeugt kleine JUL-Funktionen mit passenden Argumenten für den Soundness-Test (soundness-check.ts). Ein

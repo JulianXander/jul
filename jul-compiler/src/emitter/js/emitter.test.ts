@@ -1,4 +1,4 @@
-import { getEmittedJsProblem } from '../../../scripts/emitted-js-check.js';
+import { getEmittedJsProblem } from '../../../scripts/emitted-js/emitted-js-check.js';
 import { expect } from 'chai';
 // Lädt die core-lib für den Checker
 import '../../project/node-host.js';

@@ -14,8 +14,8 @@ import { createInMemoryHost, loadFile } from '../src/project/project-loader.js';
 import * as runtime from '../src/runtime/runtime.js';
 import { standaloneModule } from '../src/test-util.js';
 import { isRecord, valuesToLine } from './native-log.js';
-import { valueToText } from './soundness-check.js';
-import { createProgramGenerator, programToCode } from './soundness-programs.js';
+import { valueToText } from './soundness/soundness-check.js';
+import { createProgramGenerator, programToCode } from './soundness/soundness-programs.js';
 
 /**
  * Vergleicht erzeugte Programme (soundness-programs.ts) nativ und in JS: Beide rufen die Funktion mit denselben Argumenten auf und

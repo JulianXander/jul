@@ -94,7 +94,7 @@ neuer Property-Test läuft von selbst mit, wenn er `createPropertyCheck` verwend
 führt die fehlerfreien aus und meldet Ergebnisse, die nicht zu ihrem geprüften Typ passen, verkleinert und
 nach Ursache gruppiert. Nach einem Umbau an Checker, Emitter, Runtime oder core-lib mit mehreren neuen Seeds
 aufrufen, in der Suite laufen nur 150 Programme mit festem Seed (`src/soundness.test.ts`). Ein neues Builtin
-kommt in den Generator (`scripts/soundness-programs.ts`).
+kommt in den Generator (`scripts/soundness/soundness-programs.ts`).
 
 ### Mutationstest
 

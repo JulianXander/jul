@@ -485,7 +485,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   bekäme den längsten Namen, und die Identität bliebe beobachtbar.
 - **Verworfen: Warnung bei teuren Vergleichen.** Der Checker sieht nur Typen. Ob ein Vergleich teuer ist, hängt davon ab,
   ob es dasselbe Objekt ist und wie früh der erste Unterschied kommt. Das zeigt der Zähler: mit `JUL_COUNT_COMPARISONS=1`
-  bauen, dann `scripts/count-comparisons.mjs`.
+  bauen, dann `scripts/bench/count-comparisons.mjs`.
 
 ## Ein Schnitt mit Platzhaltern wird nicht über seine Schranken zu Never (28.12.2026)
 
@@ -500,7 +500,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 
 ## Soundness-Test: erzeugte Programme, Gate und Skript
 
-- **27.12.2026, angenommen** (`src/soundness.test.ts`, `npm run soundness`, `scripts/soundness-*.ts`).
+- **27.12.2026, angenommen** (`src/soundness.test.ts`, `npm run soundness`, `scripts/soundness/soundness*.ts`).
 - **Idee:** Ein Programm ohne Fehlermeldung ausführen und das Ergebnis gegen den geprüften Typ halten. Der Emitter
   lässt Prüfungen weg, die der Typ ausschließt, ein falscher Typ rechnet also still falsch weiter.
 - **Es gilt:** Programme entstehen nach Typen gesteuert, die Werte kommen als Argumente von außen, sonst rechnet das

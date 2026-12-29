@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 
-import { checkSoundness, fitsType, SoundnessResult } from '../scripts/soundness-check.js';
-import { crashMessage, createProgramGenerator, programToCode, TypedValue } from '../scripts/soundness-programs.js';
+import { checkSoundness, fitsType, SoundnessResult } from '../scripts/soundness/soundness-check.js';
+import { crashMessage, createProgramGenerator, programToCode, TypedValue } from '../scripts/soundness/soundness-programs.js';
 import { createNormalizedUnionType } from './checker/type-algebra.js';
 import {
 	builtinEmpty,

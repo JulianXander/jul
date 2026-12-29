@@ -4,12 +4,12 @@
 // Vorgehen:
 //   1. Das Programm mit JUL_COUNT_COMPARISONS=1 bauen. Der Emitter leitet dann die Operanden jedes equal, das er
 //      nicht als === schreibt, durch globalThis._julCountComparison(stelle, a, b).
-//   2. node scripts/count-comparisons.mjs <bundle.js> [argumente des programms]
+//   2. node scripts/bench/count-comparisons.mjs <bundle.js> [argumente des programms]
 //
 // Beispiel yugioh (PowerShell, im yugioh-Repo):
 //   $env:JUL_COUNT_COMPARISONS = '1'; node ..\JUL\jul-compiler\out\cli\cli.js --config bench.jul-config.yaml
 //   Remove-Item Env:JUL_COUNT_COMPARISONS
-//   node ..\JUL\jul-compiler\scripts\count-comparisons.mjs out-bench\bundle.js 1
+//   node ..\JUL\jul-compiler\scripts\bench\count-comparisons.mjs out-bench\bundle.js 1
 //
 // Je Stelle: Aufrufe, Anteil mit demselben Objekt (kostet nur ein ===), Anteil mit gleichem Inhalt und die Zahl der
 // verglichenen Werte (ein Paar je Feld bzw. Element, bis zum ersten Unterschied), das beste Maß für die Kosten.
@@ -21,7 +21,7 @@ import { pathToFileURL } from 'url';
 
 const [bundlePath, ...programArgs] = process.argv.slice(2);
 if (!bundlePath) {
-	console.error('Aufruf: node scripts/count-comparisons.mjs <bundle.js> [argumente]');
+	console.error('Aufruf: node scripts/bench/count-comparisons.mjs <bundle.js> [argumente]');
 	process.exit(1);
 }
 

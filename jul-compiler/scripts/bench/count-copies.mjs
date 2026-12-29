@@ -4,12 +4,12 @@
 // Vorgehen:
 //   1. Das Programm mit JUL_COUNT_COPIES=1 bauen. Der Emitter wickelt dann jede Kopierstelle in
 //      globalThis._julCountCopy(stelle, wert), die Stelle trägt Datei, Zeile, Art und Kategorie.
-//   2. node scripts/count-copies.mjs <bundle.js> [argumente des programms]
+//   2. node scripts/bench/count-copies.mjs <bundle.js> [argumente des programms]
 //
 // Beispiel yugioh (PowerShell, im yugioh-Repo):
 //   $env:JUL_COUNT_COPIES = '1'; node ..\JUL\jul-compiler\out\compiler\cli.js --config bench.jul-config.yaml
 //   Remove-Item Env:JUL_COUNT_COPIES
-//   node ..\JUL\jul-compiler\scripts\count-copies.mjs out-bench\bundle.js 1
+//   node ..\JUL\jul-compiler\scripts\bench\count-copies.mjs out-bench\bundle.js 1
 //
 // Gezählt werden Kopien und die Zahl der kopierten Felder bzw. Elemente, das zweite ist das bessere
 // Maß für die Kosten. Die Zeiten des Programms sind mit dem Zähler nicht aussagekräftig.
@@ -19,7 +19,7 @@ import { pathToFileURL } from 'url';
 
 const [bundlePath, ...programArgs] = process.argv.slice(2);
 if (!bundlePath) {
-	console.error('Aufruf: node scripts/count-copies.mjs <bundle.js> [argumente]');
+	console.error('Aufruf: node scripts/bench/count-copies.mjs <bundle.js> [argumente]');
 	process.exit(1);
 }
 

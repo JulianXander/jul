@@ -62,7 +62,7 @@ Die statische Zählung sagt nichts darüber, wie oft eine Stelle läuft. Deshalb
 - Mit `JUL_COUNT_COPIES=1` beim Build wickelt der Emitter jede Kopierstelle (Dictionary-Spread, List-Spread,
   erstes Argument von `setField`, `setElement`, `removeField`) in `globalThis._julCountCopy(stelle, wert)`.
   Die Stelle trägt Datei, Zeile, Art und die Kategorie der Quelle (siehe `copy-sites.ts`).
-- `node scripts/count-copies.mjs <bundle.js> [argumente]` setzt den Zähler, führt das Bundle aus und gibt die
+- `node scripts/bench/count-copies.mjs <bundle.js> [argumente]` setzt den Zähler, führt das Bundle aus und gibt die
   Kopien und kopierten Felder bzw. Elemente je Kategorie und die teuersten Stellen aus.
 
 Kategorien: `freshInline` (Quelle ist selbst ein frischer Ausdruck), `freshUnique` (frische lokale Bindung,

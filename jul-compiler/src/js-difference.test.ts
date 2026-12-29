@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 
-import { getJsDifference } from '../scripts/js-difference.js';
+import { getJsDifference } from '../scripts/emitted-js/js-difference.js';
 import { reportAtCaller } from './test-util.js';
 
 const expectSame = reportAtCaller((oldJs: string, newJs: string) => {
