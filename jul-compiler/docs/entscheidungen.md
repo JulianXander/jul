@@ -10,6 +10,16 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Fremder Code je Ziel (29.12.2026)
+
+- **Angenommen** (umgesetzt, JUL3187). `platform: native` steht in der Config. `.jul` und Daten gehen auf jedem Ziel, `.ts` und `.js` nur
+  auf denen, die JS ausführen. Gemeldet wird am Import in der `.jul`-Datei. Wer sie einbindet, braucht keine zweite Meldung.
+- **Geprüft wird für jedes Ziel der Config,** nicht nur für das gebaute. Go, Rust und Zig zeigen den Preis der anderen Wahl: Code für die
+  übrigen Ziele bricht unbemerkt.
+- **Der Fehler hält den Build der JS-Ziele nicht auf,** für sie gilt er nicht.
+- **Bauen für `native` bricht ab, bevor etwas aufgeräumt wird.** Solange es kein Backend gibt, ist das Ziel zum Prüfen da.
+- **Bundler und Resolver nehmen nur `JsPlatform`,** `native` kommt dort laut Typ nicht an.
+
 ## Typwechsel als eigener Durchgang über die Zwischendarstellung (29.12.2026)
 
 - **Angenommen** (umgesetzt, `insert-conversions.ts`). Wo ein Wert an eine Stelle mit anderem Typ kommt, steht der Knoten `convert`: Argument,

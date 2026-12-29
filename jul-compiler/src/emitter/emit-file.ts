@@ -3,7 +3,7 @@ import { join } from '../path-util.js';
 import { getFileCheckResult } from '../checker/check-result.js';
 import { ParsedDocuments } from '../checker/checker.js';
 import { ParsedFile } from '../syntax-tree.js';
-import { Extension } from '../util.js';
+import { Extension, isForeignExtension } from '../util.js';
 import { emitModule, type EmitOptions } from './emitter.js';
 import type { BundleEmitOptions } from './ir-to-js.js';
 import type { SourceMapping } from './js-printer.js';
@@ -99,16 +99,8 @@ function getBundleEmitOptions(bundleOptions: BundleFileOptions, parsed: ParsedFi
 			const document = documents[filePath];
 			const js = document && bundleOptions.getModuleJs(filePath);
 			return js
-				? { js: js, foreign: isForeignModule(document.extension), hasDefaultExport: !!document.hasDefaultExport }
+				? { js: js, foreign: isForeignExtension(document.extension), hasDefaultExport: !!document.hasDefaultExport }
 				: undefined;
 		},
 	};
-}
-
-/**
- * .ts und .js: Im Bundle in einer Modulfunktion statt in einem Block.
- */
-export function isForeignModule(extension: Extension): boolean {
-	return extension === Extension.ts
-		|| extension === Extension.js;
 }

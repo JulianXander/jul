@@ -49,8 +49,8 @@ Jeder Schritt endet mit etwas, das läuft.
    Speicher, Tastennamen. *Klärt alle Unbekannten des Geräts, bevor am Compiler etwas gebaut wird.*
 2. **Vorarbeiten** aus [native-vorbereitung.md](native-vorbereitung.md), alles vor dem nativen Durchstich. Die
    Zwischendarstellung, aus der C entsteht, ist fertig.
-3. **Ziel `native` in der Config:** `platform: native` mit Betriebssystem und Prozessor. Fehler melden für `.ts`/`.js`, `runJs` und alles
-   andere, was es nativ nicht gibt. Fehler im Code halten den Build für dieses Ziel auf.
+3. **Ziel `native` in der Config:** `platform: native` gibt es, Fehler für `.ts`/`.js` auch. Es fehlen Betriebssystem und Prozessor und
+   Fehler für `runJs` und alles andere, was es nativ nicht gibt. Fehler im Code halten den Build für dieses Ziel auf.
 4. **Kleinste Sprache nativ:** Integer, Boolean, Text, Funktionen, Verzweigung, `log`. Integer mit 64 Bit, bei Überlauf
    zunächst Abbruch mit Meldung, nicht falsch weiterrechnen.
 5. **Werte auf dem Heap:** Record, Liste, Dictionary, Closures, große Integer, Brüche, Float. Speicher über Referenzzählung.

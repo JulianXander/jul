@@ -36,6 +36,14 @@ describe('Config', () => {
 		it('config-target-cli-on-browser-is-rejected', () => {
 			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: browser\n    outputFolder: out\n    cli: false')).to.throw('/targets/0/cli is not allowed here');
 		});
+		it('config-target-native', () => {
+			expect(parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: native\n    outputFolder: out').targets).to.deep.equal([
+				{ platform: 'native', outputFolder: 'out' },
+			]);
+		});
+		it('config-target-cli-on-native-is-rejected', () => {
+			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: native\n    outputFolder: out\n    cli: true')).to.throw('/targets/0/cli is not allowed here');
+		});
 		it('config-two-targets', () => {
 			expect(parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: browser\n    outputFolder: out/main\n  - platform: node\n    outputFolder: out/cli\n    cli: true').targets).to.deep.equal([
 				{ platform: 'browser', outputFolder: 'out/main' },

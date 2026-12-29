@@ -1609,6 +1609,18 @@ const here = new URL('.', import.meta.url);    // Fehler
 
 Gemeldet wird der Fehler beim Build, der dann abbricht.
 
+### JUL3187 — TypeScript oder JavaScript bei native {#jul3187}
+
+`semantic` · `error` · `A .ts file is not available for platform native`
+
+Eine `.jul`-Datei importiert eine `.ts`- oder `.js`-Datei, unter `targets` in der `jul-config.yaml` steht
+aber auch `native`. Dort gibt es kein JavaScript. `.jul`, `.json` und `.yaml` lassen sich für jedes Ziel
+importieren.
+
+```jul
+(nowMs) = import(§./native-util.ts§)    # Fehler bei platform: native
+```
+
 ---
 
 ## Namen und Gültigkeitsbereiche

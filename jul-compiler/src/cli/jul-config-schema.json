@@ -17,10 +17,11 @@
 				"type": "object",
 				"properties": {
 					"platform": {
-						"description": "node: runs with Node.js. browser: runs in a web page.",
+						"description": "node: runs with Node.js. browser: runs in a web page. native: runs without JavaScript, only jul check and jul test support it so far.",
 						"enum": [
 							"node",
-							"browser"
+							"browser",
+							"native"
 						]
 					},
 					"outputFolder": {
@@ -41,7 +42,10 @@
 				"if": {
 					"properties": {
 						"platform": {
-							"const": "browser"
+							"enum": [
+								"browser",
+								"native"
+							]
 						}
 					}
 				},

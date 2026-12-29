@@ -151,8 +151,11 @@ Emitter.
 
 ### A5 Plattformen gibt es nur für Bundles
 
-`Platform` ist `node` oder `browser`. `runJs`, `httpTextRequest$`, `httpBlobRequest$` und `Blob` stehen überall zur Verfügung, `.ts`-Importe
-ebenso. Für native fehlen ein Fehler bei Unverfügbarem und eine Einbindung von C-Bibliotheken. Den Sprachteil (Importe, Verzweigen über
+Erledigt für Importe: `platform: native` gibt es in der Config, `jul check` und der Editor melden jeden `.ts`/`.js`-Import (JUL3187). Der Rest
+hängt an der Entscheidung über Bibliotheken je Ziel.
+
+`runJs`, `httpTextRequest$`, `httpBlobRequest$` und `Blob` stehen überall zur Verfügung. Für native
+fehlen ein Fehler bei Unverfügbarem und eine Einbindung von C-Bibliotheken. Den Sprachteil (Importe, Verzweigen über
 das Ziel, Bibliotheken je Ziel) behandelt der Entwurf [backlog/ziele-und-importe.md](../backlog/ziele-und-importe.md).
 
 ### A6 Tests laufen nur in Node

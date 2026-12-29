@@ -6,7 +6,7 @@ import { ParsedDocuments } from '../checker/checker.js';
 import { ErrorCode } from '../compiler-errors.js';
 import { reportAtCaller } from '../test-util.js';
 import { bundle, BundleError, BundleOptions, BundleResult, shebang, TestBundleExports } from './bundler.js';
-import { Platform } from '../project/module-resolver.js';
+import { JsPlatform } from '../project/module-resolver.js';
 import { createInMemoryHost, hasBuildBlockingError, loadFile } from '../project/project-loader.js';
 
 // Ein ausgedachter Ordner - die Dateien gibt es nur im Speicher.
@@ -54,7 +54,7 @@ const testOptions: BundleOptions['test'] = {
  */
 function bundleFiles(
 	files: { [fileName: string]: string | object; },
-	platform: Platform,
+	platform: JsPlatform,
 	{ entry = 'main.jul', entries = [entry], alsoLoaded = [], ...options }: BundleTestOptions = {},
 ): BundleResult {
 	const host = createInMemoryHost(Object.fromEntries(Object.entries(files).map(([fileName, content]) => [
@@ -88,7 +88,7 @@ function bundleFiles(
  */
 type BundleTestOptions = { entry?: string; entries?: string[]; alsoLoaded?: string[]; } & Partial<BundleOptions>;
 
-function bundleJs(files: { [fileName: string]: string | object; }, platform: Platform, options?: BundleTestOptions): string {
+function bundleJs(files: { [fileName: string]: string | object; }, platform: JsPlatform, options?: BundleTestOptions): string {
 	const result = bundleFiles(files, platform, options);
 	if (result.type !== 'bundle') {
 		throw new Error(`Bundle failed: ${JSON.stringify(result.errors)}`);
@@ -126,7 +126,7 @@ async function importTestBundle(files: { [fileName: string]: string; }, entries:
 
 const expectBundleErrors = reportAtCaller((
 	files: { [fileName: string]: string | object; },
-	platform: Platform,
+	platform: JsPlatform,
 	expected: Pick<BundleError, 'filePath' | 'code' | 'message'>[],
 	options?: BundleTestOptions,
 ) => {

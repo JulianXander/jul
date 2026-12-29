@@ -5,7 +5,7 @@ import { ParsedDocuments } from '../checker/checker.js';
 import { ErrorCode, errorInfos } from '../compiler-errors.js';
 import { hasBuildBlockingError, loadFile, ProjectHost } from '../project/project-loader.js';
 import { createFileSystemHost } from '../project/node-host.js';
-import type { Platform } from '../project/module-resolver.js';
+import { isJsPlatform, JsPlatform, Platform } from '../project/module-resolver.js';
 import { changeExtension } from '../util.js';
 import { executingDirectory, tryCreateDirectory } from '../node-util.js';
 import { colorize, ConsoleColor, durationSuffix, formatBytes, formatErrors, formatSummary, LiveRenderer } from './console-output.js';
@@ -25,6 +25,12 @@ export interface BuildTarget {
 	cli: boolean;
 }
 
+type JsBuildTarget = BuildTarget & { platform: JsPlatform; };
+
+function isJsBuildTarget(target: BuildTarget): target is JsBuildTarget {
+	return isJsPlatform(target.platform);
+}
+
 /**
  * Prüft das Projekt einmal und baut dann jedes Ziel in seinen Ausgabeordner.
  */
@@ -37,15 +43,20 @@ export function compileProject(
 	hints: boolean = false,
 ): void {
 	const startTime = performance.now();
+	// Bei checkOnly entsteht kein Output, also auch nichts aufzuräumen.
+	const builtTargets = checkOnly
+		? []
+		: targets.filter(isJsBuildTarget);
+	// Vor dem Aufräumen, sonst wäre der letzte Build der übrigen Ziele weg.
+	if (!checkOnly && builtTargets.length < targets.length) {
+		throw new Error('Building for platform native is not supported yet. jul check checks the code for it.');
+	}
 	const renderer = new LiveRenderer();
 	renderer.start(entryFilePath);
 	//#region 1. cleanup out
-	// Bei checkOnly entsteht kein Output, also auch nichts aufzuräumen.
-	if (!checkOnly) {
-		targets.forEach(target => {
-			rmSync(target.outputFolderPath, { recursive: true, force: true });
-		});
-	}
+	builtTargets.forEach(target => {
+		rmSync(target.outputFolderPath, { recursive: true, force: true });
+	});
 	//#endregion 1. cleanup out
 
 	//#region 2. load
@@ -89,7 +100,7 @@ export function compileProject(
 	// mitgebündelter Import) sofort auffällt.
 	const bundleLines: string[] = [];
 	const runtime = readRuntimeSource(runtimeSourcePath);
-	for (const target of targets) {
+	for (const target of builtTargets) {
 		const bundlePath = buildTarget(target, entryFilePath, documents, host, checkAssertions, runtime, renderer);
 		if (!bundlePath) {
 			renderer.finish([`${colorize('bundling failed', ConsoleColor.lightRed)} ${summary} ${durationSuffix(startTime)}`]);
@@ -122,7 +133,7 @@ export function getPlatforms(targets: BuildTarget[]): Platform[] {
  * Pfad des Bundles, undefined, wenn das Bündeln scheitert (die Fehler sind dann ausgegeben).
  */
 function buildTarget(
-	target: BuildTarget,
+	target: JsBuildTarget,
 	entryFilePath: string,
 	documents: ParsedDocuments,
 	host: ProjectHost,

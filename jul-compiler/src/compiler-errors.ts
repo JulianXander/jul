@@ -318,6 +318,11 @@ export enum ErrorCode {
 	 * eine andere Datei. Meldet erst der Bundler.
 	 */
 	importMetaInBundle = 3186,
+	/**
+	 * Eine .jul-Datei importiert eine .ts/.js-Datei, geprüft wird aber auch für native. Ein natives
+	 * Programm führt kein JS aus. Hält den Build der übrigen Ziele nicht auf, für sie gilt er nicht.
+	 */
+	foreignCodeOnNative = 3187,
 	//#endregion 3100 Import und Modulauflösung
 
 	//#region 3200 Namensauflösung und Scopes
@@ -572,6 +577,7 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.invalidPackageJson]: { type: 'semantic', severity: 'error', blocksBuild: true },
 	[ErrorCode.topLevelAwaitInBundle]: { type: 'semantic', severity: 'error', blocksBuild: true },
 	[ErrorCode.importMetaInBundle]: { type: 'semantic', severity: 'error', blocksBuild: true },
+	[ErrorCode.foreignCodeOnNative]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.alreadyDefined]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.notDefined]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.usedBeforeDefined]: { type: 'semantic', severity: 'error' },

@@ -13,9 +13,18 @@ import type { ProjectHost } from './project-loader.js';
 //#region Typen
 
 /**
+ * Eine Plattform, die JS ausführt. Nur auf ihr gibt es .ts, .js und npm-Pakete.
+ */
+export type JsPlatform = 'node' | 'browser';
+
+/**
  * Die Plattform eines Ziels, siehe targets in der jul-config.yaml.
  */
-export type Platform = 'node' | 'browser';
+export type Platform = JsPlatform | 'native';
+
+export function isJsPlatform(platform: Platform): platform is JsPlatform {
+	return platform !== 'native';
+}
 
 export type ModuleResolution =
 	| {
@@ -44,7 +53,7 @@ export type ModuleResolution =
 export type ResolverHost = Pick<ProjectHost, 'readSource' | 'fileExists'>;
 
 export interface ModuleResolver {
-	resolve(specifier: string, importerFilePath: string, platform: Platform, kind: ImportKind): ModuleResolution;
+	resolve(specifier: string, importerFilePath: string, platform: JsPlatform, kind: ImportKind): ModuleResolution;
 }
 
 interface PackageJson {
@@ -193,7 +202,7 @@ export function createModuleResolver(host: ResolverHost): ModuleResolver {
 	/**
 	 * Ein Ordner als Modul: die Einstiegsfelder seiner package.json, sonst index.
 	 */
-	function resolveFolder(folder: string, platform: Platform): string | undefined {
+	function resolveFolder(folder: string, platform: JsPlatform): string | undefined {
 		const packageJson = getPackage(folder)?.packageJson;
 		if (packageJson) {
 			for (const entry of getEntryFields(packageJson, platform)) {
@@ -207,7 +216,7 @@ export function createModuleResolver(host: ResolverHost): ModuleResolver {
 		return resolveIndex(folder);
 	}
 
-	function resolvePath(path: string, platform: Platform): string | undefined {
+	function resolvePath(path: string, platform: JsPlatform): string | undefined {
 		return resolveFile(path) ?? resolveFolder(path, platform);
 	}
 
@@ -221,7 +230,7 @@ export function createModuleResolver(host: ResolverHost): ModuleResolver {
 	 * weitergesucht, wenn der Pfad darin nicht existiert (Node hielte schon am Ordner an, ob es den
 	 * gibt, kann der Host nicht sagen).
 	 */
-	function resolvePackage(specifier: string, importerFolder: string, platform: Platform, kind: ImportKind): string | undefined {
+	function resolvePackage(specifier: string, importerFolder: string, platform: JsPlatform, kind: ImportKind): string | undefined {
 		const parsed = parsePackageSpecifier(specifier);
 		if (!parsed) {
 			return undefined;
@@ -256,7 +265,7 @@ export function createModuleResolver(host: ResolverHost): ModuleResolver {
 		packageFolder: string,
 		packageJson: PackageJson,
 		subpath: string,
-		platform: Platform,
+		platform: JsPlatform,
 		kind: ImportKind,
 	): string | undefined {
 		if (packageJson.exports !== undefined) {
@@ -333,7 +342,7 @@ export function createModuleResolver(host: ResolverHost): ModuleResolver {
 
 	//#endregion Feld browser
 
-	function resolveUnmapped(specifier: string, importerFilePath: string, platform: Platform, kind: ImportKind): ModuleResolution {
+	function resolveUnmapped(specifier: string, importerFilePath: string, platform: JsPlatform, kind: ImportKind): ModuleResolution {
 		if (specifier.startsWith('node:')) {
 			return { type: 'builtin', name: specifier.slice('node:'.length) };
 		}
@@ -356,7 +365,7 @@ export function createModuleResolver(host: ResolverHost): ModuleResolver {
 			: { type: 'notFound' };
 	}
 
-	function resolveWithoutCatch(specifier: string, importerFilePath: string, platform: Platform, kind: ImportKind): ModuleResolution {
+	function resolveWithoutCatch(specifier: string, importerFilePath: string, platform: JsPlatform, kind: ImportKind): ModuleResolution {
 		if (platform !== 'browser') {
 			return resolveUnmapped(specifier, importerFilePath, platform, kind);
 		}
@@ -582,7 +591,7 @@ function getPackageName(filePath: string): string | undefined {
  * und was der Resolver findet, muss das sein, was Node lädt. Für browser wie die Bundler zuerst
  * browser (nur als String, als Objekt bildet es Pfade ab), dann module.
  */
-function getEntryFields(packageJson: PackageJson, platform: Platform): string[] {
+function getEntryFields(packageJson: PackageJson, platform: JsPlatform): string[] {
 	const fields = platform === 'browser'
 		? [packageJson.browser, packageJson.module, packageJson.main]
 		: [packageJson.main];

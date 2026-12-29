@@ -313,6 +313,54 @@ describe('project-loader', () => {
 			}))).to.deep.equal(errors);
 		});
 
+		//#region native
+		const expectMainErrors = reportAtCaller((
+			files: { [fileName: string]: string; },
+			platforms: Platform[],
+			errors: { code: ErrorCode; message: string; startRowIndex: number; }[],
+		) => {
+			const documents: ParsedDocuments = {};
+			loadFile(path('main.jul'), documents, createInMemoryHost(
+				Object.fromEntries(Object.entries(files).map(([fileName, code]) => [path(fileName), code])),
+				{ platforms: platforms }));
+			expect(documents[path('main.jul')]?.checked?.errors.map(error => ({
+				code: error.code,
+				message: error.message,
+				startRowIndex: error.startRowIndex,
+			}))).to.deep.equal(errors);
+			expect(hasBuildBlockingError(documents)).to.equal(false);
+		});
+
+		it('native: .ts und .js sind ein Fehler am Import', () => {
+			const files = {
+				'main.jul': '(a) = import(§./a.ts§)\n(b) = import(§./b.js§)\nc = [a b]',
+				'a.ts': 'export const a = 1;',
+				'b.js': 'export const b = 1;',
+			};
+			const errors = [
+				{ code: ErrorCode.foreignCodeOnNative, message: 'A .ts file is not available for platform native', startRowIndex: 0 },
+				{ code: ErrorCode.foreignCodeOnNative, message: 'A .js file is not available for platform native', startRowIndex: 1 },
+			];
+			expectMainErrors(files, ['native'], errors);
+			expectMainErrors(files, ['browser', 'native'], errors);
+			expectMainErrors(files, ['node', 'browser'], []);
+			expectMainErrors(files, [], []);
+		});
+		it('native: .jul und Daten gibt es überall', () => {
+			expectMainErrors({
+				'main.jul': '(a) = import(§./a.jul§)\nb = import(§./b.json§)\nc = import(§./c.yaml§)\nd = a',
+				'a.jul': 'a = 1',
+				'b.json': '1',
+				'c.yaml': '1',
+			}, ['native'], []);
+		});
+		it('native: Was eine .ts-Datei importiert, wird nur für die übrigen Ziele aufgelöst', () => {
+			expectDomErrors({ 'dom.ts': 'import \'./missing.js\';\nexport const a = 1;' }, ['native'], []);
+			expectDomErrors({ 'dom.ts': 'import \'./missing.js\';\nexport const a = 1;' }, ['node', 'native'], [
+				{ code: ErrorCode.moduleNotFound, message: 'Module not found: ./missing.js', startColumnIndex: 7 },
+			]);
+		});
+		//#endregion native
 		it('ohne Ziele wird nichts aufgelöst', () => {
 			expectDomErrors({ 'dom.ts': 'import \'./missing.js\';\nexport const a = 1;' }, [], []);
 		});

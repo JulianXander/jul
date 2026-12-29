@@ -99,7 +99,7 @@ import {
 	getOwnLiteralField,
 	toRequiredFields,
 } from '../syntax-tree.js';
-import { Extension, NonEmptyArray, comparePositions, elementsEqual, escapeReservedJsVariableName, forEach, isDefined, isNonEmpty, isTestFilePath, last, mapDictionary } from '../util.js';
+import { Extension, NonEmptyArray, comparePositions, elementsEqual, escapeReservedJsVariableName, forEach, isDefined, isForeignExtension, isNonEmpty, isTestFilePath, last, mapDictionary } from '../util.js';
 import { coreLibFileName, getPathFromImport, isCoreLibPath, isImportFunctionCall, isTopLevelImport, parseCode } from '../parser/parser.js';
 import { CompilerError, ErrorCode, errorInfos, Positioned } from '../compiler-errors.js';
 import { getCheckedEscapableName, getAssertCallArguments, getExportedSymbols, getJunction, getTestCallArguments, getNameFromValue, getTestFunctionName, getTestName, isInsideFunctionLiteral } from '../parser/parser-utils.js';
@@ -4600,8 +4600,7 @@ function getImportedType(importedDocument: ParsedFile | undefined): CompileTimeT
 	// value import
 	// the last expression is imported
 	// Den default-Export einer .ts/.js übersetzt der TS-Parser nicht.
-	if (importedDocument.extension === Extension.ts
-		|| importedDocument.extension === Extension.js
+	if (isForeignExtension(importedDocument.extension)
 		|| !importedFile.expressions) {
 		return builtinAny;
 	}
@@ -4899,8 +4898,7 @@ function isDataFilePath(filePath: string): boolean {
  * nicht aus der Inferenz.
  */
 function isTypeScriptFile(filePath: string): boolean {
-	const extension = extname(filePath);
-	return extension === Extension.ts || extension === Extension.js;
+	return isForeignExtension(extname(filePath));
 }
 
 /**

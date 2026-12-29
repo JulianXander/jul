@@ -4,8 +4,8 @@ import { CompilerError, ErrorCode, errorInfos } from '../compiler-errors.js';
 import { parseCode } from '../parser/parser.js';
 import { dirname, extname, relative } from '../path-util.js';
 import { ImportedDependency, ParsedFile } from '../syntax-tree.js';
-import { Extension, isValidExtension } from '../util.js';
-import { createModuleResolver, ModuleResolver, Platform } from './module-resolver.js';
+import { Extension, isForeignExtension, isValidExtension } from '../util.js';
+import { createModuleResolver, isJsPlatform, JsPlatform, ModuleResolver, Platform } from './module-resolver.js';
 
 /**
  * Der einzige Weg von einer Datei zum geprüften Baum samt Abhängigkeiten - für CLI, Language
@@ -43,8 +43,8 @@ export interface ProjectHost extends CheckOptions {
 	 */
 	fileExists(filePath: string): boolean;
 	/**
-	 * Die Plattformen der Ziele, für die die Datei gebaut wird. Für jede davon werden die Importe
-	 * in .ts/.js aufgelöst. Leer, wenn es kein Ziel gibt (Language Server ohne jul-config.yaml):
+	 * Die Plattformen der Ziele, für die die Datei gebaut wird. Für jede davon, die JS ausführt, werden
+	 * die Importe in .ts/.js aufgelöst, bei native ist eine .ts/.js-Datei selbst schon ein Fehler. Leer, wenn es kein Ziel gibt (Language Server ohne jul-config.yaml):
 	 * Dann wird nichts aufgelöst und nichts mitgeladen.
 	 */
 	platforms(filePath: string): readonly Platform[];
@@ -154,16 +154,16 @@ export function recheckFile(file: ParsedFile, documents: ParsedDocuments, host: 
 }
 
 /**
- * Löst die Importe einer .ts/.js-Datei für jede Plattform auf und setzt dependencies und
+ * Löst die Importe einer .ts/.js-Datei für jede Plattform auf, die JS ausführt, und setzt dependencies und
  * foreignImportErrors. Einmal je Parse, nicht bei jedem Recheck: Ein Import, der sich nicht
  * auflösen lässt, hat keinen Pfad, unter dem der Language Server von einer neuen Datei erführe.
  */
 function resolveForeignImports(file: ParsedFile, host: ProjectHost, resolver: ModuleResolver): void {
-	const platforms = host.platforms(file.filePath);
+	const platforms = host.platforms(file.filePath).filter(isJsPlatform);
 	const dependencies: ImportedDependency[] = [];
 	const errors: CompilerError[] = [];
 	file.foreignImports!.forEach(({ specifier, kind, source }) => {
-		const notFoundPlatforms: Platform[] = [];
+		const notFoundPlatforms: JsPlatform[] = [];
 		// Je Import jede Meldung einmal, auch wenn mehrere Plattformen sie ergeben.
 		const messages = new Map<string, ErrorCode>();
 		platforms.forEach(platform => {
@@ -248,6 +248,15 @@ function loadDependencies(
 		// erreichen sie nicht (julImportFromForeignCode).
 		if (file.extension !== Extension.jul) {
 			return;
+		}
+		const extension = extname(dependency.fullPath);
+		if (isForeignExtension(extension)
+			&& host.platforms(file.filePath).includes('native')) {
+			loadErrors.push({
+				code: ErrorCode.foreignCodeOnNative,
+				message: `A ${extension} file is not available for platform native`,
+				...dependency.source,
+			});
 		}
 		const cycle = findImportPath(dependency.fullPath, file.filePath, documents);
 		if (cycle) {

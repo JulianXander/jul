@@ -7,10 +7,10 @@ import { basename, dirname, extname, join, relative } from '../path-util.js';
 import { shakeRuntime } from '../runtime/runtime-shaking.js';
 import type { _getLoadFailure, _runTests, _takeCoverageCounters, LoadFailure } from '../runtime/test-runtime.js';
 import { getTypeScript } from '../typescript-module.js';
-import { emitToJs, isForeignModule } from './emit-file.js';
+import { emitToJs } from './emit-file.js';
 import type { SourceMapping } from './js-printer.js';
-import { createModuleResolver, ModuleResolver, Platform, ResolverHost } from '../project/module-resolver.js';
-import { changeExtension, Extension } from '../util.js';
+import { createModuleResolver, JsPlatform, ModuleResolver, ResolverHost } from '../project/module-resolver.js';
+import { changeExtension, Extension, isForeignExtension } from '../util.js';
 
 /**
  * Bündelt geladene, fehlerfreie Dateien samt allem, was sie importieren, in ein Skript bzw.
@@ -58,7 +58,7 @@ export interface BundleOptions {
 	entryFilePaths: string[];
 	documents: ParsedDocuments;
 	host: ResolverHost;
-	platform: Platform;
+	platform: JsPlatform;
 	/**
 	 * Mit Shebang in der ersten Zeile, nur für node.
 	 */
@@ -184,7 +184,7 @@ export function bundle(options: BundleOptions): BundleResult {
 		visited.add(filePath);
 		inProgress.add(filePath);
 		const document = documents[filePath];
-		if (document && !isForeignModule(document.extension)) {
+		if (document && !isForeignExtension(document.extension)) {
 			document.dependencies?.forEach(dependency => {
 				if (documents[dependency.fullPath]) {
 					visit(dependency.fullPath);
@@ -464,7 +464,7 @@ function getImportTargetJs(
 function isForeignFile(filePath: string, documents: ParsedDocuments): boolean {
 	const document = documents[filePath];
 	// Eine Datei außerhalb der geladenen ist ein npm-Paket.
-	return !document || isForeignModule(document.extension);
+	return !document || isForeignExtension(document.extension);
 }
 
 function readCode(host: ResolverHost, filePath: string): string {
@@ -561,7 +561,7 @@ function resolveImport(
 	specifier: string,
 	kind: 'import' | 'require',
 	importer: string,
-	platform: Platform,
+	platform: JsPlatform,
 	resolver: ModuleResolver,
 	documents: ParsedDocuments,
 	report: (code: ErrorCode, message: string) => void,

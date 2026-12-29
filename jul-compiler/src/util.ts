@@ -231,6 +231,14 @@ export function isValidExtension(extension: string): extension is Extension {
 	}
 }
 
+/**
+ * .ts und .js: fremder Code, den JUL aufruft. Er läuft nur auf Zielen, die JS ausführen.
+ */
+export function isForeignExtension(extension: string): extension is Extension.ts | Extension.js {
+	return extension === Extension.ts
+		|| extension === Extension.js;
+}
+
 export function removeExtension(path: string): string {
 	return path.replace(/\.[^/.]+$/, '');
 }

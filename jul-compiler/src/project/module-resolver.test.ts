@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import { builtinModules } from 'module';
 import { join, resolve } from 'path';
-import { createModuleResolver, ModuleResolution, nodeBuiltinModules, Platform } from './module-resolver.js';
+import { createModuleResolver, JsPlatform, ModuleResolution, nodeBuiltinModules } from './module-resolver.js';
 import { ImportKind } from '../syntax-tree.js';
 import { createInMemoryHost } from './project-loader.js';
 import { reportAtCaller } from '../test-util.js';
@@ -26,7 +26,7 @@ const expectResolve = reportAtCaller((
 	files: { [fileName: string]: string | object; },
 	specifier: string,
 	expected: ModuleResolution,
-	{ importer = 'src/main.ts', platform = 'node', kind = 'import' }: { importer?: string; platform?: Platform; kind?: ImportKind; } = {},
+	{ importer = 'src/main.ts', platform = 'node', kind = 'import' }: { importer?: string; platform?: JsPlatform; kind?: ImportKind; } = {},
 ) => {
 	const host = createInMemoryHost(Object.fromEntries(
 		Object.entries({ [importer]: '', ...files }).map(([fileName, content]) => [

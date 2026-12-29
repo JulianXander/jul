@@ -704,6 +704,10 @@ targets:
 ausführbar. Jeder Build leert die Ausgabeordner vorher, deshalb dürfen die Ausgabeordner zweier Ziele
 weder gleich sein noch einander enthalten.
 
+`platform: native` steht für ein Programm ohne JavaScript. `jul check` und der Editor melden dafür jeden
+Import einer `.ts`- oder `.js`-Datei ([JUL3187](error-codes#jul3187)). Bauen lässt sich dieses Ziel noch
+nicht, `jul` bricht mit einer Meldung ab.
+
 Ins Bundle kommen alle importierten Dateien, auch `.ts` und `.js` samt den Dateien, die sie
 importieren. Neben `bundle.js` liegt `bundle.js.map` (siehe [Debuggen](#debuggen)). npm-Pakete, die
 eine `.ts`- oder `.js`-Datei importiert, behandeln die Plattformen verschieden:

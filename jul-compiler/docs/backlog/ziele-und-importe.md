@@ -5,7 +5,10 @@ native Programme dazukommen?
 
 ## Stand
 
-- `import` nimmt `.jul`, `.json`, `.yaml`, `.ts` und `.js`, auf jedem Ziel. Ein natives Programm kann TypeScript nicht ausführen.
+- `import` nimmt `.jul`, `.json`, `.yaml`, `.ts` und `.js`. Steht `native` unter den Zielen, ist ein Import von `.ts` oder `.js` ein Fehler
+  (JUL3187). Einen Weg, für native etwas anderes einzubinden, gibt es noch nicht.
+- In yugioh braucht die ganze Spiellogik (`game-logic.jul` samt Importen, 7 Dateien) nur einen solchen Import, `shuffleArray` und
+  `includesText` aus `native-util.ts`.
 - Die Config nennt die Ziele (`targets` mit `platform`), der Code kann sie nicht sehen.
 - `runJs`, `httpTextRequest$`, `httpBlobRequest$` und `Blob` stehen in der core-lib, als gäbe es sie überall.
 
@@ -70,11 +73,35 @@ bricht unbemerkt.
 „Gehe zu Definition“ zeigt bei einem Builtin die Signatur in der core-lib, „Gehe zu Implementierung“ die Stelle in der Runtime. Gibt es
 mehrere Ziele, kommt eine Auswahl dazu.
 
+## Vorschlag
+
+Er führt Neigung und offene Fragen auf eine Regel zurück: **`native(Typ)` ist auch in Projekten erlaubt, und die Implementierung steht in der
+gleichnamigen Datei daneben.** So funktioniert die core-lib schon.
+
+```
+random.jul     shuffle = native((values: List(Any)) ~> List(Any))
+random.ts      für Node und Browser
+random.c       für native
+```
+
+Der Aufrufer schreibt `(shuffle) = import(§./random.jul§)`, für jedes Ziel gleich.
+
+| Frage | Vorschlag | Warum |
+|---|---|---|
+| Name der Datei | Die Endung entscheidet: `.ts`/`.js` für Ziele mit JS, `.c` für native | keine neue Schreibweise |
+| Node und Browser verschieden | `random.browser.ts` geht vor `random.ts` | die gemeinsame Datei ist der Normalfall |
+| Betriebssystem und Prozessor | nicht im Dateinamen, das regelt C mit `#ifdef` | Unterschiede liegen dort im C-Code |
+| Bibliothek nur für ein Ziel | dieselbe Regel: Fehlt die Datei für ein Ziel, ist der Import dort ein Fehler | kein eigener Begriff für „Bibliothek je Ziel“ |
+| HTTP, `runJs`, `Blob` | ziehen aus der core-lib in mitgelieferte Module, für die es nur `.ts` gibt | `jul check` meldet sie dann bei native von selbst |
+| Eigener C-Code in Projekten | erlaubt. Der Compiler erzeugt aus der Signatur eine Header-Datei, die der C-Code einbindet | eine falsche Signatur fällt beim Übersetzen auf, nicht zur Laufzeit |
+| `.ts` direkt importieren | bleibt erlaubt, ist bei native ein Fehler | reine Browser-Projekte brauchen keine zweite Datei |
+
+Kosten: Bei `.ts` muss der Compiler die Typen der Datei gegen die Signatur prüfen, und eine Funktion mit zwei Fassungen steht in drei
+Dateien. `Blob` ist heute ein eingebauter Typ des Checkers und lässt sich nicht einfach verschieben, dafür braucht es Typen, die ein Modul
+deklariert, ohne ihren Aufbau zu nennen.
+
 ## Offene Fragen
 
-1. Wie heißt die Datei je Ziel, und reicht `platform` oder braucht es Betriebssystem und Prozessor?
-2. Dürfen sich Node und Browser eine Datei teilen (`image.js-targets.ts`), oder steht der gemeinsame Code in einer dritten?
-3. Wie importiert ein Projekt eine Bibliothek, die es nur für ein Ziel gibt (Bild und Tasten auf dem R36S)?
-4. Dürfen Projekte und Pakete eigenen nativen Code mitbringen, oder nur die mitgelieferten Bibliotheken? Eine Signatur zu C wird
-   geglaubt, ein Irrtum darin ist ein falscher Speicherzugriff.
-5. Was gilt für ein Projekt mit nur einem Ziel: Darf es fremden Code wie heute direkt importieren?
+1. Gilt der Vorschlag, also `native` außerhalb der core-lib?
+2. Wie importiert ein Projekt ein mitgeliefertes Modul (`import(§jul/http§)` oder anders)? Pakete für JUL gibt es noch nicht.
+3. Wie deklariert ein Modul einen Typ wie `Blob`?
