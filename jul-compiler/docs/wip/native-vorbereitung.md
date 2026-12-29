@@ -101,7 +101,8 @@ Schritte:
 2. `crash(message: Text) -> Never` in core-lib und Runtime (erledigt). Die Quellposition steht im Stacktrace, `jul test` nennt sie.
    Offen: Ein Test kann nicht erwarten, dass etwas abbricht.
 3. Soundness-Generator um `crash` erweitern (erledigt).
-4. yugioh umstellen: `getGameCard`, `setGameCard` und die Testhilfen.
+4. yugioh umstellen (erledigt): `getGameCard`, `setGameCard`, die Testhilfen und die Tests. Den Tests genügt eine Hilfsfunktion
+   `expectValue`, die Empty und Error ausschließt, den Ergebnistyp leitet der Checker ab. Suchzeit unverändert.
 5. `jul-examples` und Homepage umstellen, dann `assume` samt Laufzeitprüfung, Fehlercodes und Tests entfernen. `assert` bleibt.
    Setzt eine Lösung für `memoizeSearch` voraus, es ist die letzte Stelle.
 
