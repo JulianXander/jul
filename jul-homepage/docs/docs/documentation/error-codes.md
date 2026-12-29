@@ -1872,6 +1872,32 @@ Benannte Argumente an einen `Any`-Wert gehen der Reihe nach an die Funktion, die
 f = (g: Any) => g(a = 1 b = 2)  # wie g(1 2)
 ```
 
+### JUL5012 — Zugriff auf einen Any-Wert {#jul5012}
+
+`type` · `error` · `Reading field 'name' of a value of type Any is unsafe: it is not known to be a Dictionary. Branch on its type first, for example with [Dictionary(Any)].`
+
+Aus einem Wert vom Typ `Any` wird ein Feld oder ein Element gelesen, oder er wird zerlegt. Es steht nicht
+fest, dass es das Gelesene gibt. Fehlt es, ist das Ergebnis zur Laufzeit `[]`.
+
+```jul
+f = (a: Any) => a/name     # Fehler
+g = (a: Any) => a/1        # Fehler
+h = (a: Any) =>
+	(name) = a                # Fehler
+	name
+k = (a) => a/name          # Fehler, ein Parameter ohne Typ ist Any
+```
+
+Richtig ist es, zuerst auf den Typ zu verzweigen oder ihn am Parameter anzugeben:
+
+```jul
+f = (a: Any) =>
+	a ?
+		[Dictionary(Any)] => a/name
+		() => []
+k = (a: [name: Text]) => a/name
+```
+
 ### JUL5050 — Argument passt nicht zum Parameter {#jul5050}
 
 `type` · `error`

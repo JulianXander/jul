@@ -231,10 +231,12 @@ function loadDependencies(
 	loading: Set<string>,
 ): void {
 	const loadErrors: CompilerError[] = [...file.foreignImportErrors ?? []];
+	const failedImports = new Set<string>();
 	loading.add(file.filePath);
 	file.dependencies?.forEach(dependency => {
 		const loaded = loadFileRecursive(dependency.fullPath, documents, host, resolver, undefined, loading);
 		if (loaded === 'notFound') {
+			failedImports.add(dependency.fullPath);
 			loadErrors.push({
 				code: ErrorCode.fileNotFound,
 				message: `File not found: ${dependency.fullPath}`,
@@ -249,6 +251,7 @@ function loadDependencies(
 		}
 		const cycle = findImportPath(dependency.fullPath, file.filePath, documents);
 		if (cycle) {
+			failedImports.add(dependency.fullPath);
 			const folder = dirname(file.filePath);
 			const shownPaths = [file.filePath, ...cycle].map(filePath => relative(folder, filePath).replaceAll('\\', '/'));
 			loadErrors.push({
@@ -260,6 +263,7 @@ function loadDependencies(
 	});
 	loading.delete(file.filePath);
 	file.loadErrors = loadErrors;
+	file.failedImports = failedImports;
 }
 
 /**

@@ -10,6 +10,22 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Zugriff auf `Any` ist ein Fehler (29.12.2026)
+
+- **Angenommen** (umgesetzt, JUL5012). `a/name`, `a/1` und `(name) = a` sind Fehler, wenn über `a` nichts bekannt ist, auch bei einem
+  Parameter ohne Typ. Der Ausweg ist eine Verzweigung, etwa auf `Dictionary(Any)`. Damit ist der letzte stille Umgang mit `Any` weg:
+  Aufruf (JUL5011), Spread und Übergabe an einen genaueren Typ (JUL5010) waren schon Fehler.
+- **Begründung:** Ein Tippfehler im Feldnamen oder ein Wert ohne Felder ergab still Empty. Eine Meldung kam erst, wenn das Ergebnis an
+  eine Stelle mit Typ gelangte, und dann dort statt am Zugriff. `Any` heißt „irgendein Wert“, nicht „nicht prüfen“, so auch `unknown` in
+  TypeScript und `any` in Go.
+- **Bestand:** yugioh hatte bei 5315 Zugriffen keine solche Stelle, `jul-examples` eine (ein DOM-Element, jetzt liest es eine TS-Funktion).
+- **JSON ist nicht betroffen:** `parseJson` liefert `Or(JsonValue Error)`, ein Zugriff darauf war schon ein Fehler (JUL5160).
+- **Keine Folgemeldung:** Ein Import, den der Loader gemeldet hat, liefert `Invalid` statt `Any`, ebenso ein Name aus einem gescheiterten
+  Destructuring. Eine übersprungene große Datei bleibt `Any`, sie ist kein Fehler.
+- **Verworfen: nur ein Hinweis.** Die CLI zeigt Hinweise nur mit `--hints`, ein Agent sähe ihn nicht.
+- **Verworfen: geschriebenes `Any` erlauben, nur entstandenes melden.** Beim Aufruf gibt es die Unterscheidung auch nicht.
+- **Verworfen: ein eigener Zugriff für unsichere Werte** (`a?/name`). Eine zweite Schreibweise für das, was die Verzweigung schon kann.
+
 ## Ein verworfenes Ergebnis ist ein Fehler (29.12.2026)
 
 - **Angenommen** (umgesetzt, JUL3004). Eine Anweisung hat den Typ `[]`. Hat sie einen anderen oder einen unbekannten Typ, ist das ein
@@ -38,7 +54,6 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   aufgelöst: Was nicht entscheidbar ist, regelt „Korrektheit“, was nicht verboten wird, „Iterierbarkeit“.
 - **Autonomie vor Tokeneffizienz:** Die Sprache soll alles melden, was ein Agent selbst beheben kann, bevor ein Mensch das Ergebnis
   benutzt. Eine Meldung mehr kostet Tokens, ein stiller Fehler das Vertrauen.
-- **Noch nicht umgesetzt:** Ein Zugriff auf `Any` bleibt still ([sprachvergleich.md](sprachvergleich.md)).
 - **Verworfen: Tests oder Beweise verlangen.** Sie bleiben freiwillige Ausbaustufen, sonst leidet die schnelle Iteration.
 - **Verworfen: bei gleichwertigen Optionen die vertrautere Schreibweise nehmen,** weil LLMs JUL kaum kennen und Ungewohntes
   Tokens kostet. Der Nachteil schwindet mit mehr JUL-Code im Training, die Schreibweise bliebe dauerhaft.

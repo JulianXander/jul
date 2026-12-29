@@ -13,7 +13,7 @@ Entscheidung, die daran hängt, nachprüfen.
 - **Besser als der Durchschnitt:** Wertebereiche und Indizes im gewöhnlichen Typsystem, exakte Zahlen, geprüfte Reinheit,
   Property-Tests und aussagekräftige Testmeldungen ohne Library.
 - **Laufzeit:** gleichauf mit JS im gleichen Stil, 1,5- bis 7-mal langsamer als auf Tempo geschriebenes JS.
-- **Schlechter:** Ein Zugriff auf `Any` fällt nicht auf, gleich gebaute Typen lassen sich nicht unterscheiden, es gibt
+- **Schlechter:** Gleich gebaute Typen lassen sich nicht unterscheiden, es gibt
   keine Beweise, nur ein Compile-Ziel, keine wiederverwendbaren Pakete und einen einzigen Nutzer.
 - **Der nächste Verwandte ist MoonBit,** nicht TypeScript: gleiches Ziel, optionale Beweise, drei Ziele, Version 1.0.
 - **Was JUL eigen ist,** ist die Mischung: Typen als Werte und bewiesene Bereiche ohne Solver, dazu Iteration ohne Zwang. Einzeln
@@ -26,7 +26,7 @@ Die wichtigste Frage für Code, den niemand Zeile für Zeile liest. „Meldung�
 | Fehler | JUL | TypeScript (strict) | Gleam | Rust | MoonBit | Dafny |
 |---|---|---|---|---|---|---|
 | Unbekannter Typ (`Any`) an einer Stelle mit Typ | Meldung (JUL5010) | still bei `any` | gibt es nicht | gibt es nicht | gibt es nicht | gibt es nicht |
-| Feldzugriff auf `Any` | **still** | still bei `any` | gibt es nicht | gibt es nicht | gibt es nicht | gibt es nicht |
+| Feldzugriff auf `Any` | Meldung (JUL5012) | still bei `any` | gibt es nicht | gibt es nicht | gibt es nicht | gibt es nicht |
 | Fall in der Verzweigung vergessen | `Error` im Ergebnistyp, Meldung an einer Stelle mit Typ oder wenn ihn niemand benutzt | Meldung nur mit Rückgabetyp oder `never` | Meldung | Meldung | nicht geprüft | Meldung |
 | Fehlerwert verworfen | Meldung (JUL3004) | still, Exceptions stehen nicht im Typ | Warnung | Warnung | Fehler stehen in der Signatur | muss zugewiesen werden |
 | Index außerhalb der Liste | Meldung, Ergebnis ist `Or([] X)` | nur mit `noUncheckedIndexedAccess` | kein Indexzugriff | Abbruch zur Laufzeit | Abbruch, beweisbar | Beweis verlangt |
@@ -40,8 +40,6 @@ Die wichtigste Frage für Code, den niemand Zeile für Zeile liest. „Meldung�
 Die Proben zu den Stellen, an denen JUL schweigt:
 
 ```
-h = (a: Any) => a/x/y                                 # Zugriff auf Any
-
 UserId = Integer
 OrderId = Integer
 load = (id: UserId) => id
@@ -141,16 +139,15 @@ ist keine davon.
 
 Nach Nutzen für das Ziel im Verhältnis zum Aufwand:
 
-1. **Zugriff auf `Any` melden,** so wie JUL5011 den Aufruf eines `Any`-Werts meldet.
-2. **Autonomie und Tokens messen.** Dieselben Aufgaben in JUL, TypeScript und MoonBit: Wie oft ist das Ergebnis ohne Eingriff eines
+1. **Autonomie und Tokens messen.** Dieselben Aufgaben in JUL, TypeScript und MoonBit: Wie oft ist das Ergebnis ohne Eingriff eines
    Menschen richtig, welche Fehler blieben ohne Meldung, und wie viele Tokens kostete es? Ohne das bleiben beide Ziele eine Behauptung.
-3. **Rechnen beschleunigen:** Überlaufprüfung weglassen, wo der Bereich sie ausschließt, und beim Selbstaufruf einzelne Variablen
+2. **Rechnen beschleunigen:** Überlaufprüfung weglassen, wo der Bereich sie ausschließt, und beim Selbstaufruf einzelne Variablen
    statt Destructuring.
-4. **Gleich gebaute Typen unterscheiden** (`UserId`, `OrderId`). Eine Sprachentscheidung: Sie steht gegen strukturelle Typen als
+3. **Gleich gebaute Typen unterscheiden** (`UserId`, `OrderId`). Eine Sprachentscheidung: Sie steht gegen strukturelle Typen als
    Mengen von Werten.
-5. **Beweise als Ausbaustufe** ([jul-prove.md](backlog/jul-prove.md)). MoonBit zeigt, dass es neben der Sprache her geht. Vorher
+4. **Beweise als Ausbaustufe** ([jul-prove.md](backlog/jul-prove.md)). MoonBit zeigt, dass es neben der Sprache her geht. Vorher
    braucht es genug `testProperty` in echten Projekten.
-6. **Pakete und CI.** Für einen Nutzer entbehrlich, für fremdes Vertrauen nicht.
+5. **Pakete und CI.** Für einen Nutzer entbehrlich, für fremdes Vertrauen nicht.
 
 ## Welche Sprache für welche Frage
 

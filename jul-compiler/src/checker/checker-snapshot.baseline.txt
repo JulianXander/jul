@@ -277,7 +277,7 @@ BlubType: TypeOf([   a: List(Text)   b: Or(Empty Text) ])
 arg1: true
 b: 2
 higherOrderFn: (   lowerFn: (     arg1: Text     arg2: Boolean   ) -> Empty ) -> Empty
-myA1: NO TYPE
+myA1: Invalid
 parameterFn2: (   x: [     blobNames: List(Text)     nextMarker: Or(Empty Text)   ] ) -> Empty
 paramterFn: (   blobNames: List(Text)   nextMarker: Or(Empty Text) ) -> Empty
 typeFnLong: (_: BlubType) -> Empty
@@ -464,6 +464,6 @@ statusText$: Stream(Text)
 subscribeEvent: (   element: Any   event: Text   listener: () :> Any ) ~> Empty
 === ui/todo-list/todo-list.jul ===
 addHtml: (html: Text) ~> Empty
-removeElement: (element: Any) ~> Empty
+removeParent: (element: Any) ~> Empty
 subscribeEvent: (   listener: (     sender: Any     event: Text   ) :> Any ) ~> Empty
 todoItemHtml: §<div> 	<input type="checkbox"> 	<input> 	<button onclick="emit(this, 'delete')">x</button> </div>§

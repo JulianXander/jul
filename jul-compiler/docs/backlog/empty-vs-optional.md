@@ -43,6 +43,9 @@ Entwurf `stabile-objektformen.md` existiert nicht.
 Es gibt keine Schreibweise für einen offenen Record-Typ. `[a: Integer ...Any]` ist ein Fehler (JUL5004)
 und damit für später frei. Gebraucht würde sie für Teil-Muster in einem Branch-Kopf
 (`[[kind: §circle§ ...Any]] => …`) und für breite Parameter (`(x: [hp: Integer ...Any])`).
+Beim Lesen von JSON fehlt sie am meisten: Wer nur `name` braucht, kann nicht auf `[name: Text]` verzweigen, sobald
+es weitere Felder gibt, und braucht zwei Verzweigungen je Ebene (erst `Dictionary(Any)`, dann das Feld). Auch
+`And([name: Text] Dictionary(Any))` lässt keine weiteren Felder zu (ausprobiert am 29.12.2026).
 Nachrüsten ist rückwärtskompatibel. Denkbare Ausbaustufen: `...Dictionary(T)` für weitere Felder vom
 Typ T, Zeilenvariablen, damit ein Spread die Felder des Arguments im Ergebnistyp behält.
 

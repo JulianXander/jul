@@ -63,6 +63,11 @@ export interface ParsedFile {
 	 */
 	loadErrors?: CompilerError[];
 	/**
+	 * Die Pfade der Abhängigkeiten, zu denen loadErrors eine Meldung enthält. So unterscheidet der Checker
+	 * einen gescheiterten Import von einer übersprungenen Datei, die kein Fehler ist.
+	 */
+	failedImports?: ReadonlySet<string>;
+	/**
 	 * Die Quelle ist größer als maxTypedFileSize (project-loader.ts): Der Importeur bekommt Any
 	 * statt des Typs. Die Datei selbst wird trotzdem geladen, damit der Emitter sie hat.
 	 */

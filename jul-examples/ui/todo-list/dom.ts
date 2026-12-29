@@ -10,8 +10,8 @@ export function subscribeEvent(listener: Listener): void {
   listeners.push(listener);
 }
 
-export function removeElement(element: any): void {
-  document.body.removeChild(element);
+export function removeParent(element: any): void {
+  document.body.removeChild(element.parentElement);
 }
 
 export function addHtml(html: string): void {

@@ -304,7 +304,8 @@
 	-1. check args assignable
 	-2. check returnValue = true
 -still trotz ziel korrektheit (docs/sprachvergleich.md), vor dem bauen an yugioh auszählen:
-	-feldzugriff auf Any (a/x/y), analog zu JUL5011
+	-import einer datei ohne exportierte definition und ohne wert (etwa nur destructuring) ist Any, auch jeder daraus zerlegte name.
+	 gemeldet wird erst die verwendung, nicht der name am import
 	-unbenutzter name (x = f(), JUL3204) ist nur ein hinweis und ohne --hints unsichtbar, auch bei einem Error.
 	 entweder alle unbenutzten namen als fehler oder keine, vorher auszählen
 	-einstiegsdatei ohne definition: der letzte ausdruck gilt als ihr wert (JUL3004 meldet ihn nicht), ein Error bleibt still

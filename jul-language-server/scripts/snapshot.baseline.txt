@@ -4900,7 +4900,7 @@ semanticTokens
 symbols
   addHtml kind=8 2:2
     keine
-  removeElement kind=8 3:2
+  removeParent kind=8 3:2
     keine
   subscribeEvent kind=8 4:2
     keine
@@ -4912,14 +4912,14 @@ symbols
     keine
 semanticTokens
   2: 2+7 function(declaration,impure)
-  3: 2+13 function(declaration,impure)
+  3: 2+12 function(declaration,impure)
   4: 2+14 function(declaration,impure)
   7: 1+12 variable(declaration,readonly)
   15: 1+14 function(impure)
   16: 3+6 parameter(declaration,readonly) 10+5 parameter(declaration,readonly)
   17: 3+5 parameter(readonly)
   18: 15+7 function(impure) 23+12 variable(readonly)
-  19: 18+13 function(impure) 32+6 parameter(readonly) 39+13 property(readonly)
+  19: 18+12 function(impure) 31+6 parameter(readonly)
   1:1 hover: kein
   1:1 definition: kein
   1:1 completion: n=0 
@@ -4928,10 +4928,10 @@ semanticTokens
   2:5 definition: ui/todo-list/dom.ts:17:17
   2:5 completion: n=0 
   2:5 signatureHelp: kein
-  3:8 hover: ```jul (element: Any) ~> Empty ```
-  3:8 definition: ui/todo-list/dom.ts:13:17
-  3:8 completion: n=0 
-  3:8 signatureHelp: kein
+  3:7 hover: ```jul (element: Any) ~> Empty ```
+  3:7 definition: ui/todo-list/dom.ts:13:17
+  3:7 completion: n=0 
+  3:7 signatureHelp: kein
   4:8 hover: ```jul ( listener: ( sender: Any event: Text ) :> Any ) ~> Empty ```
   4:8 definition: ui/todo-list/dom.ts:9:17
   4:8 completion: n=0 
@@ -4942,7 +4942,7 @@ semanticTokens
   5:12 signatureHelp: kein
   7:11 hover: ```jul §<div> <input type="checkbox"> <input> <button onclick="emit(this, 'delete')">x</button> </di...
   7:11 definition: ui/todo-list/todo-list.jul:7:1
-  7:11 completion: n=144 addHtml,removeElement,subscribeEvent
+  7:11 completion: n=144 addHtml,removeParent,subscribeEvent
   7:11 signatureHelp: kein
   8:4 hover: ```jul §<div> <input type="checkbox"> <input> <button onclick="emit(this, 'delete')">x</button> </di...
   8:4 definition: kein
@@ -4970,29 +4970,29 @@ semanticTokens
   13:1 signatureHelp: kein
   15:8 hover: ```jul ( listener: ( sender: Any event: Text ) :> Any ) ~> Empty ```
   15:8 definition: ui/todo-list/dom.ts:9:17
-  15:8 completion: n=144 addHtml,removeElement,subscribeEvent
+  15:8 completion: n=144 addHtml,removeParent,subscribeEvent
   15:8 signatureHelp: ( listener: ( sender: Any event: Text ) :> Any ) ~> Empty param=0
   16:10 hover: ```jul Text ```
   16:10 definition: ui/todo-list/todo-list.jul:16:10
-  16:10 completion: n=146 addHtml,removeElement,subscribeEvent
+  16:10 completion: n=146 addHtml,removeParent,subscribeEvent
   16:10 signatureHelp: kein
   17:5 hover: ```jul Text ```
   17:5 definition: ui/todo-list/todo-list.jul:16:10
-  17:5 completion: n=146 addHtml,removeElement,subscribeEvent
+  17:5 completion: n=146 addHtml,removeParent,subscribeEvent
   17:5 signatureHelp: kein
   18:18 hover: ```jul (html: Text) ~> Empty ```
   18:18 definition: ui/todo-list/dom.ts:17:17
-  18:18 completion: n=146 addHtml,removeElement,subscribeEvent
+  18:18 completion: n=146 addHtml,removeParent,subscribeEvent
   18:18 signatureHelp: (html: Text) ~> Empty param=0
-  19:27 hover: ```jul (element: Any) ~> Empty ```
-  19:27 definition: ui/todo-list/dom.ts:13:17
-  19:27 completion: n=146 addHtml,removeElement,subscribeEvent
-  19:27 signatureHelp: (element: Any) ~> Empty param=0
+  19:19 hover: ```jul (element: Any) ~> Empty ```
+  19:19 definition: ui/todo-list/dom.ts:13:17
+  19:19 completion: n=146 addHtml,removeParent,subscribeEvent
+  19:19 signatureHelp: (element: Any) ~> Empty param=0
   20:3 hover: kein
   20:3 definition: kein
-  20:3 completion: n=146 addHtml,removeElement,subscribeEvent
+  20:3 completion: n=146 addHtml,removeParent,subscribeEvent
   20:3 signatureHelp: kein
   21:1 hover: ```jul ( listener: ( sender: Any event: Text ) :> Any ) ```
   21:1 definition: kein
-  21:1 completion: n=145 (sender event) =>,addHtml,removeElement
+  21:1 completion: n=145 (sender event) =>,addHtml,removeParent
   21:1 signatureHelp: ( listener: ( sender: Any event: Text ) :> Any ) ~> Empty param=0

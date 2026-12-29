@@ -902,7 +902,7 @@ f = (flag: Boolean) =>
 	// noch dieses eine Feld hat - sonst gilt jedes andere Feld (hier boards) als Empty.
 	it('branch-narrowing-through-any-source-keeps-other-fields', () => {
 		expectErrorCodes(`start: [boards: Integer index: Or([] Integer)] = [boards = 1 index = 1]
-s: Any = start
+s: Dictionary(Any) = start
 _ = s/index ?
 	[Integer] => 0
 	() =>
@@ -935,7 +935,7 @@ _ = card/face ?
 	// der nur kein Integer ist. Er bleibt so unwissend wie das Any davor. Not(Integer) allein hieße
 	// "alles außer Integer" und wäre keinem engeren Typ zuweisbar.
 	it('narrowed-not-type-from-any-source-is-not-refuted', () => {
-		expectErrorCodes(`combined: Any = []
+		expectErrorCodes(`combined: Dictionary(Any) = [x = 1]
 _ = combined/index ?
 	[Integer] => 0
 	() =>
@@ -946,7 +946,7 @@ _ = combined/index ?
 	// Gegenprobe zu narrowed-not-type-from-any-source-is-not-refuted: Liegt das Ziel ganz im
 	// Ausgeschlossenen, passt kein Wert hinein, auch wenn der Rest unbekannt ist.
 	it('narrowed-not-type-still-errors-when-target-is-subset-of-excluded', () => {
-		expectCheck(`combined: Any = []
+		expectCheck(`combined: Dictionary(Any) = [x = 1]
 _ = combined/index ?
 	[Integer] => 0
 	() =>
@@ -2916,11 +2916,6 @@ f = (x: Or(Endless Integer) y: Endless) :> Integer =>
 	it('Index auf einer Union, von der ein Teil keine Positionen hat, ist ein Fehler', () => {
 		expectErrorCodes(`f = (p: Or(List(Integer) Error)) => p/1`, [ErrorCode.dereferenceFailed]);
 	});
-	it('Index auf Any ergibt Any', () => {
-		expectResolvedReturnType(`f = (p: List(Any)) =>
-	x = p/1
-	x/2`, 'Any');
-	});
 	it('Spread einer Union von Tupeln in eine Liste behält die Fälle getrennt', () => {
 		expectResolvedReturnType(`f = (p: Integer) =>
 	d = p ?
@@ -4408,11 +4403,6 @@ d/b`, {
 		expectCheck(`d = [a = 1]
 _ = d/a`);
 	});
-	// Gegenprobe: bei Any kann der Checker nicht wissen, ob es das Feld gibt.
-	// "weiß ich nicht" darf nicht zu "gibt es nicht" werden.
-	it('dictionary-field-on-unknown-type', () => {
-		expectCheck(`f = (d: Any) => d/b`);
-	});
 	// Ein Record ist geschlossen, jedes Feld, das er nicht nennt, ist Empty. Hat nur ein Teil der
 	// Glieder einer Union das Feld, tragen die übrigen Empty bei.
 	it('field-of-some-union-records-is-optional', () => {
@@ -5892,7 +5882,7 @@ g = (xs: List(Text)) => §x§.f(...xs)`, {
 	// im Rest auch leer sein.
 	it('dictionary-spread-of-incomplete-dictionary-stays-incomplete', () => {
 		expectErrorCodes(`T = [a: Integer b: Text c: Text]
-x: Any = []
+x: Dictionary(Any) = [d = 1]
 r = x/b ?
 	[Or([] Integer)] => 0
 	() =>

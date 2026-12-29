@@ -1022,3 +1022,6 @@
 2026-12-29 12:03:04	8c84788c+	-	ADV-DEV-56627	yugioh	parse+check	1	32085.79	32085.79	32085.79	JUL3004 verworfene Ergebnisse
 2026-12-29 12:03:04	8c84788c+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1818.92	2045.30	2045.30	JUL3004 verworfene Ergebnisse
 2026-12-29 12:03:04	8c84788c+	-	ADV-DEV-56627	yugioh	parse	10	140.10	173.68	173.68	JUL3004 verworfene Ergebnisse
+2026-12-29 12:22:37	bd25b3c7+	-	ADV-DEV-56627	yugioh	parse+check	1	29893.97	29893.97	29893.97	JUL5012 Zugriff auf Any
+2026-12-29 12:22:37	bd25b3c7+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1866.54	2000.96	2000.96	JUL5012 Zugriff auf Any
+2026-12-29 12:22:37	bd25b3c7+	-	ADV-DEV-56627	yugioh	parse	10	135.66	173.68	173.68	JUL5012 Zugriff auf Any

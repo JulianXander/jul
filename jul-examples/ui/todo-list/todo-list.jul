@@ -1,6 +1,6 @@
 (
 	addHtml
-	removeElement
+	removeParent
 	subscribeEvent
 ) = import(§./dom.ts§)
 
@@ -16,6 +16,6 @@ subscribeEvent(
 	(sender event) =>
 		event ?
 			[§add§] => addHtml(todoItemHtml)
-			[§delete§] => removeElement(sender/parentElement)
+			[§delete§] => removeParent(sender)
 		[]
 )

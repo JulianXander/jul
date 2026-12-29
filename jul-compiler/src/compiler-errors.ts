@@ -372,6 +372,11 @@ export enum ErrorCode {
 	 */
 	callOfAny = 5011,
 	/**
+	 * Zugriff auf ein Feld, eine Position oder Destructuring bei einem Wert vom Typ Any: Es steht nicht fest,
+	 * dass er Felder hat. Zur Laufzeit ergibt ein falscher Name oder ein Wert ohne Felder still Empty.
+	 */
+	accessOfAny = 5012,
+	/**
 	 * Der Params-Typ einer Funktion wird gegen die Argumentkollektion geprüft, und die ist List,
 	 * Dictionary oder Empty. Gemeldet wird, wenn der Typ bewohnt ist und keiner seiner Werte eine
 	 * Kollektion sein kann - dann ist die Funktion nicht aufrufbar. Never ist unbewohnt und fällt
@@ -579,6 +584,7 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.definitionTypeMismatch]: { type: 'type', severity: 'error' },
 	[ErrorCode.typeNotProven]: { type: 'type', severity: 'error' },
 	[ErrorCode.callOfAny]: { type: 'type', severity: 'error' },
+	[ErrorCode.accessOfAny]: { type: 'type', severity: 'error' },
 	[ErrorCode.destructuringFieldTypeMismatch]: { type: 'type', severity: 'error' },
 	[ErrorCode.typeGuardIsNotType]: { type: 'type', severity: 'error' },
 	[ErrorCode.dictionaryTypeSpreadNotRecord]: { type: 'type', severity: 'error' },

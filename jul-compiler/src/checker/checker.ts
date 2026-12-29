@@ -1143,6 +1143,7 @@ export function checkTypes(
 		result: result,
 		folder: document.sourceFolder,
 		filePath: document.filePath,
+		failedImports: document.failedImports,
 		referenceIndex: referenceIndex,
 		onProgress: onProgress,
 		requiresProof: !isCoreLibPath(document.filePath)
@@ -1359,6 +1360,8 @@ interface CheckContext {
 	 * Leerstring, wenn builtin.
 	 */
 	readonly filePath: string;
+	/** Siehe ParsedFile. */
+	readonly failedImports?: ReadonlySet<string>;
 	/** Siehe CheckOptions. */
 	readonly referenceIndex: ReferenceIndex | undefined;
 	/** Siehe CheckOptions. */
@@ -1533,6 +1536,41 @@ function dereferenceKeyFromRawSource(
 		? lookupDereferenced
 		: dereference(rawSource);
 	return type && { type, lookupType: lookupDereferenced };
+}
+
+/**
+ * Liest dieser Zugriff aus einem Wert, über den nichts bekannt ist (Any)? Wie typeNotProven nur, wo ein
+ * Beweis verlangt ist. Das Ergebnis eines solchen Zugriffs ist selbst unbekannt oder aufgeschoben, nur
+ * dann lohnt die Schranke der Quelle.
+ */
+function isReadFromUntyped(
+	dereferencedType: CompileTimeType | undefined,
+	rawSource: CompileTimeType,
+	checkContext: CheckContext,
+): boolean {
+	return checkContext.requiresProof
+		&& (!dereferencedType
+			|| dereferencedType.julType === 'any'
+			|| awaitsCallSite(dereferencedType))
+		&& isUntyped(rawSource);
+}
+
+/** Der Name hat schon einen Fehler, seine Verwendung soll keinen weiteren melden. */
+function setInvalidSymbolType(checkResult: CheckResult, symbol: SymbolDefinition | undefined): void {
+	if (symbol) {
+		setSymbolTypeInfo(checkResult, symbol, { type: builtinInvalid });
+	}
+}
+
+function reportAccessOfAny(message: string, position: Positioned, errors: CompilerError[]): void {
+	errors.push({
+		code: ErrorCode.accessOfAny,
+		message: message,
+		startRowIndex: position.startRowIndex,
+		startColumnIndex: position.startColumnIndex,
+		endRowIndex: position.endRowIndex,
+		endColumnIndex: position.endColumnIndex,
+	});
 }
 
 /**
@@ -2938,6 +2976,7 @@ function inferType(
 			}
 			const currentScope = last(scopes);
 			let allFieldsResolved = true;
+			let accessOfAnyReported = false;
 			expression.fields.fields.forEach((field, index) => {
 				// TODO spread
 				const fieldName = field.name.name;
@@ -2998,8 +3037,20 @@ function inferType(
 					? dereferenceKeyFromRawSource(index + 1, valueType)
 					: dereferenceKeyFromRawSource(referenceName, valueType)
 					?? dereferenceKeyFromRawSource(index + 1, valueType))?.type;
+				if (value
+					&& !isImportFunctionCall(value)
+					&& isReadFromUntyped(fieldType, valueType, checkContext)) {
+					// Die Ursache ist der Wert, nicht das einzelne Feld.
+					if (!accessOfAnyReported) {
+						accessOfAnyReported = true;
+						reportAccessOfAny('Destructuring a value of type Any is unsafe: its fields are not known. Branch on its type first.', value, errors);
+					}
+					setInvalidSymbolType(checkContext.result, currentScope[fieldName]);
+					return;
+				}
 				if (!fieldType) {
 					allFieldsResolved = false;
+					setInvalidSymbolType(checkContext.result, currentScope[fieldName]);
 					errors.push({
 						code: ErrorCode.dereferenceFailed,
 						message: `Failed to dereference '${referenceName}' in type ${upperBoundToString(valueType, 0, 0)}`,
@@ -3766,6 +3817,10 @@ function inferType(
 					}
 					const rawSourceType = getTypeInfo(checkContext.result, source)!.type;
 					const dereferencedType = dereferenceKeyFromRawSource(nestedKey.name, rawSourceType)?.type;
+					if (isReadFromUntyped(dereferencedType, rawSourceType, checkContext)) {
+						reportAccessOfAny(`Reading index ${nestedKey.name} of a value of type Any is unsafe: it is not known to be a List. Branch on its type first, for example with [List(Any)].`, nestedKey, errors);
+						return { type: builtinInvalid };
+					}
 					// Wie bei einem Feld: Ein aufgeschobener Zugriff auf einen Parameter verschleiert eine Position,
 					// die es nach dessen Typ nachweislich nicht gibt.
 					if (!dereferencedType
@@ -3807,6 +3862,10 @@ function inferType(
 					// Gespeichert wird der Zugriff auf den rohen Typ.
 					const rawSourceType = getTypeInfo(checkContext.result, source)!.type;
 					const dereferencedType = dereferenceKeyFromRawSource(fieldName, rawSourceType)?.type;
+					if (isReadFromUntyped(dereferencedType, rawSourceType, checkContext)) {
+						reportAccessOfAny(`Reading field '${fieldName}' of a value of type Any is unsafe: it is not known to be a Dictionary. Branch on its type first, for example with [Dictionary(Any)].`, nestedKey, errors);
+						return { type: builtinInvalid };
+					}
 					// Ein Zugriff über einen offenen Verweis liefert immer einen aufgeschobenen Knoten, nie
 					// undefined. Das ist richtig, solange das Feld da sein kann, würde ein nachweislich
 					// fehlendes Feld aber verschleiern (die Quelle ist ein Parameter mit vollständig
@@ -4299,9 +4358,16 @@ function getReturnTypeFromFunctionCall(
 						? builtinInvalid
 						: builtinAny;
 				}
-				const importedDocument = parsedDocuments[join(folder, path)];
+				const importedPath = join(folder, path);
+				const importedDocument = parsedDocuments[importedPath];
 				const declaredType = getImportTypeArgument(callArgsType);
 				if (!declaredType) {
+					// Der Loader hat den Import schon gemeldet, einen Typ gibt es nicht. In einem Zyklus kann
+					// die Datei trotzdem geprüft sein, dann gilt ihr Typ.
+					if (!importedDocument?.checked
+						&& checkContext.failedImports?.has(importedPath)) {
+						return builtinInvalid;
+					}
 					return importedDocument?.untyped
 						? builtinAny
 						: getImportedType(importedDocument);

@@ -578,6 +578,10 @@ Alles andere wird `Any`, zum Beispiel ein Interface mit Methoden, eine Klasse, e
 ein Typ mit Typparametern oder aus einer anderen Datei. Ein
 optionaler Parameter (`b?: T` oder mit Standardwert) hat den Typ `Or([] T)`.
 
+Aus einem `Any` lässt sich nichts lesen, bevor eine Verzweigung den Typ feststellt
+([JUL5012](error-codes#jul5012)). Weitergeben lässt es sich an jede Funktion, die `Any` annimmt, etwa an
+eine TS-Funktion, die das Feld eines DOM-Elements liest.
+
 #### Regeln für TS-Funktionen
 Damit der Typ in Jul stimmt, hält sich die TS-Funktion an diese Regeln:
 
@@ -1078,7 +1082,7 @@ Share = And(Or(0f GreaterFloat(0f)) Or(1f LessFloat(1f)))   # 0 bis 1, beide ink
 Nachkommastellen ab, `§nearest§` rundet zur nächsten ganzen Zahl, bei `.5` weg von der Null.
 ```
 _ = floatToInteger(2.5f §nearest§)    # 3
-floatToInteger(-2.5f §down§)      # -3
+_ = floatToInteger(-2.5f §down§)      # -3
 ```
 
 `parseFloat` liest einen Text und liefert `Or(Float Error)`, einen Error, wenn er keine Zahl oder
@@ -1154,7 +1158,7 @@ Escapes und Interpolation gelten wie in jedem Text. Ein Text mit `regex` ist kei
 exakt gelesen, als `Decimal`, und als Zahl geschrieben. `parseJson(toJson(x))` ist wieder `x`.
 ```
 _ = parseJson(§[0.5,1]§)    # [0.5 1]
-toJson([a = 0.5])        # §{"a":0.5}§
+_ = toJson([a = 0.5])        # §{"a":0.5}§
 ```
 Ein Bruch, der kein `Decimal` ist, hat in JSON keine exakte Zahl. `toJson` nimmt ihn nicht an, er wird
 vorher umgewandelt oder ausgeschlossen:
@@ -1165,6 +1169,22 @@ g = (x: Rational) =>
 		[Fraction] =>
 			toJson([numerator = x/numerator denominator = x/denominator])
 		[Integer] => toJson(x)
+```
+
+Das Ergebnis von `parseJson` ist ein beliebiger JSON-Wert oder ein `Error`. Vor dem Lesen stellt eine
+Verzweigung fest, was es ist. Ein Record-Typ passt nur, wenn er alle Felder nennt, `Dictionary(JsonValue)`
+passt auf jedes JSON-Objekt:
+```
+getUserName = (json: Text) :> Or(Text Error) =>
+	user = parseJson(json)
+	user ?
+		[Not(Dictionary(JsonValue))] => error(§Kein Objekt§)
+	name = user/name
+	name ?
+		[Not(Text)] => error(§name fehlt§)
+	name
+
+log(getUserName(§{"name":"Ada","age":36}§))    # §Ada§
 ```
 
 #### Regex
