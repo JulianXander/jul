@@ -1,0 +1,166 @@
+import { spawnSync } from 'child_process';
+import { mkdirSync, writeFileSync } from 'fs';
+import { join, resolve } from 'path';
+import { inspect } from 'util';
+import { getFileCheckResult } from '../src/checker/check-result.js';
+import type { ParsedDocuments } from '../src/checker/checker.js';
+import { setFunctionLiteralToJs } from '../src/checker/constant-folding.js';
+import { compileC, getOwnMachine } from '../src/cli/native-build.js';
+import { errorInfos } from '../src/compiler-errors.js';
+import { createNativeProgram, type NativeProgramResult } from '../src/emitter/c/native-program.js';
+import { emitModule } from '../src/emitter/js/emitter.js';
+// Lädt die core-lib für den Checker
+import '../src/project/node-host.js';
+import { createInMemoryHost, loadFile } from '../src/project/project-loader.js';
+import * as runtime from '../src/runtime/runtime.js';
+import { standaloneModule } from '../src/test-util.js';
+import { valueToText } from './soundness-check.js';
+import { createProgramGenerator, programToCode } from './soundness-programs.js';
+
+/**
+ * Vergleicht erzeugte Programme (soundness-programs.ts) nativ und in JS: Beide rufen die Funktion mit denselben Argumenten auf und
+ * geben jedes Ergebnis aus. Die Programme liegen zusammen in einer C-Datei, sonst kostete jedes einen eigenen Lauf des C-Compilers.
+ * Was es nativ noch nicht gibt, wird übergangen.
+ */
+
+interface ComparedProgram {
+	readonly code: string;
+	readonly c: string;
+	readonly expected: string;
+}
+
+export interface GeneratedDifference {
+	readonly code: string;
+	readonly expected: string;
+	readonly actual: string;
+}
+
+export interface GeneratedComparison {
+	/** Programme ohne Fehler im Code */
+	readonly validCount: number;
+	/** Davon die, die sich für native übersetzen lassen und keine großen Integer brauchen */
+	readonly comparedCount: number;
+	readonly differences: readonly GeneratedDifference[];
+}
+
+const callsPerProgram = 6;
+const runtimeNames = Object.keys(runtime);
+
+/** Wie jul_log in runtime.c */
+function valuesToLine(values: readonly unknown[]): string {
+	return values.map(value => typeof value === 'string'
+		? value
+		: inspect(value, { breakLength: Infinity, compact: true, depth: Infinity, maxArrayLength: null, maxStringLength: null })).join(' ');
+}
+
+/** Die Ausgabe in JS. Ein Abbruch steht mit seiner Meldung am Ende, wie nativ. */
+function runJs(js: string): string {
+	const lines: string[] = [];
+	const values = runtimeNames.map(name => name === 'log'
+		? (...args: unknown[]) => {
+			lines.push(valuesToLine(args));
+		}
+		: runtime[name as keyof typeof runtime]);
+	try {
+		new Function(...runtimeNames, js)(...values);
+	}
+	catch (error) {
+		lines.push(`Error: ${(error as Error).message}`);
+	}
+	return lines.join('\n');
+}
+
+/** undefined, wenn sich das Programm nicht vergleichen lässt */
+function createComparedProgram(code: string): { isValid: boolean; program?: ComparedProgram; exception?: Error; } {
+	const filePath = 'main.jul';
+	const documents: ParsedDocuments = {};
+	loadFile(filePath, documents, createInMemoryHost({ [filePath]: code }));
+	const parsed = documents[filePath]!;
+	if ([...parsed.syntax.errors, ...parsed.checked?.errors ?? []].some(({ code: errorCode }) => errorInfos[errorCode].severity === 'error')) {
+		return { isValid: false };
+	}
+	let native: NativeProgramResult;
+	try {
+		native = createNativeProgram(filePath, documents);
+	}
+	catch (error) {
+		return { isValid: true, exception: error as Error };
+	}
+	if (native.type === 'errors') {
+		return { isValid: true };
+	}
+	const { js } = emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule);
+	return { isValid: true, program: { code: code, c: native.c, expected: runJs(js) } };
+}
+
+/** Alle Programme in einer C-Datei: Jedes bekommt eigene Namen, main wählt eines über seine Nummer. */
+function combinePrograms(programs: readonly ComparedProgram[]): string {
+	return [
+		'#include "runtime.c"',
+		...programs.map(({ c }, index) => c
+			.replace('#include "runtime.c"', '')
+			.replace('int main(void)', `static int main_program_${index}(void)`)
+			// Nur vom Compiler vergebene Namen enden so.
+			.replaceAll(/\b(?!INT64|main_program)([A-Za-z]\w*_\d+)\b/g, `$1_p${index}`)),
+		'int main(int count, char **arguments) {',
+		'\t(void)count;',
+		'\tswitch (atoi(arguments[1])) {',
+		...programs.map((_, index) => `\t\tcase ${index}: return main_program_${index}();`),
+		'\t}',
+		'\treturn 2;',
+		'}',
+		'',
+	].join('\n');
+}
+
+/** JS stellt Felder, deren Schlüssel wie eine Zahl aussieht, nach vorn. Dann zählt nur, dass dieselben Zeichen dastehen. */
+function isSameOutput(expected: string, actual: string): boolean {
+	const sort = (text: string): string => [...text].sort().join('');
+	return expected === actual
+		|| (/'-?\d+':/.test(expected) && sort(expected) === sort(actual));
+}
+
+/** seconds: So lange entstehen Programme, Übersetzen und Ausführen kommen dazu. */
+export function compareGenerated(seed: number, seconds: number, folderPath: string): GeneratedComparison {
+	// Der Checker rechnete die Aufrufe sonst schon beim Übersetzen aus, und beide Ziele gäben nur noch das Ergebnis aus.
+	setFunctionLiteralToJs(() => {
+		throw new Error('no folding');
+	});
+	const createProgram = createProgramGenerator(seed);
+	const programs: ComparedProgram[] = [];
+	const exceptions: GeneratedDifference[] = [];
+	let validCount = 0;
+	const end = performance.now() + seconds * 1000;
+	while (performance.now() < end) {
+		const generated = createProgram();
+		const calls = generated.argumentSets.slice(0, callsPerProgram)
+			.map(args => `log(f(${args.map(({ value }) => valueToText(value)).join(' ')}))`);
+		const code = [programToCode(generated), ...calls].join('\n');
+		const { isValid, program, exception } = createComparedProgram(code);
+		if (isValid) {
+			validCount++;
+		}
+		if (program) {
+			programs.push(program);
+		}
+		if (exception) {
+			exceptions.push({ code: code, expected: 'ein Programm oder eine Meldung', actual: exception.stack ?? exception.message });
+		}
+	}
+	mkdirSync(folderPath, { recursive: true });
+	writeFileSync(join(folderPath, 'program.c'), combinePrograms(programs));
+	const programPath = resolve(compileC(folderPath, getOwnMachine(), { checkLeaks: true, isOptimized: false }));
+	let overflowCount = 0;
+	const differences = programs.flatMap(({ code, expected }, index): GeneratedDifference[] => {
+		const { stdout, stderr, status, signal } = spawnSync(programPath, [String(index)], { encoding: 'utf8', timeout: 20000 });
+		const actual = `${stdout}${stderr}${status ? '' : signal ?? ''}`.trimEnd();
+		if (stderr.includes('integers outside of 64 bits')) {
+			overflowCount++;
+			return [];
+		}
+		return isSameOutput(expected.trimEnd(), actual)
+			? []
+			: [{ code: code, expected: expected, actual: actual }];
+	});
+	return { validCount: validCount, comparedCount: programs.length - overflowCount, differences: [...exceptions, ...differences] };
+}

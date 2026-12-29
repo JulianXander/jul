@@ -113,10 +113,11 @@ function moveLiteral(value: IrExpression, type: CompileTimeType): IrExpression {
 		return value;
 	}
 	const { type: ownType } = value;
-	const choices = getUpperBoundChoices(getErasedType(type)).filter(choice => hasShapeOf(value, choice));
+	const choices = getUpperBoundChoices(getErasedType(type));
 	const [choice, ...others] = choices.length > 1
-		? choices.filter(candidate => upperBoundsFit(ownType, candidate))
-		: choices;
+		// Die Form allein genügt nicht: [4 ...pair] kann ein Tupel sein, auch wenn daneben eine Liste von Paaren steht.
+		? choices.filter(candidate => hasShapeOf(value, candidate) && upperBoundsFit(ownType, candidate))
+		: choices.filter(candidate => hasShapeOf(value, candidate));
 	return choice && !others.length
 		? { ...value, type: choice }
 		: value;

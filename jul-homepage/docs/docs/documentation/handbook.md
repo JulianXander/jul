@@ -756,8 +756,8 @@ Im Ausgabeordner liegt danach `program`, bei Windows `program.exe`, und daneben 
 [Zig](https://ziglang.org), entweder im `PATH` oder unter dem Pfad in der Umgebungsvariable `JUL_ZIG`. Enthält der Code
 Fehler, wird dieses Ziel nicht gebaut.
 
-Native Programme gibt es bisher nur für einen Teil der Sprache: Integer bis 64 Bit, Boolean, Text, Empty und
-Unions daraus, eigene Funktionen, Verzweigungen und einige Funktionen der core-lib wie `add` und `log`. Alles andere meldet der Build
+Native Programme gibt es bisher nur für einen Teil der Sprache: Integer bis 64 Bit, Boolean, Text, Empty, Listen, Dictionaries und
+Unions daraus, eigene Funktionen, Verzweigungen und einen Teil der core-lib wie `add`, `map` und `log`. Alles andere meldet der Build
 ([JUL3189](error-codes#jul3189)). Wird ein Integer größer als 64 Bit, bricht das Programm mit einer Meldung ab.
 
 Ins Bundle kommen alle importierten Dateien, auch `.ts` und `.js` samt den Dateien, die sie

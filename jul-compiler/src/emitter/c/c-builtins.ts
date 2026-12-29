@@ -1,11 +1,23 @@
 import { UnsupportedError } from './unsupported.js';
-import { type CValue, emptyValue, withRepresentation } from './value-representation.js';
+import { type CValue, emptyValue, takeOwnership, withRepresentation } from './value-representation.js';
+
+interface BuiltinCall extends CValue {
+	/** Das Ergebnis ist Teil eines Arguments. Sonst gehört es dem Aufrufer. */
+	readonly isBorrowed?: true;
+}
 
 /** Die Fassung einer core-lib-Funktion für die Darstellungen ihrer Argumente. Liefert den Aufruf. */
-type Builtin = (args: readonly CValue[]) => CValue;
+type Builtin = (args: readonly CValue[]) => BuiltinCall;
 
 /** Was es für native schon gibt. Die Namen sind die der core-lib, die Implementierungen stehen in runtime/runtime.c. */
 export const builtins: { readonly [name: string]: Builtin | undefined; } = {
+	//#region Any
+	equal: ([first, second]) => ({ c: `jul_values_equal(${taggedToC(first)}, ${taggedToC(second)})`, representation: 'boolean' }),
+	//#endregion Any
+	//#region Boolean
+	not: ([value]) => ({ c: `!${withRepresentation(value!, 'boolean')}`, representation: 'boolean' }),
+	//#endregion Boolean
+	//#region Number
 	add: integerChain('jul_add'),
 	multiply: integerChain('jul_multiply'),
 	subtract: args => integerCall('jul_subtract', args, 2),
@@ -15,19 +27,61 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 		const [first, second] = getIntegers(args, 2);
 		return { c: `${first} > ${second}`, representation: 'boolean' };
 	},
-	not: ([value]) => ({ c: `!${withRepresentation(value!, 'boolean')}`, representation: 'boolean' }),
-	equal: ([first, second]) => ({ c: `jul_values_equal(${taggedToC(first)}, ${taggedToC(second)})`, representation: 'boolean' }),
-	crash: ([message]) => ({ c: `jul_crash(${withRepresentation(message!, 'text')})`, representation: 'never' }),
+	//#endregion Number
+	//#region Text
+	combineTexts: ([texts, separator]) => ({ c: `jul_combine_texts(${taggedToC(texts)}, ${taggedToC(separator)})`, representation: 'text' }),
+	//#endregion Text
+	//#region List
+	length: ([values]) => ({ c: `jul_length(${taggedToC(values)})`, representation: 'integer' }),
+	getElement: ([values, index]) => borrowed(`jul_get_element(${taggedToC(values)}, ${integerToC(index)})`),
+	lastElement: ([values]) => borrowed(`jul_get_element(${taggedToC(values)}, jul_length(${taggedToC(values)}))`),
+	setElement: ([values, index, value]) => ({
+		c: `jul_set_element(${withRepresentation(values!, 'list')}, ${integerToC(index)}, ${ownTaggedToC(value)})`,
+		representation: 'list',
+	}),
+	slice: ([values, start, end]) => ({ c: `jul_slice(${taggedToC(values)}, ${integerToC(start)}, ${taggedToC(end)})`, representation: 'tagged' }),
+	flatten: ([values]) => ({ c: `jul_flatten(${taggedToC(values)})`, representation: 'tagged' }),
+	range: ([start, end]) => ({ c: `jul_range(${integerToC(start)}, ${integerToC(end)})`, representation: 'tagged' }),
+	//#endregion List
+	//#region Dictionary
+	getField: ([dictionary, key]) => borrowed(`jul_get_field(${taggedToC(dictionary)}, ${textToC(key)})`),
+	hasField: ([dictionary, key]) => ({ c: `jul_find_field(${taggedToC(dictionary)}, ${textToC(key)}) != NULL`, representation: 'boolean' }),
+	setField: ([dictionary, key, value]) => ({
+		c: `jul_set_field(${taggedToC(dictionary)}, ${textToC(key)}, ${ownTaggedToC(value)})`,
+		representation: 'dictionary',
+	}),
+	removeField: ([dictionary, key]) => ({ c: `jul_remove_field(${taggedToC(dictionary)}, ${textToC(key)})`, representation: 'tagged' }),
+	toList: ([dictionary]) => ({ c: `jul_to_list(${taggedToC(dictionary)})`, representation: 'tagged' }),
+	//#endregion Dictionary
+	//#region Ablauf
+	crash: ([message]) => ({ c: `jul_crash(${textToC(message)})`, representation: 'never' }),
 	log: args => ({
 		c: args.length
 			? `jul_log(${args.length}, (JulValue[]){${args.map(taggedToC).join(', ')}})`
 			: 'jul_log(0, NULL)',
 		representation: 'empty',
 	}),
+	//#endregion Ablauf
 };
+
+function borrowed(c: string): BuiltinCall {
+	return { c: c, representation: 'tagged', isBorrowed: true };
+}
 
 function taggedToC(value: CValue | undefined): string {
 	return withRepresentation(value ?? emptyValue, 'tagged');
+}
+
+function ownTaggedToC(value: CValue | undefined): string {
+	return takeOwnership(value ?? emptyValue, 'tagged');
+}
+
+function integerToC(value: CValue | undefined): string {
+	return withRepresentation(value!, 'integer');
+}
+
+function textToC(value: CValue | undefined): string {
+	return withRepresentation(value!, 'text');
 }
 
 /** Beliebig viele Operanden, von links nach rechts verrechnet */
@@ -38,7 +92,7 @@ function integerChain(functionC: string): Builtin {
 	});
 }
 
-function integerCall(functionC: string, args: readonly CValue[], count: number): CValue {
+function integerCall(functionC: string, args: readonly CValue[], count: number): BuiltinCall {
 	return { c: `${functionC}(${getIntegers(args, count).join(', ')})`, representation: 'integer' };
 }
 
@@ -48,5 +102,5 @@ function getIntegers(args: readonly CValue[], count: number = args.length): stri
 		|| args.some(({ representation }) => representation !== 'integer' && representation !== 'never')) {
 		throw new UnsupportedError('a calculation with other numbers than Integer');
 	}
-	return args.slice(0, count).map(value => withRepresentation(value, 'integer'));
+	return args.slice(0, count).map(integerToC);
 }

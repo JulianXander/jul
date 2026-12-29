@@ -1,0 +1,37 @@
+read = (value: Integer) :> Integer =>
+	log(§read§)
+	value
+Point = [x: Integer y: Integer]
+createPoint = (x: Integer y: Integer) :> Point => [x = x y = y]
+point = createPoint(read(1) 2)
+log(point point/x point.equal([y = 2 x = 1]) point.equal([y = 3 x = 1]))
+moved = [...point y = 5]
+log(moved [z = 0 ...point])
+Shape = Or(
+	[kind: §circle§ radius: Integer]
+	[kind: §square§ size: Integer]
+)
+area = (shape: Shape) :> Integer =>
+	shape ?
+		[[kind: §circle§ radius: Integer]] => shape/radius.multiply(3)
+		[[kind: §square§ size: Integer]] => shape/size.multiply(shape/size)
+log(area([kind = §circle§ radius = read(2)]) area([kind = §square§ size = 4]))
+Named = [name: Text note?: Text]
+show = (named: Named) => log(named/name named/note)
+show([name = §Ä§])
+show([name = §B§ note = §n§])
+(horizontal = x vertical = y) = point
+log(horizontal vertical)
+dictionary: Dictionary(Integer) = [b = read(1) a = 2]
+log(dictionary.toList() dictionary.getField(§a§) dictionary.getField(§z§) dictionary.hasField(§b§) dictionary.hasField(§z§))
+larger = dictionary.setField(§c§ 3).setField(§a§ 9)
+log(larger larger.toList() larger.removeField(§b§) dictionary.removeField(§a§).removeField(§b§))
+kindOf = (value: Or([] Integer Text List(Integer) Dictionary(Integer))) =>
+	value ?
+		[[]] => §empty§
+		[List(Integer)] => §list§
+		[Dictionary(Integer)] => §dictionary§
+		[Text] => value
+		() => §integer§
+log(kindOf([]) kindOf([1]) kindOf(dictionary) kindOf(§t§) kindOf(1))
+log([text = §it's "so"§ list = [1 [inner = []]] §a b§ = true] [§Zeile\§])

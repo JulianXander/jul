@@ -8,6 +8,7 @@ import type { NativeMachine, NativeProcessor, NativeSystem } from './config.js';
 
 /** Baut ein natives Programm: C erzeugen, dann mit zig cc übersetzen. Zig übersetzt auf jedem Rechner für jedes Ziel. */
 
+const sourceFileName = 'program.c';
 const runtimeSourcePath = join(executingDirectory, 'runtime', 'runtime.c');
 /** Zeigt auf das zig, das der Build verwendet. Sonst das aus PATH. */
 const zigVariable = 'JUL_ZIG';
@@ -32,7 +33,7 @@ export function buildNative(
 	entryFilePath: string,
 	documents: ParsedDocuments,
 	outputFolderPath: string,
-	{ system, processor }: NativeMachine,
+	machine: NativeMachine,
 	getAssertSource?: (filePath: string) => string,
 ): NativeBuildResult {
 	const program = createNativeProgram(entryFilePath, documents, getAssertSource);
@@ -40,21 +41,45 @@ export function buildNative(
 		return program;
 	}
 	tryCreateDirectory(outputFolderPath);
-	const sourcePath = join(outputFolderPath, 'program.c');
-	const programPath = join(outputFolderPath, system === 'windows' ? 'program.exe' : 'program');
-	copyFileSync(runtimeSourcePath, join(outputFolderPath, 'runtime.c'));
-	writeFileSync(sourcePath, program.c);
+	writeFileSync(join(outputFolderPath, sourceFileName), program.c);
+	return { type: 'program', filePath: compileC(outputFolderPath, machine) };
+}
+
+export interface CompileOptions {
+	/** Das Programm bricht am Ende ab, wenn es etwas nicht freigegeben hat, und beim Zugriff auf etwas Freigegebenes. */
+	readonly checkLeaks: boolean;
+	/** false übersetzt schneller. */
+	readonly isOptimized: boolean;
+}
+
+/** Übersetzt program.c im Ordner, runtime.c kommt dazu. Liefert den Pfad des Programms. */
+export function compileC(
+	folderPath: string,
+	{ system, processor }: NativeMachine,
+	{ checkLeaks, isOptimized }: CompileOptions = { checkLeaks: false, isOptimized: true },
+): string {
+	const programPath = join(folderPath, system === 'windows' ? 'program.exe' : 'program');
+	copyFileSync(runtimeSourcePath, join(folderPath, 'runtime.c'));
 	runZig([
 		'cc',
 		'-target', `${zigProcessors[processor]}-${zigSystems[system]}`,
 		'-std=gnu11',
-		'-O2',
+		isOptimized ? '-O2' : '-O0',
 		// Ohne Symbole, sonst liegt unter Windows eine .pdb daneben.
 		'-s',
-		sourcePath,
+		...checkLeaks ? ['-DJUL_CHECK_LEAKS'] : [],
+		join(folderPath, sourceFileName),
 		'-o', programPath,
 	]);
-	return { type: 'program', filePath: programPath };
+	return programPath;
+}
+
+/** Der Rechner, auf dem der Compiler läuft */
+export function getOwnMachine(): NativeMachine {
+	return {
+		system: process.platform === 'win32' ? 'windows' : 'linux',
+		processor: process.arch === 'arm64' ? 'arm64' : 'x64',
+	};
 }
 
 function runZig(args: string[]): void {

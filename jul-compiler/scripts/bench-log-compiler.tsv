@@ -1064,3 +1064,7 @@
 2026-12-29 19:49:40	c703f040+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1824.10	1959.70	1959.70	C-Backend, erste Stufe (JS-Weg unveraendert)
 2026-12-29 19:49:40	c703f040+	-	ADV-DEV-56627	yugioh	parse	10	125.68	140.37	140.37	C-Backend, erste Stufe (JS-Weg unveraendert)
 2026-12-29 19:49:40	c703f040+	-	ADV-DEV-56627	yugioh	emit	10	124.70	127.38	127.38	C-Backend, erste Stufe (JS-Weg unveraendert)
+2026-12-29 20:34:17	b9d5c12a+	-	ADV-DEV-56627	yugioh	parse+check	1	33392.07	33392.07	33392.07	native Listen und Records, exists verlangt Boolean
+2026-12-29 20:34:17	b9d5c12a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1818.30	2032.45	2032.45	native Listen und Records, exists verlangt Boolean
+2026-12-29 20:34:17	b9d5c12a+	-	ADV-DEV-56627	yugioh	parse	10	124.87	128.14	128.14	native Listen und Records, exists verlangt Boolean
+2026-12-29 20:34:17	b9d5c12a+	-	ADV-DEV-56627	yugioh	emit	10	131.75	138.08	138.08	native Listen und Records, exists verlangt Boolean

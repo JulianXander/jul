@@ -3,17 +3,21 @@ import { globSync, mkdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import type { ParsedDocuments } from '../src/checker/checker.js';
 import { readRuntimeSource } from '../src/cli/build.js';
-import { buildNative } from '../src/cli/native-build.js';
+import { buildNative, compileC, getOwnMachine } from '../src/cli/native-build.js';
 import { errorInfos } from '../src/compiler-errors.js';
 import { bundle } from '../src/emitter/js/bundler.js';
 import { createFileSystemHost } from '../src/project/node-host.js';
 import { loadFile } from '../src/project/project-loader.js';
+import { compareGenerated } from './native-generated.js';
 
 /**
  * Baut jedes Programm aus scripts/native-programs für Node und für native und vergleicht, was sie ausgeben. Braucht Zig
  * (siehe native-build.ts) und den gebauten Compiler (npm run build), von dort kommt die JS-Runtime.
+ * Das native Programm prüft dabei auch, ob es alles freigibt (JUL_CHECK_LEAKS).
  *
- * Aufruf: npm run compare-native [name...]
+ * Danach dasselbe mit erzeugten Programmen (native-generated.ts), mit gleichem Seed dieselben.
+ *
+ * Aufruf: npm run compare-native [-- --seed 42 --seconds 10]
  */
 
 const compilerRoot = join(import.meta.dirname, '..');
@@ -34,10 +38,8 @@ function findDifference(name: string): string | undefined {
 	if (errors.length) {
 		return `Fehler im Code:\n${errors.join('\n')}`;
 	}
-	const native = buildNative(entryFilePath, documents, outputFolderPath, {
-		system: process.platform === 'win32' ? 'windows' : 'linux',
-		processor: process.arch === 'arm64' ? 'arm64' : 'x64',
-	});
+	const machine = getOwnMachine();
+	const native = buildNative(entryFilePath, documents, outputFolderPath, machine);
 	if (native.type === 'errors') {
 		return native.errors.map(({ filePath, message, startRowIndex }) => `${filePath}:${startRowIndex + 1} ${message}`).join('\n');
 	}
@@ -59,20 +61,30 @@ function findDifference(name: string): string | undefined {
 	writeFileSync(bundlePath, js.js);
 	const expected = run(process.execPath, [bundlePath]);
 	const actual = run(resolve(native.filePath), []);
-	return expected === actual
+	if (expected !== actual) {
+		return `Node:\n${expected}\nnative:\n${actual}`;
+	}
+	const checked = run(resolve(compileC(outputFolderPath, machine, { checkLeaks: true, isOptimized: false })), []);
+	return expected === checked
 		? undefined
-		: `Node:\n${expected}\nnative:\n${actual}`;
+		: `Der Speicher stimmt nicht:\n${checked}`;
 }
 
 function run(program: string, args: string[]): string {
-	const { stdout, status, signal, error } = spawnSync(program, args, { encoding: 'utf8', timeout: 20000 });
-	return `${stdout}Exit-Code ${status ?? signal ?? error?.message}`;
+	const { stdout, stderr, status, signal, error } = spawnSync(program, args, { encoding: 'utf8', timeout: 20000 });
+	return `${stdout}${stderr.includes('internal error') ? stderr : ''}Exit-Code ${status ?? signal ?? error?.message}`;
 }
 
-const names = process.argv.length > 2
-	? process.argv.slice(2)
-	: globSync('*.jul', { cwd: programFolder }).map(file => file.slice(0, -'.jul'.length)).sort();
+function getNumber(name: string, defaultValue: number): number {
+	const index = process.argv.indexOf(name);
+	return index < 0
+		? defaultValue
+		: Number(process.argv[index + 1]);
+}
+
 let differenceCount = 0;
+
+const names = globSync('*.jul', { cwd: programFolder }).map(file => file.slice(0, -'.jul'.length)).sort();
 for (const name of names) {
 	const difference = findDifference(name);
 	console.log(`${name}: ${difference === undefined ? 'gleich' : `verschieden\n${difference}`}`);
@@ -81,4 +93,13 @@ for (const name of names) {
 	}
 }
 console.log(`${names.length} Programme, ${differenceCount} verschieden`);
-process.exitCode = differenceCount ? 1 : 0;
+
+const seed = getNumber('--seed', 42);
+const seconds = getNumber('--seconds', 10);
+const { validCount, comparedCount, differences } = compareGenerated(seed, seconds, join(workFolder, 'generated'));
+const shownDifferenceCount = 5;
+differences.slice(0, shownDifferenceCount).forEach(({ code, expected, actual }) => {
+	console.log(`\n${code}\n\nJS:\n${expected}\nnative:\n${actual}`);
+});
+console.log(`Seed ${seed}: ${validCount} erzeugte Programme ohne Fehler, ${comparedCount} davon verglichen, ${differences.length} verschieden`);
+process.exitCode = differenceCount || differences.length ? 1 : 0;

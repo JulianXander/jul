@@ -2,7 +2,7 @@ describe = (value: Or([] Integer Text Boolean)) =>
 	value ?
 		[[]] => §leer§
 		[§x§] => §ix§
-		[Text] => §Text ${value}§
+		[Text] => §Text §(value)§
 		[Integer] =>
 			big = value.greaterInteger(10)
 			big ?

@@ -556,7 +556,7 @@ exists = native(
 				PositiveInteger
 				Not(GreaterInteger(length(values)))
 			)
-		) :> Any
+		) :> Boolean
 	) :> Boolean
 )
 # Liefert true, falls predicate für alle value true liefert.

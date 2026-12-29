@@ -10,6 +10,26 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Speicher nativer Programme: Referenzzählung (29.12.2026)
+
+- **Angenommen** (umgesetzt, `runtime.c`, `emitter/c/`). Texte, Listen und Dictionaries zählen ihre Verweise. Argumente sind geliehen, ein
+  Ergebnis gehört dem Aufrufer.
+- **Warum zählen:** Werte sind unveränderlich, Zyklen entstehen daher nicht. Es gibt keine Pausen, und der Speicher bleibt klein. Ein
+  Garbage Collector bräuchte eine Übersicht aller Verweise auf dem Stapel, die C nicht liefert.
+- **Freigeben ist Sache der Variable,** nicht des Übersetzers: `cleanup` (Clang und GCC) gibt sie am Ende ihres Blocks frei, auch bei `goto` und
+  `return`. Verworfen: Freigaben an jedem Ausgang einzeln erzeugen. Jede vergessene wäre ein Leck, jede doppelte ein falscher Zugriff.
+- **In Listen und Dictionaries liegt jeder Wert mit Kennung** (16 Bytes). `List(Integer)` ist damit schon eine `List(Or(Integer Text))`. Verworfen:
+  Zahlen unverpackt in der Liste. Jeder solche Übergang wäre eine Kopie, in yugioh sind es 639 Stellen.
+- **Records desselben Literals teilen sich ihre Form** (die Schlüssel). Ein Feld wird über den Schlüssel gesucht, meist genügt der Vergleich
+  zweier Adressen.
+- **Freigeben ohne Rekursion,** eine Million verschachtelter Listen liefe sonst über den Stapel.
+- **Freilisten je Größe statt `malloc`:** 20 Millionen kurzlebige Records brauchen unter Windows 0,32 bis 0,46 s statt 0,77 s, Node 0,30 s.
+
+## `exists` verlangt ein Prädikat mit Boolean (29.12.2026)
+
+- **Angenommen** (umgesetzt). Bisher durfte es `Any` liefern, und JS entschied nach seiner Vorstellung von wahr: `§§` und `0` galten als false. `all`,
+  `filter` und `findFirst` verlangten schon Boolean. Gefunden hat es der Vergleich nativer mit JS-Programmen.
+
 ## Native Programme über C und Zig (29.12.2026)
 
 - **Angenommen** (erste Stufe umgesetzt, `emitter/c/`, `runtime.c`, JUL3189). Für `platform: native` erzeugt der Compiler C, `zig cc` übersetzt es.

@@ -8,7 +8,7 @@ log(say(§a§ 1) say(§b§ 2).add(say(§c§ 3)) say(§d§ 4))
 numbered = (n: Integer) :> Integer =>
 	log(n)
 	n
-log(§${numbered(1)} und ${numbered(2)}§)
+log(§§(numbered(1)) und §(numbered(2))§)
 log(and(check(§f§ true) check(§g§ false) check(§h§ true)))
 log(or(check(§i§ false) check(§j§ true) check(§k§ true)))
 log(not(check(§l§ true)))

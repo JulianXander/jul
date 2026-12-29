@@ -10,7 +10,7 @@ sum = (n: Integer total: Integer) :> Integer =>
 
 swap = (count: Integer first: Integer second: Integer) :> Text =>
 	count ?
-		[0] => §${first} ${second}§
+		[0] => §§(first) §(second)§
 		() => swap(count.subtract(1) second first)
 
 log(fibonacci(25) sum(3000000 0) swap(3 1 2))

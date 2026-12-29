@@ -163,8 +163,8 @@ behandelt der Entwurf [backlog/ziele-und-importe.md](../backlog/ziele-und-import
 `jul test` und der Soundness-Test führen JS im eigenen Prozess aus. Für ein zweites Ziel fehlt ein Lauf, der dasselbe Programm auf
 beiden baut und die Ausgaben vergleicht. Das ist die wichtigste Absicherung, der Generator dafür existiert.
 
-Zum Teil erledigt: `npm run compare-native` vergleicht von Hand geschriebene Programme. Der Generator folgt, sobald es nativ Listen und
-Records gibt, ohne sie bleibt von seinen Programmen fast nichts übrig.
+Zum Teil erledigt: `npm run compare-native` vergleicht von Hand geschriebene Programme und die des Soundness-Generators. `jul test` läuft
+weiter nur in Node.
 
 ## R36S
 

@@ -87,6 +87,10 @@ export function createNativeProgram(
 		return { type: 'errors', errors: errors };
 	}
 	const mainFunction = new Block();
+	main.add('#ifdef JUL_CHECK_LEAKS');
+	program.countedGlobals.forEach(line => main.add(line));
+	main.add('jul_check_leaks();');
+	main.add('#endif');
 	main.add('return jul_end();');
 	main.lines.unshift('jul_start();');
 	mainFunction.addBlock('int main(void) ', main);
@@ -95,6 +99,8 @@ export function createNativeProgram(
 		c: [
 			'#include "runtime.c"',
 			...[...program.literals].map(([text, name]) => textLiteralToC(name, text)),
+			...[...program.shapes.values()].map(({ name, keys }) =>
+				`JUL_SHAPE_LITERAL(${name}, ${keys.length}, ${keys.map(key => program.getTextC(key)).join(', ')});`),
 			...program.globals,
 			...program.prototypes,
 			...functions.flatMap(block => block.lines),

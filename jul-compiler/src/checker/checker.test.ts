@@ -3035,6 +3035,20 @@ f = other((x: Any) :> Is(x Integer) §js§)`, [ErrorCode.isOutsideNativeSignatur
 	// ?-Branch-Arm) bekommt beim Checken einen 'tuple'-förmigen ParamsType, filter
 	// verlangt für predicate aber die 'parameters'-förmige Form
 	// `(value: X index: Y) :> Boolean`. Die Zuweisung muss beide Formen verbinden.
+	it('exists-predicate-must-return-boolean', () => {
+		expectCheck('f = (values: List(Text)) => values.exists((value) => value)', {
+			errors: [
+				{
+					code: ErrorCode.argumentTypeMismatch,
+					message: 'Argument type mismatch.\nInvalid value for parameter \'predicate\'\n  Invalid return value\n    Can not assign Text to Boolean.',
+					startRowIndex: 0,
+					startColumnIndex: 42,
+					endRowIndex: 0,
+					endColumnIndex: 58,
+				},
+			],
+		});
+	});
 	it('unnamed-tuple-predicate-is-assignable-to-named-filter-predicate', () => {
 		expectCheck(`f = (values: List(Integer)) :> Or([] List(Integer)) =>
 	values.filter([Integer] => true)`, {

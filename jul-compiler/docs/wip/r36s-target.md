@@ -1,7 +1,7 @@
 # Plan: Kompilieren für den R36S (ArkOS)
 
 Angelegt am 29.12.2026. **Stand:** Schritt 3 bis auf die Bibliotheken je Ziel und Schritt 4 sind umgesetzt (`src/emitter/c/`, `runtime.c`). Schritt 1
-steht aus, er braucht das Gerät. Als Nächstes kommt Schritt 5.
+steht aus, er braucht das Gerät. Von Schritt 5 gibt es Texte, Listen und Dictionaries mit Referenzzählung.
 
 **Ziel:** `jul` baut aus einem JUL-Projekt ein natives Programm, das auf dem R36S aus dem Menü „Ports“ startet, ein Bild
 zeigt und auf die Tasten reagiert.
@@ -56,12 +56,17 @@ Jeder Schritt endet mit etwas, das läuft.
    Ziel auf. `runJs` und alles andere, was es nativ nicht gibt, meldet erst der Build (JUL3189), noch nicht `jul check`.
 4. **Kleinste Sprache nativ** (erledigt): Integer, Boolean, Text, Funktionen, Verzweigung, `log`. Integer mit 64 Bit, bei Überlauf
    zunächst Abbruch mit Meldung, nicht falsch weiterrechnen. Offen daraus:
-   - Texte werden nicht freigegeben, das kommt mit der Referenzzählung in Schritt 5.
    - Ein Stapelüberlauf beendet das Programm ohne Meldung, er soll wie `crash` enden.
    - `checkAssertions`, `jul test` und Coverage gibt es nativ nicht.
    - Funktionen als Wert gehen nicht, erst mit den Closures.
-5. **Werte auf dem Heap:** Record, Liste, Dictionary, Closures, große Integer, Brüche, Float. Speicher über Referenzzählung.
-   Ab hier läuft der Soundness-Generator gegen beide Ziele und vergleicht die Ausgaben, dazu eine Zählung nicht freigegebener Objekte.
+5. **Werte auf dem Heap:** Speicher über Referenzzählung.
+   - Record, Liste, Dictionary (erledigt), mit den Funktionen der core-lib, die ohne Callback auskommen oder als Schleife übersetzt werden.
+   - Der Soundness-Generator läuft gegen beide Ziele und vergleicht die Ausgaben, dazu eine Zählung nicht freigegebener Objekte (erledigt).
+   - Als Nächstes Closures und Funktionen als Wert, dann `sort`, `toDictionary` und `mapDictionary`.
+   - Float, große Integer, Brüche.
+   - Ganze Importe (`.json`, `.yaml`): in yugioh die häufigste Lücke nach den Tests und `.ts`-Importen.
+   - Zu messen an `engine-bench`: ob große Dictionaries einen Index über ihre Schlüssel brauchen (gesucht wird linear) und ob sich ein nur
+     einmal benutzter Wert ändern statt kopieren lässt.
 6. **Spiellogik von yugioh ohne Oberfläche:** `engine-bench` unter Windows und auf dem Gerät, gegen Node gemessen. Aus
    `native-util.ts` ersetzen, was der Einstieg erreicht (`shuffleArray`, `nowMs`, `jsonLength`, Kommandozeile). *Hier zeigt sich, ob das
    Gerät schnell genug für die KI ist.*
@@ -79,9 +84,6 @@ Der Ablauf überträgt sich eins zu eins (von Hand an einem Beispiel probiert, n
 - **`captures` fehlt.** C braucht für Closures die Variablen von außen, sie lassen sich aus dem Baum berechnen.
 - **Generische Funktionen:** Ein Wert vom Typ `T` hat keine feste Darstellung. `convert` macht den Übergang am Aufruf sichtbar, zu
   entscheiden ist, ob verpackt oder je Typ eine Fassung erzeugt wird.
-- **Container:** `List(Integer)` an `List(Or(Integer Text))` ist eine Kopie, wenn die Zahlen unverpackt in der Liste liegen. In yugioh
-  sind es 639 von 9780 Übergängen, wie oft sie laufen, ist nicht gemessen. Eine als Schleife geschriebene Listenfunktion baut
-  ihre Liste im eigenen Typ und wandelt sie danach als Ganzes um, dort ließe sich gleich im verlangten bauen.
 
 ## Offene Entscheidungen
 

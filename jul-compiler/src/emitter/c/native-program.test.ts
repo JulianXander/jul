@@ -48,14 +48,19 @@ describe('createNativeProgram', () => {
 			'static JulValue f_1(JulValue value_4);',
 			'static JulValue f_1(JulValue value_4) {',
 			'\t{',
-			'\t\treturn value_4;',
+			'\t\treturn jul_retain_tagged(value_4);',
 			'\t}',
 			'\tjul_unreachable();',
 			'}',
 			'int main(void) {',
 			'\tjul_start();',
-			'\tJulValue result_2 = f_1(jul_tag_integer(INT64_C(1)));',
-			'\tJulEmpty result_3 = jul_log(1, (JulValue[]){jul_tag_integer(jul_untag_integer(result_2))});',
+			'\t{',
+			'\t\tJUL_OWNED(tagged) JulValue result_2 = f_1(jul_tag_integer(INT64_C(1)));',
+			'\t\tJulEmpty result_3 = jul_log(1, (JulValue[]){jul_tag_integer(jul_untag_integer(result_2))});',
+			'\t}',
+			'\t#ifdef JUL_CHECK_LEAKS',
+			'\tjul_check_leaks();',
+			'\t#endif',
 			'\treturn jul_end();',
 			'}',
 		]);
@@ -68,6 +73,9 @@ describe('createNativeProgram', () => {
 		expectC('unused = (values: List(Integer)) => values', [
 			'int main(void) {',
 			'\tjul_start();',
+			'\t#ifdef JUL_CHECK_LEAKS',
+			'\tjul_check_leaks();',
+			'\t#endif',
 			'\treturn jul_end();',
 			'}',
 		]);
@@ -91,14 +99,40 @@ describe('createNativeProgram', () => {
 		expect(getC('log(-9223372036854775808)')).to.contain('jul_tag_integer(INT64_MIN)');
 	});
 
+	it('Ein neuer Wert liegt in einer Variable, die ihn freigibt, ein Ergebnis übergibt seinen Verweis', () => {
+		const c = getC('f = (a: Text) =>\n\tb = §x§(a)§\n\t[b a]\nlog(f(§y§))');
+		expect(c).to.contain([
+			'\t\tJUL_OWNED(text) JulText *result_8 = jul_join_texts((JulValue[]){jul_tag_text(JUL_TEXT(text_7)), jul_tag_text(a_5)}, 2, NULL);',
+			'\t\tJUL_OWNED(list) JulList *result_9 = jul_create_list(2, (JulValue[]){jul_retain_tagged(jul_tag_text(result_8)), jul_retain_tagged(jul_tag_text(a_5))});',
+			'\t\treturn jul_take_list(&result_9);',
+		].join('\n'));
+	});
+	it('Records mit denselben Feldern teilen sich eine Form', () => {
+		const c = getC('log([a = 1 b = 2])\nlog([a = 3 b = 4])\nlog([b = 3 a = 4])');
+		expect(c.match(/^JUL_SHAPE_LITERAL\(/gm)).to.have.length(2);
+	});
+	it('Schließt der Typ einen Zweig aus, fehlt er', () => {
+		const code = (type: string): string => `f = (a: ${type}) => a.map((value) => value)\nlog(f([1]))`;
+		expect(getC(code('List(Integer)'))).not.to.contain('JUL_EMPTY');
+		expect(getC(code('Or([] List(Integer))'))).to.contain('JUL_EMPTY');
+	});
+	it('Eine Verzweigung auf oberster Ebene ist auch in einer Funktion sichtbar', () => {
+		const c = getC('read = (n: Integer) :> Integer =>\n\tlog(n)\n\tn\na = read(1) ?\n\t[0] => 5\n\t(b) =>\n\t\tlog(b)\n\t\tb\nf = () => log(a)\nf()');
+		expect(c.match(/^static int64_t a_\d+;$/gm)).to.have.length(1);
+	});
+	it('Ein Typ braucht keinen Code, außer als Wert', () => {
+		getC('Point = [x: Integer]\nf = (a: Point) => a/x\nlog(f([x = 1]))');
+		expectUnsupported('Point = [x: Integer]\nlog(Point)', ['2: The type \'Point\' as a value']);
+	});
+
 	it('Ein Integer mit mehr als 64 Bit', () => {
 		expectUnsupported('log(9223372036854775808)', ['1: The integer 9223372036854775808 outside of 64 bits']);
 	});
 	it('Jede Stelle wird gemeldet, eine Folge daraus nicht', () => {
-		expectUnsupported('a = [1 2]\nlog(a)\nlog(1.5f)', ['1: A list', '3: A Float']);
+		expectUnsupported('a = 0.5f\nlog(a)\nlog(1.5f)', ['1: A Float', '3: A Float']);
 	});
 	it('Die Meldung steht in der Funktion, die etwas nicht kann', () => {
-		expectUnsupported('f = (a: Integer) =>\n\tb = [x = a]\n\tb/x\nlog(f(1))', ['2: A dictionary']);
+		expectUnsupported('f = (a: Integer) =>\n\tb = [a 0.5f]\n\tb/1\nlog(f(1))', ['2: A Float']);
 	});
 	it('Eine Funktion als Wert', () => {
 		expectUnsupported('f = (a: Integer) => a\nlog(f)', ['2: The function \'f\' as a value']);

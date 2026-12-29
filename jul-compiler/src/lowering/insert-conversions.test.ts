@@ -165,4 +165,12 @@ describe('insertConversions', () => {
 			'		[Any] => a/x',
 		].join('\n'), ['0 -> Integer', 'Or(Empty Integer) -> Integer']);
 	});
+	it('Ein Literal, das zu keinem Glied derselben Form gehört, behält seine Elemente', () => {
+		expectConversions([
+			'f = (a: List([Integer Integer]) b: Integer) =>',
+			'	b ?',
+			'		[0] => a',
+			'		() => [4 ...a/2]',
+		].join('\n'), ['List([Integer Integer]) -> Or(List([Integer Integer]) [4] [4 Integer Integer])', 'Or([4] [4 Integer Integer]) -> Or(List([Integer Integer]) [4] [4 Integer Integer])']);
+	});
 });

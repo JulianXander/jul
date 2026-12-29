@@ -9,14 +9,16 @@ import { UnsupportedError } from './unsupported.js';
  * - tagged, wenn der Wert seine Darstellung selbst nennen muss (Or(Integer Text), Any)
  * - never: Einen solchen Wert gibt es nicht, das Programm kommt hier nicht an.
  */
-export type Representation = ScalarRepresentation | 'tagged' | 'never';
-export type ScalarRepresentation = 'empty' | 'boolean' | 'integer' | 'text';
+export type Representation = UntaggedRepresentation | 'tagged' | 'never';
+export type UntaggedRepresentation = 'empty' | 'boolean' | 'integer' | 'text' | 'list' | 'dictionary';
 
 const cTypes: { readonly [representation in Representation]: string; } = {
 	empty: 'JulEmpty',
 	boolean: 'bool',
 	integer: 'int64_t',
-	text: 'const JulText *',
+	text: 'JulText *',
+	list: 'JulList *',
+	dictionary: 'JulDictionary *',
 	tagged: 'JulValue',
 	never: 'void',
 };
@@ -25,7 +27,9 @@ export function getRepresentation(type: CompileTimeType | undefined): Representa
 	if (!type) {
 		throw new UnsupportedError('a value without a known type');
 	}
-	const representations = new Set(getUpperBoundChoices(getErasedType(type)).map(getChoiceRepresentation));
+	const representations = new Set(getUpperBoundChoices(getErasedType(type))
+		.map(getChoiceRepresentation)
+		.filter(representation => representation !== 'never'));
 	const [representation, ...others] = representations;
 	return !representation
 		? 'never'
@@ -34,41 +38,65 @@ export function getRepresentation(type: CompileTimeType | undefined): Representa
 			: representation;
 }
 
-function getChoiceRepresentation(choice: CompileTimeType): ScalarRepresentation | 'tagged' {
-	if (choice.julType === 'any') {
-		// Enthält nur Werte, die das Programm erzeugen kann, und damit eine der übrigen Darstellungen.
-		return 'tagged';
-	}
-	const kinds = getValueKinds(choice);
-	const [kind] = kinds ?? [];
-	switch (kind) {
-		case 'empty':
-		case 'boolean':
-		case 'text':
-			if (kinds!.size === 1) {
-				return kind;
-			}
-			break;
-		case 'number':
-		case 'largeInteger':
-			if (upperBoundsFit(choice, builtinInteger)) {
-				return 'integer';
-			}
-			break;
-	}
-	// Der Typ selbst kann seitenlang sein.
-	throw new UnsupportedError(kind
-		? unsupportedKinds[kind]
-		: 'a type as a value');
+/** Ist jeder Wert dieses Typs selbst ein Typ? */
+export function isTypeOfTypes(type: CompileTimeType | undefined): boolean {
+	const choices = type
+		? getUpperBoundChoices(getErasedType(type))
+		: [];
+	return choices.length > 0
+		&& choices.every(({ julType }) => julType === 'typeOf' || julType === 'type');
 }
 
-/** boolean, text und empty nur, wenn ein Typ sie mit anderem mischt, ohne eine Union zu sein */
+function getChoiceRepresentation(choice: CompileTimeType): Representation {
+	const kinds = getValueKinds(choice);
+	if (!kinds) {
+		switch (choice.julType) {
+			// Enthalten nur Werte, die das Programm erzeugen kann, und damit eine der übrigen Darstellungen.
+			case 'any':
+			case 'not':
+			case 'and':
+				return 'tagged';
+			default:
+				throw new UnsupportedError('a type as a value');
+		}
+	}
+	if ((kinds.has('number') || kinds.has('largeInteger'))
+		&& [...kinds].every(kind => kind === 'number' || kind === 'largeInteger')) {
+		if (upperBoundsFit(choice, builtinInteger)) {
+			return 'integer';
+		}
+		throw new UnsupportedError('a Float');
+	}
+	// Mehrere Arten ohne eine Union zu sein: ein Schnitt wie And(Or(Integer Text) Not(1))
+	const representations = [...kinds].map(kind => {
+		const representation = kindRepresentations[kind];
+		if (!representation) {
+			// Der Typ selbst kann seitenlang sein.
+			throw new UnsupportedError(unsupportedKinds[kind]);
+		}
+		return representation;
+	});
+	return representations.length > 1
+		? 'tagged'
+		: representations[0] ?? 'never';
+}
+
+const kindRepresentations: { readonly [kind in ValueKind]?: UntaggedRepresentation; } = {
+	empty: 'empty',
+	boolean: 'boolean',
+	text: 'text',
+	list: 'list',
+	dictionary: 'dictionary',
+	number: 'integer',
+	largeInteger: 'integer',
+};
+
 const unsupportedKinds: { readonly [kind in ValueKind]: string; } = {
-	empty: 'a mixed value',
-	boolean: 'a mixed value',
-	text: 'a mixed value',
+	empty: 'Empty',
+	boolean: 'a Boolean',
+	text: 'a Text',
 	number: 'a Float',
-	largeInteger: 'a mixed value',
+	largeInteger: 'an Integer',
 	function: 'a function as a value',
 	list: 'a list',
 	dictionary: 'a dictionary',
@@ -80,23 +108,45 @@ const unsupportedKinds: { readonly [kind in ValueKind]: string; } = {
 	fraction: 'a fraction',
 };
 
+/**
+ * Hat ein Wert dieser Darstellung eigenen Speicher (oder kann ihn haben)? Dann zählt der Wert, wie viele Stellen auf ihn verweisen.
+ */
+export function isCounted(representation: Representation): boolean {
+	switch (representation) {
+		case 'text':
+		case 'list':
+		case 'dictionary':
+		case 'tagged':
+			return true;
+		case 'empty':
+		case 'boolean':
+		case 'integer':
+		case 'never':
+			return false;
+	}
+}
+
 /** Ein Wert in C und wie er dort liegt */
 export interface CValue {
+	/** Der Wert, geliehen: Er gilt bis zum Ende des Blocks. Darf mehrmals dastehen. */
 	readonly c: string;
 	readonly representation: Representation;
+	/** Derselbe Wert samt Verweis, wenn ihn sonst niemand mehr braucht. Darf nur einmal dastehen. */
+	readonly owned?: string;
 }
 
 export const emptyValue: CValue = { c: 'JUL_EMPTY', representation: 'empty' };
 
-export const tags: { readonly [representation in ScalarRepresentation]: string; } = {
+export const tags: { readonly [representation in UntaggedRepresentation]: string; } = {
 	empty: 'JUL_TAG_EMPTY',
 	boolean: 'JUL_TAG_BOOLEAN',
 	integer: 'JUL_TAG_INTEGER',
 	text: 'JUL_TAG_TEXT',
+	list: 'JUL_TAG_LIST',
+	dictionary: 'JUL_TAG_DICTIONARY',
 };
 
-/** Den Wechsel erlaubt der Typ, er steht als convert im Programm. */
-export function withRepresentation({ c, representation }: CValue, target: Representation): string {
+function changeRepresentation(c: string, representation: Representation, target: Representation): string {
 	if (representation === target) {
 		return c;
 	}
@@ -116,7 +166,44 @@ export function withRepresentation({ c, representation }: CValue, target: Repres
 	throw new Error(`representation ${representation} where ${target} is needed`);
 }
 
+/** Der geliehene Wert in einer anderen Darstellung. Den Wechsel erlaubt der Typ, er steht als convert im Programm. */
+export function withRepresentation({ c, representation }: CValue, target: Representation): string {
+	return changeRepresentation(c, representation, target);
+}
+
+/** Wie withRepresentation, aber mit einem eigenen Verweis: für alles, was den Wert behält (Variable, Ergebnis, Teil eines Werts). */
+export function takeOwnership(value: CValue, target: Representation): string {
+	const { c, representation, owned } = value;
+	return owned === undefined || !isCounted(target)
+		? isCounted(target) && isCounted(representation)
+			? `jul_retain_${target}(${withRepresentation(value, target)})`
+			: changeRepresentation(c, representation, target)
+		: changeRepresentation(owned, representation, target);
+}
+
+/** Der Wert als convert */
+export function convertTo(value: CValue, target: Representation): CValue {
+	return value.representation === target
+		? value
+		: target === 'never'
+			? { c: '', representation: 'never' }
+			: {
+				c: withRepresentation(value, target),
+				representation: target,
+				// Was keinen eigenen Speicher hat, hat auch in der neuen Darstellung keinen.
+				...isCounted(target) && (value.owned !== undefined || !isCounted(value.representation))
+					? { owned: takeOwnership(value, target) }
+					: {},
+			};
+}
+
+/** Ein Parameter oder eine globale Variable */
 export function declarationToC(representation: Representation, nameC: string): string {
 	const cType = cTypes[representation];
 	return `${cType}${cType.endsWith('*') ? '' : ' '}${nameC}`;
+}
+
+/** Eine Variable in einem Block. Hat sie einen Verweis, gibt sie ihn am Ende des Blocks ab. */
+export function ownedDeclarationToC(representation: Representation, nameC: string): string {
+	return `${isCounted(representation) ? `JUL_OWNED(${representation}) ` : ''}${declarationToC(representation, nameC)}`;
 }

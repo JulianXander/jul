@@ -1,6 +1,6 @@
 greeting = §hallo§
 log(§lib geladen§)
-shout = (text: Text) => §${text}!§
+shout = (text: Text) => §§(text)!§
 even = (n: Integer) :> Boolean =>
 	n ?
 		[0] => true

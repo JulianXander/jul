@@ -1651,14 +1651,14 @@ Rückgabewert den Typ `Any`.
 
 ### JUL3189 — Nicht unterstützt bei native {#jul3189}
 
-`semantic` · `error` · `A list is not supported for platform native yet.`
+`semantic` · `error` · `A Float is not supported for platform native yet.`
 
 Das Programm verwendet etwas, das es für `platform: native` noch nicht gibt. Die Meldung kommt beim Bauen mit
 `jul`, nicht im Editor und nicht bei `jul check`. Code, den das Programm nicht erreicht, wird nicht gemeldet.
 
 ```jul
-values = [1 2]    # Fehler beim Bauen für platform: native
-log(values)
+half = 0.5f    # Fehler beim Bauen für platform: native
+log(half)
 ```
 
 ---
