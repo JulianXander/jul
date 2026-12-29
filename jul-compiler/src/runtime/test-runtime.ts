@@ -16,7 +16,9 @@ import {
 	_toBigInt,
 	_toCanonicalInteger,
 	_typeToString,
+	isPlainObject,
 	normalizeRational,
+	valueToString,
 } from './runtime.js';
 import type { AssertionViolation, BuiltInType, Params, RuntimeDictionary, RuntimeInteger, RuntimeType } from './runtime.js';
 
@@ -31,8 +33,9 @@ export interface TestLocation {
 }
 interface RegisteredTest {
 	name: string;
-	callback: () => unknown;
 	location: TestLocation | undefined;
+	/** Führt den Test aus. undefined, wenn er bestanden ist. */
+	run: (getErrorLocation: ErrorLocator) => TestFailure | undefined;
 }
 /** Die Einstellungen von testProperty, siehe core-lib.jul. */
 interface PropertySettings {
@@ -46,7 +49,14 @@ const registeredTests: RegisteredTest[] = [];
  */
 export const test = /*#__PURE__*/ _createFunction(
 	function test(name: string, callback: () => unknown, location?: TestLocation) {
-		registeredTests.push({ name, callback, location });
+		registeredTests.push({
+			name,
+			location,
+			run: getErrorLocation => {
+				const failure = runCase(callback);
+				return failure && getTestFailure(failure, getErrorLocation);
+			},
+		});
 	},
 	{
 		singleNames: [
@@ -63,16 +73,17 @@ export const test = /*#__PURE__*/ _createFunction(
 );
 /**
  * Registriert einen Test für viele Werte. Die Stelle setzt der Emitter wie bei test, hier als viertes Argument.
- * Ausführen kann _runTests ihn noch nicht. Er schlägt deshalb fehl, statt ungeprüft grün zu sein.
  */
 export const testProperty = /*#__PURE__*/ _createFunction(
-	function testProperty(name: string, _callback: Function, _settings: PropertySettings | undefined, location?: TestLocation) {
+	function testProperty(name: string, callback: Function, settings: PropertySettings | undefined, location?: TestLocation) {
 		registeredTests.push({
 			name,
-			callback: () => {
-				throw new Error('testProperty can not be run yet.');
-			},
 			location,
+			run: getErrorLocation => runProperty(
+				callback,
+				settings,
+				hashText(`${defaultSeed}\n${location?.file.replaceAll('\\', '/')}\n${name}`),
+				getErrorLocation),
 		});
 	},
 	{
@@ -126,7 +137,7 @@ export interface TestFailure {
 	 */
 	failure: string;
 	/**
-	 * threw: eine andere Exception als die eines verletzten assert.
+	 * threw: eine andere Exception als die eines verletzten assert, oder testProperty fand keine Werte.
 	 */
 	failureKind: 'assert' | 'threw';
 	/**
@@ -176,24 +187,9 @@ export function _runTests(
 		: allTests.filter(candidate => names.includes(candidate.name));
 	let failedCount = 0;
 	for (const registered of tests) {
-		// Ein Bruch aus dem Laden der Module oder einem früheren Test gehört nicht zu diesem.
-		_takeAssertionViolation();
-		let thrown: { error: unknown; } | undefined;
 		const startTime = performance.now();
-		try {
-			registered.callback();
-		}
-		catch (error) {
-			thrown = { error };
-		}
+		const failure = registered.run(getErrorLocation);
 		const durationMs = performance.now() - startTime;
-		// Auch wenn JS-Code die Exception abgefangen hat und der Test danach durchläuft.
-		const violation = _takeAssertionViolation();
-		const failure = violation
-			? getViolationFailure(violation)
-			: thrown
-				? getThrownFailure(thrown.error, getErrorLocation)
-				: undefined;
 		if (failure) {
 			failedCount++;
 		}
@@ -209,6 +205,27 @@ export function _runTests(
 		failedCount: failedCount,
 		skippedCount: allTests.length - tests.length,
 	};
+}
+
+/** Ruft einen Test einmal auf. undefined, wenn dabei nichts scheitert. */
+function runCase(callback: () => unknown): LoadFailure | undefined {
+	// Ein Bruch aus dem Laden der Module oder einem früheren Fall gehört nicht zu diesem.
+	_takeAssertionViolation();
+	try {
+		callback();
+	}
+	catch (error) {
+		return _catchLoadFailure(error);
+	}
+	// Auch wenn JS-Code die Exception abgefangen hat und der Test danach durchläuft.
+	const violation = _takeAssertionViolation();
+	return violation && { error: violation.error, violation: violation };
+}
+
+function getTestFailure({ error, violation }: LoadFailure, getErrorLocation: ErrorLocator): TestFailure {
+	return violation
+		? getViolationFailure(violation)
+		: getThrownFailure(error, getErrorLocation);
 }
 
 function getViolationFailure(violation: AssertionViolation): TestFailure {
@@ -251,7 +268,7 @@ function getStackFrames(error: Error): string[] {
 }
 
 /**
- * Ein Modul, das beim Laden scheiterte: die Exception und der Bruch eines assert, der sie auslöste.
+ * Warum ein Modul beim Laden oder ein Test scheiterte: die Exception und der Bruch eines assert, der sie auslöste.
  */
 export interface LoadFailure {
 	error: unknown;
@@ -271,12 +288,10 @@ export function _catchLoadFailure(error: unknown): LoadFailure {
  * assert auf oberster Ebene eines geladenen Moduls oder eine andere Exception.
  */
 export function _getLoadFailure(
-	{ error, violation }: LoadFailure,
+	failure: LoadFailure,
 	getErrorLocation: ErrorLocator = getJulStackLocation,
 ): TestFailure {
-	return violation
-		? getViolationFailure(violation)
-		: getThrownFailure(error, getErrorLocation);
+	return getTestFailure(failure, getErrorLocation);
 }
 
 /**
@@ -299,6 +314,184 @@ function getJulStackLocation(error: Error): TestLocation | undefined {
 	}
 	return undefined;
 }
+
+//#region testProperty ausführen
+
+/** Fest, damit jeder Lauf dieselben Werte prüft. */
+const defaultSeed = 1;
+const defaultCaseCount = 100;
+const defaultMaxListLength = 20;
+/** Mehr bringt kaum kleinere Beispiele, kostet bei langsamen Tests aber Sekunden. */
+const maxShrinkAttempts = 1000;
+
+interface PropertyParameter {
+	name: string;
+	type: RuntimeType;
+	generate: (random: RandomSource) => unknown;
+}
+
+/**
+ * Ruft callback mit erzeugten Werten auf, bis ein Fall scheitert, und sucht dazu das einfachste Gegenbeispiel.
+ */
+function runProperty(
+	callback: Function,
+	settings: PropertySettings | undefined,
+	seed: number,
+	getErrorLocation: ErrorLocator,
+): TestFailure | undefined {
+	const caseCount = Number(settings?.cases ?? defaultCaseCount);
+	const { params } = callback as Function & { params?: Params; };
+	const parameters = getPropertyParameters(params, Number(settings?.maxListLength ?? defaultMaxListLength));
+	if (parameters instanceof Error) {
+		return { failure: parameters.message, failureKind: 'threw' };
+	}
+	const runWith = (values: unknown[]): LoadFailure | undefined =>
+		runCase(() => params?.rest
+			? callback(...values.slice(0, -1), ...values.at(-1) as unknown[] | undefined ?? [])
+			: callback(...values));
+	const random = _createRandom(seed);
+	for (let caseNumber = 1; caseNumber <= caseCount; caseNumber++) {
+		const values: unknown[] = [];
+		for (const { name, generate } of parameters) {
+			try {
+				values.push(generate(random));
+			}
+			catch (error) {
+				return { failure: getNoValuesText(name, error), failureKind: 'threw' };
+			}
+		}
+		const failure = runWith(values);
+		if (failure) {
+			const simplified = simplifyFailingValues(values, parameters, runWith, getErrorLocation);
+			const testFailure = getTestFailure(simplified?.failure ?? failure, getErrorLocation);
+			const rows = [
+				testFailure.failure,
+				`case ${caseNumber} of ${caseCount}, seed ${defaultSeed}${simplified ? ', simplified' : ''}:`,
+				...parameters.map(({ name }, index) => `  ${name} = ${generatedValueToString((simplified?.values ?? values)[index])}`),
+			];
+			return { ...testFailure, failure: rows.join('\n') };
+		}
+	}
+	return undefined;
+}
+
+/** Error, wenn sich für einen Parameter keine Werte erzeugen lassen. */
+function getPropertyParameters(params: Params | undefined, maxListLength: number): PropertyParameter[] | Error {
+	const allParams = [...params?.singleNames ?? [], ...params?.rest ? [params.rest] : []];
+	if (!allParams.length) {
+		return new Error('testProperty needs a callback with at least one named parameter.');
+	}
+	const parameters: PropertyParameter[] = [];
+	for (const { name, type, getType } of allParams) {
+		const generate = getType
+			? new Error('Its type depends on another parameter.')
+			: type === undefined
+				? new Error('It has no type.')
+				: _createValueGenerator(type, maxListLength);
+		if (generate instanceof Error) {
+			return new Error(getNoValuesText(name, generate));
+		}
+		parameters.push({ name: name, type: type, generate: generate });
+	}
+	return parameters;
+}
+
+function getNoValuesText(parameterName: string, error: unknown): string {
+	return `Can not generate values for parameter '${parameterName}': ${error instanceof Error ? error.message : String(error)}`;
+}
+
+/**
+ * Die einfachsten gefundenen Werte, die am selben Fehler scheitern, und dieser Fehler. undefined, wenn er sich mit ihnen
+ * nicht nachstellen lässt. Dann hängt der Test nicht nur an seinen Werten.
+ */
+function simplifyFailingValues(
+	values: unknown[],
+	parameters: readonly PropertyParameter[],
+	runWith: (values: unknown[]) => LoadFailure | undefined,
+	getErrorLocation: ErrorLocator,
+): { values: unknown[]; failure: LoadFailure; } | undefined {
+	const getKey = (candidate: unknown[]): string | undefined => {
+		const failure = runWith(candidate);
+		return failure && getFailureKey(failure, getErrorLocation);
+	};
+	const { stackTraceLimit } = Error;
+	let key: string | undefined;
+	let simplified = values;
+	// jul test zeichnet Stacktraces ohne Grenze auf. Bei einer endlosen Rekursion dauerte das Verkleinern so Minuten.
+	Error.stackTraceLimit = 10;
+	try {
+		// Mit derselben Grenze wie die Kandidaten, die gefundene Stelle kann daran hängen.
+		key = getKey(values);
+		if (key === undefined) {
+			return undefined;
+		}
+		simplified = _shrinkValue(
+			values,
+			parameters.map(({ type }) => type),
+			candidate => getKey(candidate as unknown[]) === key,
+			maxShrinkAttempts) as unknown[];
+	}
+	finally {
+		Error.stackTraceLimit = stackTraceLimit;
+	}
+	const failure = runWith(simplified);
+	return failure && { values: simplified, failure: failure };
+}
+
+/**
+ * Gleich bei demselben Fehler. Ohne die Meldung, in ihr stehen oft Werte. Wo eine endlose Rekursion den Stack füllt,
+ * ist Zufall.
+ */
+function getFailureKey({ error, violation }: LoadFailure, getErrorLocation: ErrorLocator): string {
+	if (violation) {
+		return `assert ${violation.file}:${violation.row}:${violation.column}`;
+	}
+	if (!(error instanceof Error)) {
+		return 'threw a value';
+	}
+	const location = error instanceof RangeError
+		? undefined
+		: getErrorLocation(error);
+	return `threw ${error.name} ${location?.file}:${location?.row}:${location?.column}`;
+}
+
+/** Ab so vielen gleichen Einträgen hintereinander steht einer mit der Anzahl da. */
+const minCollapsedCount = 4;
+
+/** In JUL-Schreibweise, aber `[(17× 0) 5]` statt 17 Nullen: Sonst gehen in einer langen Liste die übrigen unter. */
+function generatedValueToString(value: unknown): string {
+	if (Array.isArray(value)) {
+		const groups: { text: string; count: number; }[] = [];
+		value.forEach(element => {
+			const text = generatedValueToString(element);
+			const last = groups.at(-1);
+			if (last?.text === text) {
+				last.count++;
+			}
+			else {
+				groups.push({ text: text, count: 1 });
+			}
+		});
+		return `[${groups.map(({ text, count }) => count < minCollapsedCount
+			? Array.from({ length: count }, () => text).join(' ')
+			: `(${count}× ${text})`).join(' ')}]`;
+	}
+	if (typeof value === 'object' && value !== null && isPlainObject(value)) {
+		return `[${Object.entries(value).map(([key, field]) => `${key} = ${generatedValueToString(field)}`).join(' ')}]`;
+	}
+	return valueToString(value);
+}
+
+/** FNV-1a: Ähnliche Texte ergeben weit auseinanderliegende Startwerte. */
+function hashText(text: string): number {
+	let hash = 0x811C9DC5;
+	for (let index = 0; index < text.length; index++) {
+		hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193);
+	}
+	return hash >>> 0;
+}
+
+//#endregion testProperty ausführen
 
 //#region Werte für testProperty
 
@@ -878,7 +1071,7 @@ export function _shrinkValue(
 	let attemptCount = 0;
 	let changed = true;
 	const accept: AcceptSmaller = candidate => {
-		if (attemptCount >= maxAttempts || !_isOfType(candidate, type)) {
+		if (attemptCount >= maxAttempts || !isCandidateOfType(candidate, type)) {
 			return false;
 		}
 		attemptCount++;
@@ -895,6 +1088,16 @@ export function _shrinkValue(
 		shrinkPart(current, accept);
 	}
 	return current;
+}
+
+/** Ein Prädikat im Typ ist Code des Projekts und kann bei Werten werfen, die der Generator nie erzeugt hat. */
+function isCandidateOfType(candidate: unknown, type: RuntimeType): boolean {
+	try {
+		return _isOfType(candidate, type);
+	}
+	catch {
+		return false;
+	}
 }
 
 /** Bietet accept einfachere Werte an und arbeitet mit dem jeweils übernommenen weiter. */
@@ -939,7 +1142,7 @@ function shrinkPart(value: unknown, accept: AcceptSmaller): void {
 	else if (value instanceof Error) {
 		shrinkText(value.message, message => accept(new Error(message)));
 	}
-	else if (value !== null && Object.getPrototypeOf(value) === Object.prototype) {
+	else if (value !== null && isPlainObject(value)) {
 		shrinkFields(value as Record<string, unknown>, accept);
 	}
 }

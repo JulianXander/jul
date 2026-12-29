@@ -707,7 +707,7 @@ export function _shortValueToString(value: unknown): string {
  * JUL auch Typen sind. Kollektionen, Funktionen und Objekte wie Date würde _typeToString dagegen
  * als Typ lesen.
  */
-function valueToString(value: unknown): string {
+export function valueToString(value: unknown): string {
 	if (typeof value === 'function') {
 		return 'Function';
 	}
@@ -1188,7 +1188,7 @@ function haveEqualClassContent(value1: object, value2: object): boolean {
  * Ein Objekt ohne Klasse. Object.prototype gibt es je Fenster (iframe) einmal, erkennbar ist es daran, dass es selbst
  * keinen Prototyp hat.
  */
-function isPlainObject(value: object): boolean {
+export function isPlainObject(value: object): boolean {
 	const prototype = Object.getPrototypeOf(value);
 	return prototype === null
 		|| Object.getPrototypeOf(prototype) === null;

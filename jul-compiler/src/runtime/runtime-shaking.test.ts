@@ -1,4 +1,7 @@
 import { expect } from 'chai';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import typescript from 'typescript';
 import { removeModuleSyntax, shakeRuntime } from './runtime-shaking.js';
 import { reportAtCaller } from '../test-util.js';
 
@@ -123,5 +126,28 @@ describe('removeModuleSyntax', () => {
 	});
 	it('anderer Import ist ein Fehler', () => {
 		expect(() => removeModuleSyntax('import { a } from \'./other.js\';')).to.throw('Unexpected import');
+	});
+});
+
+describe('Runtime und Test-Runtime im selben Bundle', () => {
+	/** Was auf oberster Ebene definiert ist und nach dem Übersetzen noch dasteht */
+	const getDefinedNames = (fileName: string): string[] => {
+		const source = readFileSync(join(import.meta.dirname, fileName), 'utf8');
+		return typescript.createSourceFile(fileName, source, typescript.ScriptTarget.Latest).statements.flatMap(statement => {
+			if (typescript.isVariableStatement(statement)) {
+				return statement.declarationList.declarations.flatMap(({ name }) => typescript.isIdentifier(name) ? [name.text] : []);
+			}
+			return (typescript.isFunctionDeclaration(statement) || typescript.isClassDeclaration(statement)) && statement.name
+				? [statement.name.text]
+				: [];
+		});
+	};
+	// Beide stehen dort im selben Scope, ein doppelter Name ist ein Syntaxfehler im ganzen Testlauf.
+	it('kein Name ist in beiden definiert', () => {
+		const runtimeNames = new Set(getDefinedNames('runtime.ts'));
+		const testRuntimeNames = getDefinedNames('test-runtime.ts');
+		expect(runtimeNames).to.include('valueToString');
+		expect(testRuntimeNames).to.include('testProperty');
+		expect(testRuntimeNames.filter(name => runtimeNames.has(name))).to.deep.equal([]);
 	});
 });

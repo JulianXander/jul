@@ -2846,6 +2846,20 @@ describe('core-lib.jul und Runtime', () => {
 
 //#region Testabdeckung
 
+describe('isPlainObject', () => {
+	it('Objekte ohne Klasse, auch aus einem anderen Fenster oder ohne Prototyp', () => {
+		expect([{}, Object.create(null), runInNewContext('({})'), new Date(), [], new runtime._Fraction(1, 2)].map(value => runtime.isPlainObject(value)))
+			.to.deep.equal([true, true, true, false, false, false]);
+	});
+});
+
+describe('valueToString', () => {
+	it('schreibt Werte in JUL-Schreibweise, Texte und Listen ungekürzt', () => {
+		const longText = 'x'.repeat(500);
+		expect(runtime.valueToString({ b: [1, undefined, longText], a: new runtime._Fraction(1, 2) })).to.equal(`[a = 0.5 b = [1 [] §${longText}§]]`);
+	});
+});
+
 describe('Testabdeckung der Runtime', () => {
 	/** Exporte, die kein Test aufruft, mit Grund */
 	const untested: { [name: string]: string; } = {

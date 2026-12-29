@@ -3,8 +3,8 @@
 Plan, entschieden am 29.12.2026. Es geht um Tests, die JUL-Projekte selbst schreiben, nicht um die
 Property-Tests der Compiler-Suite ([testnetz.md](../testnetz.md)).
 
-**Stand (29.12.2026):** Schritte 1 bis 3 fertig. Nächster Schritt: 4. Bis dahin schlägt jeder `testProperty`-Test
-fehl, statt ungeprüft grün zu sein.
+**Stand (29.12.2026):** Schritte 1 bis 4 fertig, `testProperty` läuft in `jul test` und im Playground. Die Schritte 5
+bis 7 sind voneinander unabhängig.
 
 ## Was es wäre
 
@@ -194,13 +194,17 @@ Jeder Schritt beginnt mit den Tests und lässt Suite und `typecheck` grün.
      dem Generator.
 3. **Emitter**, fertig: ein eigener Knoten `registerProperty` in der Zwischendarstellung. Die Stelle des Aufrufs steht
    als viertes Argument hinter den optionalen Einstellungen. Mit Typ am Parameter bleibt die Parameterliste zur
-   Laufzeit erhalten (`needsRuntimeParameters`), dort holt sich der Generator die Typen. `testProperty` in
-   `test-runtime.ts` registriert den Test, führt ihn aber noch nicht aus. Native Programme lehnen es ab wie `test`.
-4. **Ausführen** in `_runTests`: Startwert je Test aus Seed, Datei und Name, Fälle laufen lassen, beim ersten
-   Bruch verkleinern. Ein Kandidat zählt nur, wenn er am selben `assert` scheitert, sonst
-   wandert die Suche zu einem anderen Fehler. Nach jedem Fall ist `_takeAssertionViolation` zu leeren.
-   Gemeldet werden Seed, Fall, die Werte je Parameter und die Zwischenwerte des `assert`, gleiche Einträge
-   langer Listen gekürzt.
+   Laufzeit erhalten (`needsRuntimeParameters`), dort holt sich der Generator die Typen. Native
+   Programme lehnen `testProperty` ab wie `test`.
+4. **Ausführen**, fertig, in `test-runtime.ts`: Startwert je Test aus Seed, Datei und Name, beim ersten Bruch wird
+   verkleinert, höchstens 1000 Versuche.
+   - Ein Kandidat zählt nur, wenn er am selben Fehler scheitert: am selben `assert`, bei einer Exception an
+     derselben Art und Stelle. Bei `RangeError` zählt die Stelle nicht, eine endlose Rekursion bricht irgendwo ab.
+   - Beim Verkleinern sind Stacktraces auf 10 Zeilen begrenzt, das einfachste Beispiel läuft danach noch einmal mit
+     vollem Stacktrace. Scheitert es dabei nicht, stehen die ersten Werte in der Meldung, ohne „simplified“.
+   - Die Meldung endet mit `case 3 of 100, seed 1, simplified:` und den Werten je Parameter. Ab vier gleichen
+     Einträgen hintereinander steht `(17× 0)`.
+   - Gemessen: 200 Fälle mit Listen bis 400 Einträgen samt Verkleinern 35 ms, die übrigen Proben 2 bis 30 ms.
 5. **Kleine Wertebereiche vollständig**, sobald es höchstens so viele Werte wie Fälle gibt.
 6. **CLI:** `--seed <Zahl|random>` und `--cases <Zahl>` für `jul test`. Der Seed steht auch im
    `--report`.
@@ -223,8 +227,8 @@ Die Schritte 1 bis 4 ergeben die erste nutzbare Fassung, 5 bis 7 sind danach von
 
 ## Offen
 
-- **Playground:** Der Lauf endet dort nach 3 s. Reicht das mit dem Standard, oder braucht es dort weniger
-  Fälle? Bei Schritt 4 messen.
+- **Playground:** Der Lauf endet dort nach 3 s. Bei einfachen Tests reicht das mit dem Standard weit (wenige ms in
+  Node gemessen), im Browser selbst ist es noch nicht ausprobiert.
 - **Verworfene Fälle:** ein Mittel für Vorbedingungen, das sie zählt und meldet, wenn kaum welche übrig
   bleiben. Erst wenn es in echten Tests fehlt.
 

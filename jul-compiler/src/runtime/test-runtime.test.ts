@@ -68,12 +68,6 @@ describe('_runTests', () => {
 			[undefined],
 			0);
 	});
-	it('testProperty schlägt fehl, solange es nichts prüft', () => {
-		expectTestRun(
-			() => testProperty('a', () => undefined, undefined, location),
-			['threw Error: testProperty can not be run yet.'],
-			1);
-	});
 	// Geprüft wird nur mit assert, der Rückgabewert zählt nicht.
 	it('ignores-return-value', () => {
 		expectTestRun(
@@ -305,6 +299,166 @@ describe('_runTests mit assert', () => {
 			['assert failed: m: f([1 §x§ [b = 2]]) returned false'],
 			1);
 	});
+});
+
+/** Ein Callback von testProperty, wie ihn der Emitter erzeugt */
+const createCallback = (types: { [name: string]: RuntimeType | undefined; }, callback: (...args: any[]) => unknown): Function =>
+	runtime._createFunction(callback, {
+		singleNames: Object.entries(types).map(([name, type]) => type === undefined ? { name } : { name, type }),
+	});
+
+const assertAt = (condition: boolean, row: number): void =>
+	_assert(() => condition, () => ({ message: `Zeile ${row}` }), 'a.jul', row, 1);
+
+describe('_runTests mit testProperty', () => {
+	type Settings = Parameters<typeof testProperty>[2];
+	const { Integer, List, And, Any, _Text } = runtime;
+	const run = (callback: Function, settings?: Settings, name = 'a', testLocation = location): TestResult => {
+		testProperty(name, callback, settings, testLocation);
+		const results: TestResult[] = [];
+		_runTests(result => results.push(result));
+		expect(results).to.have.length(1);
+		return results[0]!;
+	};
+	const withoutCase = (failure: string | undefined): string | undefined => failure?.replace(/case \d+ of/, 'case N of');
+	const getValues = (name?: string, file = location.file, settings?: Settings): unknown[] => {
+		const values: unknown[] = [];
+		run(createCallback({ a: List(Integer) as RuntimeType }, value => values.push(value)), settings, name, { ...location, file: file });
+		return values;
+	};
+
+	//#region Fälle
+	it('ohne Einstellungen 100 Fälle, Listen bis 20 Einträge', () => {
+		const lengths = getValues().map(value => (value as unknown[]).length);
+		expect(lengths).to.have.length(100);
+		expect(Math.max(...lengths)).to.equal(20);
+	});
+	it('Zahl der Fälle und Länge der Listen aus den Einstellungen', () => {
+		const lengths = getValues('a', location.file, { cases: 30, maxListLength: 50 }).map(value => (value as unknown[]).length);
+		expect(lengths).to.have.length(30);
+		expect(Math.max(...lengths)).to.equal(50);
+	});
+	it('mehr Fälle setzen dieselbe Folge fort', () => {
+		expect(getValues('a', location.file, { cases: 200 }).slice(0, 100)).to.deep.equal(getValues());
+	});
+	it('jeder Lauf bekommt dieselben Werte, jeder Name und jede Datei andere', () => {
+		expect(getValues()).to.deep.equal(getValues());
+		expect(getValues('b')).not.to.deep.equal(getValues());
+		expect(getValues('a', 'b.test.jul')).not.to.deep.equal(getValues());
+	});
+	it('das Trennzeichen im Pfad ändert die Werte nicht', () => {
+		expect(getValues('a', 'x\\a.test.jul')).to.deep.equal(getValues('a', 'x/a.test.jul'));
+	});
+	//#endregion Fälle
+
+	//#region Verkleinern
+	/** Scheitert zuerst bei einem Wert über 100, danach bei kleineren auf andere Art: Dorthin darf die Suche nicht wandern. */
+	const failLargeFirst = (failLarge: () => void, failSmall: () => void): Function => {
+		let hasFailed = false;
+		return createCallback({ a: Integer }, a => {
+			if (a > 100) {
+				hasFailed = true;
+				failLarge();
+			}
+			else if (hasFailed) {
+				failSmall();
+			}
+		});
+	};
+	it('verkleinert nur auf Werte, die am selben assert scheitern', () => {
+		const { failure } = run(failLargeFirst(() => assertAt(false, 1), () => assertAt(false, 2)));
+		expect(withoutCase(failure)).to.equal('assert failed: Zeile 1\ncase N of 100, seed 1, simplified:\n  a = 101');
+	});
+	it('verkleinert nur auf Werte, die dieselbe Art Exception werfen', () => {
+		const throwError = (error: unknown) => () => {
+			throw error;
+		};
+		const { failure } = run(failLargeFirst(throwError(new TypeError('groß')), throwError(new SyntaxError('klein'))));
+		expect(withoutCase(failure)).to.equal('threw TypeError: groß\ncase N of 100, seed 1, simplified:\n  a = 101');
+		const { failure: valueFailure } = run(failLargeFirst(throwError('groß'), throwError(new Error('klein'))));
+		expect(withoutCase(valueFailure)).to.equal('threw groß\ncase N of 100, seed 1, simplified:\n  a = 101');
+	});
+	it('ein Bruch zählt auch, wenn JS-Code die Exception fängt', () => {
+		const { failure, failureKind } = run(createCallback({ a: Integer }, () => {
+			try {
+				assertAt(false, 1);
+			}
+			catch { }
+		}));
+		expect(failureKind).to.equal('assert');
+		expect(failure).to.equal('assert failed: Zeile 1\ncase 1 of 100, seed 1, simplified:\n  a = 0');
+	});
+	it('scheitert der verkleinerte Fall beim Nachstellen nicht, bleiben die ersten Werte', () => {
+		let first: unknown;
+		let callCount = 0;
+		const { failure } = run(createCallback({ a: Integer }, a => {
+			first ??= a;
+			callCount++;
+			assertAt(callCount > 1, 1);
+		}));
+		expect(failure).to.equal(`assert failed: Zeile 1\ncase 1 of 100, seed 1:\n  a = ${first}`);
+	});
+	it('ein Prädikat, das bei kleineren Werten wirft, bricht den Lauf nicht ab', () => {
+		const isBig = createCallback({ a: Integer }, a => {
+			if (a <= 1) {
+				throw new Error('zu klein');
+			}
+			return true;
+		});
+		expect(_shrinkValue(50, isBig as RuntimeType, () => true, 100)).to.equal(2);
+	});
+	it('ab vier gleichen Einträgen hintereinander steht einer mit der Anzahl da, auch im Record', () => {
+		const recordType = { [runtime._julTypeSymbol]: 'dictionaryLiteral', Fields: { y: List(_Text), x: List(_Text) } } as unknown as RuntimeType;
+		const { failure } = run(createCallback({ a: List(Integer) as RuntimeType, b: recordType },
+			(a, b) => assertAt(a.length < 7 || b.x.length < 3 || b.y.length < 4, 1)));
+		expect(withoutCase(failure)).to.equal('assert failed: Zeile 1\ncase N of 100, seed 1, simplified:\n  a = [(7× 0)]\n  b = [y = [(4× §§)] x = [§§ §§ §§]]');
+	});
+	it('Werte ohne Felder stehen da wie sonst auch', () => {
+		const { failure } = run(createCallback({ a: runtime._Date, b: runtime._Boolean, c: runtime._Error }, () => assertAt(false, 1)));
+		expect(withoutCase(failure)).to.equal('assert failed: Zeile 1\ncase N of 100, seed 1, simplified:\n  a = 1970-01-01T00:00:00.000Z\n  b = false\n  c = Error(§§)');
+	});
+	it('eine endlose Rekursion ist schnell verkleinert und behält ihren Stacktrace', () => {
+		const originalLimit = Error.stackTraceLimit;
+		Error.stackTraceLimit = 200;
+		try {
+			const recurse = (): number => 1 + recurse();
+			const limits: number[] = [];
+			const { failure, stack } = run(createCallback({ a: List(Integer) as RuntimeType }, () => {
+				limits.push(Error.stackTraceLimit);
+				recurse();
+			}));
+			expect(withoutCase(failure)).to.equal('threw RangeError: Maximum call stack size exceeded\ncase N of 100, seed 1, simplified:\n  a = [0]');
+			expect(stack!.split('\n')).to.have.length(200);
+			expect(Error.stackTraceLimit).to.equal(200);
+			// Voll nur beim ersten Fund und beim letzten Nachstellen
+			expect(limits.filter(limit => limit === 200)).to.have.length(2);
+			expect(new Set(limits)).to.deep.equal(new Set([200, 10]));
+		}
+		finally {
+			Error.stackTraceLimit = originalLimit;
+		}
+	});
+	//#endregion Verkleinern
+
+	//#region Keine Werte
+	it('ohne Parameter', () => {
+		expect(run(() => undefined).failure).to.equal('testProperty needs a callback with at least one named parameter.');
+	});
+	it('Parameter ohne Typ und mit einem, der nicht erzeugbar ist', () => {
+		expect(run(createCallback({ a: Integer, b: undefined }, () => undefined)).failure).to.equal(`Can not generate values for parameter 'b': It has no type.`);
+		expect(run(createCallback({ a: Any }, () => undefined)).failure).to.equal(`Can not generate values for parameter 'a': Can not generate values of type Any.`);
+	});
+	it('kein passender Wert ist ein Fehlschlag, der nächste Test läuft trotzdem', () => {
+		const never = And(Integer, _Text) as RuntimeType;
+		testProperty('a', createCallback({ a: never }, () => undefined), undefined, location);
+		test('b', () => undefined, location);
+		const results: TestResult[] = [];
+		const counts = _runTests(result => results.push(result));
+		expect(results.map(result => result.failure === undefined)).to.deep.equal([false, true]);
+		expect(results[0]!.failure).to.match(/^Can not generate values for parameter 'a': /);
+		expect(counts).to.deep.equal({ testCount: 2, failedCount: 1, skippedCount: 0 });
+	});
+	//#endregion Keine Werte
 });
 
 describe('_getLoadFailure', () => {
