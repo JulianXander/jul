@@ -1,14 +1,15 @@
 import { type CheckResult, getFileCheckResult } from '../src/checker/check-result.js';
 import { builtInSymbols, type ParsedDocuments } from '../src/checker/checker.js';
 import { irModuleToJs } from '../src/emitter/ir-to-js.js';
-import { syntaxTreeToJsWithMappings } from '../src/emitter/emitter.js';
+import { type BundleEmitOptions, type EmitOptions, syntaxTreeToJsWithMappings } from '../src/emitter/emitter.js';
 import { errorInfos } from '../src/compiler-errors.js';
 import { floatArithmeticOperators, integerArithmeticOperators } from '../src/emitter/js-operators.js';
-import type { IrModule } from '../src/lowering/ir.js';
-import { lowerModule, NotLoweredError } from '../src/lowering/lower.js';
+import { lowerModule } from '../src/lowering/lower.js';
 import { findIrProblems } from '../src/lowering/verify-ir.js';
+import { isNamedFunction } from '../src/parser/parser.js';
 import { loadFile, type ProjectHost } from '../src/project/project-loader.js';
 import * as runtime from '../src/runtime/runtime.js';
+import * as testRuntime from '../src/runtime/test-runtime.js';
 import { forEachChild, type ParsedFile, type ParseExpression, type PositionedExpression } from '../src/syntax-tree.js';
 import { getFreeNames, getJsSyntaxProblem } from './emitted-js-check.js';
 import { describeJsDifference, getJsDifference } from './js-difference.js';
@@ -19,78 +20,103 @@ import { describeJsDifference, getJsDifference } from './js-difference.js';
  */
 
 export interface LoweredComparison {
-	statementCount: number;
+	/** Dateien mal Varianten, wo eine Datei abweicht, stattdessen ihre Anweisungen auf oberster Ebene */
+	outputCount: number;
 	equalCount: number;
 	/** Gewollte Unterschiede, siehe isImprovedByLowering */
 	improvedCount: number;
-	/** Wie oft die Absenkung ein Konstrukt noch nicht kennt */
-	notLowered: Map<string, number>;
 	differences: string[];
 }
 
-/** Jede Anweisung auf oberster Ebene für sich, sonst verhinderte ein einziges unbekanntes Konstrukt die ganze Datei. */
+export interface OutputComparison {
+	/** undefined: die ganze Datei */
+	statement: ParseExpression | undefined;
+	variant: keyof typeof variants;
+	/** undefined: beide Wege ergeben dasselbe. */
+	problem: LoweringProblem | undefined;
+}
+
+export interface LoweringProblem {
+	kind: 'improved' | 'different';
+	text: string;
+}
+
+const variants = {
+	Build: {},
+	Test: { checkAssertions: true, coverage: true },
+} as const satisfies { [name: string]: EmitOptions; };
+
 export function compareLowered(filePaths: string[], host: ProjectHost): LoweredComparison {
 	const documents: ParsedDocuments = {};
 	filePaths.forEach(filePath => loadFile(filePath, documents, host));
-	const result: LoweredComparison = { statementCount: 0, equalCount: 0, improvedCount: 0, notLowered: new Map(), differences: [] };
+	const result: LoweredComparison = { outputCount: 0, equalCount: 0, improvedCount: 0, differences: [] };
 	for (const [filePath, parsed] of Object.entries(documents)) {
-		for (const { statement, problem } of compareFile(parsed)) {
-			result.statementCount++;
+		const source = host.readSource(filePath);
+		if (source.type !== 'code') {
+			continue;
+		}
+		for (const { statement, variant, problem } of compareFile(parsed, source.code)) {
+			result.outputCount++;
 			if (!problem) {
 				result.equalCount++;
-			}
-			else if (problem.kind === 'notLowered') {
-				result.notLowered.set(problem.text, (result.notLowered.get(problem.text) ?? 0) + 1);
 			}
 			else if (problem.kind === 'improved') {
 				result.improvedCount++;
 			}
 			else {
-				result.differences.push(`${filePath}:${statement.startRowIndex + 1}\n${problem.text}`);
+				result.differences.push(`${filePath}${statement ? `:${statement.startRowIndex + 1}` : ''} (${variant})\n${problem.text}`);
 			}
 		}
 	}
 	return result;
 }
 
-/** problem undefined: beide Wege ergeben dasselbe. */
-export function compareFile(parsed: ParsedFile): { statement: ParseExpression; problem: LoweringProblem | undefined; }[] {
-	const { expressions = [], errors } = parsed.checked ?? parsed.syntax;
+/** Die ganze Datei, bei einem Unterschied dazu jede Anweisung auf oberster Ebene für sich, damit er keinen anderen verdeckt */
+export function compareFile(parsed: ParsedFile, sourceCode: string): OutputComparison[] {
+	const { expressions, errors } = parsed.checked ?? parsed.syntax;
+	if (!expressions || (parsed.extension !== '.jul' && parsed.extension !== '.json')) {
+		return [];
+	}
 	const isValid = errors.every(error => errorInfos[error.code].severity !== 'error');
-	return parsed.extension === '.jul'
-		? expressions.map(statement => ({
-			statement: statement,
-			problem: compareStatement(getFileCheckResult(parsed), statement, expressions, isValid),
-		}))
-		: [];
+	return (Object.keys(variants) as (keyof typeof variants)[]).flatMap((variant): OutputComparison[] => {
+		const compare = (statements: ParseExpression[]): LoweringProblem | undefined =>
+			compareStatements(getFileCheckResult(parsed), statements, expressions, { ...variants[variant], sourceCode: sourceCode }, isValid);
+		const file: OutputComparison = { statement: undefined, variant: variant, problem: compare(expressions) };
+		if (!file.problem) {
+			return [file];
+		}
+		const statements = expressions.map((statement): OutputComparison => ({ statement: statement, variant: variant, problem: compare([statement]) }));
+		return statements.some(({ problem }) => problem)
+			? statements
+			: [file];
+	});
 }
 
-export interface LoweringProblem {
-	kind: 'notLowered' | 'improved' | 'different';
-	text: string;
-}
+/** Jede importierte Datei, ohne sie zu laden */
+const bundle: BundleEmitOptions = {
+	moduleJs: '$$m0',
+	getImportedModule: path => {
+		const isForeign = /\.[jt]s$/.test(path);
+		return { js: isForeign ? '$$require(1)' : '$$m1', foreign: isForeign, hasDefaultExport: isForeign };
+	},
+};
 
 /** isValid: Die Datei hat keine Fehler, die Zwischendarstellung muss also vollständig sein. */
-function compareStatement(
+function compareStatements(
 	checkResult: CheckResult,
-	statement: ParseExpression,
+	statements: ParseExpression[],
 	fileExpressions: readonly ParseExpression[],
+	options: EmitOptions,
 	isValid: boolean,
 ): LoweringProblem | undefined {
-	let module: IrModule;
-	try {
-		module = lowerModule(checkResult, [statement], { checkAssertions: false, fileExpressions: fileExpressions });
-	}
-	catch (error) {
-		if (error instanceof NotLoweredError) {
-			return { kind: 'notLowered', text: error.construct };
-		}
-		throw error;
-	}
-	const direct = syntaxTreeToJsWithMappings(checkResult, [statement], { moduleJs: '$$m0', getImportedModule: () => undefined });
-	const lowered = irModuleToJs(module, '$$m0');
-	const difference = getJsDifference(direct.js, lowered.js);
-	const isImproved = !!difference && (isImprovedByLowering(statement) || hasMoreLoops(direct.js, lowered.js));
+	const module = lowerModule(checkResult, statements, {
+		assertSource: options.checkAssertions
+			? options.sourceCode
+			: undefined,
+		coverage: options.coverage,
+		fileExpressions: fileExpressions,
+	});
+	const lowered = irModuleToJs(module, bundle);
 	const syntaxProblem = getJsSyntaxProblem(lowered.js);
 	if (syntaxProblem) {
 		return { kind: 'different', text: syntaxProblem };
@@ -99,6 +125,9 @@ function compareStatement(
 		// In fehlerhaftem Code ist offen, was das JS tut.
 		return undefined;
 	}
+	const direct = syntaxTreeToJsWithMappings(checkResult, statements, bundle, checkResult.filePath, options);
+	const difference = getJsDifference(direct.js, lowered.js);
+	const isImproved = !!difference && (statements.some(isImprovedByLowering) || hasMoreLoops(direct.js, lowered.js));
 	const problems = [
 		...difference && !isImproved
 			? [describeJsDifference(direct.js, lowered.js, difference)]
@@ -106,10 +135,11 @@ function compareStatement(
 		// Eine Verzweigung auf oberster Ebene hat jetzt mehr Anweisungen und damit mehr Stellen.
 		...isImproved ? [] : getPositionProblems(direct, lowered),
 		...getNameProblems(lowered),
+		...getCounterProblems(direct.coverageIds, module.counterIds ?? []),
 		...findIrProblems(module, {
 			isBuiltin: name => Object.hasOwn(builtInSymbols, name),
 			isOuterName: name => fileExpressions.some(expression =>
-				expression !== statement && definesName(expression, name)),
+				!statements.includes(expression) && definesName(expression, name)),
 		}),
 	];
 	if (problems.length) {
@@ -118,6 +148,14 @@ function compareStatement(
 	return isImproved
 		? { kind: 'improved', text: '' }
 		: undefined;
+}
+
+function getCounterProblems(directIds: readonly number[], loweredIds: readonly number[]): string[] {
+	// Den Empfänger bei benannten Argumenten übersetzt der direkte Weg zweimal.
+	const [direct, lowered] = [directIds, loweredIds].map(ids => [...new Set(ids)].sort((first, second) => first - second).join(' '));
+	return direct === lowered
+		? []
+		: [`  Zähler ${direct}, jetzt ${lowered}`];
 }
 
 function definesName(expression: ParseExpression, name: string): boolean {
@@ -134,12 +172,21 @@ function definesName(expression: ParseExpression, name: string): boolean {
 /**
  * - Benannte Argumente sind nach der Absenkung gewöhnliche Argumente. Der direkte Emitter macht daraus dagegen nie einen
  *   JS-Operator, und den Empfänger übersetzt er zweimal, wovon ungenutzte Namen für anonyme Funktionen bleiben.
- * - Eine Verzweigung auf oberster Ebene, die Anweisungen braucht, wird eine Funktion. Der direkte Emitter erzeugt eine je
+ * - Eine Verzweigung auf oberster Ebene oder in einem assert, die Anweisungen braucht, wird eine Funktion. Der direkte Emitter erzeugt eine je
  *   Zweig und noch eine für das Argument.
  */
 function isImprovedByLowering(expression: PositionedExpression): boolean {
 	return hasNamedArguments(expression)
-		|| containsBranchingOutsideFunction(expression);
+		|| containsBranchingOutsideFunction(expression)
+		|| containsBranchingInAssert(expression);
+}
+
+function containsBranchingInAssert(expression: PositionedExpression): boolean {
+	return expression.type === 'functionCall'
+		&& !!expression.functionExpression
+		&& isNamedFunction(expression.functionExpression, 'assert')
+		&& containsBranchingOutsideFunction(expression)
+		|| !!forEachChild(expression, child => containsBranchingInAssert(child) || undefined);
 }
 
 function containsBranchingOutsideFunction(expression: PositionedExpression): boolean {
@@ -173,25 +220,30 @@ function containsFunction(expression: PositionedExpression): boolean {
 		|| !!forEachChild(expression, child => containsFunction(child) || undefined);
 }
 
-type Emitted = Pick<ReturnType<typeof irModuleToJs>, 'js' | 'mappings' | 'runtimeNames'>;
+type Emitted = Pick<ReturnType<typeof irModuleToJs>, 'js' | 'mappings'>;
 
 function getPositionProblems(direct: Emitted, lowered: Emitted): string[] {
 	// Mehrere Anweisungen dürfen von derselben Stelle stammen. Von zwei Einträgen für dieselbe Stelle im JS gilt der letzte.
-	const getPositions = ({ mappings }: Emitted): string =>
-		[...new Set(mappings.filter((mapping, index) => {
+	// Der Zähler eines Zweigs stand bisher bei der Verzweigung, jetzt beim Zweig.
+	const getPositions = ({ js, mappings }: Emitted): string => {
+		const rows = js.split('\n');
+		return [...new Set(mappings.filter((mapping, index) => {
 			const next = mappings[index + 1];
-			return next?.generatedLine !== mapping.generatedLine
-				|| next.generatedColumn !== mapping.generatedColumn;
+			return (next?.generatedLine !== mapping.generatedLine
+				|| next.generatedColumn !== mapping.generatedColumn)
+				&& !rows[mapping.generatedLine]!.startsWith('_coverageCounts[', mapping.generatedColumn);
 		}).map(({ sourceLine, sourceColumn }) => `${sourceLine}:${sourceColumn}`))].join(' ');
+	};
 	return getPositions(direct) === getPositions(lowered)
 		? []
 		: [`  Stellen für die Source Map: ${getPositions(direct)}, jetzt ${getPositions(lowered)}`];
 }
 
-/** Die gesammelten Runtime-Namen sind genau die, die im JS frei vorkommen. */
-function getNameProblems({ js, runtimeNames }: Emitted): string[] {
-	const usedNames = getFreeNames(js).filter(name => Object.hasOwn(runtime, name)).sort().join(' ');
-	return usedNames === runtimeNames.toSorted().join(' ')
+/** Die gesammelten Namen der Runtime und der Test-Runtime sind genau die, die im JS frei vorkommen. */
+function getNameProblems({ js, runtimeNames, testRuntimeNames }: ReturnType<typeof irModuleToJs>): string[] {
+	const usedNames = getFreeNames(js).filter(name => Object.hasOwn(runtime, name) || Object.hasOwn(testRuntime, name)).sort().join(' ');
+	const collectedNames = [...runtimeNames, ...testRuntimeNames].sort().join(' ');
+	return usedNames === collectedNames
 		? []
-		: [`  Runtime-Namen ${runtimeNames.join(' ')}, verwendet werden ${usedNames}`];
+		: [`  Runtime-Namen ${collectedNames}, verwendet werden ${usedNames}`];
 }

@@ -1044,3 +1044,7 @@
 2026-12-29 15:38:15	3f10d908+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1893.92	1972.26	1972.26	Test je Zweig in eigener Datei, von beiden Emittern geteilt
 2026-12-29 15:38:15	3f10d908+	-	ADV-DEV-56627	yugioh	parse	10	131.64	145.02	145.02	Test je Zweig in eigener Datei, von beiden Emittern geteilt
 2026-12-29 15:38:15	3f10d908+	-	ADV-DEV-56627	yugioh	emit	10	127.88	142.91	142.91	Test je Zweig in eigener Datei, von beiden Emittern geteilt
+2026-12-29 16:12:46	bf6c230f+	-	ADV-DEV-56627	yugioh	parse+check	1	32222.29	32222.29	32222.29	Zwischendarstellung Schritt 5, Build noch auf dem direkten Weg
+2026-12-29 16:12:46	bf6c230f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1931.72	1995.67	1995.67	Zwischendarstellung Schritt 5, Build noch auf dem direkten Weg
+2026-12-29 16:12:46	bf6c230f+	-	ADV-DEV-56627	yugioh	parse	10	134.53	184.97	184.97	Zwischendarstellung Schritt 5, Build noch auf dem direkten Weg
+2026-12-29 16:12:46	bf6c230f+	-	ADV-DEV-56627	yugioh	emit	10	133.05	139.11	139.11	Zwischendarstellung Schritt 5, Build noch auf dem direkten Weg

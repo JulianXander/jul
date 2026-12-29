@@ -1,8 +1,8 @@
 import { type BranchTest, getBranchDispatch } from '../checker/branch-dispatch.js';
 import { type CheckResult, getCalledParameterNames, getTypeInfo } from '../checker/check-result.js';
-import { typesOverlap } from '../checker/type-algebra.js';
-import { getCheckedEscapableName, getJunction, julHasDefaultExport } from '../parser/parser-utils.js';
-import { isImportFunction, isImportFunctionCall, isNamedFunction } from '../parser/parser.js';
+import { resolveAlias, typesOverlap } from '../checker/type-algebra.js';
+import { getAssertCallArguments, getCheckedEscapableName, getJunction, getTestCallArguments, julHasDefaultExport } from '../parser/parser-utils.js';
+import { getPathFromImport, isImportFunction, isImportFunctionCall, isNamedFunction } from '../parser/parser.js';
 import * as runtime from '../runtime/runtime.js';
 import {
 	builtinAny,
@@ -19,6 +19,7 @@ import {
 	type ParseExpression,
 	type ParseFunctionCall,
 	type ParseFunctionLiteral,
+	type ParseListLiteral,
 	type ParseListValue,
 	type ParseParameterField,
 	type ParseParameterFields,
@@ -28,10 +29,13 @@ import {
 	type ParseValueExpression,
 	type PositionedExpression,
 } from '../syntax-tree.js';
+import { type AssertValues, getAssertValues } from './assert-values.js';
+import { classifyCopySource, copyingBuiltinNames } from './copy-sites.js';
 import type {
 	IrDestructuringField,
 	IrExpression,
 	IrField,
+	IrFoldedFunction,
 	IrFunction,
 	IrListElement,
 	IrModule,
@@ -49,28 +53,30 @@ import { replaceTailCalls } from './tail-calls.js';
 /**
  * Senkt den geprüften Syntaxbaum einer Datei in die Zwischendarstellung (ir.ts) ab. Wirft auch bei fehlerhaftem
  * Code nicht, eine Lücke wird missing.
- *
- * Noch unvollständig: Importe, test und das geprüfte assert werfen NotLoweredError.
  */
 
-/** Ein Konstrukt, das die Absenkung noch nicht kennt */
-export class NotLoweredError extends Error {
-	constructor(readonly construct: string) {
-		super(`not lowered yet: ${construct}`);
-	}
-}
-
 export interface LoweringOptions {
-	/** Ohne fällt assert samt Argumenten weg. */
-	checkAssertions: boolean;
+	/** Der Quelltext der Datei, wenn assert geprüft wird: Die Meldung zeigt Ausdrücke daraus. Ohne fällt assert samt Argumenten weg. */
+	assertSource?: string;
+	/** Für jul test --coverage: Jedes Funktionsliteral zählt, wie oft es läuft. */
+	coverage?: boolean;
+	measurements?: readonly Measurement[];
 	/** Die Definitionen der ganzen Datei, wenn nur ein Teil davon abgesenkt wird */
 	fileExpressions?: readonly ParseExpression[];
 }
 
+export type Measurement = Extract<IrExpression, { kind: 'measured'; }>['measurement'];
+
 /** Was beim Absenken einer Datei gleich bleibt */
 interface FileContext {
 	readonly checkResult: CheckResult;
-	readonly checkAssertions: boolean;
+	/** false mitten in der Prüfung: Typen können fehlen, nichts darf sich auf sie verlassen. */
+	readonly isChecked: boolean;
+	/** Der Quelltext in Zeilen, siehe LoweringOptions.assertSource */
+	readonly assertRows: readonly string[] | undefined;
+	/** Mit Coverage die bisher vergebenen Zähler */
+	readonly counterIds: Set<number> | undefined;
+	readonly measurements: readonly Measurement[];
 }
 
 /** Die Stelle, an der ein Ausdruck steht */
@@ -85,6 +91,8 @@ interface Place {
 	 * Anweisungen braucht, wird dort eine Funktion, die sofort aufgerufen wird.
 	 */
 	readonly statements: IrStatement[] | undefined;
+	/** In der Bedingung eines assert: was sie sich merkt */
+	readonly assertValues?: AssertValues;
 }
 
 /** Eine Stelle, die Anweisungen aufnimmt */
@@ -93,24 +101,60 @@ interface StatementPlace extends Place {
 }
 
 export function lowerModule(checkResult: CheckResult, expressions: readonly ParseExpression[], options: LoweringOptions): IrModule {
-	const file: FileContext = { checkResult: checkResult, checkAssertions: options.checkAssertions };
+	const file: FileContext = {
+		checkResult: checkResult,
+		isChecked: true,
+		assertRows: options.assertSource?.split('\n'),
+		counterIds: options.coverage
+			? new Set()
+			: undefined,
+		measurements: options.measurements ?? [],
+	};
 	const scope = new Scope();
 	defineVariables(options.fileExpressions ?? expressions, scope);
 	const lastExpression = julHasDefaultExport([...expressions])
 		? expressions.at(-1)
 		: undefined;
 	const createPlace = (expression: ParseExpression): Place => ({ file: file, scope: scope, position: expression, statements: undefined });
-	const statements = expressions
-		.filter(expression => expression !== lastExpression)
-		.flatMap(expression => lowerStatement(expression, createPlace(expression)));
+	const statements = expressions.filter(expression => expression !== lastExpression);
 	return {
-		statements: statements,
+		filePath: checkResult.filePath,
+		statements: [
+			// Andere Dateien laufen vor dieser.
+			...statements.filter(isImportStatement).flatMap(statement => lowerImport(statement, createPlace(statement))),
+			...statements.filter(statement => !isImportStatement(statement)).flatMap(statement => lowerStatement(statement, createPlace(statement))),
+		],
 		value: lastExpression && { position: lastExpression, expression: lowerExpression(lastExpression, createPlace(lastExpression)) },
 		exports: expressions.flatMap(expression =>
 			expression.type === 'definition' && bindsName(expression)
 				? [scope.find(expression.name.name)!]
 				: []),
+		counterIds: file.counterIds && [...file.counterIds],
 	};
+}
+
+/**
+ * Für das Falten konstanter Aufrufe, mitten in der Prüfung. Ohne Endrekursion: Jeder Aufruf zählt gegen das Budget, eine
+ * Schleife liefe endlos.
+ */
+export function lowerFoldedFunction(checkResult: CheckResult, literal: ParseFunctionLiteral): IrFoldedFunction {
+	const file: FileContext = { checkResult: checkResult, isChecked: false, assertRows: undefined, counterIds: undefined, measurements: [] };
+	const scope = new Scope();
+	const { parent } = literal;
+	const variable = parent?.type === 'definition' && parent.value === literal
+		? scope.define(parent.name.name)
+		: createVariable('folded');
+	return {
+		variable: variable,
+		function: lowerFunction(literal, { file: file, scope: scope, position: literal, statements: undefined }, true),
+	};
+}
+
+/** Der Typ eines Ausdrucks, undefined auch mitten in der Prüfung */
+function getType(expression: ParseExpression | ParseParameterField, { checkResult, isChecked }: FileContext): CompileTimeType | undefined {
+	return isChecked
+		? getTypeInfo(checkResult, expression)?.type
+		: undefined;
 }
 
 //#region Namen
@@ -184,14 +228,11 @@ function lowerDefinition(definition: ParseSingleDefinition, place: Place): IrSta
 	}
 	const { position, statements } = place;
 	const { value, name } = definition;
-	if (value && isImportFunctionCall(value)) {
-		throw new NotLoweredError('import');
-	}
 	if (!bindsName(definition)) {
 		return [{ kind: 'evaluate', position: position, value: value ? lowerExpression(value, place) : missing }];
 	}
 	const variable = place.scope.find(name.name)!;
-	const compound = value && statements && getCompound(value, place.file);
+	const compound = value && statements && getCompound(value, place);
 	if (compound) {
 		const inputs = lowerOperands(compound.inputs, place);
 		const body: IrStatement[] = [];
@@ -205,7 +246,7 @@ function lowerDefinition(definition: ParseSingleDefinition, place: Place): IrSta
 		kind: 'define',
 		position: position,
 		variable: variable,
-		value: loweredValue.kind === 'function'
+		value: loweredValue.kind === 'function' && place.file.isChecked
 			? { ...loweredValue, function: replaceTailCalls(loweredValue.function, variable) }
 			: loweredValue,
 	}];
@@ -214,9 +255,6 @@ function lowerDefinition(definition: ParseSingleDefinition, place: Place): IrSta
 function lowerDestructuring(destructuring: ParseDestructuringDefinition, place: Place): IrStatement[] {
 	const { position, scope } = place;
 	const { value } = destructuring;
-	if (value && isImportFunctionCall(value)) {
-		throw new NotLoweredError('import');
-	}
 	const fields = destructuring.fields.fields.flatMap((field, index): IrDestructuringField[] =>
 		bindsName(field)
 			? [{ variable: scope.find(field.name.name)!, index: index, key: field.source?.name ?? field.name.name }]
@@ -226,10 +264,56 @@ function lowerDestructuring(destructuring: ParseDestructuringDefinition, place: 
 		: fields.map(field => ({ kind: 'define', position: position, variable: field.variable, value: missing }));
 }
 
-/** Der Rumpf einer Funktion oder eines Zweigs: Der letzte Ausdruck ist sein Ergebnis und geht an den Ausgang. */
-function lowerBody(expressions: readonly ParseExpression[], scope: Scope, file: FileContext, exit: Exit): IrStatement[] {
+//#region Import
+
+type ImportStatement = (ParseSingleDefinition | ParseDestructuringDefinition) & { value: ParseFunctionCall; };
+
+/** Nur auf oberster Ebene. Anderswo ist import ein Fehler (JUL3140), und die Datei ist nicht geladen. */
+function isImportStatement(expression: ParseExpression): expression is ImportStatement {
+	return (expression.type === 'definition' || expression.type === 'destructuring')
+		&& !!expression.value
+		&& isImportFunctionCall(expression.value);
+}
+
+function lowerImport(statement: ImportStatement, { file, scope, position }: Place): IrStatement[] {
+	const { path } = getPathFromImport(statement.value, '');
+	const moduleType = getType(statement.value, file);
+	const createImport = (type: CompileTimeType | undefined, exportName: string | undefined): IrExpression => path === undefined
+		? missing
+		: { kind: 'import', type: type, path: path, exportName: exportName };
+	if (statement.type === 'definition') {
+		const value = createImport(moduleType, undefined);
+		if (statement.repeatsName) {
+			return [];
+		}
+		return [bindsName(statement)
+			? { kind: 'define', position: position, variable: scope.find(statement.name.name)!, value: value }
+			: { kind: 'evaluate', position: position, value: value }];
+	}
+	const resolvedType = moduleType && resolveAlias(moduleType);
+	return statement.fields.fields.filter(bindsName).map(field => {
+		const exportName = field.source?.name ?? field.name.name;
+		const type = resolvedType?.julType === 'dictionaryLiteral'
+			? resolvedType.FieldTypes[exportName]
+			: undefined;
+		return {
+			kind: 'define',
+			position: position,
+			variable: scope.find(field.name.name)!,
+			value: createImport(type ?? builtinAny, exportName),
+		};
+	});
+}
+
+//#endregion Import
+
+/**
+ * Der Rumpf einer Funktion oder eines Zweigs: Der letzte Ausdruck ist sein Ergebnis und geht an den Ausgang. counterId
+ * zählt die Durchläufe eines Funktionsliterals, das keine eigene Funktion wird.
+ */
+function lowerBody(expressions: readonly ParseExpression[], scope: Scope, file: FileContext, exit: Exit, counterId?: number): IrStatement[] {
 	defineVariables(expressions, scope);
-	return expressions.flatMap((expression, index) => {
+	const statements = expressions.flatMap((expression, index) => {
 		const place: StatementPlace = { file: file, scope: scope, position: expression, statements: [] };
 		if (index < expressions.length - 1) {
 			return lowerStatement(expression, place);
@@ -237,6 +321,20 @@ function lowerBody(expressions: readonly ParseExpression[], scope: Scope, file: 
 		lowerResult(expression, place, exit);
 		return place.statements;
 	});
+	const [first] = expressions;
+	return first && counterId !== undefined
+		? [{ kind: 'count', position: first, counterId: counterId }, ...statements]
+		: statements;
+}
+
+/** undefined ohne Coverage */
+function createCounter({ id }: ParseFunctionLiteral, { counterIds }: FileContext): number | undefined {
+	if (!counterIds
+		|| id === undefined) {
+		return undefined;
+	}
+	counterIds.add(id);
+	return id;
 }
 
 function lowerResult(expression: ParseExpression, place: StatementPlace, exit: Exit): void {
@@ -247,7 +345,7 @@ function lowerResult(expression: ParseExpression, place: StatementPlace, exit: E
 			const variable = expression.name.name === discardName
 				? undefined
 				: scope.find(expression.name.name);
-			const type = expression.value && getTypeInfo(file.checkResult, expression.value)?.type;
+			const type = expression.value && getType(expression.value, file);
 			statements.push(...lowerDefinition(expression, place));
 			pushExit(exit, variable ? { kind: 'variable', type: type, variable: variable } : missing, place);
 			return;
@@ -258,7 +356,7 @@ function lowerResult(expression: ParseExpression, place: StatementPlace, exit: E
 			pushExit(exit, missing, place);
 			return;
 		default: {
-			const compound = getCompound(expression, file);
+			const compound = getCompound(expression, place);
 			// Eine Schleife im Callback einer Schleife legt ihr Ergebnis in eine Variable: next gilt der innersten.
 			if (compound && !(compound.isLoop && exit.kind === 'step')) {
 				compound.lower(lowerOperands(compound.inputs, place), place, exit);
@@ -270,9 +368,9 @@ function lowerResult(expression: ParseExpression, place: StatementPlace, exit: E
 	}
 }
 
-/** Ein assert ohne checkAssertions. Sein Wert ist Empty. */
-function isRemovedAssert(expression: ParseExpression, { checkAssertions }: FileContext): boolean {
-	return !checkAssertions
+/** Ein assert ohne Prüfung. Sein Wert ist Empty. */
+function isRemovedAssert(expression: ParseExpression, { assertRows }: FileContext): boolean {
+	return !assertRows
 		&& expression.type === 'functionCall'
 		&& !!expression.functionExpression
 		&& isNamedFunction(expression.functionExpression, 'assert');
@@ -341,12 +439,12 @@ interface Compound {
 	readonly lower: (inputs: readonly IrExpression[], place: StatementPlace, exit: Exit) => void;
 }
 
-function getCompound(expression: ParseExpression, file: FileContext): Compound | undefined {
+function getCompound(expression: ParseExpression, { file, assertValues }: Place): Compound | undefined {
 	switch (expression.type) {
 		case 'branching':
 			return getBranchingCompound(expression, file);
 		case 'functionCall':
-			return getListLoop(expression, file);
+			return getListLoop(expression, file, assertValues);
 		default:
 			return undefined;
 	}
@@ -456,7 +554,9 @@ type VariableExpression = Extract<IrExpression, { kind: 'variable'; }>;
 
 /** undefined ohne billigen Test je Zweig, dann entscheidet die Laufzeit (match). */
 function getBranchingCompound(branching: ParseBranching, file: FileContext): Compound | undefined {
-	const dispatch = getBranchDispatch(file.checkResult, branching);
+	const dispatch = file.isChecked
+		? getBranchDispatch(file.checkResult, branching)
+		: undefined;
 	if (!dispatch) {
 		return undefined;
 	}
@@ -468,7 +568,7 @@ function getBranchingCompound(branching: ParseBranching, file: FileContext): Com
 		inputs: [argumentExpression],
 		receiverName: 'branching',
 		lower: ([input], place, exit) => {
-			const argument = argumentExpression.type === 'reference'
+			const argument = argumentExpression.type === 'reference' && input!.kind !== 'record'
 				? input!
 				: defineVariable('argument', input!, place);
 			for (const [index, test] of dispatch.tests.entries()) {
@@ -495,19 +595,20 @@ function getBranchingCompound(branching: ParseBranching, file: FileContext): Com
 }
 
 function lowerBranch(
-	{ params, body }: ParseFunctionLiteral,
+	branch: ParseFunctionLiteral,
 	argument: IrExpression,
 	{ file, scope: outerScope, position, statements }: StatementPlace,
 	exit: Exit,
 ): void {
 	const scope = new Scope(outerScope);
+	const { params, body } = branch;
 	const parameter = params.type === 'parameters'
 		? params.singleFields[0]
 		: undefined;
 	if (parameter && bindsName(parameter)) {
 		statements.push({ kind: 'define', position: position, variable: scope.define(parameter.name.name), value: argument });
 	}
-	statements.push(...lowerBody(body, scope, file, exit));
+	statements.push(...lowerBody(body, scope, file, exit, createCounter(branch, file)));
 }
 
 //#endregion Verzweigung
@@ -613,7 +714,7 @@ function createEmptyTest(value: IrExpression, isNegated: boolean): IrExpression 
 }
 
 /** Der Name allein genügt, Namen der core-lib lassen sich nicht überdecken. undefined: Es bleibt beim Aufruf. */
-function getListLoop(call: ParseFunctionCall, file: FileContext): Compound | undefined {
+function getListLoop(call: ParseFunctionCall, file: FileContext, assertValues: AssertValues | undefined): Compound | undefined {
 	const { functionExpression, prefixArgument, arguments: args } = call;
 	const listFunction = functionExpression?.type === 'reference' && Object.hasOwn(listFunctions, functionExpression.name.name)
 		? listFunctions[functionExpression.name.name]
@@ -631,6 +732,8 @@ function getListLoop(call: ParseFunctionCall, file: FileContext): Compound | und
 	if (!list
 		|| others.length !== listFunction.extraArgumentCount + 1
 		|| callback?.type !== 'functionLiteral'
+		// Ein assert merkt sich den Index an der Funktion.
+		|| assertValues?.indexIds.has(callback)
 		|| !callback.body.length) {
 		return undefined;
 	}
@@ -647,14 +750,14 @@ function getListLoop(call: ParseFunctionCall, file: FileContext): Compound | und
 			? [list, others.at(-2)!]
 			: [list],
 		receiverName: (functionExpression as ParseReference).name.name,
-		lower: (inputs, place, exit) => lowerListLoop(listFunction, params.singleFields, callback.body, inputs, getTypeInfo(file.checkResult, call)?.type, place, exit),
+		lower: (inputs, place, exit) => lowerListLoop(listFunction, params.singleFields, callback, inputs, getType(call, file), place, exit),
 	};
 }
 
 function lowerListLoop(
 	{ parameters, result, pushStep }: ListFunction,
 	fields: readonly ParseParameterField[],
-	callbackBody: readonly ParseExpression[],
+	callback: ParseFunctionLiteral,
 	[list, initialValue]: readonly IrExpression[],
 	type: CompileTimeType | undefined,
 	place: StatementPlace,
@@ -680,7 +783,7 @@ function lowerListLoop(
 	const getParameterType = (parameter: ListParameter): CompileTimeType => {
 		const field = fields[parameters.indexOf(parameter)];
 		// Ohne Parameter braucht niemand den genauen Typ.
-		return (field && getTypeInfo(file.checkResult, field)?.type) ?? builtinAny;
+		return (field && getType(field, file)) ?? builtinAny;
 	};
 	const element: VariableExpression = { kind: 'variable', type: getParameterType('value'), variable: createVariable('element') };
 	const index: VariableExpression = { kind: 'variable', type: getParameterType('index'), variable: createVariable('index') };
@@ -692,7 +795,7 @@ function lowerListLoop(
 	const bindings = fields.flatMap((field, fieldIndex): IrStatement[] => bindsName(field)
 		? [{ kind: 'define', position: position, variable: scope.define(field.name.name), value: parameterValues[parameters[fieldIndex]!] }]
 		: []);
-	const body = lowerBody(callbackBody, scope, file, {
+	const body = lowerBody(callback.body, scope, file, {
 		kind: 'step',
 		isFinal: true,
 		pushStep: (stepResult, stepPlace) => pushStep({
@@ -702,7 +805,7 @@ function lowerListLoop(
 			endIf: (condition, value) => pushConditionalExit(condition, exit, value, stepPlace),
 			place: stepPlace,
 		}),
-	});
+	}, createCounter(callback, file));
 	statements.push({
 		kind: 'forEach',
 		position: position,
@@ -724,9 +827,22 @@ const emptyConstant: IrExpression = { kind: 'constant', type: builtinEmpty, valu
 const anyType: IrExpression = { kind: 'builtin', type: createCompileTimeTypeOfType(builtinAny), name: 'Any' };
 
 function lowerExpression(expression: ParseExpression, place: Place): IrExpression {
+	const value = lowerUnrecordedExpression(expression, place);
+	const { ids, indexIds } = place.assertValues ?? {};
+	const id = ids?.get(expression);
+	const recordedValue: IrExpression = id === undefined
+		? value
+		: { kind: 'record', type: value.type, id: id, value: value };
+	const indexId = indexIds?.get(expression);
+	return indexId === undefined
+		? recordedValue
+		: { kind: 'recordIndex', type: value.type, id: indexId, value: recordedValue };
+}
+
+function lowerUnrecordedExpression(expression: ParseExpression, place: Place): IrExpression {
 	const { file, scope } = place;
-	const type = getTypeInfo(file.checkResult, expression)?.type;
-	const compound = getCompound(expression, file);
+	const type = getType(expression, file);
+	const compound = getCompound(expression, place);
 	if (compound) {
 		return lowerCompound(compound, type, place);
 	}
@@ -754,7 +870,7 @@ function lowerExpression(expression: ParseExpression, place: Place): IrExpressio
 		case 'functionTypeLiteral':
 			return { kind: 'functionType', type: type };
 		case 'list':
-			return { kind: 'list', type: type, elements: lowerListValues(expression.values, place) };
+			return { kind: 'list', type: type, elements: lowerListValues(expression, place) };
 		case 'dictionary': {
 			const values = lowerOperands(expression.fields.map(field => field.value), place);
 			return {
@@ -763,7 +879,7 @@ function lowerExpression(expression: ParseExpression, place: Place): IrExpressio
 				fields: expression.fields.flatMap((field, index): (IrField | IrSpread)[] => {
 					const value = values[index]!;
 					if (field.type === 'spread') {
-						return [{ kind: 'spread', value: value }];
+						return [{ kind: 'spread', value: field.value ? measureCopy(value, field.value, expression, 'dictSpread', file) : value }];
 					}
 					const key = getCheckedEscapableName(field.name);
 					// Ein ungültiger Name (JUL2302), das Feld fällt weg.
@@ -830,8 +946,15 @@ function lowerExpression(expression: ParseExpression, place: Place): IrExpressio
 	}
 }
 
-function lowerListValues(values: readonly ParseListValue[], place: Place): IrListElement[] {
-	return toListElements(values, lowerOperands(values.map(getListValueExpression), place));
+function lowerListValues(list: ParseListLiteral, place: Place): IrListElement[] {
+	const { values } = list;
+	const loweredValues = lowerOperands(values.map(getListValueExpression), place).map((value, index) => {
+		const written = values[index]!;
+		return written.type === 'spread'
+			? measureCopy(value, written.value, list, 'listSpread', place.file)
+			: value;
+	});
+	return toListElements(values, loweredValues);
 }
 
 function getListValueExpression(value: ParseListValue): ParseValueExpression {
@@ -918,28 +1041,63 @@ function lowerCall(call: ParseFunctionCall, type: CompileTimeType | undefined, p
 		return missing;
 	}
 	if (isNamedFunction(functionExpression, 'assert')) {
-		if (place.file.checkAssertions) {
-			throw new NotLoweredError('assert');
-		}
-		return emptyConstant;
+		return lowerAssert(call, type, place);
 	}
 	if (isNamedFunction(functionExpression, 'test')) {
-		throw new NotLoweredError('test');
-	}
-	// Der Checker hat den Aufruf einer Typfunktion im eigenen Rumpf als Anwendung markiert. Sofort ausgewertet
-	// riefe jeder Aufruf den nächsten auf.
-	if (type?.julType === 'typeOf'
-		&& type.value.julType === 'alias'
-		&& type.value.args) {
-		return {
-			kind: 'lazyType',
-			type: type,
-			name: type.value.name,
-			value: lowerEvaluatedCall(call, functionExpression, type, { ...place, statements: undefined }),
-		};
+		const { name, callback } = getTestCallArguments(call);
+		if (!name || !callback) {
+			return missing;
+		}
+		const [loweredName, loweredCallback] = lowerOperands([name, callback], place);
+		return { kind: 'registerTest', type: type, position: call, name: loweredName!, callback: loweredCallback! };
 	}
 	return lowerJunction(call, type, place)
-		?? lowerEvaluatedCall(call, functionExpression, type, place);
+		?? measureCall(call, lowerSelfAppliedType(call, functionExpression, type, place)
+			?? lowerEvaluatedCall(call, functionExpression, type, place), place.file);
+}
+
+/** Die Bedingung und die Meldung sind eigene Funktionen, nichts daraus darf vor das assert. */
+function lowerAssert(call: ParseFunctionCall, type: CompileTimeType | undefined, place: Place): IrExpression {
+	const { checkResult, assertRows } = place.file;
+	if (!assertRows) {
+		return emptyConstant;
+	}
+	const { message, condition } = getAssertCallArguments(call);
+	if (!message || !condition) {
+		return missing;
+	}
+	const assertValues = getAssertValues(checkResult, condition, assertRows);
+	const { ids, indexIds, line, tree, comparisons, entries, source } = assertValues;
+	return {
+		kind: 'assert',
+		type: type,
+		position: call,
+		condition: lowerExpression(condition, { ...place, statements: undefined, assertValues: assertValues }),
+		recordedCount: ids.size + indexIds.size,
+		message: lowerExpression(message, { ...place, statements: undefined, assertValues: undefined }),
+		description: { line: line, tree: tree, comparisons: comparisons, entries: entries, source: source },
+	};
+}
+
+function lowerSelfAppliedType(
+	call: ParseFunctionCall,
+	functionExpression: ParseExpression,
+	type: CompileTimeType | undefined,
+	place: Place,
+): IrExpression | undefined {
+	// Der Checker hat den Aufruf einer Typfunktion im eigenen Rumpf als Anwendung markiert. Sofort ausgewertet
+	// riefe jeder Aufruf den nächsten auf.
+	const checkedType = getTypeInfo(place.file.checkResult, call)?.type;
+	return checkedType?.julType === 'typeOf'
+		&& checkedType.value.julType === 'alias'
+		&& checkedType.value.args
+		? {
+			kind: 'lazyType',
+			type: type,
+			name: checkedType.value.name,
+			value: lowerEvaluatedCall(call, functionExpression, type, { ...place, statements: undefined }),
+		}
+		: undefined;
 }
 
 /** Ein Aufruf von and oder or, dessen Operanden einzeln dastehen */
@@ -1067,9 +1225,63 @@ function lowerNamedCall(
 
 //#endregion Aufrufe
 
+//#region Messinstrumente
+
+/** value ist die Quelle einer Kopie, source ihr Ausdruck, copy der kopierende Ausdruck. */
+function measureCopy(
+	value: IrExpression,
+	source: ParseExpression,
+	copy: ParseExpression,
+	kind: string,
+	{ checkResult, measurements }: FileContext,
+): IrExpression {
+	return measurements.includes('copy')
+		? {
+			kind: 'measured',
+			type: value.type,
+			measurement: 'copy',
+			site: `${checkResult.filePath}:${copy.startRowIndex + 1}:${kind}:${classifyCopySource(source, copy)}`,
+			value: value,
+		}
+		: value;
+}
+
+/** Zählt Vergleiche und die Kopien der Builtins, die ihr erstes Argument kopieren. */
+function measureCall(call: ParseFunctionCall, value: IrExpression, file: FileContext): IrExpression {
+	if (value.kind !== 'call'
+		|| value.callee.kind !== 'builtin') {
+		return value;
+	}
+	const { name } = value.callee;
+	if (name === 'equal' && file.measurements.includes('comparison')) {
+		return {
+			kind: 'measured',
+			type: value.type,
+			measurement: 'comparison',
+			site: `${file.checkResult.filePath}:${call.startRowIndex + 1}`,
+			value: value,
+		};
+	}
+	const { prefixArgument, arguments: args } = call;
+	const source = prefixArgument ?? (args?.type === 'list' ? args.values[0] : undefined);
+	const [first, ...others] = value.arguments;
+	return copyingBuiltinNames.has(name)
+		&& source && source.type !== 'spread'
+		&& first && first.kind !== 'spread'
+		? { ...value, arguments: [measureCopy(first, source, call, name, file), ...others] }
+		: value;
+}
+
+//#endregion Messinstrumente
+
 //#region Funktionen
 
-function lowerFunction(literal: ParseFunctionLiteral, { file, scope: outerScope, position }: Place): IrFunction {
+/** hasRuntimeParameters: Die Laufzeit bekommt die Parameterliste, auch wenn sie nur Namen nennt. */
+function lowerFunction(
+	literal: ParseFunctionLiteral,
+	{ file, scope: outerScope, position }: Place,
+	hasRuntimeParameters: boolean = needsRuntimeParameters(literal),
+): IrFunction {
 	const scope = new Scope(outerScope);
 	const { params } = literal;
 	const lowerParameter = (field: ParseParameterField): IrVariable => bindsName(field)
@@ -1084,18 +1296,19 @@ function lowerFunction(literal: ParseFunctionLiteral, { file, scope: outerScope,
 	return {
 		parameters: parameters,
 		rest: rest,
-		runtimeParameters: needsRuntimeParameters(literal)
+		runtimeParameters: hasRuntimeParameters
 			// Die Typen entstehen neben der Funktion, manche erst beim Aufruf.
 			? lowerRuntimeParameters(params, parameters, { file: file, scope: scope, position: position, statements: undefined })
 			: undefined,
 		body: lowerBody(literal.body, scope, file, { kind: 'return' }),
 		receiverName: getReceiverName(literal),
 		isRepeated: false,
+		counterId: createCounter(literal, file),
 	};
 }
 
-function mayRestBeEmpty(rest: ParseParameterField, { checkResult }: FileContext): boolean {
-	const type = getTypeInfo(checkResult, rest)?.type;
+function mayRestBeEmpty(rest: ParseParameterField, file: FileContext): boolean {
+	const type = getType(rest, file);
 	return bindsName(rest)
 		&& (!type || typesOverlap(type, builtinEmpty) !== 'no');
 }

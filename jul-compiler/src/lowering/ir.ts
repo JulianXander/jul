@@ -1,4 +1,5 @@
 import type { BranchTest } from '../checker/branch-dispatch.js';
+import type { AssertDescription } from '../runtime/runtime.js';
 import type { CompileTimeType } from '../syntax-tree.js';
 
 /**
@@ -7,7 +8,8 @@ import type { CompileTimeType } from '../syntax-tree.js';
  *
  * - Ein Ausdruck enthält nie eine Anweisung, außer im Rumpf einer Funktion.
  * - Ausgewertet wird von links nach rechts, Operanden vor der Operation. Ausnahmen sind and und or (bis das Ergebnis
- *   feststeht), conditional (nur der gewählte Arm) und lazyType (erst bei Bedarf).
+ *   feststeht), conditional (nur der gewählte Arm), assert (die Meldung nur, wenn die Bedingung verletzt ist) und
+ *   lazyType (erst bei Bedarf).
  * - Eine Variable bekommt ihren Wert einmal, außer mit declare und bei den Parametern einer Funktion mit restart.
  */
 
@@ -58,6 +60,8 @@ export type IrStatement = {
 		/** Nur auswerten, das Ergebnis nimmt niemand. */
 		| { readonly kind: 'evaluate'; readonly value: IrExpression; }
 		| { readonly kind: 'return'; readonly value: IrExpression; }
+		/** Zählt für die Coverage, dass das Funktionsliteral mit dieser Id läuft. Siehe auch IrFunction.counterId. */
+		| { readonly kind: 'count'; readonly counterId: number; }
 	);
 
 export interface IrForEach {
@@ -123,9 +127,39 @@ export type IrExpression = {
 		/** Ein Typ, der sich selbst enthält: value wird erst ausgewertet, wenn jemand hineinsieht. */
 		| { readonly kind: 'lazyType'; readonly name: string; readonly value: IrExpression; }
 		//#endregion Typen als Werte
+		/**
+		 * Was eine andere Datei liefert. exportName undefined: der Wert der Datei, ohne einen solchen alle ihre Definitionen.
+		 * Nur auf oberster Ebene.
+		 */
+		| { readonly kind: 'import'; readonly path: string; readonly exportName: string | undefined; }
+		//#region Tests
+		| { readonly kind: 'registerTest'; readonly position: IrPosition; readonly name: IrExpression; readonly callback: IrExpression; }
+		| IrAssert
+		/** Merkt den Wert für die Meldung des umgebenden assert. */
+		| { readonly kind: 'record'; readonly id: number; readonly value: IrExpression; }
+		/** value ist der Callback von exists oder all. Gemerkt wird bei jedem Aufruf der Index. */
+		| { readonly kind: 'recordIndex'; readonly id: number; readonly value: IrExpression; }
+		//#endregion Tests
+		/**
+		 * Messinstrument, zählt Kopien (value ist die Quelle) oder Vergleiche nach Wert (value ist der Aufruf von equal) an
+		 * dieser Stelle.
+		 */
+		| { readonly kind: 'measured'; readonly measurement: 'copy' | 'comparison'; readonly site: string; readonly value: IrExpression; }
 		/** Eine Lücke im fehlerhaften Code */
 		| { readonly kind: 'missing'; }
 	);
+
+/** Bricht ab, wenn condition nicht gilt. Der Wert ist Empty. */
+export interface IrAssert {
+	readonly kind: 'assert';
+	readonly position: IrPosition;
+	readonly condition: IrExpression;
+	/** So viele Werte merken sich record und recordIndex in condition, mit Ids ab 0. */
+	readonly recordedCount: number;
+	readonly message: IrExpression;
+	/** Wie die Meldung die gemerkten Werte zeigt */
+	readonly description: Omit<AssertDescription, 'message'>;
+}
 
 export interface IrSpread {
 	readonly kind: 'spread';
@@ -163,6 +197,8 @@ export interface IrFunction {
 	readonly receiverName?: string;
 	/** Der Rumpf enthält ein restart. */
 	readonly isRepeated: boolean;
+	/** Zählt für die Coverage jeden Aufruf, ein restart ist keiner. */
+	readonly counterId?: number;
 }
 
 export interface IrRestParameter {
@@ -194,8 +230,19 @@ export interface IrRuntimeParameter {
 //#endregion Funktionen
 
 export interface IrModule {
+	/** Wie Meldungen von Tests die Datei nennen */
+	readonly filePath: string;
 	readonly statements: readonly IrStatement[];
 	/** Eine Datei ohne Definitionen hat einen Wert statt Exporten. */
 	readonly value?: { readonly position: IrPosition; readonly expression: IrExpression; };
 	readonly exports: readonly IrVariable[];
+	/** Mit Coverage die Ids aller Zähler, sonst undefined */
+	readonly counterIds: readonly number[] | undefined;
+}
+
+/** Eine Funktion, die der Compiler selbst ausführt (Constant Folding) */
+export interface IrFoldedFunction {
+	/** Unter diesem Namen ruft sie sich selbst auf. */
+	readonly variable: IrVariable;
+	readonly function: IrFunction;
 }

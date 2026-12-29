@@ -26,8 +26,8 @@ import { createProgramGenerator, programToCode } from './soundness-programs.js';
  * emittieren selbst, eine Änderung am Checker zeigt sich also auch. Der frühere Stand liegt derweil unter
  * .compare-emitted. Was als gleich zählt, steht in js-difference.ts. Exit-Code 1 bei Unterschieden.
  *
- * Mit --lowered einzeln je Anweisung auf oberster Ebene, dazu die Prüfung der Zwischendarstellung (verify-ir.ts). Was
- * die Absenkung noch nicht kennt, zählt nicht als Unterschied, sondern steht mit Zahl und Grund dabei.
+ * Mit --lowered je Datei, bei einem Unterschied je Anweisung auf oberster Ebene, im Build und mit Prüfungen und Zählern
+ * für Tests, dazu die Prüfung der Zwischendarstellung (verify-ir.ts).
  */
 
 //#region Compilerstände
@@ -243,9 +243,8 @@ async function main(): Promise<void> {
 				[folder, compareLowered(findJulFiles(folder), createFileSystemHost({ platforms: ['node'] }))]),
 			[programsName, compareLowered(Object.keys(programs), createInMemoryHost(programs))] as const,
 		];
-		for (const [name, { statementCount, equalCount, improvedCount, notLowered, differences }] of comparisons) {
-			console.log(`${name}: ${statementCount} Anweisungen, ${equalCount} gleich, ${improvedCount} gewollt anders, ${differences.length} verschieden`);
-			console.log(`  noch nicht abgesenkt: ${[...notLowered].sort(([, first], [, second]) => second - first).map(([construct, count]) => `${count} ${construct}`).join(', ')}`);
+		for (const [name, { outputCount, equalCount, improvedCount, differences }] of comparisons) {
+			console.log(`${name}: ${outputCount} Ausgaben, ${equalCount} gleich, ${improvedCount} gewollt anders, ${differences.length} verschieden`);
 		}
 		showDifferences(comparisons.flatMap(([, comparison]) => comparison.differences), Number(values.show));
 		return;

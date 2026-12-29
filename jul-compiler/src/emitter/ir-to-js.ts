@@ -1,11 +1,15 @@
 import { getIntegerHull, isProvenSubtype, type IntegerHull } from '../checker/type-algebra.js';
+import { extname } from '../path-util.js';
 import type {
+	IrAssert,
 	IrDestructuringField,
 	IrExpression,
+	IrFoldedFunction,
 	IrForEach,
 	IrFunction,
 	IrListElement,
 	IrModule,
+	IrPosition,
 	IrRuntimeParameter,
 	IrRuntimeParameters,
 	IrStatement,
@@ -14,8 +18,8 @@ import type {
 import * as runtime from '../runtime/runtime.js';
 import * as testRuntime from '../runtime/test-runtime.js';
 import { builtinFloat, builtinInteger, type CompileTimeType } from '../syntax-tree.js';
-import { escapeReservedJsVariableName } from '../util.js';
-import type { SourceMapping } from './emitter.js';
+import { escapeReservedJsVariableName, Extension } from '../util.js';
+import type { BundleEmitOptions, SourceMapping } from './emitter.js';
 import { branchTestToJs } from './js-branch-dispatch.js';
 import {
 	floatArithmeticOperators,
@@ -29,6 +33,7 @@ import {
 } from './js-operators.js';
 import { block, commaSeparated, getFirstCharacter, indent, join, type Js, line, printJs } from './js-printer.js';
 import { escapeStringForBacktickJs, fractionToJs, integerToJs, regexSourceToJs, stringToJs } from './js-text.js';
+import { getTsConversionSpec } from './ts-conversion.js';
 
 /**
  * Das JS-Backend der Zwischendarstellung (lowering/ir.ts). Hier fallen nur Entscheidungen, die für JS eigen sind:
@@ -43,22 +48,49 @@ export interface EmittedModule {
 	testRuntimeNames: string[];
 }
 
-/** moduleJs: Name der Bindung, in der das Modul seinen Wert ablegt */
-export function irModuleToJs(module: IrModule, moduleJs: string): EmittedModule {
-	const context: ModuleContext = { usedNames: new Set(), functionCounts: new Map(), generatedVariables: new Map(), generatedNameCount: 0 };
+export function irModuleToJs(module: IrModule, bundle: BundleEmitOptions): EmittedModule {
+	const { moduleJs } = bundle;
+	if (!moduleJs.startsWith('$$')) {
+		throw new Error(`Bundle binding must start with $$: ${moduleJs}`);
+	}
+	const context = createModuleContext(module.filePath, bundle.getImportedModule);
 	const scope: FunctionScope = { module: context, assignedNames: [], parameterNamesJs: [] };
 	const statements = module.statements.map(statement => statementToJs(statement, scope));
 	const { value } = module;
 	const bindingJs: Js = value
 		? [{ kind: 'position', position: value.position }, 'var ', moduleJs, ' = ', operandToJs(expressionToJs(value.expression, scope), Precedence.assignment), ';']
 		: ['var ', moduleJs, ' = ', exportsToJs(module.exports), ';'];
-	const { js, mappings } = printJs(join([...declareAssignedNames(scope), ...statements, bindingJs], line));
+	const { counterIds } = module;
+	const { js, mappings } = printJs(join([
+		// Auch ohne Zähler: Dass das Array angelegt wurde, zeigt, dass die Datei geladen wurde.
+		...counterIds
+			? [`const _coverageCounts = ${useName('_coverageCounters', scope)}(${stringToJs(module.filePath)}, ${counterIds.reduce((max, id) => Math.max(max, id), -1) + 1});`]
+			: [],
+		...declareAssignedNames(scope),
+		...statements,
+		bindingJs,
+	], line));
 	return {
 		js: js,
 		mappings: mappings,
 		runtimeNames: Object.keys(runtime).filter(name => context.usedNames.has(name)),
 		testRuntimeNames: Object.keys(testRuntime).filter(name => context.usedNames.has(name)),
 	};
+}
+
+/** Der Rumpf einer Funktion für new Function, die Laufzeit gehört dort zu den Parametern. Sie liefert die Funktion. */
+export function foldedFunctionToJs({ variable, function: irFunction }: IrFoldedFunction): string {
+	const scope: FunctionScope = { module: createModuleContext('', () => undefined), assignedNames: [], parameterNamesJs: [] };
+	const nameJs = getNameJs(variable, scope);
+	const functionJs = functionToJs(irFunction, scope);
+	const parametersJs = runtimeParametersToJs(irFunction.runtimeParameters!, scope);
+	return printJs(join([
+		...declareAssignedNames(scope),
+		['let ', nameJs, ' = ', functionJs, ';'],
+		// Das _createFunction beim Falten liefert eine neue Funktion, auch die Selbstaufrufe müssen durch sie laufen.
+		[nameJs, ' = ', callJs('_createFunction', [nameJs, parametersJs]).js, ';'],
+		`return ${nameJs};`,
+	], line)).js;
 }
 
 function exportsToJs(variables: readonly IrVariable[]): Js {
@@ -76,6 +108,8 @@ function exportsToJs(variables: readonly IrVariable[]): Js {
 //#region Zustand
 
 interface ModuleContext {
+	readonly filePath: string;
+	readonly getImportedModule: BundleEmitOptions['getImportedModule'];
 	/** Namen, die das JS nicht selbst definiert */
 	readonly usedNames: Set<string>;
 	/** Vergebene Namen anonymer Funktionen je Präfix */
@@ -83,6 +117,17 @@ interface ModuleContext {
 	/** Wie die Variablen des Compilers im JS heißen. Element und Index einer Schleife stehen für einen Ausdruck. */
 	readonly generatedVariables: Map<IrVariable, JsExpression>;
 	generatedNameCount: number;
+}
+
+function createModuleContext(filePath: string, getImportedModule: BundleEmitOptions['getImportedModule']): ModuleContext {
+	return {
+		filePath: filePath,
+		getImportedModule: getImportedModule,
+		usedNames: new Set(),
+		functionCounts: new Map(),
+		generatedVariables: new Map(),
+		generatedNameCount: 0,
+	};
 }
 
 /** Eine erzeugte JS-Funktion, deren Rumpf gerade entsteht, oder das Modul */
@@ -207,7 +252,13 @@ function unpositionedStatementToJs(statement: IrStatement, scope: FunctionScope)
 			return [withoutLeadingBrace(expressionToJs(statement.value, scope).js), ';'];
 		case 'return':
 			return ['return ', expressionToJs(statement.value, scope).js, ';'];
+		case 'count':
+			return countToJs(statement.counterId);
 	}
+}
+
+function countToJs(counterId: number): string {
+	return `_coverageCounts[${counterId}]++;`;
 }
 
 function assignmentToJs(nameJs: string, value: IrExpression, scope: FunctionScope): Js {
@@ -406,9 +457,101 @@ function expressionToJs(expression: IrExpression, scope: FunctionScope): JsExpre
 				js: [useName('_lazyType', scope), '(', stringToJs(expression.name), ', ', expressionArrowToJs('', expression.value, scope), ')'],
 				precedence: Precedence.member,
 			};
+		case 'import':
+			return importToJs(expression, scope);
+		case 'registerTest':
+			return callJs(useName('test', scope), [
+				expressionToJs(expression.name, scope).js,
+				expressionToJs(expression.callback, scope).js,
+				`{ ${getLocation(expression.position, scope).map(([name, valueJs]) => `${name}: ${valueJs}`).join(', ')} }`,
+			]);
+		case 'assert':
+			return assertToJs(expression, scope);
+		case 'record':
+			return callJs('_v', [[`${expression.id}, `, expressionToJs(expression.value, scope).js]]);
+		case 'recordIndex':
+			return callJs(useName('_recordIndex', scope), [[`_v, ${expression.id}, `, expressionToJs(expression.value, scope).js]]);
+		case 'measured':
+			return measuredToJs(expression, scope);
 		case 'missing':
-			return primary('undefined');
+			return undefinedJs;
 	}
+}
+
+type IrImport = Extract<IrExpression, { kind: 'import'; }>;
+
+/** undefined, wenn die Datei nicht geladen wurde. Werte aus TypeScript werden laut ihrem Typ umgewandelt. */
+function importToJs({ type, path, exportName }: IrImport, scope: FunctionScope): JsExpression {
+	const imported = scope.module.getImportedModule(path);
+	if (!imported) {
+		return undefinedJs;
+	}
+	const memberJs = exportName ?? (imported.foreign && imported.hasDefaultExport ? 'default' : undefined);
+	const js = memberJs === undefined
+		? imported.js
+		: `${imported.js}.${memberJs}`;
+	const spec = extname(path) === Extension.ts
+		? getTsConversionSpec(type)
+		: undefined;
+	return spec
+		? { js: [useName('_fromTs', scope), '(', js, ', ', JSON.stringify(spec), ')'], precedence: Precedence.member }
+		: { js: js, precedence: Precedence.member };
+}
+
+/** 1-basiert, wie Meldungen sie nennen */
+function getLocation({ startRowIndex, startColumnIndex }: IrPosition, { module }: FunctionScope): [name: string, valueJs: string][] {
+	return [
+		['file', stringToJs(module.filePath)],
+		['row', `${startRowIndex + 1}`],
+		['column', `${startColumnIndex + 1}`],
+	];
+}
+
+/** Die Bedingung bekommt als _v die Funktion, die einen Wert unter seiner Id merkt. Die Meldung entsteht erst bei Bedarf. */
+function assertToJs({ position, condition, recordedCount, message, description }: IrAssert, scope: FunctionScope): JsExpression {
+	const messageScope: FunctionScope = { ...scope, assignedNames: [] };
+	const conditionJs = expressionArrowToJs(recordedCount ? '_v' : '', condition, scope);
+	const messageJs = expressionToJs(message, messageScope).js;
+	const describeJs: Js = ['({ ', join([
+		['message: ', messageJs],
+		...Object.entries(description)
+			.filter(([, value]) => value !== undefined)
+			.map(([name, value]) => [`${name}: `, descriptionToJs(value)]),
+	], ', '), ' })'];
+	return callJs(useName('_assert', scope), [
+		conditionJs,
+		arrowToJs('', describeJs, messageScope),
+		...getLocation(position, scope).map(([, valueJs]) => valueJs),
+	]);
+}
+
+type DescriptionValue = string | number | boolean | readonly DescriptionValue[];
+
+function descriptionToJs(value: DescriptionValue): string {
+	switch (typeof value) {
+		case 'string':
+			return stringToJs(value);
+		case 'object':
+			return `[${value.map(descriptionToJs).join(', ')}]`;
+		default:
+			return `${value}`;
+	}
+}
+
+/** Die Zähler legt ein Skript an, bevor das Programm läuft (scripts/count-copies.mjs, scripts/count-comparisons.mjs). */
+function measuredToJs({ measurement, site, value }: Extract<IrExpression, { kind: 'measured'; }>, scope: FunctionScope): JsExpression {
+	if (measurement === 'copy') {
+		return callJs('globalThis._julCountCopy', [[stringToJs(site), ', ', expressionToJs(value, scope).js]]);
+	}
+	const operands = value.kind === 'call'
+		? getOperands(value)
+		: undefined;
+	if (operands?.length !== 2
+		|| isStrictlyComparable(operands)) {
+		return expressionToJs(value, scope);
+	}
+	const operandsJs = operands.map(operand => expressionToJs(operand, scope).js);
+	return callJs(useName('equal', scope), [['...globalThis._julCountComparison(', join([stringToJs(site), ...operandsJs], ', '), ')']]);
 }
 
 function constantToJs(value: undefined | boolean | bigint | number): JsExpression {
@@ -498,10 +641,10 @@ function equalToJs(operands: readonly IrExpression[], negated: boolean, scope: F
 	if (operands.length > 2) {
 		return undefined;
 	}
-	const isStrict = operands.length < 2
-		|| operands.some(operand => isProven(operand, primitiveType));
+	const isStrict = isStrictlyComparable(operands);
+	// Ohne Typen läuft das Falten: Dort entscheidet equal selbst, ob das Ergebnis feststeht.
 	if (!isStrict
-		&& !operands.every(isRepeatable)) {
+		&& !operands.every(operand => operand.type && isRepeatable(operand))) {
 		return undefined;
 	}
 	// Ein weggelassenes Argument ist Empty.
@@ -524,7 +667,12 @@ function equalToJs(operands: readonly IrExpression[], negated: boolean, scope: F
 		: guarded;
 }
 
-/** Ein Name oder ein Zugriff darauf: billig und ohne Wirkung */
+function isStrictlyComparable(operands: readonly IrExpression[]): boolean {
+	return operands.length < 2
+		|| operands.some(operand => isProven(operand, primitiveType));
+}
+
+/** Ein Name oder ein Zugriff darauf: billig, und zweimal ausgewertet ändert er nichts */
 function isRepeatable(expression: IrExpression): boolean {
 	switch (expression.kind) {
 		case 'variable':
@@ -670,7 +818,7 @@ function createFunctionName(receiverName: string, { module, definition }: Functi
 		: `${prefix}${count}`;
 }
 
-function functionToJs({ parameters, rest, body, isRepeated }: IrFunction, outerScope: FunctionScope): Js {
+function functionToJs({ parameters, rest, body, isRepeated, counterId }: IrFunction, outerScope: FunctionScope): Js {
 	const parameterNamesJs = parameters.map((parameter, index) => getParameterNameJs(parameter, index, outerScope));
 	const restNameJs = rest && getParameterNameJs(rest.variable, parameters.length, outerScope);
 	const scope: FunctionScope = { ...outerScope, assignedNames: [], parameterNamesJs: parameterNamesJs };
@@ -685,6 +833,9 @@ function functionToJs({ parameters, rest, body, isRepeated }: IrFunction, outerS
 			...rest?.mayBeEmpty
 				? [`if (!${restNameJs}.length) { ${restNameJs} = undefined; }`]
 				: [],
+			...counterId === undefined
+				? []
+				: [countToJs(counterId)],
 			...isRepeated
 				? [['while (true) ', block(statements)]]
 				: statements,
@@ -701,7 +852,11 @@ function getParameterNameJs(variable: IrVariable, index: number, scope: Function
 
 function expressionArrowToJs(parametersJs: string, value: IrExpression, outerScope: FunctionScope): Js {
 	const scope: FunctionScope = { ...outerScope, assignedNames: [] };
-	const { js } = expressionToJs(value, scope);
+	return arrowToJs(parametersJs, expressionToJs(value, scope).js, scope);
+}
+
+/** scope ist der Rumpf, zu dem js gehört. */
+function arrowToJs(parametersJs: string, js: Js, scope: FunctionScope): Js {
 	const declarations = declareAssignedNames(scope);
 	return [`(${parametersJs}) => `, declarations.length
 		? block([...declarations, ['return ', js, ';']])

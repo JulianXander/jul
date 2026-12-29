@@ -9,11 +9,12 @@ import { getOperands } from './ir-util.js';
 export function findIrProblems(module: IrModule, options: IrVerifyOptions): string[] {
 	const problems: string[] = [];
 	const scope = new VerifyScope(module.statements.flatMap(getDefinedVariables), createFlow(undefined, []));
-	const verifier: Verifier = { problems: problems, isBuiltin: options.isBuiltin, isOuterName: options.isOuterName ?? (() => false) };
+	const verifier: Verifier = { problems: problems, isBuiltin: options.isBuiltin, isOuterName: options.isOuterName ?? (() => false), unusedCounterIds: new Set(module.counterIds) };
 	verifyStatements(module.statements, scope, verifier);
 	if (module.value) {
 		verifyExpression(module.value.expression, scope, verifier);
 	}
+	verifier.unusedCounterIds.forEach(id => problems.push(`counter ${id} is not used`));
 	module.exports
 		.filter(variable => !scope.isInitialized(variable))
 		.forEach(variable => problems.push(`export ${variable.name} is not defined`));
@@ -30,6 +31,9 @@ interface Verifier {
 	readonly problems: string[];
 	readonly isBuiltin: (name: string) => boolean;
 	readonly isOuterName: (name: string) => boolean;
+	readonly unusedCounterIds: Set<number>;
+	/** In der Bedingung eines assert die Ids, die sie sich noch nicht gemerkt hat */
+	readonly unrecordedIds?: Set<number>;
 }
 
 /**
@@ -209,6 +213,16 @@ function verifyStatement(statement: IrStatement, scope: VerifyScope, verifier: V
 				problems.push('return outside of a function');
 			}
 			return false;
+		case 'count':
+			verifyCounter(statement.counterId, verifier);
+			return true;
+	}
+}
+
+/** Zwei Funktionsliterale dürfen sich keinen Zähler teilen. */
+function verifyCounter(counterId: number, { problems, unusedCounterIds }: Verifier): void {
+	if (!unusedCounterIds.delete(counterId)) {
+		problems.push(`counter ${counterId} is unknown or used twice`);
 	}
 }
 
@@ -348,6 +362,29 @@ function verifyUntypedExpression(expression: IrExpression, scope: VerifyScope, v
 			// Wird erst ausgewertet, wenn alles definiert ist.
 			verifyExpression(expression.value, new VerifyScope([], createFlow(undefined, []), scope), verifier);
 			return;
+		case 'import':
+			if (scope.flow.irFunction) {
+				problems.push('import in a function');
+			}
+			return;
+		case 'registerTest':
+		case 'measured':
+			getOperands(expression).forEach(verify);
+			return;
+		case 'assert': {
+			const unrecordedIds = new Set(Array.from({ length: expression.recordedCount }, (_, id) => id));
+			verifyExpression(expression.condition, scope, { ...verifier, unrecordedIds: unrecordedIds });
+			unrecordedIds.forEach(id => problems.push(`value ${id} is not recorded`));
+			verifyExpression(expression.message, scope, { ...verifier, unrecordedIds: undefined });
+			return;
+		}
+		case 'record':
+		case 'recordIndex':
+			if (!verifier.unrecordedIds?.delete(expression.id)) {
+				problems.push(`value ${expression.id} is unknown or recorded twice`);
+			}
+			verify(expression.value);
+			return;
 		case 'missing':
 			problems.push('missing value');
 			return;
@@ -361,6 +398,9 @@ function verifyFunction(irFunction: IrFunction, outerScope: VerifyScope, verifie
 		: parameters;
 	if (new Set(variables).size < variables.length) {
 		verifier.problems.push('parameter is defined twice');
+	}
+	if (irFunction.counterId !== undefined) {
+		verifyCounter(irFunction.counterId, verifier);
 	}
 	const flow = createFlow(irFunction, variables);
 	if (verifyStatements(body, new VerifyScope([...variables, ...body.flatMap(getDefinedVariables)], flow, outerScope), verifier)) {

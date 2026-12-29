@@ -238,7 +238,7 @@ Mischbetrieb mit Knoten, die fertiges JS enthalten, ist verworfen: Er trüge JS-
 3. **Gerüst (erledigt):** Knoten, Prüfer, JS-Backend für Konstanten, Variablen, Funktionen, Aufrufe, Records, Listen, Typen als Werte.
    Siehe „Stand“.
 4. **Verzweigung und Vorziehen,** danach **Endrekursion,** danach **Listenschleifen** (erledigt). Siehe „Stand“ und „Probe für C“.
-5. **Rest:** Importe, JSON und YAML, Coverage, `assert`, Source Maps, Constant Folding.
+5. **Rest (erledigt):** Importe, JSON, Tests, `assert`, Coverage, Source Maps, Constant Folding, Messinstrumente. Siehe „Stand“.
 6. **`convert`** an allen Stellen, der Prüfer verlangt ihn ab hier. Dafür bekommt jede Variable einen Typ (siehe „Probe für C“).
 7. **Umschalten und den alten Weg löschen,** im selben Commit. `architektur.md`, `CLAUDE.md` und `backlog/emitter-js-ast.md` nachziehen.
 
@@ -248,9 +248,14 @@ yugioh-Suche vorher und nachher.
 
 ## Stand
 
-`src/lowering/` (Knoten, Absenkung, Prüfer) und `src/emitter/ir-to-js.ts` stehen, der Build benutzt sie noch nicht. Was die Absenkung nicht
-kennt, wirft `NotLoweredError`. `npm run compare-emitted -- --lowered` vergleicht je Anweisung auf oberster Ebene mit dem direkten Weg und
-zählt, was fehlt und warum. Der Fuzzer vergleicht mit.
+`src/lowering/` (Knoten, Absenkung, Prüfer) und `src/emitter/ir-to-js.ts` können alles, was der direkte Weg kann, der Build benutzt sie noch
+nicht. `src/emitter/lowered-emitter.ts` hat dieselben Eingänge wie der direkte Weg, beim Umschalten genügt es, die Aufrufer umzustellen.
+`npm run compare-emitted -- --lowered` vergleicht je Datei mit dem direkten Weg, im Build und mit Prüfungen und Zählern für Tests. Der
+Fuzzer vergleicht mit. Die Tests zu den Meldungen von `assert` und zur Coverage laufen auf beiden Wegen.
+
+**Probe mit umgeschaltetem Stand (29.12.2026, danach zurückgenommen):** Rot waren nur Tests, die den Text des JS vergleichen (rund 200,
+sie sind beim Umschalten anzupassen), und die Zähler-Baseline: Der Checker rechnet `upperBoundOf` 3785 statt 4119 mal, weil das Backend
+Typen seltener fragt. Die Tests von yugioh bestehen, auch mit Coverage, Soundness und Fuzzer sind ohne Fund.
 
 Abweichungen von der Skizze oben:
 
@@ -266,6 +271,13 @@ Abweichungen von der Skizze oben:
 - **`restart` statt `tailLoop` und `tailCall`.** Endrekursion ist ein Durchgang über die fertige Darstellung einer Funktion
   (`tail-calls.ts`), keine Analyse des Syntaxbaums mehr.
 - **`unmatched` ist ein Ausdruck** und geht an den Ausgang wie jedes Ergebnis.
+- **`import` ist ein Ausdruck auf oberster Ebene** mit Pfad und Name des Exports. Wie die Datei im Bundle heißt und ob ein Wert aus
+  TypeScript umgewandelt wird, entscheidet das Backend.
+- **`assert` enthält Bedingung und Meldung als Ausdrücke.** `record` und `recordIndex` in der Bedingung merken sich Zwischenwerte. Beide
+  Teile sind eigene Funktionen, nichts daraus wird vorgezogen.
+- **Zähler der Coverage** sind die Anweisung `count`, außer bei einer eigenen Funktion (`counterId`): Dort zählt der Aufruf, nicht `restart`.
+- **Falten hat einen eigenen Eingang** (`lowerFoldedFunction`), der keine Typen einträgt. Ohne Typen wählt das Backend keine Operatoren.
+- **`measured` umschließt eine Messstelle.** Ob ein Vergleich überhaupt zu zählen ist, weiß erst das Backend.
 - **Listen entstehen über `listBuilder`, `append` und `builtList`.** Eine Liste selbst ändert sich nie.
 
 Gewollt anders als der direkte Weg:
@@ -274,12 +286,14 @@ Gewollt anders als der direkte Weg:
   wird nicht mehr zweimal übersetzt.
 - Endrekursion wird auch dann zur Schleife, wenn im Rumpf eine Listenschleife steht oder der Aufruf einen Empfänger hat. In yugioh
   betrifft das drei Funktionen.
-- Eine Verzweigung auf oberster Ebene, die Anweisungen braucht, wird eine einzige Funktion statt einer je Zweig.
+- Eine Verzweigung auf oberster Ebene oder in der Bedingung eines `assert`, die Anweisungen braucht, wird eine einzige Funktion statt einer
+  je Zweig.
+- Der Zähler eines Zweigs steht in der Source Map beim Zweig statt bei der Verzweigung.
 - Ein Wert kommt nur in eine Hilfsvariable, wenn danach Anweisungen laufen und man die Reihenfolge merken könnte. Der direkte Weg legt in
   so einer Anweisung jeden Aufruf in eine. Der Vergleich setzt solche Hilfsvariablen ein und sieht die Reihenfolge deshalb nicht, die
   prüft `evaluation-order.test.ts` an erzeugten Programmen, die auf beiden Wegen laufen.
 
-Offen für Schritt 5: die Messinstrumente `JUL_COUNT_COPIES` und `JUL_COUNT_COMPARISONS`, die der direkte Weg beim Emittieren einbaut.
+YAML und JSON ohne Typen gehen weiter ohne Syntaxbaum direkt vom Wert zu JS (`emit-file.ts`).
 
 ## Probe für C
 

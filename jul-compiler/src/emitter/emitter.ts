@@ -33,12 +33,13 @@ import { extname } from '../path-util.js';
 import { getPathExpression, getPathFromImport as getImportedPath, isImportFunction, isImportFunctionCall, isNamedFunction } from '../parser/parser.js';
 import { getAssertCallArguments, getCheckedEscapableName, getJunction, getTestCallArguments, julHasDefaultExport } from '../parser/parser-utils.js';
 import { BranchDispatch, getBranchDispatch } from '../checker/branch-dispatch.js';
-import { containsPlaceholder, getIntegerHull, isFunctionType, isParametersType, isProvenSubtype, isTypePlaceholder, resolveAlias, typesOverlap, typeToString, readValueAsType, createNormalizedUnionType, type IntegerHull } from '../checker/type-algebra.js';
-import { AssertValues, getAssertValues } from './assert-values.js';
+import { containsPlaceholder, getIntegerHull, isProvenSubtype, isTypePlaceholder, resolveAlias, typesOverlap, typeToString, readValueAsType, createNormalizedUnionType, type IntegerHull } from '../checker/type-algebra.js';
+import { AssertValues, getAssertValues } from '../lowering/assert-values.js';
 import { escapeStringForBacktickJs, fractionToJs, integerToJs, markerEnd, markerStart, maxSafeBigInt, regexSourceToJs, stringToJs } from './js-text.js';
 import { floatArithmeticOperators, getIntegerOperationBounds, integerArithmeticOperators, type IntegerHelper, isSafeIntegerHull, maxJsLength, mayProduceNegativeZero, primitiveType } from './js-operators.js';
+import { getTsConversionSpec } from './ts-conversion.js';
 import { branchTestToJs } from './js-branch-dispatch.js';
-import { classifyCopySource, copyingBuiltinNames } from './copy-sites.js';
+import { classifyCopySource, copyingBuiltinNames } from '../lowering/copy-sites.js';
 
 const runtimeKeys = Object.keys(runtime);
 const testRuntimeKeys = Object.keys(testRuntime);
@@ -944,7 +945,7 @@ function importValueJs(checkResult: CheckResult, importExpression: ParseFunction
 	const typeInfo = useTypeInfo && isTsImport(importExpression)
 		? getTypeInfo(checkResult, importExpression)
 		: undefined;
-	const spec = typeInfo && getTsConversionSpec(typeInfo.type, new Set());
+	const spec = typeInfo && getTsConversionSpec(typeInfo.type);
 	return spec
 		? `_fromTs(${moduleJs}, ${JSON.stringify(spec)})`
 		: moduleJs;
@@ -972,7 +973,7 @@ function importFieldsJs(
 		}
 		const sourceName = field.source?.name ?? name;
 		const fieldJs = `${module.js}.${sourceName}`;
-		const spec = moduleType && getTsConversionSpec(getModuleFieldType(moduleType, sourceName), new Set());
+		const spec = moduleType && getTsConversionSpec(getModuleFieldType(moduleType, sourceName));
 		return getDefinitionJs(nameJs, spec
 			? `_fromTs(${fieldJs}, ${JSON.stringify(spec)})`
 			: fieldJs);
@@ -1006,98 +1007,6 @@ function getModuleFieldType(moduleType: CompileTimeType, name: string): CompileT
 	return resolved.julType === 'dictionaryLiteral'
 		? resolved.FieldTypes[name]
 		: undefined;
-}
-
-/**
- * Wie ein Wert dieses Typs an der Grenze zu TypeScript umgewandelt wird (runtime.ts, TsConversionSpec).
- * undefined: keine Umwandlung nötig, der Wert enthält keinen Integer.
- */
-function getTsConversionSpec(rawType: CompileTimeType | undefined, visited: Set<CompileTimeType>): runtime.TsConversionSpec | undefined {
-	if (!rawType
-		|| visited.has(rawType)) {
-		return undefined;
-	}
-	visited.add(rawType);
-	try {
-		// TS-Typ CanonicalInteger: Die TS-Funktion verarbeitet kanonische Integer selbst (core-lib.jul)
-		if (rawType.julType === 'alias'
-			&& rawType.name === 'CanonicalInteger') {
-			return undefined;
-		}
-		const type = resolveAlias(rawType);
-		switch (type.julType) {
-			case 'integer':
-			case 'integerLiteral':
-				return 'i';
-			case 'bound':
-				return type.Family === 'integer'
-					? 'i'
-					: undefined;
-			case 'list': {
-				const elementSpec = getTsConversionSpec(type.ElementType, visited);
-				return elementSpec && ['l', elementSpec];
-			}
-			case 'dictionary': {
-				const elementSpec = getTsConversionSpec(type.ElementType, visited);
-				return elementSpec && ['m', elementSpec];
-			}
-			case 'tuple': {
-				const elementSpecs = type.ElementTypes.map(elementType => getTsConversionSpec(elementType, visited) ?? null);
-				return elementSpecs.some(spec => spec)
-					? ['t', elementSpecs]
-					: undefined;
-			}
-			case 'dictionaryLiteral': {
-				const fieldSpecs: { [field: string]: runtime.TsConversionSpec; } = {};
-				let hasSpec = false;
-				for (const [field, fieldType] of Object.entries(type.FieldTypes)) {
-					const fieldSpec = getTsConversionSpec(fieldType, visited);
-					if (fieldSpec) {
-						fieldSpecs[field] = fieldSpec;
-						hasSpec = true;
-					}
-				}
-				return hasSpec
-					? ['d', fieldSpecs]
-					: undefined;
-			}
-			case 'or':
-			case 'and': {
-				const choiceSpecs = type.ChoiceTypes
-					.map(choiceType => getTsConversionSpec(choiceType, visited))
-					.filter(isDefined);
-				if (!choiceSpecs.length) {
-					return undefined;
-				}
-				return choiceSpecs.length === 1
-					? choiceSpecs[0]
-					: ['u', choiceSpecs];
-			}
-			default: {
-				if (!isFunctionType(type)) {
-					return undefined;
-				}
-				const paramsType = resolveAlias(type.ParamsType);
-				const paramSpecs = isParametersType(paramsType)
-					? paramsType.singleNames.map(parameter => getTsConversionSpec(parameter.type, visited) ?? null)
-					: [];
-				const restSpec = isParametersType(paramsType) && paramsType.rest
-					? getTsConversionSpec(paramsType.rest.type, visited) ?? null
-					: null;
-				// Rest-Parameter sind eine Liste: je Argument gilt der Elementtyp
-				const restElementSpec = restSpec && typeof restSpec !== 'string' && restSpec[0] === 'l'
-					? restSpec[1]
-					: restSpec;
-				const returnSpec = getTsConversionSpec(type.ReturnType, visited) ?? null;
-				return paramSpecs.some(spec => spec) || restElementSpec || returnSpec
-					? ['f', paramSpecs, restElementSpec, returnSpec]
-					: undefined;
-			}
-		}
-	}
-	finally {
-		visited.delete(rawType);
-	}
 }
 
 //#endregion import

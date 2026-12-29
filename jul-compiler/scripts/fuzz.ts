@@ -91,7 +91,7 @@ function checkInput(files: { [path: string]: string; }, request: WorkerRequest):
 				detail: jsProblem,
 			};
 		}
-		const loweringProblem = compareFile(parsed).find(({ problem }) => problem?.kind === 'different')?.problem;
+		const loweringProblem = compareFile(parsed, request.code).find(({ problem }) => problem?.kind === 'different')?.problem;
 		if (loweringProblem) {
 			return {
 				kind: 'lowering',

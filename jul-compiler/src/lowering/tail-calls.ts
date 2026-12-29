@@ -63,6 +63,7 @@ function createsFunction(statement: IrStatement): boolean {
 			return statement.arguments.some(containsFunction);
 		case 'leave':
 		case 'next':
+		case 'count':
 			return false;
 		default:
 			return containsFunction(statement.value);

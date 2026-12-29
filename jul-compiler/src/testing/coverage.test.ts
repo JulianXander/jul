@@ -7,6 +7,7 @@ import { _coverageCounters, _takeCoverageCounters } from '../runtime/test-runtim
 import { ParsedFile } from '../syntax-tree.js';
 import { FileCoverage, getCoverageTotals, getFileCoverage } from './coverage.js';
 import { syntaxTreeToJsWithMappings } from '../emitter/emitter.js';
+import { emitLowered } from '../emitter/lowered-emitter.js';
 import { standaloneModule } from '../test-util.js';
 
 interface CoverageRun {
@@ -17,20 +18,26 @@ interface CoverageRun {
 
 /**
  * Emittiert mit Zählern und führt das Modul aus, wie jul test --coverage, aber über new Function
- * statt im Bundle.
+ * statt im Bundle. Direkt emittiert und über die Zwischendarstellung kommt dasselbe heraus.
  */
 function runWithCoverage(code: string): CoverageRun {
 	const parsed = parseCode(code, 'dummy.jul');
 	checkTypes(parsed, {});
 	const errors = parsed.checked!.errors.filter(error => errorInfos[error.code].severity === 'error');
 	expect(errors.map(error => error.message)).to.deep.equal([]);
-	const { js, coverageIds } = syntaxTreeToJsWithMappings(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule, 'dummy.jul', { coverage: true });
+	const expressions = parsed.checked!.expressions!;
 	const runtimeNames = Object.keys(runtime);
-	_takeCoverageCounters();
-	new Function(...runtimeNames, '_coverageCounters', js)(
-		...runtimeNames.map(name => (runtime as { [name: string]: unknown; })[name]),
-		_coverageCounters);
-	return { parsed, coverageIds, counters: _takeCoverageCounters().get('dummy.jul') };
+	const run = ({ js, coverageIds }: { js: string; coverageIds: number[]; }): Omit<CoverageRun, 'parsed'> => {
+		_takeCoverageCounters();
+		new Function(...runtimeNames, '_coverageCounters', js)(
+			...runtimeNames.map(name => (runtime as { [name: string]: unknown; })[name]),
+			_coverageCounters);
+		return { coverageIds: coverageIds.toSorted((first, second) => first - second), counters: _takeCoverageCounters().get('dummy.jul') };
+	};
+	const direct = run(syntaxTreeToJsWithMappings(parsed.checkResult!, expressions, standaloneModule, 'dummy.jul', { coverage: true }));
+	const lowered = run(emitLowered(parsed.checkResult!, expressions, standaloneModule, { coverage: true }));
+	expect(lowered).to.deep.equal(direct);
+	return { parsed, ...direct };
 }
 
 function coverageOf(code: string): FileCoverage {

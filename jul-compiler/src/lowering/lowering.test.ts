@@ -4,45 +4,56 @@ import { compareFile } from '../../scripts/compare-lowered.js';
 import { getFileCheckResult } from '../checker/check-result.js';
 import { builtInSymbols } from '../checker/checker.js';
 import { irModuleToJs } from '../emitter/ir-to-js.js';
+import { foldedFunctionLiteralToJs } from '../emitter/lowered-emitter.js';
 import { createInMemoryHost, loadFile } from '../project/project-loader.js';
-import { builtinInteger, builtinText, type ParsedFile } from '../syntax-tree.js';
-import { reportAtCaller } from '../test-util.js';
+import { builtinEmpty, builtinInteger, builtinText, type ParsedFile, type ParseFunctionLiteral, type ParseListLiteral, type ParseSingleDefinition } from '../syntax-tree.js';
+import { reportAtCaller, standaloneModule } from '../test-util.js';
 import type { IrExpression, IrFunction, IrModule, IrStatement, IrVariable } from './ir.js';
 import { hasNoEffect } from './ir-util.js';
-import { lowerModule, NotLoweredError } from './lower.js';
+import { lowerModule, type LoweringOptions } from './lower.js';
 import { findIrProblems } from './verify-ir.js';
 
-function load(code: string): ParsedFile {
-	return loadFile('main.jul', {}, createInMemoryHost({ 'main.jul': code }), code);
+/** files: weitere Dateien, die code importiert */
+function load(code: string, files: { [path: string]: string; } = {}, filePath: string = 'main.jul'): ParsedFile {
+	return loadFile(filePath, {}, createInMemoryHost({ ...files, [filePath]: code }), code);
 }
 
+/** Im Build und mit Prüfungen und Zählern für Tests, je Anweisung und für die ganze Datei */
+const expectNoDifferences = (parsed: ParsedFile, code: string): void => {
+	const problems = compareFile(parsed, code)
+		// Mit Zähler besteht jeder Zweig aus Anweisungen, auf oberster Ebene wird die Verzweigung dann eine Funktion.
+		.filter(({ variant, problem }) => problem && !(variant === 'Test' && problem.kind === 'improved'))
+		.map(({ variant, problem }) => `${variant}: ${problem!.text}`);
+	expect(problems).to.deep.equal([]);
+};
+
 /** Beide Wege ergeben dasselbe JS, und die Zwischendarstellung ist vollständig. */
-const expectSame = reportAtCaller((code: string) => {
-	const parsed = load(code);
+const expectSame = reportAtCaller((code: string, files?: { [path: string]: string; }, filePath?: string) => {
+	const parsed = load(code, files, filePath);
 	expect(parsed.checked?.errors.map(error => error.message)).to.deep.equal([]);
-	expect(compareFile(parsed).map(({ problem }) => problem?.text)).to.deep.equal(compareFile(parsed).map(() => undefined));
+	expectNoDifferences(parsed, code);
 });
 
 /** Der Weg über die Zwischendarstellung für die ganze Datei, wo er vom direkten abweichen soll */
-const expectLoweredJs = reportAtCaller((code: string, js: string, isStart: boolean = false) => {
+const expectLoweredJs = reportAtCaller((code: string, js: string, isStart: boolean = false, options: LoweringOptions = {}) => {
 	const parsed = load(code);
-	const module = lowerModule(getFileCheckResult(parsed), parsed.checked!.expressions!, { checkAssertions: false });
-	const actualJs = irModuleToJs(module, '$$m0').js;
+	const module = lowerModule(getFileCheckResult(parsed), parsed.checked!.expressions!, options);
+	const actualJs = irModuleToJs(module, standaloneModule).js;
 	expect(isStart ? actualJs.slice(0, js.length) : actualJs).to.equal(js);
 });
 
-/** Was die Absenkung noch nicht kennt, meldet sie, statt etwas Falsches zu liefern. */
-const expectNotLowered = reportAtCaller((code: string, construct: string, checkAssertions: boolean = false) => {
+/** Der Rumpf, mit dem der Compiler die erste Definition ausführt */
+const expectFoldedJs = reportAtCaller((code: string, js: string) => {
 	const parsed = load(code);
-	expect(() => lowerModule(getFileCheckResult(parsed), parsed.checked!.expressions!, { checkAssertions: checkAssertions }))
-		.to.throw(NotLoweredError, `not lowered yet: ${construct}`);
+	const literal = (parsed.checked!.expressions![0] as ParseSingleDefinition).value as ParseFunctionLiteral;
+	expect(foldedFunctionLiteralToJs(getFileCheckResult(parsed), literal).slice(0, js.length)).to.equal(js);
 });
 
 /** Mit Fehlern im Code entsteht trotzdem gültiges JS. */
 const expectTolerated = reportAtCaller((code: string) => {
 	const parsed = load(code);
 	expect(parsed.checked?.errors).to.not.deep.equal([]);
-	expect(compareFile(parsed).map(({ problem }) => problem?.text)).to.deep.equal(compareFile(parsed).map(() => undefined));
+	expectNoDifferences(parsed, code);
 });
 
 describe('Zwischendarstellung', () => {
@@ -330,18 +341,137 @@ describe('Zwischendarstellung', () => {
 	});
 	//#endregion Endrekursion
 
-	//#region noch nicht abgesenkt
-	it('Import', () => {
-		expectNotLowered('a = import(§./b.jul§)', 'import');
-		expectNotLowered('(a) = import(§./b.jul§)', 'import');
+	//#region Import
+	it('Import einer Datei und einzelner Definitionen, vor dem übrigen Code', () => {
+		const files = { 'b.jul': 'a = 1\nc = §x§' };
+		expectSame('x = 1\nb = import(§./b.jul§)\ny = [x b/a]', files);
+		expectSame('x = 1\n(a d = c) = import(§./b.jul§)\ny = [x a d]', files);
 	});
-	it('assert nur mit Prüfung', () => {
-		expectNotLowered('f = (a: Integer) => assert(§positive§ a.greaterInteger(0))', 'assert', true);
+	it('Import von Daten', () => {
+		expectSame('x = import(§./b.json§)\ny = x', { 'b.json': '{ "a": [1, 2.5, null, true, "x"] }' });
 	});
-	it('test', () => {
-		expectNotLowered('test(§a§ () => 1)', 'test');
+	it('Import aus TypeScript, umgewandelt wird nur, was Integer enthält', () => {
+		const files = {
+			'b.ts': 'export function count(value: bigint): bigint { return value; }\nexport const name = "x";',
+			'c.ts': 'export default function count(value: bigint): bigint { return value; }',
+		};
+		expectSame('(count name) = import(§./b.ts§)\ny = [count(1) name]', files);
+		expectSame('b = import(§./b.ts§)\ny = b/name', files);
+		expectSame('count = import(§./c.ts§)\ny = [count]', files);
 	});
-	//#endregion noch nicht abgesenkt
+	it('Import einer Datei, die nicht geladen ist', () => {
+		expectLoweredJs('(a) = import(§./b.jul§)', 'const a = undefined;\nvar $$m0 = {};');
+	});
+	it('typisiertes JSON', () => {
+		expectSame('{ "a": [1, -2.5, null, true, "x§"], "class": {} }', {}, 'main.json');
+	});
+	//#endregion Import
+
+	//#region Tests
+	it('test mit seiner Stelle, auch benannt', () => {
+		expectSame('test(§a§ () => assert(§b§ equal(1 1)))\ntest(name = §c§ callback = () => assert(§d§ true))', {}, 'main.test.jul');
+	});
+	it('assert: jede Art, Zwischenwerte zu zeigen', () => {
+		expectSame('f = (a: Integer) => assert(§Zeile§ a.greaterInteger(0))');
+		expectSame('f = (a: Integer) => assert(§Baum§ a.add(1).greaterInteger(0).and(a.equal(2).not()))');
+		expectSame('f = (a: List(Integer) b: List(Integer)) => assert(§Unterschiede§ a.equal(b))');
+		expectSame('f = (a: List(Integer)) => assert(§Einträge§ a.exists((value) => value.equal(1)).and(a.all((value) => value.equal(2))))');
+		expectSame('f = (a: () :> Boolean) => assert(§ohne Werte§ a())');
+		expectSame('f = (a: Boolean) => assert(§selbst der Wert§ a)');
+	});
+	it('assert: die Meldung entsteht nur bei Bedarf, ihre Listenschleife steht in ihr', () => {
+		expectSame('f = (a: List(Text)) => assert(§x (a.map((value) => value).length())§ a.equal(a))');
+	});
+	it('assert mitten im Rumpf und mit Verzweigung in der Bedingung', () => {
+		expectSame('f = (a: Or(Integer Text)) =>\n\tassert(\n\t\t§x§\n\t\ta ?\n\t\t\t[Integer] => true\n\t\t\t[Text] => false\n\t)\n\ta');
+	});
+	it('Zähler: Arme und Schleifenrumpf zählen selbst, Endrekursion nur den Aufruf', () => {
+		expectSame('f = (a: List(Integer)) => a.map((value) => value.add(1))');
+		expectLoweredJs('f = (n: Integer) =>\n\tn ?\n\t\t[0] => n\n\t\t() => f(n.subtract(1))', [
+			'const _coverageCounts = _coverageCounters(\'main.jul\', 15);',
+			'const f = (n) => {',
+			'	_coverageCounts[2]++;',
+			'	while (true) {',
+			'		if (n === 0) {',
+			'			_coverageCounts[10]++;',
+			'			return n;',
+			'		}',
+			'		_coverageCounts[14]++;',
+			'		n = _subtractInteger(n, 1);',
+			'		continue;',
+			'	}',
+			'};',
+		].join('\n'), true, { coverage: true });
+	});
+	//#endregion Tests
+
+	//#region Messinstrumente
+	it('Kopien: Spreads und Builtins, die ihr erstes Argument kopieren', () => {
+		expectLoweredJs('f = (a: [b: Integer] c: Or([] List(Integer))) => [[...a b = 1] [...c 1] a.setField(§b§ 2)]', [
+			'const f = (a, c) => {',
+			'	return [',
+			'		{',
+			'			...globalThis._julCountCopy(\'main.jul:1:dictSpread:param\', a),',
+			'			\'b\': 1,',
+			'		},',
+			'		[',
+			'			...globalThis._julCountCopy(\'main.jul:1:listSpread:param\', c) ?? [],',
+			'			1,',
+			'		],',
+			'		setField(',
+			'			globalThis._julCountCopy(\'main.jul:1:setField:param\', a),',
+			'			`b`,',
+			'			2,',
+			'		),',
+			'	];',
+			'};',
+		].join('\n'), true, { measurements: ['copy'] });
+	});
+	it('Vergleiche: nur die, für die === nicht genügt', () => {
+		expectLoweredJs('f = (a: List(Integer) b: List(Integer)) => [a.equal(b) a.equal(1)]', [
+			'const f = (a, b) => {',
+			'	return [',
+			'		equal(...globalThis._julCountComparison(\'main.jul:1\', a, b)),',
+			'		a === 1,',
+			'	];',
+			'};',
+		].join('\n'), true, { measurements: ['comparison'] });
+	});
+	//#endregion Messinstrumente
+
+	//#region Falten
+	it('Falten: ohne Typen kein Operator und keine Endrekursion, Selbstaufrufe laufen über _createFunction', () => {
+		expectFoldedJs('f = (n) =>\n\tn ?\n\t\t[0] => n\n\t\t() => f(n.subtract(1))', [
+			'let f = (n) => {',
+			'	let $branch1, $branch2;',
+			'	return _branch(',
+		].join('\n'));
+	});
+	it('Falten: equal entscheidet selbst, ob das Ergebnis feststeht', () => {
+		expectFoldedJs('f = (a b) => a.equal(b)', [
+			'let f = (a, b) => {',
+			'	return equal(',
+			'		a,',
+			'		b,',
+			'	);',
+			'};',
+			'f = _createFunction(',
+			'	f,',
+			'	{singleNames: [',
+			'		{name: \'a\'},',
+			'		{name: \'b\'},',
+			'	]},',
+			');',
+			'return f;',
+		].join('\n'));
+	});
+	it('Falten: eine Funktion ohne Definition', () => {
+		const parsed = load('[() => 1]');
+		const list = parsed.checked!.expressions![0] as ParseListLiteral;
+		const js = foldedFunctionLiteralToJs(getFileCheckResult(parsed), list.values[0] as ParseFunctionLiteral);
+		expect(js).to.equal('let _folded$0 = () => {\n\treturn 1;\n};\n_folded$0 = _createFunction(\n\t_folded$0,\n\t{},\n);\nreturn _folded$0;');
+	});
+	//#endregion Falten
 
 	//#region Fehler im Code
 	it('Argument ohne Parameter, das man nicht merkt', () => {
@@ -385,6 +515,19 @@ describe('Zwischendarstellung', () => {
 	});
 	it('Import an falscher Stelle', () => {
 		expectTolerated('a = [import(§./b.jul§) import]');
+	});
+	it('Name schon vor dem Import definiert', () => {
+		expectLoweredJs('(a) = import(§./b.jul§)\na = import(§./c.jul§)', 'const a = undefined;\nvar $$m0 = {};');
+	});
+	it('test und assert ohne eines ihrer Argumente', () => {
+		expectLoweredJs('test(§a§)', 'var $$m0 = undefined;');
+		expectLoweredJs('test(callback = () => [])', 'var $$m0 = undefined;');
+		expectLoweredJs('assert(§a§)', 'var $$m0 = undefined;', false, { assertSource: '' });
+		expectLoweredJs('assert(condition = true)', 'var $$m0 = undefined;', false, { assertSource: '' });
+	});
+	it('Kopien zählen nur mit bekannter Quelle', () => {
+		expectLoweredJs('f = (a: Any) => setField(...a)', 'const f = (a) => {\n\treturn setField(...a ?? []);\n};', true, { measurements: ['copy'] });
+		expectLoweredJs('f = () => setField()', 'const f = () => {\n\treturn setField();\n};', true, { measurements: ['copy'] });
 	});
 	it('Zugriff ohne Schlüssel, Definition ohne Wert, Aufruf mit ungültigen Argumenten', () => {
 		expectTolerated('a = [1]\nb = a/');
@@ -437,8 +580,9 @@ describe('findIrProblems', () => {
 		problems: string[],
 		exports: IrModule['exports'] = [],
 		value?: IrModule['value'],
+		counterIds?: IrModule['counterIds'],
 	) => {
-		const module: IrModule = { statements: statements, exports: exports, value: value };
+		const module: IrModule = { filePath: 'main.jul', statements: statements, exports: exports, value: value, counterIds: counterIds };
 		expect(findIrProblems(module, { isBuiltin: name => Object.hasOwn(builtInSymbols, name) })).to.deep.equal(problems);
 	});
 
@@ -588,6 +732,36 @@ describe('findIrProblems', () => {
 	it('Wert ohne Typ und Lücke', () => {
 		expectProblems([evaluate({ kind: 'constant', type: undefined, value: 1n })], ['constant has no type']);
 		expectProblems([evaluate({ kind: 'missing', type: undefined })], ['missing value']);
+	});
+	it('jeder Zähler genau einmal', () => {
+		const count: IrStatement = { kind: 'count', position: position, counterId: 1 };
+		const counted = evaluate(createFunction({ counterId: 2 }));
+		expectProblems([count, counted], [], [], undefined, [1, 2]);
+		expectProblems([count, count, counted], ['counter 1 is unknown or used twice', 'counter 2 is unknown or used twice'], [], undefined, [1]);
+		expectProblems([count], ['counter 2 is not used'], [], undefined, [1, 2]);
+	});
+	it('Import nur auf oberster Ebene', () => {
+		const importValue: IrExpression = { kind: 'import', type: builtinInteger, path: './b.jul', exportName: undefined };
+		expectProblems([define(importValue)], []);
+		expectProblems([evaluate(createFunction({ body: [returnStatement(importValue)] }))], ['import in a function']);
+	});
+	it('assert merkt sich jeden Wert genau einmal, in der Bedingung', () => {
+		const record = (id: number): IrExpression => ({ kind: 'record', type: builtinInteger, id: id, value: one });
+		const createAssert = (condition: IrExpression, recordedCount: number, message: IrExpression = one): IrStatement =>
+			evaluate({ kind: 'assert', type: builtinEmpty, position: position, condition: condition, recordedCount: recordedCount, message: message, description: {} });
+		const both: IrExpression = { kind: 'list', type: builtinInteger, elements: [record(0), { kind: 'recordIndex', type: builtinInteger, id: 1, value: one }] };
+		expectProblems([createAssert(both, 2)], []);
+		expectProblems([createAssert(both, 1)], ['value 1 is unknown or recorded twice']);
+		expectProblems([createAssert(record(0), 2)], ['value 1 is not recorded']);
+		expectProblems([createAssert(record(0), 1, record(0))], ['value 0 is unknown or recorded twice']);
+		expectProblems([evaluate(record(0))], ['value 0 is unknown or recorded twice']);
+		expectProblems([createAssert(nope, 0, nope)], ['nope is not a builtin', 'nope is not a builtin']);
+	});
+	it('test und Messinstrument', () => {
+		expectProblems([
+			evaluate({ kind: 'registerTest', type: builtinEmpty, position: position, name: nope, callback: nope }),
+			evaluate({ kind: 'measured', type: builtinInteger, measurement: 'copy', site: 'main.jul:1', value: nope }),
+		], ['nope is not a builtin', 'nope is not a builtin', 'nope is not a builtin']);
 	});
 	it('Export ohne Definition', () => {
 		expectProblems([], ['export a is not defined'], [variable]);

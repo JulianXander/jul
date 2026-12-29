@@ -4,6 +4,7 @@ import '../project/node-host.js';
 import { parseCode } from '../parser/parser.js';
 import { checkTypes } from '../checker/checker.js';
 import { syntaxTreeToJs } from './emitter.js';
+import { emitLowered } from './lowered-emitter.js';
 import * as runtime from '../runtime/runtime.js';
 import { _runTests, test } from '../runtime/test-runtime.js';
 import { reportAtCaller, standaloneModule } from '../test-util.js';
@@ -14,26 +15,36 @@ import { reportAtCaller, standaloneModule } from '../test-util.js';
  */
 
 /**
- * Kompiliert den Code mit checkAssertions und liefert f.
+ * Kompiliert den Code mit checkAssertions und liefert f, direkt emittiert und über die Zwischendarstellung.
  */
-function compileF(code: string, sourceCode = code): (...args: unknown[]) => unknown {
+function compileF(code: string, sourceCode = code): { [way in 'direct' | 'lowered']: (...args: unknown[]) => unknown; } {
 	const parsed = parseCode(code, 'dummy.jul');
 	checkTypes(parsed, {});
 	expect(parsed.checked?.errors, 'Typfehler').to.deep.equal([]);
-	const js = syntaxTreeToJs(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule, 'dummy.jul', { checkAssertions: true, sourceCode: sourceCode });
+	const expressions = parsed.checked!.expressions!;
+	const options = { checkAssertions: true, sourceCode: sourceCode };
 	const runtimeNames = Object.keys(runtime);
-	return new Function(...runtimeNames, js + '\nreturn $$m0.f;')(...runtimeNames.map(name => (runtime as { [name: string]: unknown; })[name]));
+	const evaluateF = (js: string): (...args: unknown[]) => unknown =>
+		new Function(...runtimeNames, js + '\nreturn $$m0.f;')(...runtimeNames.map(name => (runtime as { [name: string]: unknown; })[name]));
+	return {
+		direct: evaluateF(syntaxTreeToJs(parsed.checkResult!, expressions, standaloneModule, 'dummy.jul', options)),
+		lowered: evaluateF(emitLowered(parsed.checkResult!, expressions, standaloneModule, options).js),
+	};
 }
 
 /** Was jul test für einen Test meldet, der f aufruft. undefined, wenn er besteht. */
 function getFailure(code: string, args: unknown[]): string | undefined {
-	const f = compileF(code);
-	let failure: string | undefined;
-	test('a', () => f(...args));
+	const { direct, lowered } = compileF(code);
+	const failures: (string | undefined)[] = [];
+	test('direkt', () => direct(...args));
+	test('über die Zwischendarstellung', () => lowered(...args));
 	_runTests(result => {
-		failure = result.failure;
+		failures.push(result.failure);
 	});
-	return failure;
+	const [directFailure, loweredFailure] = failures;
+	expect(failures).to.have.length(2);
+	expect(loweredFailure).to.equal(directFailure);
+	return directFailure;
 }
 
 const expectFailure = reportAtCaller((code: string, args: unknown[], failure: string) => {
@@ -116,7 +127,8 @@ describe('Meldung eines assert: Baum', () => {
     say(1).equal(2)                     →  false
       say(1)                            →  1
     say(3).equal(3)                     →  <not evaluated>`);
-		expect(calls).to.deep.equal([1]);
+		// f läuft auf beiden Wegen je einmal.
+		expect(calls).to.deep.equal([1, 1]);
 	});
 	it('or zeigt alle Teile', () => {
 		expectFailure(`f = (x: Integer) =>
@@ -392,7 +404,8 @@ describe('Meldung eines assert: Ablauf', () => {
 		};
 		getFailure(`f = (say: (value: Integer) :> Integer) =>
 	assert(§m§ or(say(1).equal(2) say(3).add(say(4)).equal(8)))`, [say]);
-		expect(calls).to.deep.equal([1, 3, 4]);
+		// f läuft auf beiden Wegen je einmal.
+		expect(calls).to.deep.equal([1, 3, 4, 1, 3, 4]);
 	});
 	it('ein assert in einer aufgerufenen Funktion stört die Werte nicht', () => {
 		expectFailure(`g = (y: Integer) =>
@@ -422,16 +435,19 @@ f = (xs: List(Integer)) =>
       value           →  1`);
 	});
 	it('ein geänderter Quelltext stört den Emit nicht', () => {
-		const f = compileF(`f = (x: Integer) =>
+		const { direct, lowered } = compileF(`f = (x: Integer) =>
 	assert(§m§ x.equal(4))`, '');
-		expect(() => f(3)).to.throw('assert failed: m');
+		expect(() => direct(3)).to.throw('assert failed: m');
+		expect(() => lowered(3)).to.throw('assert failed: m');
 	});
 	it('ohne jul test stehen die Werte in der Exception', () => {
-		const f = compileF(`f = (x: Integer) =>
+		const { direct, lowered } = compileF(`f = (x: Integer) =>
 	assert(§x ist nicht 3§ x.equal(3).not())`);
-		expect(() => f(3)).to.throw(`assert failed: x ist nicht 3 (dummy.jul:2:2)
+		const failure = `assert failed: x ist nicht 3 (dummy.jul:2:2)
   x.equal(3).not()  →  false
     x.equal(3)      →  true
-      x             →  3`);
+      x             →  3`;
+		expect(() => direct(3)).to.throw(failure);
+		expect(() => lowered(3)).to.throw(failure);
 	});
 });

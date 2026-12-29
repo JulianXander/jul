@@ -717,7 +717,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 
 ## Zwischenwerte in der Meldung eines `assert`
 
-- **24.12.2026, angenommen** (umgesetzt, `emitter/assert-values.ts`, `_assert` in `runtime.ts`).
+- **24.12.2026, angenommen** (umgesetzt, `lowering/assert-values.ts`, `_assert` in `runtime.ts`).
 - **Anlass:** Jul-Finding 87 in yugioh. Die Meldung nannte nur den äußersten Aufruf mit seinen
   Argumenten: `not(true) returned false` bei `x.equal(3).not()`, bei `and` und `or` gar keine Werte.
   In einem Build mit `checkAssertions` (Fuzz) enthielt die Exception nie Werte.

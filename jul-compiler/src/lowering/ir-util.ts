@@ -11,6 +11,7 @@ export function getOperands(expression: IrExpression): readonly IrExpression[] {
 		case 'functionType':
 		case 'listBuilder':
 		case 'builtList':
+		case 'import':
 		case 'missing':
 			return [];
 		case 'text':
@@ -39,7 +40,14 @@ export function getOperands(expression: IrExpression): readonly IrExpression[] {
 		case 'test':
 		case 'unmatched':
 		case 'lazyType':
+		case 'record':
+		case 'recordIndex':
+		case 'measured':
 			return [expression.value];
+		case 'registerTest':
+			return [expression.name, expression.callback];
+		case 'assert':
+			return [expression.condition, expression.message];
 	}
 }
 
@@ -52,12 +60,17 @@ function getValue(element: IrExpression | { readonly kind: 'spread'; readonly va
 
 /**
  * Lässt sich nicht merken, wann und ob der Ausdruck ausgewertet wird? Werte und Bindungen ändern sich in JUL nicht, nur ein
- * Aufruf kann etwas bewirken.
+ * Aufruf kann etwas bewirken, und was für Tests und Messungen dazukommt.
  */
 export function hasNoEffect(expression: IrExpression): boolean {
 	switch (expression.kind) {
 		case 'call':
 		case 'match':
+		case 'registerTest':
+		case 'assert':
+		case 'record':
+		case 'recordIndex':
+		case 'measured':
 			return false;
 		case 'lazyType':
 			// Läuft hier noch nicht.
