@@ -62,12 +62,14 @@ Wegwerf-Skript auf dem Syntaxbaum, Mutanten nur in Funktionen, die ein Test ausf
 | Grenze (`a > b` zu `a + 1 > b`) | 1 | 7 | 9 |
 | **Summe** | **11** | **62** | **29** |
 
-Die 29 Überlebenden, eingeordnet nach dem Quelltext, nur zwei davon nachgestellt:
+Die 29 Überlebenden. Die Testlücken sind mit einem Test belegt, den nur der Mutant rot macht, der Rest ist nach dem
+Quelltext eingeordnet:
 
-- **8 Testlücken** in den Spielregeln, z.B. „One for One“ ohne Level 1 Monster in Hand und Deck, der Grenzwert
-  einer Bedingung „mindestens x ATK“ oder ein Kampfschutz, wenn davor eine Zone leer ist.
+- **7 Testlücken** in den Spielregeln, z.B. der Grenzwert bei „höchstens Level 1“ (getestet war nur Level 4) oder
+  ein Kampfschutz, wenn davor eine Zone leer ist.
 - **10 in der KI**: Sie ändern meist die Spielstärke, nicht die Regeln.
-- **7 ohne Wirkung**, vor allem Grenzen: Der Gleichstand ist schon vorher behandelt, oder der Schaden ist dann 0.
+- **8 ohne Wirkung**, vor allem Grenzen: Der Gleichstand ist schon vorher behandelt, der Schaden ist dann 0, oder
+  keine Karte hat den Wert, der den Unterschied macht.
 - **4 unklar**, das verlangt Wissen über das Spiel.
 
 In `deck-logic.jul` überlebten 8 von 74, davon 7 ohne Wirkung und eine Lücke (Side Deck mit genau 15 Karten).
@@ -75,11 +77,11 @@ In `deck-logic.jul` überlebten 8 von 74, davon 7 ohne Wirkung und eine Lücke (
 Was daraus folgt:
 
 - **Es lohnt sich.** Der wertvollste Fund war kein fehlender Test, sondern ein zu lockerer: Szenarien, die einen
-  Fehler erwarten, nehmen jeden Fehler an. Ohne die Prüfung der LP-Kosten war die Aktivierung erlaubt und brach
-  erst an einer verletzten Invariante ab, der Test blieb grün. So prüfen 285 Szenarien, derzeit alle aus dem
-  richtigen Grund grün. Coverage zeigt so etwas nicht.
+  Fehler erwarten, nahmen jeden Fehler an. Ohne die Prüfung der LP-Kosten war die Aktivierung erlaubt und brach
+  erst an einer verletzten Invariante ab, der Test blieb grün. So prüften 285 Szenarien, alle aus dem richtigen
+  Grund grün, jetzt verlangen sie die Ablehnung des Inputs. Coverage zeigt so etwas nicht.
 - **Der Checker sortiert weniger vor als gedacht:** 11 von 102, fast nur entfernte Zweige.
-- **Grenzen überleben am häufigsten**, in den Regeln waren 4 von 6 ohne Wirkung. „Bedingung umdrehen“
+- **Grenzen überleben am häufigsten**, in den Regeln waren 5 von 6 ohne Wirkung. „Bedingung umdrehen“
   ist zu grob und findet kaum etwas.
 - **Ordner ausschließen:** Ein Drittel der Überlebenden steckt in der KI und übertönt den Rest.
 - **Laufzeit:** 102 Mutanten in 337 s mit 9 Prozessen, während die zweite Stichprobe mit 4 Prozessen lief. Ein
