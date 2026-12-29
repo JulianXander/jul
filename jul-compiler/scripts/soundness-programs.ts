@@ -91,7 +91,10 @@ const rationalKind: Kind = { name: 'rational' };
 const textKind: Kind = { name: 'text' };
 const booleanKind: Kind = { name: 'boolean' };
 const scalarKinds = [integerKind, integerKind, floatKind, rationalKind, textKind, booleanKind];
-const sampleTexts = ['', 'a', 'b', 'c', 'A', '12', '-3', 'x1', '1.5'];
+/** Die letzten beiden haben in JS-Literalen eine eigene Bedeutung. */
+const sampleTexts = ['', 'a', 'b', 'c', 'A', '12', '-3', 'x1', '1.5', '${1}', '\\\'`'];
+/** class ist in JS als Variable verboten, als Feld erlaubt. */
+const fieldNames = ['a', 'class', 'c'];
 const parameterNames = ['p', 'q', 'r'];
 
 /** Skalare Typen ohne Einschränkung: Auf sie passt fast jeder Ausdruck ihrer Art. */
@@ -257,7 +260,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 				};
 			},
 			() => {
-				const fields = ['a', 'b', 'c'].slice(0, 1 + int(2)).map((name, index) =>
+				const fields = fieldNames.slice(0, 1 + int(2)).map((name, index) =>
 					({ name: name, type: createInner(), isOptional: index > 0 && chance(0.25) }));
 				return {
 					code: `[${fields.map(field => `${field.name}${field.isOptional ? '?' : ''}: ${field.type.code}`).join(' ')}]`,
@@ -272,7 +275,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 				return {
 					code: `Dictionary(${element.code})`,
 					kind: dictionaryOf(element.kind),
-					createValue: () => recordValue(['a', 'b', 'c', 'x']
+					createValue: () => recordValue([...fieldNames, 'x']
 						.filter((_name, index) => !index || chance(0.5))
 						.map(name => [name, element.createValue()])),
 				};
@@ -559,7 +562,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 						() => call('setField', inner(kind), text(), inner(element)),
 						() => call('removeField', inner(kind), text()),
 						() => call('mapDictionary', dictionary(), overFields(source, element)),
-						() => `[...${inner(kind)} b = ${inner(element)}]`,
+						() => `[...${inner(kind)} class = ${inner(element)}]`,
 						() => call('toDictionary', list(), overElements(source, textKind), overElements(source, element)),
 					];
 				case 'empty':
@@ -629,6 +632,27 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		];
 	}
 
+	/** Das Destructuring einer Variablen mit bekannten Feldern oder Positionen. undefined, wenn es keine gibt. */
+	function createDestructuring(prefix: string, variables: Variable[]): { line: string; variables: Variable[]; } | undefined {
+		const sources = variables.flatMap(({ code, kind }) => {
+			if (kind.name === 'record') {
+				return [{ code: code, elements: Object.entries(kind.fields).map(([name, field]) => ({ source: ` = ${name}`, kind: field })) }];
+			}
+			return kind.name === 'list' && kind.positions
+				? [{ code: code, elements: kind.positions.map(element => ({ source: '', kind: element })) }]
+				: [];
+		});
+		if (!sources.length) {
+			return undefined;
+		}
+		const { code, elements } = pick(sources);
+		const names = elements.map((_element, index) => `${prefix}e${index}`);
+		return {
+			line: `(${elements.map((element, index) => names[index]! + element.source).join(' ')}) = ${code}`,
+			variables: elements.map((element, index) => ({ code: names[index]!, kind: element.kind })),
+		};
+	}
+
 	function createBody(parameters: Variable[]): string[] {
 		const lines: string[] = [];
 		const definitions: Variable[] = [];
@@ -641,6 +665,14 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 			const variables = [...parameters, ...definitions];
 			const kind = createKind();
 			const name = `d${index}`;
+			if (chance(0.15)) {
+				const destructuring = createDestructuring(name, variables);
+				if (destructuring) {
+					lines.push(destructuring.line);
+					definitions.push(...destructuring.variables);
+					return;
+				}
+			}
 			if (chance(0.35)) {
 				lines.push(...createBranching(`${name} = `, parameters, variables, own => createExpression(own, kind, 1), false));
 			}

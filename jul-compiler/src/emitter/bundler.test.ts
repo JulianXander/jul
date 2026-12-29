@@ -199,6 +199,27 @@ describe('Bundler', () => {
 			}, 'node');
 			expect(runNodeBundle(js)).to.deep.equal({ b: 1, x: 2 });
 		});
+		it('Definition mit reserviertem JS-Namen als Feld des Moduls', () => {
+			const js = bundleJs({
+				'main.jul': 'b = import(§./b.jul§)\nx = b/class',
+				'b.jul': 'class = 1',
+			}, 'node');
+			expect(runNodeBundle(js)).to.deep.equal({ b: { class: 1 }, x: 1 });
+		});
+		it('Destructuring-Import mit reserviertem JS-Namen', () => {
+			const js = bundleJs({
+				'main.jul': '(class) = import(§./b.jul§)\nclass',
+				'b.jul': 'class = 1',
+			}, 'node');
+			expect(runNodeBundle(js)).to.equal(1);
+		});
+		it('Destructuring-Import aus TypeScript mit Namen, der nur bei uns reserviert ist', () => {
+			const js = bundleJs({
+				'main.jul': '(float) = import(§./util.ts§)\nfloat',
+				'util.ts': 'export const float: string = "a";',
+			}, 'node');
+			expect(runNodeBundle(js)).to.equal('a');
+		});
 		it('JSON-Import', () => {
 			const js = bundleJs({
 				'main.jul': 'a = import(§./data.json§)',

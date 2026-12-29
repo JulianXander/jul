@@ -2039,6 +2039,24 @@ describe('Emitter Branching als Anweisung und _', () => {
 		].join('\n');
 		expect(runEmitted(code, 'result')).to.equal(2);
 	});
+	it('Destructuring von Empty ergibt Empty, wie der Feldzugriff', () => {
+		const f = runEmitted([
+			'f = (m: Or([] [a: Integer])) =>',
+			'	(a) = m',
+			'	a',
+		].join('\n'), 'f') as Function;
+		expect(f(undefined)).to.equal(undefined);
+		expect(f({ a: 1 })).to.equal(1);
+	});
+	it('Destructuring eines Felds, das wie ein JS-Schlüsselwort heißt', () => {
+		const code = [
+			'f = (m: [class: Integer delete: Integer]) =>',
+			'	(class other = delete) = m',
+			'	[class other]',
+			'result = f([class = 1 delete = 2])',
+		].join('\n');
+		expect(runEmitted(code, 'result')).to.deep.equal([1, 2]);
+	});
 	it('_ als Parameter eines Callbacks', () => {
 		const code = 'result = [5 6].map((_ index) => index)';
 		expect(runEmitted(code, 'result')).to.deep.equal([1, 2]);
@@ -2651,7 +2669,7 @@ describe('Emitter Modul im Bundle', () => {
 		expectBundleEmit('a = 1\n_ = a', 'const a = 1;\na;\nvar $$m1 = { a };');
 	});
 	it('reservierter Name wird maskiert', () => {
-		expectBundleEmit('class = 1', 'const _class = 1;\nvar $$m1 = { _class };');
+		expectBundleEmit('class = 1', 'const _class = 1;\nvar $$m1 = { class: _class };');
 	});
 	it('ohne Import der Runtime', () => {
 		const { js, runtimeNames } = emitBundled('a = log(1)');

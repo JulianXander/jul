@@ -1134,6 +1134,12 @@ describe('Mehrzeiliger Funktionskopf', () => {
 			expressionCount: 2,
 		});
 	});
+	it('B3b => ohne Rumpf, im Block nur ein Kommentar mit einer Warnung', () => {
+		expectMultilineHead('g = (a: Integer) =>\n\t#note\nx = 1', {
+			errors: [{ code: ErrorCode.unknownDirective, row: 1 }, { code: ErrorCode.expectedExpression, row: 0 }],
+			expressionCount: 2,
+		});
+	});
 	it('B4 => mit eingerücktem Rumpf', () => {
 		expectMultilineHead('g = (a: Integer) =>\n\ta');
 	});

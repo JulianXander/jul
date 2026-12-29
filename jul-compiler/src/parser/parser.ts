@@ -48,7 +48,7 @@ import {
 	last,
 	mapNonEmpty,
 } from '../util.js';
-import { CompilerError, ErrorCode, Positioned } from '../compiler-errors.js';
+import { CompilerError, ErrorCode, errorInfos, Positioned } from '../compiler-errors.js';
 import { getCommentDirectiveError, isDirectiveCommentText, parseIgnoreComments } from './comment-directives.js';
 import { parseTsCode } from './typescript-parser.js';
 import {
@@ -3418,8 +3418,9 @@ function blockOperandParser(
 	const errors = result.hasParsed
 		? [...(result.errors ?? [])]
 		: [];
-	// Hat der Block nur fehlerhafte Zeilen, ist expectedExpression ein Folgefehler.
-	if (!errors.length && reportMissingOperand) {
+	// Hat der Block nur fehlerhafte Zeilen, ist expectedExpression ein Folgefehler. Eine Warnung, etwa zu einem
+	// Kommentar, ersetzt den Fehler nicht.
+	if (reportMissingOperand && !errors.some(error => errorInfos[error.code].severity === 'error')) {
 		errors.push({
 			code: ErrorCode.expectedExpression,
 			message: `expression expected after ${arrow}`,

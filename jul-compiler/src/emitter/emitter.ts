@@ -35,6 +35,8 @@ import { getAssertCallArguments, getCheckedEscapableName, getJunction, getTestCa
 import { BranchDispatch, BranchTest, getBranchDispatch, LiteralValue, ValueKind } from '../checker/branch-dispatch.js';
 import { containsPlaceholder, getIntegerHull, isFunctionType, isParametersType, isProvenSubtype, isTypePlaceholder, resolveAlias, typesOverlap, typeToString, readValueAsType, createNormalizedUnionType, type IntegerHull } from '../checker/type-algebra.js';
 import { AssertValues, getAssertValues } from './assert-values.js';
+import { escapeStringForBacktickJs, fractionToJs, integerToJs, markerEnd, markerStart, maxSafeBigInt, regexSourceToJs, stringToJs } from './js-text.js';
+import { floatArithmeticOperators, getIntegerOperationBounds, integerArithmeticOperators, type IntegerHelper, isSafeIntegerHull, maxJsLength, mayProduceNegativeZero, primitiveType } from './js-operators.js';
 import { classifyCopySource, copyingBuiltinNames } from './copy-sites.js';
 
 const runtimeKeys = Object.keys(runtime);
@@ -118,14 +120,6 @@ const countCopies = typeof process !== 'undefined'
 const countComparisons = typeof process !== 'undefined'
 	&& process.env['JUL_COUNT_COMPARISONS'] === '1';
 //#region source map
-
-/**
- * Die Steuerzeichen kommen in gültigem JS nur in String- und Template-Literalen vor, und deren
- * Inhalt escapen escapeStringForBacktickJs/escapeStringForSingleQuoteJs. Ein Markerzeichen im
- * erzeugten JS stammt also immer von sourcePositionMarkerJs.
- */
-const markerStart = '\u0001';
-const markerEnd = '\u0002';
 
 /**
  * Zuordnung einer Stelle im erzeugten JS zu einer Stelle im Quelltext, alles 0-basiert.
@@ -316,10 +310,6 @@ function jsonValueToJsExpression(value: JsonValue | null, runtimeNames: Set<stri
 	}
 }
 
-function fractionToJs(numerator: runtime.RuntimeInteger, denominator: runtime.RuntimeInteger): string {
-	return `/*#__PURE__*/ new _Fraction(${integerToJs(runtime._toBigInt(numerator))}, ${integerToJs(runtime._toBigInt(denominator))})`;
-}
-
 /**
  * Wie syntaxTreeToJs, dazu je Statement (Top-Level-Ausdruck, Ausdruck in einem Funktionsrumpf) die
  * Zuordnung seines Anfangs zur Quellposition, für die Source Map, und die verwendeten
@@ -422,15 +412,21 @@ function isImportStatement(expression: ParseExpression): boolean {
 
 /**
  * Die Bindung einer Datei mit Definitionen: ein Objekt aller Definitionen auf oberster Ebene, unter
- * ihrem maskierten Namen.
+ * ihrem JUL-Namen. Maskiert ist nur die Variable, als Feld ist in JS jeder Name erlaubt.
  */
 function bundleDefinitionsJs(moduleJs: string, expressions: ParseExpression[]): string {
-	const namesJs = expressions.flatMap(expression =>
-		expression.type === 'definition' && expression.name.name !== discardName && !expression.repeatsName
-			? [escapeReservedJsVariableName(expression.name.name)]
-			: []);
-	return namesJs.length
-		? `var ${moduleJs} = { ${namesJs.join(', ')} };`
+	const fieldsJs = expressions.flatMap(expression => {
+		if (expression.type !== 'definition' || expression.name.name === discardName || expression.repeatsName) {
+			return [];
+		}
+		const name = expression.name.name;
+		const nameJs = escapeReservedJsVariableName(name);
+		return [nameJs === name
+			? name
+			: `${name}: ${nameJs}`];
+	});
+	return fieldsJs.length
+		? `var ${moduleJs} = { ${fieldsJs.join(', ')} };`
 		: `var ${moduleJs} = {};`;
 }
 
@@ -755,10 +751,8 @@ function expressionToJsUnhoisted(
 			const assignments = fields.map(singleName => {
 				const { name, source, index } = singleName;
 				const nameString = name.name;
-				const sourceString = source?.name ?? nameString;
 				const nameJs = escapeReservedJsVariableName(nameString);
-				const sourceJs = escapeReservedJsVariableName(sourceString);
-				const valueJs = `_isArray ? _temp[${index}] : _temp.${sourceJs}`;
+				const valueJs = `_isArray ? _temp[${index}] : _temp?.${source?.name ?? nameString}`;
 				return `${nameJs} = ${valueJs};`;
 			}).join(delimiterJs);
 			return `${declarations}${delimiterJs}{${delimiterJs}const _temp = ${expressionToJs(checkResult, value, indent)};${delimiterJs}const _isArray = Array.isArray(_temp);${delimiterJs}${assignments}${delimiterJs}}`;
@@ -975,7 +969,7 @@ function importFieldsJs(
 			return getDefinitionJs(nameJs, 'undefined');
 		}
 		const sourceName = field.source?.name ?? name;
-		const fieldJs = `${module.js}.${escapeReservedJsVariableName(sourceName)}`;
+		const fieldJs = `${module.js}.${sourceName}`;
 		const spec = moduleType && getTsConversionSpec(getModuleFieldType(moduleType, sourceName), new Set());
 		return getDefinitionJs(nameJs, spec
 			? `_fromTs(${fieldJs}, ${JSON.stringify(spec)})`
@@ -2463,9 +2457,6 @@ function getEqualForm(checkResult: CheckResult, call: ParseFunctionCall): EqualF
 		: undefined;
 }
 
-/** Zur Laufzeit kein Objekt und keine Funktion: Zwei Werte sind genau dann gleich, wenn === es sagt. */
-const primitiveType = createNormalizedUnionType([builtinEmpty, builtinBoolean, builtinText, builtinInteger, builtinFloat]);
-
 /** Laut Typ sicher Empty, Boolean, Text, Integer oder Float. */
 function isPrimitiveTyped(checkResult: CheckResult, expression: ParseExpression): boolean {
 	const typeInfo = getTypeInfo(checkResult, expression);
@@ -2550,24 +2541,6 @@ function getBuiltinOperands(call: ParseFunctionCall, name: string, maxOperands: 
 //#region Integer-Arithmetik
 
 /**
- * Ein Integer-Literal in kanonischer Darstellung: number im sicheren Bereich, sonst bigint
- * (docs/integer-darstellung.md).
- */
-function integerToJs(value: bigint): string {
-	return value <= maxSafeBigInt && value >= -maxSafeBigInt
-		? `${value}`
-		: `${value}n`;
-}
-
-const maxSafeBigInt = BigInt(Number.MAX_SAFE_INTEGER);
-
-const integerArithmeticOperators: { readonly [functionName: string]: { helperJs: string; minOperands: number; maxOperands: number; } | undefined; } = {
-	add: { helperJs: '_addInteger', minOperands: 1, maxOperands: Infinity },
-	multiply: { helperJs: '_multiplyInteger', minOperands: 1, maxOperands: Infinity },
-	subtract: { helperJs: '_subtractInteger', minOperands: 2, maxOperands: 2 },
-};
-
-/**
  * add, subtract und multiply sind in der Runtime generisch über Rational (Integer oder Fraction), add und multiply
  * variadisch. Sind alle Operanden laut Typ Integer, genügt der Integer-Helfer der Runtime (_addInteger usw.): Er
  * rechnet im sicheren Bereich mit number und weicht nur bei Überlauf auf bigint aus
@@ -2642,7 +2615,7 @@ interface EmittedIntegerOperand {
  * sind beide number und das Ergebnis ist es auch: dann der JS-Operator ohne Prüfung, sonst der Helfer.
  */
 function integerOperationToJs(
-	operator: { helperJs: string; },
+	operator: { helperJs: IntegerHelper; },
 	left: EmittedIntegerOperand,
 	right: EmittedIntegerOperand,
 ): EmittedIntegerOperand {
@@ -2672,8 +2645,6 @@ function integerOperationToJs(
 				isPrimary: true,
 				bounds: bounds,
 			};
-		default:
-			throw new Error('unexpected integer helper: ' + operator.helperJs);
 	}
 }
 
@@ -2688,58 +2659,6 @@ function getExpressionIntegerHull(checkResult: CheckResult, expression: ParseExp
 		: {};
 }
 
-/** JS-Arrays und -Strings haben höchstens 2^32 - 1 Elemente. */
-const maxJsLength = 4294967295n;
-
-function getIntegerOperationBounds(helperJs: string, left: IntegerHull, right: IntegerHull): IntegerHull {
-	switch (helperJs) {
-		case '_addInteger':
-			return {
-				min: left.min !== undefined && right.min !== undefined ? left.min + right.min : undefined,
-				max: left.max !== undefined && right.max !== undefined ? left.max + right.max : undefined,
-			};
-		case '_subtractInteger':
-			return {
-				min: left.min !== undefined && right.max !== undefined ? left.min - right.max : undefined,
-				max: left.max !== undefined && right.min !== undefined ? left.max - right.min : undefined,
-			};
-		case '_multiplyInteger': {
-			if (left.min === undefined
-				|| left.max === undefined
-				|| right.min === undefined
-				|| right.max === undefined) {
-				return {};
-			}
-			const products = [
-				left.min * right.min,
-				left.min * right.max,
-				left.max * right.min,
-				left.max * right.max,
-			];
-			return {
-				min: products.reduce((first, second) => second < first ? second : first),
-				max: products.reduce((first, second) => second > first ? second : first),
-			};
-		}
-		default:
-			return {};
-	}
-}
-
-function isSafeIntegerHull(bounds: IntegerHull): boolean {
-	return bounds.min !== undefined
-		&& bounds.max !== undefined
-		&& bounds.min >= -maxSafeBigInt
-		&& bounds.max <= maxSafeBigInt;
-}
-
-/** Ein Produkt ist -0, wenn ein Faktor 0 und der andere negativ ist. Nur mit bekannten Grenzen aufrufen. */
-function mayProduceNegativeZero(left: IntegerHull, right: IntegerHull): boolean {
-	const containsZero = (bounds: IntegerHull) => bounds.min! <= 0n && bounds.max! >= 0n;
-	return (containsZero(left) && right.min! < 0n)
-		|| (containsZero(right) && left.min! < 0n);
-}
-
 /** Laut Typ sicher ein Integer. */
 function isIntegerTyped(checkResult: CheckResult, expression: ParseExpression): boolean {
 	const typeInfo = getTypeInfo(checkResult, expression);
@@ -2749,13 +2668,6 @@ function isIntegerTyped(checkResult: CheckResult, expression: ParseExpression): 
 //#endregion Integer-Arithmetik
 
 //#region Float-Arithmetik
-
-const floatArithmeticOperators: { readonly [functionName: string]: { operatorJs: string; maxOperands: number; } | undefined; } = {
-	addFloat: { operatorJs: '+', maxOperands: Infinity },
-	multiplyFloat: { operatorJs: '*', maxOperands: Infinity },
-	subtractFloat: { operatorJs: '-', maxOperands: 2 },
-	divideFloat: { operatorJs: '/', maxOperands: 2 },
-};
 
 /**
  * Eine Float-Rechnung wird zum JS-Operator. Geprüft wird nur, wenn sie laut Rückgabetyp überlaufen kann, und auch bei
@@ -3289,12 +3201,7 @@ function parametersToJs(checkResult: CheckResult, parameters: ParseParameterFiel
 	return dictionaryToJs(parametersFieldsJs, indent);
 }
 
-/**
- * Ein gültiges Pattern ohne Interpolation wird ein JS-Regex-Literal. Immer mit Flag u: Text ist eine Folge von
- * Codepoints, ohne das Flag passte . auf ein halbes Zeichen. Ein ungültiges (vom Checker
- * gemeldet) wird new RegExp, als Literal wäre es ein Syntaxfehler im ganzen Bundle. Mit Interpolation
- * setzt die Runtime das Pattern zusammen, bei unbekannten Gruppen ohne zu werfen.
- */
+/** Mit Interpolation setzt die Runtime das Pattern zusammen, bei unbekannten Gruppen ohne zu werfen. */
 function regexLiteralToJs(checkResult: CheckResult, regexLiteral: ParseTextLiteral, indent: number): string {
 	const strings: string[] = [''];
 	const patternsJs: string[] = [];
@@ -3316,35 +3223,7 @@ function regexLiteralToJs(checkResult: CheckResult, regexLiteral: ParseTextLiter
 			: '_tryCreateRegex';
 		return `${helper}([${strings.map(stringToJs).join(', ')}], [${patternsJs.join(', ')}])`;
 	}
-	const source = strings[0]!;
-	try {
-		new RegExp(source, 'u');
-	}
-	catch {
-		return `new RegExp(${stringToJs(source)}, 'u')`;
-	}
-	return source
-		? `/${escapeRegexLiteralSlashes(source)}/u`
-		// Zwei Schrägstriche wären ein Kommentar
-		: '/(?:)/u';
-}
-
-/**
- * Ein / außerhalb eines Escapes beendete das Literal. \/ ist überall ein Identitäts-Escape, auch mit Flag u und
- * auch in einer Zeichenklasse, und source bleibt gleich.
- */
-function escapeRegexLiteralSlashes(source: string): string {
-	let escaped = '';
-	for (let index = 0; index < source.length; index++) {
-		const character = source[index]!;
-		if (character === '\\') {
-			escaped += character + (source[index + 1] ?? '');
-			index++;
-			continue;
-		}
-		escaped += character === '/' ? '\\/' : character;
-	}
-	return escaped;
+	return regexSourceToJs(strings[0]!);
 }
 
 function textLiteralToJs(checkResult: CheckResult, stringLiteral: ParseTextLiteral, indent: number): string {
@@ -3400,31 +3279,6 @@ function countCopyJs(valueJs: string, source: ParseExpression, copyExpression: P
 	const category = classifyCopySource(source, copyExpression);
 	const site = `${sourceFilePath}:${copyExpression.startRowIndex + 1}:${kind}:${category}`;
 	return `globalThis._julCountCopy(${stringToJs(site)}, ${valueJs})`;
-}
-
-function escapeStringForBacktickJs(value: string): string {
-	return escapeSourceMapMarkers(value
-		.replaceAll('\\', '\\\\')
-		.replaceAll('`', '\\`'));
-}
-
-function escapeStringForSingleQuoteJs(value: string): string {
-	return escapeSourceMapMarkers(value
-		.replaceAll('\\', '\\\\')
-		.replaceAll('\'', '\\\''));
-}
-
-/**
- * Nach dem Escapen der Backslashes, sonst würde der Backslash der Escape-Sequenz verdoppelt.
- */
-function escapeSourceMapMarkers(escapedValue: string): string {
-	return escapedValue
-		.replaceAll(markerStart, '\\u0001')
-		.replaceAll(markerEnd, '\\u0002');
-}
-
-function stringToJs(value: string): string {
-	return `'${escapeStringForSingleQuoteJs(value)}'`;
 }
 
 //#region assert
