@@ -34,6 +34,8 @@ interface Finding {
 
 type WorkerRequest = { path: string; code: string; };
 type WorkerResponse = Finding | undefined;
+/** Erste Nachricht des Workers: Alle Module sind geladen, ab hier zählt die Zeit einer Eingabe. */
+type WorkerReady = 'ready';
 
 //#endregion Typen
 
@@ -110,6 +112,7 @@ if (!isMainThread) {
 	parentPort!.on('message', (request: WorkerRequest) => {
 		parentPort!.postMessage(checkInput(files, request));
 	});
+	parentPort!.postMessage('ready' satisfies WorkerReady);
 }
 
 //#endregion Worker
@@ -223,7 +226,23 @@ function findJulFiles(folder: string): string[] {
 	});
 }
 
-/** Ein Worker, der nach einem Timeout ersetzt wird. Das Starten kostet, weil der Checker die core-lib lädt. */
+/**
+ * Startet einen Worker und wartet, bis er bereit ist. Das dauert, weil der Checker die core-lib lädt, und
+ * zählt nicht zum Timeout: Sonst wäre die erste Eingabe auf einem langsamen Rechner immer ein Hang.
+ * Scheitert schon das Laden, liegt es nicht an einer Eingabe, der Fuzzer bricht ab.
+ */
+function startWorker(files: { [path: string]: string; }): Promise<Worker> {
+	const worker = new Worker(new URL(import.meta.url), { workerData: files });
+	return new Promise<Worker>((resolvePromise, reject) => {
+		worker.once('error', reject);
+		worker.once('message', (_message: WorkerReady) => {
+			worker.off('error', reject);
+			resolvePromise(worker);
+		});
+	});
+}
+
+/** Ein Worker, der nach einem Timeout ersetzt wird. */
 class Runner {
 	private worker: Worker | undefined;
 
@@ -232,8 +251,8 @@ class Runner {
 		private readonly timeout: number,
 	) { }
 
-	run(request: WorkerRequest): Promise<WorkerResponse> {
-		const worker = this.worker ??= new Worker(new URL(import.meta.url), { workerData: this.files });
+	async run(request: WorkerRequest): Promise<WorkerResponse> {
+		const worker = this.worker ??= await startWorker(this.files);
 		return new Promise<WorkerResponse>(resolvePromise => {
 			const timer = setTimeout(() => {
 				cleanup();
