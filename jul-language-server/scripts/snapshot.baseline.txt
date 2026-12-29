@@ -29,7 +29,7 @@ semanticTokens
   5: 2+2 property(declaration,readonly)
   6: 3+3 function(defaultLibrary,impure)
   10: 1+1 variable(readonly)
-  12: 1+1 variable(readonly) 3+2 property(readonly)
+  12: 1+1 variable(declaration,readonly) 5+1 variable(readonly) 7+2 property(readonly)
   14: 1+6 type(declaration)
   16: 2+6 property(declaration,readonly) 10+7 type(defaultLibrary)
   17: 2+14 property(declaration,readonly) 18+4 type(defaultLibrary)
@@ -42,7 +42,7 @@ semanticTokens
   33: 1+7 variable(declaration,readonly) 10+6 type
   37: 2+6 property(declaration,readonly)
   40: 1+4 function
-  46: 1+4 function
+  46: 1+1 function(declaration) 5+4 function
   49: 1+4 function
   1:3 hover: kein
   1:3 definition: kein
@@ -60,10 +60,10 @@ semanticTokens
   8:1 definition: kein
   8:1 completion: n=0 
   8:1 signatureHelp: kein
-  12:3 hover: ```jul 4 ``` f1 desc
-  12:3 definition: autocomplete.jul:3:2
-  12:3 completion: n=144 a,MyType,myFn
-  12:3 signatureHelp: kein
+  12:5 hover: ```jul [ f1: 4 f2: §asdf§ f3: () ~> 4 ] ```
+  12:5 definition: autocomplete.jul:1:1
+  12:5 completion: n=144 a,MyType,myFn
+  12:5 signatureHelp: kein
   16:9 hover: kein
   16:9 definition: kein
   16:9 completion: n=144 a,MyType,myFn
@@ -126,31 +126,31 @@ symbols
       keine
   multiLineList kind=14 22:1
     keine
-  a kind=13 35:2
+  a kind=13 35:6
     keine
-  b kind=13 35:4
+  b kind=13 35:8
     keine
-  a kind=13 38:2
+  a kind=13 38:6
     keine
-  b kind=13 38:10
+  b kind=13 38:14
     keine
-  a kind=13 42:2
+  a kind=13 42:6
     keine
-  c kind=13 42:10
+  c kind=13 42:14
     keine
-  a kind=13 45:2
+  a kind=13 45:6
     keine
-  b kind=13 45:10
+  b kind=13 45:14
     keine
-  a kind=13 48:2
+  a kind=13 48:6
     keine
-  b kind=13 48:4
+  b kind=13 48:8
     keine
-  a kind=13 52:2
+  a kind=13 52:6
     keine
-  rest kind=13 52:4
+  rest kind=13 52:8
     keine
-  b kind=13 52:12
+  b kind=13 52:16
     keine
   a kind=13 56:2
     keine
@@ -158,7 +158,7 @@ symbols
     keine
   c kind=13 58:2
     keine
-  a kind=13 63:2
+  a kind=13 63:6
     keine
   a kind=13 70:3
     keine
@@ -179,18 +179,20 @@ semanticTokens
   19: 5+10 variable(readonly)
   22: 1+13 variable(declaration,readonly)
   27: 5+9 variable(readonly)
-  35: 2+1 parameter(declaration,readonly) 4+1 parameter(declaration,readonly) 10+1 parameter(readonly)
-  38: 2+1 parameter(declaration,readonly) 5+4 type(defaultLibrary) 10+1 parameter(declaration,readonly) 13+7 type(defaultLibrary) 25+1 parameter(readonly)
-  42: 2+1 parameter(declaration,readonly) 5+4 type(defaultLibrary) 10+1 variable(declaration,readonly) 13+4 type(defaultLibrary) 20+1 parameter(readonly) 26+1 parameter(readonly)
-  45: 2+1 parameter(declaration,readonly) 5+4 type(defaultLibrary) 10+1 parameter(declaration,readonly) 13+2 typeConstructor(defaultLibrary) 19+7 type(defaultLibrary) 32+1 parameter(readonly)
-  48: 2+1 parameter(declaration,readonly) 4+1 parameter(declaration,readonly) 9+4 parameter(declaration,readonly) 18+1 parameter(readonly)
-  52: 2+1 parameter(declaration,readonly) 7+4 parameter(declaration,readonly) 12+1 parameter(declaration,readonly) 18+1 parameter(readonly)
+  35: 1+1 function(declaration) 6+1 parameter(declaration,readonly) 8+1 parameter(declaration,readonly) 14+1 parameter(readonly)
+  38: 1+1 function(declaration) 6+1 parameter(declaration,readonly) 9+4 type(defaultLibrary) 14+1 parameter(declaration,readonly) 17+7 type(defaultLibrary) 29+1 parameter(readonly)
+  42: 1+1 function(declaration) 6+1 parameter(declaration,readonly) 9+4 type(defaultLibrary) 14+1 variable(declaration,readonly) 17+4 type(defaultLibrary) 24+1 parameter(readonly) 30+1 parameter(readonly)
+  45: 1+1 function(declaration) 6+1 parameter(declaration,readonly) 9+4 type(defaultLibrary) 14+1 parameter(declaration,readonly) 17+2 typeConstructor(defaultLibrary) 23+7 type(defaultLibrary) 36+1 parameter(readonly)
+  48: 1+1 function(declaration) 6+1 parameter(declaration,readonly) 8+1 parameter(declaration,readonly) 13+4 parameter(declaration,readonly) 22+1 parameter(readonly)
+  52: 1+1 function(declaration) 6+1 parameter(declaration,readonly) 11+4 parameter(declaration,readonly) 16+1 parameter(declaration,readonly) 22+1 parameter(readonly)
+  55: 1+1 function(declaration)
   56: 2+1 parameter(declaration,readonly) 5+4 type(defaultLibrary)
   57: 2+1 parameter(declaration,readonly) 5+5 type(defaultLibrary)
   58: 2+1 variable(declaration,readonly) 5+5 type(defaultLibrary) 13+1 parameter(readonly)
   59: 5+4 parameter(declaration,readonly) 11+4 typeConstructor(defaultLibrary) 16+4 type(defaultLibrary)
   60: 6+1 parameter(readonly)
-  63: 2+1 parameter(declaration,readonly) 8+3 function(defaultLibrary,impure) 12+1 parameter(readonly)
+  63: 1+1 function(declaration,impure) 6+1 parameter(declaration,readonly) 12+3 function(defaultLibrary,impure) 16+1 parameter(readonly)
+  65: 1+1 function(declaration,impure)
   66: 2+3 function(defaultLibrary,impure)
   69: 1+1 variable(declaration,readonly) 6+1 variable(readonly) 8+1 variable(readonly)
   70: 3+1 parameter(declaration,readonly) 6+4 type(defaultLibrary)
@@ -235,22 +237,22 @@ semanticTokens
   27:7 definition: bracketed-expression-example.jul:2:1
   27:7 completion: n=145 inlineObj,inlineList,someVar
   27:7 signatureHelp: kein
-  35:6 hover: kein
-  35:6 definition: kein
-  35:6 completion: n=147 inlineObj,inlineList,someVar
-  35:6 signatureHelp: kein
-  42:14 hover: ```jul TypeOf(Text) ``` sequence of characters (String)
-  42:14 definition: jul-core-lib:/core-lib.jul:141:1
-  42:14 completion: n=147 inlineObj,inlineList,someVar
-  42:14 signatureHelp: kein
-  48:10 hover: ```jul Any ```
-  48:10 definition: bracketed-expression-example.jul:48:9
-  48:10 completion: n=148 inlineObj,inlineList,someVar
-  48:10 signatureHelp: kein
-  55:1 hover: kein
-  55:1 definition: kein
-  55:1 completion: n=149 inlineObj,inlineList,someVar
-  55:1 signatureHelp: kein
+  35:8 hover: ```jul Any ```
+  35:8 definition: bracketed-expression-example.jul:35:8
+  35:8 completion: n=147 inlineObj,inlineList,someVar
+  35:8 signatureHelp: kein
+  42:16 hover: kein
+  42:16 definition: kein
+  42:16 completion: n=147 inlineObj,inlineList,someVar
+  42:16 signatureHelp: kein
+  48:12 hover: kein
+  48:12 definition: kein
+  48:12 completion: n=148 inlineObj,inlineList,someVar
+  48:12 signatureHelp: kein
+  55:3 hover: kein
+  55:3 definition: kein
+  55:3 completion: n=145 inlineObj,inlineList,someVar
+  55:3 signatureHelp: kein
   57:5 hover: ```jul TypeOf(Float) ``` 64 bit floating point number, immer endlich: nie NaN oder ±Infinity Erlaubt...
   57:5 definition: jul-core-lib:/core-lib.jul:85:1
   57:5 completion: n=149 inlineObj,inlineList,someVar
@@ -259,10 +261,10 @@ semanticTokens
   59:11 definition: jul-core-lib:/core-lib.jul:11:1
   59:11 completion: n=149 inlineObj,inlineList,someVar
   59:11 signatureHelp: (ElementType: Type) -> TypeOf(List(Text)) param=0
-  63:7 hover: kein
-  63:7 definition: kein
-  63:7 completion: n=146 inlineObj,inlineList,someVar
-  63:7 signatureHelp: kein
+  63:9 hover: ```jul (a: Any) ~> Empty ```
+  63:9 definition: kein
+  63:9 completion: n=146 inlineObj,inlineList,someVar
+  63:9 signatureHelp: kein
   66:5 hover: ```jul (...args: Or(Empty List(Any))) ~> Empty ``` Gibt die args in der Konsole aus.
   66:5 definition: jul-core-lib:/core-lib.jul:1798:1
   66:5 completion: n=145 inlineObj,inlineList,someVar
@@ -447,7 +449,7 @@ semanticTokens
   6: 3+10 variable(readonly)
   8: 5+7 variable(readonly,stream) 13+8 function(defaultLibrary,impure)
   10: 5+6 variable(declaration,readonly) 14+5 parameter(readonly) 20+14 function(defaultLibrary)
-  13: 5+5 function(defaultLibrary,impure)
+  13: 5+1 variable(declaration,readonly) 9+5 function(defaultLibrary,impure)
   15: 9+6 variable(readonly)
   18: 31+5 parameter(readonly) 37+8 function(defaultLibrary)
   19: 31+5 parameter(readonly)
@@ -459,10 +461,10 @@ semanticTokens
   2:28 definition: console-progress/console-progress.jul:2:27
   2:28 completion: n=143 timer1$,progress$,value
   2:28 signatureHelp: kein
-  3:11 hover: ```jul ( stream$: Stream(Integer) listener: (value: Integer) :> Any ) ~> Empty ```
+  3:11 hover: ```jul ( stream$: Stream(Integer) listener: (value: Integer) :> Empty ) ~> Empty ```
   3:11 definition: jul-core-lib:/core-lib.jul:1558:1
   3:11 completion: n=12 TypeOf,Is,equal
-  3:11 signatureHelp: ( stream$: Stream(Integer) listener: (value: Integer) :> Any ) ~> Empty param=1
+  3:11 signatureHelp: ( stream$: Stream(Integer) listener: (value: Integer) :> Empty ) ~> Empty param=1
   4:6 hover: ```jul Integer ```
   4:6 definition: console-progress/console-progress.jul:4:3
   4:6 completion: n=144 timer1$,progress$,value
@@ -499,10 +501,10 @@ semanticTokens
   12:10 definition: jul-core-lib:/core-lib.jul:2:1
   12:10 completion: n=145 timer1$,progress$,value
   12:10 signatureHelp: kein
-  13:6 hover: ```jul (js: Text) ~> Any ``` Führt den gegebenen Text als JavaScript aus und liefert dessen Rückgabe...
-  13:6 definition: jul-core-lib:/core-lib.jul:1819:1
-  13:6 completion: n=145 timer1$,progress$,value
-  13:6 signatureHelp: (js: Text) ~> Any param=0
+  13:8 hover: kein
+  13:8 definition: kein
+  13:8 completion: n=145 timer1$,progress$,value
+  13:8 signatureHelp: kein
   14:4 hover: ```jul (js: Text) ```
   14:4 definition: kein
   14:4 completion: n=145 timer1$,progress$,value
@@ -527,10 +529,14 @@ semanticTokens
   21:3 definition: kein
   21:3 completion: n=145 timer1$,progress$,value
   21:3 signatureHelp: (js: Text) ~> Any param=0
-  22:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Any ) ```
-  22:1 definition: kein
-  22:1 completion: n=143 (value) =>,timer1$,progress$
-  22:1 signatureHelp: ( stream$: Stream(Integer) listener: (value: Integer) :> Any ) ~> Empty param=1
+  22:4 hover: kein
+  22:4 definition: kein
+  22:4 completion: n=145 timer1$,progress$,value
+  22:4 signatureHelp: kein
+  23:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Empty ) ```
+  23:1 definition: kein
+  23:1 completion: n=143 (value) =>,timer1$,progress$
+  23:1 signatureHelp: ( stream$: Stream(Integer) listener: (value: Integer) :> Empty ) ~> Empty param=1
 
 === core-lib/aggregate/aggregate.jul
 symbols
@@ -1250,14 +1256,14 @@ symbols
   MyType kind=14 3:1
     hallo kind=8 4:2
       keine
-  x kind=13 6:2
+  x kind=13 6:6
     keine
 semanticTokens
   1: 1+8 variable(declaration,readonly)
   2: 1+7 function(declaration,impure) 12+5 parameter(declaration,readonly) 19+4 type(defaultLibrary) 28+3 function(defaultLibrary,impure) 32+5 parameter(readonly)
   3: 1+6 type(declaration)
   4: 2+5 property(declaration,readonly) 9+7 type(defaultLibrary)
-  6: 2+1 parameter(declaration,readonly) 5+6 type
+  6: 1+1 function(declaration) 6+1 parameter(declaration,readonly) 9+6 type
   7: 2+1 parameter(readonly) 4+5 property(readonly)
   1:13 hover: ```jul §test token 1§ ```
   1:13 definition: kein
@@ -1279,10 +1285,10 @@ semanticTokens
   5:1 definition: kein
   5:1 completion: n=143 someText,logText,MyType
   5:1 signatureHelp: kein
-  6:8 hover: ```jul TypeOf([hallo: Integer]) ```
-  6:8 definition: core-lib/import/file2.jul:3:1
-  6:8 completion: n=144 someText,logText,MyType
-  6:8 signatureHelp: kein
+  6:10 hover: ```jul TypeOf([hallo: Integer]) ```
+  6:10 definition: core-lib/import/file2.jul:3:1
+  6:10 completion: n=144 someText,logText,MyType
+  6:10 signatureHelp: kein
   7:5 hover: ```jul Integer ```
   7:5 definition: core-lib/import/file2.jul:4:2
   7:5 completion: n=144 someText,logText,MyType
@@ -1300,7 +1306,7 @@ symbols
     keine
   MyType kind=8 16:2
     keine
-  x kind=13 19:2
+  x kind=13 19:6
     keine
   test1 kind=14 21:1
     hallo kind=8 22:2
@@ -1327,7 +1333,7 @@ semanticTokens
   15: 2+5 function(declaration,impure) 10+7 property(readonly)
   16: 2+6 type(declaration)
   18: 1+5 function(impure) 7+8 variable(readonly)
-  19: 2+1 parameter(declaration,readonly) 5+6 type
+  19: 1+1 function(declaration) 6+1 parameter(declaration,readonly) 9+6 type
   20: 2+1 parameter(readonly) 4+5 property(readonly)
   21: 1+5 variable(declaration,readonly) 8+6 type
   22: 2+5 property(declaration,readonly)
@@ -1381,10 +1387,10 @@ semanticTokens
   18:8 definition: core-lib/import/file2.jul:1:1
   18:8 completion: n=152 valueImport,file2,someText
   18:8 signatureHelp: kein
-  19:8 hover: ```jul TypeOf([hallo: Integer]) ```
-  19:8 definition: core-lib/import/file2.jul:3:1
-  19:8 completion: n=152 valueImport,file2,someText
-  19:8 signatureHelp: kein
+  19:10 hover: ```jul TypeOf([hallo: Integer]) ```
+  19:10 definition: core-lib/import/file2.jul:3:1
+  19:10 completion: n=152 valueImport,file2,someText
+  19:10 signatureHelp: kein
   20:5 hover: ```jul Integer ```
   20:5 definition: core-lib/import/file2.jul:4:2
   20:5 completion: n=152 valueImport,file2,someText
@@ -1976,10 +1982,10 @@ semanticTokens
   5:18 definition: jul-core-lib:/core-lib.jul:582:1
   5:18 completion: n=36 List,And,Or
   5:18 signatureHelp: ( dividend: Integer divisor: NonZeroInteger ) -> Integer param=1
-  7:4 hover: ```jul ( count: Integer iteratee: (index: Or(100 And(GreaterInteger(0) LessInteger(100)))) ~> Any ) ...
+  7:4 hover: ```jul ( count: Integer iteratee: (index: Or(100 And(GreaterInteger(0) LessInteger(100)))) ~> Empty ...
   7:4 definition: jul-core-lib:/core-lib.jul:1805:1
   7:4 completion: n=141 divisibleBy,true,false
-  7:4 signatureHelp: ( count: Integer iteratee: (index: Or(100 And(GreaterInteger(0) LessInteger(100)))) ~> Any ) ~> Empt... param=0
+  7:4 signatureHelp: ( count: Integer iteratee: (index: Or(100 And(GreaterInteger(0) LessInteger(100)))) ~> Empty ) ~> Em... param=0
   8:3 hover: ```jul Integer ```
   8:3 definition: kein
   8:3 completion: n=141 divisibleBy,true,false
@@ -2012,10 +2018,10 @@ semanticTokens
   15:8 definition: fizz-buzz/fizz-buzz.jul:10:3
   15:8 completion: n=144 divisibleBy,index,message
   15:8 signatureHelp: kein
-  16:1 hover: ```jul ( count: Integer iteratee: (index: GreaterInteger(0)) ~> Any ) ```
+  16:1 hover: ```jul ( count: Integer iteratee: (index: GreaterInteger(0)) ~> Empty ) ```
   16:1 definition: kein
   16:1 completion: n=142 (index) =>,divisibleBy,true
-  16:1 signatureHelp: ( count: Integer iteratee: (index: Or(100 And(GreaterInteger(0) LessInteger(100)))) ~> Any ) ~> Empt... param=0
+  16:1 signatureHelp: ( count: Integer iteratee: (index: Or(100 And(GreaterInteger(0) LessInteger(100)))) ~> Empty ) ~> Em... param=0
 
 === function-call.jul
 symbols
@@ -2390,10 +2396,10 @@ semanticTokens
   1:13 definition: jul-core-lib:/core-lib.jul:1671:1
   1:13 completion: n=144 source$,mapped1$,mapped2$
   1:13 signatureHelp: ( delayMs: Float count: Or(Empty 0 PositiveInteger) ) ~> Stream(Or(0 PositiveInteger)) param=0
-  2:10 hover: ```jul ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Any ) ~>...
+  2:10 hover: ```jul ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Empty ) ...
   2:10 definition: jul-core-lib:/core-lib.jul:1558:1
   2:10 completion: n=12 TypeOf,Is,equal
-  2:10 signatureHelp: ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Any ) ~> Empty param=1
+  2:10 signatureHelp: ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Empty ) ~> Empt... param=1
   3:4 hover: ```jul Or(0 PositiveInteger) ```
   3:4 definition: stream.jul:3:3
   3:4 completion: n=145 source$,mapped1$,mapped2$
@@ -2402,10 +2408,10 @@ semanticTokens
   4:14 definition: jul-core-lib:/core-lib.jul:1798:1
   4:14 completion: n=108 List,And,Or
   4:14 signatureHelp: (...args: Or(Empty List(Any))) ~> Empty param=1
-  5:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Any ) ```
+  5:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Empty ) ```
   5:1 definition: kein
   5:1 completion: n=145 (value) =>,source$,mapped1$
-  5:1 signatureHelp: ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Any ) ~> Empty param=1
+  5:1 signatureHelp: ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Empty ) ~> Empt... param=1
   7:26 hover: ```jul Or(0 PositiveInteger) ```
   7:26 definition: stream.jul:7:26
   7:26 completion: n=145 source$,mapped1$,mapped2$
@@ -2426,7 +2432,7 @@ semanticTokens
   13:24 definition: stream.jul:1:1
   13:24 completion: n=144 source$,mapped1$,mapped2$
   13:24 signatureHelp: kein
-  14:27 hover: ```jul (value: [Or(0 PositiveInteger) Integer Integer]) :> Any ```
+  14:27 hover: ```jul (value: [Or(0 PositiveInteger) Integer Integer]) :> Empty ```
   14:27 definition: kein
   14:27 completion: n=148 (value) =>,source$,mapped1$
   14:27 signatureHelp: kein
@@ -2793,8 +2799,8 @@ semanticTokens
   126: 1+15 variable(declaration,readonly) 18+10 typeConstructor(defaultLibrary) 29+4 type(defaultLibrary) 38+1 property(declaration,readonly)
   128: 1+15 variable(declaration,readonly) 18+10 typeConstructor(defaultLibrary) 29+4 type(defaultLibrary) 38+1 property(declaration,readonly)
   130: 1+15 variable(declaration,readonly) 18+10 typeConstructor(defaultLibrary) 29+4 type(defaultLibrary)
-  132: 3+8 function(defaultLibrary)
-  134: 4+8 function(defaultLibrary)
+  132: 1+1 variable(declaration,readonly) 7+8 function(defaultLibrary)
+  134: 1+1 variable(declaration,readonly) 8+8 function(defaultLibrary)
   2:12 hover: kein
   2:12 definition: kein
   2:12 completion: n=195 testEmpty1,testEmpty2,testEmpty3
@@ -2875,10 +2881,10 @@ semanticTokens
   126:23 definition: jul-core-lib:/core-lib.jul:178:1
   126:23 completion: n=195 testEmpty1,testEmpty2,testEmpty3
   126:23 signatureHelp: (ElementType: Type) -> TypeOf(Dictionary(Text)) param=0
-  134:8 hover: ```jul ( minuend: Rational subtrahend: Rational ) -> Rational ``` minuend - subtrahend
-  134:8 definition: jul-core-lib:/core-lib.jul:464:1
-  134:8 completion: n=50 List,And,Or
-  134:8 signatureHelp: ( minuend: Rational subtrahend: Rational ) -> Rational param=1
+  134:10 hover: ```jul ( minuend: Rational subtrahend: Rational ) -> Rational ``` minuend - subtrahend
+  134:10 definition: jul-core-lib:/core-lib.jul:464:1
+  134:10 completion: n=50 List,And,Or
+  134:10 signatureHelp: ( minuend: Rational subtrahend: Rational ) -> Rational param=1
 
 === type-function.jul
 symbols
@@ -3260,16 +3266,16 @@ semanticTokens
   3: 1+8 variable(readonly,stream) 10+9 function(defaultLibrary,impure)
   4: 3+5 parameter(declaration,readonly)
   5: 3+3 function(defaultLibrary,impure) 7+5 parameter(readonly)
-  6: 3+5 function(defaultLibrary,impure)
+  6: 3+1 variable(declaration,readonly) 7+5 function(defaultLibrary,impure)
   7: 32+5 parameter(readonly)
   2:16 hover: ```jul ( delayMs: Float count: Or(Empty 0 PositiveInteger) ) ~> FiniteStream(Or(0 PositiveInteger)) ...
   2:16 definition: jul-core-lib:/core-lib.jul:1671:1
   2:16 completion: n=141 counter$,true,false
   2:16 signatureHelp: ( delayMs: Float count: Or(Empty 0 PositiveInteger) ) ~> FiniteStream(Or(0 PositiveInteger)) param=0
-  3:10 hover: ```jul ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Any ) ~>...
+  3:10 hover: ```jul ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Empty ) ...
   3:10 definition: jul-core-lib:/core-lib.jul:1558:1
   3:10 completion: n=12 TypeOf,Is,equal
-  3:10 signatureHelp: ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Any ) ~> Empty param=1
+  3:10 signatureHelp: ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Empty ) ~> Empt... param=1
   4:6 hover: ```jul Or(0 PositiveInteger) ```
   4:6 definition: ui/counter/counter.jul:4:3
   4:6 completion: n=142 counter$,value,true
@@ -3278,10 +3284,10 @@ semanticTokens
   5:7 definition: ui/counter/counter.jul:4:3
   5:7 completion: n=143 counter$,value,true
   5:7 signatureHelp: kein
-  6:6 hover: ```jul (js: Text) ~> Any ``` Führt den gegebenen Text als JavaScript aus und liefert dessen Rückgabe...
-  6:6 definition: jul-core-lib:/core-lib.jul:1819:1
-  6:6 completion: n=142 counter$,value,true
-  6:6 signatureHelp: (js: Text) ~> Any param=0
+  6:8 hover: ```jul (js: Text) ~> Any ``` Führt den gegebenen Text als JavaScript aus und liefert dessen Rückgabe...
+  6:8 definition: jul-core-lib:/core-lib.jul:1819:1
+  6:8 completion: n=142 counter$,value,true
+  6:8 signatureHelp: (js: Text) ~> Any param=0
   7:19 hover: ```jul Text ```
   7:19 definition: kein
   7:19 completion: n=143 counter$,value,true
@@ -3290,10 +3296,14 @@ semanticTokens
   8:3 definition: kein
   8:3 completion: n=143 counter$,value,true
   8:3 signatureHelp: kein
-  10:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Any ) ```
-  10:1 definition: kein
-  10:1 completion: n=142 (value) =>,counter$,true
-  10:1 signatureHelp: ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Any ) ~> Empty param=1
+  9:3 hover: ```jul Empty ```
+  9:3 definition: kein
+  9:3 completion: n=142 counter$,value,true
+  9:3 signatureHelp: kein
+  11:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Empty ) ```
+  11:1 definition: kein
+  11:1 completion: n=142 (value) =>,counter$,true
+  11:1 signatureHelp: ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Empty ) ~> Empt... param=1
 
 === ui/dialog/dialog.jul
 symbols
@@ -3403,7 +3413,7 @@ semanticTokens
   4:7 definition: ui/dialog/dom.ts:5:17
   4:7 completion: n=0 
   4:7 signatureHelp: kein
-  7:8 hover: ```jul (element: Any) ~> Any ```
+  7:8 hover: ```jul (element: Any) ~> Empty ```
   7:8 definition: ui/dialog/dom.ts:17:17
   7:8 completion: n=0 
   7:8 signatureHelp: kein
@@ -3451,10 +3461,10 @@ semanticTokens
   49:29 definition: ui/dialog/dom.ts:5:17
   49:29 completion: n=118 appendHtml,elementById,findElement
   49:29 signatureHelp: ( parent: Any selector: Text ) ~> Any param=1
-  52:13 hover: ```jul (element: Any) ~> Any ```
+  52:13 hover: ```jul (element: Any) ~> Empty ```
   52:13 definition: ui/dialog/dom.ts:17:17
   52:13 completion: n=118 appendHtml,elementById,findElement
-  52:13 signatureHelp: (element: Any) ~> Any param=1
+  52:13 signatureHelp: (element: Any) ~> Empty param=1
   55:10 hover: kein
   55:10 definition: kein
   55:10 completion: n=156 appendHtml,elementById,findElement
@@ -3462,7 +3472,7 @@ semanticTokens
   58:2 hover: ```jul ( dialog: Any listener: (returnValue: Text) :> Any ) ```
   58:2 definition: kein
   58:2 completion: n=155 (returnValue) =>,appendHtml,elementById
-  58:2 signatureHelp: ( dialog: Any listener: (returnValue: Text) :> Any ) ~> Any param=1
+  58:2 signatureHelp: ( dialog: Any listener: (returnValue: Text) :> Any ) ~> Empty param=1
   62:16 hover: ```jul Text ```
   62:16 definition: kein
   62:16 completion: n=151 appendHtml,elementById,findElement
@@ -3475,10 +3485,10 @@ semanticTokens
   68:37 definition: kein
   68:37 completion: n=153 appendHtml,elementById,findElement
   68:37 signatureHelp: kein
-  71:11 hover: ```jul ( stream$: Stream(Or(Empty §ok§ §cancel§)) listener: (value: Or(Empty §ok§ §cancel§)) :> Any ...
+  71:11 hover: ```jul ( stream$: Stream(Or(Empty §ok§ §cancel§)) listener: (value: Or(Empty §ok§ §cancel§)) :> Empt...
   71:11 definition: jul-core-lib:/core-lib.jul:1558:1
   71:11 completion: n=19 findElement,onClick,onDialogClose
-  71:11 signatureHelp: ( stream$: Stream(Or(Empty §ok§ §cancel§)) listener: (value: Or(Empty §ok§ §cancel§)) :> Any ) ~> Em... param=1
+  71:11 signatureHelp: ( stream$: Stream(Or(Empty §ok§ §cancel§)) listener: (value: Or(Empty §ok§ §cancel§)) :> Empty ) ~> ... param=1
   74:18 hover: ```jul Type ```
   74:18 definition: kein
   74:18 completion: n=155 appendHtml,elementById,findElement
@@ -3645,7 +3655,7 @@ semanticTokens
   45:9 definition: jul-core-lib:/core-lib.jul:1558:1
   45:9 completion: n=19 integerValue,isChecked,onInput
   45:9 signatureHelp: ( stream$: Stream([ name: Text age: Or(Empty Integer) ]) listener: ( value: [ name: Text age: Or(Emp... param=1
-  47:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Any ) ```
+  47:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Empty ) ```
   47:1 definition: kein
   47:1 completion: n=155 (value) =>,elementById,integerValue
   47:1 signatureHelp: ( stream$: Stream([ name: Text age: Or(Empty Integer) ]) listener: ( value: [ name: Text age: Or(Emp... param=1
@@ -3789,10 +3799,10 @@ semanticTokens
   4: 1+9 function(defaultLibrary,impure) 18+9 function(defaultLibrary,impure)
   5: 3+5 parameter(declaration,readonly)
   6: 3+10 function(impure) 33+5 parameter(readonly)
-  1:17 hover: ```jul ( path: Text ValueType: Type ) ~> [addMessage: (message: Text) ~> Any] ``` Supported file typ...
+  1:17 hover: ```jul ( path: Text ValueType: Type ) ~> [addMessage: (message: Text) ~> Empty] ``` Supported file t...
   1:17 definition: jul-core-lib:/core-lib.jul:1788:1
   1:17 completion: n=141 addMessage,true,false
-  1:17 signatureHelp: ( path: Text ValueType: Type ) ~> [addMessage: (message: Text) ~> Any] param=0
+  1:17 signatureHelp: ( path: Text ValueType: Type ) ~> [addMessage: (message: Text) ~> Empty] param=0
   4:14 hover: ```jul Float ```
   4:14 definition: kein
   4:14 completion: n=143 addMessage,true,false
@@ -3805,10 +3815,10 @@ semanticTokens
   6:21 definition: kein
   6:21 completion: n=143 addMessage,value,true
   6:21 signatureHelp: kein
-  7:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Any ) ```
+  7:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Empty ) ```
   7:1 definition: kein
   7:1 completion: n=142 (value) =>,addMessage,true
-  7:1 signatureHelp: ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Any ) ~> Empty param=1
+  7:1 signatureHelp: ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Empty ) ~> Empt... param=1
 
 === ui/tic-tac-toe/tic-tac-toe-logic.jul
 symbols
@@ -4861,10 +4871,10 @@ semanticTokens
   66:33 definition: kein
   66:33 completion: n=160 elementById,setEnabled,setText
   66:33 signatureHelp: kein
-  70:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Any ) ```
+  70:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Empty ) ```
   70:1 definition: kein
   70:1 completion: n=160 (value) =>,elementById,setEnabled
-  70:1 signatureHelp: ( stream$: Stream(Text) listener: (value: Text) :> Any ) ~> Empty param=1
+  70:1 signatureHelp: ( stream$: Stream(Text) listener: (value: Text) :> Empty ) ~> Empty param=1
   76:28 hover: ```jul Any ``` reset: nur aktiv, wenn es etwas zurückzusetzen gibt
   76:28 definition: ui/tic-tac-toe/tic-tac-toe.jul:73:1
   76:28 completion: n=160 elementById,setEnabled,setText
@@ -4914,15 +4924,15 @@ semanticTokens
   1:1 definition: kein
   1:1 completion: n=0 
   1:1 signatureHelp: kein
-  2:5 hover: ```jul (html: Text) ~> Any ```
+  2:5 hover: ```jul (html: Text) ~> Empty ```
   2:5 definition: ui/todo-list/dom.ts:17:17
   2:5 completion: n=0 
   2:5 signatureHelp: kein
-  3:8 hover: ```jul (element: Any) ~> Any ```
+  3:8 hover: ```jul (element: Any) ~> Empty ```
   3:8 definition: ui/todo-list/dom.ts:13:17
   3:8 completion: n=0 
   3:8 signatureHelp: kein
-  4:8 hover: ```jul ( listener: ( sender: Any event: Text ) :> Any ) ~> Any ```
+  4:8 hover: ```jul ( listener: ( sender: Any event: Text ) :> Any ) ~> Empty ```
   4:8 definition: ui/todo-list/dom.ts:9:17
   4:8 completion: n=0 
   4:8 signatureHelp: kein
@@ -4958,10 +4968,10 @@ semanticTokens
   13:1 definition: kein
   13:1 completion: n=0 
   13:1 signatureHelp: kein
-  15:8 hover: ```jul ( listener: ( sender: Any event: Text ) :> Any ) ~> Any ```
+  15:8 hover: ```jul ( listener: ( sender: Any event: Text ) :> Any ) ~> Empty ```
   15:8 definition: ui/todo-list/dom.ts:9:17
   15:8 completion: n=144 addHtml,removeElement,subscribeEvent
-  15:8 signatureHelp: ( listener: ( sender: Any event: Text ) :> Any ) ~> Any param=0
+  15:8 signatureHelp: ( listener: ( sender: Any event: Text ) :> Any ) ~> Empty param=0
   16:10 hover: ```jul Text ```
   16:10 definition: ui/todo-list/todo-list.jul:16:10
   16:10 completion: n=146 addHtml,removeElement,subscribeEvent
@@ -4970,14 +4980,14 @@ semanticTokens
   17:5 definition: ui/todo-list/todo-list.jul:16:10
   17:5 completion: n=146 addHtml,removeElement,subscribeEvent
   17:5 signatureHelp: kein
-  18:18 hover: ```jul (html: Text) ~> Any ```
+  18:18 hover: ```jul (html: Text) ~> Empty ```
   18:18 definition: ui/todo-list/dom.ts:17:17
   18:18 completion: n=146 addHtml,removeElement,subscribeEvent
-  18:18 signatureHelp: (html: Text) ~> Any param=0
-  19:27 hover: ```jul (element: Any) ~> Any ```
+  18:18 signatureHelp: (html: Text) ~> Empty param=0
+  19:27 hover: ```jul (element: Any) ~> Empty ```
   19:27 definition: ui/todo-list/dom.ts:13:17
   19:27 completion: n=146 addHtml,removeElement,subscribeEvent
-  19:27 signatureHelp: (element: Any) ~> Any param=0
+  19:27 signatureHelp: (element: Any) ~> Empty param=0
   20:3 hover: kein
   20:3 definition: kein
   20:3 completion: n=146 addHtml,removeElement,subscribeEvent
@@ -4985,4 +4995,4 @@ semanticTokens
   21:1 hover: ```jul ( listener: ( sender: Any event: Text ) :> Any ) ```
   21:1 definition: kein
   21:1 completion: n=145 (sender event) =>,addHtml,removeElement
-  21:1 signatureHelp: ( listener: ( sender: Any event: Text ) :> Any ) ~> Any param=0
+  21:1 signatureHelp: ( listener: ( sender: Any event: Text ) :> Any ) ~> Empty param=0

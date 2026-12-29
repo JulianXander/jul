@@ -2054,11 +2054,6 @@ describe('Branching als Anweisung', () => {
 	it('_ = … ? auf oberster Ebene', () => {
 		expectErrorStarts('_ = 1 ?\n\t[1] => 2\n\t() => 3', []);
 	});
-	it('Funktionsliteral als Anweisung mitten im Rumpf', () => {
-		expectErrorStarts('f = (x: Integer) =>\n\tx ?\n\t\t[0] => 1\n\t[1] => 2\n\tx', [
-			[ErrorCode.unusedFunctionLiteral, 3, 1],
-		]);
-	});
 	it('Funktionsliteral als letzter Ausdruck ist das Ergebnis', () => {
 		expectErrorStarts('f = (x: Integer) =>\n\tg = 1\n\t(y: Integer) => y', []);
 	});

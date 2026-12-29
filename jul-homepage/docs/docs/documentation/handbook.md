@@ -87,8 +87,8 @@ f = (...args: Or([] List(Integer))) => args
 Ohne übrige Argumente ist er Empty. Bei einem Aufruf mit Namen bekommt er die Liste, die unter seinem Namen steht:
 ```
 g = (a: Integer ...args: Or([] List(Integer))) => args
-g(1 2 3)                # [2 3]
-g(a = 1 args = [2 3])   # [2 3]
+_ = g(1 2 3)                # [2 3]
+_ = g(a = 1 args = [2 3])   # [2 3]
 g(a = 1)                # []
 ```
 Beim Aufruf werden überzählige Argumente verworfen. Ein Kopf eines Zweigs (`[Integer] => …`) prüft nur die Positionen, die er nennt, weitere Argumente sind zulässig.
@@ -315,9 +315,9 @@ Parametertyp Empty zulässt:
 ```
 f = (a: Integer b: Or([] Integer) c: Integer) => a
 
-f(a = 1 b = 2 c = 3)        # ok
-f(a = 1 c = 3)              # ok, b fehlt
-f(c = 3 a = 1)              # Fehler JUL2501: a steht nach c
+_ = f(a = 1 b = 2 c = 3)        # ok
+_ = f(a = 1 c = 3)              # ok, b fehlt
+_ = f(c = 3 a = 1)              # Fehler JUL2501: a steht nach c
 ```
 Ein Spread in der Argumentliste muss eine List sein:
 ```
@@ -485,6 +485,14 @@ f = (value: Integer) =>
 Auf oberster Ebene einer Datei ist eine Verzweigung als Anweisung ein Fehler (JUL3002).
 
 ### _
+
+Eine Anweisung, deren Wert niemand benutzt, muss `[]` ergeben (JUL3004). Einen anderen Wert verwirft man mit `_ = …`:
+```
+f = (x: Integer) =>
+	log(x)                  # ergibt []
+	_ = error(§egal§)       # verwirft den Error
+	x
+```
 
 `_` steht anstelle eines Namens und bindet nichts. Der Wert wird verworfen und lässt sich nicht
 lesen (JUL3205). `_` darf mehrfach im selben Rumpf und in derselben Parameterliste stehen.
@@ -1069,7 +1077,7 @@ Share = And(Or(0f GreaterFloat(0f)) Or(1f LessFloat(1f)))   # 0 bis 1, beide ink
 `floatToInteger` rundet zu einem Integer: `§down§` ab, `§up§` auf, `§towardZero§` schneidet die
 Nachkommastellen ab, `§nearest§` rundet zur nächsten ganzen Zahl, bei `.5` weg von der Null.
 ```
-floatToInteger(2.5f §nearest§)    # 3
+_ = floatToInteger(2.5f §nearest§)    # 3
 floatToInteger(-2.5f §down§)      # -3
 ```
 
@@ -1145,7 +1153,7 @@ Escapes und Interpolation gelten wie in jedem Text. Ein Text mit `regex` ist kei
 `parseJson` liest einen Text, `toJson` schreibt einen Wert. Eine JSON-Zahl mit Nachkommastellen wird
 exakt gelesen, als `Decimal`, und als Zahl geschrieben. `parseJson(toJson(x))` ist wieder `x`.
 ```
-parseJson(§[0.5,1]§)    # [0.5 1]
+_ = parseJson(§[0.5,1]§)    # [0.5 1]
 toJson([a = 0.5])        # §{"a":0.5}§
 ```
 Ein Bruch, der kein `Decimal` ist, hat in JSON keine exakte Zahl. `toJson` nimmt ihn nicht an, er wird
@@ -1372,7 +1380,7 @@ complete
 ```
 counter = createStream(Integer 0)
 counter/push(1)
-counter/value$.getCurrentValue()    # 1
+_ = counter/value$.getCurrentValue()    # 1
 (value$ push) = createStream(Integer 0)
 ```
 TODO

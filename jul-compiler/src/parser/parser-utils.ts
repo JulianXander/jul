@@ -91,18 +91,6 @@ function checkAndSplitBody(body: ParseExpression[], errors: CompilerError[]): Pa
 	for (let index = 0; index <= lastIndex; index++) {
 		const statement = body[index]!;
 		switch (statement.type) {
-			case 'functionLiteral':
-				if (index < lastIndex) {
-					errors.push({
-						code: ErrorCode.unusedFunctionLiteral,
-						message: 'This function is never used. A branch must be indented below its branching.',
-						startRowIndex: statement.startRowIndex,
-						startColumnIndex: statement.startColumnIndex,
-						endRowIndex: statement.endRowIndex,
-						endColumnIndex: statement.endColumnIndex,
-					});
-				}
-				break;
 			case 'definition':
 				if (index === lastIndex
 					&& statement.name.name === discardName) {

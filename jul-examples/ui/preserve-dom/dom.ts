@@ -1,4 +1,4 @@
-export function addMessage(message: string) {
+export function addMessage(message: string): void {
 	const element = document.createElement('div');
 	element.innerText = message;
 	document.body.appendChild(element);

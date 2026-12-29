@@ -47,7 +47,7 @@ f(1 ¦ §x§)`);
 	// Ein Argument, das noch nicht dasteht, setzt nichts ein: Der Parameter steht wie im Hover.
 	it('ein fehlendes Argument lässt seinen Parameter stehen', () => {
 		const help = signatureHelpAt(`¦repeat()`);
-		expect(help?.signatures[0]?.label).to.match(/iteratee: \(index: GreaterInteger\(0\)\) ~> Any/);
+		expect(help?.signatures[0]?.label).to.match(/iteratee: \(index: GreaterInteger\(0\)\) ~> Empty/);
 	});
 	it('ein fehlendes Argument lässt seinen Parameter auch im Rückgabetyp stehen', () => {
 		const help = signatureHelpAt(`f = (a: Integer b: Integer) => b

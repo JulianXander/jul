@@ -9,7 +9,7 @@ a = [
 # autocomplete funktioniert
 a/
 # hover funktioniert
-a/f1
+_ = a/f1
 
 MyType = [
 	# hallo welt
@@ -43,7 +43,7 @@ myFn([
 ])
 
 # hier kommt function signature help beim tippen von () 
-myFn
+_ = myFn
 
 # beim tippen von Leerzeichen hinter () kommt function signature help mit parameter 2
 myFn([])

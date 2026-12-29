@@ -1911,43 +1911,49 @@ describe('Emitter Ausführung', () => {
 describe('Emitter Anweisungen ohne Zuweisung', () => {
 	// JS setzt kein Semikolon automatisch vor einer Zeile, die mit (, [ oder ` beginnt. Ohne
 	// Trennzeichen würde das Ergebnis der Zeile davor aufgerufen, indiziert oder als Tag benutzt.
-	it('Aufruf gefolgt von map im Funktionsrumpf', () => {
+	it('Aufruf gefolgt von forEach im Funktionsrumpf', () => {
 		const code = [
-			'g = (x: Integer) => x',
+			'g = (x: Integer) =>',
+			'	_ = x',
+			'	[]',
 			'f = () =>',
 			'	g(1)',
-			'	[1 2].map((value) => value)',
+			'	[1 2].forEach((value) => [])',
 			'	3',
 			'result = f()',
 		].join('\n');
 		expect(runEmitted(code, 'result')).to.equal(3);
 	});
-	it('Definition gefolgt von map im Funktionsrumpf', () => {
+	it('Definition gefolgt von forEach im Funktionsrumpf', () => {
 		const code = [
 			'f = () =>',
 			'	x = 1',
-			'	[1 2].map((value) => value)',
+			'	[1 2].forEach((value) => [])',
 			'	x',
 			'result = f()',
 		].join('\n');
 		expect(runEmitted(code, 'result')).to.equal(1);
 	});
-	it('Aufruf gefolgt von Text im Funktionsrumpf', () => {
+	it('verworfener Aufruf gefolgt von verworfenem Text im Funktionsrumpf', () => {
 		const code = [
-			'g = (x: Integer) => x',
+			'g = (x: Integer) =>',
+			'	_ = x',
+			'	[]',
 			'f = () =>',
-			'	g(1)',
-			'	§a§',
+			'	_ = g(1)',
+			'	_ = §a§',
 			'	3',
 			'result = f()',
 		].join('\n');
 		expect(runEmitted(code, 'result')).to.equal(3);
 	});
-	it('Aufruf gefolgt von map auf oberster Ebene', () => {
+	it('Aufruf gefolgt von forEach auf oberster Ebene', () => {
 		const code = [
-			'g = (x: Integer) => x',
+			'g = (x: Integer) =>',
+			'	_ = x',
+			'	[]',
 			'g(1)',
-			'[1 2].map((value) => value)',
+			'[1 2].forEach((value) => [])',
 			'result = 3',
 		].join('\n');
 		expect(runEmitted(code, 'result')).to.equal(3);
@@ -1999,6 +2005,23 @@ describe('Emitter Branching als Anweisung und _', () => {
 			'result = [f(0) f(1)]',
 		].join('\n');
 		expect(runEmitted(code, 'result')).to.deep.equal([3, 3]);
+	});
+	it('_ = … mit einem Funktionsliteral bindet keinen Namen', () => {
+		expect(runEmitted('_ = (x: Integer) => x\nresult = 3', 'result')).to.equal(3);
+	});
+	it('_ = … mit einem Funktionsliteral im Rumpf', () => {
+		const code = [
+			'f = () =>',
+			'\tx = 1',
+			'\t_ = (y: Integer) => y',
+			'\tx',
+			'result = f()',
+		].join('\n');
+		expect(runEmitted(code, 'result')).to.equal(1);
+	});
+	it('mehrere Importe an _ binden keinen Namen', () => {
+		const code = '_ = import(§./a.ts§)\n_ = import(§./b.ts§)\nresult = 3';
+		expect(runEmitted(code, 'result')).to.equal(3);
 	});
 	it('mehrere Parameter _', () => {
 		const code = [

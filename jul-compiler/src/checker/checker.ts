@@ -107,6 +107,7 @@ import type { TestFunctionName } from '../parser/parser-utils.js';
 import { getUngeneratableReason } from './generatable-type.js';
 import { FieldSymbolLocation, getFieldSymbolsFromDictionaryType, ReferenceIndex, ReferenceLocation, resolveCanonicalSymbol, resolveImportBinding } from './reference-index.js';
 import { collectCompletedStreams, collectCompletedStreamsByBody, reportStreamsWithoutEnd, StreamPathsByName } from './stream-lifetime.js';
+import { reportDiscardedResults } from './discarded-result.js';
 import { applyIgnoreComments } from '../parser/comment-directives.js';
 import { checkerStats } from './checker-stats.js';
 import { analyzeRegex, InvalidInterpolationReason, RegexPart } from './regex-analysis.js';
@@ -1152,6 +1153,7 @@ export function checkTypes(
 		&& !isCoreLibPath(document.filePath)) {
 		reportUnusedDefinitions(result, checked, isTestFilePath(document.filePath));
 		reportStreamsWithoutEnd(result, checked.expressions, checked.errors);
+		reportDiscardedResults(result, checked);
 	}
 	if (isTestFilePath(document.filePath)) {
 		reportDuplicateTestNames(checked);

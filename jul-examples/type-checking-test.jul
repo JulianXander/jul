@@ -129,6 +129,6 @@ testDictionary2: Dictionary(Text) = [a = 4]
 # should error
 testDictionary3: Dictionary(Text) = []
 # should not error
-6.subtract(5)
+_ = 6.subtract(5)
 # should error
-[].subtract(5)
+_ = [].subtract(5)

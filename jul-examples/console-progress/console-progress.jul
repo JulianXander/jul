@@ -10,7 +10,7 @@ progress$.subscribe(
 				moveJs = value.greaterInteger(2) ?
 					[true] => §process.stdout.moveCursor(0, -2);§
 					[false] => []
-				runJs(
+				_ = runJs(
 					§
 						§(moveJs)
 						# vorherigen Text löschen, falls weniger neu geschrieben wird
@@ -19,4 +19,5 @@ progress$.subscribe(
 						process.stdout.write('§(value)%\n');
 					§
 				)
+				[]
 )

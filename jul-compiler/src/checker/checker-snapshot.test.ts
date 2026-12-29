@@ -173,7 +173,7 @@ describe('Zähler-Gate für große Muster', () => {
  */
 describe('Herkunft von Invalid', () => {
 	it('meldet einen Ausdruck mit Invalid, wenn nirgends ein Fehler steht', () => {
-		const parsed = parseCode('x = 1\nx', 'dummy.jul');
+		const parsed = parseCode('x = 1\n_ = x', 'dummy.jul');
 		checkTypes(parsed, {});
 		setTypeInfo(parsed.checkResult!, parsed.checked!.expressions!.at(-1)!, { type: builtinInvalid });
 		const positions = findInvalidWithoutError({ 'dummy.jul': parsed });

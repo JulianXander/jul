@@ -62,7 +62,7 @@ my-file.jul anlegen mit folgendem Inhalt:
 ```jul
 value = §Hallo Welt§
 log(value)
-runJs(js§
+_ = runJs(js§
   document.body.innerText = §(value)
 §)
 ```

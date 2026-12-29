@@ -647,3 +647,15 @@
 2026-12-29 11:38:39	d5d08611+	jul-compiler d5d08611+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.14	0.53	JUL5010 als Fehler
 2026-12-29 11:38:39	d5d08611+	jul-compiler d5d08611+	ADV-DEV-56627	yugioh	documentSymbol	3	9.19	11.55	11.55	JUL5010 als Fehler
 2026-12-29 11:38:39	d5d08611+	jul-compiler d5d08611+	ADV-DEV-56627	yugioh	semanticTokens	3	12.90	13.04	13.04	JUL5010 als Fehler
+2026-12-29 12:03:48	8c84788c+	jul-compiler 8c84788c+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	53	13.14	396.57	2520.16	JUL3004 verworfene Ergebnisse
+2026-12-29 12:03:48	8c84788c+	jul-compiler 8c84788c+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	436.15	476.84	476.84	JUL3004 verworfene Ergebnisse
+2026-12-29 12:03:48	8c84788c+	jul-compiler 8c84788c+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	413.48	459.40	459.40	JUL3004 verworfene Ergebnisse
+2026-12-29 12:03:48	8c84788c+	jul-compiler 8c84788c+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1130.58	1211.68	1211.68	JUL3004 verworfene Ergebnisse
+2026-12-29 12:03:48	8c84788c+	jul-compiler 8c84788c+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	443.06	719.13	719.13	JUL3004 verworfene Ergebnisse
+2026-12-29 12:03:48	8c84788c+	jul-compiler 8c84788c+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	851.80	887.88	887.88	JUL3004 verworfene Ergebnisse
+2026-12-29 12:03:48	8c84788c+	jul-compiler 8c84788c+	ADV-DEV-56627	yugioh	hover	600	0.09	0.24	1.47	JUL3004 verworfene Ergebnisse
+2026-12-29 12:03:48	8c84788c+	jul-compiler 8c84788c+	ADV-DEV-56627	yugioh	definition	600	0.06	0.11	0.26	JUL3004 verworfene Ergebnisse
+2026-12-29 12:03:48	8c84788c+	jul-compiler 8c84788c+	ADV-DEV-56627	yugioh	completion	600	2.27	3.46	6.20	JUL3004 verworfene Ergebnisse
+2026-12-29 12:03:48	8c84788c+	jul-compiler 8c84788c+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.14	0.69	JUL3004 verworfene Ergebnisse
+2026-12-29 12:03:48	8c84788c+	jul-compiler 8c84788c+	ADV-DEV-56627	yugioh	documentSymbol	3	9.23	10.62	10.62	JUL3004 verworfene Ergebnisse
+2026-12-29 12:03:48	8c84788c+	jul-compiler 8c84788c+	ADV-DEV-56627	yugioh	semanticTokens	3	13.61	14.49	14.49	JUL3004 verworfene Ergebnisse

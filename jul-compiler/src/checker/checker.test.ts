@@ -262,7 +262,7 @@ t(1)`);
 	// Gegenprobe: gewickelt ist derselbe Typ aufrufbar.
 	it('params-type-collection-is-callable', () => {
 		expectCheck(`f = [Integer] => 0
-f(1)`);
+_ = f(1)`);
 	});
 	// Dieselbe Regel am branch: ein Kopf, der keine Argumentkollektion sein kann, ist
 	// eine nicht aufrufbare Funktion — gemeldet an der Funktion, nicht am branching.
@@ -286,7 +286,7 @@ f(1)`);
 	// Empty ist die Kollektion eines Aufrufs ohne Argumente und damit gültig.
 	it('params-type-empty-is-collection', () => {
 		expectCheck(`f = Empty => 0
-f()`);
+_ = f()`);
 	});
 	// Never ist unbewohnt, es gibt also keinen Wert, der keine Kollektion sein könnte.
 	// Schreibbar ist Never nicht, es entsteht nur aus Typarithmetik — ein Fehler hier
@@ -516,14 +516,14 @@ f = (a: Or(Text Integer) b: Or(Text Integer)) =>
 	// (game-logic.jul: 3 "Can not assign"-Zeilen, keine sagt welches Argument gemeint ist).
 	it('argument-type-mismatch-names-the-parameter', () => {
 		expectCheck(`f = (a: Integer b: GreaterInteger(0)) => a
-f(1 0)`, {
+_ = f(1 0)`, {
 			errors: [
 				{
 					"code": ErrorCode.argumentTypeMismatch,
-					"endColumnIndex": 5,
+					"endColumnIndex": 9,
 					"endRowIndex": 1,
 					"message": "Argument type mismatch.\nInvalid value for parameter 'b'\n  Can not assign 0 to GreaterInteger(0).",
-					"startColumnIndex": 4,
+					"startColumnIndex": 8,
 					"startRowIndex": 1,
 				},
 			],
@@ -550,7 +550,7 @@ combine(1 §text§)`, {
 	// Argument ausgerechnet: für [1 2] genau die Elemente des Ergebnisses, nicht die Schranke Integer.
 	it('type-property-of-open-operation-is-computed-at-call', () => {
 		expectLastTypeString(`F = (xs: List(Integer)) => TypeOf(setElement(xs 1 §a§))/ElementType
-F([1 2])`, 'TypeOf(Or(§a§ 2))');
+_ = F([1 2])`, 'TypeOf(Or(§a§ 2))');
 	});
 	// Eine übergebene Funktion wird gegen ihren deklarierten Typ aufgerufen, wie eine definierte.
 	it('argument-type-mismatch-calling-function-parameter', () => {
@@ -1005,7 +1005,7 @@ f = (someVar: Or(Integer Text)) =>
 		[Integer] => true
 	false
 useType = (T: Type) => T
-useType(isInteger)`, {
+_ = useType(isInteger)`, {
 			errors: [],
 		});
 	});
@@ -1014,7 +1014,7 @@ useType(isInteger)`, {
 	it('arbitrary-boolean-function-assignable-to-type', () => {
 		expectCheck(`isLegal = (x: Any) :> Boolean => true
 useType = (T: Type) => T
-useType(isLegal)`);
+_ = useType(isLegal)`);
 	});
 	//#endregion branching: Verengung
 
@@ -1382,7 +1382,7 @@ f = (value: Or([] Integer)) =>
 		expectCheck(`isEven = (n: Integer) => n.modulo(2).equal(0)
 g = (n: Integer) => n
 f = (a: isEven) => g(a)
-f(2)`);
+_ = f(2)`);
 	});
 	it('predicate-as-return-type', () => {
 		expectCheck(`isEven = (n: Integer) => n.modulo(2).equal(0)
@@ -1397,24 +1397,24 @@ x: isEven = 2`);
 f = (a: List(isEven)) => a
 g = (a: Or(isEven Text)) => a
 h = (a: And(Integer isEven)) => a
-f([2 4])
-g(§x§)
-g(2)
-h(2)`);
+_ = f([2 4])
+_ = g(§x§)
+_ = g(2)
+_ = h(2)`);
 	});
 	// Ein Wert außerhalb des Parametertyps kann das Prädikat nie erfüllen.
 	it('predicate-rejects-value-outside-parameter-type', () => {
 		expectCheck(`isEven = (n: Integer) => n.modulo(2).equal(0)
 f = (a: isEven) => a
-f(§x§)`, {
+_ = f(§x§)`, {
 			errors: [
 				{
 					code: ErrorCode.argumentTypeMismatch,
 					message: 'Argument type mismatch.\nInvalid value for parameter \'a\'\n  Can not assign §x§ to isEven.',
 					startRowIndex: 2,
-					startColumnIndex: 2,
+					startColumnIndex: 6,
 					endRowIndex: 2,
-					endColumnIndex: 5,
+					endColumnIndex: 9,
 				},
 			],
 		});
@@ -1467,16 +1467,16 @@ y: divisibleBy(5) = 44`, {
 	it('predicate-nested-in-not', () => {
 		expectCheck(`isEven = (n: Integer) => n.modulo(2).equal(0)
 h = (v: Not(Or(isEven Text))) => v
-h(3)
-h(4)`, {
+_ = h(3)
+_ = h(4)`, {
 			errors: [
 				{
 					code: ErrorCode.argumentTypeMismatch,
 					message: 'Argument type mismatch.\nInvalid value for parameter \'v\'\n  Can not assign 4 to Not(Or(isEven Text)).',
 					startRowIndex: 3,
-					startColumnIndex: 2,
+					startColumnIndex: 6,
 					endRowIndex: 3,
-					endColumnIndex: 3,
+					endColumnIndex: 7,
 				},
 			],
 		});
@@ -1558,16 +1558,16 @@ f = (v: Or(isEven Empty)) :> Integer =>
 	it('function-type-literal-still-requires-function', () => {
 		expectCheck(`isAnything = (x: Any) => true
 f = (callback: (x: Any) :> Boolean) => callback
-f(isAnything)
-f(5)`, {
+_ = f(isAnything)
+_ = f(5)`, {
 			errors: [
 				{
 					code: ErrorCode.argumentTypeMismatch,
 					message: 'Argument type mismatch.\nInvalid value for parameter \'callback\'\n  Can not assign 5 to (x: Any) :> Boolean.',
 					startRowIndex: 3,
-					startColumnIndex: 2,
+					startColumnIndex: 6,
 					endRowIndex: 3,
-					endColumnIndex: 3,
+					endColumnIndex: 7,
 				},
 			],
 		});
@@ -1690,15 +1690,15 @@ f = (a: Integer) =>
 	// geht Integer verloren und ein Text wäre zuweisbar.
 	it('and-with-complement-keeps-both-choices', () => {
 		expectCheck(`f = (n: And(Not(0) Integer)) => n
-f(§x§)`, {
+_ = f(§x§)`, {
 			errors: [
 				{
 					code: ErrorCode.argumentTypeMismatch,
 					message: 'Argument type mismatch.\nInvalid value for parameter \'n\'\n  Can not assign §x§ to Integer.',
 					startRowIndex: 1,
-					startColumnIndex: 2,
+					startColumnIndex: 6,
 					endRowIndex: 1,
-					endColumnIndex: 5,
+					endColumnIndex: 9,
 				},
 			],
 		});
@@ -1931,6 +1931,7 @@ h = (n: And(Integer Not(0))) => g(n)`, {
 		3
 		(rowIndex = index) =>
 			row: Or([Integer Integer Integer] [Text Text Text]) = board.getElement(rowIndex)
+			log(row)
 	)`);
 	});
 	it('empty-range-is-never', () => {
@@ -2364,7 +2365,7 @@ f = (values: List(Integer)) :> Or([] List(Integer)) =>
 	// Aufruf nicht zu Empty werden, sonst bekommt das Ergebnis leere Elemente.
 	it('filter-on-spread-of-empty-argument-has-no-empty-element', () => {
 		expectLastTypeString(`f = (x: Or([] List(Integer)) entry: Integer) => [...x entry].filter((value) => true)
-f([] 1)`, 'Or(Empty List(1))');
+_ = f([] 1)`, 'Or(Empty List(1))');
 	});
 	// Besteht ein List-Literal nur aus Spreads, die alle leer sein können, kann auch das Ergebnis
 	// leer sein: Empty gehört dann in den Typ.
@@ -2374,7 +2375,7 @@ f([] 1)`, 'Or(Empty List(1))');
 		[true] => []
 		Any => [1]
 condition: Boolean = true
-[...getList(condition) ...getList(condition)]`, 'Or(Empty List(Integer))');
+_ = [...getList(condition) ...getList(condition)]`, 'Or(Empty List(Integer))');
 	});
 	it('empty-branch-after-spread-of-two-possibly-empty-lists-is-reachable', () => {
 		expectCheck(`getList = (flag: Boolean) :> Or([] List(Integer)) =>
@@ -2988,7 +2989,7 @@ a`, [ErrorCode.destructuringFieldTypeMismatch]);
 		const createCode = (innerBody: string) => `f = (a: Integer) =>
 	_ = () => ${innerBody}
 	a.modulo(3)
-f(7)`;
+_ = f(7)`;
 		expectLastTypeString(createCode('5'), '1');
 		expectLastTypeString(createCode('native(() ~> Integer js§() => 1§)'), 'Integer', [
 			{
@@ -4173,7 +4174,7 @@ s$.complete()`);
 	it('createStream liefert Stream und Schreibfunktion', () => {
 		expectLastTypeString(`state = createStream(Integer 1)
 f = () => state/value$.complete()
-state`, `[
+_ = state`, `[
   value$: FiniteStream(Integer)
   push: (value: Integer) ~> Empty
 ]`);
@@ -4405,7 +4406,7 @@ d/b`, {
 	// Gegenprobe: ein vorhandenes Feld darf nicht melden.
 	it('known-dictionary-field', () => {
 		expectCheck(`d = [a = 1]
-d/a`);
+_ = d/a`);
 	});
 	// Gegenprobe: bei Any kann der Checker nicht wissen, ob es das Feld gibt.
 	// "weiß ich nicht" darf nicht zu "gibt es nicht" werden.
@@ -4489,19 +4490,19 @@ f = (e: Or(A B)) :> Or([] Integer) => e/x`);
 	// T/a ist der Typ von x/a für ein x vom Typ T, samt Empty, wenn das Feld fehlen kann.
 	it('Feld eines Typwerts: ein optionales Feld kann fehlen', () => {
 		expectLastTypeString(`T = [a?: Integer]
-T/a`, 'TypeOf(Or(Empty Integer))', []);
+_ = T/a`, 'TypeOf(Or(Empty Integer))', []);
 	});
 	it('Feld eines Typwerts: Empty in der Union hat das Feld nicht', () => {
 		expectLastTypeString(`T = Or([] [a: Integer])
-T/a`, 'TypeOf(Or(Empty Integer))', []);
+_ = T/a`, 'TypeOf(Or(Empty Integer))', []);
 	});
 	it('Feld eines Typwerts: ein Record der Union nennt das Feld nicht', () => {
 		expectLastTypeString(`T = Or([a: Integer] [b: Integer])
-T/a`, 'TypeOf(Or(Integer Empty))', []);
+_ = T/a`, 'TypeOf(Or(Integer Empty))', []);
 	});
 	it('Feld eines Typwerts: ein Feld eines Dictionarys kann fehlen', () => {
 		expectLastTypeString(`T = Dictionary(Integer)
-T/b`, 'TypeOf(Or(Empty Integer))', []);
+_ = T/b`, 'TypeOf(Or(Empty Integer))', []);
 	});
 	it('Feld eines Typwerts: ein unbekanntes Feld eines Records ist ein Fehler', () => {
 		expectErrorCodes(`T = [a: Integer]
@@ -4517,11 +4518,11 @@ T/ElementType`, [ErrorCode.dereferenceFailed]);
 	});
 	it('Eigenschaft eines Typwerts: Empty hat keine Elemente', () => {
 		expectLastTypeString(`T = Or([] List(Integer))
-T/ElementType`, 'TypeOf(Integer)', []);
+_ = T/ElementType`, 'TypeOf(Integer)', []);
 	});
 	it('Eigenschaft eines Typwerts: ElementType eines Records ist die Union seiner Felder', () => {
 		expectLastTypeString(`T = [a: Integer b: Text]
-T/ElementType`, 'TypeOf(Or(Integer Text))', []);
+_ = T/ElementType`, 'TypeOf(Or(Integer Text))', []);
 	});
 	//#endregion Feld und Eigenschaft eines Typwerts
 	// Ein Dictionary nennt seine Schlüssel nicht, jeder kann fehlen.
@@ -5234,7 +5235,7 @@ a(1)`, {
 	// Gegenprobe: der Aufruf einer Funktion darf nicht melden.
 	it('call-of-function', () => {
 		expectCheck(`a = (x: Integer) => x
-a(1)`);
+_ = a(1)`);
 	});
 	// Gegenprobe: bei Any kann der Checker nicht wissen, ob der Wert aufrufbar ist.
 	it('call-of-unknown-type', () => {
@@ -5276,14 +5277,14 @@ a(g(5))`, {
 	// Callbacks zur Prüfung, kein Argument, das an 'value' übergeben würde.
 	it('callback-parameter-type-narrower-than-declared', () => {
 		expectCheck(`f = (callback: (value: Integer) :> Any) => callback(1)
-f((value: PositiveInteger) => value)`, {
+_ = f((value: PositiveInteger) => value)`, {
 			errors: [
 				{
 					"code": ErrorCode.argumentTypeMismatch,
-					"endColumnIndex": 35,
+					"endColumnIndex": 39,
 					"endRowIndex": 1,
 					"message": "Argument type mismatch.\nInvalid value for parameter 'callback'\n  Invalid type for parameter 'value'\n    Can not assign Integer to GreaterInteger(0).",
-					"startColumnIndex": 2,
+					"startColumnIndex": 6,
 					"startRowIndex": 1,
 				},
 			],
@@ -5292,7 +5293,7 @@ f((value: PositiveInteger) => value)`, {
 	// Gegenprobe: fordert der Callback weniger, als der Aufrufer zusichert, ist alles gut.
 	it('callback-parameter-type-wider-than-declared', () => {
 		expectCheck(`f = (callback: (value: PositiveInteger) :> Any) => callback(1)
-f((value: Integer) => value)`);
+_ = f((value: Integer) => value)`);
 	});
 	// Bug: anders als bei einem Parameter (siehe callback-parameter-type-narrower-
 	// than-declared, "Invalid value for parameter 'value'") bekommt der Rückgabetyp
@@ -5318,14 +5319,14 @@ f((value: Integer) => 0)`, {
 	// wird der Verweis auf T nicht aufgelöst und der Rückgabewert nirgends verglichen.
 	it('callback-return-type-from-type-parameter-is-checked', () => {
 		expectCheck(`f = (T: Type initial: T callback: (accumulator: T) :> T) :> T => callback(initial)
-f(Integer 0 (accumulator) => §text§)`, {
+_ = f(Integer 0 (accumulator) => §text§)`, {
 			errors: [
 				{
 					code: ErrorCode.argumentTypeMismatch,
 					message: "Argument type mismatch.\nInvalid value for parameter 'callback'\n  Invalid return value\n    Can not assign §text§ to Integer.",
-					startColumnIndex: 12,
+					startColumnIndex: 16,
 					startRowIndex: 1,
-					endColumnIndex: 35,
+					endColumnIndex: 39,
 					endRowIndex: 1,
 				},
 			],
@@ -5334,7 +5335,7 @@ f(Integer 0 (accumulator) => §text§)`, {
 	// Gegenprobe: liefert der Callback den Typ aus dem Typparameter, passt er.
 	it('callback-return-type-from-type-parameter-accepts-matching-value', () => {
 		expectCheck(`f = (T: Type initial: T callback: (accumulator: T) :> T) :> T => callback(initial)
-f(Integer 0 (accumulator) => 1)`);
+_ = f(Integer 0 (accumulator) => 1)`);
 	});
 	// Derselbe Fall über einen generischen Elementtyp: aggregate reicht die Elemente von
 	// [0 1 2] durch, der Callback fordert aber PositiveInteger - die 0 passt nicht.
@@ -5444,14 +5445,14 @@ f(Integer 0 (accumulator) => 1)`);
 	});
 	it('expected-type-dictionary-argument', () => {
 		expectCheck(`g = (o: [cb: (x: Integer) :> Text]) => o
-g([cb = (x) => x])`, {
+_ = g([cb = (x) => x])`, {
 			errors: [
 				{
 					"code": ErrorCode.argumentTypeMismatch,
-					"endColumnIndex": 16,
+					"endColumnIndex": 20,
 					"endRowIndex": 1,
 					"message": "Argument type mismatch.\nInvalid value for parameter 'o'\n  Can not assign [cb: (x: Integer) -> TypeOf(x)] to [cb: (x: Integer) :> Text].\n    Invalid value for field 'cb'\n      Invalid return value\n        Can not assign Integer to Text.",
-					"startColumnIndex": 8,
+					"startColumnIndex": 12,
 					"startRowIndex": 1,
 				},
 			],
@@ -5492,14 +5493,14 @@ l: List((x: Integer) :> Text) = [...others (x) => x]`, {
 	it('expected-type-rest-argument-after-spread', () => {
 		expectCheck(`g = (...cbs: List((x: Integer) :> Text)) => cbs
 others: List((x: Integer) :> Text) = [(x: Integer) => §a§]
-g(...others (x) => x)`, {
+_ = g(...others (x) => x)`, {
 			errors: [
 				{
 					"code": ErrorCode.argumentTypeMismatch,
-					"endColumnIndex": 20,
+					"endColumnIndex": 24,
 					"endRowIndex": 2,
 					"message": "Argument type mismatch.\nInvalid value for parameter 'cbs'\n  Can not assign List(Or((x: Integer) :> Text (x: Integer) -> TypeOf(x))) to List((x: Integer) :> Text).\n    Invalid return value\n      Can not assign Integer to Text.",
-					"startColumnIndex": 12,
+					"startColumnIndex": 16,
 					"startRowIndex": 2,
 				},
 			],
@@ -5508,14 +5509,14 @@ g(...others (x) => x)`, {
 	// Das benannte Argument bekommt den erwarteten Typ seines Parameters.
 	it('expected-type-named-argument', () => {
 		expectCheck(`g = (a: Integer cb: (x: Integer) :> Text) => a
-g(a = 1 cb = (x) => x)`, {
+_ = g(a = 1 cb = (x) => x)`, {
 			errors: [
 				{
 					"code": ErrorCode.argumentTypeMismatch,
-					"endColumnIndex": 21,
+					"endColumnIndex": 25,
 					"endRowIndex": 1,
 					"message": "Argument type mismatch.\nInvalid value for parameter 'cb'\n  Invalid return value\n    Can not assign Integer to Text.",
-					"startColumnIndex": 13,
+					"startColumnIndex": 17,
 					"startRowIndex": 1,
 				},
 			],
@@ -5597,14 +5598,14 @@ x = [cb = (v) => v].g()`, {
 	// Aus einer Union zählen nur die Zweige, die ein Funktionsliteral aufnehmen können.
 	it('expected-type-optional-callback-argument', () => {
 		expectCheck(`g = (cb: Or([] (x: Integer) :> Text)) => 1
-g((x) => x)`, {
+_ = g((x) => x)`, {
 			errors: [
 				{
 					"code": ErrorCode.argumentTypeMismatch,
-					"endColumnIndex": 10,
+					"endColumnIndex": 14,
 					"endRowIndex": 1,
 					"message": "Argument type mismatch.\nInvalid value for parameter 'cb'\n  Can not assign (x: Integer) -> TypeOf(x) to Or(Empty (x: Integer) :> Text).\n    Invalid return value\n      Can not assign Integer to Text.",
-					"startColumnIndex": 2,
+					"startColumnIndex": 6,
 					"startRowIndex": 1,
 				},
 			],
@@ -5697,7 +5698,7 @@ g((x) => x)`, {
 	// erwarteten Parametertyp, x bleibt Any.
 	it('expected-type-several-function-branches-leave-parameter-untyped', () => {
 		expectCheck(`g = (cb: Or((x: Integer) :> Text (x: Text) :> Text)) => 1
-g((x) => x)`);
+_ = g((x) => x)`);
 	});
 	//#endregion erwarteter Typ
 	//#region verworfene Werte
@@ -5706,14 +5707,14 @@ g((x) => x)`);
 	// überzählige Ausdruck selbst, damit der Leser sieht, was er löschen kann.
 	it('call-surplus-argument-is-discarded', () => {
 		expectCheck(`f = (a: Integer) => a
-f(1 2)`, {
+_ = f(1 2)`, {
 			errors: [
 				{
 					"code": ErrorCode.discardedValue,
-					"endColumnIndex": 5,
+					"endColumnIndex": 9,
 					"endRowIndex": 1,
 					"message": "This value is discarded. Expected 1 argument, got 2.",
-					"startColumnIndex": 4,
+					"startColumnIndex": 8,
 					"startRowIndex": 1,
 				},
 			],
@@ -5738,22 +5739,22 @@ f(1 2)`, {
 	// Jeder überzählige Ausdruck ist einzeln löschbar und wird einzeln gemeldet.
 	it('every-surplus-argument-is-reported', () => {
 		expectCheck(`f = (a: Integer) => a
-f(1 2 3)`, {
+_ = f(1 2 3)`, {
 			errors: [
 				{
 					"code": ErrorCode.discardedValue,
-					"endColumnIndex": 5,
+					"endColumnIndex": 9,
 					"endRowIndex": 1,
 					"message": "This value is discarded. Expected 1 argument, got 3.",
-					"startColumnIndex": 4,
+					"startColumnIndex": 8,
 					"startRowIndex": 1,
 				},
 				{
 					"code": ErrorCode.discardedValue,
-					"endColumnIndex": 7,
+					"endColumnIndex": 11,
 					"endRowIndex": 1,
 					"message": "This value is discarded. Expected 1 argument, got 3.",
-					"startColumnIndex": 6,
+					"startColumnIndex": 10,
 					"startRowIndex": 1,
 				},
 			],
@@ -5764,22 +5765,22 @@ f(1 2 3)`, {
 	it('spread-argument-is-not-discarded', () => {
 		expectCheck(`values = [1 2 3]
 f = (a: Integer) => a
-f(...values)`);
+_ = f(...values)`);
 	});
 	// Eine reine Spread-Argumentliste parst zu 'object' statt zu 'list': Ob Liste oder Dictionary,
 	// sagt erst der Typ der Quelle.
 	it('spread-argument-is-not-type-checked', () => {
 		expectCheck(`values = [§x§]
 f = (a: Integer) => a
-f(...values)`, {
+_ = f(...values)`, {
 			errors: [
 				{
 					code: ErrorCode.argumentTypeMismatch,
 					message: 'Argument type mismatch.\nInvalid value for parameter \'a\'\n  Can not assign §x§ to Integer.',
 					startRowIndex: 2,
-					startColumnIndex: 0,
+					startColumnIndex: 4,
 					endRowIndex: 2,
-					endColumnIndex: 12,
+					endColumnIndex: 16,
 				},
 			],
 		});
@@ -5791,23 +5792,23 @@ f(...values)`, {
 	it('dictionary-spread-argument-is-an-error', () => {
 		expectCheck(`namedArgs = [a = §x§]
 f = (a: Integer) => a
-f(...namedArgs)`, {
+_ = f(...namedArgs)`, {
 			errors: [
 				{
 					code: ErrorCode.argumentTypeMismatch,
 					message: 'Argument type mismatch.\nInvalid value for parameter \'a\'\n  Can not assign §x§ to Integer.',
 					startRowIndex: 2,
-					startColumnIndex: 0,
+					startColumnIndex: 4,
 					endRowIndex: 2,
-					endColumnIndex: 15,
+					endColumnIndex: 19,
 				},
 				{
 					code: ErrorCode.spreadArgumentNotList,
 					message: 'A spread in the argument list must be a list.',
 					startRowIndex: 2,
-					startColumnIndex: 2,
+					startColumnIndex: 6,
 					endRowIndex: 2,
-					endColumnIndex: 14,
+					endColumnIndex: 18,
 				},
 			],
 		});
@@ -5923,7 +5924,7 @@ f = (s: State) =>
 	it('variable-with-longer-tuple-is-not-discarded', () => {
 		expectCheck(`v = [1 2 3]
 f = (a: Integer) => a
-f(...v)`);
+_ = f(...v)`);
 	});
 	// Die Werteliste gehört dem branching, nicht einem einzelnen branch: ein späterer
 	// branch darf das zweite Element aufnehmen.
@@ -5934,26 +5935,26 @@ f(...v)`);
 	// Der Rest-Parameter nimmt alles auf, überzählig ist damit nichts.
 	it('rest-parameter-consumes-surplus', () => {
 		expectCheck(`f = (...args: Or([] List(Integer))) => args
-f(1 2 3)`);
+_ = f(1 2 3)`);
 	});
 	// Gegenprobe: genau so viele Argumente wie Parameter meldet nicht.
 	it('matching-argument-count-is-not-discarded', () => {
 		expectCheck(`f = (a: Integer b: Integer) => a
-f(1 2)`);
+_ = f(1 2)`);
 	});
 	// Dasselbe für ein Dictionary-Literal als Argumentkollektion: b kommt nirgends an,
 	// weil die Parameterliste kein b hat. Gemeldet wird das ganze Feld, denn das ist
 	// die Einheit, die gelöscht wird.
 	it('call-surplus-named-argument-is-discarded', () => {
 		expectCheck(`f = (a: Integer) => a
-f(a = 1 b = 2)`, {
+_ = f(a = 1 b = 2)`, {
 			errors: [
 				{
 					"code": ErrorCode.discardedValue,
-					"endColumnIndex": 13,
+					"endColumnIndex": 17,
 					"endRowIndex": 1,
 					"message": "This value is discarded. There is no parameter named 'b'.",
-					"startColumnIndex": 8,
+					"startColumnIndex": 12,
 					"startRowIndex": 1,
 				},
 			],
@@ -6159,7 +6160,7 @@ g = (card: [id: Integer]) =>
 	// Gegenprobe: ein Feld, das die Parameterliste kennt, meldet nicht.
 	it('known-named-argument-is-not-discarded', () => {
 		expectCheck(`f = (a: Integer b: Integer) => a
-f(a = 1 b = 2)`);
+_ = f(a = 1 b = 2)`);
 	});
 	it('assert-direct-call-is-allowed', () => {
 		expectCheck(`f = (a: Integer) =>
@@ -6301,15 +6302,15 @@ f = (a: Integer) => a`, [ErrorCode.unusedDefinition]);
 	// das vor einem bereits geschriebenen späteren Parameter steht.
 	it('named-arguments-out-of-order', () => {
 		expectCheck(`f = (a: Integer b: Integer) => a
-f(b = 2 a = 1)`, {
+_ = f(b = 2 a = 1)`, {
 			errors: [
 				{
 					code: ErrorCode.argumentsOutOfOrder,
 					message: "Named arguments must follow the parameter order (a, b). 'a' comes after 'b'.",
 					startRowIndex: 1,
-					startColumnIndex: 8,
+					startColumnIndex: 12,
 					endRowIndex: 1,
-					endColumnIndex: 13,
+					endColumnIndex: 17,
 				},
 			],
 		});
@@ -6317,33 +6318,33 @@ f(b = 2 a = 1)`, {
 	// Der doppelte Name ist der Fehler, die Reihenfolge stimmt.
 	it('ein doppelt benanntes Argument steht nicht zusätzlich in falscher Reihenfolge', () => {
 		expectLastTypeStringOfIncompleteCode(`f = (a: Integer b: Or([] Integer)) => a
-f(a = 1 a = 2)`, '2', [
+_ = f(a = 1 a = 2)`, '2', [
 			{
 				code: ErrorCode.alreadyDefined,
 				message: 'a is already defined',
 				startRowIndex: 1,
-				startColumnIndex: 8,
+				startColumnIndex: 12,
 				endRowIndex: 1,
-				endColumnIndex: 9,
+				endColumnIndex: 13,
 			},
 		]);
 	});
 	// Auslassen ist erlaubt, wo der Typ Empty zulässt, die Reihenfolge der übrigen bleibt.
 	it('named-arguments-with-omission-in-order', () => {
 		expectCheck(`f = (a: Integer b: Or([] Integer) c: Integer) => a
-f(a = 1 c = 3)`);
+_ = f(a = 1 c = 3)`);
 	});
 	it('named-arguments-with-omission-out-of-order', () => {
 		expectCheck(`f = (a: Integer b: Or([] Integer) c: Integer) => a
-f(c = 3 a = 1)`, {
+_ = f(c = 3 a = 1)`, {
 			errors: [
 				{
 					code: ErrorCode.argumentsOutOfOrder,
 					message: "Named arguments must follow the parameter order (a, b, c). 'a' comes after 'c'.",
 					startRowIndex: 1,
-					startColumnIndex: 8,
+					startColumnIndex: 12,
 					endRowIndex: 1,
-					endColumnIndex: 13,
+					endColumnIndex: 17,
 				},
 			],
 		});
@@ -6351,23 +6352,23 @@ f(c = 3 a = 1)`, {
 	// Ein Name ohne Parameter ist verworfen (discardedValue), geht aber nicht in die Reihenfolge ein.
 	it('unknown-named-argument-does-not-count-for-order', () => {
 		expectCheck(`f = (a: Integer b: Integer) => a
-f(b = 2 c = 3 a = 1)`, {
+_ = f(b = 2 c = 3 a = 1)`, {
 			errors: [
 				{
 					code: ErrorCode.discardedValue,
 					message: "This value is discarded. There is no parameter named 'c'.",
 					startRowIndex: 1,
-					startColumnIndex: 8,
+					startColumnIndex: 12,
 					endRowIndex: 1,
-					endColumnIndex: 13,
+					endColumnIndex: 17,
 				},
 				{
 					code: ErrorCode.argumentsOutOfOrder,
 					message: "Named arguments must follow the parameter order (a, b). 'a' comes after 'b'.",
 					startRowIndex: 1,
-					startColumnIndex: 14,
+					startColumnIndex: 18,
 					endRowIndex: 1,
-					endColumnIndex: 19,
+					endColumnIndex: 23,
 				},
 			],
 		});
@@ -6376,34 +6377,34 @@ f(b = 2 c = 3 a = 1)`, {
 	// Ein Parameter mit Alias heißt für den Aufrufer wie seine Quelle: (a1: Boolean = a) wird als a übergeben.
 	it('named-arguments-use-source-name-for-order', () => {
 		expectCheck(`f = (a1: Boolean = a b1: Text = b) => b1
-f(b = §x§ a = true)`, {
+_ = f(b = §x§ a = true)`, {
 			errors: [
 				{
 					code: ErrorCode.argumentsOutOfOrder,
 					message: "Named arguments must follow the parameter order (a, b). 'a' comes after 'b'.",
 					startRowIndex: 1,
-					startColumnIndex: 10,
+					startColumnIndex: 14,
 					endRowIndex: 1,
-					endColumnIndex: 18,
+					endColumnIndex: 22,
 				},
 			],
 		});
 	});
 	it('prefix-argument-then-named-arguments-in-order', () => {
 		expectCheck(`f = (a: Integer b: Integer c: Integer) => a
-1.f(b = 2 c = 3)`);
+_ = 1.f(b = 2 c = 3)`);
 	});
 	it('prefix-argument-then-named-arguments-out-of-order', () => {
 		expectCheck(`f = (a: Integer b: Integer c: Integer) => a
-1.f(c = 3 b = 2)`, {
+_ = 1.f(c = 3 b = 2)`, {
 			errors: [
 				{
 					code: ErrorCode.argumentsOutOfOrder,
 					message: "Named arguments must follow the parameter order (a, b, c). 'b' comes after 'c'.",
 					startRowIndex: 1,
-					startColumnIndex: 10,
+					startColumnIndex: 14,
 					endRowIndex: 1,
-					endColumnIndex: 15,
+					endColumnIndex: 19,
 				},
 			],
 		});
@@ -6430,7 +6431,7 @@ f(b = §x§ a = true)`, {
 	it('list-spread-argument-is-allowed', () => {
 		expectCheck(`f = (a: Integer b: Integer) => a
 values = [1 2]
-f(...values)`);
+_ = f(...values)`);
 	});
 	it('any-spread-argument-is-an-error', () => {
 		expectErrorCodes(`f = (a: Integer b: Integer) => a
@@ -6440,15 +6441,15 @@ g = (x: Any) => f(...x)`, [ErrorCode.typeNotProven, ErrorCode.spreadArgumentNotL
 	it('dictionary-spread-next-to-named-argument-is-an-error', () => {
 		expectCheck(`f = (a: Integer b: Integer) => a
 rest = [b = 2]
-f(a = 1 ...rest)`, {
+_ = f(a = 1 ...rest)`, {
 			errors: [
 				{
 					code: ErrorCode.spreadArgumentNotList,
 					message: 'A spread in the argument list must be a list.',
 					startRowIndex: 2,
-					startColumnIndex: 8,
+					startColumnIndex: 12,
 					endRowIndex: 2,
-					endColumnIndex: 15,
+					endColumnIndex: 19,
 				},
 			],
 		});
@@ -6458,15 +6459,15 @@ f(a = 1 ...rest)`, {
 	// Beispiel: 1.f(a = 2) bindet a = 1 positionell, a = 2 ist überzählig.
 	it('prefix-argument-overrides-same-named-argument', () => {
 		expectCheck(`f = (a: Integer) => a
-1.f(a = 2)`, {
+_ = 1.f(a = 2)`, {
 			errors: [
 				{
 					code: ErrorCode.discardedValue,
 					message: "This value is discarded. Parameter 'a' is already bound by the prefix argument.",
 					startRowIndex: 1,
-					startColumnIndex: 4,
+					startColumnIndex: 8,
 					endRowIndex: 1,
-					endColumnIndex: 9,
+					endColumnIndex: 13,
 				},
 			],
 		});
@@ -6486,14 +6487,14 @@ r: [2 3] = f(a = 1 args = [2 3])`, { errors: [] });
 	});
 	it('unknown-name-next-to-rest-parameter-is-discarded', () => {
 		expectCheck(`f = (a: Integer ...args: Or([] List(Any))) => a
-f(a = 1 b = 2)`, {
+_ = f(a = 1 b = 2)`, {
 			errors: [
 				{
 					"code": ErrorCode.discardedValue,
-					"endColumnIndex": 13,
+					"endColumnIndex": 17,
 					"endRowIndex": 1,
 					"message": "This value is discarded. There is no parameter named 'b'.",
-					"startColumnIndex": 8,
+					"startColumnIndex": 12,
 					"startRowIndex": 1,
 				},
 			],
@@ -6501,20 +6502,20 @@ f(a = 1 b = 2)`, {
 	});
 	it('named-arguments-without-required-rest-parameter', () => {
 		expectErrorCodes(`f = (a: Integer ...args: List(Any)) => a
-f(a = 1)`, [ErrorCode.argumentTypeMismatch]);
+_ = f(a = 1)`, [ErrorCode.argumentTypeMismatch]);
 	});
 	it('named-rest-parameter-is-checked-against-its-type', () => {
 		expectErrorCodes(`f = (...args: Or([] List(Integer))) => args
-f(args = [§a§])`, [ErrorCode.argumentTypeMismatch]);
+_ = f(args = [§a§])`, [ErrorCode.argumentTypeMismatch]);
 	});
 	// Ohne Typ nimmt der Rest jede Liste auf, einen einzelnen Wert auch über seinen Namen nicht.
 	it('untyped-named-rest-parameter-needs-a-list', () => {
 		expectErrorCodes(`f = (...args) => 1
-f(args = 5)`, [ErrorCode.argumentTypeMismatch]);
+_ = f(args = 5)`, [ErrorCode.argumentTypeMismatch]);
 	});
 	it('named-rest-parameter-before-other-parameter-is-out-of-order', () => {
 		expectErrorCodes(`f = (a: Integer ...args: Or([] List(Any))) => a
-f(args = [2] a = 1)`, [ErrorCode.argumentsOutOfOrder]);
+_ = f(args = [2] a = 1)`, [ErrorCode.argumentsOutOfOrder]);
 	});
 	it('receiver-in-rest-parameter-next-to-its-name', () => {
 		expectErrorCodes(`f = (...args: Or([] List(Any))) => args
@@ -7735,7 +7736,7 @@ f = (state: State) =>
 	state2: State = [boards = newBoards]
 	first(state2)
 source: State = [boards = [[x = 1] [x = 2]]]
-f(source)`;
+_ = f(source)`;
 		const parsed = parseCode(code, 'dummy.test.jul');
 		checkTypes(parsed, {});
 		expect(parsed.checked?.errors).to.deep.equal([]);
@@ -8034,7 +8035,7 @@ x = y ?
 	});
 	it('longer-tuple-argument-is-not-assignable-to-tuple-parameter', () => {
 		expectErrorCodes(`f = (t: [Integer]) => t
-f([1 2])`, [ErrorCode.argumentTypeMismatch]);
+_ = f([1 2])`, [ErrorCode.argumentTypeMismatch]);
 	});
 	it('shorter-tuple-is-not-assignable-to-tuple-type', () => {
 		expectErrorCodes('x: [Integer Integer] = [1]', [ErrorCode.definitionTypeMismatch]);
@@ -8050,7 +8051,7 @@ f([1 2])`, [ErrorCode.argumentTypeMismatch]);
 	it('unnamed-head-of-branch-has-parameters-type', () => {
 		expectParamsJulType(`f = (x: Any) => x ?
 	[Integer] => 1
-2`, 'parameters', 0);
+_ = 2`, 'parameters', 0);
 	});
 	// Ein Kopf wird wie das Listenliteral ausgegeben, aus dem er entstanden ist, nicht als
 	// Parameterliste mit leeren Namen.
@@ -8250,7 +8251,7 @@ x: Inner = [a = []]`;
 	// nicht den ganzen Aufruf samt Argumentliste.
 	it('argument-error-points-at-the-argument-not-the-whole-call', () => {
 		const code = `f = (a: Integer b: GreaterInteger(0)) => a
-f(1 0)`;
+_ = f(1 0)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
 		expect(parsed.checked?.errors).to.deep.equal([
@@ -8258,9 +8259,9 @@ f(1 0)`;
 				code: ErrorCode.argumentTypeMismatch,
 				message: 'Argument type mismatch.\nInvalid value for parameter \'b\'\n  Can not assign 0 to GreaterInteger(0).',
 				startRowIndex: 1,
-				startColumnIndex: 4,
+				startColumnIndex: 8,
 				endRowIndex: 1,
-				endColumnIndex: 5,
+				endColumnIndex: 9,
 			},
 		]);
 	});
@@ -8285,7 +8286,7 @@ f(1 0)`;
 		expectErrorMarks('xs: List(Integer) = [1]\nl: List(Integer) = [...xs §x§]', '§x§');
 	});
 	it('error-position-rest-argument-after-spread', () => {
-		expectErrorMarks('g = (...ns: List(Integer)) => ns\nxs: List(Integer) = [1]\ng(...xs §x§)', '§x§');
+		expectErrorMarks('g = (...ns: List(Integer)) => ns\nxs: List(Integer) = [1]\n_ = g(...xs §x§)', '§x§');
 	});
 	it('error-position-dictionary-field-in-union', () => {
 		expectErrorMarks('h: Or([] [a: Integer]) = [a = §x§]', '§x§');
@@ -8294,7 +8295,7 @@ f(1 0)`;
 		expectErrorMarks('l: Or([] List(Integer)) = [1 §x§]', '§x§');
 	});
 	it('error-position-argument-field-in-union', () => {
-		expectErrorMarks('g = (o: Or([] [a: Integer])) => o\ng([a = §x§])', '§x§');
+		expectErrorMarks('g = (o: Or([] [a: Integer])) => o\n_ = g([a = §x§])', '§x§');
 	});
 	it('error-position-prefix-argument-field', () => {
 		expectErrorMarks('g = (o: [a: Integer]) => o\nx = [a = §x§].g()', '§x§');
@@ -9146,7 +9147,7 @@ f(2)`, 'Invalid', [
 	// Gegenprobe: Any ohne Fehler bleibt Any.
 	it('any-ohne-fehler-bleibt-any', () => {
 		expectLastTypeString(`x: Any = 1
-x`, 'Any');
+_ = x`, 'Any');
 	});
 	// Ein Parameter-Element mit gemeldetem Fehler ist wie Any ein catchAll: Er ist nicht beweisbar
 	// unerreichbar, und die Meldung käme zum gemeldeten Fehler hinzu.
@@ -9280,7 +9281,7 @@ x`, 'Any');
 r = a ?
 	(i: Integer) => 1
 	(t: Text) => 2
-r`, 'Or(1 2)', [
+_ = r`, 'Or(1 2)', [
 			{
 				code: ErrorCode.notDefined,
 				message: "'undefinedName' is not defined.",
@@ -9360,7 +9361,7 @@ y`, 'Invalid', [
 	it('any-aufruf-eines-any-werts-bleibt-any', () => {
 		expectLastTypeString(`x: Any = 1
 y = x(1)
-y`, 'Any', [
+_ = y`, 'Any', [
 			{
 				code: ErrorCode.callOfAny,
 				message: 'Calling a value of type Any is unsafe: it is not known to be a function.',
@@ -9511,7 +9512,7 @@ d`, 'Invalid', [
 	x ?
 		[undefinedName] => x
 	0
-f`, '(x: Integer) -> Or(TypeOf(x) 0)', [
+_ = f`, '(x: Integer) -> Or(TypeOf(x) 0)', [
 			{
 				code: ErrorCode.notDefined,
 				message: "'undefinedName' is not defined.",
@@ -9803,7 +9804,7 @@ r = (x: Integer) => double(x)`)).to.equal('(x: Integer) -> Integer');
 	§
 )
 f = (a: Integer) => myFn(a)
-f(21)`, 'Integer', [
+_ = f(21)`, 'Integer', [
 			{
 				code: ErrorCode.nativeOutsideCoreLib,
 				message: `'native' is only available in the core library. Import a function from a .ts file instead.`,
@@ -12498,23 +12499,23 @@ describe('Funktionstyp im Rückgabetyp', () => {
 ) :> MapElements(TypeOf(values) (value: Any) :> TypeOf(values)/ElementType) => crash(§x§)
 `;
 	it('der Aufruf setzt einen Parameter der umgebenden Funktion im Rückgabetyp ein', () => {
-		expectLastTypeString(getter + 'getter(5)()', '5');
+		expectLastTypeString(getter + '_ = getter(5)()', '5');
 	});
 	it('der Aufruf setzt einen Parameter der umgebenden Funktion im Parametertyp ein', () => {
-		expectLastTypeString(getter2 + 'getter2(5)', '(other: 5) :> TypeOf(other)');
+		expectLastTypeString(getter2 + '_ = getter2(5)', '(other: 5) :> TypeOf(other)');
 	});
 	it('ein eigener Parameter wird erst beim Aufruf des zurückgegebenen Funktionstyps eingesetzt', () => {
-		expectLastTypeString(getter2 + 'getter2(5)(5)', '5');
+		expectLastTypeString(getter2 + '_ = getter2(5)(5)', '5');
 	});
 	it('das Argument des zurückgegebenen Funktionstyps wird gegen den eingesetzten Parametertyp geprüft', () => {
-		expectCheck(getter2 + 'getter2(5)(6)', {
+		expectCheck(getter2 + '_ = getter2(5)(6)', {
 			errors: [
 				{
 					"code": ErrorCode.argumentTypeMismatch,
-					"endColumnIndex": 12,
+					"endColumnIndex": 16,
 					"endRowIndex": 4,
 					"message": "Argument type mismatch.\nInvalid value for parameter 'other'\n  Can not assign 6 to 5.",
-					"startColumnIndex": 11,
+					"startColumnIndex": 15,
 					"startRowIndex": 4,
 				},
 			],
@@ -12526,7 +12527,7 @@ z: List(Integer) = f([§a§])`, [ErrorCode.definitionTypeMismatch]);
 	});
 	it('MapElements mit Callback-Typ behält die Länge eines Tupels', () => {
 		expectLastTypeString(mySort + `h = (values: [Integer Text]) => values.mySort((first second) => §equal§)
-h([1 §a§])`, '[Or(1 §a§) Or(1 §a§)]');
+_ = h([1 §a§])`, '[Or(1 §a§) Or(1 §a§)]');
 	});
 });
 
@@ -12549,7 +12550,7 @@ describe('Signatur am Aufruf', () => {
 		expectCallSiteParameters(`state = createStream(Integer 1)
 state/value$.subscribe((value: Integer) => log(value))`, `(
   stream$: Stream(Integer)
-  listener: (value: Integer) :> Any
+  listener: (value: Integer) :> Empty
 )`);
 	});
 });
@@ -12666,7 +12667,7 @@ describe('leerer Feldname', () => {
 		expectLastTypeString('[§§ = 1]', '[: 1]');
 	});
 	it('beim Zugriff', () => {
-		expectLastTypeString('x = [§§ = 1]\nx/§§', '1');
+		expectLastTypeString('x = [§§ = 1]\n_ = x/§§', '1');
 	});
 	it('im Record-Typ', () => {
 		expectErrorCodes('x: [§§: Text] = [§§ = 1]', [ErrorCode.definitionTypeMismatch]);

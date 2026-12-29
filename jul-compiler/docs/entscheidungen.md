@@ -10,13 +10,35 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Ein verworfenes Ergebnis ist ein Fehler (29.12.2026)
+
+- **Angenommen** (umgesetzt, JUL3004). Eine Anweisung hat den Typ `[]`. Hat sie einen anderen oder einen unbekannten Typ, ist das ein
+  Fehler, der Ausweg ist `_ = …`. Das gilt im Rumpf für jede Anweisung außer der letzten und auf oberster Ebene für jede, außer der
+  letzten einer Datei ohne Definition, denn die ist ihr Wert. JUL3003 (Funktion wird nie benutzt) geht darin auf.
+- **Begründung:** Fehler sind in JUL Werte. Verschwindet einer still, ist das schlechter als eine Exception, die wenigstens abbricht.
+  Die Regel gilt für jeden Typ, denn auch ein verworfenes `setField` ist ein Irrtum: Werte sind unveränderlich, die Zeile bewirkt nichts.
+- **Callbacks:** `forEach`, `repeat` und `subscribe` verwerfen das Ergebnis ihres Callbacks und verlangen deshalb `[]` statt `Any`.
+- **Bestand:** in yugioh 13 Anweisungen und 6 Callbacks. Eine davon war ein Bug: Die Anzahl der zu wählenden Monster ging verloren, im
+  Dialog stand die Meldung eines `Error`. Die übrigen kamen fast alle von TS-Funktionen ohne `: void` und rekursiven Funktionen ohne
+  Rückgabetyp, beide liefern `Any`.
+- **Kosten:** Ein Ausdruck zum Ausprobieren mitten in einer Datei braucht `_ =`. Die Prüfzeit änderte sich nicht messbar.
+- **Es zählt der berechnete Typ,** nicht der deklarierte: Faltet ein Aufruf zu `[]`, kommt keine Meldung, denn es geht nichts verloren.
+- **Verworfen: nur melden, wenn der Typ `Error` enthält** (wie Rust bei `Result`). Das hätte den Bug in yugioh nicht gefunden und wäre
+  eine Sonderregel für einen Typ.
+- **Verworfen: Fehler automatisch weiterreichen** (Exceptions, geprüft wie in Swift). Neben `Error` als Wert wäre das ein zweiter Weg für
+  dieselbe Sache.
+- **Verworfen: Funktionen markieren,** deren Ergebnis zählt (`#[must_use]`) oder verworfen werden darf (`@discardableResult`). `_ =` steht
+  dort, wo verworfen wird, eine Markierung an einer anderen Stelle.
+
 ## Ziel der Sprache, Korrektheit vor Freiheit (29.12.2026)
 
 - **Angenommen.** JUL ist eine Universalsprache, deren Code man vertrauen kann, auch wenn ihn ein LLM geschrieben hat
   ([design-principles.md](design-principles.md), „Ziel“). JavaScript ist nur das erste Compile-Ziel.
 - **Folge:** Ein verpasster Fehler gilt als teurer als eine Meldung zu viel, vorher war es umgekehrt. Das Prinzip „Freiheit“ ist
   aufgelöst: Was nicht entscheidbar ist, regelt „Korrektheit“, was nicht verboten wird, „Iterierbarkeit“.
-- **Noch nicht umgesetzt:** Der Checker fällt an manchen Stellen still auf `Any` zurück.
+- **Autonomie vor Tokeneffizienz:** Die Sprache soll alles melden, was ein Agent selbst beheben kann, bevor ein Mensch das Ergebnis
+  benutzt. Eine Meldung mehr kostet Tokens, ein stiller Fehler das Vertrauen.
+- **Noch nicht umgesetzt:** Ein Zugriff auf `Any` bleibt still ([sprachvergleich.md](sprachvergleich.md)).
 - **Verworfen: Tests oder Beweise verlangen.** Sie bleiben freiwillige Ausbaustufen, sonst leidet die schnelle Iteration.
 - **Verworfen: bei gleichwertigen Optionen die vertrautere Schreibweise nehmen,** weil LLMs JUL kaum kennen und Ungewohntes
   Tokens kostet. Der Nachteil schwindet mit mehr JUL-Code im Training, die Schreibweise bliebe dauerhaft.

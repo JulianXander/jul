@@ -1016,3 +1016,9 @@
 2026-12-29 11:31:43	d5d08611+	-	ADV-DEV-56627	yugioh	parse+check	1	29749.22	29749.22	29749.22	JUL5010 als Fehler
 2026-12-29 11:31:43	d5d08611+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1743.41	1854.35	1854.35	JUL5010 als Fehler
 2026-12-29 11:31:43	d5d08611+	-	ADV-DEV-56627	yugioh	parse	10	141.16	145.24	145.24	JUL5010 als Fehler
+2026-12-29 11:51:44	8c84788c+	-	ADV-DEV-56627	yugioh	parse+check	1	29862.24	29862.24	29862.24	vor JUL3004 verworfene Ergebnisse
+2026-12-29 11:51:44	8c84788c+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1861.39	2009.36	2009.36	vor JUL3004 verworfene Ergebnisse
+2026-12-29 11:51:44	8c84788c+	-	ADV-DEV-56627	yugioh	parse	10	125.88	132.87	132.87	vor JUL3004 verworfene Ergebnisse
+2026-12-29 12:03:04	8c84788c+	-	ADV-DEV-56627	yugioh	parse+check	1	32085.79	32085.79	32085.79	JUL3004 verworfene Ergebnisse
+2026-12-29 12:03:04	8c84788c+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1818.92	2045.30	2045.30	JUL3004 verworfene Ergebnisse
+2026-12-29 12:03:04	8c84788c+	-	ADV-DEV-56627	yugioh	parse	10	140.10	173.68	173.68	JUL3004 verworfene Ergebnisse

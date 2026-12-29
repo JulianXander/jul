@@ -78,7 +78,7 @@ value$.mat¦ches(1)`;
 value$.subscri¦be((value: Integer) => log(value))`;
 		expect(hoverAt(code)).to.equal(typeMarkdown(`(
   stream$: Stream(Integer)
-  listener: (value: Integer) :> Any
+  listener: (value: Integer) :> Empty
 ) ~> Empty`));
 	});
 
@@ -134,7 +134,7 @@ f = ¦g`;
 	// Schranke wieder eine obere Schranke.
 	it('ein Callback-Parameter, der an einem Parameter hängt, zeigt dessen Schranke', () => {
 		const code = `f = rep¦eat`;
-		expect(hoverAt(code)).to.match(/iteratee: \(index: GreaterInteger\(0\)\) ~> Any/);
+		expect(hoverAt(code)).to.match(/iteratee: \(index: GreaterInteger\(0\)\) ~> Empty/);
 	});
 	it('der Rückgabetyp zeigt die Schranke des Parameters, auf den er verweist', () => {
 		const code = `id = (x: Integer) => x

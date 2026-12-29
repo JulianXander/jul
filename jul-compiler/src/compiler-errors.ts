@@ -246,10 +246,12 @@ export enum ErrorCode {
 	 */
 	statementBranchingAtTopLevel = 3002,
 	/**
-	 * Ein Funktionsliteral als Anweisung, das nicht das Ergebnis ist: Es wird erzeugt und sofort
-	 * verworfen. Meist ein Branch-Arm, der versehentlich eine Ebene zu weit links steht.
+	 * Das Ergebnis einer Anweisung bekommt niemand, und ihr Typ ist nicht Empty (oder nicht beweisbar
+	 * Empty): Ein Error ginge still verloren, ein Update unveränderlicher Werte bewirkt nichts. Auch ein
+	 * Funktionsliteral als Anweisung, meist ein Branch-Arm eine Ebene zu weit links.
+	 * Ausdrücklich verworfen wird mit `_ = …`.
 	 */
-	unusedFunctionLiteral = 3003,
+	discardedResult = 3004,
 
 	//#region 3100 Import und Modulauflösung
 	importArgumentsMissing = 3100,
@@ -549,7 +551,7 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.todoSpelling]: { type: 'semantic', severity: 'warning' },
 	[ErrorCode.branchingHasNoBranches]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.statementBranchingAtTopLevel]: { type: 'semantic', severity: 'error' },
-	[ErrorCode.unusedFunctionLiteral]: { type: 'semantic', severity: 'warning' },
+	[ErrorCode.discardedResult]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.importArgumentsMissing]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.invalidImportExtension]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.fileNotFound]: { type: 'semantic', severity: 'error' },

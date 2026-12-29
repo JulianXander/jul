@@ -17,7 +17,7 @@ inlineObj: [   a: 1   b: 4 ]
 multiLineList: Invalid
 multiLineObj: Invalid
 someVar: [1 2 1 4 4 5]
-  error 2401 at 52:4 Rest argument must be last.
+  error 2401 at 52:8 Rest argument must be last.
   error 5005 at 19:5 Can not spread [1 4] into a Dictionary.
   error 5005 at 27:5 Can not spread [ |   a: 1 |   b: 4 | ] into a List.
   error 3201 at 69:6 'a' is not defined.
@@ -271,7 +271,7 @@ testWithout21: false
   error 5000 at 122:43 Definition type mismatch. | Can not assign [a: [b: 4f]] to [a: Float]. |   Invalid value for field 'a' |     Can not assign [b: 4f] to Float.
   error 5000 at 128:42 Definition type mismatch. | Invalid value for field 'a' |   Can not assign 4 to Text.
   error 5000 at 130:1 Definition type mismatch. | Can not assign Empty to Dictionary(Text).
-  error 5050 at 134:1 Argument type mismatch. | Invalid value for parameter 'minuend' |   Can not assign Empty to Integer. |   Can not assign Empty to Fraction.
+  error 5050 at 134:5 Argument type mismatch. | Invalid value for parameter 'minuend' |   Can not assign Empty to Integer. |   Can not assign Empty to Fraction.
 === type-function.jul ===
 BlubType: TypeOf([   a: List(Text)   b: Or(Empty Text) ])
 arg1: true
@@ -364,19 +364,20 @@ myVarIsText: Invalid
   error 3201 at 59:36 'x' is not defined.
   warning 2600 at 57:1 'ParserResult' is not a type and should start with a lowercase letter.
   warning 2600 at 62:1 'Even' is not a type and should start with a lowercase letter.
+  error 3004 at 24:1 The result is discarded, but it is TypeOf(Article). Use it, or discard it with '_ = …'.
 === ui/counter/counter.jul ===
 counter$: FiniteStream(Or(0 PositiveInteger))
 === ui/dialog/dialog.jul ===
 appendHtml: (html: Text) ~> Any
-bindText: (   element: Any   text: Or(Text Stream(Text))   until$: Stream(Any) ) ~> Any
+bindText: (   element: Any   text: Or(Text Stream(Text))   until$: Stream(Any) ) ~> Empty
 confirm$: (   title: Or(Text Stream(Text))   question: Or(Text Stream(Text)) ) ~> FiniteStream(Or(Empty §ok§ §cancel§))
 elementById: (id: Text) ~> Any
 findElement: (   parent: Any   selector: Text ) ~> Any
-onClick: (   element: Any   listener: () :> Any ) ~> Any
-onDialogClose: (   dialog: Any   listener: (returnValue: Text) :> Any ) ~> Any
-removeElement: (element: Any) ~> Any
-setText: (   element: Any   text: Text ) ~> Any
-showModal: (dialog: Any) ~> Any
+onClick: (   element: Any   listener: () :> Any ) ~> Empty
+onDialogClose: (   dialog: Any   listener: (returnValue: Text) :> Any ) ~> Empty
+removeElement: (element: Any) ~> Empty
+setText: (   element: Any   text: Text ) ~> Empty
+showModal: (dialog: Any) ~> Empty
 === ui/dynamic-form/dynamic-form.jul ===
 age$: Stream(Or(Empty Integer))
 ageField: Any
@@ -414,7 +415,7 @@ visibleInput: Invalid
   error 5160 at 32:15 Failed to dereference field 'value' in type FiniteStream(Empty)
   hint 3204 at 1:66 'inputValue$' is defined but never used.
 === ui/preserve-dom/main.jul ===
-addMessage: (message: Text) ~> Any
+addMessage: (message: Text) ~> Empty
 === ui/tic-tac-toe/tic-tac-toe-logic.jul ===
 Cell: TypeOf(Or(§§ Player))
 CellChange: TypeOf([   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3)   value?: Cell   enabled?: Boolean ])
@@ -462,7 +463,7 @@ statusText: (gameState: GameState) -> Text
 statusText$: Stream(Text)
 subscribeEvent: (   element: Any   event: Text   listener: () :> Any ) ~> Empty
 === ui/todo-list/todo-list.jul ===
-addHtml: (html: Text) ~> Any
-removeElement: (element: Any) ~> Any
-subscribeEvent: (   listener: (     sender: Any     event: Text   ) :> Any ) ~> Any
+addHtml: (html: Text) ~> Empty
+removeElement: (element: Any) ~> Empty
+subscribeEvent: (   listener: (     sender: Any     event: Text   ) :> Any ) ~> Empty
 todoItemHtml: §<div> 	<input type="checkbox"> 	<input> 	<button onclick="emit(this, 'delete')">x</button> </div>§

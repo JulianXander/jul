@@ -16,6 +16,7 @@ erfolgreichen Lauf alle Axiome, auf denen die Beweise beruhen. Lean zeigt sie je
 |---|---|---|
 | `#ignore JUL…` | die Warnung trifft hier nicht zu | nur im Quelltext |
 | `@pure` an einer TS-Funktion | sie ist rein | nur im TS-Quelltext |
+| `_ = …` | das Ergebnis wird nicht gebraucht, auch wenn es ein `Error` ist | nur im Quelltext |
 | Signatur einer importierten TS-Funktion | sie liefert, was ihr Typ sagt | nein |
 | `Any` | nichts, die Prüfung fällt hier aus | nur im Hover |
 

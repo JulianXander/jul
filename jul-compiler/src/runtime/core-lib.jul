@@ -1242,7 +1242,7 @@ forEach = native(
 				PositiveInteger
 				Not(GreaterInteger(length(values)))
 			)
-		) ~> Any
+		) ~> []
 	) ~> []
 	js§
 		(values, callback) => {
@@ -1558,7 +1558,7 @@ complete = native(
 subscribe = native(
 	(
 		stream$: Stream(Any)
-		listener: (value: TypeOf(stream$)/ValueType) :> Any
+		listener: (value: TypeOf(stream$)/ValueType) :> []
 	) ~> []
 	js§
 		(stream$, listener) => {
@@ -1808,7 +1808,7 @@ repeat = native(
 		iteratee: (index: And(
 			PositiveInteger
 			Or(count LessInteger(count))
-		)) ~> Any
+		)) ~> []
 	) ~> []
 	js§
 		repeat

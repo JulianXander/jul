@@ -3,5 +3,5 @@ logText = (value: Text) => log(value)
 MyType = [
 	hallo: Integer
 ]
-(x: MyType) =>
+_ = (x: MyType) =>
 	x/hallo

@@ -3,9 +3,10 @@ counter$ = interval$(1000f 10)
 counter$.subscribe(
 	(value) =>
 		log(value)
-		runJs(js§
+		_ = runJs(js§
 			document.body.innerText = §(value)
 		§)
+		[]
 		# runJs(§document.body.innerText = §(value)§)
 )
 

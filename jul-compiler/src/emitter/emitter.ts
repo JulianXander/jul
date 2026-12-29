@@ -719,20 +719,17 @@ function expressionToJsUnhoisted(
 		}
 		case 'definition': {
 			const value = expression.value;
-			const nameJs = escapeReservedJsVariableName(expression.name.name);
-			if (!value) {
-				return getDefinitionJs(nameJs, 'undefined');
-			}
-			if (isImportFunctionCall(value)) {
-				return getDefinitionJs(nameJs, importValueJs(checkResult, value));
-			}
-			const valueJs = expressionToJs(checkResult, value, indent);
+			const valueJs = !value
+				? 'undefined'
+				: isImportFunctionCall(value)
+					? importValueJs(checkResult, value)
+					: expressionToJs(checkResult, value, indent);
 			// _ bindet nichts: nur auswerten. Als letzter Ausdruck eines Rumpfs ist es ein Fehler,
 			// der Emitter sieht es dort nie.
 			if (expression.name.name === discardName) {
 				return `${withoutLeadingBraceJs(valueJs)};`;
 			}
-			return getDefinitionJs(nameJs, valueJs);
+			return getDefinitionJs(escapeReservedJsVariableName(expression.name.name), valueJs);
 		}
 		case 'destructuring': {
 			// _ überspringt eine Position, ein schon definierter Name (JUL3200) ebenso. index bleibt die
@@ -819,8 +816,10 @@ function expressionToJsUnhoisted(
 		}
 		case 'functionLiteral': {
 			const parent = expression.parent;
+			// _ bindet nichts, das Literal hat dort keinen Namen, über den _createFunction es ergänzen könnte.
 			const isNamed = parent?.type === 'definition'
-				&& expression === parent.value;
+				&& expression === parent.value
+				&& parent.name.name !== discardName;
 			const tail = useTypeInfo && isNamed
 				? analyzeTailCalls(checkResult, expression, parent.name.name)
 				: undefined;

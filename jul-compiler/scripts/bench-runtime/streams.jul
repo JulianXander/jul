@@ -40,7 +40,8 @@ mergeReads = (values: List(Integer)) =>
 		(value) =>
 			source/push(value)
 			other/push(value)
-			merged$.getCurrentValue()
+			_ = merged$.getCurrentValue()
+			[]
 	)
 	result = merged$.getCurrentValue()
 	source/value$.complete()

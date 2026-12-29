@@ -970,8 +970,8 @@ Ein Argument steht im Quelltext und kommt nirgends an, weil die Parameterliste e
 
 ```jul
 f = (a: Integer) => a
-f(1 2)                  # die 2 wird verworfen
-f(a = 1 b = 2)          # b = 2 wird verworfen, es gibt keinen Parameter b
+_ = f(1 2)                  # die 2 wird verworfen
+_ = f(a = 1 b = 2)          # b = 2 wird verworfen, es gibt keinen Parameter b
 ```
 
 Mehr Argumente zu übergeben ist zulässig, denn eine Parameterliste nennt Anforderungen und lässt
@@ -987,7 +987,7 @@ werte = [1 2 3]
 f(...werte)             # keine Warnung
 
 g = (...alle: Or([] List(Integer))) => alle
-g(1 2 3)                # keine Warnung
+_ = g(1 2 3)                # keine Warnung
 ```
 
 Ein Rest-Parameter nimmt nur Positionen auf. Ein Name, zu dem es keinen Parameter gibt, wird auch
@@ -995,8 +995,8 @@ neben ihm verworfen:
 
 ```jul
 h = (a: Integer ...alle: Or([] List(Integer))) => a
-h(a = 1 alle = [2 3])   # keine Warnung
-h(a = 1 b = 2)          # b = 2 wird verworfen
+_ = h(a = 1 alle = [2 3])   # keine Warnung
+_ = h(a = 1 b = 2)          # b = 2 wird verworfen
 ```
 
 Eine Zuweisung verwirft nichts, dort gibt es die Warnung also nicht. Der TypeGuard prüft den
@@ -1023,8 +1023,8 @@ Benannte Argumente stehen in der Reihenfolge der Parameter.
 
 ```jul
 f = (a: Integer b: Integer) => a
-f(a = 1 b = 2)          # ok
-f(b = 2 a = 1)          # Fehler: a steht nach b
+_ = f(a = 1 b = 2)          # ok
+_ = f(b = 2 a = 1)          # Fehler: a steht nach b
 ```
 
 Ein Argument darf fehlen, wenn der Parametertyp Empty zulässt. Die übrigen behalten ihre
@@ -1032,8 +1032,8 @@ Reihenfolge:
 
 ```jul
 g = (a: Integer b: Or([] Integer) c: Integer) => a
-g(a = 1 c = 3)          # ok, b fehlt
-g(c = 3 a = 1)          # Fehler
+_ = g(a = 1 c = 3)          # ok, b fehlt
+_ = g(c = 3 a = 1)          # Fehler
 ```
 
 Bei `x.f(b = 2)` belegt `x` den ersten Parameter, die benannten Argumente folgen ihm.
@@ -1048,9 +1048,9 @@ unbekannten Typs ist es nicht.
 ```jul
 f = (a: Integer b: Integer) => a
 werte = [1 2]
-f(...werte)             # ok
+_ = f(...werte)             # ok
 namen = [a = 1 b = 2]
-f(...namen)             # Fehler: namen ist ein Dictionary
+_ = f(...namen)             # Fehler: namen ist ein Dictionary
 ```
 
 ### JUL2505 — `assert` nicht direkt aufgerufen {#jul2505}
@@ -1356,18 +1356,52 @@ _ = value ?
 	() => []
 ```
 
-### JUL3003 — Funktion wird nie benutzt {#jul3003}
+### JUL3004 — Ergebnis wird verworfen {#jul3004}
 
-`semantic` · `warning` · `This function is never used. A branch must be indented below its branching.`
+`semantic` · `error` · `The result is discarded, but it is …. Use it, or discard it with '_ = …'.`
 
-Ein Funktionsliteral steht als Anweisung im Rumpf, ist aber nicht dessen letzter Ausdruck. Es wird
-erzeugt und sofort verworfen. Meist ist es ein Zweig, der eine Ebene zu weit links steht:
+Eine Anweisung ist ein Ausdruck, dessen Wert niemand benutzt. Ihr Typ muss `[]` sein. Anweisungen sind
+alle Ausdrücke eines Funktionsrumpfs außer dem letzten und alle Ausdrücke auf oberster Ebene einer Datei.
+
+```jul
+save = (value: Integer) :> Or([] Error) =>
+	value ?
+		[0] => error(§Nichts zu speichern§)
+	log(value)
+
+update = (value: Integer) =>
+	save(value)         # Fehler: das Ergebnis kann ein Error sein
+	value.add(1)
+```
+
+Richtig ist es, das Ergebnis zu benutzen oder es mit `_` ausdrücklich zu verwerfen:
+
+```jul
+update = (value: Integer) =>
+	result = save(value)
+	result ?
+		[Error] => result
+	value.add(1)
+
+updateAnyway = (value: Integer) =>
+	_ = save(value)
+	value.add(1)
+```
+
+Ist der Typ unbekannt (`Any`), etwa bei `runJs` oder einer TypeScript-Funktion ohne Rückgabetyp, lautet
+die Meldung `The result is discarded, and can not be proven to be []: it is Any.` Eine
+TypeScript-Funktion mit dem Rückgabetyp `void` liefert `[]`.
+
+Hat eine Datei keine Definitionen, ist ihr letzter Ausdruck ihr Wert und wird nicht gemeldet.
+
+Steht ein Funktionsliteral als Anweisung da, ist es meist ein Zweig, der eine Ebene zu weit links steht. Die
+Meldung lautet dann `This function is never used. If it is a branch, indent it below its branching.`
 
 ```jul
 f = (value: Integer) =>
 	value ?
 		[0] => §null§
-	[1] => §eins§
+	[1] => §eins§       # Fehler
 	§etwas anderes§
 ```
 
@@ -1846,7 +1880,7 @@ Ein Argument des Aufrufs erfüllt den Typ des zugehörigen Parameters nicht, ode
 
 ```jul
 f = (n: Integer) => n
-f(§Text§)
+_ = f(§Text§)
 ```
 
 ### JUL5100 — Rückgabetyp passt nicht {#jul5100}

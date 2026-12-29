@@ -6,14 +6,14 @@ const listeners: Listener[] = [];
   });
 }
 
-export function subscribeEvent(listener: Listener) {
+export function subscribeEvent(listener: Listener): void {
   listeners.push(listener);
 }
 
-export function removeElement(element: any) {
+export function removeElement(element: any): void {
   document.body.removeChild(element);
 }
 
-export function addHtml(html: string) {
+export function addHtml(html: string): void {
   document.body.insertAdjacentHTML('beforeend', html);
 }
