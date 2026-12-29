@@ -1076,3 +1076,7 @@
 2026-12-29 21:17:24	2f25c478+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1832.64	1942.18	1942.18	Float und Error im C-Backend, unmatched trägt den Typ Error
 2026-12-29 21:17:24	2f25c478+	-	ADV-DEV-56627	yugioh	parse	10	126.13	140.69	140.69	Float und Error im C-Backend, unmatched trägt den Typ Error
 2026-12-29 21:17:24	2f25c478+	-	ADV-DEV-56627	yugioh	emit	10	133.36	140.88	140.88	Float und Error im C-Backend, unmatched trägt den Typ Error
+2026-12-29 22:01:32	e40bb414+	-	ADV-DEV-56627	yugioh	parse+check	1	35091.96	35091.96	35091.96	And(x Not(0)) gegen Unions über die Schranke
+2026-12-29 22:01:32	e40bb414+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1866.04	1979.46	1979.46	And(x Not(0)) gegen Unions über die Schranke
+2026-12-29 22:01:32	e40bb414+	-	ADV-DEV-56627	yugioh	parse	10	132.04	145.22	145.22	And(x Not(0)) gegen Unions über die Schranke
+2026-12-29 22:01:32	e40bb414+	-	ADV-DEV-56627	yugioh	emit	10	131.25	139.21	139.21	And(x Not(0)) gegen Unions über die Schranke

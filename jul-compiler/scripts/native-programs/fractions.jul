@@ -60,3 +60,8 @@ parts = (value: Fraction) => [value/numerator value/denominator]
 log(parts(-7/12) parts(100000000000000000000000000000/3))
 (numerator denominator) = 5/4
 log(numerator denominator)
+divideOrZero = (dividend: Rational by: Rational) =>
+	by ?
+		[0] => 0
+		() => dividend.divide(by)
+log(divideOrZero(half third) divideOrZero(half third.subtract(third)))

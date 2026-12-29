@@ -9017,6 +9017,17 @@ function checkAssignabilityByStructure(
 					}
 				}
 				const remainingAssignability = checkAssignability(remainingType, widenedTarget);
+				if (remainingAssignability.assignable === 'yes') {
+					return remainingAssignability;
+				}
+				// Ist A ein Parameter mit einer Union als Schranke, verteilt erst die eingesetzte Schranke das Not auf ihre
+				// Teile: And(x Not(0)) mit x: Or(Integer Text) wird zu Or(And(Integer Not(0)) Text), und jeder Teil darf in
+				// einem anderen Choice liegen. Ein Nein der Schranke bewiese gegen ein offenes Ziel nichts.
+				const boundType = upperBoundOf(sourceType);
+				if (boundType !== sourceType
+					&& checkAssignability(boundType, targetType).assignable === 'yes') {
+					return { assignable: 'yes' };
+				}
 				if (remainingAssignability.assignable === 'no') {
 					return getDefaultTypeError(sourceType, targetType);
 				}

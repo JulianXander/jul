@@ -59,7 +59,6 @@
 -fuzzer (docs/entscheidungen.md, Fuzzer als eigenes Skript), offen:
 	-tipp-simulation: eine datei zeichen für zeichen aufbauen und jedes präfix prüfen (wirft nicht, wird fertig), billig und nah am tippen im editor
 	-language server: hover, vervollständigung, definition und umbenennen an zufälligen stellen gültiger und veränderter dateien
--nach [0] => im rest einer verzweigung über d: Rational ist divide(1 d) ein fehler: And(TypeOf(d) Not(0)) passt nicht in NonZeroRational = Or(And(Integer Not(0)) Fraction). allgemein passt And(TypeOf(x) Not(…)) in keine vereinigung, wenn x selbst eine ist, auch nicht mit d: Or(Integer Text) in Or(NonZeroInteger Text). die prüfung müsste erst die schranke von x einsetzen und die vereinigung verteilen. mit einer schranke ohne vereinigung (Integer) geht es
 -ElementAt, LengthOf und WithElementAt zur laufzeit (runtime.ts): eine vereinigung als quelle und ein IndexRange als index ergeben Any bzw. Integer, der checker rechnet genauer. ein zweigkopf mit so einem typ prüft dort also zu wenig
 -text aus typescript kann ein halbes utf-16-zeichen enthalten (einzelnes surrogat), an der grenze prüft das niemand. toWellFormed() je text oder nur in einer entwicklungsprüfung
 -accumulate$ und retry$ (runtime.ts) verwendet niemand, in der core-lib deklarieren oder löschen

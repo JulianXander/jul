@@ -757,6 +757,24 @@ f = (v: Or(H Error)) :> [Integer Text] =>
 		[0] => 0
 	divide(1 zahl)`);
 	});
+	it('ohne den ausgeschlossenen Wert passt ein Parameter mit einer Vereinigung als Typ in eine Vereinigung', () => {
+		expectCheck(`f = (divisor: Rational) =>
+	divisor ?
+		[0] => 0
+		() => divide(1 divisor)`);
+	});
+	it('ebenso der Wert, den der letzte Zweig selbst benennt', () => {
+		expectCheck(`f = (divisor: Rational) =>
+	divisor ?
+		[0] => 0
+		(other) => divide(1 other)`);
+	});
+	it('ist ein anderer Wert ausgeschlossen, passt er weiter nicht', () => {
+		expectErrorCodes(`f = (divisor: Rational) =>
+	divisor ?
+		[1] => 0
+		() => divide(1 divisor)`, [ErrorCode.argumentTypeMismatch]);
+	});
 	// Ein fehlendes Feld bleibt ein Fehler, auch wenn der verengte Typ noch auf den Parameter wartet.
 	it('branch-narrowing-destructuring-reports-missing-field', () => {
 		expectErrorCodes(`H = [x: Integer y: Text]

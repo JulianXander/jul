@@ -2092,6 +2092,22 @@ describe('Gesetze der Typalgebra mit offenen Typen', () => {
 				.map(([low, , high]) => [low, high]);
 		}, expectForRandomOpenTypes);
 	});
+	it('was für die verengte Schranke eines Parameters bewiesen ist, gilt für den verengten Parameter', () => {
+		let provenCount = 0;
+		expectForRandomTypes(values => {
+			const bound = values.type();
+			const excluded = not(values.type());
+			const parameter = createParameterReference('x', 0, createFunctionIdentity(createParametersType([{ name: 'x', type: bound }])));
+			const narrowedBound = and([bound, excluded]);
+			const target = or([narrowedBound, values.type()]);
+			if (subtypeRelation(narrowedBound, target) !== 'yes') {
+				return true;
+			}
+			provenCount++;
+			return subtypeRelation(and([parameter, excluded]), target) === 'yes';
+		});
+		expect(provenCount).to.be.greaterThan(200);
+	});
 	it('[A ...t] ist Teilmenge der Liste aus A und den Elementen von t', () => {
 		const { references, elementTypeOf } = openParameters;
 		expectSubtypeForRandomTypes(values => [references.t, references.w].map(collection => {
