@@ -118,6 +118,7 @@ müsste alles nachbauen und bei jeder Sprachänderung mitziehen.
 **Vorschlag:** eine typisierte Zwischendarstellung mit festgelegter Auswertungsreihenfolge, ohne JS-Begriffe. Der JS-Emitter wird
 zuerst darauf umgestellt, ohne neues Ziel, abgesichert durch Suite, Soundness-Test und `bench-runtime`. Das macht einen Teil von
 [backlog/emitter-js-ast.md](../backlog/emitter-js-ast.md) überflüssig, davor lohnt sich dieser Umbau nicht.
+Ausgearbeitet zusammen mit A2 und A4 in [zwischendarstellung.md](zwischendarstellung.md).
 
 ### A2 Übergänge zwischen Typen stehen nirgends
 
@@ -176,6 +177,6 @@ Der Plan dafür steht in [r36s-target.md](r36s-target.md).
 ## Vorgeschlagene Reihenfolge
 
 1. A3, Schritt 1 (erledigt).
-2. A2. S5 ist entschieden.
-3. A1 mit A4, nur mit JS als Ziel. Danach Audit-Punkt 3: Falten auf der Zwischendarstellung statt auf erzeugtem JS.
-4. A5 und A6, dann ein erster nativer Durchstich mit einem Programm ohne Streams, Regex und Netz.
+2. A1 mit A2 und A4, nur mit JS als Ziel ([zwischendarstellung.md](zwischendarstellung.md)).
+   Danach über Audit-Punkt 3 entscheiden: Falten auf der Zwischendarstellung statt auf erzeugtem JS.
+3. A5 und A6, dann ein erster nativer Durchstich mit einem Programm ohne Streams, Regex und Netz.

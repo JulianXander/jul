@@ -1,6 +1,6 @@
 # JS als Syntaxbaum im Emitter
 
-Reine Ideensammlung, keine Entscheidung getroffen.
+Reine Ideensammlung, keine Entscheidung getroffen. Kommt die Zwischendarstellung ([zwischendarstellung.md](../wip/zwischendarstellung.md)), erledigt sich die Idee.
 
 ## Idee
 
