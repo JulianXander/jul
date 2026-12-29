@@ -1053,40 +1053,6 @@ namen = [a = 1 b = 2]
 f(...namen)             # Fehler: namen ist ein Dictionary
 ```
 
-### JUL2503 — assume ist überflüssig {#jul2503}
-
-`semantic` · `warning` · `Redundant assume: the value is already known to be Integer.`
-
-`assume` behauptet einen Typ, den die Prüfung nicht beweisen kann. Ist der Typ des Werts schon
-eine Teilmenge des behaupteten Typs, ändert der Aufruf nichts und kann entfallen.
-
-```jul
-f = (a: Integer) => assume(a Integer)   # Warnung: a ist schon ein Integer
-g = (a: Any) => assume(a Integer)       # ok: nicht bewiesen, dafür ist assume gedacht
-```
-
-Nicht gemeldet wird das Verbreitern eines Literals und das Verbreitern auf `Any`, beides verändert
-den Typ absichtlich. Hat das Literal schon genau den behaupteten Typ, wird es gemeldet:
-
-```jul
-x = assume(5 Integer)                   # ok
-h = (a: Integer) => assume(a Any)       # ok
-i = (list: List(Integer) a: Integer) =>
-	assume([...list a] List(Integer))   # Warnung: das Literal ist schon eine List(Integer)
-```
-
-### JUL2504 — `assume` nicht direkt aufgerufen {#jul2504}
-
-`semantic` · `error` · `'assume' can only be called directly.`
-
-`assume` wird nur direkt aufgerufen, auch in der Präfixform `x.assume(Integer)`, und nicht als Wert
-verwendet.
-
-```jul
-behaupte = assume                       # Fehler
-liste = [assume]                        # Fehler
-```
-
 ### JUL2505 — `assert` nicht direkt aufgerufen {#jul2505}
 
 `semantic` · `error` · `'assert' can only be called directly.`
@@ -1154,30 +1120,6 @@ Import und alles in `*.test.jul`-Dateien, dort wird jedes `assert` geprüft.
 f = (a: Integer) =>
 	assert(§positiv§ isPositive(a))      # ok, ein Import berechnet nichts
 	a
-```
-
-### JUL2509 — assume wird nicht geprüft {#jul2509}
-
-`semantic` · `warning` · `Unchecked assume: outside of tests nothing checks that the value is Integer. Explain why it always holds with #ignore JUL2509.`
-
-Ein `assume` außerhalb einer `*.test.jul`-Datei behauptet einen Typ, den die Prüfung nicht beweisen
-kann. Der normale Build übernimmt die Behauptung ungeprüft, nur `jul test` und `checkAssertions`
-prüfen sie. Ein `#ignore JUL2509` darüber nennt den Grund, warum der Typ immer passt.
-
-```jul
-f = (a: Any) => assume(a Integer)       # Warnung
-
-second = (values: List(Integer)) =>
-	#ignore JUL2509 Aufrufer übergeben nur Listen mit mindestens zwei Elementen
-	assume(values.getElement(2) Integer)  # ok
-```
-
-Nicht gemeldet wird ein `assume` in einer `*.test.jul`-Datei und eines, dessen Typ bewiesen ist:
-das Verbreitern eines Literals oder auf `Any` und das überflüssige `assume` ([JUL2503](#jul2503)).
-
-```jul
-x = assume(5 Integer)                   # ok
-h = (a: Integer) => assume(a Any)       # ok
 ```
 
 ### JUL2600 — Schreibweise passt nicht zum Wert {#jul2600}
@@ -1750,6 +1692,17 @@ Richtig ist:
 f = (pair: [Integer Integer]) =>
 	(first second) = pair
 	first.add(second)
+```
+
+### JUL3208 — native außerhalb der core-lib {#jul3208}
+
+`semantic` · `error` · `'native' is only available in the core library. Import a function from a .ts file instead.`
+
+`native` gibt es nur in der core-lib. Eine eigene Funktion in JavaScript oder TypeScript kommt über einen Import ins Projekt.
+
+```jul
+double = native((value: Integer) -> Integer js§(value) => value * 2§)   # Fehler
+(double) = import(§./double.ts§)                                        # ok
 ```
 
 ---

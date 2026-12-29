@@ -152,12 +152,12 @@ describe('Meldung eines assert: Baum', () => {
       x                      →  3`);
 	});
 	it('Typen werden nicht gezeigt', () => {
-		expectFailure(`f = (x: Any) =>
-	#ignore JUL2509 der Test prüft die Meldung
-	assert(§Typ§ x.assume(Boolean).not())`, [true], `assert failed: Typ
-  x.assume(Boolean).not()  →  false
-    x.assume(Boolean)      →  true
-      x                    →  true`);
+		expectFailure(`same = (value: Boolean T: Type) => value
+f = (x: Boolean) =>
+	assert(§Typ§ x.same(Boolean).not())`, [true], `assert failed: Typ
+  x.same(Boolean).not()  →  false
+    x.same(Boolean)      →  true
+      x                  →  true`);
 	});
 	it('das Argument einer Verzweigung', () => {
 		expectFailure(`f = (x: Or([] Integer)) =>

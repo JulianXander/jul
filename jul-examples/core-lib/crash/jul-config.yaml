@@ -1,4 +1,4 @@
-entryFilePath: assume.jul
+entryFilePath: crash.jul
 targets:
   - platform: node
     outputFolder: out

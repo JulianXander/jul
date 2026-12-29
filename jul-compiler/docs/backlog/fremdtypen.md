@@ -124,8 +124,7 @@ abfängt. Das tut er. Der Checker darf aber umgekehrt nicht schließen, `[Empty]
 Alias aus einem Paket kann `undefined` enthalten. Überlappung mit jedem anderen Typ ist deshalb `unknown`,
 und der Dispatch bleibt beim vollen Test, solange die Laufzeitart nicht bekannt ist.
 
-`assume(value HTMLElement)` wäre in `jul test` nicht prüfbar. Entweder verboten oder ausdrücklich ungeprüft.
-Verboten ist klarer, der Cast gehört nach TS.
+Ein Zweigkopf `[HTMLElement]` ist zur Laufzeit nicht prüfbar. Der Cast gehört nach TS.
 
 ### 4. `equal`
 

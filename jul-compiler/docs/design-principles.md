@@ -7,13 +7,28 @@ Ein Prinzip ist hier nur, was eine Entscheidung **hätte anders ausfallen lassen
 nennt deshalb, was es verbietet und was es kostet — ein Satz ohne Preis ist keine Entscheidung,
 sondern eine Beschreibung. Belegt sind sie an Fragen, die tatsächlich so entschieden wurden.
 
+## Ziel
+
+JUL ist eine Universalsprache, deren Code man vertrauen kann, auch wenn ihn ein LLM geschrieben hat.
+
+- **Möglichst korrekt:** Fehler zeigen sich beim Prüfen, nicht erst zur Laufzeit.
+- **In Stufen:** Die Typprüfung gilt immer. Tests, Property-Tests und Beweise sind Ausbaustufen, die man dort
+  einsetzt, wo es nötig ist. Die Sprache verlangt sie nie.
+- **Schnell iterierbar:** Halbfertiger Code läuft, und die Prüfung antwortet beim Tippen.
+- **Trotzdem möglichst performant:** Was der Checker bewiesen hat, muss das Programm zur Laufzeit nicht mehr prüfen.
+- **Nicht an eine Plattform gebunden:** JavaScript ist das erste Compile-Ziel, nicht das einzige. Eine Sprachregel
+  folgt deshalb nicht allein daraus, dass JavaScript es so macht.
+
+Die Prinzipien unten sagen, wie auf dem Weg dorthin entschieden wird.
+
 ## Kurzfassung
 
 1. **Pragmatismus** — Realer Nutzen in echten Programmen vor theoretischer Reinheit
 2. **Klarheit** — Was im Code steht, ist was der Code macht
-3. **Freiheit** — Unwissen ist keine Ablehnung, keine gültigen Programme verbieten
-4. **Einheitlichkeit** — Keine Ausnahmen, keine Alternativen für dieselbe Sache
-5. **Endzustand** — Umstellungskosten sind kein Kriterium
+3. **Korrektheit** — Was nicht geprüft werden konnte, wird sichtbar, nicht verschwiegen
+4. **Freiheit** — Melden statt verhindern, keine gültigen Programme ohne Gewinn an Korrektheit verbieten
+5. **Einheitlichkeit** — Keine Ausnahmen, keine Alternativen für dieselbe Sache
+6. **Endzustand** — Umstellungskosten sind kein Kriterium
 
 Die Reihenfolge ist die praktizierte Rangfolge aus dem Kollisions-Abschnitt unten; wo dort nichts
 belegt ist, ist die Position ein Erfahrungswert, kein gemessener Wert.
@@ -109,26 +124,57 @@ Zeichen und Wiederholung (mehrere Argumente brauchen die Klammer, `(a b) ?`); Pa
 
 ---
 
-### 3. Freiheit
+### 3. Korrektheit
 
-Wo der Checker etwas nicht auflösen kann, fällt er zugunsten des Programms aus: Union statt Auswahl, weiter Typ statt enger, kein Fehler statt falscher Fehler. Auf Sprachebene heißt dasselbe Prinzip: Ein semantisch sinnvolles, gültiges Programm wird nicht verboten, nur um eine designmäßige Invariante zu erzwingen.
+„Keine Fehler“ muss heißen, dass geprüft wurde. Kann der Checker etwas nicht entscheiden und könnte das Programm
+dort falsch laufen, sagt er es, statt zu schweigen.
 
 #### Details
 
-- **Checker-Ebene:** „Nicht entscheidbar" darf nie zu „passt nicht" werden.
-- **Sprach-Ebene:** Die Sprache arbeitet *mit* dem Benutzer, nicht gegen ihn — dieselbe Haltung, nur aufs ganze Sprachdesign angewendet statt nur auf den Checker.
+- **Unentschieden ist ein eigenes Ergebnis:** Die Meldung sagt „nicht geprüft“, nicht „passt nicht“. Sonst behauptet
+  der Checker einen Fehler, den er nicht kennt.
+- **Ein weiterer Typ ist kein Schweigen:** Eine Union aller möglichen Ergebnisse ist korrekt, solange sie jeden Fall
+  enthält. Ein Rückfall auf `Any` ist es nicht, weil danach nichts mehr geprüft wird.
+- **Melden heißt nicht anhalten:** Auch ein Programm mit Meldungen wird gebaut und läuft. So kostet Korrektheit keine
+  Iteration.
+- **Nicht unnötig erzwingen:** Verlangt wird nur, was der Checker ohne Zutun prüft oder was eine Annotation an der
+  Stelle klärt. Tests, Property-Tests und Beweise bleiben freiwillig, ihr Fehlen ist keine Meldung.
+
+#### Beispiele
+
+- **Index auf eine Liste:** `liste/5` ergibt `Or([] X)`, weil die Länge nicht feststeht. Der offene Fall steht im Typ
+  und geht nicht verloren.
+- **Branching ohne catchAll:** `Error` gehört in den Rückgabetyp, wenn ein Fall fehlen kann.
+
+#### Kosten
+
+Meldungen an Stellen, die in Wirklichkeit richtig sind: Der Schreiber muss sie mit einer Annotation, einer
+Verzweigung oder einem begründeten `#ignore` klären. Zu viele davon stumpfen ab, deshalb gehört jede neue Meldung an
+echtem Code ausgezählt.
+
+---
+
+### 4. Freiheit
+
+Ein semantisch sinnvolles, gültiges Programm wird nicht verboten, nur um eine designmäßige Invariante zu erzwingen.
+Bringt ein Verbot aber mehr Korrektheit, gewinnt die Korrektheit.
+
+#### Details
+
+- **Checker-Ebene:** „Nicht entscheidbar" darf nie zu „passt nicht" werden. Ob es gemeldet wird, regelt Korrektheit.
+- **Sprach-Ebene:** Die Sprache arbeitet *mit* dem Benutzer, nicht gegen ihn.
 
 #### Beispiele
 
 - **Bedingte Typen:** nicht auflösbarer Typ ⇒ Union aller Zweigergebnisse.
 - **Branching-Folding:** nur falten, wenn das Matching entscheidbar ist, sonst Union.
-- **Index auf eine Liste:** `liste/5` ergibt `Or([] X)`, weil die Länge nicht feststeht. Gemeldet wird nur, was
+- **Index auf eine Liste:** `liste/5` ist erlaubt, obwohl die Länge nicht feststeht. Ein Fehler ist nur, was
   nachweislich falsch ist: `n/2` mit `n: Integer`, denn eine Zahl hat keine Positionen, und `[1 2]/3`.
 - **Branching ohne catchAll:** Exhaustive Pattern Matching wird **nicht erzwungen** — das würde bedingte Ausführung (if-ohne-else) verbieten und zu unsinnigen `() => undefined`-Fallbacks zwingen, wie in Rust, wo der Programmierer gegen die Sprache kämpft statt mit ihr zu arbeiten. Stattdessen gehört `Error` in den Rückgabetyp: ehrlich statt repressiv.
 
 #### Kosten
 
-Verpasste Fehler beim Checker — das ist der bewusste Preis. Auf Sprachebene: keine erzwingbare Exhaustivität; kann später als *optionales* Feature dazukommen, ohne die Semantik zu ändern.
+Keine erzwingbare Exhaustivität; kann später als *optionales* Feature dazukommen, ohne die Semantik zu ändern.
 
 #### Beleg
 
@@ -136,7 +182,7 @@ Verpasste Fehler beim Checker — das ist der bewusste Preis. Auf Sprachebene: k
 
 ---
 
-### 4. Einheitlichkeit
+### 5. Einheitlichkeit
 
 Wenn ein neues Konstrukt einen Sonderfall in einer bestehenden Regel braucht, ist zuerst die Regel zu ändern. Zwei Schreibweisen für dasselbe sind ebenso keine Ausnahme, sondern derselbe Fehler: eine Entscheidung, die jeder Leser und Schreiber jedes Mal neu treffen muss.
 
@@ -160,7 +206,7 @@ Umstellung der gesamten Codebasis (die Klammer-Regel brauchte ein Migrationswerk
 
 ---
 
-### 5. Endzustand
+### 6. Endzustand
 
 Umstellungskosten sind kein Kriterium. Zu bewerten ist allein, welche Sprache dauerhaft besser zu lesen, zu ändern und zu erklären ist.
 
@@ -182,7 +228,10 @@ Sie tun es regelmäßig. Die bisher praktizierte Rangfolge (daraus ergibt sich d
 - **Klarheit schlägt Einheitlichkeit.** Verlangt die Sichtbarkeit eine zweite Schreibweise — `x` und
   `...x` —, ist das kein Verstoß gegen Einheitlichkeit: die beiden bedeuten dann Verschiedenes, und genau
   das ist der Zweck.
-- **Freiheit schlägt Schärfe.** Ein verpasster Fehler ist billiger als ein falscher.
+- **Korrektheit schlägt Freiheit.** Ein verpasster Fehler ist teurer als eine Meldung zu viel: Der Schreiber sieht
+  die Meldung und kann sie klären, den verpassten Fehler sieht niemand.
+- **Pragmatismus schlägt Korrektheit** beim Aufwand: Keine Prüfung darf die Iteration bremsen, und Beweise sind nie
+  Pflicht.
 - **Freiheit schlägt Lesbarkeit — bis zu einem Punkt.** Erst wenn ein realer Fall im
   bestehenden System ausgeschrieben unlesbar bleibt, ist neue Syntax dran. Das ist die Schwelle,
   an der `:?` gerade steht.

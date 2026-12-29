@@ -341,7 +341,6 @@ const invalidAbsorbingTypeFunctionNames = ['ElementAt', 'LengthOf', 'KeyOf', 'Wi
 const directCallOnlyBuiltins = new Map<string, ErrorCode>([
 	['test', ErrorCode.testNotCalled],
 	['testProperty', ErrorCode.testNotCalled],
-	['assume', ErrorCode.assumeNotCalled],
 	['assert', ErrorCode.assertNotCalled],
 ]);
 /**
@@ -3407,12 +3406,6 @@ function inferType(
 			}
 			// Wie `test`: Name statt Symbol.
 			if (functionExpression.type === 'reference'
-				&& functionExpression.name.name === 'assume'
-				&& !hasArgsError) {
-				checkAssume(expression, prefixArgument ?? getArgValueExpressions(args)[0], positionalArgsType, checkContext.filePath, errors);
-			}
-			// Wie `test`: Name statt Symbol.
-			if (functionExpression.type === 'reference'
 				&& functionExpression.name.name === 'assert'
 				&& !hasArgsError) {
 				checkConstantAssert(checkContext.result, expression, positionalArgsType, checkContext.filePath, errors);
@@ -3943,11 +3936,24 @@ function inferType(
 				type,
 				isBuiltIn,
 			} = dereferenceType(checkContext.result, expression, scopes);
-			// Name statt Symbol wie bei den übrigen Builtins: `test`, `assume` und `assert` zu überschatten ist
-			// JUL3203.
+			// Name statt Symbol wie bei den übrigen Builtins: `test` und `assert` zu überschatten ist JUL3203.
 			if (name === 'import'
 				&& isBuiltIn) {
 				checkImportPosition(expression, errors);
+			}
+			// Eine .ts-Datei bekommt native vom Parser als Platzhalter für ihre Rümpfe.
+			if (name === 'native'
+				&& isBuiltIn
+				&& extname(checkContext.filePath) === Extension.jul
+				&& !isCoreLibPath(checkContext.filePath)) {
+				errors.push({
+					code: ErrorCode.nativeOutsideCoreLib,
+					message: `'native' is only available in the core library. Import a function from a .ts file instead.`,
+					startRowIndex: expression.startRowIndex,
+					startColumnIndex: expression.startColumnIndex,
+					endRowIndex: expression.endRowIndex,
+					endColumnIndex: expression.endColumnIndex,
+				});
 			}
 			const notCalledCode = directCallOnlyBuiltins.get(name);
 			if (notCalledCode !== undefined
@@ -5243,86 +5249,6 @@ function captureArguments(
 }
 
 //#endregion Typ Arithmetik
-
-//#region assume
-
-/**
- * `assume` behauptet einen Typ, den der Checker nicht beweisen kann.
- *
- * Unbewiesen (`assignable !== 'yes'`) ist genau der Fall, für den `assume` gedacht ist. Außerhalb
- * von *.test.jul prüft ihn aber nichts: Ein normaler Build übernimmt die Behauptung ungeprüft,
- * deshalb die Warnung, die der Aufrufer mit `#ignore` begründet.
- *
- * Beweist der Checker den Typ schon, ist die Behauptung überflüssig und verdeckt nur, dass sie
- * nicht mehr gebraucht wird (z. B. nach einer verbesserten Typinferenz). Ausgenommen ist das
- * bewusste Verbreitern, auf Any oder von einem Literal auf einen weiteren Typ.
- */
-function checkAssume(
-	call: ParseFunctionCall,
-	valueExpression: ParseValueExpression | undefined,
-	callArgsType: CompileTimeType,
-	filePath: string,
-	errors: CompilerError[],
-): void {
-	const argTypes = getAllArgTypes(callArgsType);
-	if (!argTypes) {
-		return;
-	}
-	// Ein weggelassenes Argument ist Empty, als Zieltyp also der Typ Empty. Roh: Ein Platzhalter im
-	// Zieltyp steht für das Argument eines beliebigen Aufrufers, nicht für seine Schranke.
-	const valueType = argTypes[0] ?? builtinEmpty;
-	const targetType = argTypes[1]
-		? readValueAsType(argTypes[1])
-		: builtinEmpty;
-	if (checkAssignability(valueType, targetType).assignable !== 'yes') {
-		if (isTestFilePath(filePath)) {
-			return;
-		}
-		errors.push({
-			code: ErrorCode.uncheckedAssume,
-			message: `Unchecked assume: outside of tests nothing checks that the value is ${typeToString(targetType, 0, 1)}. Explain why it always holds with #ignore JUL${ErrorCode.uncheckedAssume}.`,
-			startRowIndex: call.startRowIndex,
-			startColumnIndex: call.startColumnIndex,
-			endRowIndex: call.endRowIndex,
-			endColumnIndex: call.endColumnIndex,
-		});
-		return;
-	}
-	// Ein hingeschriebenes Literal zu verbreitern (`assume(5 Integer)`) ist die Art, einen
-	// Wert undurchsichtig zu machen, kein Leerlauf. Hat das Literal schon genau den Zieltyp
-	// (`assume([...list x] List(T))`), verbreitert assume nichts. Gefragt sind die Schranken: x als
-	// Element ist TypeOf(x), und diesen Bezug vergisst auch `assume(x Integer)`.
-	switch (valueExpression?.type) {
-		case 'integer':
-		case 'float':
-		case 'fraction':
-		case 'text':
-		case 'list':
-		case 'dictionary':
-			if (!upperBoundsFit(targetType, valueType)) {
-				return;
-			}
-			break;
-		default:
-			break;
-	}
-	// `assume(x Any)` mit einem genaueren x vergisst den Typ absichtlich, das ist kein Leerlauf.
-	// Aufgelöst wird nur für diese Frage, die Meldung nennt den Typ so, wie er geschrieben ist.
-	if (resolveAlias(targetType).julType === 'any'
-		&& resolveAlias(valueType).julType !== 'any') {
-		return;
-	}
-	errors.push({
-		code: ErrorCode.redundantAssume,
-		message: `Redundant assume: the value is already known to be ${typeToString(targetType, 0, 1)}.`,
-		startRowIndex: call.startRowIndex,
-		startColumnIndex: call.startColumnIndex,
-		endRowIndex: call.endRowIndex,
-		endColumnIndex: call.endColumnIndex,
-	});
-}
-
-//#endregion assume
 
 //#region assert
 

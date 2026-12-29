@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { resolve } from 'path';
 import { pathToFileURL } from 'url';
 import * as runtime from './runtime.js';
-import { _assert, _checkAssumeTest, _isOfType, _lazyType, _optionalField, RuntimeType } from './runtime.js';
+import { _assert, _isOfType, _lazyType, _optionalField, RuntimeType } from './runtime.js';
 import { _catchLoadFailure, _createRandom, _createValueGenerator, _getLoadFailure, _runTests, _shrinkValue, test, TestLocation, TestResult } from './test-runtime.js';
 import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../test-util.js';
 
@@ -68,7 +68,7 @@ describe('_runTests', () => {
 			[undefined],
 			0);
 	});
-	// Geprüft wird nur mit assert und assume, der Rückgabewert zählt nicht.
+	// Geprüft wird nur mit assert, der Rückgabewert zählt nicht.
 	it('ignores-return-value', () => {
 		expectTestRun(
 			() => test('a', () => false, location),
@@ -223,58 +223,6 @@ describe('_runTests', () => {
 	});
 });
 
-describe('_runTests mit assume', () => {
-	const violatingCall = () => _checkAssumeTest(undefined, value => value !== undefined, 'b.jul', 7, 2, 'GameCard');
-	it('meldet einen Bruch mit Wert und behauptetem Typ', () => {
-		expectTestRun(
-			() => test('a', () => { violatingCall(); }, location),
-			['assume violated: [] is not GameCard'],
-			1);
-	});
-	it('meldet die Stelle des assume', () => {
-		expectFailureLocation(
-			() => test('a', () => { violatingCall(); }, location),
-			{ file: 'b.jul', row: 7, column: 2 });
-	});
-	// JS-Code kann die Exception abfangen, der Test läuft dann durch.
-	it('ein abgefangener Bruch lässt den Test trotzdem fehlschlagen', () => {
-		expectTestRun(
-			() => test('a', () => {
-				try {
-					violatingCall();
-				}
-				catch {
-				}
-			}, location),
-			['assume violated: [] is not GameCard'],
-			1);
-	});
-	it('der nächste Test startet ohne den Bruch', () => {
-		expectTestRun(
-			() => {
-				test('a', () => { violatingCall(); }, location);
-				test('b', () => undefined, location);
-			},
-			['assume violated: [] is not GameCard', undefined],
-			1);
-	});
-	// Ein Bruch beim Laden der Module gehört zu keinem Test.
-	it('ein Bruch vor dem Lauf zählt nicht für den ersten Test', () => {
-		expect(violatingCall).to.throw();
-		expectTestRun(
-			() => test('a', () => undefined, location),
-			[undefined],
-			0);
-	});
-	it('kürzt einen langen Wert', () => {
-		const value = { text: 'x'.repeat(300) };
-		expectTestRun(
-			() => test('a', () => { _checkAssumeTest(value, () => false, 'b.jul', 1, 1, 'Integer'); }, location),
-			[`assume violated: [text = §${'x'.repeat(191)}… is not Integer`],
-			1);
-	});
-});
-
 describe('_runTests mit assert', () => {
 	const failingCall = () => _assert(record => record(0, 1n) === 2n, () => ({ message: 'Werte gleich', line: ['equal(', 0, ' 2)'] }), 'b.jul', 4, 2);
 	/** Ein Bruch, dessen Meldung den Wert zeigt */
@@ -308,6 +256,23 @@ describe('_runTests mit assert', () => {
 			['assert failed: Werte gleich: equal(1 2) returned false'],
 			1);
 	});
+	it('der nächste Test startet ohne den Bruch', () => {
+		expectTestRun(
+			() => {
+				test('a', () => { failingCall(); }, location);
+				test('b', () => undefined, location);
+			},
+			['assert failed: Werte gleich: equal(1 2) returned false', undefined],
+			1);
+	});
+	// Ein Bruch beim Laden der Module gehört zu keinem Test.
+	it('ein Bruch vor dem Lauf zählt nicht für den ersten Test', () => {
+		expect(failingCall).to.throw();
+		expectTestRun(
+			() => test('a', () => undefined, location),
+			[undefined],
+			0);
+	});
 	it('kürzt lange Argumente', () => {
 		const value = { text: 'x'.repeat(300) };
 		expectTestRun(
@@ -337,17 +302,17 @@ describe('_runTests mit assert', () => {
 });
 
 describe('_getLoadFailure', () => {
-	it('meldet ein verletztes assume beim Laden mit seiner Stelle', () => {
+	it('meldet ein verletztes assert beim Laden mit seiner Stelle', () => {
 		let error: unknown;
 		try {
-			_checkAssumeTest(undefined, value => value !== undefined, 'b.jul', 7, 2, 'GameCard');
+			_assert(() => false, () => ({ message: 'm' }), 'b.jul', 7, 2);
 		}
 		catch (thrown) {
 			error = thrown;
 		}
 		expect(_getLoadFailure(_catchLoadFailure(error))).to.deep.include({
-			failure: 'assume violated: [] is not GameCard',
-			failureKind: 'assume',
+			failure: 'assert failed: m',
+			failureKind: 'assert',
 			failureLocation: { file: 'b.jul', row: 7, column: 2 },
 		});
 	});

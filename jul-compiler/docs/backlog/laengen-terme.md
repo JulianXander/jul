@@ -1,6 +1,6 @@
 # Längen-Terme: Indexbeweise über die Länge eines bestimmten Werts
 
-Entwurf. Angestoßen vom assume-Abbau in yugioh (Funde 57 und 59 in `yugioh/docs/jul-findings.md`).
+Entwurf. Angestoßen vom Abbau ungeprüfter Typbehauptungen in yugioh (Funde 57 und 59 in `yugioh/docs/jul-findings.md`).
 
 **Nachtrag 2026-11-06:** Eine Länge mit Längen-Term gilt in `Is`-Zusicherungen wie ein Literal
 (`isSingletonValue`, `hasUndecidableBound` in `checker.ts`), denn sie bezeichnet genau einen Wert.

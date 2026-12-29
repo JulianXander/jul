@@ -196,7 +196,7 @@ export async function testProject(
 	Error.stackTraceLimit = Infinity;
 	try {
 		// Registriert die Tests beim Laden, ausgeführt werden sie erst danach gemeinsam. Ein Fehler
-		// beim Laden (etwa ein verletztes assume auf oberster Ebene) trifft nur die Testdateien, die
+		// beim Laden (etwa ein verletztes assert auf oberster Ebene) trifft nur die Testdateien, die
 		// das gescheiterte Modul importieren, die übrigen laufen weiter (siehe TestBundleOptions).
 		// Wirft der import selbst, fehlt ein externes Paket: Dann lädt keine Testdatei.
 		const testBundle: TestBundleExports = await import(bundleUrl);
@@ -344,7 +344,7 @@ function formatFailure(failure: TestFailure): string {
 }
 
 /**
- * Bei einem assert oder assume direkt im Test sagt der Stacktrace nicht mehr als die Stelle: Er zeigt nur, wenn
+ * Bei einem assert direkt im Test sagt der Stacktrace nicht mehr als die Stelle: Er zeigt nur, wenn
  * weitere .jul-Stellen darin stehen, von wo die Funktion aufgerufen wurde.
  */
 function isStackShown(failure: TestFailure): failure is TestFailure & { stack: string; } {

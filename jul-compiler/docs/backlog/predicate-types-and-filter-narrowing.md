@@ -76,7 +76,7 @@ JULs struktureller Checker und außer Verhältnis zum Sprachumfang.
   `PredicateFacts` folgt diesem Vorbild in der Zweiteilung; die konzeptionelle Grundlage, falls
   die Formel-Kombination später generalisiert werden soll.
 - **TypeScript/Flow (`x is T`)** - an der Signatur **behauptet**, nicht gegen den Rumpf geprüft.
-  Dieselbe Vertrauensgrenze wie `assume()` in JUL, nur anders platziert. Als Vorbild bewusst
+  Als Vorbild bewusst
   nicht gewählt.
 - **Kotlin** (`filterIsInstance<T>()`) und **Scala** (`.collect { case x: Foo => ... }`) - beide
   lösen nur den Is-Instance-Fall, nicht beliebige Prädikate; Scalas Verengung kommt aus dem

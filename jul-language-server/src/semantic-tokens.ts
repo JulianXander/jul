@@ -79,10 +79,10 @@ function encodeSemanticTokens(sortedTokens: SemanticTokenInfo[]): number[] {
 
 /**
  * Funktionen mit Sonderverhalten, die wie ein Keyword gefärbt werden, über die Grammatik statt über
- * Semantic Tokens. import und test dürfen nur direkt aufgerufen werden, assume und assert behandelt
- * der Emitter gesondert.
+ * Semantic Tokens. import und test dürfen nur direkt aufgerufen werden, assert behandelt der
+ * Emitter gesondert.
  */
-const keywordFunctionNames = ['import', 'test', 'assume', 'assert'];
+const keywordFunctionNames = ['import', 'test', 'assert'];
 
 function collectSemanticTokens(
 	checkResult: CheckResult,
@@ -117,9 +117,9 @@ function addSemanticToken(
 				|| (isTypeOfType(referencedType) && referencedType.value.julType === 'booleanLiteral')) {
 				return;
 			}
-			// import, test, assume und assert bekommen ebenfalls keinen Semantic Token: Sie haben
+			// import, test und assert bekommen ebenfalls keinen Semantic Token: Sie haben
 			// Sonderverhalten und sollen wie ein Keyword gefärbt werden (Grammatik-Scopes
-			// keyword.control.import.jul, keyword.control.test.jul, keyword.control.assume.jul,
+			// keyword.control.import.jul, keyword.control.test.jul,
 			// keyword.control.assert.jul), nicht wie eine eingebaute Funktion/Variable.
 			if (keywordFunctionNames.includes(expression.name.name)) {
 				return;
@@ -133,7 +133,7 @@ function addSemanticToken(
 			return;
 		}
 		case 'definition': {
-			// Die Deklarationen von import/test/assume/assert/true/false in core-lib.jul bekommen ebenfalls keinen
+			// Die Deklarationen von import/test/assert/true/false in core-lib.jul bekommen ebenfalls keinen
 			// Semantic Token, aus demselben Grund wie an der jeweiligen Referenzstelle oben.
 			if (keywordFunctionNames.includes(expression.name.name)) {
 				return;

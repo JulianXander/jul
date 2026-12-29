@@ -44,11 +44,11 @@ describe('Soundness', () => {
 			expectState('f = (p: Integer) :> Text => p', 'rejected', [[one]]);
 		});
 		it('findet ein Ergebnis außerhalb des Rückgabetyps', () => {
-			// Die Signatur von native ist eine ungeprüfte Zusicherung.
-			expectState('g = native((x: Integer) -> Text js§(x) => x§)\nf = (p: Integer) => g(p)', 'found', [[one]]);
+			// Der Wert passt schon nicht zum Typ des Arguments, f reicht ihn nur weiter.
+			expectState('f = (p: Integer) => p', 'found', [[{ value: 'x', type: one.type }]]);
 		});
 		it('findet eine Exception zur Laufzeit', () => {
-			expectState('g = native((x: Integer) -> Integer js§(x) => x.a.b§)\nf = (p: Integer) => g(p)', 'found', [[one]]);
+			expectState('f = (p: Integer) => crash(§anders§)', 'found', [[one]]);
 		});
 	});
 

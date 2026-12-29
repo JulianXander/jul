@@ -1,0 +1,6 @@
+# jul test
+(second) = import(§./crash.jul§)
+
+test(§liefert das zweite Element§ () => assert(§zweites Element§ equal(second([1 2 3]) 2)))
+# Schlägt absichtlich fehl: Die Liste hat kein zweites Element.
+test(§Abbruch mit crash§ () => assert(§zweites Element einer einelementigen Liste§ equal(second([1]) 1)))

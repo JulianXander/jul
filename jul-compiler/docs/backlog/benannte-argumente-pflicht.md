@@ -35,7 +35,7 @@ Aufrufe eigener Funktionen mit mindestens zwei geschriebenen Argumenten, ohne Re
 | alle Argumente heißen schon wie ihre Parameter | 580 |
 
 Freiwillig mit Namen geschrieben sind 42 Aufrufe eigener Funktionen. Bei den Builtins ließen sich 312 Aufrufe
-vertauschen, davon 218 von `equal`, 37 von `range`, 24 von `assume` und 12 von `slice`.
+vertauschen, davon 218 von `equal`, 37 von `range`, 24 vom inzwischen entfernten `assume` und 12 von `slice`.
 
 „Vertauscht“ ist hier an den Typen der Argumente gemessen, nicht an denen der Parameter (siehe offene Fragen). Als gleichnamig
 zählt eine Variable oder ein Feldzugriff, der auf den Parameternamen endet.

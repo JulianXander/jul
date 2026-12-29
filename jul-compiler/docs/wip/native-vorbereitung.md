@@ -43,7 +43,6 @@ oder JUL einen eigenen, kleineren. Kann warten, solange ein Projekt für native 
 
 - `broken: Integer = §text§` meldet einen Fehler, das Bundle entsteht trotzdem.
 - Ein `Any` an einem `Integer`-Parameter ist nur eine Warnung (JUL5010), geprüft wird zur Laufzeit nichts.
-- `assume` prüft nur `jul test` oder ein Build mit `checkAssertions`.
 
 In JS folgt ein falscher Wert oder eine Exception. In native würde ein Text als Zahl gelesen: falsche Speicherzugriffe.
 
@@ -97,7 +96,7 @@ Schritte:
 3. Soundness-Generator um `crash` erweitern (erledigt).
 4. yugioh umstellen (erledigt): `getGameCard`, `setGameCard`, die Testhilfen und die Tests. Den Tests genügt eine Hilfsfunktion
    `expectValue`, die Empty und Error ausschließt, den Ergebnistyp leitet der Checker ab. Suchzeit unverändert.
-5. `jul-examples` und Homepage umstellen, dann `assume` samt Laufzeitprüfung, Fehlercodes und Tests entfernen. `assert` bleibt.
+5. `jul-examples` und Homepage umstellen, `assume` samt Laufzeitprüfung, Fehlercodes und Tests entfernen (erledigt). `assert` bleibt.
 
 **Vorschlag, noch nicht entschieden:**
 - Eine unbewiesene Stelle (JUL5010) ist ein Fehler, für jedes Ziel. Schreibaufwand zählt nicht, und yugioh hat keine solche Stelle.
@@ -176,6 +175,6 @@ Der Plan dafür steht in [r36s-target.md](r36s-target.md).
 ## Vorgeschlagene Reihenfolge
 
 1. A3, Schritt 1.
-2. S5: `crash` statt `assume` umsetzen, den Rest entscheiden. Danach A2.
+2. S5: den Rest entscheiden. Danach A2.
 3. A1 mit A4, nur mit JS als Ziel. Danach Audit-Punkt 3: Falten auf der Zwischendarstellung statt auf erzeugtem JS.
 4. A5 und A6, dann ein erster nativer Durchstich mit einem Programm ohne Streams, Regex und Netz.

@@ -4,6 +4,8 @@ Umgesetzt wie unten festgelegt. Offen ist nur noch die Messung der Kosten unter 
 yugioh die ersten Asserts hat. Nicht zu verwechseln mit [assertions.md](assertions.md), dort geht es
 um Prüfungen im TypeScript-Code des Compilers.
 
+`assume` gibt es seit dem 29.12.2026 nicht mehr, siehe [entscheidungen.md](../entscheidungen.md). Der Text beschreibt den Stand davor.
+
 ## Ausgangslage
 
 JUL-Code kann heute zwei Dinge prüfen:

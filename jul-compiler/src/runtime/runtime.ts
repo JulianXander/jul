@@ -470,34 +470,20 @@ function isDictionary(value: unknown): value is RuntimeDictionary {
 
 //#endregion check type
 
-//#region assume und assert
+//#region assert
 
-/**
- * Ein verletztes assume oder assert mit der Stelle des Aufrufs (1-basiert). Bei assume der Wert und
- * der behauptete Typ als Text, bei assert die fertige Meldung samt Zwischenwerten, ohne die Stelle.
- */
-export type AssertionViolation = {
+/** Ein verletztes assert mit der Stelle des Aufrufs (1-basiert). */
+export interface AssertionViolation {
 	/**
 	 * Die geworfene Exception, für ihren Stacktrace.
 	 */
 	error: Error;
-} & (
-	| {
-		kind: 'assume';
-		value: unknown;
-		file: string;
-		row: number;
-		column: number;
-		typeText: string;
-	}
-	| {
-		kind: 'assert';
-		text: string;
-		file: string;
-		row: number;
-		column: number;
-	}
-);
+	/** Die fertige Meldung samt Zwischenwerten, ohne die Stelle. */
+	text: string;
+	file: string;
+	row: number;
+	column: number;
+}
 
 /**
  * Was der Emitter über ein assert mitgibt. Ausgewertet nur im Fehlerfall. Eine Zahl steht für den Wert,
@@ -539,28 +525,6 @@ export interface AssertDescription {
 let pendingAssertionViolation: AssertionViolation | undefined;
 
 /**
- * assume unter checkAssertions, wenn die Typen keinen billigeren Test hergeben. Die Stelle geht als
- * einzelne Literale mit, ein Objekt würde bei jedem Aufruf neu angelegt.
- */
-export function _checkAssume(value: unknown, type: RuntimeType, file: string, row: number, column: number, typeText: string): unknown {
-	if (_isOfType(value, type)) {
-		return value;
-	}
-	return assumeViolated(value, file, row, column, typeText);
-}
-
-/**
- * assume unter checkAssertions mit dem Test, den der Emitter aus dem statischen Typ ableitet (etwa
- * value !== undefined statt der vollen Prüfung des behaupteten Typs).
- */
-export function _checkAssumeTest(value: unknown, test: (value: unknown) => boolean, file: string, row: number, column: number, typeText: string): unknown {
-	if (test(value)) {
-		return value;
-	}
-	return assumeViolated(value, file, row, column, typeText);
-}
-
-/**
  * assert unter checkAssertions. Die Bedingung merkt sich mit record ihre Zwischenwerte und bekommt sie
  * unverändert zurück, so wird nichts doppelt ausgewertet. Die Werte gehören zu diesem einen Aufruf, ein
  * assert in einer aufgerufenen Funktion hat eigene.
@@ -589,7 +553,7 @@ export function _assert(
 		: getDifferenceRows(lineDifferences, 1);
 	const detailText = detailRows.map(row => `\n${row}`).join('');
 	const error = new Error(`${headText} (${file}:${row}:${column})${detailText}`);
-	pendingAssertionViolation ??= { kind: 'assert', text: headText + detailText, file: file, row: row, column: column, error: error };
+	pendingAssertionViolation ??= { text: headText + detailText, file: file, row: row, column: column, error: error };
 	throw error;
 }
 
@@ -714,19 +678,12 @@ export function _takeAssertionViolation(): AssertionViolation | undefined {
 	return violation;
 }
 
-function assumeViolated(value: unknown, file: string, row: number, column: number, typeText: string): never {
-	const error = new Error(`assume violated: value is not ${typeText} (${file}:${row}:${column})`);
-	pendingAssertionViolation ??= { kind: 'assume', value: value, file: file, row: row, column: column, typeText: typeText, error: error };
-	throw error;
-}
-
-//#endregion assume und assert
+//#endregion assert
 
 //#region Laufzeitwerte als Text
 
 /**
- * Höchstlänge eines Werts oder Quelltexts in der Meldung eines verletzten assume oder assert: Behauptet
- * und geprüft werden oft ganze Spielzustände.
+ * Höchstlänge eines Werts oder Quelltexts in der Meldung eines verletzten assert: Geprüft werden oft ganze Spielzustände.
  */
 const maxViolationTextLength = 200;
 
@@ -2219,7 +2176,23 @@ export const Not = /*#__PURE__*/ _createFunction(
 		]
 	}
 );
-// TODO Without
+export const Without = /*#__PURE__*/ _createFunction(
+	function Without(Minuend: RuntimeType, Subtrahend: RuntimeType): IntersectionType {
+		return And(Minuend, Not(Subtrahend));
+	},
+	{
+		singleNames: [
+			{
+				name: 'Minuend',
+				type: Type,
+			},
+			{
+				name: 'Subtrahend',
+				type: Type,
+			},
+		]
+	}
+);
 export const Never = /*#__PURE__*/ Not(Any);
 export const TypeOf = /*#__PURE__*/ _createFunction(
 	function TypeOf(value: any): TypeOfType {
@@ -2591,8 +2564,8 @@ export const Dictionary = /*#__PURE__*/ _createFunction(
 	}
 );
 //#region JSON
-// Wie in core-lib.jul. Ohne diese Exporte wäre JsonValue zur Laufzeit nicht definiert, z.B. in der Prüfung
-// von assume(x JsonValue) unter jul test.
+// Wie in core-lib.jul. Ohne diese Exporte wäre JsonValue zur Laufzeit nicht definiert, z.B. im
+// Kopf einer Verzweigung [JsonValue] => ….
 export const JsonPrimitive = /*#__PURE__*/ Or(Empty, _Boolean, Integer, Decimal, _Text);
 // Die Selbstreferenz ist lazy, sonst würde JsonValue ausgewertet, bevor die Konstante fertig ist.
 export const JsonValue: RuntimeType = /*#__PURE__*/ Or(

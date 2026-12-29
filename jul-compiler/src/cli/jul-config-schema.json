@@ -58,7 +58,7 @@
 			"default": true
 		},
 		"checkAssertions": {
-			"description": "Check assume and assert at runtime in the build, like jul test always does. Without it, assume does nothing and assert is removed with its arguments.",
+			"description": "Check assert at runtime in the build, like jul test always does. Without it, assert is removed with its arguments.",
 			"type": "boolean",
 			"default": false
 		}

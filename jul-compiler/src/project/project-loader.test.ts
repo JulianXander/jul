@@ -132,18 +132,18 @@ describe('project-loader', () => {
 		expect(documents[path('util.ts')]).to.equal(undefined);
 	});
 
-	// Wie im Language Server, der solche Dateien gar nicht lädt: Sonst wäre ein `assume` in der
-	// CLI überflüssig (JUL2503), in der IDE aber nötig.
-	it('zu große Datei liefert beim Importeur Any, ein assume darauf ist nicht überflüssig', () => {
+	// Wie im Language Server, der solche Dateien gar nicht lädt: Sonst wäre dieselbe Datei in der
+	// CLI fehlerhaft, in der IDE aber nicht.
+	it('zu große Datei liefert beim Importeur Any', () => {
 		const files = {
-			'main.jul': 'data = import(§./data.json§)\nlist = assume(data List(Integer))',
+			'main.jul': 'data = import(§./data.json§)\nlist: [1 2 4] = data',
 			'data.json': '[1, 2, 3]',
 		};
 		const { main, documents } = loadMain(files, {
 			...createCountingHost(files).host,
 			maxTypedFileSize: 5,
 		});
-		expect(main.checked?.errors.map(error => error.code)).to.deep.equal([ErrorCode.uncheckedAssume]);
+		expect(main.checked?.errors.map(error => error.code)).to.deep.equal([]);
 		expect(documents[path('data.json')]?.untyped).to.equal(true);
 	});
 	it('zu große Datendatei bekommt keinen Syntaxbaum und wird nicht inferiert', () => {
@@ -159,12 +159,12 @@ describe('project-loader', () => {
 		expect(data.checked).to.not.equal(undefined);
 		expect(getTypeInfo(data.checkResult!, data.checked?.expressions?.[0])).to.equal(undefined);
 	});
-	it('Datei unter der Grenze behält ihren Typ, ein assume darauf ist überflüssig', () => {
+	it('Datei unter der Grenze behält ihren Typ', () => {
 		const { main } = loadMain({
-			'main.jul': 'data = import(§./data.json§)\nlist = assume(data List(Integer))',
+			'main.jul': 'data = import(§./data.json§)\nlist: [1 2 4] = data',
 			'data.json': '[1, 2, 3]',
 		});
-		expect(main.checked?.errors.map(error => error.code)).to.deep.equal([ErrorCode.redundantAssume]);
+		expect(main.checked?.errors.map(error => error.code)).to.deep.equal([ErrorCode.definitionTypeMismatch]);
 	});
 
 	describe('Import mit Typ', () => {

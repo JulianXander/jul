@@ -230,21 +230,6 @@
           ]
         },
         {
-          "name": "assume-call.jul",
-          "begin": "\\b(assume)\\(",
-          "beginCaptures": {
-            "1": {
-              "name": "keyword.control.assume.jul"
-            }
-          },
-          "end": "\\)",
-          "patterns": [
-            {
-              "include": "#expression"
-            }
-          ]
-        },
-        {
           "name": "assert-call.jul",
           "begin": "\\b(assert)\\(",
           "beginCaptures": {
@@ -313,10 +298,6 @@
         {
           "name": "keyword.control.test.jul",
           "match": "\\btest\\b(?!\\()"
-        },
-        {
-          "name": "keyword.control.assume.jul",
-          "match": "\\bassume\\b(?!\\()"
         },
         {
           "name": "keyword.control.assert.jul",

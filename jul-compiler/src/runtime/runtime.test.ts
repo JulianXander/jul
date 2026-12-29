@@ -4,12 +4,16 @@ import { join } from 'path';
 import typescript from 'typescript';
 import { inspect } from 'util';
 import { runInNewContext } from 'vm';
+import { checkTypes } from '../checker/checker.js';
+import { errorInfos } from '../compiler-errors.js';
 import { parseCode } from '../parser/parser.js';
+// Lädt die core-lib für den Checker
+import '../project/node-host.js';
 import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../test-util.js';
 import { escapeReservedJsVariableName } from '../util.js';
 import * as runtime from './runtime.js';
 import {
-	_assert, _branch, _checkAssume, _checkAssumeTest, _combineObject, _createFunction, _takeAssertionViolation, add, addDate, and, combine$, combineTexts, compareOrdinal, complete, crash, slice, splitText, toLowerCase,
+	_assert, _branch, _combineObject, _createFunction, _takeAssertionViolation, add, addDate, and, combine$, combineTexts, compareOrdinal, complete, crash, slice, splitText, toLowerCase,
 	completed$, createStream, getCurrentValue, delay$, divide, equal, findFirstIndex, findLastIndex, flatten, getElement, GreaterInteger, httpTextRequest$, Integer, LessInteger, multiply, or, parseJson, rationalToFloat, removeField, roundUp, floatToInteger, parseInteger, parseFloat,
 	matchRegex, parseRegex, escapeRegex, _createRegex, _tryCreateRegex, setElement, sort, subscribe, subtract, take$, takeUntil$, interval$, toJson, _julTypeSymbol, _optionalField, _Text, Or,
 	_addInteger, _subtractInteger, _multiplyInteger, _toCanonicalInteger, _isInteger, _fromTs, _isOfType, Float, GreaterFloat, LessFloat, divideFloat, addFloat, subtractFloat, multiplyFloat, _checkFloat, length, range, modulo, KeyOf, hasField, Never,
@@ -365,45 +369,7 @@ describe('Type als Typ', () => {
 
 //#endregion Any und Type als Typ
 
-//#region assume und assert
-
-describe('_checkAssume', () => {
-	beforeEach(() => {
-		_takeAssertionViolation();
-	});
-	it('gibt einen passenden Wert identisch zurück', () => {
-		const value = { a: 1 };
-		const recordType = { [_julTypeSymbol]: 'dictionaryLiteral', Fields: { a: Integer } };
-		expect(_checkAssume(value, recordType as any, 'a.jul', 2, 3, '[a: Integer]')).to.equal(value);
-		expect(_takeAssertionViolation()).to.equal(undefined);
-	});
-	it('wirft bei einem unpassenden Wert und merkt sich Wert und Stelle', () => {
-		expect(() => _checkAssume('x', Integer, 'a.jul', 2, 3, 'Integer'))
-			.to.throw('assume violated: value is not Integer (a.jul:2:3)');
-		expect(_takeAssertionViolation()).to.deep.include({ kind: 'assume', value: 'x', file: 'a.jul', row: 2, column: 3, typeText: 'Integer' });
-	});
-	// Nur der erste Bruch zählt, und nach dem Abholen ist keiner mehr da.
-	it('behält den ersten Bruch bis zum Abholen', () => {
-		expect(() => _checkAssume('x', Integer, 'a.jul', 2, 3, 'Integer')).to.throw();
-		expect(() => _checkAssume('y', Integer, 'a.jul', 5, 1, 'Integer')).to.throw();
-		expect(_takeAssertionViolation()).to.include({ value: 'x' });
-		expect(_takeAssertionViolation()).to.equal(undefined);
-	});
-});
-
-describe('_checkAssumeTest', () => {
-	beforeEach(() => {
-		_takeAssertionViolation();
-	});
-	it('gibt den Wert zurück, wenn der Test passt', () => {
-		expect(_checkAssumeTest(1, value => value !== undefined, 'a.jul', 1, 1, 'Integer')).to.equal(1);
-	});
-	it('wirft, wenn der Test nicht passt', () => {
-		expect(() => _checkAssumeTest(undefined, value => value !== undefined, 'a.jul', 1, 1, 'Integer'))
-			.to.throw('assume violated: value is not Integer (a.jul:1:1)');
-		expect(_takeAssertionViolation()).to.deep.include({ kind: 'assume', value: undefined, file: 'a.jul', row: 1, column: 1, typeText: 'Integer' });
-	});
-});
+//#region assert
 
 describe('_assert', () => {
 	beforeEach(() => {
@@ -418,7 +384,14 @@ describe('_assert', () => {
 	it('wirft mit Meldung und Stelle und merkt sich den Bruch', () => {
 		expect(() => _assert(record => record(0, 1) === 2, () => ({ message: 'Werte gleich', line: ['equal(', 0, ' 2)'] }), 'a.jul', 2, 3))
 			.to.throw('assert failed: Werte gleich: equal(1 2) returned false (a.jul:2:3)');
-		expect(_takeAssertionViolation()).to.deep.include({ kind: 'assert', text: 'assert failed: Werte gleich: equal(1 2) returned false', file: 'a.jul', row: 2, column: 3 });
+		expect(_takeAssertionViolation()).to.deep.include({ text: 'assert failed: Werte gleich: equal(1 2) returned false', file: 'a.jul', row: 2, column: 3 });
+	});
+	// Nur der erste Bruch zählt, und nach dem Abholen ist keiner mehr da.
+	it('behält den ersten Bruch bis zum Abholen', () => {
+		expect(() => _assert(() => false, () => ({ message: 'erster' }), 'a.jul', 2, 3)).to.throw();
+		expect(() => _assert(() => false, () => ({ message: 'zweiter' }), 'a.jul', 5, 1)).to.throw();
+		expect(_takeAssertionViolation()).to.include({ text: 'assert failed: erster' });
+		expect(_takeAssertionViolation()).to.equal(undefined);
 	});
 	it('merkt sich beim Bruch die geworfene Exception', () => {
 		let thrown: unknown;
@@ -449,7 +422,7 @@ describe('_assert', () => {
 	});
 });
 
-//#endregion assume und assert
+//#endregion assert
 
 //#region Laufzeitwerte je Art
 
@@ -2758,15 +2731,10 @@ describe('httpBlobRequest$', () => {
 //#region core-lib.jul und Runtime
 
 // Der Emitter gibt Builtin-Namen als JS-Bezeichner aus, die auf Exporte dieser Runtime verweisen. Fehlt ein
-// Export, fällt das erst beim Ausführen auf (z.B. "JsonValue is not defined" in assume unter jul test).
+// Export, fällt das erst beim Ausführen auf (z.B. "JsonValue is not defined").
 describe('core-lib.jul und Runtime', () => {
 	// Namen, die der Compiler selbst übersetzt und die deshalb keinen Runtime-Export brauchen
-	const compiledByEmitter = new Set(['true', 'false', 'import', 'test', 'testProperty', 'assume', 'assert', 'native']);
-	// Bekannte Lücken, noch ohne Laufzeit-Implementierung
-	const knownMissing = new Set([
-		// TODO Without (runtime.ts)
-		'Without',
-	]);
+	const compiledByEmitter = new Set(['true', 'false', 'import', 'test', 'testProperty', 'assert', 'native']);
 	const coreLib = readFileSync(join(import.meta.dirname, 'core-lib.jul'), 'utf8');
 	const definitions = parseCode(coreLib, 'core-lib.jul').syntax.expressions!
 		.filter(expression => expression.type === 'definition');
@@ -2778,9 +2746,25 @@ describe('core-lib.jul und Runtime', () => {
 		const missing = definitions
 			.map(definition => definition.name.name)
 			.filter(name => !compiledByEmitter.has(name)
-				&& !knownMissing.has(name)
 				&& getExport(name) === undefined);
 		expect(missing).to.deep.equal([]);
+	});
+	// Ein solcher Name als Wert stünde im JS ohne Definition. Dagegen hilft nur eine Meldung des Checkers.
+	it('jeder Name ohne Export ist als Wert ein Fehler', () => {
+		const accepted = [...compiledByEmitter]
+			// Der Emitter schreibt sie als JS-Literal.
+			.filter(name => name !== 'true' && name !== 'false')
+			.filter(name => {
+				const parsed = parseCode(`x = [${name}]`, 'dummy.jul');
+				checkTypes(parsed, {});
+				return parsed.checked!.errors.every(error => errorInfos[error.code].severity !== 'error');
+			});
+		expect(accepted).to.deep.equal([]);
+	});
+	it('Without', () => {
+		const type = runtime.Without(Or(Integer, _Text), _Text);
+		expect(_isOfType(1, type)).to.equal(true);
+		expect(_isOfType('a', type)).to.equal(false);
 	});
 	// Benannte Argumente ordnet die Laufzeit nach diesen Namen zu.
 	it('jeder Export hat die Parameternamen aus core-lib.jul', () => {
@@ -2810,12 +2794,6 @@ describe('core-lib.jul und Runtime', () => {
 		expect(_isOfType([[[1]], [undefined]], runtime.JsonValue)).to.equal(true);
 		expect(_isOfType({ a: [() => 1] }, runtime.JsonValue)).to.equal(false);
 		expect(_isOfType(1.5, runtime.JsonValue)).to.equal(false);
-	});
-	it('assume(x JsonValue) wirft nicht mehr', () => {
-		_takeAssertionViolation();
-		const value = { a: [1, 2] };
-		expect(_checkAssume(value, runtime.JsonValue, 'a.jul', 1, 1, 'JsonValue')).to.equal(value);
-		expect(_takeAssertionViolation()).to.equal(undefined);
 	});
 	it('Ordering', () => {
 		expect(_isOfType('less', runtime.Ordering)).to.equal(true);

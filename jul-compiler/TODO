@@ -60,11 +60,11 @@
 -fuzzer (docs/entscheidungen.md, Fuzzer als eigenes Skript), offen:
 	-tipp-simulation: eine datei zeichen für zeichen aufbauen und jedes präfix prüfen (wirft nicht, wird fertig), billig und nah am tippen im editor
 	-language server: hover, vervollständigung, definition und umbenennen an zufälligen stellen gültiger und veränderter dateien
--ElementAt, LengthOf und WithElementAt zur laufzeit (runtime.ts): eine vereinigung als quelle und ein IndexRange als index ergeben Any bzw. Integer, der checker rechnet genauer. assume(x ElementAt(…)) prüft dort also zu wenig
+-ElementAt, LengthOf und WithElementAt zur laufzeit (runtime.ts): eine vereinigung als quelle und ein IndexRange als index ergeben Any bzw. Integer, der checker rechnet genauer. ein zweigkopf mit so einem typ prüft dort also zu wenig
 -text aus typescript kann ein halbes utf-16-zeichen enthalten (einzelnes surrogat), an der grenze prüft das niemand. toWellFormed() je text oder nur in einer entwicklungsprüfung
 -accumulate$ und retry$ (runtime.ts) verwendet niemand, in der core-lib deklarieren oder löschen
 -soundness-test (docs/testnetz.md), offen:
-	-generator um streams, regex, error-werte, prädikate als typ, assume und eigene generische funktionen (mehr als einen parameter zurückgeben oder im parametertyp nennen) erweitern
+	-generator um streams, regex, error-werte, prädikate als typ und eigene generische funktionen (mehr als einen parameter zurückgeben oder im parametertyp nennen) erweitern
 -formatter:
 	-roundtrip-test: umbrechen, signal entfernen, zusammenziehen ergibt den ausgangstext
 	-formatter über fuzz und alle dateien in yugioh laufen lassen
@@ -88,12 +88,8 @@
 	-var $$mN = { … } nennt alle definitionen, ein minifier könnte ungenutzte nicht entfernen. heute ohne folgen (kein minifier). falls nötig: der bundler nennt dem emitter nur die namen, die ein anderes modul importiert
 	-native binaries: eigenes vorhaben, eine plattform native in targets (docs/entscheidungen.md, Ziele in der Config)
 	?check-browser ohne webpack: out/browser.js als vm.SourceTextModule im leeren kontext laden, importe über createModuleResolver (browser) auflösen, node-module als fehler, commonjs-pakete (source-map 0.6) in eine modulfunktion. spart webpack als devDependency in compiler und language server, das pinnen (5.114.1) und etwa 10 s in build-all; verliert die größe des minifizierten bündels und fehler, die nur webpack beim bündeln hat
--assume() ohne argumente meldet keinen fehler
 -crud screen example mit fake rest backend
 	?realtime
--usages von assume in yugioh untersuchen:
-	-warum sind sie aktuell notwendig?
-	-wie könnte man das vermeiden?
 -vgl todos in test1.jul
 	-function literal syntax überdenken, folgende form evtl erlauben, oder auto umformatieren:
 		myList.filter((x) =>
@@ -119,8 +115,7 @@
 	hat keine stelle. bräuchte einen yaml-parser mit positionen (paket yaml statt js-yaml) und einen eigenen
 	weg für json. rename von der importierenden seite schreibt bewusst einen alias und lässt die datei stehen
 -signaturhilfe kommt nur bei leeren klammern (f( und f()), mit argument (f(2, f(2)) nicht mehr
--userland pure nativefunctions falten
--debug mode: throw bei violated type guards (assume und assert prüft jul test schon). schalter für normale
+-debug mode: throw bei violated type guards (assert prüft jul test schon). schalter für normale
 	builds ist checkAssertions in der jul-config.yaml
 -grenzen in der arithmetik (docs/typberechnung-im-rueckgabetyp.md): Add für add umgesetzt, offen
 	-literal-unions genau statt über die untere grenze: Or(1 2).add(1) = Or(2 3)

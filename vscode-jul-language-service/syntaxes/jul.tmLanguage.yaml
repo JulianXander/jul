@@ -146,18 +146,8 @@ repository:
         end: \)
         patterns:
           - include: "#expression"
-      # assume(...) ist eine ungeprüfte Typbehauptung, die der Emitter gesondert behandelt, und wird
-      # deshalb wie ein Keyword gefärbt. Greift auch bei der Präfixform x.assume(...).
-      - name: assume-call.jul
-        begin: "\\b(assume)\\("
-        beginCaptures:
-          "1":
-            name: keyword.control.assume.jul
-        end: \)
-        patterns:
-          - include: "#expression"
       # assert(...) prüft nur mit checkAssertions und fällt sonst samt Argumenten weg. Der Emitter
-      # behandelt es gesondert, deshalb wie assume als Keyword gefärbt, auch in der Präfixform.
+      # behandelt es gesondert, deshalb wie test als Keyword gefärbt, auch in der Präfixform.
       - name: assert-call.jul
         begin: "\\b(assert)\\("
         beginCaptures:
@@ -207,9 +197,6 @@ repository:
       # JUL2704 unzulässiger Verweis).
       - name: "keyword.control.test.jul"
         match: "\\btest\\b(?!\\()"
-      # assume außerhalb eines Aufrufs, wie import oben (Deklaration in core-lib.jul).
-      - name: "keyword.control.assume.jul"
-        match: "\\bassume\\b(?!\\()"
       # assert außerhalb eines Aufrufs, wie test oben (Deklaration in core-lib.jul, oder ein nach
       # JUL2505 unzulässiger Verweis).
       - name: "keyword.control.assert.jul"

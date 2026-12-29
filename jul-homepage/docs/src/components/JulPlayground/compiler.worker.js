@@ -71,7 +71,7 @@ async function compileFiles(playgroundId, files) {
 		runtime: runtime,
 		...hasTests && { testRuntime: testRuntime },
 		referenceIndex: referenceIndex,
-		// Wie unter jul test: assume und assert prüfen ihre Behauptung.
+		// Wie unter jul test: assert prüft seine Bedingung.
 		checkAssertions: hasTests,
 	});
 	const workspace = { documents: output.documents, referenceIndex: referenceIndex };

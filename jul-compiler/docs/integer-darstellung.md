@@ -72,7 +72,7 @@ kanonische Integer, denn sie sind als Felder lesbar, und `equal` vergleicht sie.
   `CanonicalInteger = Integer` abgebildet und nicht umgewandelt. Für heiße Funktionen: Die Umwandlung kostet je Aufruf,
   in yugioh mehr, als der Umbau in der KI gewann. Die TS-Funktion muss die Invariante dann selbst halten.
 - Ein Wert mit dem TS-Typ `any` oder `unknown` wird nicht umgewandelt. Steckt darin ein kleines `bigint` (`1n`), ist
-  es kein `Integer`, so wie `NaN` kein `Float` ist: Branches, `assume` im Test und jede andere Laufzeitprüfung lehnen
+  es kein `Integer`, so wie `NaN` kein `Float` ist: Branches und jede andere Laufzeitprüfung lehnen
   es ab. Ohne Prüfung fällt es nicht auf.
 
 ## Andere Targets (LLVM, WebAssembly)

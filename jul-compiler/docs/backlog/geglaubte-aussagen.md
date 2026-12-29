@@ -14,21 +14,19 @@ erfolgreichen Lauf alle Axiome, auf denen die Beweise beruhen. Lean zeigt sie je
 
 | Stelle | Was geglaubt wird | Heute sichtbar |
 |---|---|---|
-| `assume(value T)` | der Wert passt zu `T` | Warnung JUL2509, bis ein `#ignore` sie begründet, `jul test` prüft die Behauptung |
 | `#ignore JUL…` | die Warnung trifft hier nicht zu | nur im Quelltext |
 | `@pure` an einer TS-Funktion | sie ist rein | nur im TS-Quelltext |
 | Signatur einer importierten TS-Funktion | sie liefert, was ihr Typ sagt | nein |
 | `Any` | nichts, die Prüfung fällt hier aus | nur im Hover |
 
-Im Quelltext von yugioh (`src`) gibt es 55 Zeilen mit `assume(`, 21 mit `#ignore` und 18 mit `@pure`
-(Textsuche am 28.12.2026, Tests eingeschlossen). Die Größenordnung ist also überschaubar.
+`assume` gibt es nicht mehr (29.12.2026). Im Quelltext von yugioh (`src`) gab es am 28.12.2026 21 Zeilen mit `#ignore`
+und 18 mit `@pure` (Textsuche, Tests eingeschlossen). Die Größenordnung ist also überschaubar.
 
-Nicht hinein gehört ein `assume`, dessen Typ der Checker beweist: Dort wird nichts geglaubt. Ein `assume`
-mit `#ignore JUL2509` ist eine Aussage, nicht zwei, und die Begründung im `#ignore` gehört in den Bericht.
+Die Begründung im `#ignore` gehört in den Bericht.
 
 ## Der schwierige Teil: `Any`
 
-Die ersten drei Zeilen der Tabelle sind Aufzählen. Bei `Any` ist die Frage, welche Stelle zählt:
+Die ersten beiden Zeilen der Tabelle sind Aufzählen. Bei `Any` ist die Frage, welche Stelle zählt:
 
 - **Gewollt oder ungewollt:** Ein geschriebenes `Any` ist eine Entscheidung. Eines, das entsteht, weil der
   Checker aufgibt, ist eine Lücke. Heute sind beide derselbe Typ. Die Trennung ist Empfehlung 1 in
@@ -38,7 +36,7 @@ Die ersten drei Zeilen der Tabelle sind Aufzählen. Bei `Any` ist die Frage, wel
 
 ## Stufen
 
-1. `assume`, `#ignore` und `@pure` auflisten, dazu eine Summe je Art.
+1. `#ignore` und `@pure` auflisten, dazu eine Summe je Art.
 2. Importierte TS-Funktionen, die das Projekt aufruft, je Funktion einmal.
 3. Ungewolltes `Any`, sobald es vom geschriebenen unterscheidbar ist.
 

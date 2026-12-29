@@ -1247,122 +1247,6 @@ f = (values: [Integer Integer]) =>
 	});
 });
 
-/** Der Rumpf von f mit der Prüfung von assume wie unter jul test */
-const expectAssumeEmit = reportAtCaller((code: string, bodyJs: string) => {
-	expect(emitCheckedFunctionBody(code, { checkAssertions: true })).to.equal(bodyJs);
-});
-
-/** Fälle, in denen assume auch unter jul test nur der Wert bleibt */
-const expectAssumeUnchecked = reportAtCaller((code: string, valueJs: string) => {
-	expect(emitCheckedFunctionBody(code, { checkAssertions: true })).to.equal(`
-		return ${valueJs}`);
-});
-
-describe('Emitter assume', () => {
-	it('ohne checkAssertions nur der Wert', () => {
-		expect(emitCheckedFunctionBody('f = (a: Or([] Integer)) => assume(a Integer)')).to.equal(`
-		return a`);
-	});
-	it('Empty gegen den behaupteten Typ wird zum undefined-Vergleich', () => {
-		expectAssumeEmit('f = (a: Or([] Integer)) => assume(a Integer)', `
-		return _checkAssumeTest(
-			a,
-			(_v) => _v !== undefined,
-			'dummy.jul',
-			1,
-			28,
-			'Integer',
-		)`);
-	});
-	it('Präfixform wie Listenform', () => {
-		expectAssumeEmit('f = (a: Or([] Integer)) => a.assume(Integer)', `
-		return _checkAssumeTest(
-			a,
-			(_v) => _v !== undefined,
-			'dummy.jul',
-			1,
-			28,
-			'Integer',
-		)`);
-	});
-	it('Literal-Union wird zum Vergleich mit den Werten', () => {
-		expectAssumeEmit('f = (a: Or(1 2 3)) => assume(a Or(1 2))', `
-		return _checkAssumeTest(
-			a,
-			(_v) => _v === 1 || _v === 2,
-			'dummy.jul',
-			1,
-			23,
-			'Or(1 2)',
-		)`);
-	});
-	it('Tagged Union wird zum Feldvergleich', () => {
-		expectAssumeEmit('f = (a: Or([kind: §a§ x: Integer] [kind: §b§ y: Text])) => assume(a [kind: §a§ x: Integer])', `
-		return _checkAssumeTest(
-			a,
-			(_v) => _v?.['kind'] === 'a',
-			'dummy.jul',
-			1,
-			60,
-			'[ kind: §a§ x: Integer ]',
-		)`);
-	});
-	it('Any als Wert wird voll geprüft', () => {
-		expectAssumeEmit('f = (a: Any) => assume(a Integer)', `
-		return _checkAssume(
-			a,
-			Integer,
-			'dummy.jul',
-			1,
-			17,
-			'Integer',
-		)`);
-	});
-	it('bewiesener Typ wird nicht geprüft', () => {
-		expectAssumeUnchecked('f = (a: Integer) => assume(a Integer)', 'a');
-	});
-	it('verbreitertes Literal wird nicht geprüft', () => {
-		expectAssumeUnchecked('f = () => assume(5 Integer)', '5');
-	});
-	it('Zieltyp Any wird nicht geprüft', () => {
-		expectAssumeUnchecked('f = (a: Integer) => assume(a Any)', 'a');
-	});
-	// Das Ziel ist ein berechneter Wert: geprüft wird die Gleichheit mit ihm, nicht der
-	// Bereich, in dem er liegt (Jul-Fund 96 in yugioh).
-	it('berechneter Wert als Ziel wird voll geprüft', () => {
-		const body = emitCheckedFunctionBody('f = (values: List(Integer) x: PositiveInteger) => assume(x values.length().add(1))', { checkAssertions: true });
-		expect(body).to.not.contain('_v > 1');
-		expect(body).to.contain('_checkAssume(');
-	});
-	// Ein Wert, der an einem Parameter hängt, steht zur Laufzeit fest, der Typ daraus auch.
-	it('Länge eines Parameters als Ziel wird geprüft', () => {
-		const body = emitCheckedFunctionBody('f = (values: List(Integer) x: PositiveInteger) => assume(x values.length())', { checkAssertions: true });
-		expect(body).to.contain('_checkAssume(');
-	});
-	it('Grenze aus der Länge eines Parameters wird geprüft', () => {
-		const body = emitCheckedFunctionBody('f = (values: List(Integer) x: PositiveInteger) => assume(x And(PositiveInteger Not(GreaterInteger(length(values)))))', { checkAssertions: true });
-		expect(body).to.contain('_checkAssume(');
-		expect(body).to.contain('Not(GreaterInteger(length(values)))');
-	});
-	it('Zieltyp mit TypeOf eines Parameters in einer Grenze wird nicht geprüft', () => {
-		expectAssumeUnchecked('f = (values: List(Any)) => assume(1 Or(Text TypeOf(values)/ElementType))', '1');
-		expectAssumeUnchecked('f = (values: List(Any)) => assume([1] List(TypeOf(values)/ElementType))', '[1]');
-	});
-	// Der emittierte Ausdruck TypeOf(values)/ElementType wäre zur Laufzeit kein Typwert.
-	it('Zieltyp abhängig vom Parameter wird nicht geprüft', () => {
-		expectAssumeUnchecked('f = (values: List(Any)) => assume(1 TypeOf(values)/ElementType)', '1');
-	});
-	// Auch außerhalb von *.test.jul: geprüft wird jede Datei, die ein Test lädt.
-	it('der Helfer kommt in die Runtime-Namen einer Nicht-Testdatei', () => {
-		const code = 'f = (a: Any) => assume(a Integer)';
-		const parsed = parseCode(code, 'dummy.jul');
-		checkTypes(parsed, {});
-		const { runtimeNames } = syntaxTreeToJsWithMappings(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule, 'dummy.jul', { checkAssertions: true, sourceCode: code });
-		expect(runtimeNames).to.include('_checkAssume');
-	});
-});
-
-
 /** Der Rumpf von f mit der Prüfung von assert wie unter jul test */
 const expectAssertEmit = reportAtCaller((code: string, bodyJs: string) => {
 	expect(emitCheckedFunctionBody(code, { checkAssertions: true })).to.equal(bodyJs);
@@ -2881,12 +2765,6 @@ describe('Emitter mit Fehlern im Code', () => {
 	});
 	it('assert ohne Bedingung', () => {
 		expectValidJs('f = (a: Integer) =>\n\tassert(§m§)\n\ta\nlog(f(1))');
-	});
-	it('assume ohne Argumente', () => {
-		expectValidJs('x = assume()\nlog(x)');
-	});
-	it('assume mit Spread', () => {
-		expectValidJs('l = [1 Integer]\nx = assume(...l)\nlog(x)');
 	});
 	it('benannte Argumente mit Spread', () => {
 		expectValidJs('f = (a: Integer) => a\nlog(f(a = 1 ...[b = 2]))');

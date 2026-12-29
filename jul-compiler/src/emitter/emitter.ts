@@ -32,7 +32,7 @@ import { Extension, NonEmptyArray, escapeReservedJsVariableName, isDefined, isTe
 import { extname } from '../path-util.js';
 import { getPathExpression, getPathFromImport as getImportedPath, isImportFunction, isImportFunctionCall, isNamedFunction } from '../parser/parser.js';
 import { getAssertCallArguments, getCheckedEscapableName, getJunction, getTestCallArguments, julHasDefaultExport } from '../parser/parser-utils.js';
-import { BranchDispatch, BranchTest, getAssumeTest, getBranchDispatch, JsKind, LiteralValue } from '../checker/branch-dispatch.js';
+import { BranchDispatch, BranchTest, getBranchDispatch, JsKind, LiteralValue } from '../checker/branch-dispatch.js';
 import { containsPlaceholder, getIntegerHull, isFunctionType, isParametersType, isProvenSubtype, isTypePlaceholder, resolveAlias, typesOverlap, typeToString, readValueAsType, createNormalizedUnionType, type IntegerHull } from '../checker/type-algebra.js';
 import { AssertValues, getAssertValues } from './assert-values.js';
 import { classifyCopySource, copyingBuiltinNames } from './copy-sites.js';
@@ -219,10 +219,8 @@ export function syntaxTreeToJs(
 
 export interface EmitOptions {
 	/**
-	 * assume und assert prüfen zur Laufzeit: assume seine Behauptung, soweit der statische Typ sie
-	 * offen lässt (assumeCallToJs), assert seine Bedingung (assertCallToJs). Immer unter jul test,
-	 * im normalen Build nach der jul-config. Ohne ist assume die Identität, und assert fällt samt
-	 * Argumenten weg.
+	 * assert prüft seine Bedingung zur Laufzeit (assertCallToJs). Immer unter jul test, im normalen Build
+	 * nach der jul-config. Ohne fällt assert samt Argumenten weg.
 	 */
 	checkAssertions?: boolean;
 	/**
@@ -2149,22 +2147,6 @@ function functionCallToJs(checkResult: CheckResult, expression: ParseFunctionCal
 	}
 	const prefixNamesStart = last(functionNameScopes)?.length ?? 0;
 	const prefixArgJs = prefixArgumentToJs(checkResult, expression, indent);
-	if (isNamedFunction(functionExpression, 'assume')) {
-		switch (args?.type) {
-			case 'list': {
-				if (prefixArgument) {
-					return assumeCallToJs(checkResult, expression, prefixArgument, prefixArgJs, args.values[0], indent);
-				}
-				const firstValue = args.values[0];
-				// Mit Spread prüft der Checker die Argumente nicht, assume hat dann keinen Wert.
-				return firstValue.type === 'spread'
-					? 'undefined'
-					: assumeCallToJs(checkResult, expression, firstValue, expressionToJs(checkResult, firstValue, indent), args.values[1], indent);
-			}
-			default:
-				return 'undefined';
-		}
-	}
 	const shortCircuitJs = shortCircuitCallToJs(checkResult, expression, prefixArgJs, indent);
 	if (shortCircuitJs !== undefined) {
 		return shortCircuitJs;
@@ -3386,107 +3368,6 @@ function escapeSourceMapMarkers(escapedValue: string): string {
 function stringToJs(value: string): string {
 	return `'${escapeStringForSingleQuoteJs(value)}'`;
 }
-
-//#region assume
-
-/**
- * assume ist die Identität. Unter jul test (checkAssertions) prüft es seine Behauptung, aber nur so weit,
- * wie der statische Typ des Werts sie offen lässt: Bei Or([] GameCard) und Ziel GameCard reicht
- * value !== undefined (getAssumeTest). Nur wenn der statische Typ nichts hergibt, prüft
- * _checkAssume den ganzen Typ. Ein Zieltyp, dessen emittierter Ausdruck zur Laufzeit kein verlässlicher
- * Typwert ist, wird nicht geprüft (isRuntimeTypeValue).
- */
-function assumeCallToJs(
-	checkResult: CheckResult,
-	call: ParseFunctionCall,
-	valueExpression: ParseValueExpression,
-	valueJs: string,
-	typeExpression: ParseListValue | undefined,
-	indent: number,
-): string {
-	if (!checkAssertions
-		|| !typeExpression
-		|| typeExpression.type === 'spread') {
-		return valueJs;
-	}
-	const valueType = getTypeInfo(checkResult, valueExpression)?.type;
-	const rawTargetType = getTypeInfo(checkResult, typeExpression)?.type;
-	if (!valueType
-		|| !rawTargetType) {
-		return valueJs;
-	}
-	const targetType = readValueAsType(rawTargetType);
-	if (resolveAlias(targetType).julType === 'any'
-		|| !isRuntimeTypeValue(checkResult, typeExpression)) {
-		return valueJs;
-	}
-	const test = getAssumeTest(valueType, targetType);
-	if (test?.kind === 'always') {
-		return valueJs;
-	}
-	const siteJs = [
-		stringToJs(sourceFilePath),
-		String(call.startRowIndex + 1),
-		String(call.startColumnIndex + 1),
-		// Einzeilig: Der Text steht in einem String-Literal ohne Zeilenumbruch.
-		stringToJs(typeToString(targetType, 0, 1).replace(/\s*\n\s*/g, ' ')),
-	];
-	return test
-		? `_checkAssumeTest(${listValuesToJs([valueJs, `(_v) => ${branchTestToJs(test, '_v')}`, ...siteJs], indent)})`
-		: `_checkAssume(${listValuesToJs([valueJs, expressionToJs(checkResult, typeExpression, indent + 1), ...siteJs], indent)})`;
-}
-
-/** Typfunktionen, deren Ergebnis zur Laufzeit stimmt, wenn ihre Argumente stimmen. */
-const runtimeTypeConstructors: ReadonlySet<string> = new Set([
-	'And',
-	'Dictionary',
-	'GreaterFloat',
-	'GreaterInteger',
-	'LessFloat',
-	'LessInteger',
-	'List',
-	'Not',
-	'Or',
-]);
-
-/**
- * Ergibt der emittierte Ausdruck zur Laufzeit den Typ, den der Checker in ihm liest? Ohne Platzhalter
- * immer. Ein Wert, der an einem Parameter hängt (length(values)), steht zur Laufzeit fest, und ein Typ aus
- * solchen Werten (Not(GreaterInteger(length(values)))) auch. Nicht verlässlich ist der Typ eines Arguments:
- * TypeOf(values)/ElementType gibt es zur Laufzeit nicht.
- */
-function isRuntimeTypeValue(checkResult: CheckResult, expression: ParseValueExpression): boolean {
-	const type = getTypeInfo(checkResult, expression)?.type;
-	if (!type) {
-		return false;
-	}
-	if (!containsPlaceholder(type)) {
-		return true;
-	}
-	if (expression.type === 'functionCall'
-		&& !expression.prefixArgument
-		&& expression.functionExpression?.type === 'reference'
-		&& runtimeTypeConstructors.has(expression.functionExpression.name.name)
-		&& expression.arguments?.type === 'list') {
-		return expression.arguments.values.every(argument =>
-			argument.type !== 'spread' && isRuntimeTypeValue(checkResult, argument));
-	}
-	switch (type.julType) {
-		// Eine Zahl oder ein Parameter
-		case 'add':
-		case 'lengthOf':
-		case 'parameterReference':
-		case 'subtract':
-			return true;
-		// Ein Feld oder Element eines Parameters, nicht aber eine Eigenschaft seines Typs
-		case 'access':
-			return !isTypePlaceholder(type);
-		default:
-			return false;
-	}
-}
-
-//#endregion assume
 
 //#region assert
 

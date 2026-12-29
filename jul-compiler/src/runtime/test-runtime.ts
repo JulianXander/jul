@@ -37,7 +37,7 @@ interface RegisteredTest {
 const registeredTests: RegisteredTest[] = [];
 /**
  * Registriert nur, ausgeführt wird erst über _runTests. Ein Test ist bestanden, wenn der Callback
- * durchläuft, ohne ein assume oder assert zu verletzen. Was er liefert, zählt nicht.
+ * durchläuft, ohne ein assert zu verletzen. Was er liefert, zählt nicht.
  */
 export const test = /*#__PURE__*/ _createFunction(
 	function test(name: string, callback: () => unknown, location?: TestLocation) {
@@ -88,16 +88,16 @@ export function _takeCoverageCounters(): Map<string, Float64Array> {
  */
 export interface TestFailure {
 	/**
-	 * Das verletzte assert oder assume oder die Exception, z.B.
+	 * Das verletzte assert oder die Exception, z.B.
 	 * `assert failed: Summe: equal(1 2) returned false`. Mehrzeilig, wenn ein assert seine Zwischenwerte zeigt.
 	 */
 	failure: string;
 	/**
-	 * threw: eine andere Exception als die eines verletzten assert oder assume.
+	 * threw: eine andere Exception als die eines verletzten assert.
 	 */
-	failureKind: 'assert' | 'assume' | 'threw';
+	failureKind: 'assert' | 'threw';
 	/**
-	 * Das verletzte assert oder assume. Bei threw, wo die Exception im .jul-Quelltext entstand (siehe
+	 * Das verletzte assert. Bei threw, wo die Exception im .jul-Quelltext entstand (siehe
 	 * ErrorLocator).
 	 */
 	failureLocation?: TestLocation;
@@ -180,8 +180,8 @@ export function _runTests(
 
 function getViolationFailure(violation: AssertionViolation): TestFailure {
 	return {
-		failure: getAssertionViolationText(violation),
-		failureKind: violation.kind,
+		failure: violation.text,
+		failureKind: 'assert',
 		failureLocation: { file: violation.file, row: violation.row, column: violation.column },
 		...getStack(violation.error),
 	};
@@ -217,16 +217,8 @@ function getStackFrames(error: Error): string[] {
 		: stack.split('\n').slice(1);
 }
 
-function getAssertionViolationText(violation: AssertionViolation): string {
-	if (violation.kind === 'assume') {
-		return `assume violated: ${_shortValueToString(violation.value)} is not ${violation.typeText}`;
-	}
-	return violation.text;
-}
-
 /**
- * Ein Modul, das beim Laden scheiterte: die Exception und der Bruch eines assume oder assert, der
- * sie auslöste.
+ * Ein Modul, das beim Laden scheiterte: die Exception und der Bruch eines assert, der sie auslöste.
  */
 export interface LoadFailure {
 	error: unknown;
@@ -243,7 +235,7 @@ export function _catchLoadFailure(error: unknown): LoadFailure {
 
 /**
  * Was beim Laden einer Testdatei schiefging, im Format eines fehlgeschlagenen Tests: ein verletztes
- * assume oder assert auf oberster Ebene eines geladenen Moduls oder eine andere Exception.
+ * assert auf oberster Ebene eines geladenen Moduls oder eine andere Exception.
  */
 export function _getLoadFailure(
 	{ error, violation }: LoadFailure,

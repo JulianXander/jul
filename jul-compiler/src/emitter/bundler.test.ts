@@ -23,9 +23,9 @@ const bundleFilePath = path('out/bundle.js');
 const runtimeJs = [
 	'function log(value) { return value; }',
 	'function unused() {}',
-	// Der Bruch eines assume wie in der echten Runtime: der erste seit dem letzten Abholen.
+	// Jedes assert ist verletzt. Der Bruch wie in der echten Runtime: der erste seit dem letzten Abholen.
 	'let pendingViolation;',
-	'function _checkAssumeTest(value, test, file) { if (test(value)) return value; pendingViolation ??= file; throw new Error(\'assume\'); }',
+	'function _assert(condition, describe, file) { pendingViolation ??= file; throw new Error(\'assert\'); }',
 	'function _takeAssertionViolation() { const violation = pendingViolation; pendingViolation = undefined; return violation; }',
 ].join('\n');
 const runtimeFilePath = path('compiler/runtime/runtime.js');
@@ -280,10 +280,10 @@ describe('Bundler', () => {
 			}, ['a.test.jul', 'b.test.jul']);
 			expect(loadFailures.map(([, failure]) => (failure?.error as Error | undefined)?.message)).to.deep.equal(['kaputt', 'kaputt']);
 		});
-		it('jeder Ladefehler behält seinen Bruch eines assume', async () => {
+		it('jeder Ladefehler behält seinen Bruch eines assert', async () => {
 			const js = bundleJs({
-				'a.test.jul': 'x = assume(§a§ Integer)',
-				'b.test.jul': 'x = assume(§b§ Integer)',
+				'a.test.jul': 'assert(§a§ equal(1 2))',
+				'b.test.jul': 'assert(§b§ equal(1 2))',
 			}, 'node', { entries: ['a.test.jul', 'b.test.jul'], test: testOptions, checkAssertions: true });
 			const module: TestBundleExports = await import(`data:text/javascript,${encodeURIComponent(js)}`);
 			const violations = module.$$loadFailures.map(([, failure]) => (module._getLoadFailure as unknown as (failure: unknown) => string | undefined)(failure));

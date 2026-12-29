@@ -674,11 +674,11 @@ f = (flag: Boolean) =>
 	// Dasselbe als Argument: mit Any statt Integer wählte der bedingte Rückgabetyp von add
 	// den Rational-Zweig.
 	it('branch-narrowing-field-selects-choice-of-source-as-argument', () => {
-		expectCheck(`f = (step: Or([type: §a§ amount: Integer] [type: §b§])) =>
+		expectCheck(`f = (step: Or([type: §a§ amount: Integer] [type: §b§]) start: Integer) =>
 	t = step/type
 	t ?
 		[§a§] =>
-			sum: Integer = assume(3 Integer).add(step/amount)
+			sum: Integer = start.add(step/amount)
 			sum
 		[§b§] => 0`);
 	});
@@ -910,7 +910,7 @@ f = (flag: Boolean) =>
 	// noch dieses eine Feld hat - sonst gilt jedes andere Feld (hier boards) als Empty.
 	it('branch-narrowing-through-any-source-keeps-other-fields', () => {
 		expectCheck(`start: [boards: Integer index: Or([] Integer)] = [boards = 1 index = 1]
-s = assume(start Any)
+s: Any = start
 _ = s/index ?
 	[Integer] => 0
 	() =>
@@ -929,9 +929,7 @@ _ = s/index ?
 	dataId: Text
 	face: Or([] Text)
 ]
-getCard = () :> Card =>
-	assume([dataId = §a§ face = []] Card)
-card = getCard()
+card: Card = [dataId = §a§ face = []]
 _ = card/face ?
 	[§up§] =>
 		newCard: Card = [
@@ -946,7 +944,7 @@ _ = card/face ?
 	// der nur kein Integer ist. Er bleibt so unwissend wie das Any davor. Not(Integer) allein hieße
 	// "alles außer Integer" und wäre keinem engeren Typ zuweisbar.
 	it('narrowed-not-type-from-any-source-is-not-checked', () => {
-		expectCheck(`combined = assume([] Any)
+		expectCheck(`combined: Any = []
 _ = combined/index ?
 	[Integer] => 0
 	() =>
@@ -958,7 +956,7 @@ _ = combined/index ?
 	// Gegenprobe zu narrowed-not-type-from-any-source-is-not-checked: Liegt das Ziel ganz im
 	// Ausgeschlossenen, passt kein Wert hinein, auch wenn der Rest unbekannt ist.
 	it('narrowed-not-type-still-errors-when-target-is-subset-of-excluded', () => {
-		expectCheck(`combined = assume([] Any)
+		expectCheck(`combined: Any = []
 _ = combined/index ?
 	[Integer] => 0
 	() =>
@@ -3000,7 +2998,37 @@ a`, [ErrorCode.destructuringFieldTypeMismatch]);
 	a.modulo(3)
 f(7)`;
 		expectLastTypeString(createCode('5'), '1');
-		expectLastTypeString(createCode('native(() ~> Integer js§() => 1§)'), 'Integer');
+		expectLastTypeString(createCode('native(() ~> Integer js§() => 1§)'), 'Integer', [
+			{
+				code: ErrorCode.nativeOutsideCoreLib,
+				message: `'native' is only available in the core library. Import a function from a .ts file instead.`,
+				startRowIndex: 1,
+				startColumnIndex: 11,
+				endRowIndex: 1,
+				endColumnIndex: 17,
+			},
+		]);
+	});
+	// Der JS-Text in native ist nur eine Referenz für Menschen und läuft nie, im Bundle fehlte die Funktion.
+	it('native im Projektcode ist ein Fehler', () => {
+		expectCheck('f = native((value: Any) :> Integer js§(value) => value§)', {
+			errors: [
+				{
+					code: ErrorCode.nativeOutsideCoreLib,
+					message: `'native' is only available in the core library. Import a function from a .ts file instead.`,
+					startRowIndex: 0,
+					startColumnIndex: 4,
+					endRowIndex: 0,
+					endColumnIndex: 10,
+				},
+			],
+		});
+	});
+	it('native als Wert ist ein Fehler', () => {
+		expectErrorCodes('x = [native]', [ErrorCode.nativeOutsideCoreLib]);
+	});
+	it('assume gibt es nicht', () => {
+		expectErrorCodes('f = (a: Any) => assume(a Integer)', [ErrorCode.notDefined]);
 	});
 	it('is-outside-native-signature', () => {
 		expectCheck(`f = (value: Integer) -> Is(value PositiveInteger) => value.greaterInteger(0)`, {
@@ -3063,6 +3091,14 @@ f = (values: List(Text)) =>
 	g(values.first())`, {
 			errors: [
 				{
+					code: ErrorCode.nativeOutsideCoreLib,
+					message: `'native' is only available in the core library. Import a function from a .ts file instead.`,
+					startRowIndex: 0,
+					startColumnIndex: 8,
+					endRowIndex: 0,
+					endColumnIndex: 14,
+				},
+				{
 					code: ErrorCode.argumentTypeMismatch,
 					message: 'Argument type mismatch.\nInvalid value for parameter \'n\'\n  Can not assign Text to Integer.',
 					startRowIndex: 6,
@@ -3075,11 +3111,11 @@ f = (values: List(Text)) =>
 	});
 	// Anderer Fall als oben, nicht dieselbe Ursache: first hat hier einen echten Rumpf
 	// (case 'functionLiteral' statt 'functionTypeLiteral') mit einem Any-Fallback
-	// (assume(1 Any)) statt einer functionTypeLiteral-Deklaration - der deklarierte
+	// (runJs) statt einer functionTypeLiteral-Deklaration - der deklarierte
 	// Rückgabetyp TypeOf(values)/ElementType wird dadurch über einen anderen Codepfad
 	// aufgelöst als in der Signatur-Variante oben.
 	it('generic-return-type-is-frozen-at-declaration-for-function-literal', () => {
-		expectCheck(`first = (values: List(Any)) :> TypeOf(values)/ElementType => assume(1 Any)
+		expectCheck(`first = (values: List(Any)) :> TypeOf(values)/ElementType => runJs(§1§)
 g = (n: Integer) => n
 f = (values: List(Text)) =>
 	g(values.first())`, {
@@ -5047,7 +5083,7 @@ n/1`, {
 	// Bug: add über zwei PositiveInteger bleibt PositiveInteger, add(...).subtract(1) fiel
 	// aber auf Integer zurück, obwohl p + i - 1 mindestens 1 ist. Der Typ verlor die
 	// untere Schranke bei subtract (yugioh: firstGameCardId.add(index).subtract(1) brauchte
-	// deshalb ein assume auf GameCardId).
+	// deshalb eine Behauptung über GameCardId).
 	it('subtract-keeps-lower-bound-of-added-positives', () => {
 		expectCheck(`f = (p: PositiveInteger i: PositiveInteger) =>
 	x: PositiveInteger = p.add(i).subtract(1)
@@ -5865,7 +5901,7 @@ g = (xs: List(Text)) => §x§.f(...xs)`, {
 	// im Rest auch leer sein.
 	it('dictionary-spread-of-incomplete-dictionary-stays-incomplete', () => {
 		expectCheck(`T = [a: Integer b: Text c: Text]
-x = assume([] Any)
+x: Any = []
 r = x/b ?
 	[Or([] Integer)] => 0
 	() =>
@@ -6133,270 +6169,6 @@ g = (card: [id: Integer]) =>
 	it('known-named-argument-is-not-discarded', () => {
 		expectCheck(`f = (a: Integer b: Integer) => a
 f(a = 1 b = 2)`);
-	});
-	// assume für einen Typ, den der Checker schon beweist, ist überflüssig.
-	it('assume-of-proven-type-is-redundant', () => {
-		expectCheck(`f = (a: Integer) => assume(a Integer)`, {
-			errors: [
-				{
-					code: ErrorCode.redundantAssume,
-					message: 'Redundant assume: the value is already known to be Integer.',
-					startRowIndex: 0,
-					startColumnIndex: 20,
-					endRowIndex: 0,
-					endColumnIndex: 37,
-				},
-			],
-		});
-	});
-	it('assume-with-prefix-argument-of-proven-type-is-redundant', () => {
-		expectCheck(`f = (a: Integer) => a.assume(Integer)`, {
-			errors: [
-				{
-					code: ErrorCode.redundantAssume,
-					message: 'Redundant assume: the value is already known to be Integer.',
-					startRowIndex: 0,
-					startColumnIndex: 20,
-					endRowIndex: 0,
-					endColumnIndex: 37,
-				},
-			],
-		});
-	});
-	// Gegenprobe: unbewiesen ist genau der Fall, für den assume da ist. In einer Testdatei prüft
-	// jul test die Behauptung.
-	it('assume-of-unproven-type-is-not-redundant', () => {
-		expectCheck(`f = (a: Any) => assume(a Integer)`, { filePath: 'dummy.test.jul' });
-	});
-	// Außerhalb von Tests prüft ein normaler Build die Behauptung nicht.
-	it('assume-of-unproven-type-outside-test-file-is-unchecked', () => {
-		expectCheck(`f = (a: Any) => assume(a Integer)`, {
-			errors: [
-				{
-					code: ErrorCode.uncheckedAssume,
-					message: 'Unchecked assume: outside of tests nothing checks that the value is Integer. Explain why it always holds with #ignore JUL2509.',
-					startRowIndex: 0,
-					startColumnIndex: 16,
-					endRowIndex: 0,
-					endColumnIndex: 33,
-				},
-			],
-		});
-	});
-	it('assume-of-unproven-literal-outside-test-file-is-unchecked', () => {
-		expectCheck(`Point = [x: Integer]
-p = assume([] Point)`, {
-			errors: [
-				{
-					code: ErrorCode.uncheckedAssume,
-					message: 'Unchecked assume: outside of tests nothing checks that the value is Point. Explain why it always holds with #ignore JUL2509.',
-					startRowIndex: 1,
-					startColumnIndex: 4,
-					endRowIndex: 1,
-					endColumnIndex: 20,
-				},
-			],
-		});
-	});
-	// Bug: Gegen die Schranken aufgelöst passt b (Integer) auf TypeOf(a) (Integer), assume galt als
-	// redundant. b ist aber nicht a.
-	it('assume-of-other-parameter-against-open-type-is-unchecked', () => {
-		expectCheck(`f = (a: Integer b: Integer) => assume(b TypeOf(a))`, {
-			errors: [
-				{
-					code: ErrorCode.uncheckedAssume,
-					message: 'Unchecked assume: outside of tests nothing checks that the value is TypeOf(a). Explain why it always holds with #ignore JUL2509.',
-					startRowIndex: 0,
-					startColumnIndex: 31,
-					endRowIndex: 0,
-					endColumnIndex: 50,
-				},
-			],
-		});
-	});
-	// Bug: Gegen die Schranken aufgelöst passt 5 auf TypeOf(a) (Integer), die Behauptung blieb ohne
-	// Hinweis.
-	it('assume-of-literal-against-open-type-is-unchecked', () => {
-		expectCheck(`f = (a: Integer) => assume(5 TypeOf(a))`, {
-			errors: [
-				{
-					code: ErrorCode.uncheckedAssume,
-					message: 'Unchecked assume: outside of tests nothing checks that the value is TypeOf(a). Explain why it always holds with #ignore JUL2509.',
-					startRowIndex: 0,
-					startColumnIndex: 20,
-					endRowIndex: 0,
-					endColumnIndex: 39,
-				},
-			],
-		});
-	});
-	// Gegenprobe: derselbe Parameter ist bewiesen. Die Meldung nennt den Typ, wie er geschrieben ist.
-	it('assume-of-same-parameter-against-open-type-is-redundant', () => {
-		expectCheck(`f = (a: Integer) => assume(a TypeOf(a))`, {
-			errors: [
-				{
-					code: ErrorCode.redundantAssume,
-					message: 'Redundant assume: the value is already known to be TypeOf(a).',
-					startRowIndex: 0,
-					startColumnIndex: 20,
-					endRowIndex: 0,
-					endColumnIndex: 39,
-				},
-			],
-		});
-	});
-	it('unchecked-assume-justified-with-ignore-comment', () => {
-		expectCheck(`#ignore JUL2509 Aufrufer übergeben nur Integer
-f = (a: Any) => assume(a Integer)`);
-	});
-	// Gegenprobe: ein genauerer Wert wird absichtlich auf Any verbreitert.
-	it('assume-widening-to-any-is-not-redundant', () => {
-		expectCheck(`f = (a: Integer) => assume(a Any)`);
-	});
-	it('assume-widening-to-any-alias-is-not-redundant', () => {
-		expectCheck(`Unknown = Any
-f = (a: Integer) => assume(a Unknown)`);
-	});
-	// Gegenprobe: ein hingeschriebenes Literal wird verbreitert, um es undurchsichtig zu machen.
-	it('assume-of-written-literal-is-not-redundant', () => {
-		expectCheck(`x = assume(5 Integer)`);
-	});
-	// Ein Literal ist nur ausgenommen, wenn assume seinen Typ verbreitert.
-	it('assume-of-list-literal-with-spread-of-same-type-is-redundant', () => {
-		expectCheck(`T = [a: Integer]
-f = (list: List(T) x: T) => assume([...list x] List(T))`, {
-			errors: [
-				{
-					code: ErrorCode.redundantAssume,
-					message: 'Redundant assume: the value is already known to be List(T).',
-					startRowIndex: 1,
-					startColumnIndex: 28,
-					endRowIndex: 1,
-					endColumnIndex: 55,
-				},
-			],
-		});
-	});
-	it('assume-with-prefix-list-literal-of-same-type-is-redundant', () => {
-		expectCheck(`T = [a: Integer]
-f = (list: List(T) x: T) => [...list x].assume(List(T))`, {
-			errors: [
-				{
-					code: ErrorCode.redundantAssume,
-					message: 'Redundant assume: the value is already known to be List(T).',
-					startRowIndex: 1,
-					startColumnIndex: 28,
-					endRowIndex: 1,
-					endColumnIndex: 55,
-				},
-			],
-		});
-	});
-	it('assume-of-dictionary-literal-of-same-type-is-redundant', () => {
-		expectCheck(`T = [a: Integer]
-f = (x: Integer) => assume([a = x] T)`, {
-			errors: [
-				{
-					code: ErrorCode.redundantAssume,
-					message: 'Redundant assume: the value is already known to be T.',
-					startRowIndex: 1,
-					startColumnIndex: 20,
-					endRowIndex: 1,
-					endColumnIndex: 37,
-				},
-			],
-		});
-	});
-	it('assume-of-literal-with-its-own-type-is-redundant', () => {
-		expectCheck(`x = assume(5 5)`, {
-			errors: [
-				{
-					code: ErrorCode.redundantAssume,
-					message: 'Redundant assume: the value is already known to be 5.',
-					startRowIndex: 0,
-					startColumnIndex: 4,
-					endRowIndex: 0,
-					endColumnIndex: 15,
-				},
-			],
-		});
-	});
-	it('assume-widening-list-literal-is-not-redundant', () => {
-		expectCheck(`f = (x: Integer) => assume([x 1] List(Integer))`);
-	});
-	it('assume-widening-list-literal-with-spread-is-not-redundant', () => {
-		expectCheck(`f = (list: List(Integer) x: Integer) => assume([...list x] List(Or(Integer Text)))`);
-	});
-	// Der Typ des Literals kennt den festen Teil des Textes, Text ist weiter.
-	it('assume-widening-text-literal-with-interpolation-is-not-redundant', () => {
-		expectCheck(`f = (x: Text) => assume(§a(x)§ Text)`);
-	});
-	it('assume-widening-dictionary-literal-is-not-redundant', () => {
-		expectCheck(`x = assume([a = 1] [a: Integer])`);
-	});
-	// Weggelassene Argumente sind Empty: assume() ist assume([] []) und behauptet nichts Neues.
-	it('assume-without-arguments-is-redundant', () => {
-		expectCheck(`x = assume()`, {
-			errors: [
-				{
-					code: ErrorCode.redundantAssume,
-					message: 'Redundant assume: the value is already known to be Empty.',
-					startRowIndex: 0,
-					startColumnIndex: 4,
-					endRowIndex: 0,
-					endColumnIndex: 12,
-				},
-			],
-		});
-	});
-	// Der weggelassene Zieltyp ist Empty, 1 ist das nicht.
-	it('assume-without-target-type-is-unchecked', () => {
-		expectCheck(`x = assume(1)`, {
-			errors: [
-				{
-					code: ErrorCode.uncheckedAssume,
-					message: 'Unchecked assume: outside of tests nothing checks that the value is Empty. Explain why it always holds with #ignore JUL2509.',
-					startRowIndex: 0,
-					startColumnIndex: 4,
-					endRowIndex: 0,
-					endColumnIndex: 13,
-				},
-			],
-		});
-	});
-	it('assume-as-value', () => {
-		expectCheck('f = assume', {
-			errors: [
-				{
-					code: ErrorCode.assumeNotCalled,
-					message: `'assume' can only be called directly.`,
-					startRowIndex: 0,
-					startColumnIndex: 4,
-					endRowIndex: 0,
-					endColumnIndex: 10,
-				},
-			],
-		});
-	});
-	it('assume-in-list', () => {
-		expectCheck('x = [assume]', {
-			errors: [
-				{
-					code: ErrorCode.assumeNotCalled,
-					message: `'assume' can only be called directly.`,
-					startRowIndex: 0,
-					startColumnIndex: 5,
-					endRowIndex: 0,
-					endColumnIndex: 11,
-				},
-			],
-		});
-	});
-	it('assume-direct-call-is-allowed', () => {
-		expectCheck('x = assume(1 Any)');
-	});
-	it('assume-prefix-call-is-allowed', () => {
-		expectCheck('x = 1.assume(Any)');
 	});
 	it('assert-direct-call-is-allowed', () => {
 		expectCheck(`f = (a: Integer) =>
@@ -7978,7 +7750,7 @@ f = (state: State) =>
 	newBoards = state/boards.map((b = value) => b)
 	state2: State = [boards = newBoards]
 	first(state2)
-source = assume([] State)
+source: State = runJs(§1§)
 f(source)`;
 		const parsed = parseCode(code, 'dummy.test.jul');
 		checkTypes(parsed, {});
@@ -8003,7 +7775,8 @@ f(source)`;
 		// catchAll im 2. branch, damit das Ergebnis nicht durch das Error-in-Union-Verhalten
 		// (branching ohne catchAll) verfälscht wird - das ist hier nicht das Thema des Tests.
 		// Ein Integer, der nicht feststeht: Bei 5 ? wäre der Kopf [1] unerreichbar.
-		const code = `x = assume(5 Integer) ?
+		const code = `y: Integer = 5
+x = y ?
 	[1] => (a) => a
 	() => (a) => a`;
 		const parsed = parseCode(code, 'dummy.jul');
@@ -8011,7 +7784,7 @@ f(source)`;
 		expect(parsed.checked?.errors).to.deep.equal([]);
 
 		// Prüfe, dass der Rückgabetyp des Branchings kein 'or' Typ ist
-		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
+		const definition = parsed.checked?.expressions?.[1] as ParseSingleDefinition;
 		expect(definition).to.exist;
 		expect(getTypeInfo(parsed.checkResult!, definition.value)?.type.julType).to.not.equal('or',
 			'Union sollte dedupliziert werden — erwarteter Typ: function, tatsächlich: ' + getTypeInfo(parsed.checkResult!, definition.value)?.type.julType);
@@ -8021,14 +7794,15 @@ f(source)`;
 	// runtime.ts). Der Rückgabetyp muss das zeigen.
 	it('branching-without-catchall-adds-error-to-union', () => {
 		// Ein Integer, der nicht feststeht: Bei 5 ? wäre der Kopf [1] unerreichbar.
-		const code = `x = assume(5 Integer) ?
+		const code = `y: Integer = 5
+x = y ?
 	[1] => §eins§
 	[2] => §zwei§`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
 		expect(parsed.checked?.errors).to.deep.equal([]);
 
-		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
+		const definition = parsed.checked?.expressions?.[1] as ParseSingleDefinition;
 		const type = getTypeInfo(parsed.checkResult!, definition.value)?.type;
 		expect(type?.julType).to.equal('or',
 			'Ohne catchAll muss Error Teil der Union sein — tatsächlich: ' + type?.julType);
@@ -8039,14 +7813,15 @@ f(source)`;
 	// Gegenstück: Mit catchAll ist _branch nie ohne Match, Error gehört also nicht in den Typ.
 	it('branching-with-catchall-has-no-error-in-union', () => {
 		// Ein Integer, der nicht feststeht: Bei 5 ? wäre der Kopf [1] unerreichbar.
-		const code = `x = assume(5 Integer) ?
+		const code = `y: Integer = 5
+x = y ?
 	[1] => §eins§
 	() => §andere§`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
 		expect(parsed.checked?.errors).to.deep.equal([]);
 
-		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
+		const definition = parsed.checked?.expressions?.[1] as ParseSingleDefinition;
 		const type = getTypeInfo(parsed.checkResult!, definition.value)?.type;
 		// Zwei verschiedene Textliterale ergeben unabhängig vom catchAll ein 'or' — geprüft wird
 		// hier nur, dass darin kein 'error' als Choice auftaucht.
@@ -8154,7 +7929,7 @@ f(source)`;
 	// bleibt also aus. Deshalb hier eine direkte Typ-Inspektion statt einer Fehlerprüfung.
 	it('function-return-type-uses-declared-type-not-inferred-any', () => {
 		const code = `f = () :> Integer =>
-	x = assume(1 Any)
+	x: Any = 1
 	x`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
@@ -9386,7 +9161,7 @@ f(2)`, 'Invalid', [
 	});
 	// Gegenprobe: Any ohne Fehler bleibt Any.
 	it('any-ohne-fehler-bleibt-any', () => {
-		expectLastTypeString(`x = assume(1 Any)
+		expectLastTypeString(`x: Any = 1
 x`, 'Any');
 	});
 	// Ein Parameter-Element mit gemeldetem Fehler ist wie Any ein catchAll: Er ist nicht beweisbar
@@ -9599,7 +9374,7 @@ y`, 'Invalid', [
 	});
 	// Gegenprobe: der Aufruf eines Any-Werts bleibt Any.
 	it('any-aufruf-eines-any-werts-bleibt-any', () => {
-		expectLastTypeString(`x = assume(1 Any)
+		expectLastTypeString(`x: Any = 1
 y = x(1)
 y`, 'Any');
 	});
@@ -10028,14 +9803,23 @@ r = (x: Integer) => double(x)`)).to.equal('(x: Integer) -> Integer');
 		// myFn behauptet -> (ungeprüft, per native definiert), f ist damit rein und
 		// enthält selbst kein native-Literal. Die Faltung wird also versucht und muss am
 		// Umgebungsaufbau scheitern: myFn trägt weder literal noch einen Runtime-Export-Namen.
-		expect(typeOfLastDefinition(`myFn = native(
+		expectLastTypeString(`myFn = native(
 	(a: Integer) -> Integer
 	js§
 		(a) => a
 	§
 )
 f = (a: Integer) => myFn(a)
-r = f(21)`)).to.equal('Integer');
+f(21)`, 'Integer', [
+			{
+				code: ErrorCode.nativeOutsideCoreLib,
+				message: `'native' is only available in the core library. Import a function from a .ts file instead.`,
+				startRowIndex: 0,
+				startColumnIndex: 7,
+				endRowIndex: 0,
+				endColumnIndex: 13,
+			},
+		]);
 	});
 
 	it('nicht terminierende Rekursion faltet nicht und meldet nichts', () => {
@@ -12722,7 +12506,7 @@ describe('Funktionstyp im Rückgabetyp', () => {
 	const mySort = `mySort = (
 	values: Or([] List(Any))
 	compare: (first: TypeOf(values)/ElementType second: TypeOf(values)/ElementType) :> Ordering
-) :> MapElements(TypeOf(values) (value: Any) :> TypeOf(values)/ElementType) => assume(values Any)
+) :> MapElements(TypeOf(values) (value: Any) :> TypeOf(values)/ElementType) => runJs(§1§)
 `;
 	it('der Aufruf setzt einen Parameter der umgebenden Funktion im Rückgabetyp ein', () => {
 		expectLastTypeString(getter + 'getter(5)()', '5');

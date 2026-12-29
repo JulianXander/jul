@@ -13,14 +13,6 @@
 	isBoardEmpty
 ) = import(§./tic-tac-toe-logic.jul§)
 
-#TODO support native at runtime in userland
-# subscribeEvent = native(
-# 	(listener) :> []
-# 	js§
-# 		document.addEventListener('click', listener);
-# 	§
-# )
-
 #region GameState
 initialDelta: GameStateChange = [
 	cellChanges = []

@@ -222,7 +222,7 @@ mit dieser Signatur. Wer die Menge meint, die nur genau eine bestimmte Funktion 
 `TypeOf(f)`.
 
 #### Bedingte Typen
-`:?` wählt einen Rückgabetyp abhängig von den Typen der Argumente:
+`:?` wählt einen Rückgabetyp abhängig von den Typen der Argumente, hier bei `subtract` aus der core-lib:
 ```
 subtract = native(
 	(minuend: Rational subtrahend: Rational)
@@ -707,7 +707,7 @@ eine `.ts`- oder `.js`-Datei importiert, behandeln die Plattformen verschieden:
 Tests stehen in Dateien, deren Name auf `.test.jul` endet. Ein Test ist ein Aufruf von `test` mit
 einem Namen und einem Callback ohne Parameter, der `[]` liefert. Geprüft wird mit
 `assert(message condition)`: Der Test ist bestanden, wenn der Callback durchläuft, ohne dass eine
-Bedingung `false` ist, ein `assume` verletzt ist oder etwas wirft:
+Bedingung `false` ist oder etwas wirft:
 ```jul live title="fibonacci.test.jul"
 (fibonacci) = import(§./fibonacci.jul§)
 
@@ -808,28 +808,8 @@ entstand, darunter der Stacktrace. Wiederholungen darin sind zusammengefasst (Pf
         at testProject (…/test-runner.js:172:64)
         at async …/cli.js:171:13
 ```
-Bei einem verletzten `assert` oder `assume` steht der Stacktrace dabei, wenn es nicht direkt im Test steht,
+Bei einem verletzten `assert` steht der Stacktrace dabei, wenn es nicht direkt im Test steht,
 sondern in einer Funktion, die er aufruft.
-
-`jul test` prüft jedes `assume`, das der Lauf erreicht, auch in importierten Dateien. Geprüft wird,
-was der Typ des Werts offen lässt: Bei einem Wert vom Typ `Or([] Card)` und `assume(card Card)` nur,
-ob er nicht leer ist, bei einem Wert vom Typ `Any` der ganze Typ. Ist die Behauptung verletzt, schlägt
-der Test fehl, mit der Stelle des `assume`:
-```text
-✗ ziehen (deck.test.jul:8:1)
-    assume violated: [] is not Card (deck.jul:21:9)
-```
-Nicht geprüft werden ein Typ, den der Wert schon hat, der Typ `Any` und ein Typ, der von einem
-Parameter abhängt (`TypeOf(values)/ElementType`). Von einem Funktionstyp wird nur geprüft, dass der
-Wert eine Funktion ist. Im normalen Build prüft `assume` nichts (außer mit `checkAssertions`, siehe
-unten), außerhalb von `*.test.jul` warnt der Compiler deshalb bei jedem `assume`, dessen Typ er nicht
-beweisen kann ([JUL2509](error-codes#jul2509)). Verletzt ein `assume` auf oberster
-Ebene einer Datei die Behauptung, lässt sich die Testdatei nicht laden:
-```text
-✗ deck.test.jul failed to load
-    assume violated: [] is not Card (deck.jul:3:7)
-```
-Die übrigen Testdateien laufen weiter.
 
 `assert` steht auch außerhalb von Tests, etwa als Nachbedingung an der Stelle, die einen Wert
 berechnet. Es steht als eigene Zeile im Rumpf und liefert `[]`:
@@ -850,6 +830,13 @@ Bedingung `false`, schlägt der Test fehl, ausgegeben wie bei einem `assert` im 
           betrag                    →  2
         konto                       →  5
 ```
+Verletzt ein `assert` auf oberster Ebene einer Datei seine Bedingung, lässt sich die Testdatei nicht laden:
+```text
+✗ konto.test.jul failed to load
+    assert failed: Startguthaben (konto.jul:9:1)
+```
+Die übrigen Testdateien laufen weiter.
+
 `message` wird nur bei einem Bruch ausgewertet. Im normalen Build fällt `assert` samt Argumenten
 weg, Seiteneffekte der Argumente also auch. Eine Definition, die nur in `assert` verwendet wird,
 berechnet der Build trotzdem ([JUL2508](error-codes#jul2508), nicht gemeldet in `*.test.jul`
@@ -859,8 +846,8 @@ Compiler ([JUL2506](error-codes#jul2506), [JUL2507](error-codes#jul2507)). In `*
 eine solche Bedingung der Normalfall, wenn sie `true` ist, und ein fehlschlagender Test, wenn sie
 `false` ist ([JUL5200](error-codes#jul5200)).
 
-Mit `checkAssertions: true` in der `jul-config.yaml` prüft auch der normale Build jedes `assume`
-und `assert`. Ein Bruch wirft dann eine Exception mit Meldung und Stelle, bei `assert` auch mit den Zwischenwerten:
+Mit `checkAssertions: true` in der `jul-config.yaml` prüft auch der normale Build jedes `assert`.
+Ein Bruch wirft dann eine Exception mit Meldung, Stelle und Zwischenwerten:
 ```yaml
 entryFilePath: main.jul
 targets:
@@ -902,12 +889,12 @@ absoluten Pfaden und 1-basierten Positionen:
 ```text
 {"type":"result","file":"…/fibonacci.test.jul","name":"die ersten Zahlen","location":{"file":"…/fibonacci.test.jul","row":4,"column":1},"failure":"assert failed: die ersten vier: equal([1 1 2 3] [1 1 2 4]) returned false","failureLocation":{"file":"…/fibonacci.test.jul","row":8,"column":3},"stack":"    at _assert (…)\n    at Object.$test1 (…)\n…","durationMs":0.1}
 {"type":"compileFailed","errors":[{"file":"…/deck.jul","row":1,"column":17,"message":"JUL3180: Import cycle: deck.jul -> card.jul -> deck.jul"}]}
-{"type":"loadFailed","file":"…/deck.test.jul","failure":"assume violated: [] is not Card","failureLocation":{"file":"…/deck.jul","row":3,"column":7},"stack":"    at …"}
+{"type":"loadFailed","file":"…/deck.test.jul","failure":"assert failed: Deck vollständig: equal(39 40) returned false","failureLocation":{"file":"…/deck.jul","row":3,"column":7},"stack":"    at …"}
 {"type":"coverage","coveredCount":4,"functionCount":4,"files":[{"file":"…/fibonacci.jul","functions":[{"name":"fibonacciHelper","start":{"row":9,"column":19},"end":{"row":16,"column":70},"count":10},{"start":{"row":15,"column":3},"end":{"row":15,"column":18},"count":10},{"start":{"row":16,"column":2},"end":{"row":16,"column":70},"count":48},…],"branchings":[{"start":{"row":14,"column":2},"end":{"row":16,"column":70},"arms":[1,2]}],"lines":[{"row":9,"count":1},{"row":14,"count":10},{"row":15,"count":10},{"row":16,"count":48},…]}]}
 {"type":"finished","testCount":2,"failedCount":1,"skippedCount":0}
 ```
-`failure` fehlt bei einem bestandenen Test, `failureLocation` gibt es nur, wenn ein `assert` oder
-`assume` verletzt ist oder der Test geworfen hat, ebenso `stack`, den Stacktrace. `compileFailed` steht da, wenn der Lauf gar nicht
+`failure` fehlt bei einem bestandenen Test, `failureLocation` gibt es nur, wenn ein `assert`
+verletzt ist oder der Test geworfen hat, ebenso `stack`, den Stacktrace. `compileFailed` steht da, wenn der Lauf gar nicht
 beginnt, etwa wegen eines zyklischen Imports. `coverage` gibt es nur mit
 `--coverage`, vor `finished`: je Datei die Funktionsliterale mit Bereich und Anzahl der Aufrufe,
 `name` nur bei einer benannten Funktion, je Verzweigung ihre Arme als Indizes in `functions` und je

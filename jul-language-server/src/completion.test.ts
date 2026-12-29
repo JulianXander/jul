@@ -206,7 +206,7 @@ describe('isTypeSymbol', () => {
 		expect(isTypeSymbol(getResolvedType(getSymbolTypeInfo(coreLibCheckResult, builtInSymbols['Integer'])))).to.equal(true);
 	});
 
-	// Realer Fall: bei "decks." standen And/Or/List zwischen den Wert-Funktionen (all, assume),
+	// Realer Fall: bei "decks." standen And/Or/List zwischen den Wert-Funktionen (all, assert),
 	// weil ihr eigener Typ ein Funktionstyp ist und nicht TypeOf(...). Sie liefern aber einen Typ
 	// (core-lib.jul: "(...ChoiceTypes: List(Type)) :> Type") und gehören damit auf die Typ-Seite.
 	it('erkennt einen Typkonstruktor, also eine Funktion die einen Typ liefert', () => {

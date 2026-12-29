@@ -18,7 +18,7 @@ testProperty(
 )
 ```
 
-Bestanden ist der Test, wenn für keinen Wert ein `assert` oder `assume` verletzt ist und nichts
+Bestanden ist der Test, wenn für keinen Wert ein `assert` verletzt ist und nichts
 wirft, also dieselbe Regel wie bei `test`. Sonst gelten auch dessen Einschränkungen: nur in
 `*.test.jul`, nur auf oberster Ebene, der Name ist ein Literal und in der Datei eindeutig.
 
@@ -131,7 +131,7 @@ Dafür nötig:
 - **Die Meldung kürzt gleiche Einträge ab**, sonst gehen die wenigen abweichenden in einer langen Liste unter.
 
 In yugioh fallen damit der Zufallszustand des Agenten und die Seed-Listen weg, voraussichtlich auch der
-eigene Einstieg für lange Läufe (`run-fuzz.js`, `fuzz-run.jul`), weil `jul test` `assert` und `assume`
+eigene Einstieg für lange Läufe (`run-fuzz.js`, `fuzz-run.jul`), weil `jul test` `assert`
 schon prüft. Es bleiben die Schrittlogik, die Invarianten und `randomInteger` aus TypeScript, mit dem das
 Spiel mischt. Bekannte Funde müssen als Zugfolge neu aufgezeichnet werden, die alten Seeds ergeben mit der
 neuen Auswahl andere Spiele.
@@ -196,7 +196,7 @@ Jeder Schritt beginnt mit den Tests und lässt Suite und `typecheck` grün.
    Typ am Parameter bleibt die Parameterliste zur Laufzeit erhalten (`needsRuntimeParams`), dort holt sich
    der Generator die Typen.
 4. **Ausführen** in `_runTests`: Startwert je Test aus Seed, Datei und Name, Fälle laufen lassen, beim ersten
-   Bruch verkleinern. Ein Kandidat zählt nur, wenn er am selben `assert` oder `assume` scheitert, sonst
+   Bruch verkleinern. Ein Kandidat zählt nur, wenn er am selben `assert` scheitert, sonst
    wandert die Suche zu einem anderen Fehler. Nach jedem Fall ist `_takeAssertionViolation` zu leeren.
    Gemeldet werden Seed, Fall, die Werte je Parameter und die Zwischenwerte des `assert`, gleiche Einträge
    langer Listen gekürzt.

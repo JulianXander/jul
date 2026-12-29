@@ -59,16 +59,16 @@ describe('formatTestResult', () => {
 			durationMs: 1,
 		}))).to.equal('✗ a (a.test.jul:3:1)\n    assert failed: m (a.test.jul:4:2)');
 	});
-	it('ein verletztes assume in einer aufgerufenen Funktion mit Stacktrace', () => {
+	it('ein verletztes assert in einer aufgerufenen Funktion mit Stacktrace', () => {
 		expect(stripAnsi(formatTestResult({
 			name: 'a',
 			location: location,
-			failure: 'assume violated: 1 is not Text',
-			failureKind: 'assume',
+			failure: 'assert failed: m',
+			failureKind: 'assert',
 			failureLocation: { file: 'b.jul', row: 7, column: 3 },
 			stack: '    at f (C:\\x\\b.jul:7:3)\n    at Object.$test1 (C:\\x\\a.test.jul:4:2)',
 			durationMs: 1,
-		}))).to.equal('✗ a (a.test.jul:3:1)\n    assume violated: 1 is not Text (b.jul:7:3)\n        at f (C:\\x\\b.jul:7:3)\n        at Object.$test1 (C:\\x\\a.test.jul:4:2)');
+		}))).to.equal('✗ a (a.test.jul:3:1)\n    assert failed: m (b.jul:7:3)\n        at f (C:\\x\\b.jul:7:3)\n        at Object.$test1 (C:\\x\\a.test.jul:4:2)');
 	});
 	it('eine mehrzeilige Meldung: die Stelle hinter der ersten Zeile, der Rest eingerückt', () => {
 		expect(stripAnsi(formatTestResult({
@@ -109,8 +109,8 @@ describe('formatTestSummary', () => {
 
 describe('formatLoadFailure', () => {
 	it('nennt die Datei und die Stelle des Fehlers', () => {
-		expect(stripAnsi(formatLoadFailure('a.test.jul', { failure: 'assume violated: [] is not GameCard', failureKind: 'assume', failureLocation: { file: 'b.jul', row: 7, column: 2 } })))
-			.to.equal('✗ a.test.jul failed to load\n    assume violated: [] is not GameCard (b.jul:7:2)');
+		expect(stripAnsi(formatLoadFailure('a.test.jul', { failure: 'assert failed: m', failureKind: 'assert', failureLocation: { file: 'b.jul', row: 7, column: 2 } })))
+			.to.equal('✗ a.test.jul failed to load\n    assert failed: m (b.jul:7:2)');
 	});
 });
 

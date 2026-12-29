@@ -7214,7 +7214,7 @@ export function readAsType(type: CompileTimeType | undefined): CompileTimeType {
 }
 
 /**
- * Der Typ eines Ausdrucks in Typ-Position (Kopf eines branch, TypeGuard, Ziel von assume, Argument
+ * Der Typ eines Ausdrucks in Typ-Position (Kopf eines branch, TypeGuard, Argument
  * von Not, Or und And). Ein Wert steht dort für "gleich diesem Wert". Exakt ist das nur bei einem
  * Typ (TypeOf) und bei Literalen, auch als Tupel oder Record daraus. Bei einem berechneten Wert
  * ([a.length().add(b.length())]) ist sein statischer Typ (GreaterInteger(1)) nur die Obermenge des
@@ -7412,7 +7412,7 @@ function getDeclaredUpperBound(rawType: CompileTimeType): CompileTimeType | unde
 
 /**
  * Passt die Schranke von type auf die von superType? Ein Ja beweist nichts, es gilt nur für irgendeinen
- * Aufrufer. Nur für die Wahl eines Meldungstexts und die Frage, ob ein assume verbreitert (checkAssume).
+ * Aufrufer. Nur für die Wahl eines Meldungstexts.
  */
 export function upperBoundsFit(type: CompileTimeType, superType: CompileTimeType): boolean {
 	return checkAssignability(upperBoundOf(type), upperBoundAsTarget(upperBoundOf(superType))).assignable === 'yes';

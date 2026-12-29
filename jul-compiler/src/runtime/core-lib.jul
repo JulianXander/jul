@@ -1836,7 +1836,7 @@ native = native(
 #endregion JavaScript
 #region Test
 # Registriert einen Test, den `jul test` ausführt. Geprüft wird mit assert im callback, der Test ist
-# bestanden, wenn kein assert und kein assume verletzt ist und nichts wirft.
+# bestanden, wenn kein assert verletzt ist und nichts wirft.
 # Nur in *.test.jul erlaubt. Implementiert in test-runtime.ts, nicht in runtime.ts.
 test = native(
 	(
@@ -1870,14 +1870,6 @@ testProperty = native(
 	) ~> []
 	js§
 		testProperty
-	§
-)
-# Assume that the value is of type ValueType. Not checked in a normal build, jul test checks
-# what the static type of the value leaves open. Make sure the Type fits under all circumstances.
-assume = native(
-	(value: Any ValueType: Type) -> ValueType
-	js§
-		(value) => value
 	§
 )
 # Prüft, dass condition gilt, und wirft sonst mit message und der Stelle des Aufrufs. Geprüft wird

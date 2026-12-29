@@ -147,16 +147,6 @@ export enum ErrorCode {
 	 */
 	spreadArgumentNotList = 2502,
 	/**
-	 * `assume` für einen Typ, den der Checker schon beweist. Die Behauptung ist überflüssig und
-	 * kann gelöscht werden.
-	 */
-	redundantAssume = 2503,
-	/**
-	 * assume wie ein Keyword: Ein weitergereichtes assume erreicht den Sonderfall im Emitter nicht,
-	 * und `jul test` prüft seine Behauptung nie.
-	 */
-	assumeNotCalled = 2504,
-	/**
 	 * assert wie ein Keyword: Nur einen direkten Aufruf kann der Emitter ohne checkAssertions samt
 	 * Argumenten entfernen und mit checkAssertions mit Stelle prüfen.
 	 */
@@ -178,12 +168,6 @@ export enum ErrorCode {
 	 * Hilfsfunktion, die in der Bedingung aufgerufen wird.
 	 */
 	usedOnlyInAssert = 2508,
-	/**
-	 * `assume` außerhalb einer *.test.jul-Datei mit einem Typ, den der Checker nicht beweist. Ein
-	 * normaler Build prüft die Behauptung nicht, nur `jul test` und checkAssertions. Wer sie
-	 * stehen lässt, begründet mit `#ignore JUL2509 …`, warum der Typ immer passt.
-	 */
-	uncheckedAssume = 2509,
 	/**
 	 * Ein Name passt in der Schreibweise nicht zu seinem Wert: Typen und Funktionen, die einen Typ
 	 * liefern, beginnen groß, alles, was sicher kein Typ ist, beginnt klein. Gemeldet wird nur,
@@ -358,6 +342,11 @@ export enum ErrorCode {
 	 * `(a b) = …` als letzter Ausdruck eines Rumpfs. Ein Destructuring bindet Namen und hat keinen Wert.
 	 */
 	destructuringAsResult = 3207,
+	/**
+	 * `native` außerhalb der core-lib. Es nennt nur den Typ einer Implementierung aus `runtime.ts`, für eine
+	 * eigene gibt es dort nichts, das JS riefe eine Funktion auf, die fehlt.
+	 */
+	nativeOutsideCoreLib = 3208,
 	//#endregion 3200 Namensauflösung und Scopes
 	//#endregion 2000 semantic
 
@@ -541,13 +530,10 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.discardedValue]: { type: 'semantic', severity: 'warning' },
 	[ErrorCode.argumentsOutOfOrder]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.spreadArgumentNotList]: { type: 'semantic', severity: 'error' },
-	[ErrorCode.redundantAssume]: { type: 'semantic', severity: 'warning' },
-	[ErrorCode.assumeNotCalled]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.assertNotCalled]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.assertConditionAlwaysTrue]: { type: 'semantic', severity: 'warning' },
 	[ErrorCode.assertConditionAlwaysFalse]: { type: 'semantic', severity: 'warning' },
 	[ErrorCode.usedOnlyInAssert]: { type: 'semantic', severity: 'warning' },
-	[ErrorCode.uncheckedAssume]: { type: 'semantic', severity: 'warning' },
 	[ErrorCode.namingCase]: { type: 'semantic', severity: 'warning' },
 	[ErrorCode.testOutsideTestFile]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.testNameNotLiteral]: { type: 'semantic', severity: 'error' },
@@ -588,6 +574,7 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.discardRead]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.discardAsResult]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.destructuringAsResult]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.nativeOutsideCoreLib]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.definitionTypeMismatch]: { type: 'type', severity: 'error' },
 	[ErrorCode.typeNotProven]: { type: 'type', severity: 'warning' },
 	[ErrorCode.callOfAny]: { type: 'type', severity: 'warning' },

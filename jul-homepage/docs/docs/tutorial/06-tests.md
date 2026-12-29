@@ -44,14 +44,17 @@ withdraw = (balance: Integer amount: PositiveInteger) :> Integer =>
 test(§withdraw§ () => assert(§10 minus 3§ equal(withdraw(10 3) 7)))
 ```
 
-## assume
+## crash
 
-`assume(Wert Typ)` behauptet, dass ein Wert einen Typ hat, und liefert ihn mit diesem Typ. Bei einem
-Testlauf schlägt der Test fehl, wenn die Behauptung nicht stimmt. Bei einem normalen Lauf wird
-nichts geprüft. „Prüfen“ zeigt, dass der Text `§21§` kein `Integer` ist.
+`crash(Meldung)` bricht das Programm ab. Es steht in dem Zweig, der nur durch einen Fehler im Programm
+erreicht wird, der Typ des Ergebnisses kommt aus den übrigen Zweigen. Ein Test, der `crash` erreicht,
+schlägt fehl. „Prüfen“ zeigt es für den Text `§21§`.
 
 ```jul live
-double = (value: Any) :> Integer => multiply(assume(value Integer) 2)
+double = (value: Any) :> Integer =>
+	value ?
+		[Integer] => multiply(value 2)
+		() => crash(§kein Integer§)
 
 test(§Zahl§ () => assert(§verdoppelt§ equal(double(21) 42)))
 test(§Text§ () => assert(§verdoppelt§ equal(double(§21§) 42)))
@@ -78,12 +81,16 @@ Funktionen ein, die nie liefen.
 
 ## Übung
 
-Drücke „Prüfen“: Für eine Kiwi gibt es keinen Preis, das `assume` ist verletzt. Ändere `price` so,
+Drücke „Prüfen“: Für eine Kiwi gibt es keinen Preis, `price` bricht ab. Ändere `price` so,
 dass es für fehlende Obstsorten 0 liefert.
 
 ```jul live title="price.jul"
 prices: Dictionary(Integer) = [apple = 2 pear = 3]
-price = (name: Text) :> Integer => assume(prices.getField(name) Integer)
+price = (name: Text) :> Integer =>
+	found = prices.getField(name)
+	found ?
+		[[]] => crash(§kein Preis§)
+		() => found
 ```
 
 ```jul live title="price.test.jul" readonly

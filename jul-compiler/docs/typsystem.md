@@ -36,9 +36,8 @@ Derselbe Typ existiert zweimal, in verschiedener Form und mit verschiedener Aufg
   `List(Integer)`), eine Funktion ein Prädikat. Der Emitter übersetzt Typausdrücke wie jeden anderen
   Ausdruck: `List(Integer)` ist im erzeugten JS ein Aufruf, der dieses Objekt baut.
 - **Geprüft wird zur Laufzeit** nur an wenigen Stellen: beim Branch-Dispatch gegen die
-  Parametertypen der Branches (`_branch`), bei einem Prädikat in Typ-Position (der Wert wird an seine
-  Parameter gebunden) und bei `assume`, wenn Assertions eingeschaltet sind (immer in `jul test`, sonst über `checkAssertions` in der
-  `jul-config.yaml`). Ein
+  Parametertypen der Branches (`_branch`) und bei einem Prädikat in Typ-Position (der Wert wird an seine
+  Parameter gebunden). Ein
   gewöhnlicher Aufruf prüft seine Argumente nicht, das hat der Checker getan. `_isOfType` ist die eine
   Regel für alle Prüfungen. Der Checker nutzt sie selbst, wenn er ein Prädikat für einen
   konstanten Wert faltet, damit beide Seiten nicht auseinanderlaufen.

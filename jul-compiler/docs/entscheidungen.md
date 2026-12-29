@@ -12,8 +12,8 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 
 ## `crash` statt `assume` (29.12.2026)
 
-- **Angenommen.** `crash` und `Never` gibt es, `assume` bleibt, bis die letzten Stellen umgestellt sind. `crash(message)` bricht das Programm ab und kehrt nie zurück, sein Rückgabetyp ist der leere
-  Typ. Steht es im unmöglichen Zweig einer Verzweigung, beweist der Checker den Typ des Ergebnisses selbst. `assume` entfällt.
+- **Angenommen** (umgesetzt, `assume` gibt es nicht mehr). `crash(message)` bricht das Programm ab und kehrt nie zurück, sein Rückgabetyp ist der leere
+  Typ. Steht es im unmöglichen Zweig einer Verzweigung, beweist der Checker den Typ des Ergebnisses selbst.
 - **Begründung:** `assume` behauptet einen Typ, den ein normaler Build nicht prüft. In JS ergibt ein Irrtum einen falschen Wert, nativ
   falsche Speicherzugriffe. Mit `crash` ist kein Typ mehr unbewiesen, ein Irrtum endet mit einer Meldung. Rust (`panic!`) und Roc
   (`crash`) machen es genauso.
@@ -27,7 +27,19 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Verworfen: `expect(value Type)`,** eine immer geprüfte Umwandlung. Sie verhält sich gleich, braucht aber eine Sonderregel im
   Compiler, und der unmögliche Fall steht nicht im Code.
 - **Verworfen: `assume` nur nativ prüfen.** Dasselbe Programm bräche je nach Ziel ab oder rechnete still falsch weiter.
+- **Verworfen: `assume` für heiße Stellen behalten und per Linter-Regel verbieten.** Eine kleine Prüfung (Index, Empty) ist ein Vergleich,
+  eine große (`Any` gegen einen ganzen Record) ließ sich in yugioh durch eine andere Schnittstelle vermeiden. Eine Regel im eigenen
+  Projekt schützt nicht vor einem falschen `assume` in einem Paket. Wieder aufgreifen, wenn eine Messung eine Stelle zeigt, an der
+  weder eine andere Schnittstelle noch nativer Code hilft. Dann standardmäßig verboten und je Projekt freigegeben, auch für Pakete.
 - **Verworfen: abhängige Typen,** die eine Id an ihre Liste binden. Der Beweis wäre nach jeder Änderung des Zustands neu zu führen.
+
+## `native` nur in der core-lib (29.12.2026)
+
+- **Angenommen** (umgesetzt, JUL3208). Im Projektcode ist `native` ein Fehler, eigenes JS kommt über den Import einer `.ts`-Datei.
+- **Anlass:** Ohne die Meldung baute der Compiler einen Aufruf von `_native`, den die Runtime nicht kennt. Das Programm brach beim Start ab.
+- **Begründung:** Der JS-Text in `native` ist nur eine Referenz, ausgeführt wird die Fassung aus `runtime.ts`.
+- **Verworfen: den JS-Text ausgeben.** Er wäre an ein Ziel gebunden, ungeprüft, und das Zuschneiden der Runtime sähe die Namen darin
+  nicht. Eine Datei je Ziel hat einen Editor, einen Typcheck und Source Maps.
 
 ## Schlüssel eines Dictionary: sortiert nach Codepoints (29.12.2026)
 
@@ -282,7 +294,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   - Außerhalb nichts ändern (wie Elm und Roc): Ein falscher Index bliebe still.
   - Grenze `length + 1`: ließe keine Lücken zu, aber ein Index um eins daneben bliebe unbemerkt, und die
     Länge stünde nicht mehr fest (`[A B].setElement(i x)` wäre ein Paar oder ein Tripel).
-- **Kosten in yugioh:** ein `assume` in `setGameCard`, das 49 Stellen ersetzt. Eine Id ist als Index nur durch
+- **Kosten in yugioh:** eine Verzweigung mit `crash` in `setGameCard`, das 49 Stellen ersetzt. Eine Id ist als Index nur durch
   eine Invariante des Spiels gültig, das kann der Checker nicht beweisen.
 
 ## Gespeicherte Sichten aufgelöst, die Sicht bleibt in der Typalgebra
@@ -609,7 +621,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   Ohne das hätte eine Endlosrekursion tausende gleiche Zeilen. Zusammengefasst werden auch Gruppen von
   Zeilen (Rekursion über einen Callback). Der Testlauf hebt dafür `Error.stackTraceLimit` auf: Mit den
   üblichen zehn Einträgen stünde bei einer Endlosrekursion der Weg dorthin nicht darin.
-- **Bei `assert` und `assume` nur, wenn weitere `.jul`-Stellen darin stehen.** Direkt im Test sagt er
+- **Bei `assert` nur, wenn weitere `.jul`-Stellen darin stehen.** Direkt im Test sagt er
   nicht mehr als die Stelle, und eine Änderung, die viele Tests bricht, gäbe hunderte Zeilen ohne Inhalt.
   Im Report (`--report`) steht er immer.
 - **Verworfen: interne Einträge herausfiltern** (Runtime, Testlauf). Es spart wenige Zeilen, und mit einer
@@ -940,8 +952,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   `EmitOptions`: Die Emitter-Tests prüften dann eine Ausgabe, die es im Build nie gibt.
 - **Bekannte Lücken:** Ist bei benannten Argumenten (`((_arg0, …) => f(…))(…)`) die aufgerufene Funktion
   selbst ein Literal, steht ihre Zuweisung im Arrow, die Deklaration außen: korrekt, nur eingefangen
-  (Kontext statt Register), selten, nicht gemessen. Hilfs-Arrows ohne JUL-Code (`(_v) => …` in
-  `assume`) und die Modulfunktionen fremder Module im Bundle bleiben ohne Namen.
+  (Kontext statt Register), selten, nicht gemessen. Die Modulfunktionen fremder Module im Bundle bleiben ohne Namen.
 - **Verweise:** `reserveFunctionName` und `withFunctionNameScope` in `emitter.ts`, Tests im Abschnitt
   „Namen anonymer Funktionen“ in `emitter.test.ts`, yugioh `docs/jul-findings.md` Finding 93.
 

@@ -20,7 +20,7 @@ Language Servers zusammen, `typecheck` und `check-runtime-purity` laufen getrenn
 | Checker-Snapshot | geänderte Typen und Meldungen auf `jul-examples` | in der Suite |
 | Zähler-Gate | mehr Rechenschritte im Checker, unabhängig von der Uhr | in der Suite |
 | Erzeugtes JS | ungültiges JS, in fehlerfreiem Code auch einen Namen, den niemand definiert, ohne es auszuführen, für die Codebeispiele von `expectCheck` und `expectErrorCodes` und für `jul-examples` | in der Suite |
-| Runtime-Abdeckung | eine exportierte Funktion der Runtime, die `runtime.test.ts` nicht aufruft, einen Export, den das erzeugte JS unter seinem Namen nicht findet, und Parameternamen, die von der core-lib abweichen | in der Suite |
+| Runtime-Abdeckung | eine exportierte Funktion der Runtime, die `runtime.test.ts` nicht aufruft, einen Export, den das erzeugte JS unter seinem Namen nicht findet, ein Builtin ohne Export, das der Checker trotzdem als Wert annimmt, und Parameternamen, die von der core-lib abweichen | in der Suite |
 | Bench-Fixtures | eine Fixture von `bench-runtime`, die nicht mehr kompiliert oder etwas anderes liefert, ohne Messung | in der Suite |
 | Typprüfung | Typfehler im Compiler, ein `Ternary` als Wahrheitswert | `npm run typecheck` |
 | Browser-Bündel | Node-Builtins in Code, der im Playground läuft | Teil von `build-all` |
@@ -94,7 +94,7 @@ der Bereiche und nur bei gleicher Stichprobengröße.
   Ergebnis prüft. Das beantwortet `npm run mutate -- --area runtime`. Fertige Coverage-Werkzeuge messen falsch: Im
   Testlauf ist die Runtime zweimal geladen, als ES-Modul und als CommonJS.
 - **Soundness:** Der Test findet nur, was der Generator erzeugt. Es fehlen Streams, Regex, Error-Werte als
-  Argument, Prädikate als Typ, Imports, `assume` und eigene generische Funktionen,
+  Argument, Prädikate als Typ, Imports und eigene generische Funktionen,
   abgedeckt ist davon nur, dass eine Funktion einen ihrer Parameter zurückgibt oder in einem Parametertyp nennt. Bei Funktionen als Ergebnis und bei
   offenen Längen entscheidet der Wert allein nicht über den Typ, solche Aufrufe zählt das Skript als „nicht
   entscheidbar“.
