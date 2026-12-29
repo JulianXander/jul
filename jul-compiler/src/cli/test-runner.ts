@@ -39,10 +39,6 @@ export interface TestProjectOptions {
 	 */
 	reportPath?: string;
 	/**
-	 * Siehe CheckOptions.warnUnknown. Default: aus, die CLI reicht den Wert der Config durch.
-	 */
-	warnUnknown?: boolean;
-	/**
 	 * Zählt, wie oft jedes Funktionsliteral der .jul-Dateien des Projekts lief (ohne *.test.jul und
 	 * node_modules), und meldet die Quote in der Schlusszeile und als Report-Ereignis coverage.
 	 */
@@ -63,7 +59,7 @@ export async function testProject(
 	// jul test läuft unter Node, die Importe in .ts/.js werden aber für alle Ziele geprüft wie im
 	// Build. Die Ausgabeordner bleiben bei der Suche nach Tests außen vor.
 	targets: BuildTarget[],
-	{ files, names, reportPath, warnUnknown = false, coverage = false, hints = false }: TestProjectOptions = {},
+	{ files, names, reportPath, coverage = false, hints = false }: TestProjectOptions = {},
 ): Promise<void> {
 	const startTime = performance.now();
 	const renderer = new LiveRenderer();
@@ -87,7 +83,7 @@ export async function testProject(
 	//#region load
 	renderer.startStep('compiling');
 	const host: ProjectHost = {
-		...createFileSystemHost({ warnUnknown: () => warnUnknown, reportBranchingFallback: hints, platforms: getPlatforms(targets) }),
+		...createFileSystemHost({ reportBranchingFallback: hints, platforms: getPlatforms(targets) }),
 		onParsed: parsed => renderer.updateDetail(parsed.filePath),
 		onProgress: () => renderer.tick(),
 	};

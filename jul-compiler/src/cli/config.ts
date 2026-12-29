@@ -27,16 +27,10 @@ export interface JulCompilerConfiguration {
 	entryFilePath: string;
 	targets: TargetConfiguration[];
 	/**
-	 * Default: true
-	 */
-	warnUnknown?: boolean;
-	/**
 	 * Default: false. Unter jul test immer an.
 	 */
 	checkAssertions?: boolean;
 }
-
-export const defaultWarnUnknown = true;
 
 const validateConfig = new Ajv().compile(configSchema);
 
@@ -133,14 +127,6 @@ function readConfigOfFile(filePath: string): JulCompilerConfiguration | undefine
 	catch {
 		return undefined;
 	}
-}
-
-/**
- * Ob für die Datei unknown als Warnung gemeldet wird: nach der nächsten jul-config.yaml, ohne
- * Config oder bei einer ungültigen gilt der Standard.
- */
-export function readWarnUnknown(filePath: string): boolean {
-	return readConfigOfFile(filePath)?.warnUnknown ?? defaultWarnUnknown;
 }
 
 /**

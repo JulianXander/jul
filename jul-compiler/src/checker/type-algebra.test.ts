@@ -751,7 +751,7 @@ describe('Typalgebra', () => {
 	it('invalid-to-string', () => {
 		expect(typeToString(builtinInvalid, 0, 1)).to.equal('Invalid');
 	});
-	// yes statt unknown, sonst meldete warnUnknown jede Verwendung eines schon gemeldeten Fehlers.
+	// yes statt unknown, sonst wäre jede Verwendung eines schon gemeldeten Fehlers ein weiterer (JUL5010).
 	it('invalid-als-quelle-ist-zuweisbar', () => {
 		expect(checkAssignability(builtinInvalid, builtinInteger)).to.deep.equal({ assignable: 'yes' });
 	});

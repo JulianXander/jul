@@ -32,7 +32,6 @@ export function compileProject(
 	entryFilePath: string,
 	targets: BuildTarget[],
 	checkOnly: boolean = false,
-	warnUnknown: boolean = false,
 	checkAssertions: boolean = false,
 	// Hinweise mit ausgeben (--hints), sonst sieht sie nur der Editor.
 	hints: boolean = false,
@@ -58,7 +57,7 @@ export function compileProject(
 	// "compiling" und "bundling" vorbehalten), sondern nur die Detailanzeige neben dem laufenden
 	// Schritt.
 	const host: ProjectHost = {
-		...createFileSystemHost({ warnUnknown: () => warnUnknown, reportBranchingFallback: hints, platforms: getPlatforms(targets) }),
+		...createFileSystemHost({ reportBranchingFallback: hints, platforms: getPlatforms(targets) }),
 		onParsed: parsed => renderer.updateDetail(parsed.filePath),
 		// Der Checker blockiert den Event-Loop, der Frame-Timer kommt währenddessen nicht dran.
 		onProgress: () => renderer.tick(),

@@ -42,12 +42,12 @@ cliArguments: Any
 progress$: FiniteStream(Integer)
 timer1$: FiniteStream(Or(0 PositiveInteger))
 === core-lib/aggregate/aggregate.jul ===
-aggregateRecursive: (   values: List(Any)   init: Any   fn: (     acc: Any     val: Any     i: Any   ) :> Any   index: PositiveInteger   curr: Any ) :> TypeOf(fn)/ReturnType
+aggregateRecursive: (   values: List(Integer)   init: Integer   fn: (     acc: Integer     val: Integer   ) :> Integer   index: PositiveInteger ) :> Integer
 sumBuiltin: 6
 sumRecursive: 6
 testValues: [1 2 3]
 === core-lib/aggregate/aggregate.test.jul ===
-aggregateRecursive: (   values: List(Any)   init: Any   fn: (     acc: Any     val: Any     i: Any   ) :> Any   index: PositiveInteger   curr: Any ) :> TypeOf(fn)/ReturnType
+aggregateRecursive: (   values: List(Integer)   init: Integer   fn: (     acc: Integer     val: Integer   ) :> Integer   index: PositiveInteger ) :> Integer
 testValues: [1 2 3]
 === core-lib/crash/crash.jul ===
 second: (values: List(Integer)) -> And(TypeOf(values)/2 Not(Empty))
@@ -300,6 +300,7 @@ someVar: 32
   warning 5152 at 4:2 Unreachable branch detected.
   warning 5152 at 5:2 Unreachable branch detected.
   error 3201 at 6:3 'Number' is not defined.
+  error 5010 at 7:20 Argument type can not be verified. | Can not prove that [32 Any] is assignable to (...args: List(Rational)).
   warning 5152 at 8:2 Unreachable branch detected.
 === types.jul ===
 Article: TypeOf([   name: Text   price: Decimal   color: Text ])

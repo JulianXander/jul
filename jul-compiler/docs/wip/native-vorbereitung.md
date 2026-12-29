@@ -42,7 +42,7 @@ oder JUL einen eigenen, kleineren. Kann warten, solange ein Projekt für native 
 ### S5 Was an unbewiesenen und fehlerhaften Stellen passiert
 
 - `broken: Integer = §text§` meldet einen Fehler, das Bundle entsteht trotzdem.
-- Ein `Any` an einem `Integer`-Parameter ist nur eine Warnung (JUL5010), geprüft wird zur Laufzeit nichts.
+- Ein `Any` an einem `Integer`-Parameter war nur eine Warnung (JUL5010), geprüft wird zur Laufzeit nichts.
 
 In JS folgt ein falscher Wert oder eine Exception. In native würde ein Text als Zahl gelesen: falsche Speicherzugriffe.
 
@@ -98,9 +98,10 @@ Schritte:
    `expectValue`, die Empty und Error ausschließt, den Ergebnistyp leitet der Checker ab. Suchzeit unverändert.
 5. `jul-examples` und Homepage umstellen, `assume` samt Laufzeitprüfung, Fehlercodes und Tests entfernen (erledigt). `assert` bleibt.
 
+**Entschieden und umgesetzt:** Eine unbewiesene Stelle (JUL5010, JUL5011) ist ein Fehler, für jedes Ziel. Der Ausweg ist eine
+Verzweigung, wo nötig mit `crash`.
+
 **Vorschlag, noch nicht entschieden:**
-- Eine unbewiesene Stelle (JUL5010) ist ein Fehler, für jedes Ziel. Schreibaufwand zählt nicht, und yugioh hat keine solche Stelle.
-  Der Ausweg ist eine Verzweigung, wo nötig mit `crash`.
 - Für native hält jeder Fehler den Build auf.
 - Stapelüberlauf und Speichermangel enden nativ wie `crash`: Abbruch mit Meldung, nie ein falscher Speicherzugriff.
 - Funktionen von außen brauchen an der Grenze einen festen Typ.
@@ -120,12 +121,11 @@ zuerst darauf umgestellt, ohne neues Ziel, abgesichert durch Suite, Soundness-Te
 
 ### A2 Übergänge zwischen Typen stehen nirgends
 
-Geht ein Wert von einem Typ in einen anderen über (`Integer` an `Any`, einstelliger Callback an einen zweistelligen Parameter,
-`Any` an `Integer`), muss native verpacken, die Stelligkeit anpassen oder prüfen. JS braucht nichts davon. Der Checker kennt diese
-Stellen, `reportUnknown` macht daraus aber nur eine Warnung und auch das nur mit `warnUnknown`.
+Geht ein Wert von einem Typ in einen anderen über (`Integer` an `Any`, einstelliger Callback an einen zweistelligen Parameter),
+muss native verpacken oder die Stelligkeit anpassen. JS braucht nichts davon. Prüfen muss native nichts: Ein unbewiesener Übergang
+(`Any` an `Integer`) ist ein Fehler.
 
-**Vorschlag:** Der Checker schreibt je Übergang Quelle, Ziel und die Antwort (`yes`, `unknown`) ins `CheckResult`. Warnung und
-Zwischendarstellung lesen dieselbe Angabe.
+**Vorschlag:** Der Checker schreibt je Übergang Quelle und Ziel ins `CheckResult`, die Zwischendarstellung liest sie dort.
 
 ### A3 Die Builtins gibt es doppelt, eine Fassung ist veraltet
 
@@ -155,8 +155,8 @@ Sache des Ziels. Trennen, am besten zusammen mit A1.
 ### A5 Plattformen gibt es nur für Bundles
 
 `Platform` ist `node` oder `browser`. `runJs`, `httpTextRequest$`, `httpBlobRequest$` und `Blob` stehen überall zur Verfügung, `.ts`-Importe
-ebenso. Für native fehlen ein Fehler bei Unverfügbarem und eine Einbindung von C-Bibliotheken. Der Sprachteil (Verzweigen über das Ziel,
-Bibliotheken je Ziel) steht schon in der [TODO](../../TODO) unter „multi target compilation paradigm“.
+ebenso. Für native fehlen ein Fehler bei Unverfügbarem und eine Einbindung von C-Bibliotheken. Den Sprachteil (Importe, Verzweigen über
+das Ziel, Bibliotheken je Ziel) behandelt der Entwurf [backlog/ziele-und-importe.md](../backlog/ziele-und-importe.md).
 
 ### A6 Tests laufen nur in Node
 
@@ -175,6 +175,6 @@ Der Plan dafür steht in [r36s-target.md](r36s-target.md).
 ## Vorgeschlagene Reihenfolge
 
 1. A3, Schritt 1.
-2. S5: den Rest entscheiden. Danach A2.
+2. S5: den Rest entscheiden (Fehler halten den nativen Build auf, Stapel und Speicher, Funktionen von außen). Danach A2.
 3. A1 mit A4, nur mit JS als Ziel. Danach Audit-Punkt 3: Falten auf der Zwischendarstellung statt auf erzeugtem JS.
 4. A5 und A6, dann ein erster nativer Durchstich mit einem Programm ohne Streams, Regex und Netz.

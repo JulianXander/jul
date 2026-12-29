@@ -97,11 +97,11 @@ describe('project-loader', () => {
 	});
 	// Signatur statt Rumpf (docs/design-principles.md): Der Typguard gilt auch beim Importeur.
 	it('importierter Name hat den Typguard seiner Definition', () => {
-		// Mit warnUnknown wie die CLI: ein Any statt des Typguards zeigt sich nur als typeNotProven.
+		// Ein Any statt des Typguards zeigt sich nur als typeNotProven.
 		const host = createInMemoryHost({
 			[path('main.jul')]: '(d) = import(§./b.jul§)\nf = (key: Text) :> Or([] Integer) => d.getField(key)',
 			[path('b.jul')]: 'd: Dictionary(Integer) = [x = 1 y = 2]',
-		}, { warnUnknown: () => true });
+		});
 		const { main } = loadMain({}, host);
 		expect(main.checked?.errors.map(error => error.code)).to.deep.equal([]);
 	});
@@ -119,7 +119,7 @@ describe('project-loader', () => {
 			'state.jul': '#ignore JUL2800\nstate = createStream(Integer 1)\n#ignore JUL2800\nseconds$ = interval$(1f)\nother = 1',
 		}, []);
 	});
-	it('übersprungene Abhängigkeit ist kein Fehler', () => {
+	it('übersprungene Abhängigkeit liefert Any', () => {
 		const files = { 'main.jul': '(count) = import(§./util.ts§)\nwrong: Text = count()' };
 		const inMemoryHost = createInMemoryHost({ [path('main.jul')]: files['main.jul'] });
 		const { main, documents } = loadMain(files, {
@@ -128,7 +128,7 @@ describe('project-loader', () => {
 				? { type: 'skipped' }
 				: inMemoryHost.readSource(filePath),
 		});
-		expect(main.checked?.errors).to.deep.equal([]);
+		expect(main.checked?.errors.map(error => error.code)).to.deep.equal([ErrorCode.callOfAny, ErrorCode.typeNotProven]);
 		expect(documents[path('util.ts')]).to.equal(undefined);
 	});
 
@@ -143,7 +143,7 @@ describe('project-loader', () => {
 			...createCountingHost(files).host,
 			maxTypedFileSize: 5,
 		});
-		expect(main.checked?.errors.map(error => error.code)).to.deep.equal([]);
+		expect(main.checked?.errors.map(error => error.code)).to.deep.equal([ErrorCode.typeNotProven]);
 		expect(documents[path('data.json')]?.untyped).to.equal(true);
 	});
 	it('zu große Datendatei bekommt keinen Syntaxbaum und wird nicht inferiert', () => {

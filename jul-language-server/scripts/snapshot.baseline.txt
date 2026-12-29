@@ -543,86 +543,83 @@ symbols
       keine
     index kind=13 5:2
       keine
-    curr kind=13 6:2
+    value kind=14 7:2
       keine
-    prev kind=14 10:2
-      keine
-  testValues kind=14 13:1
+  testValues kind=14 12:1
     keine
-  sumBuiltin kind=14 19:1
-    accumulator kind=13 19:46
+  sumBuiltin kind=14 18:1
+    accumulator kind=13 18:46
       keine
-    value kind=13 19:58
+    value kind=13 18:58
       keine
-  sumRecursive kind=14 21:1
-    acc kind=13 23:3
+  sumRecursive kind=14 20:1
+    acc kind=13 22:3
       keine
-    val kind=13 23:7
+    val kind=13 22:7
       keine
 semanticTokens
   1: 1+18 function(declaration)
-  2: 2+6 parameter(declaration,readonly) 10+4 typeConstructor(defaultLibrary) 15+3 type(defaultLibrary)
-  3: 2+4 parameter(declaration,readonly)
-  4: 2+2 parameter(declaration,readonly) 7+3 parameter(declaration,readonly) 11+3 parameter(declaration,readonly) 15+1 parameter(declaration,readonly) 21+3 type(defaultLibrary)
+  2: 2+6 parameter(declaration,readonly) 10+4 typeConstructor(defaultLibrary) 15+7 type(defaultLibrary)
+  3: 2+4 parameter(declaration,readonly) 8+7 type(defaultLibrary)
+  4: 2+2 parameter(declaration,readonly) 7+3 parameter(declaration,readonly) 12+7 type(defaultLibrary) 20+3 parameter(declaration,readonly) 25+7 type(defaultLibrary) 37+7 type(defaultLibrary)
   5: 2+5 parameter(declaration,readonly) 9+15 type(defaultLibrary)
-  6: 2+4 parameter(declaration,readonly)
-  7: 6+6 typeConstructor(defaultLibrary) 13+2 parameter(readonly) 17+10 property(readonly)
-  8: 2+5 parameter(readonly)
-  9: 4+6 parameter(readonly) 11+6 function(defaultLibrary) 20+3 function(defaultLibrary) 31+4 parameter(readonly)
-  10: 2+4 variable(declaration,readonly) 9+18 function 28+6 parameter(readonly) 35+4 parameter(readonly) 40+2 parameter(readonly) 43+5 parameter(readonly) 49+3 function(defaultLibrary) 56+4 parameter(readonly)
-  11: 2+2 parameter(readonly) 5+4 variable(readonly) 10+6 parameter(readonly) 17+10 function(defaultLibrary) 28+5 parameter(readonly) 35+5 parameter(readonly)
-  13: 1+10 variable(declaration,readonly)
-  19: 1+10 variable(declaration,readonly) 14+10 variable(readonly) 25+9 function(defaultLibrary) 35+7 type(defaultLibrary) 46+11 parameter(declaration,readonly) 58+5 parameter(declaration,readonly) 68+11 parameter(readonly) 80+3 function(defaultLibrary) 84+5 parameter(readonly)
-  21: 1+12 variable(declaration,readonly) 16+10 variable(readonly) 27+18 function
-  23: 3+3 parameter(declaration,readonly) 7+3 parameter(declaration,readonly) 15+3 parameter(readonly) 19+3 function(defaultLibrary) 23+3 parameter(readonly)
-  1:12 hover: ```jul ( values: List(Any) init: Any fn: ( acc: Any val: Any i: Any ) :> Any index: PositiveInteger ...
+  6: 6+7 type(defaultLibrary)
+  7: 2+5 variable(declaration,readonly) 10+6 parameter(readonly) 17+10 function(defaultLibrary) 28+5 parameter(readonly)
+  8: 2+5 variable(readonly)
+  9: 11+4 parameter(readonly)
+  10: 2+2 parameter(readonly) 5+18 function 24+6 parameter(readonly) 31+4 parameter(readonly) 36+2 parameter(readonly) 39+5 parameter(readonly) 45+3 function(defaultLibrary) 53+5 variable(readonly)
+  12: 1+10 variable(declaration,readonly)
+  18: 1+10 variable(declaration,readonly) 14+10 variable(readonly) 25+9 function(defaultLibrary) 35+7 type(defaultLibrary) 46+11 parameter(declaration,readonly) 58+5 parameter(declaration,readonly) 68+11 parameter(readonly) 80+3 function(defaultLibrary) 84+5 parameter(readonly)
+  20: 1+12 variable(declaration,readonly) 16+10 variable(readonly) 27+18 function
+  22: 3+3 parameter(declaration,readonly) 7+3 parameter(declaration,readonly) 15+3 parameter(readonly) 19+3 function(defaultLibrary) 23+3 parameter(readonly)
+  1:12 hover: ```jul ( values: List(Integer) init: Integer fn: ( acc: Integer val: Integer ) :> Integer index: Pos...
   1:12 definition: core-lib/aggregate/aggregate.jul:1:1
   1:12 completion: n=144 aggregateRecursive,testValues,sumBuiltin
   1:12 signatureHelp: kein
-  2:10 hover: ```jul (ElementType: Type) -> TypeOf(List(Any)) ``` Datenstruktur mit 1 oder mehr Elementen vom Typ ...
-  2:10 definition: jul-core-lib:/core-lib.jul:11:1
-  2:10 completion: n=149 aggregateRecursive,testValues,sumBuiltin
-  2:10 signatureHelp: (ElementType: Type) -> TypeOf(List(Any)) param=0
-  3:3 hover: ```jul Any ```
-  3:3 definition: core-lib/aggregate/aggregate.jul:3:2
-  3:3 completion: n=149 aggregateRecursive,testValues,sumBuiltin
-  3:3 signatureHelp: kein
-  4:12 hover: ```jul Any ```
-  4:12 definition: core-lib/aggregate/aggregate.jul:4:11
-  4:12 completion: n=152 aggregateRecursive,testValues,sumBuiltin
-  4:12 signatureHelp: kein
+  2:12 hover: ```jul (ElementType: Type) -> TypeOf(List(Integer)) ``` Datenstruktur mit 1 oder mehr Elementen vom ...
+  2:12 definition: jul-core-lib:/core-lib.jul:11:1
+  2:12 completion: n=149 aggregateRecursive,testValues,sumBuiltin
+  2:12 signatureHelp: (ElementType: Type) -> TypeOf(List(Integer)) param=0
+  3:8 hover: ```jul TypeOf(Integer) ``` Ganzzahl beliebiger Größe
+  3:8 definition: jul-core-lib:/core-lib.jul:88:1
+  3:8 completion: n=149 aggregateRecursive,testValues,sumBuiltin
+  3:8 signatureHelp: kein
+  4:22 hover: ```jul Integer ```
+  4:22 definition: core-lib/aggregate/aggregate.jul:4:20
+  4:22 completion: n=151 aggregateRecursive,testValues,sumBuiltin
+  4:22 signatureHelp: kein
   5:12 hover: ```jul TypeOf(GreaterInteger(0)) ```
   5:12 definition: jul-core-lib:/core-lib.jul:122:1
   5:12 completion: n=149 aggregateRecursive,testValues,sumBuiltin
   5:12 signatureHelp: kein
-  6:3 hover: ```jul Any ```
-  6:3 definition: core-lib/aggregate/aggregate.jul:6:2
-  6:3 completion: n=149 aggregateRecursive,testValues,sumBuiltin
-  6:3 signatureHelp: kein
-  7:15 hover: ```jul ( acc: Any val: Any i: Any ) :> Any ```
-  7:15 definition: core-lib/aggregate/aggregate.jul:4:2
-  7:15 completion: n=150 aggregateRecursive,testValues,sumBuiltin
-  7:15 signatureHelp: kein
-  8:5 hover: ```jul GreaterInteger(0) ```
-  8:5 definition: core-lib/aggregate/aggregate.jul:5:2
+  6:8 hover: ```jul TypeOf(Integer) ``` Ganzzahl beliebiger Größe
+  6:8 definition: jul-core-lib:/core-lib.jul:88:1
+  6:8 completion: n=149 aggregateRecursive,testValues,sumBuiltin
+  6:8 signatureHelp: kein
+  7:17 hover: ```jul ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Or(Empty Integer) ``` Liefert das E...
+  7:17 definition: jul-core-lib:/core-lib.jul:921:1
+  7:17 completion: n=41 aggregateRecursive,List,And
+  7:17 signatureHelp: ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Or(Empty Integer) param=1
+  8:5 hover: ```jul Or(Empty Integer) ```
+  8:5 definition: core-lib/aggregate/aggregate.jul:7:2
   8:5 completion: n=149 aggregateRecursive,testValues,sumBuiltin
   8:5 signatureHelp: kein
-  9:18 hover: ```jul (values: Or(Empty List(Any))) ```
-  9:18 definition: kein
-  9:18 completion: n=149 aggregateRecursive,testValues,sumBuiltin
-  9:18 signatureHelp: (values: Or(Empty List(Any))) -> LengthOf(List(Any)) param=1
-  10:31 hover: ```jul List(Any) ```
-  10:31 definition: core-lib/aggregate/aggregate.jul:2:2
-  10:31 completion: n=150 aggregateRecursive,testValues,sumBuiltin
-  10:31 signatureHelp: kein
-  11:21 hover: ```jul ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Any ``` Liefert das Element an der ...
-  11:21 definition: jul-core-lib:/core-lib.jul:921:1
-  11:21 completion: n=44 aggregateRecursive,fn,List
-  11:21 signatureHelp: ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Any param=1
-  13:8 hover: ```jul [1 2 3] ```
-  13:8 definition: core-lib/aggregate/aggregate.jul:13:1
-  13:8 completion: n=144 aggregateRecursive,testValues,sumBuiltin
-  13:8 signatureHelp: kein
+  9:8 hover: kein
+  9:8 definition: kein
+  9:8 completion: n=149 aggregateRecursive,testValues,sumBuiltin
+  9:8 signatureHelp: kein
+  10:30 hover: ```jul List(Integer) ```
+  10:30 definition: core-lib/aggregate/aggregate.jul:2:2
+  10:30 completion: n=149 aggregateRecursive,testValues,sumBuiltin
+  10:30 signatureHelp: kein
+  12:8 hover: ```jul [1 2 3] ```
+  12:8 definition: core-lib/aggregate/aggregate.jul:12:1
+  12:8 completion: n=144 aggregateRecursive,testValues,sumBuiltin
+  12:8 signatureHelp: kein
+  13:2 hover: kein
+  13:2 definition: kein
+  13:2 completion: n=144 aggregateRecursive,testValues,sumBuiltin
+  13:2 signatureHelp: kein
   14:2 hover: kein
   14:2 definition: kein
   14:2 completion: n=144 aggregateRecursive,testValues,sumBuiltin
@@ -631,42 +628,34 @@ semanticTokens
   15:2 definition: kein
   15:2 completion: n=144 aggregateRecursive,testValues,sumBuiltin
   15:2 signatureHelp: kein
-  16:2 hover: kein
-  16:2 definition: kein
-  16:2 completion: n=144 aggregateRecursive,testValues,sumBuiltin
-  16:2 signatureHelp: kein
-  17:1 hover: ```jul [1 2 3] ```
-  17:1 definition: kein
-  17:1 completion: n=144 aggregateRecursive,testValues,sumBuiltin
-  17:1 signatureHelp: kein
-  19:46 hover: ```jul Integer ```
-  19:46 definition: core-lib/aggregate/aggregate.jul:19:46
-  19:46 completion: n=146 aggregateRecursive,testValues,sumBuiltin
-  19:46 signatureHelp: kein
-  21:23 hover: ```jul [1 2 3] ```
-  21:23 definition: core-lib/aggregate/aggregate.jul:13:1
-  21:23 completion: n=144 aggregateRecursive,testValues,sumBuiltin
-  21:23 signatureHelp: ( values: List(Any) init: Any fn: ( acc: Any val: Any i: Any ) :> Rational index: PositiveInteger cu... param=1
-  22:2 hover: kein
-  22:2 definition: kein
-  22:2 completion: n=144 aggregateRecursive,testValues,sumBuiltin
-  22:2 signatureHelp: kein
-  23:14 hover: ```jul ( acc: Any val: Any i: Any ) :> Any ```
-  23:14 definition: kein
-  23:14 completion: n=147 (acc2 = acc val2 = val i) =>,aggregateRecursive,testValues
-  23:14 signatureHelp: kein
-  24:2 hover: ```jul GreaterInteger(0) ```
-  24:2 definition: kein
-  24:2 completion: n=144 aggregateRecursive,testValues,sumBuiltin
-  24:2 signatureHelp: kein
-  25:2 hover: kein
-  25:2 definition: kein
-  25:2 completion: n=144 aggregateRecursive,testValues,sumBuiltin
-  25:2 signatureHelp: kein
-  26:1 hover: ```jul ( values: List(Any) init: Any fn: ( acc: Any val: Any i: Any ) :> Any index: PositiveInteger ...
-  26:1 definition: kein
-  26:1 completion: n=144 aggregateRecursive,testValues,sumBuiltin
-  26:1 signatureHelp: ( values: List(Any) init: Any fn: ( acc: Any val: Any i: Any ) :> Rational index: PositiveInteger cu... param=4
+  16:1 hover: ```jul [1 2 3] ```
+  16:1 definition: kein
+  16:1 completion: n=144 aggregateRecursive,testValues,sumBuiltin
+  16:1 signatureHelp: kein
+  18:46 hover: ```jul Integer ```
+  18:46 definition: core-lib/aggregate/aggregate.jul:18:46
+  18:46 completion: n=146 aggregateRecursive,testValues,sumBuiltin
+  18:46 signatureHelp: kein
+  20:23 hover: ```jul [1 2 3] ```
+  20:23 definition: core-lib/aggregate/aggregate.jul:12:1
+  20:23 completion: n=144 aggregateRecursive,testValues,sumBuiltin
+  20:23 signatureHelp: ( values: List(Integer) init: Integer fn: ( acc: Integer val: Integer ) :> Integer index: PositiveIn... param=1
+  21:2 hover: ```jul Integer ```
+  21:2 definition: kein
+  21:2 completion: n=144 aggregateRecursive,testValues,sumBuiltin
+  21:2 signatureHelp: kein
+  22:14 hover: ```jul ( acc: Integer val: Integer ) :> Integer ```
+  22:14 definition: kein
+  22:14 completion: n=147 (acc2 = acc val2 = val) =>,aggregateRecursive,testValues
+  22:14 signatureHelp: kein
+  23:2 hover: ```jul GreaterInteger(0) ```
+  23:2 definition: kein
+  23:2 completion: n=144 aggregateRecursive,testValues,sumBuiltin
+  23:2 signatureHelp: kein
+  24:1 hover: ```jul ( values: List(Integer) init: Integer fn: ( acc: Integer val: Integer ) :> Integer index: Pos...
+  24:1 definition: kein
+  24:1 completion: n=144 aggregateRecursive,testValues,sumBuiltin
+  24:1 signatureHelp: ( values: List(Integer) init: Integer fn: ( acc: Integer val: Integer ) :> Integer index: PositiveIn... param=3
 
 === core-lib/aggregate/aggregate.test.jul
 symbols
@@ -683,11 +672,11 @@ semanticTokens
   3: 1+10 variable(declaration,readonly)
   14: 4+10 variable(readonly) 15+18 function
   16: 6+3 parameter(declaration,readonly) 10+3 parameter(declaration,readonly) 18+3 parameter(readonly) 22+3 function(defaultLibrary) 26+3 parameter(readonly)
-  19: 6+5 function(defaultLibrary)
-  1:25 hover: ```jul ( path: Text ValueType: Type ) ~> [ aggregateRecursive: ( values: List(Any) init: Any fn: ( a...
+  18: 6+5 function(defaultLibrary)
+  1:25 hover: ```jul ( path: Text ValueType: Type ) ~> [ aggregateRecursive: ( values: List(Integer) init: Integer...
   1:25 definition: jul-core-lib:/core-lib.jul:1788:1
   1:25 completion: n=142 aggregateRecursive,testValues,true
-  1:25 signatureHelp: ( path: Text ValueType: Type ) ~> [ aggregateRecursive: ( values: List(Any) init: Any fn: ( acc: Any... param=0
+  1:25 signatureHelp: ( path: Text ValueType: Type ) ~> [ aggregateRecursive: ( values: List(Integer) init: Integer fn: ( ... param=0
   3:8 hover: ```jul [1 2 3] ```
   3:8 definition: core-lib/aggregate/aggregate.test.jul:3:1
   3:8 completion: n=142 aggregateRecursive,testValues,true
@@ -728,38 +717,34 @@ semanticTokens
   13:12 definition: kein
   13:12 completion: n=142 aggregateRecursive,testValues,true
   13:12 signatureHelp: kein
-  14:17 hover: ```jul ( values: List(Any) init: Any fn: ( acc: Any val: Any i: Any ) :> Rational index: PositiveInt...
+  14:17 hover: ```jul ( values: List(Integer) init: Integer fn: ( acc: Integer val: Integer ) :> Integer index: Pos...
   14:17 definition: core-lib/aggregate/aggregate.jul:1:1
   14:17 completion: n=41 aggregateRecursive,List,And
-  14:17 signatureHelp: ( values: List(Any) init: Any fn: ( acc: Any val: Any i: Any ) :> Rational index: PositiveInteger cu... param=1
-  15:3 hover: ```jul ( values: List(Any) init: Any fn: ( acc: Any val: Any i: Any ) :> Any index: PositiveInteger ...
+  14:17 signatureHelp: ( values: List(Integer) init: Integer fn: ( acc: Integer val: Integer ) :> Integer index: PositiveIn... param=1
+  15:3 hover: ```jul ( values: List(Integer) init: Integer fn: ( acc: Integer val: Integer ) :> Integer index: Pos...
   15:3 definition: kein
   15:3 completion: n=142 aggregateRecursive,testValues,true
-  15:3 signatureHelp: ( values: List(Any) init: Any fn: ( acc: Any val: Any i: Any ) :> Rational index: PositiveInteger cu... param=1
-  16:15 hover: ```jul ( acc: Any val: Any i: Any ) :> Any ```
+  15:3 signatureHelp: ( values: List(Integer) init: Integer fn: ( acc: Integer val: Integer ) :> Integer index: PositiveIn... param=1
+  16:15 hover: ```jul ( acc: Integer val: Integer ) :> Integer ```
   16:15 definition: kein
-  16:15 completion: n=145 (acc2 = acc val2 = val i) =>,aggregateRecursive,testValues
+  16:15 completion: n=145 (acc2 = acc val2 = val) =>,aggregateRecursive,testValues
   16:15 signatureHelp: kein
-  17:3 hover: ```jul ( values: List(Any) init: Any fn: ( acc: Any val: Any i: Any ) :> Any index: PositiveInteger ...
+  17:3 hover: ```jul ( values: List(Integer) init: Integer fn: ( acc: Integer val: Integer ) :> Integer index: Pos...
   17:3 definition: kein
   17:3 completion: n=142 aggregateRecursive,testValues,true
-  17:3 signatureHelp: ( values: List(Any) init: Any fn: ( acc: Any val: Any i: Any ) :> Rational index: PositiveInteger cu... param=1
-  18:3 hover: ```jul ( values: List(Any) init: Any fn: ( acc: Any val: Any i: Any ) :> Any index: PositiveInteger ...
-  18:3 definition: kein
-  18:3 completion: n=142 aggregateRecursive,testValues,true
-  18:3 signatureHelp: ( values: List(Any) init: Any fn: ( acc: Any val: Any i: Any ) :> Rational index: PositiveInteger cu... param=1
-  19:7 hover: ```jul ( first: Any second: Any ) -> Boolean ``` Liefert true, wenn die beiden Werte gleich sind. Li...
-  19:7 definition: jul-core-lib:/core-lib.jul:352:1
-  19:7 completion: n=47 List,And,Or
-  19:7 signatureHelp: ( first: Any second: Any ) -> Boolean param=1
-  20:2 hover: ```jul ( message: Text condition: Boolean ) ```
-  20:2 definition: kein
-  20:2 completion: n=142 aggregateRecursive,testValues,true
-  20:2 signatureHelp: ( message: Text condition: Boolean ) -> Empty param=0
-  21:1 hover: ```jul ( name: Text callback: () :> Empty ) ```
-  21:1 definition: kein
-  21:1 completion: n=143 () =>,aggregateRecursive,testValues
-  21:1 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
+  17:3 signatureHelp: ( values: List(Integer) init: Integer fn: ( acc: Integer val: Integer ) :> Integer index: PositiveIn... param=1
+  18:7 hover: ```jul ( first: Any second: Any ) -> Boolean ``` Liefert true, wenn die beiden Werte gleich sind. Li...
+  18:7 definition: jul-core-lib:/core-lib.jul:352:1
+  18:7 completion: n=47 List,And,Or
+  18:7 signatureHelp: ( first: Any second: Any ) -> Boolean param=1
+  19:2 hover: ```jul ( message: Text condition: Boolean ) ```
+  19:2 definition: kein
+  19:2 completion: n=142 aggregateRecursive,testValues,true
+  19:2 signatureHelp: ( message: Text condition: Boolean ) -> Empty param=0
+  20:1 hover: ```jul ( name: Text callback: () :> Empty ) ```
+  20:1 definition: kein
+  20:1 completion: n=143 () =>,aggregateRecursive,testValues
+  20:1 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
 
 === core-lib/crash/crash.jul
 symbols

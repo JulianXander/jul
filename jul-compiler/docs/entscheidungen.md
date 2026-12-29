@@ -21,6 +21,21 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Verworfen: bei gleichwertigen Optionen die vertrautere Schreibweise nehmen,** weil LLMs JUL kaum kennen und Ungewohntes
   Tokens kostet. Der Nachteil schwindet mit mehr JUL-Code im Training, die Schreibweise bliebe dauerhaft.
 
+## Eine unbewiesene Stelle ist ein Fehler (29.12.2026)
+
+- **Angenommen** (umgesetzt). JUL5010 (Typ nicht beweisbar) und JUL5011 (Aufruf eines `Any`-Werts) sind Fehler, für jedes Ziel.
+  Die Option `warnUnknown` entfällt.
+- **Begründung:** Zur Laufzeit wird an diesen Stellen nichts geprüft. In JS rechnet ein falscher Wert still weiter, nativ würde ein Text
+  als Zahl gelesen. Der Ausweg kostet nur Schreibaufwand: eine Verzweigung, im unmöglichen Zweig `crash`.
+- **Bestand:** yugioh hatte keine solche Stelle, `jul-examples` zwei. Damit der Ausweg überall geht, beweist der Checker jetzt auch
+  `Concat` gegen `Concat`, wenn jeder Teil in den an seiner Stelle passt.
+- **Gebaut wird weiter,** wie bei jedem anderen Fehler. Nur `jul check` und der Exit-Code ändern sich.
+- **Weiter geglaubt** werden die Rückgabetypen importierter TypeScript-Funktionen.
+- **Verworfen: nur für native ein Fehler.** Dasselbe Programm wäre je nach Ziel richtig oder falsch, und Pakete für JS wären nativ
+  nicht brauchbar.
+- **Verworfen: die Option behalten.** Abgeschaltet verschweigt sie Lücken, und eine Einstellung im eigenen Projekt sagt nichts über
+  den Code eines Pakets.
+
 ## `crash` statt `assume` (29.12.2026)
 
 - **Angenommen** (umgesetzt, `assume` gibt es nicht mehr). `crash(message)` bricht das Programm ab und kehrt nie zurück, sein Rückgabetyp ist der leere
@@ -269,7 +284,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   Constant Folding sie weg. Verglichen wird mit dem Rückgabetyp, in den die Typen genau dieser Argumente eingesetzt
   sind: Nur so fallen Fehler in bedingten und offenen Typen auf. Die Prüfung liest den Typ des Checkers selbst statt
   über sein Laufzeitobjekt, weil Längen und offene Rechnungen keines haben, und antwortet dreiwertig. Eine unbewiesene
-  Stelle (JUL5010) zählt wie ein Fehler.
+  Stelle (JUL5010) ist ein Fehler.
 - **Gate und Skript:** In der Suite laufen 150 Programme mit festem Seed (0,4 s), sie sichern den Stand. Neue Fehler findet nur
   die Suche mit vielen Programmen und neuen Seeds, deshalb gibt es sie als Skript wie den Fuzzer.
 - **Verworfen:** nur vorhandene Beispiele ausführen (findet Kombinationen, an die schon jemand gedacht hat) und nur
@@ -293,7 +308,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   `List(Integer)` blieb `List(Integer)`.
 - **Es gilt:** `index` hat den Typ `And(PositiveInteger Not(GreaterInteger(length(values))))`, die Länge bleibt
   gleich. Angehängt wird mit `[...values x]`. Ein sicher falscher Index ist ein Fehler am Argument, ein
-  unbewiesener eine Warnung (JUL5010). `values` ist `List(Any)`: Auf einer leeren Liste gibt es keinen gültigen
+  unbewiesener ebenso (JUL5010). `values` ist `List(Any)`: Auf einer leeren Liste gibt es keinen gültigen
   Index, der Fehler zeigt so auf die Liste. Die Laufzeit prüft nichts, wie bei `modulo`.
 - **Warum nicht wie `getElement`:** Beim Lesen heißt Empty „hier steht nichts“. Beim Schreiben gibt es kein
   Ergebnis, das für einen falschen Index richtig wäre.

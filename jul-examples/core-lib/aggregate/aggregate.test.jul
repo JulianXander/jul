@@ -15,7 +15,6 @@ test(
 				0
 				(acc val) => acc.add(val)
 				1
-				0
 			).equal(6)
 		)
 )

@@ -290,7 +290,7 @@ describe('TypeScript Parser', () => {
 			const folder = resolve('/typescript-parser-test');
 			const mainPath = join(folder, 'main.test.jul');
 			const main = loadFile(mainPath, {}, createInMemoryHost({
-				[mainPath]: '(f) = import(§./util.ts§)\ng = (texts: Or([] List(Text))) =>\n\tf(texts.map((value) => 1))\nh = (deck: [main: Or([] List(Text))]) =>\n\tg(deck/main)\nsource: [main: Or([] List(Text))] = runJs(§1§)\nresult = h(source)',
+				[mainPath]: '(f) = import(§./util.ts§)\ng = (texts: Or([] List(Text))) =>\n\tf(texts.map((value) => 1))\nh = (deck: [main: Or([] List(Text))]) =>\n\tg(deck/main)\nsource: [main: Or([] List(Text))] = [main = [§a§]]\nresult = h(source)',
 				[join(folder, 'util.ts')]: 'export function f<T>(a: T[] | undefined): T[] | undefined { return a; }',
 			})) as ParsedFile;
 			expect(main.checked?.errors).to.deep.equal([]);
@@ -304,7 +304,7 @@ describe('TypeScript Parser', () => {
 			const folder = resolve('/typescript-parser-test');
 			const mainPath = join(folder, 'main.test.jul');
 			const main = loadFile(mainPath, {}, createInMemoryHost({
-				[mainPath]: '(f) = import(§./util.ts§)\nsource: Dictionary(Integer) = runJs(§1§)\nresult = f(source §a§)',
+				[mainPath]: '(f) = import(§./util.ts§)\nsource: Dictionary(Integer) = [a = 1]\nresult = f(source §a§)',
 				[join(folder, 'util.ts')]: 'export function f<T>(a: { [key: string]: T; } | undefined, key: string): { [key: string]: T; } | undefined { return a; }',
 			})) as ParsedFile;
 			expect(main.checked?.errors).to.deep.equal([]);

@@ -190,12 +190,13 @@ var $$m0 = _createFunction(
  * der Funktion f: das _createFunction mit den Parametertypen dahinter ist hier nicht Gegenstand
  * und würde jeden Fall aufblähen.
  */
-function emitCheckedFunctionBody(code: string, options: EmitOptions = {}): string {
+/** expectedErrors: Der Emitter muss auch bei Fehlern gültiges JS liefern. */
+function emitCheckedFunctionBody(code: string, options: EmitOptions = {}, expectedErrors: ErrorCode[] = []): string {
 	const parsed = parseCode(code, 'dummy.jul');
 	checkTypes(parsed, {});
 	const checked = parsed.checked!;
 	const errors = checked.errors.filter(error => errorInfos[error.code].severity === 'error');
-	expect(errors.map(error => error.message)).to.deep.equal([]);
+	expect(errors.map(error => error.code)).to.deep.equal(expectedErrors);
 	const compiled = syntaxTreeToJs(parsed.checkResult!, checked.expressions!, standaloneModule, 'dummy.jul', { ...options, sourceCode: code });
 	const functionStart = compiled.indexOf('const f = (');
 	const bodyStart = compiled.indexOf(' => {', functionStart) + ' => {'.length;
@@ -1018,8 +1019,8 @@ f = (x: Phase) =>
 	});
 });
 
-const expectCallEmit = reportAtCaller((code: string, bodyJs: string) => {
-	expect(emitCheckedFunctionBody(code)).to.equal(bodyJs);
+const expectCallEmit = reportAtCaller((code: string, bodyJs: string, expectedErrors: ErrorCode[] = []) => {
+	expect(emitCheckedFunctionBody(code, {}, expectedErrors)).to.equal(bodyJs);
 });
 
 describe('Emitter Integer-Arithmetik mit Typinformation', () => {
@@ -1047,7 +1048,7 @@ describe('Emitter Integer-Arithmetik mit Typinformation', () => {
 		expect(emitCheckedFunctionBody(`f = (a: Integer b: Rational) => add(a b)`)).to.contain('add(');
 	});
 	it('Rückfall: Any-Operand bleibt beim Runtime-Aufruf', () => {
-		expect(emitCheckedFunctionBody(`f = (a: Integer b) => add(a b)`)).to.contain('add(');
+		expect(emitCheckedFunctionBody(`f = (a: Integer b) => add(a b)`, {}, [ErrorCode.typeNotProven])).to.contain('add(');
 	});
 	it('Rückfall: Spread bleibt beim Runtime-Aufruf', () => {
 		expect(emitCheckedFunctionBody(`f = (a: List(Integer)) => add(...a)`)).to.contain('add(');
@@ -1079,7 +1080,7 @@ describe('Emitter Float-Arithmetik mit Typinformation', () => {
 		expect(emitCheckedFunctionBody(`f = (a: List(Float)) => addFloat(...a)`)).to.contain('addFloat(');
 	});
 	it('Rückfall: Any-Operand bleibt beim Runtime-Aufruf', () => {
-		expect(emitCheckedFunctionBody(`f = (a: Float b) => addFloat(a b)`)).to.contain('addFloat(');
+		expect(emitCheckedFunctionBody(`f = (a: Float b) => addFloat(a b)`, {}, [ErrorCode.typeNotProven])).to.contain('addFloat(');
 	});
 });
 
@@ -1214,7 +1215,7 @@ f = (x: Integer) =>
 		return g(
 			1,
 			2,
-		)`);
+		)`, [ErrorCode.callOfAny]);
 	});
 	it('Builtin wird direkt aufgerufen', () => {
 		expectCallEmit(`f = (x: Integer) =>
@@ -2056,7 +2057,7 @@ describe('Emitter Tail-Call-Optimierung', () => {
 		expect(runEmitted(code, 'result')).to.equal(0);
 	});
 	it('ein Aufruf außerhalb der Tail-Position bleibt Rekursion', () => {
-		expect(emitCheckedFunctionBody(`f = (n: Integer) =>
+		expect(emitCheckedFunctionBody(`f = (n: Integer) :> Integer =>
 	n ?
 		[0] => 0
 	add(1 f(subtract(n 1)))`)).to.not.contain('while');
@@ -2261,7 +2262,7 @@ describe('Emitter exists als Schleife', () => {
 		expect(runEmitted(code, 'result')).to.equal(true);
 	});
 	it('ein Callback als Wert bleibt ein Funktionsaufruf', () => {
-		const code = `${listOf3}\nisTwo = (value) => equal(value 2)\nresult = exists(values isTwo)`;
+		const code = `${listOf3}\nisTwo = (value: Integer) => equal(value 2)\nresult = exists(values isTwo)`;
 		const js = emitChecked(code);
 		expect(js).to.not.contain('_listValues');
 		expect(runEmitted(code, 'result')).to.equal(true);
@@ -2324,7 +2325,7 @@ describe('Emitter filter, map und filterMap als Schleife', () => {
 		expect(runEmitted(code, 'result')).to.deep.equal([5, 7]);
 	});
 	it('ein Callback als Wert bleibt ein Funktionsaufruf', () => {
-		const code = `${listOf3}\ninc = (value) => add(value 1)\nresult = map(values inc)`;
+		const code = `${listOf3}\ninc = (value: Integer) => add(value 1)\nresult = map(values inc)`;
 		expect(emitChecked(code)).to.not.contain('_listValues');
 		expect(runEmitted(code, 'result')).to.deep.equal([2, 3, 4]);
 	});
@@ -2396,7 +2397,7 @@ describe('Emitter all, findFirst und aggregate als Schleife', () => {
 		expect(runEmitted(code, 'result')).to.equal(6);
 	});
 	it('aggregate mit Callback als Wert bleibt ein Funktionsaufruf', () => {
-		const code = `${listOf3}\nsum = (accumulator value) => add(accumulator value)\nresult = values.aggregate(Rational 0 sum)`;
+		const code = `${listOf3}\nsum = (accumulator: Rational value: Integer) => add(accumulator value)\nresult = values.aggregate(Rational 0 sum)`;
 		expect(emitChecked(code)).to.not.contain('_listValues');
 		expect(runEmitted(code, 'result')).to.equal(6);
 	});
@@ -2780,6 +2781,12 @@ describe('Emitter mit Fehlern im Code', () => {
 	});
 	it('import als Wert', () => {
 		expect(emitWithErrors('x = import')).to.equal('const x = undefined;\nvar $$m0 = { x };');
+	});
+	it('Definition ohne Wert mit reserviertem Namen', () => {
+		expectValidJs('false = ');
+	});
+	it('Definition, Parameter und Feld mit dem Namen eines Boolean', () => {
+		expectValidJs('true = 1\nf = (false: Integer) => false\n(true) = [1]\nlog(true)');
 	});
 	it('Destructuring ohne Wert', () => {
 		expect(emitWithErrors('(a b) = ')).to.equal('const a = undefined;\nconst b = undefined;\nvar $$m0 = {};');

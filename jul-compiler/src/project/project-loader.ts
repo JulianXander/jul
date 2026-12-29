@@ -18,7 +18,7 @@ import { createModuleResolver, ModuleResolver, Platform } from './module-resolve
  * Schutz vor Riesendateien (z.B. generierter Code oder große JSON-Daten): Eine größere Quelle
  * liefert beim Importeur Any statt ihres Typs. Eine Grenze für CLI und Language Server, sonst
  * kennt der eine den Typ und der andere nicht, und eine Meldung käme nur in einem von beiden. Der Language Server lädt Dateien darüber gar nicht erst, die CLI lädt sie für den
- * Emit. Die Grenze muss über echten Quelldateien liegen: Any erzeugt beim Importeur Folgewarnungen
+ * Emit. Die Grenze muss über echten Quelldateien liegen: Any erzeugt beim Importeur Folgefehler
  * (typeNotProven).
  */
 export const maxTypedFileSize = 1000000;

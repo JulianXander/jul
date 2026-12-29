@@ -3137,6 +3137,10 @@ function referenceToJs(reference: ParseReference): string {
 		return 'undefined';
 	}
 	const name = reference.name.name;
+	if (name === 'true' || name === 'false') {
+		// Die einzigen Builtins, die im JS ein Literal sind. Eine eigene Definition dieses Namens ist ein Fehler (JUL3203).
+		return name;
+	}
 	const nameJs = escapeReservedJsVariableName(name);
 	// Die Selbstreferenz eines rekursiven Typs würde ausgewertet, bevor die Konstante fertig ist.
 	return isEvaluatedDuringOwnDefinition(reference, name)

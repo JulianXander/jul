@@ -468,7 +468,7 @@ export function initCoreLib(code: string, functionLiteralToJs: FunctionLiteralTo
 		filePath: '',
 		referenceIndex: undefined,
 		onProgress: undefined,
-		warnUnknown: false,
+		requiresProof: false,
 		reportBranchingFallback: false,
 	});
 	builtInSymbols = syntax.symbols;
@@ -1091,13 +1091,6 @@ export interface CheckOptions {
 	 */
 	readonly onProgress?: () => void;
 	/**
-	 * Ob für diese Datei ein unknown an einer meldenden Stelle (Definition mit Typ, Argument,
-	 * Rückgabewert) als Warnung typeNotProven gemeldet wird. Fehlt die Funktion, wird nicht gemeldet.
-	 * Eine Funktion statt eines Werts, weil der Language Server mehrere Projekte mit je eigener
-	 * jul-config.yaml hält.
-	 */
-	readonly warnUnknown?: (filePath: string) => boolean;
-	/**
 	 * Ob ein branching, das zur Laufzeit beim vollen Typcheck bleibt, als Hinweis branchingFallback
 	 * gemeldet wird. Gesetzt vom Language Server und von der CLI mit --hints: Ohne Ausgabe der
 	 * Hinweise zahlen Build und Tests so nichts dafür.
@@ -1151,9 +1144,8 @@ export function checkTypes(
 		filePath: document.filePath,
 		referenceIndex: referenceIndex,
 		onProgress: onProgress,
-		warnUnknown: !isCoreLibPath(document.filePath)
-			&& !isTypeScriptFile(document.filePath)
-			&& !!options.warnUnknown?.(document.filePath),
+		requiresProof: !isCoreLibPath(document.filePath)
+			&& !isTypeScriptFile(document.filePath),
 		reportBranchingFallback: reportBranchingFallback,
 	});
 	if (extname(document.filePath) === Extension.jul
@@ -1370,10 +1362,10 @@ interface CheckContext {
 	/** Siehe CheckOptions. */
 	readonly onProgress: (() => void) | undefined;
 	/**
-	 * Ob ein unknown an einer meldenden Stelle als Warnung gemeldet wird: nur für .jul-Dateien des
+	 * Ob ein unknown an einer meldenden Stelle (Definition mit Typ, Argument, Rückgabewert) ein Fehler ist: nur für .jul-Dateien des
 	 * Projekts, nicht für die core-lib und nicht für TS/JS, deren Rumpf nur ein Artefakt des Parsers ist.
 	 */
-	readonly warnUnknown: boolean;
+	readonly requiresProof: boolean;
 	/** Siehe CheckOptions, nur für .jul-Dateien des Projekts. */
 	readonly reportBranchingFallback: boolean;
 }
@@ -2756,7 +2748,7 @@ function inferType(
 			// _branch (runtime.ts) gibt Error zurück, wenn kein branch matcht. Das gehört nur
 			// dann nicht in den Typ, wenn beweisbar kein Wert von args durchrutschen kann.
 			// Nicht entscheidbar zählt als nicht exhaustiv - lieber Error zu viel im Typ als ein
-			// unsound weggelassenes Error (Prinzip Freiheit).
+			// unsound weggelassenes Error (Prinzip Korrektheit).
 			const isExhaustive = isCoverageExhausted(coverage);
 			const rawType = createNormalizedUnionType(
 				isExhaustive
@@ -3246,9 +3238,9 @@ function inferType(
 				};
 			}
 			const isFunction = checkIsFunction(checkContext.result, functionExpression, ErrorCode.valueIsNotFunction, 'Expected a function to call.', errors);
-			// Wie typeNotProven nur mit warnUnknown. Ein rekursiver Aufruf sieht den eigenen Typ erst nach
+			// Wie typeNotProven nur, wo ein Beweis verlangt ist. Ein rekursiver Aufruf sieht den eigenen Typ erst nach
 			// dem Rumpf: bis dahin ist er Any, aber nicht unsicher.
-			if (checkContext.warnUnknown
+			if (checkContext.requiresProof
 				&& isUntyped(getTypeInfo(checkContext.result, functionExpression)!.type)
 				&& !(functionExpression.type === 'reference'
 					&& isSelfReference(functionExpression, functionExpression.name.name))) {
@@ -6158,11 +6150,10 @@ function getArgValueExpressions(args: BracketedExpression): (ParseValueExpressio
 	}
 }
 
-//#region Warnung bei unknown
+//#region Fehler bei unknown
 
 /**
- * Meldet ein unknown an einer meldenden Stelle als Warnung. Die Prüfung selbst bleibt unverändert:
- * unknown ist weiter zulässig, es wird nur sichtbar.
+ * Meldet ein unknown an einer meldenden Stelle: Der Wert könnte passen, bewiesen ist es nicht.
  */
 function reportUnknown(
 	assignability: TypeAssignability,
@@ -6172,7 +6163,7 @@ function reportUnknown(
 	target: CompileTimeType,
 	position: Positioned,
 ): void {
-	if (!checkContext.warnUnknown
+	if (!checkContext.requiresProof
 		|| assignability.assignable !== 'unknown') {
 		return;
 	}
@@ -6195,7 +6186,7 @@ Can not prove that ${sourceText} is assignable to ${targetText}.`,
 	});
 }
 
-//#endregion Warnung bei unknown
+//#endregion Fehler bei unknown
 
 //#region Schreibweise
 

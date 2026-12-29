@@ -3,7 +3,7 @@ import { dirname, join } from 'path';
 import { BuildTarget, compileProject } from './build.js';
 import { testProject } from './test-runner.js';
 import { listTodos } from './todo.js';
-import { defaultWarnUnknown, JulCompilerConfiguration, parseConfig } from './config.js';
+import { JulCompilerConfiguration, parseConfig } from './config.js';
 import { executingDirectory, readTextFile } from '../node-util.js';
 
 interface PackageJson {
@@ -178,7 +178,6 @@ try {
 				join(rootFolder, config.entryFilePath),
 				targets,
 				command === 'check',
-				config.warnUnknown ?? defaultWarnUnknown,
 				config.checkAssertions ?? false,
 				!!optionValues['--hints'],
 			);
@@ -187,7 +186,6 @@ try {
 		case 'test': {
 			const { rootFolder, targets, config } = loadConfig(optionValues['--config']?.[0]);
 			await testProject(rootFolder, targets, {
-				warnUnknown: config.warnUnknown ?? defaultWarnUnknown,
 				files: optionValues['--file'],
 				names: optionValues['--name'],
 				reportPath: optionValues['--report']?.[0],

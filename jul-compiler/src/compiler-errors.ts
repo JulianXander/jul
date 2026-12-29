@@ -361,7 +361,6 @@ export enum ErrorCode {
 	/**
 	 * Der Checker kann nicht beweisen, dass ein Wert zu seinem Ziel passt, und kann es auch nicht
 	 * widerlegen (Definition mit Typ, Argument, Rückgabewert): Es kann zur Laufzeit schiefgehen.
-	 * Ein Versuch, über die Config abschaltbar (warnUnknown).
 	 */
 	typeNotProven = 5010,
 	/**
@@ -576,8 +575,8 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.destructuringAsResult]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.nativeOutsideCoreLib]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.definitionTypeMismatch]: { type: 'type', severity: 'error' },
-	[ErrorCode.typeNotProven]: { type: 'type', severity: 'warning' },
-	[ErrorCode.callOfAny]: { type: 'type', severity: 'warning' },
+	[ErrorCode.typeNotProven]: { type: 'type', severity: 'error' },
+	[ErrorCode.callOfAny]: { type: 'type', severity: 'error' },
 	[ErrorCode.destructuringFieldTypeMismatch]: { type: 'type', severity: 'error' },
 	[ErrorCode.typeGuardIsNotType]: { type: 'type', severity: 'error' },
 	[ErrorCode.dictionaryTypeSpreadNotRecord]: { type: 'type', severity: 'error' },

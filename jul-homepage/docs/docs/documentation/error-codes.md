@@ -1796,36 +1796,40 @@ d = [age = 36 ...numbers]    # Fehler
 
 ### JUL5010 — Typ nicht beweisbar {#jul5010}
 
-`type` · `warning` · `Definition type can not be verified.` bzw. `Argument type can not be verified.` bzw. `Return type can not be verified.`
+`type` · `error` · `Definition type can not be verified.` bzw. `Argument type can not be verified.` bzw. `Return type can not be verified.`
 
 Der Checker kann weder beweisen noch widerlegen, dass ein Wert zu seinem Ziel passt. Zur Laufzeit
 kann es deshalb schiefgehen. Geprüft werden Definitionen mit TypeGuard, Argumente und Rückgabewerte.
 Die Meldung nennt den Typ des Werts und das Ziel.
 
 ```jul
-f = (a: Any) :> Text => a        # Warnung: Any lässt sich nicht an Text beweisen
+f = (a: Any) :> Text => a        # Fehler: Any lässt sich nicht an Text beweisen
 g = (t: Text) => t
-h = (a: Any) => g(a)             # Warnung
-k = (a: Any) => log(a)           # keine Warnung: log nimmt Any
+h = (a: Any) => g(a)             # Fehler
+k = (a: Any) => log(a)           # ok: log nimmt Any
 ```
 
-Keine Warnung gibt es in TypeScript- und JavaScript-Dateien. Abschalten lässt sie sich in der
-`jul-config.yaml`:
+Eine Verzweigung beweist den Typ. Ist der andere Fall ausgeschlossen, bricht `crash` dort ab:
 
-```yaml
-warnUnknown: false
+```jul
+h = (a: Any) =>
+	a ?
+		[Text] => g(a)
+		() => crash(§a is not a Text§)
 ```
+
+In TypeScript- und JavaScript-Dateien gibt es diese Meldung nicht.
 
 ### JUL5011 — Aufruf eines Any-Werts {#jul5011}
 
-`type` · `warning` · `Calling a value of type Any is unsafe: it is not known to be a function.`
+`type` · `error` · `Calling a value of type Any is unsafe: it is not known to be a function.`
 
 Ein Wert vom Typ `Any` wird aufgerufen. Es steht nicht fest, dass er eine Funktion ist, der Aufruf
-kann zur Laufzeit scheitern. Wie JUL5010 nur mit `warnUnknown`.
+kann zur Laufzeit scheitern.
 
 ```jul
-f = (g: Any) => g(1)            # Warnung
-h = (g: (a: Integer) -> Integer) => g(1)    # keine Warnung
+f = (g: Any) => g(1)                        # Fehler
+h = (g: (a: Integer) -> Integer) => g(1)    # ok
 ```
 
 Benannte Argumente an einen `Any`-Wert gehen der Reihe nach an die Funktion, die Namen entfallen:

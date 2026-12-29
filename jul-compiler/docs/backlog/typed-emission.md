@@ -27,7 +27,7 @@ es auch die benannten, `_callFunction` und `assignArgs` gibt es nicht mehr.
   Reihenfolge wie in Python, C# und Kotlin": Sie brauchte `params` an jeder Closure (die Laufzeit musste nach Namen
   zuordnen) oder Temporaries, damit die Auswertung in geschriebener Reihenfolge blieb, und nirgends in yugioh
   oder den Beispielen wurde sie gebraucht. Ein Spread in der Argumentliste ist nur noch mit einer List zulässig
-  (JUL2502), ein Dictionary hat keine Reihenfolge. Der Aufruf eines `Any`-Werts bekommt eine Warnung (JUL5011),
+  (JUL2502), ein Dictionary hat keine Reihenfolge. Der Aufruf eines `Any`-Werts ist ein Fehler (JUL5011),
   benannte Argumente gehen dort der Reihe nach, ohne Namen.
 - Reihenfolge der Umsetzung: erst Branching, dann benannte Argumente.
 

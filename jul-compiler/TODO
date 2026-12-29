@@ -7,8 +7,7 @@
 	-record mit union-feld gegen union von records: [kind = x] mit x: Or(1 §b§) gegen Or([kind: 1] [kind: §b§]) passt in keinen zweig allein, als ganzes schon, und meldet einen falschen fehler
 	-unknown-meldungen zeigen die schranken, außer sie passen schon zueinander, dann die namen (upperBoundsFit). am aufruf steht so weiter kind: Not(Never) statt des geschriebenen typs
 	-eine union als quelle wiederholt gleiche detailzeilen in der meldung („Can not assign 0 to GreaterInteger(0).“ zweimal in and-with-placeholder-in-signature-is-not-resolved, ebenso range-unknown-start-is-no-strict-lower-bound)
-	-ein zugriff auf eine typ-eigenschaft als wert hat den typ Any statt Type: And(Or(1 2) TypeOf(p)/ReturnType) in einer signatur warnt JUL5010 („Can not prove that [TypeOf(Or(1 2)) Any] is assignable to (...ChoiceTypes: List(Type))“)
-	-jul-examples/core-lib/aggregate: der arm => curr hat nichts mit dem rückgabetyp TypeOf(fn)/ReturnType zu tun (echter fund, JUL5010)
+	-ein zugriff auf eine typ-eigenschaft als wert hat den typ Any statt Type: And(Or(1 2) TypeOf(p)/ReturnType) in einer signatur meldet fälschlich JUL5010 („Can not prove that [TypeOf(Or(1 2)) Any] is assignable to (...ChoiceTypes: List(Type))“)
 -addDate kann über den bereich von Date hinausrechnen (addDate(currentDate() 1000000)): das ergebnis ist ein ungültiges datum, und toIsoDateText wirft darauf einen RangeError. entscheiden, ob addDate Or(Date Error) liefert
 -berechneter wert als branch-kopf: [a.multiply(2)] => 0 [a.multiply(3)] => 1 meldet den zweiten zweig und den rest fälschlich als unerreichbar (JUL5152). readValueAsType liest einen bedingten typ (conditional) als ganze menge statt als einen unbekannten wert. das erzeugte js stimmt
 -gebundene und freie parameter-referenzen (docs/entscheidungen.md, Gebundene und freie Parameter-Referenzen), offen:
@@ -71,7 +70,7 @@
 	-optional jul format [--write] in der cli
 	-nach demselben muster: JUL1104 windows-zeilenende (\r entfernen), JUL1103 leerzeichen-einrückung (fehler trägt expectedIndent, durch tabs ersetzen), imports sortieren (docs/backlog/imports-sortieren.md)
 	-kommentar- und leerzeilen zwischen den folgezeilen einer einzeiligen klammerliste parst der parser nicht wieder her, dort bleibt es bei JUL1110
--multi target compilation paradigm: die Ziele stehen in der Config (targets, Pflicht, platform node/browser), der Sprachteil fehlt noch
+-multi target compilation paradigm (entwurf: docs/backlog/ziele-und-importe.md): die Ziele stehen in der Config (targets, Pflicht, platform node/browser), der Sprachteil fehlt noch
 	-branching über target im jul code, exhaustiveness checks
 	-target spezifische libs, dürfen nur in branches des richtigen targets importiert/benutzt? werden
 	-solange nur ein target, darf die target lib überall importiert und benutzt werden

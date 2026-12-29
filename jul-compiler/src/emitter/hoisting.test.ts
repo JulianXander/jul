@@ -42,7 +42,7 @@ function compileF(code: string): { js: string; run: Run; } {
 
 describe('Emitter Vorziehen aus Ausdrücken: Reihenfolge der Auswertung', () => {
 	it('ein Aufruf vor einem vorgezogenen branching läuft vor ihm', () => {
-		const { js, run } = compileF(`f = (say: Any x: Or([] Text)) =>
+		const { js, run } = compileF(`f = (say: (value: Integer) :> Integer x: Or([] Text)) =>
 	add(
 		say(1)
 		x ?
@@ -54,7 +54,7 @@ describe('Emitter Vorziehen aus Ausdrücken: Reihenfolge der Auswertung', () => 
 		expect(run(undefined)).to.deep.equal({ result: 4, said: [1, 3] });
 	});
 	it('ein Aufruf vor einer vorgezogenen Listenschleife läuft vor ihr', () => {
-		const { js, run } = compileF(`f = (say: Any xs: List(Integer)) =>
+		const { js, run } = compileF(`f = (say: (value: Integer) :> Integer xs: List(Integer)) =>
 	add(
 		say(1)
 		xs.map((value) => say(value)).length()
@@ -63,7 +63,7 @@ describe('Emitter Vorziehen aus Ausdrücken: Reihenfolge der Auswertung', () => 
 		expect(run([5, 6])).to.deep.equal({ result: 3, said: [1, 5, 6] });
 	});
 	it('das Argument eines branchings läuft vor den Aufrufen in seinen Armen und nach den Aufrufen davor', () => {
-		const { run } = compileF(`f = (say: Any) =>
+		const { run } = compileF(`f = (say: (value: Integer) :> Integer) =>
 	add(
 		say(1)
 		say(2) ?
@@ -76,7 +76,7 @@ describe('Emitter Vorziehen aus Ausdrücken: Reihenfolge der Auswertung', () => 
 
 describe('Emitter Vorziehen aus Ausdrücken: bedingt ausgewertete Positionen', () => {
 	it('and: ein vorgezogener zweiter Operand läuft nur, wenn der erste wahr ist', () => {
-		const { js, run } = compileF(`f = (say: Any x: Or([] Text) first: Boolean) =>
+		const { js, run } = compileF(`f = (say: (value: Boolean) :> Boolean x: Or([] Text) first: Boolean) =>
 	say(first).and(
 		x ?
 			(t: Text) => say(true)
@@ -88,7 +88,7 @@ describe('Emitter Vorziehen aus Ausdrücken: bedingt ausgewertete Positionen', (
 		expect(run(undefined, true)).to.deep.equal({ result: false, said: [true, false] });
 	});
 	it('or: ein vorgezogener zweiter Operand läuft nur, wenn der erste falsch ist', () => {
-		const { js, run } = compileF(`f = (say: Any x: Or([] Text) first: Boolean) =>
+		const { js, run } = compileF(`f = (say: (value: Boolean) :> Boolean x: Or([] Text) first: Boolean) =>
 	say(first).or(
 		x ?
 			(t: Text) => say(true)
@@ -100,7 +100,7 @@ describe('Emitter Vorziehen aus Ausdrücken: bedingt ausgewertete Positionen', (
 	});
 	it('ein vorgezogener Ausdruck in einem Arm läuft nur, wenn der Arm gewählt wird', () => {
 		const { js, run } = compileF(`g = (v: Any) => v
-f = (say: Any x: Or([] Text) n: Integer) =>
+f = (say: (value: Integer) :> Integer x: Or([] Text) n: Integer) =>
 	g(
 		n ?
 			[0] => say(0)
@@ -116,7 +116,7 @@ f = (say: Any x: Or([] Text) n: Integer) =>
 	});
 	it('ein Aufruf in einem einfachen Arm der ?:-Kette läuft nur, wenn der Arm gewählt wird', () => {
 		const { run } = compileF(`g = (v: Any) => v
-f = (say: Any x: Or([] Text)) =>
+f = (say: (value: Integer) :> Integer x: Or([] Text)) =>
 	g(
 		x ?
 			[Empty] => say(1)

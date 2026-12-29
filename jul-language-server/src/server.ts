@@ -31,7 +31,7 @@ import { URI } from 'vscode-uri';
 import { isCoreLibPath } from 'jul-compiler/out/parser/parser.js';
 // Prüft beim Laden die core-lib und setzt TypeScript, vor dem ersten loadFile.
 import { coreLibPath } from 'jul-compiler/out/project/node-host.js';
-import { readPlatforms, readWarnUnknown } from 'jul-compiler/out/cli/config.js';
+import { readPlatforms } from 'jul-compiler/out/cli/config.js';
 import { isFile } from 'jul-compiler/out/node-util.js';
 import { loadFile, maxTypedFileSize, ProjectHost, recheckFile } from 'jul-compiler/out/project/project-loader.js';
 import { CompilerErrorSeverity, ErrorCode, errorInfos } from 'jul-compiler/out/compiler-errors.js';
@@ -400,10 +400,8 @@ const projectHost: ProjectHost = {
 		return { type: 'code', code: code };
 	},
 	fileExists: isFile,
-	// Wie warnUnknown aus der jul-config.yaml der Datei.
-	platforms: readPlatforms,
 	// Die jul-config.yaml der Datei entscheidet, der Server hält mehrere Projekte.
-	warnUnknown: readWarnUnknown,
+	platforms: readPlatforms,
 	// Hinweise zeigt nur der Editor, deshalb rechnet nur der Server sie aus.
 	reportBranchingFallback: true,
 	referenceIndex: referenceIndex,

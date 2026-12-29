@@ -1,7 +1,7 @@
 import { getFileCheckResult, getTypeInfo } from '../src/checker/check-result.js';
 import { checkTypes, ParsedDocuments } from '../src/checker/checker.js';
 import { dereferenceArgumentTypesNested, resolveAlias, typeToString } from '../src/checker/type-algebra.js';
-import { ErrorCode, errorInfos } from '../src/compiler-errors.js';
+import { errorInfos } from '../src/compiler-errors.js';
 import { syntaxTreeToJs } from '../src/emitter/emitter.js';
 import { parseCode } from '../src/parser/parser.js';
 // Lädt die core-lib für den Checker
@@ -208,19 +208,19 @@ const runtimeValues = Object.values(runtime);
 /**
  * Prüft code, führt die zuletzt definierte Funktion `f` mit jedem Satz Argumente aus und vergleicht. Verglichen
  * wird mit dem Rückgabetyp, in den die Typen genau dieser Argumente eingesetzt sind, das ist die schärfste
- * Aussage, die der Typ über den Aufruf macht. Auch „kann nicht gezeigt werden“ (JUL5010) zählt als Fehler.
+ * Aussage, die der Typ über den Aufruf macht.
  */
 export function checkSoundness(code: string, argumentSets: TypedValue[][]): SoundnessResult {
 	const parsed = parseCode(code, 'soundness.jul');
 	const documents: ParsedDocuments = { [parsed.filePath]: parsed };
 	try {
-		checkTypes(parsed, documents, { warnUnknown: () => true });
+		checkTypes(parsed, documents);
 	}
 	catch (error) {
 		return createExceptionFinding('checkThrows', error);
 	}
 	const errors = [...parsed.syntax.errors, ...parsed.checked?.errors ?? []];
-	if (errors.some(error => errorInfos[error.code].severity === 'error' || error.code === ErrorCode.typeNotProven)) {
+	if (errors.some(error => errorInfos[error.code].severity === 'error')) {
 		return { state: 'rejected' };
 	}
 	const expressions = parsed.syntax.expressions!;

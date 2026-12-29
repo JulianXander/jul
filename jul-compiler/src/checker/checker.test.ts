@@ -71,10 +71,10 @@ const expectLastTypeString = reportAtCaller((code: string, typeString: string, e
  * Prüft den aufgelösten Rückgabetyp der ersten Definition, einer Funktion: Ihre Parameter stehen
  * dann für ihren deklarierten Typ, nicht für das Argument eines Aufrufs.
  */
-const expectResolvedReturnType = reportAtCaller((code: string, typeString: string) => {
+const expectResolvedReturnType = reportAtCaller((code: string, typeString: string, errorCodes: ErrorCode[] = []) => {
 	const parserResult = parseCode(code, 'dummy.jul');
 	checkTypes(parserResult, {});
-	expect(parserResult.checked?.errors).to.deep.equal([]);
+	expect(parserResult.checked?.errors.map(error => error.code)).to.deep.equal(errorCodes);
 	const functionType = asFunctionType(getTypeInfo(parserResult.checkResult!, parserResult.checked?.expressions?.[0])?.type);
 	expect(!!functionType, 'die erste Definition ist keine Funktion').to.equal(true);
 	if (functionType) {
@@ -92,14 +92,6 @@ const expectErrorCodes = reportAtCaller((code: string, errorCodes: ErrorCode[], 
 	checkTypes(parserResult, {});
 	expect(parserResult.checked?.errors.map(error => error.code)).to.deep.equal(errorCodes);
 	expectUsableJs(parserResult, code);
-});
-
-/** Mit warnUnknown wie die CLI: Ein Any oder ein unbewiesener Index zeigt sich nur als typeNotProven. */
-const expectErrorCodesWithUnknown = reportAtCaller((code: string, errorCodes: ErrorCode[]) => {
-	const parserResult = parseCode(code, 'dummy.jul');
-	expect(parserResult.syntax.errors).to.deep.equal([]);
-	checkTypes(parserResult, {}, { warnUnknown: () => true });
-	expect(parserResult.checked?.errors.map(error => error.code)).to.deep.equal(errorCodes);
 });
 
 /**
@@ -909,15 +901,14 @@ f = (flag: Boolean) =>
 	// Schnitt aus Any und dem Fakt [index: ...] darf daher nicht heißen, dass s nur
 	// noch dieses eine Feld hat - sonst gilt jedes andere Feld (hier boards) als Empty.
 	it('branch-narrowing-through-any-source-keeps-other-fields', () => {
-		expectCheck(`start: [boards: Integer index: Or([] Integer)] = [boards = 1 index = 1]
+		expectErrorCodes(`start: [boards: Integer index: Or([] Integer)] = [boards = 1 index = 1]
 s: Any = start
 _ = s/index ?
 	[Integer] => 0
 	() =>
-		boardsValue: Integer = s/boards`, {
-			errors: [],
-		});
+		boardsValue: Integer = s/boards`, [ErrorCode.typeNotProven]);
 	});
+
 	// Der Schnitt aus einem vollständig bekannten Typ und einem unvollständigen Fakt
 	// (aus der Verengung über einen Feldpfad) darf den vollständigen Typ nicht ersetzen.
 	// card/face wird auf §up§ verengt, das erzeugt für card den Fakt [face: §up§] mit
@@ -943,17 +934,16 @@ _ = card/face ?
 	// Branch-Narrowing auf einem Any-Ursprung ergibt And(Any Not(Integer)): ein unbekannter Wert,
 	// der nur kein Integer ist. Er bleibt so unwissend wie das Any davor. Not(Integer) allein hieße
 	// "alles außer Integer" und wäre keinem engeren Typ zuweisbar.
-	it('narrowed-not-type-from-any-source-is-not-checked', () => {
-		expectCheck(`combined: Any = []
+	it('narrowed-not-type-from-any-source-is-not-refuted', () => {
+		expectErrorCodes(`combined: Any = []
 _ = combined/index ?
 	[Integer] => 0
 	() =>
 		result: Or([] Integer) = combined/index
-		result`, {
-			errors: [],
-		});
+		result`, [ErrorCode.typeNotProven]);
 	});
-	// Gegenprobe zu narrowed-not-type-from-any-source-is-not-checked: Liegt das Ziel ganz im
+
+	// Gegenprobe zu narrowed-not-type-from-any-source-is-not-refuted: Liegt das Ziel ganz im
 	// Ausgeschlossenen, passt kein Wert hinein, auch wenn der Rest unbekannt ist.
 	it('narrowed-not-type-still-errors-when-target-is-subset-of-excluded', () => {
 		expectCheck(`combined: Any = []
@@ -1430,11 +1420,12 @@ f(§x§)`, {
 		});
 	});
 	// Ob ein beliebiger Integer gerade ist, weiß der Checker nicht. Das prüft die Laufzeit.
-	it('predicate-accepts-unknown-value-inside-parameter-type', () => {
-		expectCheck(`isEven = (n: Integer) => n.modulo(2).equal(0)
+	it('predicate-does-not-refute-value-inside-parameter-type', () => {
+		expectErrorCodes(`isEven = (n: Integer) => n.modulo(2).equal(0)
 f = (a: isEven) => a
-g = (n: Integer) => f(n)`);
+g = (n: Integer) => f(n)`, [ErrorCode.typeNotProven]);
 	});
+
 	// Ein Literal rechnet der Checker aus, wenn das Prädikat faltbar ist.
 	it('predicate-rejects-folded-constant', () => {
 		expectCheck(`isFive = (dividend: Integer) => dividend.modulo(5).equal(0)
@@ -1617,11 +1608,12 @@ f = (a: Integer) =>
 		});
 	});
 	// Unbekannte Reinheit ist keine Ablehnung, es wird dann nur nicht gefaltet.
-	it('predicate-with-unknown-purity-is-accepted', () => {
-		expectCheck(`f = (p: (x: Integer) :> Boolean v: Integer) =>
+	it('predicate-with-unknown-purity-is-allowed-as-type', () => {
+		expectErrorCodes(`f = (p: (x: Integer) :> Boolean v: Integer) =>
 	g = (a: p) => a
-	g(v)`);
+	g(v)`, [ErrorCode.typeNotProven]);
 	});
+
 	//#endregion Prädikate als Typ
 
 	//#region Not
@@ -2752,7 +2744,7 @@ f = (state: State) :> Integer =>
 		expectErrorCodes('f = (p: List(Integer)) :> List(Integer) => p.slice(1 p.length().subtract(1))', [ErrorCode.returnTypeMismatch]);
 	});
 	it('zero-can-be-the-length-of-a-maybe-empty-list', () => {
-		expectErrorCodes('f = (p: Or([] List(Integer)) x: 0) =>\n\tx ?\n\t\t[LengthOf(p)] => 1\n\t\t() => 2', []);
+		expectErrorCodes('f = (p: Or([] List(Integer)) x: 0) =>\n\tx ?\n\t\t[LengthOf(TypeOf(p))] => 1\n\t\t() => 2', []);
 	});
 	// Der Feldname eines Records ist nur vorhanden, wenn der Record es ist.
 	it('field-name-is-no-key-of-maybe-empty-record', () => {
@@ -2888,8 +2880,8 @@ f = (x: Or(Endless Integer) y: Endless) :> Integer =>
 
 	// Ein Zweig, den kein Wert erreicht, trägt keinen Wert bei, auch nicht über eine Rechnung mit Never.
 	it('unreachable-branch-with-access-adds-nothing', () => {
-		expectErrorCodesWithUnknown('f = (p: PositiveInteger) =>\n\td = p ?\n\t\t[§a§] => lastElement(p)\n\td/3', [ErrorCode.unreachableBranch, ErrorCode.dereferenceFailed]);
-		expectErrorCodesWithUnknown('f = (p: PositiveInteger) =>\n\td = p ?\n\t\t[§a§] => slice(p p/2 p/2)\n\td/3', [ErrorCode.unreachableBranch, ErrorCode.dereferenceFailed]);
+		expectErrorCodes('f = (p: PositiveInteger) =>\n\td = p ?\n\t\t[§a§] => lastElement(p)\n\td/3', [ErrorCode.unreachableBranch, ErrorCode.dereferenceFailed]);
+		expectErrorCodes('f = (p: PositiveInteger) =>\n\td = p ?\n\t\t[§a§] => slice(p p/2 p/2)\n\td/3', [ErrorCode.unreachableBranch, ErrorCode.dereferenceFailed]);
 	});
 
 	//#endregion Verzweigung über einen toten Zweig
@@ -2897,7 +2889,7 @@ f = (x: Or(Endless Integer) y: Endless) :> Integer =>
 	//#region Ganzzahliger Float gegen offene Grenze
 
 	it('whole-float-index-is-not-proven-within-length', () => {
-		expectErrorCodesWithUnknown('f = (p: And(Float PositiveInteger) q: List(Integer)) => setElement(q p p)', [ErrorCode.typeNotProven]);
+		expectErrorCodes('f = (p: And(Float PositiveInteger) q: List(Integer)) => setElement(q p p)', [ErrorCode.typeNotProven]);
 	});
 
 	//#endregion Ganzzahliger Float gegen offene Grenze
@@ -2948,7 +2940,7 @@ f = (x: Or(Endless Integer) y: Endless) :> Integer =>
 		expectErrorCodes(`f = (p: List(Integer)) => [...p b = 1]`, [ErrorCode.spreadTypeMismatch]);
 	});
 	it('Spread von Any in eine Liste ergibt eine Liste unbekannter Länge', () => {
-		expectResolvedReturnType('f = (p: Any) => [1 ...p]', 'List(Any)');
+		expectResolvedReturnType('f = (p: Any) => [1 ...p]', 'List(Any)', [ErrorCode.typeNotProven]);
 	});
 	it('das letzte Element einer Aneinanderreihung kann aus jeder Quelle kommen', () => {
 		expectErrorCodes(`f = (p: List(Text)) => lastElement([5 ...p])
@@ -3115,7 +3107,7 @@ f = (values: List(Text)) =>
 	// Rückgabetyp TypeOf(values)/ElementType wird dadurch über einen anderen Codepfad
 	// aufgelöst als in der Signatur-Variante oben.
 	it('generic-return-type-is-frozen-at-declaration-for-function-literal', () => {
-		expectCheck(`first = (values: List(Any)) :> TypeOf(values)/ElementType => runJs(§1§)
+		expectCheck(`first = (values: List(Any)) :> TypeOf(values)/ElementType => crash(§x§)
 g = (n: Integer) => n
 f = (values: List(Text)) =>
 	g(values.first())`, {
@@ -3664,14 +3656,12 @@ complete(value$)`, {
 	// Gegenprobe: eine List hat keine Positionen, jedes Element bekommt denselben Typ.
 	// Ohne Kenntnis der Quelle kann das Ergebnis auch leer sein.
 	it('map-over-unknown-source-may-be-empty', () => {
-		expectCheck('f = (s: Any) :> Integer => s.map((value) => [value])', {
-			errors: [
-				{
-					...integerReturnTypeMismatch('', 27, 52, 16),
-					message: 'Return type mismatch.\nCan not assign Empty to Integer.\nCan not assign List([Any]) to Integer.',
-				},
-			],
-		});
+		const parserResult = parseCode('f = (s: Any) :> Integer => s.map((value) => [value])', 'dummy.jul');
+		checkTypes(parserResult, {});
+		const errors = parserResult.checked!.errors;
+		expect(errors.map(error => error.code)).to.deep.equal([ErrorCode.typeNotProven, ErrorCode.returnTypeMismatch]);
+		expect(errors[1]!.message)
+			.to.equal('Return type mismatch.\nCan not assign Empty to Integer.\nCan not assign List([Any]) to Integer.');
 	});
 	// Im Rumpf hat ein Rest-Parameter seinen deklarierten Typ, wie jeder andere Parameter.
 	it('rest-parameter-has-declared-type-in-body', () => {
@@ -3728,14 +3718,12 @@ complete(value$)`, {
 	});
 	// Ohne Kenntnis der Quelle ist das Ergebnis trotzdem ein Dictionary, keine List.
 	it('map-dictionary-over-unknown-source-is-dictionary', () => {
-		expectCheck('f = (s: Any) :> Integer => s.mapDictionary((value) => [value])', {
-			errors: [
-				{
-					...integerReturnTypeMismatch('', 27, 62, 16),
-					message: 'Return type mismatch.\nCan not assign Empty to Integer.\nCan not assign Dictionary([Any]) to Integer.',
-				},
-			],
-		});
+		const parserResult = parseCode('f = (s: Any) :> Integer => s.mapDictionary((value) => [value])', 'dummy.jul');
+		checkTypes(parserResult, {});
+		const errors = parserResult.checked!.errors;
+		expect(errors.map(error => error.code)).to.deep.equal([ErrorCode.typeNotProven, ErrorCode.returnTypeMismatch]);
+		expect(errors[1]!.message)
+			.to.equal('Return type mismatch.\nCan not assign Empty to Integer.\nCan not assign Dictionary([Any]) to Integer.');
 	});
 	// Ein Schnitt aus Dictionary und Feldern bleibt ein Dictionary (jul-findings 64 in yugioh).
 	it('map-dictionary-over-intersection-is-dictionary', () => {
@@ -4715,8 +4703,9 @@ f = (l: Or([] List(Integer))) =>
 	// Der geschriebene Rückgabetyp nennt einen Wert, der erst zur Laufzeit feststeht (add(a 1) mit dem
 	// Parameter a). Ob add(a 2) darin liegt, ist nicht beweisbar, aber auch nicht widerlegt: keine Meldung.
 	it('return-type-with-bound-of-unknown-value-is-not-rejected', () => {
-		expectCheck(`f = (a: Integer) :> GreaterInteger(add(a 1)) => add(a 2)`);
+		expectErrorCodes(`f = (a: Integer) :> GreaterInteger(add(a 1)) => add(a 2)`, [ErrorCode.typeNotProven]);
 	});
+
 	// Spread eines Dictionary-Typs (Dictionary(X)) in ein Dictionary-Literal: Fund beim Verfolgen von
 	// yugioh cards: Any. Das Ergebnis war Any, der Wert hat aber den Typ Dictionary(X).
 	it('spread-of-dictionary-type-into-dictionary-literal', () => {
@@ -5249,8 +5238,9 @@ a(1)`);
 	});
 	// Gegenprobe: bei Any kann der Checker nicht wissen, ob der Wert aufrufbar ist.
 	it('call-of-unknown-type', () => {
-		expectCheck(`f = (a: Any) => a(1)`);
+		expectErrorCodes(`f = (a: Any) => a(1)`, [ErrorCode.callOfAny]);
 	});
+
 	// Argumente werden auch dann geprüft, wenn der Aufruf selbst ungültig ist —
 	// sie sind eigene Ausdrücke mit eigenen Fehlern.
 	it('call-of-non-function-still-checks-arguments', () => {
@@ -5672,7 +5662,7 @@ g((x) => x)`, {
 	it('expected-type-union-keeps-branch-with-open-field-type-under-not', () => {
 		expectErrorCodes(`f = (b: Integer) =>
 	g = (k: Or([kind: Not(TypeOf(b)) run: (x: Integer) :> Integer] [kind: Integer run: (x: Text) :> Text])) => k
-	g([kind = 5 run = (x) => x.add(1)])`, []);
+	g([kind = 5 run = (x) => x.add(1)])`, [ErrorCode.typeNotProven, ErrorCode.typeNotProven]);
 	});
 	// Gegenprobe: ein Feld, das fehlen darf (?), lässt beide Zweige stehen - es bleiben also zwei
 	// Funktionszweige und v ohne Typ.
@@ -5900,14 +5890,15 @@ g = (xs: List(Text)) => §x§.f(...xs)`, {
 	// fehlendes c ist kein Beweis, dass es fehlt. Der erste Zweig fängt Empty mit ab, sonst könnte x
 	// im Rest auch leer sein.
 	it('dictionary-spread-of-incomplete-dictionary-stays-incomplete', () => {
-		expectCheck(`T = [a: Integer b: Text c: Text]
+		expectErrorCodes(`T = [a: Integer b: Text c: Text]
 x: Any = []
 r = x/b ?
 	[Or([] Integer)] => 0
 	() =>
 		y: T = [...x a = 1]
-		y`);
+		y`, [ErrorCode.typeNotProven]);
 	});
+
 	// Wechsel des Diskriminators per Spread: kommt der Wert aus einer Choice ohne
 	// attackerId, fehlt das Feld, das die Ziel-Choice zu §attack§ verlangt.
 	it('dictionary-spread-of-union-checks-each-choice', () => {
@@ -6295,11 +6286,12 @@ f(a = 1 b = 2)`);
 	// Ein Import bindet nur einen Namen, berechnet wird nichts.
 	// Entschieden wird am Syntaxbaum, die importierte Datei muss dafür nicht geladen sein.
 	it('imported-name-used-only-in-assert', () => {
-		expectCheck(`(isPositive) = import(§./helper.jul§)
+		expectErrorCodes(`(isPositive) = import(§./helper.jul§)
 f = (a: Integer) =>
 	assert(§m§ isPositive(a))
-	a`);
+	a`, [ErrorCode.callOfAny, ErrorCode.typeNotProven]);
 	});
+
 	// Gegenprobe: Ein importierter Name, der gar nicht vorkommt, bleibt ungenutzt.
 	it('imported-name-never-used', () => {
 		expectErrorCodes(`(isPositive) = import(§./helper.jul§)
@@ -6441,20 +6433,10 @@ values = [1 2]
 f(...values)`);
 	});
 	it('any-spread-argument-is-an-error', () => {
-		expectCheck(`f = (a: Integer b: Integer) => a
-g = (x: Any) => f(...x)`, {
-			errors: [
-				{
-					code: ErrorCode.spreadArgumentNotList,
-					message: 'A spread in the argument list must be a list.',
-					startRowIndex: 1,
-					startColumnIndex: 18,
-					endRowIndex: 1,
-					endColumnIndex: 22,
-				},
-			],
-		});
+		expectErrorCodes(`f = (a: Integer b: Integer) => a
+g = (x: Any) => f(...x)`, [ErrorCode.typeNotProven, ErrorCode.spreadArgumentNotList]);
 	});
+
 	it('dictionary-spread-next-to-named-argument-is-an-error', () => {
 		expectCheck(`f = (a: Integer b: Integer) => a
 rest = [b = 2]
@@ -7697,6 +7679,8 @@ x: [1 5] = se([1 §a§] 2 5)`;
 		const code = `useRow = (row: List(Integer)) :> List(Integer) =>
 	row
 f = (row: List(Integer) index: PositiveInteger value: Integer) :> List(Integer) =>
+	index.greaterInteger(row.length()) ?
+		[true] => row
 	newRow = row.setElement(index value)
 	useRow(newRow)`;
 		const parsed = parseCode(code, 'dummy.jul');
@@ -7750,7 +7734,7 @@ f = (state: State) =>
 	newBoards = state/boards.map((b = value) => b)
 	state2: State = [boards = newBoards]
 	first(state2)
-source: State = runJs(§1§)
+source: State = [boards = [[x = 1] [x = 2]]]
 f(source)`;
 		const parsed = parseCode(code, 'dummy.test.jul');
 		checkTypes(parsed, {});
@@ -7933,7 +7917,7 @@ x = y ?
 	x`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(parsed.checked?.errors.map(error => error.code)).to.deep.equal([ErrorCode.typeNotProven]);
 
 		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
 		const functionType = getTypeInfo(parsed.checkResult!, definition.value)?.type;
@@ -8652,7 +8636,7 @@ Both = Or(Tree Tree2)`;
 		code += `g = (u: U${depth}) => f(u)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
-		checkTypes(parsed, {}, { warnUnknown: () => true });
+		checkTypes(parsed, {});
 		expect(parsed.checked?.errors.map(error => error.code)).to.deep.equal([ErrorCode.typeNotProven]);
 	});
 	// Präfix-Argument eines Methodenaufrufs im Funktionsrumpf: `values` ist dort ein
@@ -9376,7 +9360,16 @@ y`, 'Invalid', [
 	it('any-aufruf-eines-any-werts-bleibt-any', () => {
 		expectLastTypeString(`x: Any = 1
 y = x(1)
-y`, 'Any');
+y`, 'Any', [
+			{
+				code: ErrorCode.callOfAny,
+				message: 'Calling a value of type Any is unsafe: it is not known to be a function.',
+				startRowIndex: 1,
+				startColumnIndex: 4,
+				endRowIndex: 1,
+				endColumnIndex: 5,
+			},
+		]);
 	});
 	// Unvollständiger Code: Der Parser hat den Fehler gemeldet, der Ausdruck ist ungültig.
 	it('invalid-aufruf-ohne-funktion', () => {
@@ -9975,7 +9968,7 @@ r = toDictionary([1 2] getKey getValue)`)).to.equal('[\n  first: 10\n  rest: 20\
 // Die Definitionen f, d, s, g und n hängen nicht an der core-lib, S bis E laufen also unabhängig
 // von deren Umstellung. Jeder Fall hängt h an, geprüft wird der Rückgabetyp von h.
 const conditionalOneOperand = 'f = (a: Rational)\n\t->\n\t\tTypeOf(a) :?\n\t\t\t[Integer] => Integer\n\t\t\t() => Fraction\n\t=> a';
-const conditionalTwoOperands = 'd = (a: Rational b: Rational)\n\t->\n\t\t(TypeOf(a) TypeOf(b)) :?\n\t\t\t[Integer Integer] => Integer\n\t\t\t() => Fraction\n\t=> a';
+const conditionalTwoOperands = 'd = (a: Rational b: Rational)\n\t->\n\t\t(TypeOf(a) TypeOf(b)) :?\n\t\t\t[Integer Integer] => Integer\n\t\t\t() => Fraction\n\t=> (a b) ?\n\t\t[Integer Integer] => 1\n\t\t() => 0.5';
 // Der Kopf nennt weniger Positionen als es Operanden gibt: Er ist eine Parameterliste und lässt die
 // übrigen Operanden zu, wie ein Branch-Kopf zur Laufzeit.
 const conditionalHeadShorterThanOperands = 'd = (a: Rational b: Rational c: Rational)\n\t->\n\t\t(TypeOf(a) TypeOf(b) TypeOf(c)) :?\n\t\t\t[Integer Integer] => Text\n\t\t\t() => Boolean\n\t=> (a b) ?\n\t\t[Integer Integer] => §x§\n\t\t() => false';
@@ -10414,14 +10407,14 @@ describe('_', () => {
 // Signatur statt Rumpf (docs/design-principles.md): Bei name: T = wert hat name den Typ T, der Wert wird nur dagegen
 // geprüft. Ohne Typguard gilt der inferierte Typ.
 describe('Typguard einer Definition', () => {
-	// Mit warnUnknown wie die CLI: ein Any statt des Typguards zeigt sich nur als typeNotProven.
-	const errorCodesWithUnknown = (code: string): ErrorCode[] => {
+	// Ein Any statt des Typguards zeigt sich nur als typeNotProven.
+	const getErrorCodes = (code: string): ErrorCode[] => {
 		const parsed = parseCode(code, 'dummy.jul');
-		checkTypes(parsed, {}, { warnUnknown: () => true });
+		checkTypes(parsed, {});
 		return parsed.checked!.errors.map(error => error.code);
 	};
 	it('dynamischer Zugriff nutzt den Typguard', () => {
-		expect(errorCodesWithUnknown(`d: Dictionary(Integer) = [x = 1 y = 2]
+		expect(getErrorCodes(`d: Dictionary(Integer) = [x = 1 y = 2]
 f = (key: Text) :> Or([] Integer) => d.getField(key)`)).to.deep.equal([]);
 	});
 	it('Name hat den Typguard, nicht das Literal', () => {
@@ -10433,11 +10426,11 @@ h = () :> 1 => x`, [ErrorCode.returnTypeMismatch]);
 h = () :> 1 => x`);
 	});
 	it('falscher Wert: Fehler nur an der Definition', () => {
-		expect(errorCodesWithUnknown(`d: Dictionary(Integer) = [x = §a§]
+		expect(getErrorCodes(`d: Dictionary(Integer) = [x = §a§]
 f = (key: Text) :> Or([] Integer) => d.getField(key)`)).to.deep.equal([ErrorCode.definitionTypeMismatch]);
 	});
-	it('unbewiesener Wert: Warnung nur an der Definition', () => {
-		expect(errorCodesWithUnknown(`f = (a: Any) :> Dictionary(Integer) =>
+	it('unbewiesener Wert: Fehler nur an der Definition', () => {
+		expect(getErrorCodes(`f = (a: Any) :> Dictionary(Integer) =>
 	u: Dictionary(Integer) = a
 	u`)).to.deep.equal([ErrorCode.typeNotProven]);
 	});
@@ -10835,17 +10828,17 @@ describe('testProperty builtin', () => {
 
 //#endregion test
 
-describe('Warnung bei unknown', () => {
-	const unknownMessages = (code: string, { enabled = true, filePath = 'dummy.jul' } = {}): string[] => {
+describe('Fehler bei unknown', () => {
+	const unknownMessages = (code: string, filePath = 'dummy.jul'): string[] => {
 		const parsed = parseCode(code, filePath);
-		checkTypes(parsed, {}, { warnUnknown: () => enabled });
+		checkTypes(parsed, {});
 		return parsed.checked!.errors
 			.filter(error => error.code === ErrorCode.typeNotProven)
 			.map(error => error.message);
 	};
 	const errorCodes = (code: string): ErrorCode[] => {
 		const parsed = parseCode(code, 'dummy.jul');
-		checkTypes(parsed, {}, { warnUnknown: () => true });
+		checkTypes(parsed, {});
 		return parsed.checked!.errors.map(error => error.code);
 	};
 	// Bug: Gegen die Schranken aufgelöst passt y (Integer) auf TypeOf(x) (Integer), der Aufruf ging
@@ -10853,7 +10846,7 @@ describe('Warnung bei unknown', () => {
 	// jeden Aufrufer auf TypeOf(x), also y selbst auch nicht.
 	it('argument-other-parameter-against-open-parameter-type-is-error', () => {
 		const parsed = parseCode(`g = (x: Integer y: Integer f: (a: TypeOf(x)) :> Any) => f(y)`, 'dummy.jul');
-		checkTypes(parsed, {}, { warnUnknown: () => true });
+		checkTypes(parsed, {});
 		expect(parsed.checked!.errors.map(error => error.code)).to.deep.equal([ErrorCode.argumentTypeMismatch]);
 	});
 	// Als Empfänger gilt dasselbe wie als Argument: x ist für jeden Aufrufer x.
@@ -10862,7 +10855,7 @@ describe('Warnung bei unknown', () => {
 	});
 	it('unknown-reported-for-property-callback-returning-any', () => {
 		expect(unknownMessages(`anything: Any = 1
-testProperty(§a§ (a: Integer) => anything)`, { filePath: 'dummy.test.jul' })).to.deep.equal([`Return type can not be verified.
+testProperty(§a§ (a: Integer) => anything)`, 'dummy.test.jul')).to.deep.equal([`Return type can not be verified.
 Can not prove that Any is assignable to Empty.`]);
 	});
 	// v hat den Werttyp von s$, nicht den von t$: Für einen Aufrufer kann t$ engere Werte verlangen.
@@ -11227,12 +11220,10 @@ g = (numbers: List(Integer)) :> Or([] List(Integer)) => tail(numbers)`)).to.deep
 	it('unknown-not-reported-when-provable', () => {
 		expect(unknownMessages('g = (t: Text) => t\nf = (a: Text) => g(a)')).to.deep.equal([]);
 	});
-	it('unknown-not-reported-when-disabled', () => {
-		expect(unknownMessages('f = (a: Any) :> Text => a', { enabled: false })).to.deep.equal([]);
-	});
+
 	// Der Rumpf einer TypeScript-Funktion ist ein Artefakt des Parsers, seine Rückgabe immer Any.
 	it('unknown-not-reported-in-typescript-file', () => {
-		expect(unknownMessages('export function f(a: any): string { return a; }', { filePath: 'dummy.ts' })).to.deep.equal([]);
+		expect(unknownMessages('export function f(a: any): string { return a; }', 'dummy.ts')).to.deep.equal([]);
 	});
 	// Nach dem ersten branch zieht die Verengung dessen Typ ab. Dictionaries mit verschiedenem
 	// Literal im selben Feld sind disjunkt, der Abzug darf den Feldzugriff nicht zu Any machen.
@@ -11248,13 +11239,13 @@ g = (numbers: List(Integer)) :> Or([] List(Integer)) => tail(numbers)`)).to.deep
 		].join('\n');
 		expect(unknownMessages(code)).to.deep.equal([]);
 	});
-	it('unknown-is-a-warning', () => {
-		expect(errorInfos[ErrorCode.typeNotProven].severity).to.equal('warning');
+	it('ein unbewiesener Typ ist ein Fehler', () => {
+		expect(errorInfos[ErrorCode.typeNotProven].severity).to.equal('error');
 	});
 	// Aufruf eines Werts vom Typ Any: Parameterliste und Rückgabetyp sind unbekannt.
-	const callOfAnyPositions = (code: string, { enabled = true } = {}): number[] => {
+	const callOfAnyPositions = (code: string): number[] => {
 		const parsed = parseCode(code, 'dummy.jul');
-		checkTypes(parsed, {}, { warnUnknown: () => enabled });
+		checkTypes(parsed, {});
 		return parsed.checked!.errors
 			.filter(error => error.code === ErrorCode.callOfAny)
 			.map(error => error.startColumnIndex);
@@ -11265,9 +11256,7 @@ g = (numbers: List(Integer)) :> Or([] List(Integer)) => tail(numbers)`)).to.deep
 	it('call-of-any-with-named-arguments-is-reported', () => {
 		expect(callOfAnyPositions('g = (f: Any) => f(a = 1)')).to.deep.equal([16]);
 	});
-	it('call-of-any-is-not-reported-when-disabled', () => {
-		expect(callOfAnyPositions('g = (f: Any) => f(1)', { enabled: false })).to.deep.equal([]);
-	});
+
 	it('call-of-any-alias-is-reported', () => {
 		expect(callOfAnyPositions(`Unknown = Any
 g = (f: Unknown) => f(1)`)).to.deep.equal([20]);
@@ -11308,8 +11297,8 @@ g = (f: Unknown) => f(1)`)).to.deep.equal([20]);
 			'Definition type can not be verified.\nCan not prove that Any is assignable to Integer.',
 		]);
 	});
-	it('call-of-any-is-a-warning', () => {
-		expect(errorInfos[ErrorCode.callOfAny].severity).to.equal('warning');
+	it('call-of-any-is-an-error', () => {
+		expect(errorInfos[ErrorCode.callOfAny].severity).to.equal('error');
 	});
 });
 
@@ -11655,15 +11644,15 @@ describe('Index innerhalb der Länge als Parametertyp', () => {
 	value: Any
 ) => values
 `;
-	// Mit warnUnknown wie die CLI: ein unbewiesener Index zeigt sich nur als typeNotProven.
-	const checkWithUnknown = (code: string): CompilerError[] => {
+	// Ein unbewiesener Index zeigt sich nur als typeNotProven.
+	const checkCode = (code: string): CompilerError[] => {
 		const parsed = parseCode(code, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
-		checkTypes(parsed, {}, { warnUnknown: () => true });
+		checkTypes(parsed, {});
 		return parsed.checked!.errors;
 	};
 	const expectCodes = reportAtCaller((code: string, errorCodes: ErrorCode[]) => {
-		expect(checkWithUnknown(replace + code).map(error => error.code)).to.deep.equal(errorCodes);
+		expect(checkCode(replace + code).map(error => error.code)).to.deep.equal(errorCodes);
 	});
 	it('der Kopf kennt den Typ der Parameter davor', () => {
 		expectCodes('', []);
@@ -11772,17 +11761,17 @@ i = (xs: List(Integer) index: PositiveInteger) =>
 		expectCodes(`${insertAt}f = (xs: List(Integer) ys: List(Integer)) => xs.insertAt(ys.length().add(1))`, [ErrorCode.typeNotProven]);
 	});
 	it('ein zu großes Literal wird am Argument gemeldet', () => {
-		const errors = checkWithUnknown(`${replace}x = [1 2].replace(5 3)`);
+		const errors = checkCode(`${replace}x = [1 2].replace(5 3)`);
 		expect(errors.map(error => [error.code, error.startRowIndex, error.startColumnIndex, error.endColumnIndex]))
 			.to.deep.equal([[ErrorCode.argumentTypeMismatch, 5, 18, 19]]);
 	});
 	it('0 wird am Argument gemeldet', () => {
-		const errors = checkWithUnknown(`${replace}f = (xs: List(Integer)) => xs.replace(0 3)`);
+		const errors = checkCode(`${replace}f = (xs: List(Integer)) => xs.replace(0 3)`);
 		expect(errors.map(error => [error.code, error.startRowIndex, error.startColumnIndex, error.endColumnIndex]))
 			.to.deep.equal([[ErrorCode.argumentTypeMismatch, 5, 38, 39]]);
 	});
 	it('ein Feldtyp mit Verweis auf einen anderen Parameter wird am Feld gemeldet', () => {
-		const errors = checkWithUnknown(`f = (x: Integer y: [a: TypeOf(x)]) => y
+		const errors = checkCode(`f = (x: Integer y: [a: TypeOf(x)]) => y
 z = f(1 [a = 2])`);
 		expect(errors.map(error => [error.code, error.startRowIndex, error.startColumnIndex, error.endColumnIndex]))
 			.to.deep.equal([[ErrorCode.argumentTypeMismatch, 1, 13, 14]]);
@@ -11794,7 +11783,7 @@ describe('setElement verlangt einen Index in der Liste', () => {
 	const expectCodes = reportAtCaller((code: string, errorCodes: ErrorCode[]) => {
 		const parsed = parseCode(code, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
-		checkTypes(parsed, {}, { warnUnknown: () => true });
+		checkTypes(parsed, {});
 		expect(parsed.checked!.errors.map(error => error.code)).to.deep.equal(errorCodes);
 	});
 	it('ein Index hinter dem Ende eines Tupels ist ein Fehler', () => {
@@ -11851,7 +11840,7 @@ f = (q: PositiveInteger) :> [] =>
 	slice([1] q h)`, [ErrorCode.returnTypeMismatch]);
 	});
 	it('ein ausgeschlossenes Prädikat neben einer Zahl begrenzt über seine sicheren Werte', () => {
-		expectErrorCodesWithUnknown(`isBig = (n: Integer) => n ?
+		expectErrorCodes(`isBig = (n: Integer) => n ?
 	[GreaterInteger(5)] => true
 	() => false
 f = (a: And(Integer Not(isBig) Not(5))) :> LessInteger(5) => a`, []);
@@ -11865,69 +11854,69 @@ f = (a: And(Integer Not(isBig) Not(5))) :> LessInteger(5) => a`, []);
 // xs/1 ist für jeden Aufrufer ein Element von xs, ein Element einer anderen Liste dagegen nicht.
 describe('Element gegen Elementtyp', () => {
 	it('passt: das erste Element einer Liste', () => {
-		expectErrorCodesWithUnknown('f = (xs: List(Integer)) :> TypeOf(xs)/ElementType => xs/1', []);
+		expectErrorCodes('f = (xs: List(Integer)) :> TypeOf(xs)/ElementType => xs/1', []);
 	});
 	it('passt: ein Element, das fehlen kann', () => {
-		expectErrorCodesWithUnknown('f = (xs: List(Integer)) :> Or([] TypeOf(xs)/ElementType) => xs/2', []);
+		expectErrorCodes('f = (xs: List(Integer)) :> Or([] TypeOf(xs)/ElementType) => xs/2', []);
 	});
 	it('passt: ein Element einer Liste, die leer sein kann', () => {
-		expectErrorCodesWithUnknown('f = (xs: Or([] List(Integer))) :> Or([] TypeOf(xs)/ElementType) => xs/1', []);
+		expectErrorCodes('f = (xs: Or([] List(Integer))) :> Or([] TypeOf(xs)/ElementType) => xs/1', []);
 	});
 	it('passt: ein Element einer Liste mit Elementen vom Typ Any', () => {
-		expectErrorCodesWithUnknown('f = (xs: List(Any)) :> TypeOf(xs)/ElementType => xs/1', []);
+		expectErrorCodes('f = (xs: List(Any)) :> TypeOf(xs)/ElementType => xs/1', []);
 	});
 	it('passt: eine Position eines Tupels', () => {
-		expectErrorCodesWithUnknown('f = (xs: [Integer Text]) :> TypeOf(xs)/ElementType => xs/2', []);
+		expectErrorCodes('f = (xs: [Integer Text]) :> TypeOf(xs)/ElementType => xs/2', []);
 	});
 	it('passt: das Ergebnis von getElement', () => {
-		expectErrorCodesWithUnknown('f = (xs: List(Integer) i: PositiveInteger) :> Or([] TypeOf(xs)/ElementType) => getElement(xs i)', []);
+		expectErrorCodes('f = (xs: List(Integer) i: PositiveInteger) :> Or([] TypeOf(xs)/ElementType) => getElement(xs i)', []);
 	});
 	it('passt: das Ergebnis von lastElement', () => {
-		expectErrorCodesWithUnknown('f = (xs: List(Integer)) :> TypeOf(xs)/ElementType => lastElement(xs)', []);
+		expectErrorCodes('f = (xs: List(Integer)) :> TypeOf(xs)/ElementType => lastElement(xs)', []);
 	});
 	it('passt: ein Feld eines Dictionarys', () => {
-		expectErrorCodesWithUnknown('f = (d: Dictionary(Integer)) :> Or([] TypeOf(d)/ElementType) => d/a', []);
+		expectErrorCodes('f = (d: Dictionary(Integer)) :> Or([] TypeOf(d)/ElementType) => d/a', []);
 	});
 	it('passt: ein Feld eines Records', () => {
-		expectErrorCodesWithUnknown('f = (d: [a: Integer]) :> TypeOf(d)/ElementType => d/a', []);
+		expectErrorCodes('f = (d: [a: Integer]) :> TypeOf(d)/ElementType => d/a', []);
 	});
 	it('passt: ein Element einer Liste in einem Feld', () => {
-		expectErrorCodesWithUnknown('f = (d: [items: List(Integer)]) :> TypeOf(d/items)/ElementType => d/items/1', []);
+		expectErrorCodes('f = (d: [items: List(Integer)]) :> TypeOf(d/items)/ElementType => d/items/1', []);
 	});
 	it('passt: ein Element der verengten Liste', () => {
-		expectErrorCodesWithUnknown('f = (xs: Or([] List(Integer))) :> Or([] TypeOf(xs)/ElementType) =>\n\txs ?\n\t\t[[]] => []\n\t\t() => xs/1', []);
+		expectErrorCodes('f = (xs: Or([] List(Integer))) :> Or([] TypeOf(xs)/ElementType) =>\n\txs ?\n\t\t[[]] => []\n\t\t() => xs/1', []);
 	});
 	it('passt: ein verengtes Element', () => {
-		expectErrorCodesWithUnknown('f = (xs: Or([] List(Integer))) :> Or(0 TypeOf(xs)/ElementType) =>\n\txs/1 ?\n\t\t[[]] => 0\n\t\t(x) => x', []);
+		expectErrorCodes('f = (xs: Or([] List(Integer))) :> Or(0 TypeOf(xs)/ElementType) =>\n\txs/1 ?\n\t\t[[]] => 0\n\t\t(x) => x', []);
 	});
 	it('passt: ein Element eines Parameters mit dem Typ der Liste', () => {
-		expectErrorCodesWithUnknown('f = (xs: List(Integer) ys: TypeOf(xs)) :> TypeOf(xs)/ElementType => ys/1', []);
+		expectErrorCodes('f = (xs: List(Integer) ys: TypeOf(xs)) :> TypeOf(xs)/ElementType => ys/1', []);
 	});
 	it('passt: ein Element einer Liste aus Elementen der anderen', () => {
-		expectErrorCodesWithUnknown('f = (xs: List(Integer) ys: List(TypeOf(xs)/ElementType)) :> TypeOf(xs)/ElementType => ys/1', []);
+		expectErrorCodes('f = (xs: List(Integer) ys: List(TypeOf(xs)/ElementType)) :> TypeOf(xs)/ElementType => ys/1', []);
 	});
 	it('passt nicht: ein Element einer anderen Liste', () => {
-		expectErrorCodesWithUnknown('f = (xs: List(Integer) ys: List(Integer)) :> TypeOf(xs)/ElementType => ys/1', [ErrorCode.returnTypeMismatch]);
+		expectErrorCodes('f = (xs: List(Integer) ys: List(Integer)) :> TypeOf(xs)/ElementType => ys/1', [ErrorCode.returnTypeMismatch]);
 	});
 	it('passt nicht: ein Element, das fehlen kann, ohne Empty im Ziel', () => {
-		expectErrorCodesWithUnknown('f = (xs: List(Integer)) :> TypeOf(xs)/ElementType => xs/2', [ErrorCode.returnTypeMismatch]);
+		expectErrorCodes('f = (xs: List(Integer)) :> TypeOf(xs)/ElementType => xs/2', [ErrorCode.returnTypeMismatch]);
 	});
 	it('passt nicht: ein Feld mit ?, ohne Empty im Ziel', () => {
-		expectErrorCodesWithUnknown('f = (d: [a?: Integer]) :> TypeOf(d)/ElementType => d/a', [ErrorCode.returnTypeMismatch]);
+		expectErrorCodes('f = (d: [a?: Integer]) :> TypeOf(d)/ElementType => d/a', [ErrorCode.returnTypeMismatch]);
 	});
 	it('passt nicht: eine andere Position', () => {
-		expectErrorCodesWithUnknown('f = (xs: [Integer Integer]) :> TypeOf(xs/1) => xs/2', [ErrorCode.returnTypeMismatch]);
+		expectErrorCodes('f = (xs: [Integer Integer]) :> TypeOf(xs/1) => xs/2', [ErrorCode.returnTypeMismatch]);
 	});
 	it('passt nicht: ein anderes Feld', () => {
-		expectErrorCodesWithUnknown('f = (r: [a: Integer b: Integer]) :> TypeOf(r/a) => r/b', [ErrorCode.returnTypeMismatch]);
+		expectErrorCodes('f = (r: [a: Integer b: Integer]) :> TypeOf(r/a) => r/b', [ErrorCode.returnTypeMismatch]);
 	});
 	// Dann ist ElementType das Feld, nicht der Typ aller Felder.
 	it('nicht beweisbar: ein Record mit einem Feld namens ElementType', () => {
-		expectErrorCodesWithUnknown('f = (d: [a: Integer ElementType: Integer]) :> TypeOf(d)/ElementType => d/a', [ErrorCode.typeNotProven]);
+		expectErrorCodes('f = (d: [a: Integer ElementType: Integer]) :> TypeOf(d)/ElementType => d/a', [ErrorCode.typeNotProven]);
 	});
 	it('ein nicht beweisbarer Typ wird mit Namen gemeldet, nicht mit seiner Schranke', () => {
 		const parsed = parseCode('f = (xs: List(Integer)) :> TypeOf(xs/1) => lastElement(xs)', 'dummy.jul');
-		checkTypes(parsed, {}, { warnUnknown: () => true });
+		checkTypes(parsed, {});
 		expect(parsed.checked?.errors.map(error => error.message)).to.deep.equal([
 			'Return type can not be verified.\nCan not prove that TypeOf(xs)/LengthOf(TypeOf(xs)) is assignable to TypeOf(xs)/1.',
 		]);
@@ -11942,14 +11931,14 @@ describe('Element gegen Elementtyp', () => {
 // Werten. Länge und Schlüssel gehören zum Wert, nicht zu diesem Typ: Zwei Ergebnisse sind zwei Werte,
 // dieselbe Bindung ist ein Wert.
 describe('Identität eines Werts mit Typ-Platzhalter', () => {
-	// Mit warnUnknown wie die CLI: ein unbewiesener Typ zeigt sich nur als typeNotProven.
-	const errorCodesWithUnknown = (code: string): ErrorCode[] => {
+	// Ein unbewiesener Typ zeigt sich nur als typeNotProven.
+	const getErrorCodes = (code: string): ErrorCode[] => {
 		const parsed = parseCode(code, 'dummy.jul');
-		checkTypes(parsed, {}, { warnUnknown: () => true });
+		checkTypes(parsed, {});
 		return parsed.checked!.errors.map(error => error.code);
 	};
 	it('zwei Ergebnisse haben nicht dieselbe Länge', () => {
-		expect(errorCodesWithUnknown(`f = (values: List(List(Integer))) =>
+		expect(getErrorCodes(`f = (values: List(List(Integer))) =>
 	a = values.findFirst((value) => true)
 	b = values.findFirst((value) => false)
 	a ?
@@ -11960,7 +11949,7 @@ describe('Identität eines Werts mit Typ-Platzhalter', () => {
 	i`)).to.deep.equal([ErrorCode.typeNotProven]);
 	});
 	it('dieselbe Bindung hat ihre Länge', () => {
-		expect(errorCodesWithUnknown(`f = (values: List(List(Integer))) =>
+		expect(getErrorCodes(`f = (values: List(List(Integer))) =>
 	a = values.findFirst((value) => true)
 	a ?
 		[[]] => []
@@ -11968,7 +11957,7 @@ describe('Identität eines Werts mit Typ-Platzhalter', () => {
 	i`)).to.deep.equal([]);
 	});
 	it('zwei Ergebnisse haben nicht dieselben Schlüssel', () => {
-		expect(errorCodesWithUnknown(`f = (values: List(Dictionary(Integer)) k: Text) =>
+		expect(getErrorCodes(`f = (values: List(Dictionary(Integer)) k: Text) =>
 	a = values.findFirst((value) => true)
 	b = values.findFirst((value) => false)
 	a ?
@@ -11981,7 +11970,7 @@ describe('Identität eines Werts mit Typ-Platzhalter', () => {
 	x`)).to.deep.equal([ErrorCode.definitionTypeMismatch]);
 	});
 	it('hasField verengt für dieselbe Bindung', () => {
-		expect(errorCodesWithUnknown(`f = (values: List(Dictionary(Integer)) k: Text) =>
+		expect(getErrorCodes(`f = (values: List(Dictionary(Integer)) k: Text) =>
 	a = values.findFirst((value) => true)
 	a ?
 		[[]] => []
@@ -11991,7 +11980,7 @@ describe('Identität eines Werts mit Typ-Platzhalter', () => {
 	x`)).to.deep.equal([]);
 	});
 	it('mapDictionary auf dem Ergebnis ohne Bindung', () => {
-		expect(errorCodesWithUnknown('f = (values: List(Dictionary(Integer)) i: PositiveInteger) => values.getElement(i).mapDictionary((value key) => key)')).to.deep.equal([]);
+		expect(getErrorCodes('f = (values: List(Dictionary(Integer)) i: PositiveInteger) => values.getElement(i).mapDictionary((value key) => key)')).to.deep.equal([]);
 	});
 });
 
@@ -12320,7 +12309,7 @@ f = (values: List(Integer) index: PositiveInteger) =>
 	index ?
 		[values.length().add(1)] => 0
 		() => g(index)`, 'dummy.jul');
-		checkTypes(parsed, {}, { warnUnknown: () => true });
+		checkTypes(parsed, {});
 		expect(parsed.checked!.errors.map(error => error.code)).to.deep.equal([ErrorCode.typeNotProven]);
 	});
 	it('eine Länge plus Konstante macht das branching nicht vollständig', () => {
@@ -12381,10 +12370,10 @@ describe('Warnung ineffectiveNot', () => {
 //#region Aufruf über einen Alias auf einen Funktionstyp
 
 describe('Aufruf über einen Alias auf einen Funktionstyp', () => {
-	// Mit warnUnknown wie die CLI: ein Any als Ergebnis zeigt sich nur als typeNotProven.
-	const errorCodesWithUnknown = (code: string): ErrorCode[] => {
+	// Ein Any als Ergebnis zeigt sich nur als typeNotProven.
+	const getErrorCodes = (code: string): ErrorCode[] => {
 		const parsed = parseCode(code, 'dummy.jul');
-		checkTypes(parsed, {}, { warnUnknown: () => true });
+		checkTypes(parsed, {});
 		return parsed.checked!.errors.map(error => error.code);
 	};
 	it('Parameter: der Aufruf hat den Rückgabetyp des Alias', () => {
@@ -12396,7 +12385,7 @@ f = (search: Search) :> Text => search(1)`, [ErrorCode.returnTypeMismatch]);
 f = (search: Search) => search(1)/winner`, [ErrorCode.dereferenceFailed]);
 	});
 	it('Parameter: das Ergebnis als Argument ist bewiesen', () => {
-		expect(errorCodesWithUnknown(`Mapper = (value: Integer) :> Integer
+		expect(getErrorCodes(`Mapper = (value: Integer) :> Integer
 applyTwice = (mapper: Mapper x: Integer) :> Integer => mapper(mapper(x))`)).to.deep.equal([]);
 	});
 	it('Name mit Typguard: der Aufruf hat den Rückgabetyp des Alias', () => {
@@ -12406,7 +12395,7 @@ f = () :> Text => search(1)`, [ErrorCode.returnTypeMismatch]);
 	});
 	it('Name mit Typguard: ein generischer Rückgabetyp wird am Aufruf konkret', () => {
 		expectErrorCodes(`Pick = (values: List(Any)) :> TypeOf(values)/ElementType
-p: Pick = (values: List(Any)) => values.lastElement()
+p: Pick = (values: List(Any)) => crash(§x§)
 x: Text = p([1 2])`, [ErrorCode.definitionTypeMismatch]);
 	});
 	it('Parameter: ein generischer Rückgabetyp wird am Aufruf konkret', () => {
@@ -12439,19 +12428,19 @@ g: (a: Text) :> Integer = (...args: Numbers) => 1`, [ErrorCode.definitionTypeMis
 // Ein Parameter mit Funktionstyp steht für das Argument des Aufrufers. Sein Aufruf liefert den
 // Rückgabetyp dieses Arguments (TypeOf(read)/ReturnType), nicht nur den der Schranke.
 describe('Aufruf über einen Platzhalter', () => {
-	// Mit warnUnknown wie die CLI: ein unbewiesener Typ zeigt sich nur als typeNotProven.
-	const errorCodesWithUnknown = (code: string): ErrorCode[] => {
+	// Ein unbewiesener Typ zeigt sich nur als typeNotProven.
+	const getErrorCodes = (code: string): ErrorCode[] => {
 		const parsed = parseCode(code, 'dummy.jul');
-		checkTypes(parsed, {}, { warnUnknown: () => true });
+		checkTypes(parsed, {});
 		return parsed.checked!.errors.map(error => error.code);
 	};
 	it('das Ergebnis passt auf den Rückgabetyp des Arguments', () => {
-		expect(errorCodesWithUnknown(`f = (read: (input: Any) :> Any) =>
+		expect(getErrorCodes(`f = (read: (input: Any) :> Any) =>
 	x: TypeOf(read)/ReturnType = read(1)
 	x`)).to.deep.equal([]);
 	});
 	it('das Ergebnis als Startwert eines Streams mit dem Rückgabetyp des Arguments', () => {
-		expect(errorCodesWithUnknown(`f = (read: (input: Any) :> Any) =>
+		expect(getErrorCodes(`f = (read: (input: Any) :> Any) =>
 	(value$ push) = createStream(TypeOf(read)/ReturnType read(1))
 	push(read(2))
 	value$`)).to.deep.equal([]);
@@ -12459,11 +12448,11 @@ describe('Aufruf über einen Platzhalter', () => {
 	// Mit einer genaueren Schranke als Any war das ein Fehler: Integer passt nicht für jeden Aufrufer
 	// auf TypeOf(read)/ReturnType.
 	it('mit genauerer Schranke ist das Ergebnis kein Fehler', () => {
-		expect(errorCodesWithUnknown(`f = (read: (input: Any) :> Integer) =>
+		expect(getErrorCodes(`f = (read: (input: Any) :> Integer) =>
 	createStream(TypeOf(read)/ReturnType read(1))`)).to.deep.equal([]);
 	});
 	it('über ein Feld eines Parameters', () => {
-		expect(errorCodesWithUnknown(`f = (element: [read: (input: Any) :> Any]) =>
+		expect(getErrorCodes(`f = (element: [read: (input: Any) :> Any]) =>
 	x: TypeOf(element/read)/ReturnType = element/read(1)
 	x`)).to.deep.equal([]);
 	});
@@ -12479,7 +12468,7 @@ describe('Aufruf über einen Platzhalter', () => {
 		expectErrorCodes(`g = (x: Integer y: Integer o: [f: (a: TypeOf(x)) :> Any]) => o/f(y)`, [ErrorCode.argumentTypeMismatch]);
 	});
 	it('die Schranke des Rückgabetyps ist nutzbar', () => {
-		expect(errorCodesWithUnknown(`f = (read: (input: Any) :> Integer) :> Integer => read(1).add(1)`)).to.deep.equal([]);
+		expect(getErrorCodes(`f = (read: (input: Any) :> Integer) :> Integer => read(1).add(1)`)).to.deep.equal([]);
 	});
 });
 
@@ -12506,7 +12495,7 @@ describe('Funktionstyp im Rückgabetyp', () => {
 	const mySort = `mySort = (
 	values: Or([] List(Any))
 	compare: (first: TypeOf(values)/ElementType second: TypeOf(values)/ElementType) :> Ordering
-) :> MapElements(TypeOf(values) (value: Any) :> TypeOf(values)/ElementType) => runJs(§1§)
+) :> MapElements(TypeOf(values) (value: Any) :> TypeOf(values)/ElementType) => crash(§x§)
 `;
 	it('der Aufruf setzt einen Parameter der umgebenden Funktion im Rückgabetyp ein', () => {
 		expectLastTypeString(getter + 'getter(5)()', '5');

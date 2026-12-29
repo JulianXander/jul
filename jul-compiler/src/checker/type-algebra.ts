@@ -4647,7 +4647,7 @@ function getOperandsRelationToHead(
  * Wartet dieser Typ als Ganzes noch auf den Aufrufort? Nicht dasselbe wie "enthält einen Platzhalter",
  * siehe awaitsCallSite in syntax-tree.ts.
  * Choices, für die das gilt, werden nie verworfen und verwerfen auch nichts, damit die
- * Elimination im Zweifel keine Information wegwirft (Prinzip Freiheit) - checkAssignability prüft eine
+ * Elimination im Zweifel keine Information wegwirft (Prinzip Korrektheit) - checkAssignability prüft eine
  * parameterReference gegen ihren deklarierten Typ, ein Ja darüber würde sonst eine Elimination
  * erlauben, die den Platzhalter-Anteil verwirft, bevor er am Aufrufort genauer aufgelöst ist.
  * Reiner Feldzugriff: das Ergebnis wird beim Konstruieren berechnet (siehe die Konstruktoren in
@@ -5172,7 +5172,7 @@ function createNormalizedUnionTypeUncached(choiceTypes: readonly CompileTimeType
 	// Größenschwelle, sonst O(n²) mit checkAssignability - einem der teuersten Checker-Aufrufe (wie
 	// TypeScript es bei getUnionType(..., UnionReduction.Subtype) macht). Choices, die nicht
 	// sicher aufgelöst sind (parameterReference/access), werden nie verworfen und
-	// verwerfen auch nichts - im Zweifel nicht kollabieren (Prinzip Freiheit).
+	// verwerfen auch nichts - im Zweifel nicht kollabieren (Prinzip Korrektheit).
 	const reducedChoices = uniqueChoices.length <= subtypeReductionLimit
 		? removeSubtypes(uniqueChoices)
 		: uniqueChoices;
@@ -8685,6 +8685,14 @@ function checkAssignabilityAtDepth(
 		}
 		if (sourceType.julType === 'access') {
 			return isAccessAssignable(sourceType, targetType);
+		}
+		// Eine Aneinanderreihung wächst mit jedem ihrer Teile: Passt jeder in den an seiner Stelle, passt das Ganze.
+		if (sourceType.julType === 'concat'
+			&& targetType.julType === 'concat'
+			&& sourceType.Sources.length === targetType.Sources.length
+			&& sourceType.Sources.every((source, index) =>
+				checkAssignability(source, targetType.Sources[index]!).assignable === 'yes')) {
+			return { assignable: 'yes' };
 		}
 		if (!containsPlaceholder(sourceType)) {
 			return getDefaultTypeError(sourceType, targetType);

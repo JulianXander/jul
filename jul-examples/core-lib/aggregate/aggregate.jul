@@ -1,14 +1,13 @@
 aggregateRecursive = (
-	values: List(Any)
-	init
-	fn: (acc val i) :> Any
+	values: List(Integer)
+	init: Integer
+	fn: (acc: Integer val: Integer) :> Integer
 	index: PositiveInteger
-	curr
-) :> TypeOf(fn)/ReturnType =>
-	index ?
-		[values.length().add(1)] => curr
-	prev = aggregateRecursive(values init fn index.add(1) curr)
-	fn(prev values.getElement(index) index)
+) :> Integer =>
+	value = values.getElement(index)
+	value ?
+		[[]] => init
+	fn(aggregateRecursive(values init fn index.add(1)) value)
 
 testValues = [
 	1
@@ -22,5 +21,4 @@ sumRecursive = testValues.aggregateRecursive(
 	0
 	(acc val) => acc.add(val)
 	1
-	0
 )

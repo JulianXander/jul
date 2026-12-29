@@ -20,7 +20,7 @@ er nicht kennt, wird `Any`, ohne Meldung am Import:
 
 Das öffentliche Handbuch nennt diese Regel („Alles andere wird `Any`“), am Code sieht man sie nicht. Folgen:
 
-- **Felder ungeprüft:** `event/kye` ist `Any`. Eine Warnung (JUL5010) kommt erst dort, wo ein genauer Typ
+- **Felder ungeprüft:** `event/kye` ist `Any`. Ein Fehler (JUL5010) kommt erst dort, wo ein genauer Typ
   verlangt wird, in einer Verzweigung gar nicht.
 - **Argumente ungeprüft:** Eine TS-Funktion mit dem Parameter `HTMLElement` nimmt in JUL auch `5`.
 - **Nicht umgewandelte Integer:** Ein `bigint` in so einem Wert bleibt `1n`, weil die Umwandlung an der
@@ -41,7 +41,7 @@ export function setText(element: HTMLElement, text: string): void { … }
 ```jul
 element = elementById(§status§)   # HTMLElement
 element.setText(§fertig§)         # ok, derselbe Fremdtyp
-setText(5 §fertig§)               # Warnung: nicht bewiesen, dass 5 ein HTMLElement ist (Frage 2)
+setText(5 §fertig§)               # Fehler: nicht bewiesen, dass 5 ein HTMLElement ist (Frage 2)
 element/innerText                 # Fehler: Felder eines Fremdtyps kennt JUL nicht
 ```
 
@@ -50,7 +50,7 @@ element/innerText                 # Fehler: Felder eines Fremdtyps kennt JUL nic
 | binden, in List oder Record legen, zurückgeben, an JUL-Funktionen reichen | erlaubt |
 | an eine TS-Funktion reichen, die denselben Fremdtyp verlangt | erlaubt |
 | an `Any` zuweisen | erlaubt, wie jeder Typ |
-| `Any` an einen Fremdtyp zuweisen | Warnung JUL5010, wie bei jedem genauen Typ |
+| `Any` an einen Fremdtyp zuweisen | Fehler JUL5010, wie bei jedem genauen Typ |
 | Feld- oder Indexzugriff | Fehler |
 | Interpolation, `toJson` | Fehler, soweit die Signatur dort nicht `Any` verlangt |
 
@@ -95,14 +95,18 @@ und `jul-examples/ui` zeigt ihn: `elementById` liefert dort `Element`, die Funkt
 
 | Variante | Für | Gegen |
 |---|---|---|
-| **A:** verschiedene Fremdtypen sind `unknown` zueinander, also Warnung statt Fehler | nie ein falscher Fehler, kein Wissen über TS nötig | warnt auch in berechtigten Fällen nach oben |
+| **A:** verschiedene Fremdtypen sind `unknown` zueinander, also „nicht beweisbar“ (JUL5010) statt „passt nicht“ | die Meldung behauptet nichts Falsches, kein Wissen über TS nötig | auch der berechtigte Fall nach oben ist ein Fehler |
 | **B:** immer Fehler | einfach, scharf | falsche Fehler, verstößt gegen das Prinzip |
 | **C:** Basistypen aus `lib.dom.d.ts` und den Projektdateien lesen | genau | Parsen einer sehr großen Datei je Lauf oder eine erzeugte Tabelle, die mit der TS-Version veraltet |
 
-Empfehlung: A. Dasselbe gilt für einen gewöhnlichen JUL-Typ (`5` an `HTMLElement`): Ein Fremdtyp kann ein
+**Neu zu bewerten:** Die Empfehlung war A, solange JUL5010 nur warnte. Seit dem 29.12.2026 ist es ein Fehler, und eine Verzweigung
+hilft hier nicht, weil es den Typ zur Laufzeit nicht gibt (Frage 3). Mit A bräuchte jeder Fall nach oben eine eigene TS-Funktion mit
+dem genauen Typ, sonst bleibt nur C.
+
+Dasselbe gilt für einen gewöhnlichen JUL-Typ (`5` an `HTMLElement`): Ein Fremdtyp kann ein
 Alias auf `string` oder `number` sein, aus einem Paket (`type Id = string`) wie aus der Umgebung
 (`BodyInit` enthält `string`). JUL sieht nur den Namen und kann „passt nicht“ nicht beweisen, also auch hier
-eine Warnung. Ein Fehler wäre erst mit Variante C möglich.
+JUL5010. „Passt nicht“ wäre erst mit Variante C möglich.
 
 ### 3. Prüfung zur Laufzeit
 

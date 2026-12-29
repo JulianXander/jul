@@ -10,12 +10,6 @@ describe('Config', () => {
 			targets: [{ platform: 'node', outputFolder: 'out' }],
 		});
 	});
-	it('config-warn-unknown-off', () => {
-		expect(parseConfig(`entryFilePath: main.jul\n${nodeTarget}\nwarnUnknown: false`).warnUnknown).to.equal(false);
-	});
-	it('config-warn-unknown-must-be-boolean', () => {
-		expect(() => parseConfig(`entryFilePath: main.jul\n${nodeTarget}\nwarnUnknown: nein`)).to.throw('does not match schema');
-	});
 	it('config-unknown-field-is-rejected', () => {
 		expect(() => parseConfig(`entryFilePath: main.jul\n${nodeTarget}\nwarnSomething: false`)).to.throw('does not match schema');
 	});
