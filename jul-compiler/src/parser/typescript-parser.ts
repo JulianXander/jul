@@ -1,7 +1,7 @@
 import { ForeignImport, ImportKind, Name, ParseDictionaryTypeLiteral, ParseExpression, ParseFunctionCall, ParseAccess, ParseParameterField, ParseParameterFields, ParseReference, ParseSingleDictionaryTypeField, ParseValueExpression, ParsedExpressions, Purity, SymbolTable, createSymbolTable } from '../syntax-tree.js';
 import { isDefined, NonEmptyArray } from '../util.js';
 import { CompilerError, ErrorCode, Positioned } from '../compiler-errors.js';
-import type { ArrowFunction, BindingName, CallExpression, StringLiteralLike, FunctionDeclaration, FunctionTypeNode, IndexSignatureDeclaration, LiteralTypeNode, Node, NodeArray, NumericLiteral, ParameterDeclaration, ParenthesizedTypeNode, PropertySignature, SourceFile, StringLiteral, TypeLiteralNode, TypeNode, TypeOperatorNode, TypeReferenceNode, UnionTypeNode, VariableStatement, ArrayTypeNode, TypeParameterDeclaration, TypeAliasDeclaration } from 'typescript';
+import type { ArrowFunction, Identifier, BindingName, CallExpression, StringLiteralLike, FunctionDeclaration, FunctionTypeNode, IndexSignatureDeclaration, LiteralTypeNode, Node, NodeArray, NumericLiteral, ParameterDeclaration, ParenthesizedTypeNode, PropertySignature, SourceFile, StringLiteral, TypeLiteralNode, TypeNode, TypeOperatorNode, TypeReferenceNode, UnionTypeNode, VariableStatement, ArrayTypeNode, TypeParameterDeclaration, TypeAliasDeclaration, ClassDeclaration, InterfaceDeclaration, Statement, TypeElement } from 'typescript';
 import { createParseFunctionLiteral, createParseFunctionTypeLiteral, createParseParameters, fillSymbolTableWithFields } from './parser-utils.js';
 import { getTypeScript } from '../typescript-module.js';
 
@@ -205,6 +205,9 @@ function tsNodeToJulAst(tsNode: Node, sourceFile: SourceFile, errors: CompilerEr
 		}
 		case ts.SyntaxKind.TypeAliasDeclaration:
 			reportNullInType((tsNode as TypeAliasDeclaration).type, sourceFile, errors);
+			return undefined;
+		case ts.SyntaxKind.InterfaceDeclaration:
+			reportNullInType(tsNode, sourceFile, errors);
 			return undefined;
 		default:
 			return undefined;
@@ -571,7 +574,7 @@ function reportNullInType(tsType: Node, sourceFile: SourceFile, errors: Compiler
  * Übersetzt eine TS-Typannotation rein syntaktisch in den JUL-Typausdruck, den man in JUL dafür
  * schreiben würde. Liefert undefined, wenn sich der Typ nicht übersetzen lässt - der Aufrufer
  * bleibt dann beim bisherigen Verhalten (Any). Eine unbekannte Typreferenz wird nie als
- * JUL-Referenz ausgegeben: ein Generic T oder ein Interface wäre in JUL nicht definiert.
+ * JUL-Referenz ausgegeben: ein Generic T oder ein DOM-Typ wäre in JUL nicht definiert.
  */
 function tsTypeToJulType(
 	tsType: TypeNode,
@@ -616,7 +619,7 @@ function tsTypeToJulType(
 		case ts.SyntaxKind.TypeReference:
 			return tsTypeReferenceToJulType(tsType as TypeReferenceNode, position, sourceFile, errors);
 		case ts.SyntaxKind.TypeLiteral:
-			return tsTypeLiteralToJulType(tsType as TypeLiteralNode, position, sourceFile, errors);
+			return tsTypeMembersToJulType((tsType as TypeLiteralNode).members, position, sourceFile, errors);
 		case ts.SyntaxKind.UnionType:
 			return tsUnionToJulType((tsType as UnionTypeNode).types, false, position, sourceFile, errors);
 		case ts.SyntaxKind.FunctionType:
@@ -721,54 +724,145 @@ function tsTypeReferenceToJulType(
 		default:
 			return typeArguments.length
 				? undefined
-				: tsTypeAliasToJulType(typeName.text, sourceFile, errors);
+				: tsDeclaredTypeToJulType(typeName.text, position, sourceFile, errors);
 	}
 }
 
-/**
- * Aliase, die gerade übersetzt werden: schützt vor Endlosschleifen bei zyklischen Aliasen (type A = A[]).
- */
-const aliasesInTranslation = new Set<string>();
+//#region Alias und Interface
 
 /**
- * Ein nicht generischer type-Alias derselben Datei steht für den Typ auf seiner rechten Seite.
- * Aliase mit Typparametern, aus anderen Dateien und Interfaces bleiben unübersetzbar.
+ * Aliase und Interfaces, die gerade übersetzt werden: schützt vor Endlosschleifen bei zyklischen Typen
+ * (type A = A[]).
  */
-function tsTypeAliasToJulType(
-	aliasName: string,
+const declaredTypesInTranslation = new Set<string>();
+
+/**
+ * Ein nicht generischer type-Alias derselben Datei steht für den Typ auf seiner rechten Seite, ein Interface für das
+ * Typliteral mit seinen Feldern. Typen mit Typparametern und aus anderen Dateien bleiben unübersetzbar.
+ */
+function tsDeclaredTypeToJulType(
+	typeName: string,
+	position: Positioned,
 	sourceFile: SourceFile,
 	errors: CompilerError[],
 ): ParseValueExpression | undefined {
-	if (aliasesInTranslation.has(aliasName)) {
+	if (declaredTypesInTranslation.has(typeName)) {
 		return undefined;
 	}
-	const alias = sourceFile.statements.find((statement): statement is TypeAliasDeclaration =>
-		statement.kind === ts.SyntaxKind.TypeAliasDeclaration
-		&& (statement as TypeAliasDeclaration).name.text === aliasName);
-	if (!alias || alias.typeParameters?.length) {
-		return undefined;
-	}
-	aliasesInTranslation.add(aliasName);
+	declaredTypesInTranslation.add(typeName);
 	try {
-		// Der Alias kennt die Typparameter der verwendenden Funktion nicht.
-		return withTypeParameters(undefined, () => tsTypeToJulType(alias.type, sourceFile, errors));
+		// Die Deklaration kennt die Typparameter der verwendenden Funktion nicht.
+		return withTypeParameters(undefined, () => {
+			const alias = findTypeAlias(typeName, sourceFile);
+			if (alias) {
+				return tsTypeToJulType(alias.type, sourceFile, errors);
+			}
+			const members = getInterfaceMembers(typeName, sourceFile, new Set());
+			return members && tsTypeMembersToJulType(members, position, sourceFile, errors);
+		});
 	}
 	finally {
-		aliasesInTranslation.delete(aliasName);
+		declaredTypesInTranslation.delete(typeName);
 	}
+}
+
+function findTypeAlias(aliasName: string, sourceFile: SourceFile): TypeAliasDeclaration | undefined {
+	return sourceFile.statements.find((statement): statement is TypeAliasDeclaration =>
+		isTypeAlias(statement)
+		&& statement.name.text === aliasName
+		&& !statement.typeParameters?.length);
+}
+
+function isTypeAlias(statement: Statement): statement is TypeAliasDeclaration {
+	return statement.kind === ts.SyntaxKind.TypeAliasDeclaration;
+}
+
+/**
+ * Die Member eines Interface samt denen seiner Basen, zuerst die der Basis. Gleichnamige Interfaces führt TypeScript
+ * zu einem zusammen. undefined, wenn nicht alle Member bekannt sind: eine Basis aus einer anderen Datei, mit
+ * Typargumenten oder eine Klasse desselben Namens, die weitere Felder mitbringt.
+ */
+function getInterfaceMembers(
+	interfaceName: string,
+	sourceFile: SourceFile,
+	derivedNames: ReadonlySet<string>,
+): TypeElement[] | undefined {
+	const declarations = sourceFile.statements.filter((statement): statement is InterfaceDeclaration =>
+		statement.kind === ts.SyntaxKind.InterfaceDeclaration
+		&& (statement as InterfaceDeclaration).name.text === interfaceName);
+	const hasClass = sourceFile.statements.some(statement =>
+		statement.kind === ts.SyntaxKind.ClassDeclaration
+		&& (statement as ClassDeclaration).name?.text === interfaceName);
+	if (!declarations.length
+		|| hasClass
+		|| derivedNames.has(interfaceName)
+		|| declarations.some(declaration => declaration.typeParameters?.length)) {
+		return undefined;
+	}
+	const members = new Map<string | TypeElement, TypeElement>();
+	const addMember = (member: TypeElement): void => {
+		members.set(getPropertySignatureName(member)?.text ?? member, member);
+	};
+	const names = new Set([...derivedNames, interfaceName]);
+	for (const declaration of declarations) {
+		for (const base of declaration.heritageClauses?.flatMap(clause => clause.types) ?? []) {
+			const baseMembers = base.expression.kind === ts.SyntaxKind.Identifier && !base.typeArguments?.length
+				? getBaseMembers((base.expression as Identifier).text, sourceFile, names)
+				: undefined;
+			if (!baseMembers) {
+				return undefined;
+			}
+			baseMembers.forEach(addMember);
+		}
+	}
+	declarations.forEach(declaration => declaration.members.forEach(addMember));
+	return [...members.values()];
+}
+
+/** Die Basis eines Interface ist ein Interface oder ein Alias auf ein Interface oder ein Typliteral. */
+function getBaseMembers(
+	baseName: string,
+	sourceFile: SourceFile,
+	derivedNames: ReadonlySet<string>,
+): readonly TypeElement[] | undefined {
+	const alias = findTypeAlias(baseName, sourceFile);
+	if (!alias) {
+		return getInterfaceMembers(baseName, sourceFile, derivedNames);
+	}
+	if (alias.type.kind === ts.SyntaxKind.TypeLiteral) {
+		return (alias.type as TypeLiteralNode).members;
+	}
+	if (alias.type.kind !== ts.SyntaxKind.TypeReference || derivedNames.has(baseName)) {
+		return undefined;
+	}
+	const { typeName, typeArguments } = alias.type as TypeReferenceNode;
+	return typeName.kind === ts.SyntaxKind.Identifier && !typeArguments?.length
+		? getBaseMembers(typeName.text, sourceFile, new Set([...derivedNames, baseName]))
+		: undefined;
+}
+
+//#endregion Alias und Interface
+
+/** Der Name eines Felds. undefined bei Methoden, Signaturen und berechneten Namen. */
+function getPropertySignatureName(member: TypeElement): Identifier | StringLiteral | undefined {
+	const name = member.kind === ts.SyntaxKind.PropertySignature
+		? (member as PropertySignature).name
+		: undefined;
+	return name?.kind === ts.SyntaxKind.Identifier || name?.kind === ts.SyntaxKind.StringLiteral
+		? name as Identifier | StringLiteral
+		: undefined;
 }
 
 /**
  * Entweder eine reine Index-Signatur ({ [key: string]: T }) oder reine Properties
  * ({ a: T; b?: U }) - gemischte und leere Typliterale lassen sich nicht übersetzen.
  */
-function tsTypeLiteralToJulType(
-	typeLiteral: TypeLiteralNode,
+function tsTypeMembersToJulType(
+	members: readonly TypeElement[],
 	position: Positioned,
 	sourceFile: SourceFile,
 	errors: CompilerError[],
 ): ParseValueExpression | undefined {
-	const members = typeLiteral.members;
 	const firstMember = members[0];
 	if (!firstMember) {
 		// {} heißt in TS "alles außer null/undefined", nicht "leeres Objekt"
@@ -785,15 +879,11 @@ function tsTypeLiteralToJulType(
 	}
 	const fields: ParseSingleDictionaryTypeField[] = [];
 	for (const member of members) {
-		if (member.kind !== ts.SyntaxKind.PropertySignature) {
+		const propertyName = getPropertySignatureName(member);
+		if (!propertyName) {
 			return undefined;
 		}
 		const propertySignature = member as PropertySignature;
-		const propertyName = propertySignature.name;
-		if (propertyName.kind !== ts.SyntaxKind.Identifier
-			&& propertyName.kind !== ts.SyntaxKind.StringLiteral) {
-			return undefined;
-		}
 		const tsFieldType = propertySignature.type;
 		const fieldType = tsFieldType && tsTypeToJulTypeOrAny(tsFieldType, sourceFile, errors);
 		fields.push({

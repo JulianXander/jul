@@ -129,6 +129,7 @@ describe('TypeScript Parser', () => {
 		it('als Listenelement', () => expectNullError('export function f(a: (string | null)[]) {}'));
 		it('im Callback-Parameter', () => expectNullError('export function f(cb: (a: string | null) => void) {}'));
 		it('in einem Alias', () => expectNullError('type Name = string | null;\nexport function f(a: Name) {}'));
+		it('in einem Interface', () => expectNullError('interface A { name: string | null }\nexport function f(a: A) {}'));
 		it('undefined bleibt erlaubt', () => {
 			expect(parseTsCode('export function f(a: string | undefined): bigint | undefined {}').errors).to.deep.equal([]);
 		});
@@ -145,6 +146,76 @@ describe('TypeScript Parser', () => {
 			expectTypeOfF(
 				"type TableName = 'decks' | 'games';\nexport function f(tableName: TableName): void {}",
 				'(tableName: Or(§decks§ §games§)) ~> Empty');
+		});
+	});
+
+	// Ein Interface mit reinen Feldern beschreibt dasselbe wie ein Typliteral.
+	describe('Interfaces', () => {
+		it('Felder', () => {
+			expectTypeOfF('interface Point { readonly x: number; y: bigint }\nexport function f(): Point {}', '() ~> [\n  x: Float\n  y: Integer\n]');
+		});
+		it('optionales Feld', () => {
+			expectTypeOfF('interface Point { x?: number }\nexport function f(): Point {}', '() ~> [x?: Or(Empty Float)]');
+		});
+		it('als Parametertyp, nach der Funktion deklariert', () => {
+			expectTypeOfF('export function f(a: Point): void {}\nexport interface Point { x: number }', '(a: [x: Float]) ~> Empty');
+		});
+		it('als Glied einer Union', () => {
+			expectTypeOfF('interface Point { x: number }\nexport function f(): Point | undefined {}', '() ~> Or(Empty [x: Float])');
+		});
+		it('Index-Signatur', () => {
+			expectTypeOfF('interface Counts { [key: string]: bigint }\nexport function f(): Counts {}', '() ~> Dictionary(Integer)');
+		});
+		it('ein Feld vom Typ eines anderen Interface', () => {
+			expectTypeOfF('interface A { b: B }\ninterface B { x: number }\nexport function f(): A {}', '() ~> [b: [x: Float]]');
+		});
+		it('ein rekursives Feld bleibt Any', () => {
+			expectTypeOfF('interface Tree { child: Tree }\nexport function f(): Tree {}', '() ~> [child: Any]');
+		});
+		// TypeScript führt gleichnamige Interfaces zu einem zusammen.
+		it('mehrfach deklariert', () => {
+			expectTypeOfF('interface A { x: number }\ninterface A { x: number; y: string }\nexport function f(): A {}', '() ~> [\n  x: Float\n  y: Text\n]');
+		});
+		it('extends übernimmt die Felder der Basis', () => {
+			expectTypeOfF('interface A { x: number }\ninterface B extends A { y: string }\ninterface C extends B {}\nexport function f(): C {}', '() ~> [\n  x: Float\n  y: Text\n]');
+		});
+		it('extends mehrerer Basen, auch über einen Alias', () => {
+			expectTypeOfF('interface A { x: number }\ntype B = { y: string };\ntype D = B;\ninterface C extends A, D { z: boolean }\nexport function f(): C {}', '() ~> [\n  x: Float\n  y: Text\n  z: Boolean\n]');
+		});
+		it('ein Feld überschreibt das der Basis', () => {
+			expectTypeOfF("interface A { kind: string }\ninterface B extends A { kind: 'b' }\nexport function f(): B {}", '() ~> [kind: §b§]');
+		});
+		it('extends auf sich selbst bleibt Any', () => {
+			expectTypeOfF('interface A extends B { x: number }\ninterface B extends A { y: number }\nexport function f(): A {}', '() ~> Any');
+		});
+		it('extends auf einen unbekannten Typ bleibt Any', () => {
+			expectTypeOfF('interface A extends Event { x: number }\nexport function f(): A {}', '() ~> Any');
+		});
+		it('extends mit Typargumenten bleibt Any', () => {
+			expectTypeOfF('interface A<T> { x: T }\ninterface B extends A<string> { y: number }\nexport function f(): B {}', '() ~> Any');
+		});
+		it('extends auf einen nicht generischen Typ mit Typargumenten bleibt Any', () => {
+			expectTypeOfF('interface A { x: number }\ninterface B extends A<string> { y: number }\nexport function f(): B {}', '() ~> Any');
+			expectTypeOfF('interface A { x: number }\ntype D = A<string>;\ninterface B extends D { y: number }\nexport function f(): B {}', '() ~> Any');
+		});
+		it('extends auf einen Alias, der kein Objekttyp ist, bleibt Any', () => {
+			expectTypeOfF('type D = string;\ninterface B extends D { y: number }\nexport function f(): B {}', '() ~> Any');
+		});
+		it('extends auf einen zyklischen Alias bleibt Any', () => {
+			expectTypeOfF('type C = D;\ntype D = C;\ninterface B extends D { y: number }\nexport function f(): B {}', '() ~> Any');
+		});
+		it('Feldname in Anführungszeichen', () => {
+			expectTypeOfF("interface A { 'x': number }\ninterface B extends A { x: 1 }\nexport function f(): B {}", '() ~> [x: 1f]');
+		});
+		it('mit Methode, Aufrufsignatur oder Typparameter bleibt Any', () => {
+			expectTypeOfF('interface A { x: number; run(): void }\nexport function f(): A {}', '() ~> Any');
+			expectTypeOfF('interface A { (x: number): void }\nexport function f(): A {}', '() ~> Any');
+			expectTypeOfF('interface A<T> { x: number }\nexport function f(): A {}', '() ~> Any');
+		});
+		it('ohne Felder bleibt Any', () => expectTypeOfF('interface A {}\nexport function f(): A {}', '() ~> Any'));
+		// Das Interface nennt dann nur einen Teil der Klasse.
+		it('zusammengeführt mit einer Klasse bleibt Any', () => {
+			expectTypeOfF('interface A { x: number }\nclass A { y = 1 }\nexport function f(): A {}', '() ~> Any');
 		});
 	});
 

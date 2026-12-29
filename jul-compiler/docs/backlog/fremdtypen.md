@@ -12,7 +12,7 @@ er nicht kennt, wird `Any`, ohne Meldung am Import:
 |---|---|
 | `KeyboardEvent`, `HTMLElement` (Typen der Umgebung) | `Any` |
 | `KeyboardEvnt` (Tippfehler) | `Any` |
-| `interface` oder `class` derselben Datei | `Any` |
+| `class` und `interface` mit Methoden, derselben Datei | `Any` |
 | ein mit `import` geholter Typ | `Any` |
 | `Map<string, bigint>`, `Promise<bigint>`, `Date` | `Any` |
 | Tupel, Schnitt (`A & B`) | `Any` |
@@ -62,10 +62,9 @@ des `KeyboardEvent` den Alias `KeyDown` weiterreicht.
 ### Vorher mehr übersetzen
 
 Undurchsichtig soll nur sein, was JUL wirklich nicht versteht. Sonst trifft die Strenge vor allem harmlose
-Datentypen. Dafür zuerst:
+Datentypen. Ein `interface` mit reinen Feldern übersetzt der Import schon (29.12.2026), mit Methoden,
+Aufrufsignaturen oder Typparametern bliebe es ein Fremdtyp. Dafür fehlt noch:
 
-- **`interface` mit reinen Feldern** wie das Typliteral, das heute schon geht, `extends` über die Felder der
-  Basis. Mit Methoden, Aufrufsignaturen oder Typparametern bleibt es ein Fremdtyp.
 - **Typen aus anderen `.ts`-Dateien des Projekts** über den vorhandenen Modulauflöser. Heute übersetzt der
   Parser eine Datei für sich, das verlangt also einen Schritt nach dem Laden der Abhängigkeiten.
 - **Tupel** `[A, B]`, die JUL direkt kennt.
@@ -223,7 +222,7 @@ yugioh hat eine Stelle in TS gereicht.
 
 Möglicher Weg in Stufen, jede für sich brauchbar:
 
-1. Mehr übersetzen: `interface`, Typen aus anderen Dateien, Tupel.
+1. Mehr übersetzen: Typen aus anderen Dateien, Tupel (`interface` ist erledigt).
 2. Exportierte TS-Typen importierbar machen (Frage 5).
 3. Fremdtyp statt `Any`, mit `unknown` zwischen verschiedenen Fremdtypen (Frage 2, Variante A).
 

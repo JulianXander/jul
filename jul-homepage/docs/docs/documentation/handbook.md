@@ -557,8 +557,17 @@ JSDoc.
 | `Error` | `Error` |
 | `any`, `unknown` | `Any` |
 
-Ein `type`-Alias aus derselben Datei steht für seinen Typ. Alles andere wird `Any`, zum Beispiel ein
-Interface, ein Tupel, `Promise<T>` und ein Alias mit Typparametern oder aus einer anderen Datei. Ein
+Ein `type`-Alias aus derselben Datei steht für seinen Typ, ein `interface` aus derselben Datei für einen
+Typ mit seinen Feldern, auch den über `extends` übernommenen:
+
+```ts
+interface Point { x: number; y: number }
+interface NamedPoint extends Point { name: string }
+export function getOrigin(): NamedPoint { ... }   // () ~> [x: Float y: Float name: Text]
+```
+
+Alles andere wird `Any`, zum Beispiel ein Interface mit Methoden, eine Klasse, ein Tupel, `Promise<T>` und
+ein Typ mit Typparametern oder aus einer anderen Datei. Ein
 optionaler Parameter (`b?: T` oder mit Standardwert) hat den Typ `Or([] T)`.
 
 #### Regeln für TS-Funktionen
