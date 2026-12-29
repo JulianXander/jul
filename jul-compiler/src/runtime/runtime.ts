@@ -416,7 +416,7 @@ function isDictionaryLiteralOfType(value: any, fieldTypes: RuntimeDictionary): b
 	}
 	for (const key in fieldTypes) {
 		let elementType = fieldTypes[key];
-		if (isOptionalFieldType(elementType)) {
+		if (_isOptionalFieldType(elementType)) {
 			// Ein fehlender Schlüssel passt, ein vorhandener muss zum Typ passen (auch mit Empty).
 			if (!(key in value)) {
 				continue;
@@ -442,7 +442,7 @@ function isDictionaryLiteralOfType(value: any, fieldTypes: RuntimeDictionary): b
 	return true;
 }
 
-function isOptionalFieldType(type: unknown): type is OptionalFieldType {
+export function _isOptionalFieldType(type: unknown): type is OptionalFieldType {
 	return typeof type === 'object'
 		&& type !== null
 		&& (type as { [_julTypeSymbol]?: string; })[_julTypeSymbol] === 'optionalField';
@@ -741,8 +741,8 @@ export function _shortValueToString(value: unknown): string {
 }
 
 /**
- * Laufzeitwert in JUL-Schreibweise, einzeilig. Für Skalare genügt typeToString, weil Literale in
- * JUL auch Typen sind. Kollektionen, Funktionen und Objekte wie Date würde typeToString dagegen
+ * Laufzeitwert in JUL-Schreibweise, einzeilig. Für Skalare genügt _typeToString, weil Literale in
+ * JUL auch Typen sind. Kollektionen, Funktionen und Objekte wie Date würde _typeToString dagegen
  * als Typ lesen.
  */
 function valueToString(value: unknown): string {
@@ -775,7 +775,7 @@ function valueToString(value: unknown): string {
 		&& !(_julTypeSymbol in value)) {
 		return `[${Object.entries(value).map(([key, fieldValue]) => `${key} = ${valueToString(fieldValue)}`).join(' ')}]`;
 	}
-	return typeToString(value as RuntimeType);
+	return _typeToString(value as RuntimeType);
 }
 
 //#region Unterschiede zweier Werte
@@ -931,7 +931,8 @@ function fieldNameToString(name: string): string {
 
 //#region Typen und Skalare als Text
 
-function typeToString(type: RuntimeType): string {
+/** Auch für die Meldungen in test-runtime.ts */
+export function _typeToString(type: RuntimeType): string {
 	switch (typeof type) {
 		case 'bigint':
 		case 'boolean':
@@ -965,11 +966,11 @@ function typeToString(type: RuntimeType): string {
 					case 'date':
 						return 'Date';
 					case 'dictionary':
-						return `Dictionary(${typeToString(type.ElementType)})`;
+						return `Dictionary(${_typeToString(type.ElementType)})`;
 					case 'dictionaryLiteral':
 						return dictionaryTypeToString(type.Fields, ': ');
 					case 'optionalField':
-						return typeToString(type.Type);
+						return _typeToString(type.Type);
 					case 'empty':
 						return 'Empty';
 					case 'error':
@@ -985,13 +986,13 @@ function typeToString(type: RuntimeType): string {
 					case 'function':
 						return 'Function';
 					case 'bound':
-						return `${type.Relation === 'greater' ? 'Greater' : 'Less'}${type.Family === 'integer' ? 'Integer' : 'Float'}(${typeToString(type.Value)})`;
+						return `${type.Relation === 'greater' ? 'Greater' : 'Less'}${type.Family === 'integer' ? 'Integer' : 'Float'}(${_typeToString(type.Value)})`;
 					case 'integer':
 						return 'Integer';
 					case 'list':
-						return `List(${typeToString(type.ElementType)})`;
+						return `List(${_typeToString(type.ElementType)})`;
 					case 'not':
-						return `Not(${typeToString(type.SourceType)})`;
+						return `Not(${_typeToString(type.SourceType)})`;
 					case 'or':
 						return `Or${arrayTypeToString(type.ChoiceTypes, 'round')}`;
 					case 'stream':
@@ -1038,7 +1039,7 @@ function typeToString(type: RuntimeType): string {
  * wie Or/And rund.
  */
 function arrayTypeToString(array: RuntimeType[], kind: 'round' | 'square' = 'square'): string {
-	const elements = array.map(typeToString).join(' ');
+	const elements = array.map(_typeToString).join(' ');
 	return kind === 'round'
 		? `(${elements})`
 		: `[${elements}]`;
@@ -1046,7 +1047,7 @@ function arrayTypeToString(array: RuntimeType[], kind: 'round' | 'square' = 'squ
 
 function dictionaryTypeToString(dictionary: RuntimeDictionary, nameSeparator: string): string {
 	const fields = Object.entries(dictionary).map(([key, element]) =>
-		`${key}${isOptionalFieldType(element) ? '?' : ''}${nameSeparator}${typeToString(element)}`);
+		`${key}${_isOptionalFieldType(element) ? '?' : ''}${nameSeparator}${_typeToString(element)}`);
 	return `[${fields.join(' ')}]`;
 }
 
@@ -1701,7 +1702,7 @@ interface KeyOfType {
  * Prüfen aufgelöst, beim Bauen der Definition ist die Konstante noch nicht fertig.
  *
  * Wer Laufzeittypen verarbeitet, muss je nach Art unterschiedlich mit diesem Knoten umgehen:
- * - Ein Durchlauf, der der Struktur des Typs folgt (typeToString, Typgleichheit, Serialisierung),
+ * - Ein Durchlauf, der der Struktur des Typs folgt (_typeToString, Typgleichheit, Serialisierung),
  *   hält hier an und ruft getType nie auf: bei einem rekursiven Typ endete er sonst nicht.
  * - Ein Durchlauf, der einem Wert folgt (_isOfType), darf auflösen: er geht nur so tief wie der
  *   endliche Wert. Das setzt voraus, dass jeder Zyklus durch eine Datenebene läuft, die Wert

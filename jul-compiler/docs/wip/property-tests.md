@@ -3,7 +3,7 @@
 Plan, entschieden am 29.12.2026. Es geht um Tests, die JUL-Projekte selbst schreiben, nicht um die
 Property-Tests der Compiler-Suite ([testnetz.md](../testnetz.md)).
 
-**Stand:** Entwurf und zwei Proben fertig, noch kein Code. Nächster Schritt: 1.
+**Stand (29.12.2026):** Schritt 1 fertig. Nächster Schritt: 2.
 
 ## Was es wäre
 
@@ -152,8 +152,9 @@ das ein Beweis, ganz ohne Solver. Die Ausgabe sollte beides unterscheiden, etwa 
 - **Erzeugt werden** Zahlen, `Boolean`, `Text`, `Date`, `Error`, Literale, `Or`, Listen, Tupel, Records
   und Dictionarys.
 - **`And` und `Not`** durch Erzeugen und Verwerfen unpassender Werte. Bleiben zu wenige übrig, ist das ein
-  Fehler.
-- **Rekursive Typen** mit begrenzter Tiefe.
+  Fehler. Zahlenbereiche werden vorher geschnitten. Mindestens ein Teil muss erzeugbar sein, die übrigen
+  prüfen nur: Ein Prädikat ist deshalb innerhalb von `And` erlaubt, `Not` allein nicht.
+- **Rekursive Typen** mit begrenzter Tiefe. Ein Typ ohne endlichen Wert ist ein Fehler.
 - **Ein Fehler sind** `Any`, Funktionen, Streams, Blobs, `Regex`, `Type`, Prädikate als Typ, vorerst auch
   Parametertypen, die einen anderen Parameter nennen (`(a: Integer b: GreaterInteger(a))`).
 - **Ein Parameter ohne Typ** ist schon im Checker ein Fehler.
@@ -172,14 +173,13 @@ das ein Beweis, ganz ohne Solver. Die Ausgabe sollte beides unterscheiden, etwa 
 
 Jeder Schritt beginnt mit den Tests und lässt Suite und `typecheck` grün.
 
-1. **Generator und Verkleinern** als eigenes Modul in `src/runtime`, ohne Anbindung: Aus einem Laufzeittyp
-   (`RuntimeType`) und einem Seed werden Werte, aus einem Wert kleinere Kandidaten. Vorbild für Randwerte
-   und Zufallsfolge ist `createRandomPrimitives` in `src/test-util.ts`. Ein nicht erzeugbarer Typ liefert
-   einen Fehler mit dem Namen des Typs.
-   - Eigenschaften in der Suite: Jeder erzeugte und jeder verkleinerte Wert erfüllt `_isOfType`, derselbe
-     Seed liefert dieselbe Folge, Verkleinern endet, Integer sind kanonisch (`number` oder `bigint`).
-   - Zu klären: ob `test-runtime.ts` das Modul importieren darf. `prepare-bundle-runtime.mjs` und
-     `runtime-shaking.ts` kennen heute genau zwei Laufzeitdateien. Sonst kommt es in `test-runtime.ts`.
+1. **Generator und Verkleinern**, fertig: `_createValueGenerator` und `_shrinkValue` in
+   `test-runtime.ts`, noch ohne Anbindung. Kein eigenes Modul, weil Bundler und Tree-Shaking genau zwei
+   Laufzeitdateien kennen und dort nur den Import von `runtime.js` zulassen.
+   - Die Parameter eines Tests werden als Tupel erzeugt und verkleinert.
+   - Ein nicht erzeugbarer Typ liefert einen `Error`, der den Teil nennt. Findet sich für ein `And` in 1000
+     Versuchen kein Wert, wirft der Generator. `_runTests` muss beides als Fehlschlag melden.
+   - Ein Viertel der Listen hat die Höchstlänge. Listen in Listen sind kürzer (Wurzel der Höchstlänge).
 2. **Deklaration und Checker:** `testProperty` in `core-lib.jul`, dazu die Regeln, die heute am Namen `test`
    hängen (JUL2700 bis JUL2704, `checkTestCall`, `reportDuplicateTestNames`). Beide Namen teilen sich
    einen Namensraum, weil `--name` und der Test Explorer nur den Namen kennen. Neu ist die Regel für den

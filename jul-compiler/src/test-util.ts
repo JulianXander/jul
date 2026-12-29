@@ -7,6 +7,7 @@ import type { ParsedDocuments } from './checker/checker.js';
 import { errorInfos, Positioned } from './compiler-errors.js';
 import type { BundleEmitOptions } from './emitter/emitter.js';
 import { forEachChild, ParseExpressionBase, PositionedExpression } from './syntax-tree.js';
+import { _createRandom } from './runtime/test-runtime.js';
 
 /**
  * Ein Modul ohne Importe, wie es im Bundle unter $$m0 stünde. Ein Test führt sein JS mit der
@@ -66,17 +67,8 @@ export function getPositionProblem(position: Positioned, rows: string[]): string
 	return undefined;
 }
 
-/** mulberry32: Zufall mit festem Seed, damit jeder Lauf dieselben Werte prüft. */
-export function createRandom(seed: number): () => number {
-	let state = seed >>> 0;
-	return () => {
-		state = (state + 0x6D2B79F5) >>> 0;
-		let mixed = state;
-		mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
-		mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-		return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
-	};
-}
+/** Derselbe Zufall wie in testProperty */
+export const createRandom = _createRandom;
 
 /**
  * Zufällige Grundwerte für Property-Tests, Randwerte eingeschlossen. Derselbe Seed liefert dieselbe Folge.

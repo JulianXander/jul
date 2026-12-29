@@ -789,6 +789,14 @@ describe('Vergleich und Maximum', () => {
 		expect(runtime.normalizeRational(2n, -6n)).to.deep.equal(fraction(-1, 3));
 		expect(runtime.normalizeRational(6n, 3n)).to.equal(2);
 	});
+	it('_typeToString nennt den Typ in JUL-Schreibweise', () => {
+		expect(runtime._typeToString(runtime.List(runtime.Or(Integer, 'a')))).to.equal('List(Or(Integer §a§))');
+	});
+	it('_isOptionalFieldType erkennt nur ein optionales Feld', () => {
+		expect(runtime._isOptionalFieldType(runtime._optionalField(Integer))).to.equal(true);
+		expect(runtime._isOptionalFieldType(Integer)).to.equal(false);
+		expect(runtime._isOptionalFieldType(undefined)).to.equal(false);
+	});
 	it('_getDecimalPlaces zählt die Nachkommastellen', () => {
 		expect(runtime._getDecimalPlaces(8n)).to.equal(3);
 		expect(runtime._getDecimalPlaces(3n)).to.equal(undefined);

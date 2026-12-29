@@ -3,8 +3,22 @@
 // dieses Modul nur von *.test.jul-Dateien (siehe Emitter) und vom Compiler, der _runTests aufruft -
 // beide über denselben Pfad, sonst hätten sie getrennte Register.
 
-import { _createFunction, _Function, _shortValueToString, _takeAssertionViolation, _Text } from './runtime.js';
-import type { AssertionViolation } from './runtime.js';
+import {
+	_createFunction,
+	_Fraction,
+	_Function,
+	_isOfType,
+	_isOptionalFieldType,
+	_julTypeSymbol,
+	_shortValueToString,
+	_takeAssertionViolation,
+	_Text,
+	_toBigInt,
+	_toCanonicalInteger,
+	_typeToString,
+	normalizeRational,
+} from './runtime.js';
+import type { AssertionViolation, BuiltInType, RuntimeDictionary, RuntimeInteger, RuntimeType } from './runtime.js';
 
 /**
  * Stelle des test-Aufrufs im .jul-Quelltext, 1-basiert. Setzt der Emitter als drittes Argument,
@@ -260,3 +274,757 @@ function getJulStackLocation(error: Error): TestLocation | undefined {
 	}
 	return undefined;
 }
+
+//#region Werte für testProperty
+
+/** mulberry32: Zufall mit festem Seed, liefert Zahlen von 0 (inklusive) bis 1 (exklusive). */
+export function _createRandom(seed: number): RandomSource {
+	let state = seed >>> 0;
+	return () => {
+		state = (state + 0x6D2B79F5) >>> 0;
+		let mixed = state;
+		mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+		mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+		return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
+	};
+}
+
+export type RandomSource = () => number;
+
+/** Ganze Zahl von 0 bis max, beide inklusive */
+function randomIndex(random: RandomSource, max: number): number {
+	return Math.floor(random() * (max + 1));
+}
+
+function pickRandom<T>(random: RandomSource, items: readonly T[]): T {
+	return items[randomIndex(random, items.length - 1)]!;
+}
+
+//#region Erzeugen
+
+/**
+ * Ein Typ, übersetzt in einen Generator.
+ */
+interface ValueNode {
+	/**
+	 * @param depth Wie viele rekursive Typen noch aufgelöst werden dürfen. Darunter kommt der kürzeste Weg zu
+	 * einem Wert. Er kann depth unterschreiten, endet aber immer, weil die Höhe dabei mit jeder Ebene abnimmt.
+	 * @param maxListLength Höchstlänge einer Liste oder eines Dictionarys auf dieser Ebene.
+	 */
+	generate(random: RandomSource, depth: number, maxListLength: number): unknown;
+	/** Wie viele rekursive Typen der flachste Wert auflöst. Infinity, wenn es keinen endlichen Wert gibt. */
+	getHeight(): number;
+}
+
+interface LazyNode extends ValueNode {
+	target: ValueNode | undefined;
+	height: number;
+}
+
+type LazyNodes = Map<RuntimeType, LazyNode>;
+
+/** So viele Ebenen rekursiver Typen werden zufällig gewählt. */
+const maxGeneratedDepth = 4;
+/** So oft wird ein Wert für And neu gezogen, bis er alle Bedingungen erfüllt. */
+const maxGenerateAttempts = 1000;
+
+/**
+ * Trägt den Typ, für den sich keine Werte erzeugen lassen.
+ */
+class UngeneratableTypeError extends Error { }
+
+/**
+ * Ein Generator für Werte des Typs. Derselbe Seed in random ergibt dieselben Werte. Error, wenn sich der Typ
+ * oder ein Teil davon nicht erzeugen lässt, die Meldung nennt den Teil. Der Generator wirft, wenn er für ein
+ * And zu lange keinen passenden Wert findet.
+ */
+export function _createValueGenerator(type: RuntimeType, maxListLength: number): ((random: RandomSource) => unknown) | Error {
+	const lazyNodes: LazyNodes = new Map();
+	try {
+		const node = createValueNode(type, lazyNodes);
+		setLazyHeights(lazyNodes);
+		for (const [lazyType, lazyNode] of lazyNodes) {
+			if (lazyNode.height === Infinity) {
+				throw new UngeneratableTypeError(`Every value of type ${_typeToString(lazyType)} is infinite.`);
+			}
+		}
+		return random => node.generate(random, maxGeneratedDepth, maxListLength);
+	}
+	catch (error) {
+		if (error instanceof UngeneratableTypeError) {
+			return error;
+		}
+		throw error;
+	}
+}
+
+/** Fixpunkt: Jede Runde legt mindestens eine Höhe endgültig fest, bis sich keine mehr ändert. */
+function setLazyHeights(lazyNodes: LazyNodes): void {
+	let changed = true;
+	while (changed) {
+		changed = false;
+		for (const node of lazyNodes.values()) {
+			const height = 1 + node.target!.getHeight();
+			if (height < node.height) {
+				node.height = height;
+				changed = true;
+			}
+		}
+	}
+}
+
+function createValueNode(type: RuntimeType, lazyNodes: LazyNodes): ValueNode {
+	if (typeof type === 'function') {
+		return throwUngeneratable(type);
+	}
+	if (typeof type !== 'object' || type === null || type instanceof _Fraction) {
+		return createLeafNode(() => type);
+	}
+	if (Array.isArray(type)) {
+		return createTupleNode(type, lazyNodes);
+	}
+	if (!(_julTypeSymbol in type)) {
+		return createRecordNode(type as RuntimeDictionary, lazyNodes);
+	}
+	const builtInType = type as BuiltInType;
+	switch (builtInType[_julTypeSymbol]) {
+		case 'empty':
+			return createLeafNode(() => undefined);
+		case 'boolean':
+			return createLeafNode(random => random() < 0.5);
+		case 'integer':
+		case 'float':
+		case 'bound':
+			return createNumberNode([builtInType]);
+		case 'fraction':
+			return createLeafNode(random => generateFraction(random, false));
+		case 'decimal':
+			return createLeafNode(random => generateFraction(random, true));
+		case 'text':
+			return createLeafNode(generateText);
+		case 'date':
+			return createLeafNode(generateDate);
+		case 'error':
+			return createLeafNode(random => new Error(generateText(random)));
+		case 'typeOf': {
+			const value = builtInType.value;
+			return createLeafNode(() => value);
+		}
+		case 'keyOf': {
+			const keys = Object.keys(builtInType.dictionary as object);
+			return keys.length
+				? createLeafNode(random => pickRandom(random, keys))
+				: throwUngeneratable(type);
+		}
+		case 'list': {
+			const elementNode = createValueNode(builtInType.ElementType, lazyNodes);
+			return {
+				generate: (random, depth, maxListLength) =>
+					generateElements(random, elementNode, depth, maxListLength),
+				getHeight: () => elementNode.getHeight(),
+			};
+		}
+		case 'dictionary': {
+			const elementNode = createValueNode(builtInType.ElementType, lazyNodes);
+			return {
+				generate: (random, depth, maxListLength) => {
+					const result: Record<string, unknown> = {};
+					generateElements(random, elementNode, depth, maxListLength).forEach(element => {
+						result[generateKey(random)] = element;
+					});
+					return result;
+				},
+				getHeight: () => elementNode.getHeight(),
+			};
+		}
+		case 'tuple':
+			return createTupleNode(builtInType.ElementTypes, lazyNodes);
+		case 'dictionaryLiteral':
+			return createRecordNode(builtInType.Fields, lazyNodes);
+		case 'optionalField':
+			return createValueNode(builtInType.Type, lazyNodes);
+		case 'or':
+			return createChoiceNode(builtInType.ChoiceTypes.map(choice => createValueNode(choice, lazyNodes)), type);
+		case 'and':
+			return createIntersectionNode(builtInType, lazyNodes);
+		case 'lazy':
+			return createLazyNode(builtInType, lazyNodes);
+		// Ein einzelnes Not sagt nicht, was der Wert ist, nur in And schränkt es ein.
+		case 'not':
+		case 'any':
+		case 'blob':
+		case 'regex':
+		case 'stream':
+		case 'function':
+		case 'type':
+			return throwUngeneratable(type);
+		default: {
+			const assertNever: never = builtInType;
+			throw new Error(`Unexpected BuiltInType ${(assertNever as BuiltInType)[_julTypeSymbol]}`);
+		}
+	}
+}
+
+function throwUngeneratable(type: RuntimeType): never {
+	throw new UngeneratableTypeError(`Can not generate values of type ${typeof type === 'function' ? 'predicate' : _typeToString(type)}.`);
+}
+
+function createLeafNode(generate: (random: RandomSource) => unknown): ValueNode {
+	return { generate, getHeight: () => 0 };
+}
+
+function createTupleNode(elementTypes: readonly RuntimeType[], lazyNodes: LazyNodes): ValueNode {
+	const nodes = elementTypes.map(elementType => createValueNode(elementType, lazyNodes));
+	return {
+		generate: (random, depth, maxListLength) =>
+			nodes.map(node => node.generate(random, depth, maxListLength)),
+		getHeight: () => Math.max(0, ...nodes.map(node => node.getHeight())),
+	};
+}
+
+function createRecordNode(fieldTypes: RuntimeDictionary, lazyNodes: LazyNodes): ValueNode {
+	const fields = Object.entries(fieldTypes).map(([name, fieldType]) => ({
+		name: name,
+		isOptional: _isOptionalFieldType(fieldType),
+		node: createValueNode(fieldType, lazyNodes),
+	}));
+	return {
+		generate: (random, depth, maxListLength) => {
+			const result: Record<string, unknown> = {};
+			fields.forEach(({ name, isOptional, node }) => {
+				if (isOptional && (node.getHeight() > depth || random() < 0.5)) {
+					return;
+				}
+				result[name] = node.generate(random, depth, maxListLength);
+			});
+			return result;
+		},
+		getHeight: () => Math.max(0, ...fields.map(({ isOptional, node }) => isOptional ? 0 : node.getHeight())),
+	};
+}
+
+function createChoiceNode(nodes: readonly ValueNode[], type: RuntimeType): ValueNode {
+	if (!nodes.length) {
+		return throwUngeneratable(type);
+	}
+	return {
+		generate: (random, depth, maxListLength) => {
+			const reachableNodes = nodes.filter(node => node.getHeight() <= depth);
+			const node = reachableNodes.length
+				? pickRandom(random, reachableNodes)
+				: nodes.reduce((lowest, candidate) => candidate.getHeight() < lowest.getHeight() ? candidate : lowest);
+			return node.generate(random, depth, maxListLength);
+		},
+		getHeight: () => Math.min(...nodes.map(node => node.getHeight())),
+	};
+}
+
+/**
+ * Gezogen wird reihum aus den Teilen, für die es einen Generator gibt, die übrigen (Not, Prädikate) prüfen nur.
+ * Zahlenbereiche werden vorher geschnitten: Aus GreaterInteger(0) allein träfe kaum ein Wert LessInteger(10).
+ */
+function createIntersectionNode(type: BuiltInType & { ChoiceTypes: RuntimeType[]; }, lazyNodes: LazyNodes): ValueNode {
+	const parts = flattenIntersection(type);
+	const numberTypes = parts.filter(isNumberType);
+	const nodes: ValueNode[] = [];
+	let firstError: UngeneratableTypeError | undefined;
+	const addNode = (createNode: () => ValueNode): void => {
+		try {
+			nodes.push(createNode());
+		}
+		catch (error) {
+			if (!(error instanceof UngeneratableTypeError)) {
+				throw error;
+			}
+			firstError ??= error;
+		}
+	};
+	if (numberTypes.length) {
+		addNode(() => createNumberNode(numberTypes));
+	}
+	parts.forEach(part => {
+		if (!isNumberType(part)) {
+			addNode(() => createValueNode(part, lazyNodes));
+		}
+	});
+	if (!nodes.length) {
+		throw firstError ?? new UngeneratableTypeError(`Can not generate values of type ${_typeToString(type)}.`);
+	}
+	return {
+		generate: (random, depth, maxListLength) => {
+			for (let attempt = 0; attempt < maxGenerateAttempts; attempt++) {
+				const value = nodes[attempt % nodes.length]!.generate(random, depth, maxListLength);
+				if (_isOfType(value, type)) {
+					return value;
+				}
+			}
+			throw new Error(`Found no value of type ${_typeToString(type)} in ${maxGenerateAttempts} attempts.`);
+		},
+		getHeight: () => Math.min(...nodes.map(node => node.getHeight())),
+	};
+}
+
+function flattenIntersection(type: RuntimeType): RuntimeType[] {
+	return typeof type === 'object'
+		&& type !== null
+		&& _julTypeSymbol in type
+		&& (type as BuiltInType)[_julTypeSymbol] === 'and'
+		? (type as { ChoiceTypes: RuntimeType[]; }).ChoiceTypes.flatMap(flattenIntersection)
+		: [type];
+}
+
+function createLazyNode(type: BuiltInType & { getType: () => RuntimeType; }, lazyNodes: LazyNodes): ValueNode {
+	const existingNode = lazyNodes.get(type);
+	if (existingNode) {
+		return existingNode;
+	}
+	const node: LazyNode = {
+		target: undefined,
+		height: Infinity,
+		generate: (random, depth, maxListLength) => node.target!.generate(random, depth - 1, maxListLength),
+		getHeight: () => node.height,
+	};
+	// Vor dem Auflösen eintragen, die Rekursion endet dort.
+	lazyNodes.set(type, node);
+	try {
+		node.target = createValueNode(type.getType(), lazyNodes);
+	}
+	catch (error) {
+		lazyNodes.delete(type);
+		throw error;
+	}
+	return node;
+}
+
+//#region Listen
+
+/**
+ * Mindestens ein Element: List und Dictionary schließen das Leere aus.
+ * Die Höchstlänge wird oft ausgeschöpft: Viele Fehler zeigen sich erst nach vielen Schritten. Listen in Listen
+ * sind kürzer, sonst wüchse die Zahl der Werte mit jeder Ebene um den vollen Faktor.
+ */
+function generateElements(random: RandomSource, elementNode: ValueNode, depth: number, maxListLength: number): unknown[] {
+	const length = elementNode.getHeight() > depth
+		? 1
+		: generateLength(random, maxListLength);
+	const maxElementLength = Math.ceil(Math.sqrt(maxListLength));
+	return Array.from({ length: length }, () => elementNode.generate(random, depth, maxElementLength));
+}
+
+function generateLength(random: RandomSource, maxLength: number): number {
+	switch (randomIndex(random, 3)) {
+		case 0:
+			return maxLength;
+		case 1:
+			return 1 + randomIndex(random, Math.min(maxLength, 3) - 1);
+		default:
+			return 1 + randomIndex(random, maxLength - 1);
+	}
+}
+
+//#endregion Listen
+
+//#region Zahlen
+
+type NumberType = BuiltInType & { readonly [_julTypeSymbol]: 'integer' | 'float' | 'bound'; };
+
+function isNumberType(type: RuntimeType): type is NumberType {
+	if (typeof type !== 'object' || type === null || !(_julTypeSymbol in type)) {
+		return false;
+	}
+	const kind = (type as BuiltInType)[_julTypeSymbol];
+	return kind === 'integer' || kind === 'float' || kind === 'bound';
+}
+
+/** Der Schnitt der Typen. Ist einer davon ganzzahlig, sind es alle Werte. */
+function createNumberNode(types: readonly NumberType[]): ValueNode {
+	const isInteger = types.some(type =>
+		type[_julTypeSymbol] === 'integer' || (type[_julTypeSymbol] === 'bound' && type.Family === 'integer'));
+	const matches = (value: unknown): boolean => types.every(type => _isOfType(value, type));
+	const greaterValues: RuntimeInteger[] = [];
+	const lessValues: RuntimeInteger[] = [];
+	types.forEach(type => {
+		if (type[_julTypeSymbol] === 'bound') {
+			(type.Relation === 'greater' ? greaterValues : lessValues).push(type.Value);
+		}
+	});
+	const greater = greaterValues.length
+		? greaterValues.reduce((highest, value) => value > highest ? value : highest)
+		: undefined;
+	const less = lessValues.length
+		? lessValues.reduce((lowest, value) => value < lowest ? value : lowest)
+		: undefined;
+	const generate = isInteger
+		? createIntegerGenerator(greater, less)
+		: createFloatGenerator(greater, less);
+	return createLeafNode(random => {
+		for (let attempt = 0; attempt < maxGenerateAttempts; attempt++) {
+			const value = generate(random);
+			if (matches(value)) {
+				return value;
+			}
+		}
+		throw new Error(`Found no value of type ${types.map(_typeToString).join(' and ')} in ${maxGenerateAttempts} attempts.`);
+	});
+}
+
+/** Größte Stellenzahl (binär) eines zufälligen Integers, deutlich über dem Wechsel zu bigint bei 53. */
+const maxIntegerBits = 70;
+
+/**
+ * Randwerte, kleine Zahlen und Zahlen jeder Größenordnung. Beide Grenzen sind exklusiv, eine darf auch ein Float
+ * sein. Was außerhalb liegt, verwirft der Aufrufer.
+ */
+function createIntegerGenerator(greater: RuntimeInteger | undefined, less: RuntimeInteger | undefined): (random: RandomSource) => RuntimeInteger {
+	const min = greater === undefined
+		? undefined
+		: (typeof greater === 'bigint' ? greater : BigInt(Math.floor(greater))) + 1n;
+	const max = less === undefined
+		? undefined
+		: (typeof less === 'bigint' ? less : BigInt(Math.ceil(less))) - 1n;
+	const isInRange = (value: bigint): boolean =>
+		(min === undefined || value >= min) && (max === undefined || value <= max);
+	const maxSafe = BigInt(Number.MAX_SAFE_INTEGER);
+	const edgeValues = [
+		0n, 1n, -1n, maxSafe, -maxSafe, maxSafe + 1n, -maxSafe - 1n,
+		...min === undefined ? [] : [min, min + 1n],
+		...max === undefined ? [] : [max, max - 1n],
+	].filter(isInRange);
+	// Der Wert im Bereich, der 0 am nächsten liegt. Von dort aus wird gezählt.
+	const anchor = min !== undefined && min > 0n
+		? min
+		: max !== undefined && max < 0n
+			? max
+			: 0n;
+	const maxDistanceBits = min === undefined || max === undefined
+		? maxIntegerBits
+		: Math.min(maxIntegerBits, (max - anchor > anchor - min ? max - anchor : anchor - min).toString(2).length);
+	return random => {
+		const kind = randomIndex(random, 3);
+		if (kind === 0 && edgeValues.length) {
+			return _toCanonicalInteger(pickRandom(random, edgeValues));
+		}
+		const distance = randomBits(random, randomIndex(random, kind === 1 ? Math.min(6, maxDistanceBits) : maxDistanceBits));
+		const value = random() < 0.5
+			? anchor + distance
+			: anchor - distance;
+		return _toCanonicalInteger(isInRange(value)
+			? value
+			: anchor + anchor - value);
+	};
+}
+
+/** Zufällige Zahl mit höchstens bitCount Stellen */
+function randomBits(random: RandomSource, bitCount: number): bigint {
+	let result = 0n;
+	for (let bits = 0; bits < bitCount; bits += 32) {
+		result = (result << 32n) | BigInt(Math.floor(random() * 2 ** 32));
+	}
+	return result & ((1n << BigInt(bitCount)) - 1n);
+}
+
+/** Wie createIntegerGenerator. Kleine Werte sind einfache Brüche, damit Meldungen lesbar bleiben. */
+function createFloatGenerator(greater: RuntimeInteger | undefined, less: RuntimeInteger | undefined): (random: RandomSource) => number {
+	const min = greater === undefined ? -Infinity : Number(greater);
+	const max = less === undefined ? Infinity : Number(less);
+	const edgeValues = [0, 1, 0.5, Number.MIN_VALUE, Number.MAX_SAFE_INTEGER, Number.MAX_VALUE]
+		.flatMap(value => value ? [value, -value] : [value])
+		.filter(value => value > min && value < max);
+	return random => {
+		switch (randomIndex(random, 3)) {
+			case 0:
+				if (edgeValues.length) {
+					return pickRandom(random, edgeValues);
+				}
+				break;
+			case 1:
+				return (randomIndex(random, 200) - 100) / pickRandom(random, [1, 2, 4, 10]);
+			default:
+				break;
+		}
+		if (min !== -Infinity && max !== Infinity) {
+			const share = random();
+			return min * (1 - share) + max * share;
+		}
+		// Der Exponent ist gleichmäßig über den ganzen Bereich verteilt.
+		const distance = (1 + random()) * 2 ** (randomIndex(random, 2097) - 1074);
+		return min !== -Infinity
+			? min + distance
+			: max !== Infinity
+				? max - distance
+				: random() < 0.5 ? distance : -distance;
+	};
+}
+
+function generateFraction(random: RandomSource, isDecimal: boolean): unknown {
+	// eslint-disable-next-line no-constant-condition
+	while (true) {
+		const numerator = randomBits(random, 1 + randomIndex(random, pickRandom(random, [3, 7, 69])))
+			* (random() < 0.5 ? 1n : -1n);
+		const denominator = isDecimal
+			? 2n ** BigInt(randomIndex(random, 3)) * 5n ** BigInt(randomIndex(random, 3))
+			: 2n + randomBits(random, randomIndex(random, pickRandom(random, [3, 7, 69])));
+		const value = normalizeRational(numerator, denominator);
+		if (value instanceof _Fraction) {
+			return value;
+		}
+	}
+}
+
+//#endregion Zahlen
+
+//#region Text und Datum
+
+const generatedKeyCharacters = 'abcdefghijklmnopqrstuvwxyz';
+/** Auch Zeichen, die in JUL, JSON oder Regex etwas bedeuten, und eines aus zwei UTF-16-Einheiten */
+const generatedSpecialCharacters = [' ', '\n', '\t', '§', '"', '\\', '.', '(', '0', '1', '-', 'A', 'ä', 'ß', '€', '😀'];
+
+function generateText(random: RandomSource): string {
+	const length = randomIndex(random, pickRandom(random, [0, 3, 20]));
+	return Array.from({ length: length }, () => random() < 0.5
+		? pickRandom(random, generatedSpecialCharacters)
+		: generateLetter(random)).join('');
+}
+
+function generateKey(random: RandomSource): string {
+	return Array.from({ length: 1 + randomIndex(random, 3) }, () => generateLetter(random)).join('');
+}
+
+function generateLetter(random: RandomSource): string {
+	return generatedKeyCharacters[randomIndex(random, generatedKeyCharacters.length - 1)]!;
+}
+
+/** 0001-01-01 und 9999-12-31, jeweils in UTC: die Jahre mit vierstelliger Schreibweise */
+const minGeneratedTime = -62135596800000;
+const maxGeneratedTime = 253402300799999;
+/** Epoche, davor, Schalttag 2000, Ende des 32-Bit-Zeitstempels */
+const edgeTimes = [0, -1, 951782400000, 2147483647000, minGeneratedTime, maxGeneratedTime];
+
+function generateDate(random: RandomSource): Date {
+	return new Date(random() < 0.25
+		? pickRandom(random, edgeTimes)
+		: minGeneratedTime + Math.floor(random() * (maxGeneratedTime - minGeneratedTime + 1)));
+}
+
+//#endregion Text und Datum
+
+//#endregion Erzeugen
+
+//#region Verkleinern
+
+/** Liefert, ob der kleinere Wert den Fehler noch zeigt. Dann wird er übernommen. */
+type AcceptSmaller<T = unknown> = (candidate: T) => boolean;
+
+/**
+ * Sucht zu einem Wert, der einen Fehler zeigt, einen möglichst einfachen, der ihn auch zeigt. Kandidaten außerhalb
+ * des Typs werden übersprungen. Begrenzt ist die Zahl der Aufrufe von isFailing, nicht die Zeit: Das Ergebnis
+ * hinge sonst vom Rechner ab.
+ */
+export function _shrinkValue(
+	value: unknown,
+	type: RuntimeType,
+	isFailing: (candidate: unknown) => boolean,
+	maxAttempts: number,
+): unknown {
+	let current = value;
+	let attemptCount = 0;
+	let changed = true;
+	const accept: AcceptSmaller = candidate => {
+		if (attemptCount >= maxAttempts || !_isOfType(candidate, type)) {
+			return false;
+		}
+		attemptCount++;
+		if (!isFailing(candidate)) {
+			return false;
+		}
+		current = candidate;
+		changed = true;
+		return true;
+	};
+	// Ein kleinerer Teil macht oft einen anderen erst entbehrlich, deshalb bis sich nichts mehr ändert.
+	while (changed && attemptCount < maxAttempts) {
+		changed = false;
+		shrinkPart(current, accept);
+	}
+	return current;
+}
+
+/** Bietet accept einfachere Werte an und arbeitet mit dem jeweils übernommenen weiter. */
+function shrinkPart(value: unknown, accept: AcceptSmaller): void {
+	if (value === undefined || accept(undefined)) {
+		return;
+	}
+	switch (typeof value) {
+		case 'boolean':
+			if (value) {
+				accept(false);
+			}
+			return;
+		case 'number':
+			if (Number.isSafeInteger(value)) {
+				shrinkInteger(value, accept);
+			}
+			else {
+				shrinkFloat(value, accept);
+			}
+			return;
+		case 'bigint':
+			shrinkInteger(value, accept);
+			return;
+		case 'string':
+			shrinkText(value, accept);
+			return;
+		case 'object':
+			break;
+		default:
+			return;
+	}
+	if (Array.isArray(value)) {
+		shrinkElements(value, accept, shrinkPart);
+	}
+	else if (value instanceof _Fraction) {
+		shrinkFraction(value, accept);
+	}
+	else if (value instanceof Date) {
+		shrinkInteger(value.getTime(), time => accept(new Date(Number(time))));
+	}
+	else if (value instanceof Error) {
+		shrinkText(value.message, message => accept(new Error(message)));
+	}
+	else if (value !== null && Object.getPrototypeOf(value) === Object.prototype) {
+		shrinkFields(value as Record<string, unknown>, accept);
+	}
+}
+
+/**
+ * Nähert sich 0 mit halbierter Schrittweite, so kommt der kleinste Wert einer Grenze nach wenigen Versuchen.
+ */
+function shrinkInteger(value: RuntimeInteger, accept: AcceptSmaller<RuntimeInteger>): void {
+	let current = _toBigInt(value);
+	if (current < 0n && accept(_toCanonicalInteger(-current))) {
+		current = -current;
+	}
+	let step = current;
+	while (step !== 0n) {
+		const candidate = current - step;
+		if (accept(_toCanonicalInteger(candidate))) {
+			current = candidate;
+			if (current < 0n ? step < current : step > current) {
+				step = current;
+			}
+		}
+		else {
+			step /= 2n;
+		}
+	}
+}
+
+function shrinkFloat(value: number, accept: AcceptSmaller): void {
+	const candidates = [0, 1, -value, Math.trunc(value), Math.sign(value) * Math.floor(Math.sqrt(Math.abs(value)))]
+		.concat([1, 2, 3].map(digits => Number(value.toPrecision(digits))));
+	for (const candidate of candidates) {
+		if (isSimplerFloat(candidate, value) && accept(candidate)) {
+			shrinkPart(candidate, accept);
+			return;
+		}
+	}
+}
+
+/** Weniger Ziffern sind einfacher als ein kleinerer Betrag: 2 statt 1.9 */
+function isSimplerFloat(candidate: number, value: number): boolean {
+	const digitDifference = getSignificantDigitCount(candidate) - getSignificantDigitCount(value);
+	return digitDifference < 0
+		|| (digitDifference === 0
+			&& (Math.abs(candidate) < Math.abs(value) || (candidate === -value && value < 0)));
+}
+
+function getSignificantDigitCount(value: number): number {
+	return value.toExponential().replace(/e.*|\D/g, '').length;
+}
+
+/**
+ * Gerechnet wird immer mit dem gekürzten Bruch weiter. Mit Zähler und Nenner von vor dem Kürzen könnte ein
+ * Kandidat wieder größer sein, und die Suche drehte sich im Kreis.
+ */
+function shrinkFraction(value: _Fraction, accept: AcceptSmaller): void {
+	let current = value;
+	const acceptFraction = (numerator: RuntimeInteger, denominator: RuntimeInteger): boolean => {
+		const candidate = normalizeRational(_toBigInt(numerator), _toBigInt(denominator));
+		if (!(candidate instanceof _Fraction) || !accept(candidate)) {
+			return false;
+		}
+		current = candidate;
+		return true;
+	};
+	if (accept(_toCanonicalInteger(_toBigInt(value.numerator) / _toBigInt(value.denominator)))) {
+		return;
+	}
+	// Bei Decimal führen vom Nenner aus nicht alle Schritte über erlaubte Werte.
+	const isOneHalf = value.numerator === 1 && value.denominator === 2;
+	if (!isOneHalf && acceptFraction(1, 2)) {
+		return;
+	}
+	shrinkInteger(value.numerator, numerator => acceptFraction(numerator, current.denominator));
+	shrinkInteger(current.denominator, denominator => denominator > 0 && acceptFraction(current.numerator, denominator));
+}
+
+function shrinkText(value: string, accept: AcceptSmaller<string>): void {
+	shrinkElements(
+		Array.from(value),
+		characters => accept(characters.join('')),
+		(character, acceptCharacter) => {
+			if (character !== 'a') {
+				acceptCharacter('a');
+			}
+		});
+}
+
+/**
+ * Erst Blöcke entfernen, die größten zuerst, dann einzelne Elemente, danach jedes übrige für sich verkleinern.
+ */
+function shrinkElements<T>(
+	elements: readonly T[],
+	accept: AcceptSmaller<T[]>,
+	shrinkElement: (element: T, accept: AcceptSmaller<T>) => void,
+): void {
+	let current = elements;
+	const acceptElements = (candidate: T[]): boolean => {
+		if (!accept(candidate)) {
+			return false;
+		}
+		current = candidate;
+		return true;
+	};
+	for (let size = current.length; size >= 1; size = Math.floor(size / 2)) {
+		// Von hinten: Was am Ende steht, wirkt sich auf das Frühere nicht aus.
+		for (let end = current.length; end > 0; end -= size) {
+			const start = Math.max(0, end - size);
+			acceptElements([...current.slice(0, start), ...current.slice(end)]);
+		}
+	}
+	for (let index = 0; index < current.length; index++) {
+		shrinkElement(current[index]!, candidate =>
+			acceptElements([...current.slice(0, index), candidate, ...current.slice(index + 1)]));
+	}
+}
+
+function shrinkFields(value: Record<string, unknown>, accept: AcceptSmaller): void {
+	let current = value;
+	const acceptFields = (candidate: Record<string, unknown>): boolean => {
+		if (!accept(candidate)) {
+			return false;
+		}
+		current = candidate;
+		return true;
+	};
+	Object.keys(value).forEach(key => {
+		const { [key]: removed, ...rest } = current;
+		if (!acceptFields(rest)) {
+			shrinkPart(removed, candidate => acceptFields({ ...current, [key]: candidate }));
+		}
+	});
+}
+
+//#endregion Verkleinern
+
+//#endregion Werte für testProperty

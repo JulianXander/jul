@@ -1,9 +1,10 @@
 import { expect } from 'chai';
 import { resolve } from 'path';
 import { pathToFileURL } from 'url';
-import { _assert, _checkAssumeTest } from './runtime.js';
-import { _catchLoadFailure, _getLoadFailure, _runTests, test, TestLocation, TestResult } from './test-runtime.js';
-import { reportAtCaller } from '../test-util.js';
+import * as runtime from './runtime.js';
+import { _assert, _checkAssumeTest, _isOfType, _lazyType, _optionalField, RuntimeType } from './runtime.js';
+import { _catchLoadFailure, _createRandom, _createValueGenerator, _getLoadFailure, _runTests, _shrinkValue, test, TestLocation, TestResult } from './test-runtime.js';
+import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../test-util.js';
 
 /**
  * Registriert über register und prüft die gemeldeten Ergebnisse von _runTests samt Zählung.
@@ -360,3 +361,249 @@ describe('_getLoadFailure', () => {
 		});
 	});
 });
+
+//#region Werte für testProperty
+
+const { And, Any, Decimal, Dictionary, Empty, Float, Fraction, GreaterFloat, GreaterInteger, Integer, KeyOf, LessFloat, LessInteger, List, Not, Or, TypeOf, _Boolean, _Date, _Error, _Text } = runtime;
+
+/** Tree = [value: Integer children: Or([] List(Tree))] */
+const Tree: RuntimeType = {
+	value: Integer,
+	children: Or(undefined, List(_lazyType('Tree', () => Tree))),
+};
+
+/** Expression = Or(Integer [left: Expression right: Expression]), ohne Begrenzung wüchse der Baum beliebig */
+const Expression: RuntimeType = Or(
+	Integer,
+	{
+		left: _lazyType('Expression', () => Expression),
+		right: _lazyType('Expression', () => Expression),
+	});
+
+const Infinite: RuntimeType = [Integer, _lazyType('Infinite', () => Infinite)];
+
+function generateValues(type: RuntimeType, count: number, maxListLength = 5, seed = 42): unknown[] {
+	const generate = _createValueGenerator(type, maxListLength);
+	if (generate instanceof Error) {
+		throw generate;
+	}
+	const random = _createRandom(seed);
+	return Array.from({ length: count }, () => generate(random));
+}
+
+const expectUngeneratable = reportAtCaller((type: RuntimeType, message: string) => {
+	const generate = _createValueGenerator(type, 5);
+	expect(generate).to.be.instanceOf(Error);
+	expect((generate as Error).message).to.equal(message);
+});
+
+/** Unter count Werten kommt jeder der erwarteten vor. */
+const expectGenerated = reportAtCaller((type: RuntimeType, expectedValues: unknown[], count: number = 500) => {
+	const values = generateValues(type, count);
+	expect(expectedValues.filter(expected => !values.some(value => runtime.equal(value as RuntimeType, expected as RuntimeType)))).to.deep.equal([]);
+});
+
+const expectShrunk = reportAtCaller((
+	value: unknown,
+	type: RuntimeType,
+	isFailing: (candidate: any) => boolean,
+	expected: unknown,
+	maxAttempts: number = 1000,
+) => {
+	expect(_shrinkValue(value, type, isFailing, maxAttempts)).to.deep.equal(expected);
+});
+
+describe('Werte erzeugen', () => {
+	it('trifft bei Integer die Randwerte beiderseits des Wechsels zu bigint', () => {
+		expectGenerated(Integer, [0, 1, -1, 9007199254740991, 9007199254740992n, -9007199254740992n]);
+	});
+	it('trifft die Grenzen eines Bereichs', () => {
+		expectGenerated(And(GreaterInteger(100), LessInteger(1000)), [101, 999]);
+	});
+	it('trifft jeden Wert eines kleinen Bereichs', () => {
+		expectGenerated(And(GreaterInteger(0), LessInteger(7)), [1, 2, 3, 4, 5, 6]);
+	});
+	it('erzeugt Werte zwischen zwei nahen Float-Grenzen', () => {
+		const values = generateValues(And(GreaterFloat(0.25), LessFloat(0.2500001)), 100);
+		expect(new Set(values).size).to.be.greaterThan(10);
+	});
+	it('trifft jede Alternative von Or', () => {
+		expectGenerated(Or('a', 'b', undefined, TypeOf([1, 2])), ['a', 'b', undefined, [1, 2]]);
+	});
+	it('trifft jeden Schlüssel von KeyOf', () => {
+		expectGenerated(KeyOf({ a: 1, b: 2 }), ['a', 'b']);
+	});
+	it('erzeugt optionale Felder manchmal', () => {
+		expectGenerated({ a: _optionalField(TypeOf(1)) }, [{}, { a: 1 }]);
+	});
+	it('schöpft die Höchstlänge einer Liste oft aus und unterschreitet eins nie', () => {
+		const lengths = generateValues(List(Integer), 200, 400).map(value => (value as unknown[]).length);
+		expect(Math.min(...lengths)).to.be.greaterThan(0);
+		expect(Math.max(...lengths)).to.equal(400);
+		expect(lengths.filter(length => length === 400).length).to.be.greaterThan(20);
+	});
+	it('zieht für And mit einem Prädikat, bis es passt', () => {
+		const isEven = runtime._createFunction((value: number) => Number(value) % 2 === 0, { singleNames: [{ name: 'value' }] });
+		const values = generateValues(And(And(GreaterInteger(0), LessInteger(100)), isEven), 50);
+		expect(values.every(value => (value as number) % 2 === 0)).to.equal(true);
+	});
+	it('begrenzt rekursive Typen', () => {
+		const size = (value: any): number => typeof value === 'object' ? size(value.left) + size(value.right) : 1;
+		expect(Math.max(...generateValues(Expression, 200).map(size))).to.be.within(2, 16);
+	});
+	it('wirft, wenn für And kein Wert zu finden ist', () => {
+		expect(() => generateValues(And(_Text, Integer), 1)).to.throw('Found no value of type And(Text Integer) in 1000 attempts.');
+	});
+	it('wirft bei einem leeren Zahlenbereich', () => {
+		expect(() => generateValues(And(GreaterInteger(5), LessInteger(6)), 1))
+			.to.throw('Found no value of type GreaterInteger(5) and LessInteger(6) in 1000 attempts.');
+	});
+	it('Any ist nicht erzeugbar', () => {
+		expectUngeneratable(Any, 'Can not generate values of type Any.');
+	});
+	it('nennt den Teil, der nicht erzeugbar ist, auch in einer Alternative', () => {
+		expectUngeneratable({ a: List(Or(Integer, runtime._Function)) }, 'Can not generate values of type Function.');
+	});
+	it('ein Prädikat allein ist nicht erzeugbar', () => {
+		expectUngeneratable(() => true, 'Can not generate values of type predicate.');
+	});
+	it('Not allein ist nicht erzeugbar', () => {
+		expectUngeneratable(And(Not(1), Not(2)), 'Can not generate values of type Not(1).');
+	});
+	it('ein Typ ohne endlichen Wert ist nicht erzeugbar', () => {
+		expectUngeneratable(Infinite, 'Every value of type Infinite is infinite.');
+	});
+});
+
+describe('Werte verkleinern', () => {
+	it('findet die Grenze, ab der es scheitert', () => {
+		expectShrunk(123456789, Integer, value => value >= 1000, 1000);
+	});
+	it('bleibt im Typ', () => {
+		expectShrunk(123456789, GreaterInteger(41), () => true, 42);
+	});
+	it('bevorzugt positive Zahlen', () => {
+		expectShrunk(-17, Integer, value => value * value > 100, 11);
+	});
+	it('verkleinert über den Wechsel von bigint zu number', () => {
+		expectShrunk(2n ** 70n, Integer, value => value > 5, 6);
+	});
+	it('bleibt bei bigint, wenn der Fehler nur dort auftritt', () => {
+		expectShrunk(2n ** 70n, Integer, value => value > Number.MAX_SAFE_INTEGER, 9007199254740992n);
+	});
+	it('nimmt bei Float die Zahl mit weniger Ziffern', () => {
+		expectShrunk(0.123456789, Float, value => value > 0 && value < 1, 0.1);
+	});
+	it('verkleinert einen Bruch', () => {
+		expectShrunk(runtime.divide(355, 113), Fraction, () => true, runtime.divide(1, 2));
+	});
+	it('dreht sich bei einem Bruch, der sich beim Verkleinern kürzt, nicht im Kreis', () => {
+		let count = 0;
+		_shrinkValue(runtime.divide(-120789592, 100), Decimal, () => {
+			count++;
+			return true;
+		}, 1000);
+		expect(count).to.be.lessThan(1000);
+	});
+	it('entfernt, was zum Fehler nichts beiträgt', () => {
+		expectShrunk([5, 700, 3, 9, 800, 1, 2], List(Integer), value => value.filter((element: number) => element > 100).length >= 2, [101, 101]);
+	});
+	it('leert eine Liste nicht', () => {
+		expectShrunk([5, 7], List(Integer), () => true, [0]);
+	});
+	it('nimmt Empty, wo der Typ es zulässt', () => {
+		expectShrunk({ a: [1, 2], b: 'x' }, { a: Or(undefined, List(Integer)), b: _Text }, () => true, { a: undefined, b: '' });
+	});
+	it('lässt optionale Felder weg, Pflichtfelder nicht', () => {
+		expectShrunk({ a: 5, b: 5 }, { a: _optionalField(Integer), b: Integer }, () => true, { b: 0 });
+	});
+	it('teilt ein Zeichen aus zwei UTF-16-Einheiten nicht', () => {
+		expectShrunk('ab😀cd', _Text, value => value.includes('😀'), '😀');
+	});
+	it('verkleinert Datum und Error', () => {
+		expectShrunk([new Date(1e12), new Error('abc')], [_Date, _Error], () => true, [new Date(0), new Error('')]);
+	});
+	it('hält die Höchstzahl der Versuche ein', () => {
+		let count = 0;
+		_shrinkValue(Array.from({ length: 400 }, (_, index) => index), List(Integer), () => {
+			count++;
+			return false;
+		}, 100);
+		expect(count).to.equal(100);
+	});
+});
+
+/** Zufällige erzeugbare Typen, je mit einem Wert */
+function createRandomTypes(seed: number) {
+	const { int, pick } = createRandomPrimitives(seed);
+	const random = _createRandom(seed);
+	const type = (depth: number): RuntimeType => {
+		if (!depth || !int(2)) {
+			return pick<RuntimeType>([
+				undefined, _Boolean, Integer, Float, runtime.NonZeroFloat, runtime.PositiveInteger, runtime.Rational, runtime.NonZeroRational, Decimal,
+				_Text, _Date, _Error, Empty, Tree, Expression, runtime.JsonValue, 'a', 5, TypeOf({ a: 1 }),
+				And(GreaterInteger(-3), Not(0), LessInteger(4)), And(GreaterFloat(-1), LessFloat(2)), LessInteger(-(2n ** 60n)),
+			]);
+		}
+		switch (int(4)) {
+			case 0:
+				return List(type(depth - 1));
+			case 1:
+				return Dictionary(type(depth - 1));
+			case 2:
+				return Or(type(depth - 1), type(depth - 1));
+			case 3:
+				return [type(depth - 1), type(depth - 1)];
+			default:
+				return { a: type(depth - 1), b: _optionalField(type(depth - 1)) };
+		}
+	};
+	const typedValue = () => {
+		const valueType = type(3);
+		const generate = _createValueGenerator(valueType, 4);
+		if (generate instanceof Error) {
+			throw generate;
+		}
+		return { type: valueType, value: generate(random) };
+	};
+	return { int, typedValue };
+}
+
+const expectForRandomTypes = createPropertyCheck(createRandomTypes);
+
+describe('Eigenschaften der Werte für testProperty', () => {
+	it('jeder erzeugte Wert erfüllt seinen Typ', () => {
+		expectForRandomTypes(values => {
+			const { type, value } = values.typedValue();
+			return _isOfType(value, type);
+		});
+	});
+	it('derselbe Seed ergibt dieselben Werte', () => {
+		expectForRandomTypes((values, copies) =>
+			runtime.equal(values.typedValue().value as RuntimeType, copies.typedValue().value as RuntimeType));
+	});
+	it('ein verkleinerter Wert erfüllt den Typ und zeigt den Fehler noch', () => {
+		expectForRandomTypes(values => {
+			const { type, value } = values.typedValue();
+			const getLength = (candidate: unknown): number => JSON.stringify(candidate, (_, part) => typeof part === 'bigint' ? `${part}` : part)?.length ?? 0;
+			const minLength = values.int(getLength(value));
+			const shrunk = _shrinkValue(value, type, candidate => getLength(candidate) >= minLength, 200);
+			return _isOfType(shrunk, type)
+				&& getLength(shrunk) >= minLength;
+		});
+	});
+	it('ein Wert, der immer scheitert, wird in begrenzt vielen Versuchen kleinstmöglich', () => {
+		expectForRandomTypes(values => {
+			const { type, value } = values.typedValue();
+			const shrunk = _shrinkValue(value, type, () => true, 2000);
+			let acceptedCount = 0;
+			_shrinkValue(shrunk, type, () => {
+				acceptedCount++;
+				return true;
+			}, 2000);
+			return acceptedCount === 0;
+		});
+	});
+});
+
+//#endregion Werte für testProperty
