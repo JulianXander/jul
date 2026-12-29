@@ -3,8 +3,7 @@
 Plan, entschieden am 29.12.2026. Es geht um Tests, die JUL-Projekte selbst schreiben, nicht um die
 Property-Tests der Compiler-Suite ([testnetz.md](../testnetz.md)).
 
-**Stand (29.12.2026):** Schritte 1 bis 4 und 6 bis 8 fertig, `testProperty` läuft in `jul test` und im Browser-Bündel. Offen sind 5
-und danach 9.
+**Stand (29.12.2026):** Schritte 1 bis 8 fertig, `testProperty` läuft in `jul test` und im Browser-Bündel. Offen ist 9.
 
 ## Was es wäre
 
@@ -205,7 +204,13 @@ Jeder Schritt beginnt mit den Tests und lässt Suite und `typecheck` grün.
    - Die Meldung endet mit `case 3 of 100, seed 1, simplified:` und den Werten je Parameter. Ab vier gleichen
      Einträgen hintereinander steht `(17× 0)`.
    - Gemessen: 200 Fälle mit Listen bis 400 Einträgen samt Verkleinern 35 ms, die übrigen Proben 2 bis 30 ms.
-5. **Kleine Wertebereiche vollständig**, sobald es höchstens so viele Werte wie Fälle gibt.
+5. **Kleine Wertebereiche vollständig**, fertig, sobald es höchstens so viele Werte wie Fälle gibt.
+   - Gezählt werden alle Kombinationen der Parameter. `--cases` hebt die Grenze mit an.
+   - Bei `And` mit `Not` oder einem Prädikat werden bis zu 1000 Kandidaten durchgesehen, es zählen nur die passenden.
+   - Listen und Dictionarys bleiben Stichproben: Ihre Höchstlänge ist eine Einstellung und steht nicht im Typ, „alle“ wäre
+     falsch.
+   - Ausgabe: `✓ name - all 12 cases` oder `✓ name - 100 cases`, im `--report` das Feld `cases`. Ein Fund heißt dort
+     `case 3 of all 12`, ohne Seed.
 6. **CLI**, fertig: `--seed <Zahl|random>` und `--cases <Zahl>` für `jul test`.
    - Ist `--seed` angegeben, steht der Seed am Anfang des Laufs und im `--report` im Ereignis `finished`, bei
      `random` der gewürfelte.

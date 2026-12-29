@@ -364,6 +364,99 @@ describe('_runTests mit testProperty', () => {
 	});
 	//#endregion Fälle
 
+	//#region Alle Werte
+	const { GreaterInteger, LessInteger, Not, Or, TypeOf, _Boolean } = runtime;
+	/** Prüft, dass der Test genau einmal mit jedem der Werte läuft, in dieser Reihenfolge. */
+	const expectAllValues = reportAtCaller((type: RuntimeType, expected: unknown[], settings?: Settings) => {
+		const values: unknown[] = [];
+		const { failure, cases } = run(createCallback({ a: type }, value => values.push(value)), settings);
+		expect(failure).to.equal(undefined);
+		expect(values).to.deep.equal(expected);
+		expect(cases).to.deep.equal({ count: expected.length, isComplete: true });
+	});
+	const expectSample = reportAtCaller((type: RuntimeType, settings?: Settings) => {
+		const { cases } = run(createCallback({ a: type }, () => undefined), settings);
+		expect(cases).to.deep.equal({ count: settings?.cases ?? 100, isComplete: false });
+	});
+	it('ein Typ mit wenigen Werten: jeder einmal', () => {
+		expectAllValues(_Boolean, [false, true]);
+		expectAllValues(And(GreaterInteger(-2), LessInteger(3)) as RuntimeType, [-1, 0, 1, 2]);
+		expectAllValues(And(GreaterInteger(4), LessInteger(6)) as RuntimeType, [5]);
+		expectAllValues(runtime.KeyOf({ a: 1, b: 2 }) as RuntimeType, ['a', 'b']);
+		expectAllValues(TypeOf([1, 2]) as RuntimeType, [[1, 2]]);
+		expectAllValues(runtime.Empty as RuntimeType, [undefined]);
+	});
+	it('auch jenseits des Wechsels zu bigint', () => {
+		expectAllValues(And(GreaterInteger(9007199254740990), LessInteger(9007199254740993n)) as RuntimeType, [9007199254740991, 9007199254740992n]);
+	});
+	it('ein Wert, den zwei Alternativen zulassen, kommt nur einmal vor', () => {
+		expectAllValues(Or(2, And(GreaterInteger(0), LessInteger(4)), '2', { a: 1 }, { a: Or(1, 2) }) as RuntimeType, [2, 1, 3, '2', { a: 1 }, { a: 2 }]);
+	});
+	it('Tupel und Records: jede Kombination, ein optionales Feld auch weggelassen', () => {
+		expectAllValues([_Boolean, 5, Or('a', 'b')] as RuntimeType, [[false, 5, 'a'], [false, 5, 'b'], [true, 5, 'a'], [true, 5, 'b']]);
+		expectAllValues({ a: _optionalField(_Boolean), b: 1 }, [{ b: 1 }, { a: false, b: 1 }, { a: true, b: 1 }]);
+	});
+	it('And mit Not und einem Prädikat', () => {
+		const isEven = createCallback({ value: Integer }, value => value % 2 === 0);
+		expectAllValues(And(GreaterInteger(0), LessInteger(9), Not(4), isEven as RuntimeType) as RuntimeType, [2, 6, 8]);
+		// Mehr Kandidaten als Fälle, aber wenige passen.
+		expectAllValues(And(GreaterInteger(0), LessInteger(500), createCallback({ value: Integer }, value => value % 200 === 0) as RuntimeType) as RuntimeType, [200, 400]);
+	});
+	it('ein Typ, der sich über einen Namen auflöst', () => {
+		const Answer = _lazyType('Answer', () => Or(true, 'x') as RuntimeType);
+		expectAllValues(Answer, [true, 'x']);
+		expectAllValues([Answer, Answer], [[true, true], [true, 'x'], ['x', true], ['x', 'x']]);
+	});
+	it('mehrere Parameter: jede Kombination', () => {
+		const values: unknown[] = [];
+		const { cases } = run(createCallback({ a: _Boolean, b: Or(1, 2) as RuntimeType }, (a, b) => values.push([a, b])));
+		expect(values).to.deep.equal([[false, 1], [false, 2], [true, 1], [true, 2]]);
+		expect(cases).to.deep.equal({ count: 4, isComplete: true });
+	});
+	it('mehr Werte als Fälle: eine Stichprobe', () => {
+		const upToFive = And(GreaterInteger(0), LessInteger(6)) as RuntimeType;
+		expectAllValues(upToFive, [1, 2, 3, 4, 5], { cases: 5 });
+		expectSample(upToFive, { cases: 4 });
+		expectSample([upToFive, upToFive], { cases: 24 });
+		expectSample(Or(upToFive, 'a') as RuntimeType, { cases: 5 });
+	});
+	it('unbegrenzt viele Werte: eine Stichprobe', () => {
+		expectSample(Integer);
+		expectSample(GreaterInteger(0) as RuntimeType);
+		expectSample(And(runtime.GreaterFloat(0), runtime.LessFloat(1)) as RuntimeType);
+		expectSample(_Text);
+		expectSample([_Boolean, _Text]);
+		expectSample(Tree);
+		const Nested: RuntimeType = Or(1, { inner: _lazyType('Nested', () => Nested) }) as RuntimeType;
+		expectSample(Nested);
+	});
+	// Welche Länge noch vorkommt, sagt nicht der Typ. Alle Listen bis dahin wären nicht alle Werte.
+	it('Listen und Dictionarys: eine Stichprobe', () => {
+		expectSample(List(1) as RuntimeType, { maxListLength: 2 });
+		expectSample(runtime.Dictionary(1) as RuntimeType, { maxListLength: 2 });
+	});
+	it('die Meldung nennt den Fall unter allen, ohne Seed', () => {
+		const { failure } = run(createCallback({ a: _Boolean, b: _Boolean }, (a, b) => assertAt(!a || !b, 1)));
+		expect(failure).to.equal('assert failed: Zeile 1\ncase 4 of all 4, simplified:\n  a = true\n  b = true');
+	});
+	it('ein Prädikat, das wirft, nennt den Parameter', () => {
+		const throwing = createCallback({ a: _Boolean }, () => {
+			throw new Error('kaputt');
+		});
+		expect(run(createCallback({ a: _Boolean, b: throwing as RuntimeType }, () => undefined)).failure).to.equal(`Can not generate values for parameter 'b': kaputt`);
+	});
+	it('ein Typ ohne Werte ist weiter ein Fehlschlag', () => {
+		expect(run(createCallback({ a: And(GreaterInteger(5), LessInteger(6)) as RuntimeType }, () => undefined)).failure)
+			.to.equal(`Can not generate values for parameter 'a': Found no value of type GreaterInteger(5) and LessInteger(6) in 1000 attempts.`);
+	});
+	it('ein gewöhnlicher Test hat keine Zahl der Fälle', () => {
+		test('a', () => undefined, location);
+		const results: TestResult[] = [];
+		_runTests(result => results.push(result));
+		expect(results[0]).not.to.have.property('cases');
+	});
+	//#endregion Alle Werte
+
 	//#region Verkleinern
 	/** Scheitert zuerst bei einem Wert über 100, danach bei kleineren auf andere Art: Dorthin darf die Suche nicht wandern. */
 	const failLargeFirst = (failLarge: () => void, failSmall: () => void): Function => {
@@ -528,18 +621,18 @@ const Outer: RuntimeType = { inner: _lazyType('Inner', () => Inner) };
 const Inner: RuntimeType = Or(Integer, { outer: _lazyType('Outer', () => Outer) });
 
 function generateValues(type: RuntimeType, count: number, maxListLength = 5, seed = 42): unknown[] {
-	const generate = _createValueGenerator(type, maxListLength);
-	if (generate instanceof Error) {
-		throw generate;
+	const generator = _createValueGenerator(type, maxListLength);
+	if (generator instanceof Error) {
+		throw generator;
 	}
 	const random = _createRandom(seed);
-	return Array.from({ length: count }, () => generate(random));
+	return Array.from({ length: count }, () => generator.generate(random));
 }
 
 const expectUngeneratable = reportAtCaller((type: RuntimeType, message: string) => {
-	const generate = _createValueGenerator(type, 5);
-	expect(generate).to.be.instanceOf(Error);
-	expect((generate as Error).message).to.equal(message);
+	const generator = _createValueGenerator(type, 5);
+	expect(generator).to.be.instanceOf(Error);
+	expect((generator as Error).message).to.equal(message);
 });
 
 /** Unter count Werten kommt jeder der erwarteten vor. */
@@ -735,11 +828,11 @@ function createRandomTypes(seed: number) {
 	};
 	const typedValue = () => {
 		const valueType = type(3);
-		const generate = _createValueGenerator(valueType, 4);
-		if (generate instanceof Error) {
-			throw generate;
+		const generator = _createValueGenerator(valueType, 4);
+		if (generator instanceof Error) {
+			throw generator;
 		}
-		return { type: valueType, value: generate(random) };
+		return { type: valueType, value: generator.generate(random), enumerate: generator.enumerate };
 	};
 	return { int, typedValue };
 }
@@ -751,6 +844,25 @@ describe('Eigenschaften der Werte für testProperty', () => {
 		expectForRandomTypes(values => {
 			const { type, value } = values.typedValue();
 			return _isOfType(value, type);
+		});
+	});
+	it('aufgezählte Werte erfüllen den Typ, sind verschieden und enthalten jeden erzeugten', () => {
+		expectForRandomTypes(values => {
+			const { type, value, enumerate } = values.typedValue();
+			const allValues = enumerate(200);
+			const contains = (candidates: unknown[], searched: unknown): boolean => candidates.some(candidate => runtime.equal(candidate, searched));
+			return !allValues
+				|| (allValues.every((enumerated, index) => _isOfType(enumerated, type) && !contains(allValues.slice(0, index), enumerated))
+					&& contains(allValues, value));
+		});
+	});
+	it('aufgezählt wird bis genau zur Höchstzahl', () => {
+		expectForRandomTypes(values => {
+			const { enumerate } = values.typedValue();
+			const count = enumerate(200)?.length;
+			return count === undefined
+				|| (enumerate(count)?.length === count
+					&& enumerate(count - 1) === undefined);
 		});
 	});
 	it('derselbe Seed ergibt dieselben Werte', () => {

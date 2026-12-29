@@ -5,7 +5,7 @@ import { RawSourceMap } from 'source-map';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { format } from 'util';
 import { bundle, TestBundleExports } from '../emitter/js/bundler.js';
-import type { TestFailure, TestLocation, TestResult } from '../runtime/test-runtime.js';
+import type { PropertyCases, TestFailure, TestLocation, TestResult } from '../runtime/test-runtime.js';
 import { CoverageTotals, FileCoverage, getCoverageTotals, getFileCoverage } from '../testing/coverage.js';
 import { collapseStack } from '../testing/stack-text.js';
 import { ParsedDocuments } from '../checker/checker.js';
@@ -351,9 +351,13 @@ function formatCoverage({ coveredCount, functionCount }: CoverageTotals): string
  */
 export function formatTestResult(result: TestResult): string {
 	if (result.failure === undefined) {
-		return colorize(`✓ ${result.name}`, ConsoleColor.green);
+		return colorize(`✓ ${result.name}`, ConsoleColor.green) + (result.cases ? ` - ${formatPropertyCases(result.cases)}` : '');
 	}
 	return `${colorize(`✗ ${result.name}${formatTestLocation(result.location)}`, ConsoleColor.lightRed)}\n${formatFailure(result)}`;
+}
+
+function formatPropertyCases({ count, isComplete }: PropertyCases): string {
+	return (isComplete ? 'all ' : '') + pluralize(count, 'case');
 }
 
 /**
@@ -430,6 +434,10 @@ export type TestReportEvent =
 		 * Der Stacktrace, Wiederholungen zusammengefasst.
 		 */
 		stack: string | undefined;
+		/**
+		 * Bei einem bestandenen testProperty.
+		 */
+		cases?: PropertyCases;
 		durationMs: number;
 	}
 	| {
@@ -544,6 +552,7 @@ export function toReportResult(result: TestResult): TestReportEvent {
 		failure: result.failure,
 		failureLocation: toAbsoluteLocation(result.failureLocation),
 		stack: result.stack,
+		...result.cases && { cases: result.cases },
 		durationMs: result.durationMs,
 	};
 }

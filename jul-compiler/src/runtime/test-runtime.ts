@@ -16,6 +16,7 @@ import {
 	_toBigInt,
 	_toCanonicalInteger,
 	_typeToString,
+	equal,
 	isPlainObject,
 	normalizeRational,
 	valueToString,
@@ -34,8 +35,7 @@ export interface TestLocation {
 interface RegisteredTest {
 	name: string;
 	location: TestLocation | undefined;
-	/** Führt den Test aus. undefined, wenn er bestanden ist. */
-	run: (options: TestRunOptions) => TestFailure | undefined;
+	run: (options: TestRunOptions) => TestPass | TestFailure;
 }
 /** Die Einstellungen von testProperty, siehe core-lib.jul. */
 interface PropertySettings {
@@ -54,7 +54,9 @@ export const test = /*#__PURE__*/ _createFunction(
 			location,
 			run: options => {
 				const failure = runCase(callback);
-				return failure && getTestFailure(failure, options.getErrorLocation);
+				return failure
+					? getTestFailure(failure, options.getErrorLocation)
+					: { failure: undefined };
 			},
 		});
 	},
@@ -146,13 +148,23 @@ export interface TestFailure {
 	 * Der Stacktrace der Exception, wie ihn die Laufzeit liefert, ohne die Meldung davor.
 	 */
 	stack?: string;
+	cases?: undefined;
 }
 
 interface TestPass {
 	failure: undefined;
+	/** Nur bei testProperty */
+	cases?: PropertyCases;
 	failureKind?: undefined;
 	failureLocation?: undefined;
 	stack?: undefined;
+}
+
+/** Mit wie vielen Fällen ein testProperty bestanden hat. */
+export interface PropertyCases {
+	count: number;
+	/** Das waren alle Werte der Parametertypen, keine Stichprobe. */
+	isComplete: boolean;
 }
 
 export type TestResult = {
@@ -194,15 +206,15 @@ export function _runTests(
 	let failedCount = 0;
 	for (const registered of tests) {
 		const startTime = performance.now();
-		const failure = registered.run(options);
+		const outcome = registered.run(options);
 		const durationMs = performance.now() - startTime;
-		if (failure) {
+		if (outcome.failure !== undefined) {
 			failedCount++;
 		}
 		report({
 			name: registered.name,
 			location: registered.location,
-			...failure ?? { failure: undefined },
+			...outcome,
 			durationMs: durationMs,
 		});
 	}
@@ -333,76 +345,107 @@ const maxShrinkAttempts = 1000;
 interface PropertyParameter {
 	name: string;
 	type: RuntimeType;
-	generate: (random: RandomSource) => unknown;
+	generator: ValueGenerator;
 }
 
 /**
- * Ruft callback mit erzeugten Werten auf, bis ein Fall scheitert, und sucht dazu das einfachste Gegenbeispiel.
+ * Ruft callback mit erzeugten Werten auf, bis ein Fall scheitert, und sucht dazu das einfachste Gegenbeispiel. Gibt es
+ * höchstens so viele Werte wie Fälle, läuft jeder genau einmal.
  */
-function runProperty(
+function runProperty(...args: Parameters<typeof runPropertyCases>): TestPass | TestFailure {
+	try {
+		return runPropertyCases(...args);
+	}
+	catch (error) {
+		// Aus dem Callback kann er nicht kommen, dessen Exceptions fängt runCase.
+		if (error instanceof NoValuesError) {
+			return { failure: error.message, failureKind: 'threw' };
+		}
+		throw error;
+	}
+}
+
+function runPropertyCases(
 	callback: Function,
 	settings: PropertySettings | undefined,
 	testId: string,
 	{ getErrorLocation = getJulStackLocation, seed = defaultSeed, caseCount = Number(settings?.cases ?? defaultCaseCount) }: TestRunOptions,
-): TestFailure | undefined {
+): TestPass | TestFailure {
 	const { params } = callback as Function & { params?: Params; };
 	const parameters = getPropertyParameters(params, Number(settings?.maxListLength ?? defaultMaxListLength));
-	if (parameters instanceof Error) {
-		return { failure: parameters.message, failureKind: 'threw' };
-	}
 	const runWith = (values: unknown[]): LoadFailure | undefined =>
 		runCase(() => params?.rest
 			? callback(...values.slice(0, -1), ...values.at(-1) as unknown[] | undefined ?? [])
 			: callback(...values));
 	const random = _createRandom(hashText(`${seed}\n${testId}`));
-	for (let caseNumber = 1; caseNumber <= caseCount; caseNumber++) {
-		const values: unknown[] = [];
-		for (const { name, generate } of parameters) {
-			try {
-				values.push(generate(random));
-			}
-			catch (error) {
-				return { failure: getNoValuesText(name, error), failureKind: 'threw' };
-			}
-		}
+	const allCases = enumerateCases(parameters, caseCount);
+	const cases: PropertyCases = { count: allCases?.length ?? caseCount, isComplete: allCases !== undefined };
+	for (let caseNumber = 1; caseNumber <= cases.count; caseNumber++) {
+		const values = allCases?.[caseNumber - 1]
+			?? parameters.map(({ name, generator }) => withParameterName(name, () => generator.generate(random)));
 		const failure = runWith(values);
 		if (failure) {
 			const simplified = simplifyFailingValues(values, parameters, runWith, getErrorLocation);
 			const testFailure = getTestFailure(simplified?.failure ?? failure, getErrorLocation);
 			const rows = [
 				testFailure.failure,
-				`case ${caseNumber} of ${caseCount}, seed ${seed}${simplified ? ', simplified' : ''}:`,
+				`case ${caseNumber} of ${allCases ? `all ${cases.count}` : `${cases.count}, seed ${seed}`}${simplified ? ', simplified' : ''}:`,
 				...parameters.map(({ name }, index) => `  ${name} = ${generatedValueToString((simplified?.values ?? values)[index])}`),
 			];
 			return { ...testFailure, failure: rows.join('\n') };
 		}
 	}
-	return undefined;
+	return { failure: undefined, cases: cases };
 }
 
-/** Error, wenn sich für einen Parameter keine Werte erzeugen lassen. */
-function getPropertyParameters(params: Params | undefined, maxListLength: number): PropertyParameter[] | Error {
+/** Der Test lässt sich nicht ausführen, die Meldung ist fertig. */
+class NoValuesError extends Error { }
+
+/**
+ * Alle Kombinationen von Werten der Parameter, je einmal. undefined, wenn es mehr als maxCount sind oder keine: Warum es
+ * keine gibt, meldet das Erzeugen.
+ */
+function enumerateCases(parameters: readonly PropertyParameter[], maxCount: number): unknown[][] | undefined {
+	const allCases = combineValues(
+		parameters.map(({ name, generator }) => () => withParameterName(name, () => generator.enumerate(maxCount))),
+		maxCount);
+	return allCases?.length
+		? allCases
+		: undefined;
+}
+
+function withParameterName<T>(parameterName: string, getValue: () => T): T {
+	try {
+		return getValue();
+	}
+	catch (error) {
+		throw createNoValuesError(parameterName, error);
+	}
+}
+
+/** Wirft NoValuesError, wenn sich für einen Parameter keine Werte erzeugen lassen. */
+function getPropertyParameters(params: Params | undefined, maxListLength: number): PropertyParameter[] {
 	const allParams = [...params?.singleNames ?? [], ...params?.rest ? [params.rest] : []];
 	if (!allParams.length) {
-		return new Error('testProperty needs a callback with at least one named parameter.');
+		throw new NoValuesError('testProperty needs a callback with at least one named parameter.');
 	}
 	const parameters: PropertyParameter[] = [];
 	for (const { name, type, getType } of allParams) {
-		const generate = getType
+		const generator = getType
 			? new Error('Its type depends on another parameter.')
 			: type === undefined
 				? new Error('It has no type.')
 				: _createValueGenerator(type, maxListLength);
-		if (generate instanceof Error) {
-			return new Error(getNoValuesText(name, generate));
+		if (generator instanceof Error) {
+			throw createNoValuesError(name, generator);
 		}
-		parameters.push({ name: name, type: type, generate: generate });
+		parameters.push({ name: name, type: type, generator: generator });
 	}
 	return parameters;
 }
 
-function getNoValuesText(parameterName: string, error: unknown): string {
-	return `Can not generate values for parameter '${parameterName}': ${error instanceof Error ? error.message : String(error)}`;
+function createNoValuesError(parameterName: string, error: unknown): NoValuesError {
+	return new NoValuesError(`Can not generate values for parameter '${parameterName}': ${error instanceof Error ? error.message : String(error)}`);
 }
 
 /**
@@ -535,11 +578,17 @@ interface ValueNode {
 	 * @param maxListLength Höchstlänge einer Liste oder eines Dictionarys auf dieser Ebene.
 	 */
 	generate(random: RandomSource, depth: number, maxListLength: number): unknown;
+	/**
+	 * Alle Werte des Typs, jeder einmal. undefined, wenn es mehr als maxCount sind oder sie sich nicht aufzählen lassen.
+	 */
+	enumerate(maxCount: number): unknown[] | undefined;
 	/** Wie viele rekursive Typen der flachste Wert auflöst. Infinity, wenn es keinen endlichen Wert gibt. */
 	getHeight(): number;
 }
 
 interface LazyNode extends ValueNode {
+	/** Schon beim Aufzählen: Der Typ enthält sich selbst und hat beliebig viele Werte. */
+	isEnumerating: boolean;
 	target: ValueNode | undefined;
 	height: number;
 }
@@ -556,12 +605,21 @@ const maxGenerateAttempts = 1000;
  */
 class UngeneratableTypeError extends Error { }
 
+export interface ValueGenerator {
+	/** Derselbe Seed in random ergibt dieselben Werte. Wirft, wenn sich für ein And zu lange kein passender findet. */
+	generate: (random: RandomSource) => unknown;
+	/**
+	 * Alle Werte des Typs, jeder einmal. undefined, wenn es mehr als maxCount sind oder sie sich nicht aufzählen lassen,
+	 * so bei jeder Liste: Ihre Höchstlänge steht nicht im Typ.
+	 */
+	enumerate: (maxCount: number) => unknown[] | undefined;
+}
+
 /**
- * Ein Generator für Werte des Typs. Derselbe Seed in random ergibt dieselben Werte. Error, wenn sich der Typ
- * oder ein Teil davon nicht erzeugen lässt, die Meldung nennt den Teil. Der Generator wirft, wenn er für ein
- * And zu lange keinen passenden Wert findet.
+ * Ein Generator für Werte des Typs. Error, wenn sich der Typ oder ein Teil davon nicht erzeugen lässt, die Meldung
+ * nennt den Teil.
  */
-export function _createValueGenerator(type: RuntimeType, maxListLength: number): ((random: RandomSource) => unknown) | Error {
+export function _createValueGenerator(type: RuntimeType, maxListLength: number): ValueGenerator | Error {
 	const lazyNodes: LazyNodes = new Map();
 	try {
 		const node = createValueNode(type, lazyNodes);
@@ -571,7 +629,10 @@ export function _createValueGenerator(type: RuntimeType, maxListLength: number):
 				throw new UngeneratableTypeError(`Every value of type ${_typeToString(lazyType)} is infinite.`);
 			}
 		}
-		return random => node.generate(random, maxGeneratedDepth, maxListLength);
+		return {
+			generate: random => node.generate(random, maxGeneratedDepth, maxListLength),
+			enumerate: maxCount => node.enumerate(maxCount),
+		};
 	}
 	catch (error) {
 		if (error instanceof UngeneratableTypeError) {
@@ -601,7 +662,7 @@ function createValueNode(type: RuntimeType, lazyNodes: LazyNodes): ValueNode {
 		return createPredicateNode(type, lazyNodes);
 	}
 	if (typeof type !== 'object' || type === null || type instanceof _Fraction) {
-		return createLeafNode(() => type);
+		return createChoiceLeafNode([type]);
 	}
 	if (Array.isArray(type)) {
 		return createTupleNode(type, lazyNodes);
@@ -612,9 +673,9 @@ function createValueNode(type: RuntimeType, lazyNodes: LazyNodes): ValueNode {
 	const builtInType = type as BuiltInType;
 	switch (builtInType[_julTypeSymbol]) {
 		case 'empty':
-			return createLeafNode(() => undefined);
+			return createChoiceLeafNode([undefined]);
 		case 'boolean':
-			return createLeafNode(random => random() < 0.5);
+			return createChoiceLeafNode([false, true]);
 		case 'integer':
 		case 'float':
 		case 'bound':
@@ -629,14 +690,12 @@ function createValueNode(type: RuntimeType, lazyNodes: LazyNodes): ValueNode {
 			return createLeafNode(generateDate);
 		case 'error':
 			return createLeafNode(random => new Error(generateText(random)));
-		case 'typeOf': {
-			const value = builtInType.value;
-			return createLeafNode(() => value);
-		}
+		case 'typeOf':
+			return createChoiceLeafNode([builtInType.value]);
 		case 'keyOf': {
 			const keys = Object.keys(builtInType.dictionary as object);
 			return keys.length
-				? createLeafNode(random => pickRandom(random, keys))
+				? createChoiceLeafNode(keys)
 				: throwUngeneratable(type);
 		}
 		case 'list': {
@@ -644,6 +703,7 @@ function createValueNode(type: RuntimeType, lazyNodes: LazyNodes): ValueNode {
 			return {
 				generate: (random, depth, maxListLength) =>
 					generateElements(random, elementNode, depth, maxListLength),
+				enumerate: cannotEnumerate,
 				getHeight: () => elementNode.getHeight(),
 			};
 		}
@@ -657,6 +717,7 @@ function createValueNode(type: RuntimeType, lazyNodes: LazyNodes): ValueNode {
 					});
 					return result;
 				},
+				enumerate: cannotEnumerate,
 				getHeight: () => elementNode.getHeight(),
 			};
 		}
@@ -699,8 +760,35 @@ function getGeneratedTypeText(type: RuntimeType): string {
 		: _typeToString(type);
 }
 
-function createLeafNode(generate: (random: RandomSource) => unknown): ValueNode {
-	return { generate, getHeight: () => 0 };
+function cannotEnumerate(): undefined {
+	return undefined;
+}
+
+function createLeafNode(
+	generate: (random: RandomSource) => unknown,
+	enumerate: ValueNode['enumerate'] = cannotEnumerate,
+): ValueNode {
+	return { generate, enumerate, getHeight: () => 0 };
+}
+
+/** Ein Typ mit genau diesen Werten */
+function createChoiceLeafNode(values: readonly unknown[]): ValueNode {
+	return createLeafNode(
+		random => pickRandom(random, values),
+		maxCount => values.length <= maxCount ? [...values] : undefined);
+}
+
+/** Jede Kombination aus je einem Wert jeder Quelle, die letzte wechselt am schnellsten. undefined wie bei ValueNode.enumerate. */
+function combineValues(sources: readonly (() => unknown[] | undefined)[], maxCount: number): unknown[][] | undefined {
+	let combinations: unknown[][] = [[]];
+	for (const getValues of sources) {
+		const values = getValues();
+		if (!values || combinations.length * values.length > maxCount) {
+			return undefined;
+		}
+		combinations = combinations.flatMap(combination => values.map(value => [...combination, value]));
+	}
+	return combinations;
 }
 
 function createTupleNode(elementTypes: readonly RuntimeType[], lazyNodes: LazyNodes): ValueNode {
@@ -708,6 +796,7 @@ function createTupleNode(elementTypes: readonly RuntimeType[], lazyNodes: LazyNo
 	return {
 		generate: (random, depth, maxListLength) =>
 			nodes.map(node => node.generate(random, depth, maxListLength)),
+		enumerate: maxCount => combineValues(nodes.map(node => () => node.enumerate(maxCount)), maxCount),
 		getHeight: () => Math.max(0, ...nodes.map(node => node.getHeight())),
 	};
 }
@@ -729,6 +818,14 @@ function createRecordNode(fieldTypes: RuntimeDictionary, lazyNodes: LazyNodes): 
 			});
 			return result;
 		},
+		enumerate: maxCount => combineValues(
+			fields.map(({ name, isOptional, node }) => () => {
+				const entries = node.enumerate(maxCount)?.map(value => ({ [name]: value }));
+				return isOptional && entries
+					? [{}, ...entries]
+					: entries;
+			}),
+			maxCount)?.map(entries => Object.assign({}, ...entries)),
 		getHeight: () => Math.max(0, ...fields.map(({ isOptional, node }) => isOptional ? 0 : node.getHeight())),
 	};
 }
@@ -745,8 +842,30 @@ function createChoiceNode(nodes: readonly ValueNode[], type: RuntimeType): Value
 				: nodes.reduce((lowest, candidate) => candidate.getHeight() < lowest.getHeight() ? candidate : lowest);
 			return node.generate(random, depth, maxListLength);
 		},
+		enumerate: maxCount => {
+			const values: unknown[] = [];
+			for (const node of nodes) {
+				const choiceValues = node.enumerate(maxCount);
+				if (!choiceValues) {
+					return undefined;
+				}
+				values.push(...getValuesNotIn(choiceValues, values));
+				if (values.length > maxCount) {
+					return undefined;
+				}
+			}
+			return values;
+		},
 		getHeight: () => Math.min(...nodes.map(node => node.getHeight())),
 	};
+}
+
+/** Die Werte aus values, die in existingValues nicht vorkommen */
+function getValuesNotIn(values: readonly unknown[], existingValues: readonly unknown[]): unknown[] {
+	// Nach dem Text gruppiert: Jeden mit jedem zu vergleichen dauerte bei vielen Fällen lange.
+	const existingByText = Map.groupBy(existingValues, value => valueToString(value));
+	return values.filter(value =>
+		!existingByText.get(valueToString(value))?.some(existing => equal(value, existing)));
 }
 
 /**
@@ -795,6 +914,19 @@ function createFilterNode(nodes: readonly ValueNode[], type: RuntimeType): Value
 			}
 			throw new Error(`Found no value of type ${getGeneratedTypeText(type)} in ${maxGenerateAttempts} attempts.`);
 		},
+		enumerate: maxCount => {
+			// Jeder Teil hat alle Werte des Typs. Von vielen Kandidaten passen oft wenige.
+			const maxCandidateCount = Math.max(maxCount, maxGenerateAttempts);
+			for (const node of nodes) {
+				const values = node.enumerate(maxCandidateCount)?.filter(value => _isOfType(value, type));
+				if (values) {
+					return values.length <= maxCount
+						? values
+						: undefined;
+				}
+			}
+			return undefined;
+		},
 		getHeight: () => Math.min(...nodes.map(node => node.getHeight())),
 	};
 }
@@ -826,8 +958,21 @@ function createLazyNode(type: BuiltInType & { getType: () => RuntimeType; }, laz
 	}
 	const node: LazyNode = {
 		target: undefined,
+		isEnumerating: false,
 		height: Infinity,
 		generate: (random, depth, maxListLength) => node.target!.generate(random, depth - 1, maxListLength),
+		enumerate: maxCount => {
+			if (node.isEnumerating) {
+				return undefined;
+			}
+			node.isEnumerating = true;
+			try {
+				return node.target!.enumerate(maxCount);
+			}
+			finally {
+				node.isEnumerating = false;
+			}
+		},
 		getHeight: () => node.height,
 	};
 	// Vor dem Auflösen eintragen, die Rekursion endet dort.
@@ -900,10 +1045,15 @@ function createNumberNode(types: readonly NumberType[]): ValueNode {
 	const less = lessValues.length
 		? lessValues.reduce((lowest, value) => value < lowest ? value : lowest)
 		: undefined;
-	const generate = isInteger
-		? createIntegerGenerator(greater, less)
+	const integerRange = isInteger
+		? getIntegerRange(greater, less)
+		: undefined;
+	const generate = integerRange
+		? createIntegerGenerator(integerRange)
 		: createFloatGenerator(greater, less);
-	return createLeafNode(random => {
+	const enumerate = (maxCount: number): unknown[] | undefined =>
+		integerRange && enumerateIntegers(integerRange, maxCount)?.filter(matches);
+	const generateMatching = (random: RandomSource): unknown => {
 		for (let attempt = 0; attempt < maxGenerateAttempts; attempt++) {
 			const value = generate(random);
 			if (matches(value)) {
@@ -911,23 +1061,46 @@ function createNumberNode(types: readonly NumberType[]): ValueNode {
 			}
 		}
 		throw new Error(`Found no value of type ${types.map(_typeToString).join(' and ')} in ${maxGenerateAttempts} attempts.`);
-	});
+	};
+	return createLeafNode(generateMatching, enumerate);
+}
+
+/** Beide Grenzen gehören dazu. undefined heißt unbegrenzt. */
+interface IntegerRange {
+	min: bigint | undefined;
+	max: bigint | undefined;
+}
+
+/** Die Grenzen hier sind exklusiv, eine darf auch ein Float sein. */
+function getIntegerRange(greater: RuntimeInteger | undefined, less: RuntimeInteger | undefined): IntegerRange {
+	return {
+		min: greater === undefined
+			? undefined
+			: (typeof greater === 'bigint' ? greater : BigInt(Math.floor(greater))) + 1n,
+		max: less === undefined
+			? undefined
+			: (typeof less === 'bigint' ? less : BigInt(Math.ceil(less))) - 1n,
+	};
+}
+
+/** Aufsteigend, undefined bei mehr als maxCount */
+function enumerateIntegers({ min, max }: IntegerRange, maxCount: number): RuntimeInteger[] | undefined {
+	if (min === undefined || max === undefined) {
+		return undefined;
+	}
+	const count = max < min
+		? 0n
+		: max - min + 1n;
+	return count <= BigInt(maxCount)
+		? Array.from({ length: Number(count) }, (_, index) => _toCanonicalInteger(min + BigInt(index)))
+		: undefined;
 }
 
 /** Größte Stellenzahl (binär) eines zufälligen Integers, deutlich über dem Wechsel zu bigint bei 53. */
 const maxIntegerBits = 70;
 
-/**
- * Randwerte, kleine Zahlen und Zahlen jeder Größenordnung. Beide Grenzen sind exklusiv, eine darf auch ein Float
- * sein. Was außerhalb liegt, verwirft der Aufrufer.
- */
-function createIntegerGenerator(greater: RuntimeInteger | undefined, less: RuntimeInteger | undefined): (random: RandomSource) => RuntimeInteger {
-	const min = greater === undefined
-		? undefined
-		: (typeof greater === 'bigint' ? greater : BigInt(Math.floor(greater))) + 1n;
-	const max = less === undefined
-		? undefined
-		: (typeof less === 'bigint' ? less : BigInt(Math.ceil(less))) - 1n;
+/** Randwerte, kleine Zahlen und Zahlen jeder Größenordnung. Was außerhalb liegt, verwirft der Aufrufer. */
+function createIntegerGenerator({ min, max }: IntegerRange): (random: RandomSource) => RuntimeInteger {
 	const isInRange = (value: bigint): boolean =>
 		(min === undefined || value >= min) && (max === undefined || value <= max);
 	const maxSafe = BigInt(Number.MAX_SAFE_INTEGER);
@@ -969,7 +1142,7 @@ function randomBits(random: RandomSource, bitCount: number): bigint {
 	return result & ((1n << BigInt(bitCount)) - 1n);
 }
 
-/** Wie createIntegerGenerator. Kleine Werte sind einfache Brüche, damit Meldungen lesbar bleiben. */
+/** Wie createIntegerGenerator, die Grenzen sind exklusiv. Kleine Werte sind einfache Brüche, damit Meldungen lesbar bleiben. */
 function createFloatGenerator(greater: RuntimeInteger | undefined, less: RuntimeInteger | undefined): (random: RandomSource) => number {
 	const min = greater === undefined ? -Infinity : Number(greater);
 	const max = less === undefined ? Infinity : Number(less);

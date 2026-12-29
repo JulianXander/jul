@@ -36,6 +36,13 @@ describe('formatTestResult', () => {
 	it('passed', () => {
 		expect(stripAnsi(formatTestResult({ name: 'a', location: location, failure: undefined, durationMs: 1 }))).to.equal('✓ a');
 	});
+	it('testProperty: alle Werte oder eine Stichprobe', () => {
+		const format = (count: number, isComplete: boolean): string =>
+			stripAnsi(formatTestResult({ name: 'a', location: location, failure: undefined, durationMs: 1, cases: { count: count, isComplete: isComplete } }));
+		expect(format(12, true)).to.equal('✓ a - all 12 cases');
+		expect(format(1, true)).to.equal('✓ a - all 1 case');
+		expect(format(100, false)).to.equal('✓ a - 100 cases');
+	});
 	it('failed-with-location-of-exception', () => {
 		expect(stripAnsi(formatTestResult({
 			name: 'a',

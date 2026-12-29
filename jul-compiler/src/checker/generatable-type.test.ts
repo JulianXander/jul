@@ -80,10 +80,10 @@ describe('erzeugbare Typen', () => {
 	it('Checker und Generator sind sich einig', () => {
 		expectForRandomTypeTexts(values => {
 			const { checkedType, runtimeType } = getParameterTypes(values.typeText());
-			const generate = _createValueGenerator(runtimeType, 3);
-			const isGeneratable = !(generate instanceof Error);
+			const generator = _createValueGenerator(runtimeType, 3);
+			const isGeneratable = !(generator instanceof Error);
 			if (isGeneratable) {
-				generate(_createRandom(1));
+				generator.generate(_createRandom(1));
 			}
 			return isGeneratable === (getUngeneratableReason(checkedType) === undefined);
 		});

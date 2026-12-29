@@ -10,7 +10,7 @@ import styles from './styles.module.css';
  * @typedef {{ name: string; language: string; code: string; readOnly: boolean; hideName: boolean; }} PlaygroundFile
  * @typedef {{ filePath: string; name: string; range: { start: { line: number; character: number; }; }; }} PlaygroundTest
  * @typedef {{ file: string; row: number; column: number; }} TestLocation 1-basiert
- * @typedef {{ name: string; location?: TestLocation; failure?: string; failureLocation?: TestLocation; durationMs: number; }} TestResult
+ * @typedef {{ name: string; location?: TestLocation; failure?: string; failureLocation?: TestLocation; durationMs: number; cases?: { count: number; isComplete: boolean; }; }} TestResult
  * @typedef {{ filePath: string; failure: string; failureLocation?: TestLocation; }} LoadFailure
  */
 
@@ -503,6 +503,7 @@ function TestPanel({ tests = [], results, loadFailures, errors, testRun, showFil
 								{test.name}
 							</button>
 							{showFileName && <span className={styles.testMeta}>{test.filePath}</span>}
+							{result?.cases && <span className={styles.testMeta}>{formatCases(result.cases)}</span>}
 							{result && <span className={styles.testMeta}>{formatDuration(result.durationMs)}</span>}
 							{failed && (
 								<button
@@ -552,6 +553,15 @@ const statusTexts = {
 
 function getTestKey(filePath, name) {
 	return `${filePath}\n${name}`;
+}
+
+/**
+ * Wie viele Werte ein testProperty geprüft hat.
+ * @param {{ count: number; isComplete: boolean; }} cases
+ */
+function formatCases({ count, isComplete }) {
+	const text = count === 1 ? '1 Fall' : `${count} Fälle`;
+	return isComplete ? `alle Werte: ${text}` : text;
 }
 
 function formatDuration(durationMs) {

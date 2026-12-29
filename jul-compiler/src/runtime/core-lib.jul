@@ -927,7 +927,7 @@ testProperty = native(
 		settings: Or(
 			[]
 			[
-				# Wie oft callback läuft.
+				# Wie oft callback läuft. Gibt es höchstens so viele Werte, läuft er mit jedem genau einmal.
 				cases?: PositiveInteger
 				# Höchstzahl der Elemente einer erzeugten Liste und der Felder eines erzeugten Dictionarys.
 				maxListLength?: PositiveInteger
