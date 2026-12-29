@@ -10,6 +10,21 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## `crash` statt `assume` (29.12.2026)
+
+- **Angenommen, noch nicht umgesetzt.** `crash(message)` bricht das Programm ab und kehrt nie zurück, sein Rückgabetyp ist der leere
+  Typ. Steht es im unmöglichen Zweig einer Verzweigung, beweist der Checker den Typ des Ergebnisses selbst. `assume` entfällt.
+- **Begründung:** `assume` behauptet einen Typ, den ein normaler Build nicht prüft. In JS ergibt ein Irrtum einen falschen Wert, nativ
+  falsche Speicherzugriffe. Mit `crash` ist kein Typ mehr unbewiesen, ein Irrtum endet mit einer Meldung. Rust (`panic!`) und Roc
+  (`crash`) machen es genauso.
+- **Nur für Programmierfehler.** Ein erwartbarer Fehler bleibt ein `Error`-Wert.
+- **Verworfen: ganz ohne Abbruch.** Der unmögliche Fall wandert in den Rückgabetyp. In yugioh müssten 156 Aufrufer von `getGameCard`
+  ihn behandeln, meist ohne sinnvolle Antwort.
+- **Verworfen: `expect(value Type)`,** eine immer geprüfte Umwandlung. Sie verhält sich gleich, braucht aber eine Sonderregel im
+  Compiler, und der unmögliche Fall steht nicht im Code.
+- **Verworfen: `assume` nur nativ prüfen.** Dasselbe Programm bräche je nach Ziel ab oder rechnete still falsch weiter.
+- **Verworfen: abhängige Typen,** die eine Id an ihre Liste binden. Der Beweis wäre nach jeder Änderung des Zustands neu zu führen.
+
 ## Schlüssel eines Dictionary: sortiert nach Codepoints (29.12.2026)
 
 - **Angenommen.** `toList`, `findField`, `findKey`, `mapDictionary`, `toJson` und die Anzeige von Werten besuchen die Felder nach

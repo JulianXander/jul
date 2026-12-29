@@ -47,17 +47,35 @@ oder JUL einen eigenen, kleineren. Kann warten, solange ein Projekt für native 
 
 In JS folgt ein falscher Wert oder eine Exception. In native würde ein Text als Zahl gelesen: falsche Speicherzugriffe.
 
+**Entschieden (29.12.2026): `crash` löst `assume` ab, für jedes Ziel.** Begründung und verworfene Varianten stehen in
+[entscheidungen.md](../entscheidungen.md). Kein Typ wird mehr behauptet: Eine Verzweigung beweist ihn, der unmögliche Zweig bricht ab.
+
+```jul
+getGameCard = (gameState: GameState gameCardId: GameCardId) :> GameCard =>
+	gameCard = gameState/cards.getElement(gameCardId)
+	gameCard ?
+		[[]] => crash(§GameCardId outside of cards§)
+		[GameCard] => gameCard
+```
+
+Eine Probe mit dem heutigen Checker (`crash` als `native` mit dem Rückgabetyp `Not(Any)`) beweist so ein Listenelement, einen Index
+und ein Float-Ergebnis. Ausgeführt wurde sie nicht.
+
+Schritte:
+1. `crash(message: Text)` in core-lib und Runtime. Bricht in jedem Build mit Meldung und Quellposition ab. Zu klären:
+   - Der leere Typ hat in JUL keinen Namen, `Not(Any)` ist schlecht lesbar.
+   - `crash` muss in einer reinen Funktion (`=>`) erlaubt sein, der Checker darf es beim Falten aber nicht ausführen.
+2. Soundness-Generator um `crash` erweitern.
+3. yugioh umstellen: 6 `assume` außerhalb der Tests, 56 Zeilen mit `assume` in den Tests. Fünf der sechs werden eine Verzweigung.
+   `memoizeGameStateSearch` geht so nicht, ein Funktionstyp lässt sich zur Laufzeit nicht prüfen. Es braucht ein `memoize` in der
+   core-lib oder die eigene Transpositionstabelle.
+4. `jul-examples` und Homepage umstellen, dann `assume` samt Laufzeitprüfung, Fehlercodes und Tests entfernen. `assert` bleibt.
+
 **Vorschlag, noch nicht entschieden:**
 - Eine unbewiesene Stelle (JUL5010) ist ein Fehler, für jedes Ziel. Schreibaufwand zählt nicht, und yugioh hat keine solche Stelle.
-  Der Ausweg ist eine Verzweigung oder `assume`.
+  Der Ausweg ist eine Verzweigung, wo nötig mit `crash`.
 - Für native hält jeder Fehler den Build auf.
-- `assume` prüft nativ immer zur Laufzeit, aber nur den Teil des Typs, den der Checker an der Stelle nicht kennt, und bricht mit
-  Quellposition ab. Bei `getGameCard` in yugioh (Karte oder Empty) ist das ein Vergleich. Teuer ist nur ein großer Wert ganz ohne
-  bekannten Typ, etwa einmal beim Einlesen. In JS bleibt es wie heute, dort ergibt ein falsches `assume` nur einen falschen Wert.
-- Ein `assume` auf einen Funktionstyp lässt sich zur Laufzeit nicht prüfen und ist nativ ein Fehler. Funktionen von außen brauchen
-  an der Grenze einen festen Typ. In yugioh betrifft das eine von sechs Stellen (`memoizeSearch`).
-
-Die Laufzeitprüfung setzt A2 voraus.
+- Funktionen von außen brauchen an der Grenze einen festen Typ.
 
 ## Architektur
 
@@ -93,7 +111,7 @@ Zwischendarstellung lesen dieselbe Angabe.
    schreiben lässt (`findFirst`, `exists`, `mapDictionary` …). Dafür muss die core-lib emittiert werden, bisher wird sie nur
    geprüft. Laufzeit und Bundle vorher messen.
 3. Die core-lib in drei Schichten aufteilen:
-   - **Kern:** `import`, `native`, `assume`, `assert`, `test` und die Typen, für jedes Ziel gleich.
+   - **Kern:** `import`, `native`, `crash`, `assert`, `test` und die Typen, für jedes Ziel gleich.
    - **Gemeinsame Bibliothek:** in JUL geschrieben (`findFirst`, `exists` …), für jedes Ziel gleich.
    - **Je Ziel:** die Implementierungen der Grundfunktionen und eigene Bibliotheken (HTTP und `runJs` für JS, später Bild und
      Tasten für den R36S).
@@ -129,6 +147,6 @@ Der Plan dafür steht in [r36s-target.md](r36s-target.md).
 ## Vorgeschlagene Reihenfolge
 
 1. A3, Schritt 1.
-2. S5 entscheiden, A2.
+2. S5: `crash` statt `assume` umsetzen, den Rest entscheiden. Danach A2.
 3. A1 mit A4, nur mit JS als Ziel. Danach Audit-Punkt 3: Falten auf der Zwischendarstellung statt auf erzeugtem JS.
 4. A5 und A6, dann ein erster nativer Durchstich mit einem Programm ohne Streams, Regex und Netz.
