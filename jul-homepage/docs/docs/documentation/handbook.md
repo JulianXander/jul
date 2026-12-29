@@ -1370,7 +1370,7 @@ TODO
 - Zahlen, Texte und Booleans nach Wert, auch Brüche: `equal(0.5 0.5)` ist `true`.
 - Listen Eintrag für Eintrag, Dictionaries Feld für Feld. Ein Feld mit dem Wert `[]` ist nicht dasselbe wie ein fehlendes Feld.
 - Dates nach Zeitpunkt, Errors nach Meldung, ein Regex nach Muster.
-- Funktionen, Streams und Blobs sind nur sich selbst gleich.
+- Funktionen, Streams und Blobs sind nur sich selbst gleich, ebenso Objekte einer Klasse aus TypeScript oder JavaScript, zum Beispiel eine `Map`.
 
 Zwei große, gleiche Werte vergleicht `equal` bis zum letzten Eintrag. Ist es auf beiden Seiten derselbe Wert, steht das Ergebnis sofort fest.
 

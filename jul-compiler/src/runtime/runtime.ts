@@ -824,16 +824,28 @@ function addDifferences(first: any, second: any, path: string, differences: Diff
 		return;
 	}
 	if (isDictionary(first) && isDictionary(second)) {
+		const countBefore = differences.length;
 		const keys = new Set([...Object.keys(first), ...Object.keys(second)]);
 		keys.forEach(key => {
 			addEntryDifferences(first, second, key, pathPrefix + fieldNameToString(key), differences);
 		});
+		// Zwei Objekte einer fremden Klasse können verschieden sein, ohne dass ein Feld es zeigt.
+		if (differences.length === countBefore && !isEqual(first, second)) {
+			differences.push({ path: path, firstText: classNameOrValueToString(first), secondText: classNameOrValueToString(second) });
+		}
 		return;
 	}
 	if (!isEqual(first, second)) {
 		const [firstText, secondText] = differingValuesToString(first, second);
 		differences.push({ path: path, firstText: firstText, secondText: secondText });
 	}
+}
+
+/** Von einem Objekt einer fremden Klasse der Klassenname, seine Felder sagen über den Unterschied nichts. */
+function classNameOrValueToString(value: object): string {
+	return isPlainObject(value)
+		? _shortValueToString(value)
+		: value.constructor.name;
 }
 
 /**
@@ -1191,8 +1203,9 @@ function areObjectsEqual(value1: any, value2: any): boolean {
 
 /**
  * Für zwei Objekte mit gleichen Feldern, was die Felder nicht zeigen: Ein Bruch ist gekürzt, gleiche Zahlen haben also
- * gleiche Felder, ein Record mit denselben Feldern ist aber kein Bruch. Date, Error und Blob haben keine Felder. Der
- * Inhalt eines Blobs lässt sich nur asynchron lesen, er ist deshalb nur sich selbst gleich.
+ * gleiche Felder, ein Record mit denselben Feldern ist aber kein Bruch. Date und Error haben keine Felder.
+ * Jede andere Klasse (Blob, Map, ein DOM-Element, eine Klasse aus TypeScript) kann Inhalt haben, den die Felder nicht
+ * zeigen. Ihre Objekte sind deshalb nur sich selbst gleich.
  */
 function haveEqualClassContent(value1: object, value2: object): boolean {
 	if (value1 instanceof Date || value2 instanceof Date) {
@@ -1205,9 +1218,18 @@ function haveEqualClassContent(value1: object, value2: object): boolean {
 			&& value2 instanceof Error
 			&& value1.message === value2.message;
 	}
-	return !(value1 instanceof Blob)
-		&& !(value2 instanceof Blob)
-		&& value1 instanceof _Fraction === value2 instanceof _Fraction;
+	return (value1 instanceof _Fraction && value2 instanceof _Fraction)
+		|| (isPlainObject(value1) && isPlainObject(value2));
+}
+
+/**
+ * Ein Objekt ohne Klasse. Object.prototype gibt es je Fenster (iframe) einmal, erkennbar ist es daran, dass es selbst
+ * keinen Prototyp hat.
+ */
+function isPlainObject(value: object): boolean {
+	const prototype = Object.getPrototypeOf(value);
+	return prototype === null
+		|| Object.getPrototypeOf(prototype) === null;
 }
 
 //#region Types

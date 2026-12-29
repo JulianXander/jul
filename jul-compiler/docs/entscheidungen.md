@@ -147,6 +147,13 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Funktionen, Streams und Blobs** sind nur sich selbst gleich, denn ihr Inhalt lässt sich nicht (sofort) vergleichen. Hier
   bleibt die Identität beobachtbar, das Constant Folding lässt solche Vergleiche deshalb aus. Ein Fehler im Checker wie in
   Haskell, F# oder Roc ließe sich später ergänzen, müsste aber auch Funktionen in Kollektionen erfassen.
+- **Objekte fremder Klassen** (`Map`, `URL`, DOM-Elemente, Klassen aus TypeScript) sind ebenfalls nur sich selbst gleich
+  (29.12.2026). Vorher zählten ihre sichtbaren Felder: Zwei verschiedene `Map` haben keine und waren gleich, ein Stream
+  meldete die zweite deshalb nicht. Ob eine Klasse Zustand hat, den die Felder nicht zeigen, ist von außen nicht zu
+  erkennen, und ein falsches „gleich“ verschluckt eine Änderung, ein falsches „ungleich“ löst höchstens eine unnötige aus.
+  - Verworfen: `Map` und `Set` nach Inhalt vergleichen (hilft anderen Klassen nicht, und sie sind veränderlich), die
+    Klassen einzeln aufzählen (nie vollständig), nur Objekte ganz ohne sichtbare Felder so behandeln (eine Klasse mit
+    teils privaten Feldern bliebe falsch).
 - **Verworfen: nur Brüche nach Wert** (wie `eqv?` in Scheme). Behebt `0.5`, die Falle `equal([1] [1])` bleibt.
 - **Verworfen: `equalsByReference` und `equalsByValue`,** auch ein zusätzliches `equalReference`. Der häufigste Vergleich
   bekäme den längsten Namen, und die Identität bliebe beobachtbar.

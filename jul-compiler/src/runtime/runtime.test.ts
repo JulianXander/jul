@@ -3,6 +3,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import typescript from 'typescript';
 import { inspect } from 'util';
+import { runInNewContext } from 'vm';
 import { parseCode } from '../parser/parser.js';
 import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../test-util.js';
 import { escapeReservedJsVariableName } from '../util.js';
@@ -1666,6 +1667,32 @@ describe('equal', () => {
 		expect(equal({}, new Error('a'))).to.equal(false);
 		expect(equal(new Date(0), new Error('a'))).to.equal(false);
 	});
+	// Ihr Inhalt steht nicht in eigenen Feldern, zwei verschiedene sähen gleich aus.
+	it('ein Objekt einer fremden Klasse ist nur sich selbst gleich', () => {
+		const map = new Map([[1, 2]]);
+		expect(equal(map, map)).to.equal(true);
+		expect(equal(map, new Map([[1, 3]]))).to.equal(false);
+		expect(equal({ a: map }, { a: map })).to.equal(true);
+		expect(equal({ a: map }, { a: new Map([[1, 3]]) })).to.equal(false);
+	});
+	it('gleiche sichtbare Felder machen zwei Objekte einer Klasse nicht gleich', () => {
+		class Counter {
+			readonly #count: number;
+			constructor(readonly name: string, count: number) {
+				this.#count = count;
+			}
+			getCount(): number {
+				return this.#count;
+			}
+		}
+		expect(equal(new Counter('a', 1), new Counter('a', 2))).to.equal(false);
+		expect(equal(new Counter('a', 1), { name: 'a' })).to.equal(false);
+		expect(equal({ name: 'a' }, new Counter('a', 1))).to.equal(false);
+	});
+	it('ein einfaches Objekt ohne Prototyp oder aus einem anderen Fenster ist ein Dictionary', () => {
+		expect(equal(Object.assign(Object.create(null), { a: 1 }), { a: 1 })).to.equal(true);
+		expect(equal(runInNewContext('({ a: 1 })'), { a: 1 })).to.equal(true);
+	});
 	it('eine Funktion ist nur sich selbst gleich', () => {
 		const createFunction = () => () => 1;
 		const first = createFunction();
@@ -2113,6 +2140,17 @@ describe('createStream', () => {
 		runtime._branch([2], push as any, runtime._createFunction(() => undefined, {}));
 		runtime._branch(['a'], push as any, runtime._createFunction(() => undefined, {}));
 		expect(getCurrentValue(value$ as any)).to.equal(2);
+	});
+	it('push meldet ein anderes Objekt derselben fremden Klasse', () => {
+		const first = new Map([[1, 1]]);
+		const second = new Map([[2, 2]]);
+		const { value$, push } = createSource(first);
+		const values: unknown[] = [];
+		subscribe(value$, (value: unknown) => values.push(value));
+		push(first);
+		push(second);
+		expect(values.length).to.equal(2);
+		expect(values[1]).to.equal(second);
 	});
 	it('push auf einen beendeten Stream wirft', () => {
 		const { value$, push } = createSource(1);

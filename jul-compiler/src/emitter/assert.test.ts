@@ -230,6 +230,10 @@ ${rows.join('\n')}
 		expectFailure(equalAnyCode, [{ long: 'x'.repeat(80), a: [1] }, { long: 'x'.repeat(80), a: { b: 1 } }], `assert failed: m: equal(a b) returned false
   a:  [1]  ≠  [b = 1]`);
 	});
+	it('zwei Objekte einer fremden Klasse, deren Felder den Unterschied nicht zeigen', () => {
+		expectFailure(equalAnyCode, [{ long: 'x'.repeat(80), a: new Map([[1, 1]]) }, { long: 'x'.repeat(80), a: new Map([[1, 2]]) }], `assert failed: m: equal(a b) returned false
+  a:  Map  ≠  Map`);
+	});
 	it('ein Feldname, der kein Name ist, steht als Text da', () => {
 		expectFailure(equalAnyCode, [{ long: 'x'.repeat(80), 'a b': 1 }, { long: 'x'.repeat(80), 'a b': 2 }], `assert failed: m: equal(a b) returned false
   §a b§:  1  ≠  2`);
