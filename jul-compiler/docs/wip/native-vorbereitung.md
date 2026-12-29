@@ -151,8 +151,8 @@ Die Implementierung der Builtins sind rund 5000 Zeilen `runtime.ts`. Jedes weite
 
 ### A4 JS-Laufzeitarten im Checker
 
-`checker/branch-dispatch.ts` rechnet mit `JsKind` (`number`, `bigint`, `object`). Welcher Zweig gilt, ist Sprachlogik, wie man testet,
-Sache des Ziels. Trennen, am besten zusammen mit A1.
+Erledigt: `checker/branch-dispatch.ts` rechnet mit Laufzeitarten der Sprache (`ValueKind`). Welcher Vergleich eine Art erkennt, entscheidet der
+Emitter.
 
 ### A5 Plattformen gibt es nur für Bundles
 

@@ -2173,6 +2173,14 @@ function createSource(initialValue: unknown): { value$: any; push: (value: unkno
 	return createStream(runtime.Any, initialValue);
 }
 
+describe('_isStream', () => {
+	it('erkennt nur den Stream selbst, nicht das Dictionary aus createStream', () => {
+		const source = createSource(1);
+		expect([source.value$, source, { a: 1 }, [1], undefined].map(value => runtime._isStream(value)))
+			.to.deep.equal([true, false, false, false, false]);
+	});
+});
+
 describe('createStream/subscribe', () => {
 	it('notifies subscribers of pushed values, starting with the initial value', () => {
 		const { value$: stream$, push: pushStream } = createSource(1);

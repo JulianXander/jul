@@ -23,23 +23,26 @@ import { getUpperBoundChoices, isFunctionType, isParametersType, subtypeRelation
 //#region Typen
 
 /**
- * Laufzeitarten, wie _isOfType in runtime.ts sie unterscheidet. object umfasst alles, was
- * sich nicht billig abgrenzen lässt: Dictionary, Stream, Typwerte.
+ * Laufzeitarten: Gruppen von Werten, die sich zur Laufzeit ohne Blick in den Wert unterscheiden lassen, unabhängig vom Ziel.
+ * Keine zwei haben einen Wert gemeinsam. Mit welchem Vergleich ein Ziel sie erkennt, ist seine Sache.
  */
-export type JsKind =
-	| 'undefined'
+export type ValueKind =
+	| 'empty'
 	| 'boolean'
-	| 'bigint'
+	/** Jeder Float, auch jede ganze Zahl, die zugleich ein Float ist (bis ±(2^53 − 1)) */
 	| 'number'
-	| 'string'
+	/** Die ganzen Zahlen jenseits davon, sie sind nie ein Float (docs/integer-darstellung.md) */
+	| 'largeInteger'
+	| 'text'
 	| 'function'
-	| 'array'
+	| 'list'
+	| 'dictionary'
+	| 'stream'
 	| 'date'
 	| 'blob'
 	| 'error'
 	| 'regex'
 	| 'fraction'
-	| 'object'
 	;
 
 export type BranchTest =
@@ -47,18 +50,21 @@ export type BranchTest =
 	| { kind: 'always'; }
 	/** Der Branch fängt nichts mehr von dem, was noch möglich ist, und wird nicht emittiert. */
 	| { kind: 'never'; }
-	/** Der Wert gehört zu einer der Laufzeitarten (negated: zu keiner). */
-	| { kind: 'jsKind'; kinds: JsKind[]; negated: boolean; }
+	/**
+	 * Der Wert gehört zu einer der Arten in kinds. Sonst gehört er zu einer in otherKinds, weitere sind nicht
+	 * möglich: Das Ziel darf die Seite testen, die billiger ist. Keine Art steht auf beiden Seiten.
+	 */
+	| { kind: 'valueKind'; kinds: ValueKind[]; otherKinds: ValueKind[]; }
 	| { kind: 'literal'; value: LiteralValue; }
 	/** Der Wert ist gleich einem der Werte (undefined steht für Empty). */
 	| { kind: 'literals'; values: Array<LiteralValue | undefined>; }
 	/** Ein Feld mit Literaltyp unterscheidet die Glieder: Es ist gleich einem der Werte. */
 	| { kind: 'field'; name: string; values: LiteralValue[]; }
 	/**
-	 * Der Wert liegt jenseits einer Literal-Grenze. guarded: Nicht jedes Glied hat die Laufzeitart der
-	 * Grenze, vor dem Vergleich wird sie geprüft.
+	 * Der Wert liegt jenseits einer Literal-Grenze. guarded: Nicht jedes Glied ist eine Zahl, vor dem Vergleich
+	 * wird das geprüft. Alle Zahlen darunter gehören zu family.
 	 */
-	| { kind: 'bound'; relation: 'greater' | 'less'; value: LiteralValue; jsKinds: Array<'bigint' | 'number'>; guarded: boolean; }
+	| { kind: 'bound'; relation: 'greater' | 'less'; value: LiteralValue; family: 'integer' | 'float'; guarded: boolean; }
 	/** Kopf Not(X): der Test für X, verneint */
 	| { kind: 'not'; test: BranchTest; }
 	;
@@ -124,7 +130,7 @@ export function getBranchDispatchOrFallback(checkResult: CheckResult, branching:
 	const choices = getUpperBoundChoices(argumentType);
 	let remaining = getMembers(choices);
 	if (!remaining) {
-		const uncheckable = choices.find(choice => !getJsKinds(choice));
+		const uncheckable = choices.find(choice => !getValueKinds(choice));
 		return uncheckable
 			? { reason: 'argumentType', uncheckable: typeToString(uncheckable, 0, 1), whole: choices.length === 1 }
 			: { reason: 'unknown' };
@@ -273,7 +279,7 @@ function getNotStep(
 	const isPartition = !sourceStep.partial
 		&& (sourceTest.kind === 'always'
 			|| sourceTest.kind === 'never'
-			|| sourceTest.kind === 'jsKind'
+			|| sourceTest.kind === 'valueKind'
 			|| sourceTest.kind === 'literals');
 	return {
 		test: negateBranchTest(sourceTest),
@@ -289,9 +295,8 @@ function negateBranchTest(test: BranchTest): BranchTest {
 			return { kind: 'never' };
 		case 'never':
 			return { kind: 'always' };
-		case 'jsKind':
-			// k1 || k2 verneint ist !k1 && !k2, genau die negierte Form des Tests
-			return { ...test, negated: !test.negated };
+		case 'valueKind':
+			return { kind: 'valueKind', kinds: test.otherKinds, otherKinds: test.kinds };
 		case 'not':
 			return test.test;
 		default:
@@ -315,21 +320,21 @@ function getBoundStep(
 	if (value === undefined) {
 		return undefined;
 	}
-	const boundKinds = getJsKinds(required)!;
+	const boundKinds = getValueKinds(required)!;
 	for (const member of remaining) {
 		const memberFamily = getNumberFamily(member);
 		// Integer und Float teilen die Laufzeitart number: Ein Glied der anderen Familie ließe sich vom Vergleich
 		// nicht trennen (2.5 > 1 träfe GreaterInteger(1)). Ebenso ein Zahl-Glied, dessen Familie unbekannt ist.
 		if (memberFamily === undefined
-			? sharesKind(getJsKinds(member)!, numberKinds)
+			? sharesKind(getValueKinds(member)!, numberKinds)
 			: memberFamily !== required.Family) {
 			return undefined;
 		}
 	}
-	// Ohne Test der Art wäre der Vergleich falsch: §5§ > 1 ist in JS true.
-	const guarded = remaining.some(member => [...getJsKinds(member)!].some(kind => !boundKinds.has(kind)));
+	// Ein Vergleich mit etwas anderem als einer Zahl hat kein festgelegtes Ergebnis.
+	const guarded = remaining.some(member => [...getValueKinds(member)!].some(kind => !boundKinds.has(kind)));
 	return {
-		test: { kind: 'bound', relation: required.Relation, value: value, jsKinds: [...boundKinds] as Array<'bigint' | 'number'>, guarded: guarded },
+		test: { kind: 'bound', relation: required.Relation, value: value, family: required.Family, guarded: guarded },
 		// Wie beim Literal: Der Test ist für jeden Wert exakt, der Rest darf zu groß bleiben.
 		remaining: remaining.filter(member => !isProvenSubtype(member, required)),
 	};
@@ -346,7 +351,7 @@ function getSingletonStep(
 	required: CompileTimeType,
 ): BranchStep | undefined {
 	const requiredValues = getSingletonValues(required);
-	const requiredKinds = getJsKinds(required);
+	const requiredKinds = getValueKinds(required);
 	if (!requiredValues
 		|| !requiredKinds) {
 		return undefined;
@@ -354,7 +359,7 @@ function getSingletonStep(
 	const caughtValues: Array<LiteralValue | undefined> = [];
 	const missed: UpperBoundView[] = [];
 	// Die Laufzeitarten der Glieder, die keine Einzelwerte sind und Werte des Kopfs haben können
-	const openKinds = new Set<JsKind>();
+	const openKinds = new Set<ValueKind>();
 	let partial = false;
 	for (const member of remaining) {
 		const memberValues = getSingletonValues(member);
@@ -370,7 +375,7 @@ function getSingletonStep(
 			}
 			continue;
 		}
-		const memberKinds = getJsKinds(member);
+		const memberKinds = getValueKinds(member);
 		if (!memberKinds) {
 			return undefined;
 		}
@@ -391,7 +396,7 @@ function getSingletonStep(
 		...requiredValues.filter((value, index) =>
 			requiredValues.indexOf(value) === index
 			&& !caughtValues.includes(value)
-			&& openKinds.has(getLiteralJsKind(value))),
+			&& openKinds.has(getLiteralValueKind(value))),
 	];
 	if (!missed.length) {
 		return {
@@ -412,19 +417,19 @@ function getSingletonStep(
 	};
 }
 
-/** Die Laufzeitart eines Einzelwerts, wie getJsKinds für sein Literal (undefined steht für Empty) */
-function getLiteralJsKind(value: LiteralValue | undefined): JsKind {
+/** Die Laufzeitart eines Einzelwerts, wie getValueKinds für sein Literal (undefined steht für Empty) */
+function getLiteralValueKind(value: LiteralValue | undefined): ValueKind {
 	switch (typeof value) {
 		case 'undefined':
-			return 'undefined';
+			return 'empty';
 		case 'bigint':
 			return value <= maxSafeBigInt && value >= -maxSafeBigInt
 				? 'number'
-				: 'bigint';
+				: 'largeInteger';
 		case 'number':
 			return 'number';
 		case 'string':
-			return 'string';
+			return 'text';
 		case 'boolean':
 			return 'boolean';
 	}
@@ -443,7 +448,7 @@ function getKindStep(
 			remaining: remaining.filter(member => !isProvenSubtype(member, required)),
 		};
 	}
-	const requiredKinds = getJsKinds(required);
+	const requiredKinds = getValueKinds(required);
 	if (!requiredKinds) {
 		return undefined;
 	}
@@ -451,7 +456,7 @@ function getKindStep(
 	const missed: UpperBoundView[] = [];
 	let undecided = false;
 	for (const member of remaining) {
-		const memberKinds = getJsKinds(member);
+		const memberKinds = getValueKinds(member);
 		if (!memberKinds) {
 			return undefined;
 		}
@@ -495,60 +500,13 @@ function getKindStep(
 	};
 }
 
-/**
- * Getestet wird die billigere Seite: die gefangenen Arten direkt oder die verfehlten negiert.
- * object hat keinen exakten Einzeltest (auch Array, Date, Error sind Objekte), die Seite mit
- * object scheidet deshalb aus.
- */
+/** undefined: Gefangene und verfehlte Glieder haben eine Laufzeitart gemeinsam. */
 function getKindTest(caught: CompileTimeType[], missed: CompileTimeType[]): BranchTest | undefined {
-	const caughtKinds = new Set(caught.flatMap(member => [...getJsKinds(member)!]));
-	const missedKinds = new Set(missed.flatMap(member => [...getJsKinds(member)!]));
-	for (const kind of caughtKinds) {
-		if (missedKinds.has(kind)) {
-			return undefined;
-		}
-	}
-	const caughtCost = getKindsCost(caughtKinds);
-	const missedCost = getKindsCost(missedKinds);
-	if (caughtCost === undefined
-		&& missedCost === undefined) {
-		return undefined;
-	}
-	// Gleichstand: die gefangene Seite, das liest sich wie der branch selbst.
-	if (missedCost === undefined
-		|| (caughtCost !== undefined && caughtCost <= missedCost)) {
-		return { kind: 'jsKind', kinds: [...caughtKinds], negated: false };
-	}
-	return { kind: 'jsKind', kinds: [...missedKinds], negated: true };
-}
-
-/** undefined: object ist dabei, es gibt keinen exakten Test */
-function getKindsCost(kinds: Set<JsKind>): number | undefined {
-	let cost = 0;
-	for (const kind of kinds) {
-		switch (kind) {
-			case 'undefined':
-				break;
-			case 'boolean':
-			case 'bigint':
-			case 'number':
-			case 'string':
-			case 'function':
-				cost += 1;
-				break;
-			case 'array':
-			case 'date':
-			case 'blob':
-			case 'error':
-			case 'regex':
-			case 'fraction':
-				cost += 2;
-				break;
-			case 'object':
-				return undefined;
-		}
-	}
-	return cost;
+	const caughtKinds = new Set(caught.flatMap(member => [...getValueKinds(member)!]));
+	const missedKinds = new Set(missed.flatMap(member => [...getValueKinds(member)!]));
+	return sharesKind(caughtKinds, missedKinds)
+		? undefined
+		: { kind: 'valueKind', kinds: [...caughtKinds], otherKinds: [...missedKinds] };
 }
 
 /**
@@ -649,18 +607,18 @@ function getFieldLiteralValues(record: CompileTimeDictionaryLiteralType, name: s
  * Indizes. Andere Objekte (Error mit message, Regex mit source) scheiden aus.
  */
 function isFieldlessFor(type: CompileTimeType, name: string): boolean {
-	const kinds = getJsKinds(type);
+	const kinds = getValueKinds(type);
 	if (!kinds) {
 		return false;
 	}
 	for (const kind of kinds) {
 		switch (kind) {
-			case 'undefined':
+			case 'empty':
 			case 'boolean':
 			case 'number':
-			case 'bigint':
+			case 'largeInteger':
 				break;
-			case 'string':
+			case 'text':
 				if (name === 'length'
 					|| /^\d+$/.test(name)) {
 					return false;
@@ -691,14 +649,14 @@ function isProvenSubtype(member: CompileTimeType, required: NoUpperBoundView): b
 
 /** Die Zweige der Schranke als Glieder. undefined, wenn ein Glied keine bekannte Laufzeitart hat. */
 function getMembers(choices: UpperBoundView[]): UpperBoundView[] | undefined {
-	return choices.every(choice => getJsKinds(choice))
+	return choices.every(choice => getValueKinds(choice))
 		? choices
 		: undefined;
 }
 
-const numberKinds = new Set<JsKind>(['number', 'bigint']);
+const numberKinds = new Set<ValueKind>(['number', 'largeInteger']);
 
-function sharesKind(first: Set<JsKind>, second: Set<JsKind>): boolean {
+function sharesKind(first: Set<ValueKind>, second: Set<ValueKind>): boolean {
 	for (const kind of first) {
 		if (second.has(kind)) {
 			return true;
@@ -804,25 +762,21 @@ function findFirstUncheckableType(types: readonly CompileTimeType[], visitedAlia
 	return undefined;
 }
 
-/**
- * Die Laufzeitarten, die ein Wert dieses Typs haben kann. undefined = nicht bestimmbar.
- * Ein Integer ist kanonisch number im sicheren Bereich, sonst bigint (docs/integer-darstellung.md).
- */
-function getJsKinds(type: CompileTimeType): Set<JsKind> | undefined {
+/** Die Laufzeitarten, die ein Wert dieses Typs haben kann. undefined = nicht bestimmbar. */
+function getValueKinds(type: CompileTimeType): Set<ValueKind> | undefined {
 	const resolved = resolveAlias(type);
 	switch (resolved.julType) {
 		case 'never':
 			return new Set();
 		case 'empty':
-			return new Set(['undefined']);
+			return new Set(['empty']);
 		case 'boolean':
 		case 'booleanLiteral':
 			return new Set(['boolean']);
 		case 'integer':
-			return new Set(['number', 'bigint']);
+			return new Set(['number', 'largeInteger']);
 		case 'integerLiteral':
-			// Ein Literal hat genau eine kanonische Darstellung
-			return new Set([resolved.value <= maxSafeBigInt && resolved.value >= -maxSafeBigInt ? 'number' : 'bigint']);
+			return new Set([getLiteralValueKind(resolved.value)]);
 		case 'float':
 		case 'floatLiteral':
 			return new Set(['number']);
@@ -830,21 +784,21 @@ function getJsKinds(type: CompileTimeType): Set<JsKind> | undefined {
 			// Wie integer bzw. float: die Grenze schränkt die Werte ein, nicht die Laufzeitart.
 			// Ob ein Wert innerhalb der Grenze liegt, kann nur subtypeRelation (statisch) entscheiden.
 			return resolved.Family === 'integer'
-				? new Set(['number', 'bigint'])
+				? new Set(['number', 'largeInteger'])
 				: new Set(['number']);
 		// Eine Länge ist eine positive ganze Zahl, wie PositiveInteger.
 		case 'lengthOf':
-			return new Set(['number', 'bigint']);
+			return new Set(['number', 'largeInteger']);
 		case 'text':
 		case 'textLiteral':
 		// Ein Schlüssel ist ein Text (checkAssignability, case 'keyOf').
 		case 'keyOf':
-			return new Set(['string']);
+			return new Set(['text']);
 		case 'function':
 			return new Set(['function']);
 		case 'list':
 		case 'tuple':
-			return new Set(['array']);
+			return new Set(['list']);
 		case 'date':
 			return new Set(['date']);
 		case 'blob':
@@ -859,12 +813,13 @@ function getJsKinds(type: CompileTimeType): Set<JsKind> | undefined {
 			return new Set(['fraction']);
 		case 'dictionary':
 		case 'dictionaryLiteral':
+			return new Set(['dictionary']);
 		case 'stream':
-			return new Set(['object']);
+			return new Set(['stream']);
 		case 'or': {
-			const kinds = new Set<JsKind>();
+			const kinds = new Set<ValueKind>();
 			for (const choiceType of resolved.ChoiceTypes) {
-				const choiceKinds = getJsKinds(choiceType);
+				const choiceKinds = getValueKinds(choiceType);
 				if (!choiceKinds) {
 					return undefined;
 				}
@@ -875,9 +830,9 @@ function getJsKinds(type: CompileTimeType): Set<JsKind> | undefined {
 		case 'and': {
 			// Ein Wert erfüllt jeden Choice, hat also nur die Arten, die alle bekannten Choices zulassen.
 			// Ein Choice ohne bekannte Art (Not(…)) schränkt nichts ein, das Ergebnis bleibt eine Obermenge.
-			let kinds: Set<JsKind> | undefined;
+			let kinds: Set<ValueKind> | undefined;
 			for (const choiceType of resolved.ChoiceTypes) {
-				const choiceKinds = getJsKinds(choiceType);
+				const choiceKinds = getValueKinds(choiceType);
 				if (!choiceKinds) {
 					continue;
 				}

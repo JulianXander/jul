@@ -50,6 +50,7 @@ function getScalarValues(code: string): unknown[] {
 		...texts,
 		new Error('e'), new Date(0), /a/, () => 1,
 		runtime.divide(1, 2), runtime.divide(-3, 4), runtime.divide(1, 3),
+		runtime.createStream(runtime.Integer, 1).value$,
 	];
 }
 
@@ -266,6 +267,7 @@ const cases: Array<[name: string, type: string, branches: string]> = [
 	['GreaterInteger', 'Integer', '[GreaterInteger(1)] => 1\n2'],
 	['LessInteger', 'Integer', '[LessInteger(1)] => 1\n2'],
 	['Grenze gegen andere Laufzeitart', 'Or(Text Integer)', '[GreaterInteger(1)] => 1\n2'],
+	['Float-Grenze gegen andere Laufzeitart', 'Or(Text Float)', '[GreaterFloat(1f)] => 1\n2'],
 	['Grenze statisch erfüllt', 'GreaterInteger(5)', '[GreaterInteger(1)] => 1'],
 	['Not(Integer) auf Or([] PositiveInteger)', 'Or([] PositiveInteger)', '[Not(Integer)] => 1\n2'],
 	['Not(Liste)', 'Or([] List(Integer))', '[Not(List(Integer))] => 1\n2'],
@@ -303,7 +305,13 @@ const cases: Array<[name: string, type: string, branches: string]> = [
 	['Not(Union von Records) neben Empty, danach Record', 'Or([] [type: §a§] [type: §b§] [type: §c§])', '[Not(Or([type: §a§] [type: §b§]))] => 1\n[[type: §a§]] => 2\n3'],
 	['Union von Records als Kopf neben Empty und Text', 'Or([] Text [type: §a§] [type: §b§])', '[Or([type: §a§])] => 1\n[Text] => 2\n3'],
 	['Feld mit Union aus Literalen', 'Or([] [event: Or(§a§ §b§)] [event: §c§ id: Integer] [event: Or(§d§ §e§)])', '[Or([event: Or(§a§ §b§)] [event: §c§ id: Integer])] => 1\n[[event: Or(§d§ §e§)]] => 2\n3'],
-	['Not(Record mit Union aus Literalen im Feld)', 'Or([event: Or(§a§ §b§)] [event: §c§ id: Integer])', '[Not([event: Or(§a§ §b§)])] => 1\n2'],];
+	['Not(Record mit Union aus Literalen im Feld)', 'Or([event: Or(§a§ §b§)] [event: §c§ id: Integer])', '[Not([event: Or(§a§ §b§)])] => 1\n2'],
+	['Stream gegen Record', 'Or(Stream(Integer) [a: Integer])', '[Stream(Integer)] => 1\n2'],
+	['Record gegen Stream', 'Or(Stream(Integer) [a: Integer])', '[[a: Integer]] => 1\n2'],
+	['Not(Stream) neben Empty und Record', 'Or([] Stream(Integer) [a: Integer])', '[Not(Stream(Integer))] => 1\n2'],
+	['Stream und Text gegen Dictionary und Liste', 'Or(Stream(Integer) Text Dictionary(Integer) List(Integer))', '[Or(Stream(Integer) Text)] => 1\n2'],
+	['Float gegen eine ganze Zahl, die kein Float ist', 'Or(Float 9007199254740992)', '[Float] => 1\n2'],
+];
 
 describe('Differenzprüfung des Branch-Dispatch gegen _branch, Return-Position (if-Blöcke)', () => {
 	for (const [name, type, branches] of cases) {

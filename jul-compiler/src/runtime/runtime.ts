@@ -448,6 +448,11 @@ export function _isOptionalFieldType(type: unknown): type is OptionalFieldType {
 		&& (type as { [_julTypeSymbol]?: string; })[_julTypeSymbol] === 'optionalField';
 }
 
+/** Vom Emitter genutzt, um branches zu unterscheiden. */
+export function _isStream(value: unknown): boolean {
+	return value instanceof StreamClass;
+}
+
 /**
  * Ein Objekt ohne eigene Art in JUL. Das Objekt einer Klasse aus TypeScript gehört dazu.
  */

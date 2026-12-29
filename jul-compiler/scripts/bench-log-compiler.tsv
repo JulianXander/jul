@@ -1028,3 +1028,11 @@
 2026-12-29 12:32:40	656079c3+	-	ADV-DEV-56627	yugioh	parse+check	1	33138.20	33138.20	33138.20	kein JS-Text in der core-lib
 2026-12-29 12:32:40	656079c3+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1865.85	2061.76	2061.76	kein JS-Text in der core-lib
 2026-12-29 12:32:40	656079c3+	-	ADV-DEV-56627	yugioh	parse	10	138.01	143.58	143.58	kein JS-Text in der core-lib
+2026-12-29 13:00:06	d7ca5328	-	ADV-DEV-56627	yugioh	parse+check	1	29643.21	29643.21	29643.21	vor Umbau: Laufzeitarten der Sprache statt JsKind
+2026-12-29 13:00:06	d7ca5328	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1769.01	1874.35	1874.35	vor Umbau: Laufzeitarten der Sprache statt JsKind
+2026-12-29 13:00:06	d7ca5328	-	ADV-DEV-56627	yugioh	parse	10	120.74	148.35	148.35	vor Umbau: Laufzeitarten der Sprache statt JsKind
+2026-12-29 13:00:06	d7ca5328	-	ADV-DEV-56627	yugioh	emit	10	117.88	124.22	124.22	vor Umbau: Laufzeitarten der Sprache statt JsKind
+2026-12-29 13:07:07	d7ca5328+	-	ADV-DEV-56627	yugioh	parse+check	1	33023.23	33023.23	33023.23	Laufzeitarten der Sprache statt JsKind
+2026-12-29 13:07:07	d7ca5328+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1810.61	1935.69	1935.69	Laufzeitarten der Sprache statt JsKind
+2026-12-29 13:07:07	d7ca5328+	-	ADV-DEV-56627	yugioh	parse	10	122.22	178.43	178.43	Laufzeitarten der Sprache statt JsKind
+2026-12-29 13:07:07	d7ca5328+	-	ADV-DEV-56627	yugioh	emit	10	128.68	138.05	138.05	Laufzeitarten der Sprache statt JsKind

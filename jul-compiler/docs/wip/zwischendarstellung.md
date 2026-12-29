@@ -112,7 +112,7 @@ function describe(wanted: Or(Integer Text), values: List(Integer)) -> Text
 	if test(found, literal true)
 		return "known"
 	if test(found, literal false)
-		if test(wanted, kinds [number] of [number text])
+		if test(wanted, kinds [number largeInteger], sonst [text])
 			return "number"
 		return convert<Text>(wanted)
 	unreachable found
@@ -146,7 +146,7 @@ const describe = (wanted, values) => {
 }
 ```
 
-JS lässt `convert` weg und macht aus dem Test auf `[number] of [number text]` den billigsten, der die beiden trennt. C macht aus dem
+JS lässt `convert` weg und macht aus dem Test auf die Laufzeitarten den billigsten, hier den auf die andere Seite. C macht aus dem
 ersten `convert` ein Verpacken, aus dem zweiten ein Auspacken.
 
 ### Warum diese Form
@@ -203,15 +203,14 @@ Literals, Arm einer Verzweigung und Variable, deren Typ ein Zweig eingeengt hat.
 
 ## Laufzeitarten (A4)
 
-`JsKind` in [branch-dispatch.ts](../../src/checker/branch-dispatch.ts) wird zu einer Art der Sprache: `empty`, `boolean`, `number`, `text`,
-`list`, `dictionary`, `function`, `stream`, `date`, `blob`, `error`, `regex`, `rational`.
+Umgesetzt: `ValueKind` in [branch-dispatch.ts](../../src/checker/branch-dispatch.ts) nennt Arten der Sprache statt der von JS.
 
-- **`number` umfasst Integer und Float,** weil sich die beiden überlappen. `bigint` ist nur eine Darstellung in JS und verschwindet aus dem
-  Checker.
-- **Ein Test nennt gesuchte und noch mögliche Arten.** Das Backend wählt daraus den billigsten Vergleich. Heute steckt diese Wahl teils
-  im Checker.
+- **Integer jenseits von 2^53 − 1 sind eine eigene Art** (`largeInteger`), alle anderen Zahlen sind `number`. Die Grenze ist eine Regel der
+  Sprache: Darunter ist eine ganze Zahl zugleich ein Float, darüber nie. Eine gemeinsame Art für alle Zahlen könnte `Float` und
+  `9007199254740992` nicht trennen.
+- **Ein Test nennt die gesuchten und die übrigen noch möglichen Arten.** Das Backend testet die Seite, die bei ihm billiger ist.
 - **Der Hinweis auf eine teure Verzweigung** (`branchingFallback`) bleibt im Checker und damit für jedes Ziel gleich. Dafür muss jedes
-  Backend jede Art billig erkennen. In JS sind Dictionary und Stream heute dieselbe Art (`object`), dieser Test ist neu zu bauen.
+  Backend zu je zwei Arten einen billigen Test haben.
 
 ## Randbedingungen
 
@@ -235,7 +234,7 @@ Mischbetrieb mit Knoten, die fertiges JS enthalten, ist verworfen: Er trüge JS-
 1. **Vergleich und Messung (erledigt).** `npm run compare-emitted` vergleicht das JS mit dem eines beliebigen Commits, über yugioh,
    `jul-examples`, die Fixtures von `bench-runtime` und erzeugte Programme. `npm run bench` misst auch das Emittieren. Ab Schritt 3 kommt
    der Vergleich der beiden Wege im selben Stand dazu.
-2. **Laufzeitarten (A4)** im alten Emitter umstellen. Unabhängig vom Rest und sofort in Benutzung.
+2. **Laufzeitarten (A4)** im alten Emitter umstellen (erledigt).
 3. **Gerüst:** Knoten, Prüfer, JS-Backend für Konstanten, Variablen, Funktionen, Aufrufe, Records, Listen, Typen als Werte.
 4. **Verzweigung und Vorziehen,** danach **Endrekursion,** danach **Listenschleifen.**
 5. **Rest:** Importe, JSON und YAML, Coverage, `assert`, Source Maps, Constant Folding.

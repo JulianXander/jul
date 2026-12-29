@@ -56,12 +56,12 @@ Datei (`syntaxTreeToJs`), nicht beim Constant Folding mitten im Checklauf (`func
 |---|---|---|
 | `always` | fängt alles, was noch möglich ist; folgende Branches entfallen | kein Test |
 | `never` | fängt nichts mehr von dem, was noch möglich ist | Branch entfällt |
-| `jsKind` | Laufzeitart, direkt oder negiert | `x !== undefined`, `typeof x === 'string'`, `Array.isArray(x)`, `x instanceof Date` |
+| `valueKind` | Laufzeitart (`ValueKind`): die gesuchten Arten und die übrigen, die noch möglich sind | `x !== undefined`, `typeof x === 'string'`, `Array.isArray(x)`, `x instanceof Date`, `_isStream(x)` |
 | `literal` | Literal-Kopf | `x === 1`, `x === 'a'` (Integer-Literale kanonisch, `1n` erst jenseits von 2^53) |
 | `field` | unterscheidendes Feld mit Literaltyp | `x?.['kind'] === 'circle'` |
 | `bound` | Grenztyp-Kopf mit Literal-Grenze, bei fremden Laufzeitarten mit Test der Art davor | `x > 1`, `((typeof x === 'number' \|\| typeof x === 'bigint') && x > 1)` |
 | `literals` | Kopf ist eine Union aus Einzelwerten (Literale, Empty) | `x === 'draw' \|\| x === 'standby'` |
-| `not` | Kopf `Not(X)`: der Test für `X`, verneint (bei `jsKind` die negierte Form) | `!(x === 'up')`, `x === undefined` für `[Not(GameCardId)]` auf `Or([] GameCardId)` |
+| `not` | Kopf `Not(X)`: der Test für `X`, verneint (bei `valueKind` die Seiten vertauscht) | `!(x === 'up')`, `x === undefined` für `[Not(GameCardId)]` auf `Or([] GameCardId)` |
 
 **Rechnung.** Der Argumenttyp wird in seine Glieder zerlegt (Or aufgelöst, Aliase aufgelöst, Never entfernt).
 Je Branch mit gefordertem Typ `P` wird jedes noch mögliche Glied eingeordnet:
@@ -77,9 +77,9 @@ Test allein das nicht sagt (letztes Literal einer Literal-Union).
 - **Literal-Kopf:** `x === literal` ist für jeden Wert exakt. Der Rest bleibt dabei bewusst zu groß (Integer statt
   Integer ohne 1): ein Test, der auf einer Obermenge exakt ist, ist es auch auf dem Rest.
 - **Art-Test:** nur ohne unentschiedene Glieder und wenn gefangene und verfehlte Glieder keine Laufzeitart teilen.
-  Getestet wird die billigere Seite (undefined vor typeof vor `Array.isArray`/`instanceof`), bei Gleichstand die
-  gefangene. `object` hat keinen exakten Einzeltest, auch Array, Date und Error sind Objekte; die Seite mit `object`
-  scheidet deshalb aus.
+  Welche Seite getestet wird, entscheidet der Emitter: die billigere (undefined vor typeof vor
+  `Array.isArray`/`instanceof`), bei Gleichstand die gefangene. `dictionary` hat in JS keinen einzelnen Test, auch Array,
+  Date und Error sind Objekte. Die Seite mit `dictionary` scheidet deshalb aus.
 - **Feld-Test:** wenn alle noch möglichen Glieder Dictionaries sind und `P` ein Feld mit Literaltyp fordert, das jedes
   Glied als Literal festlegt. Gleiches Literal gilt als gefangen, sofern das Glied `P` ganz erfüllt.
 - **Grenz-Test:** wenn `P` ein Grenztyp mit Literal-Grenze ist (`GreaterInteger(1)`, `PositiveInteger`), erst nach
@@ -90,7 +90,7 @@ Test allein das nicht sagt (letztes Literal einer Literal-Union).
   Dispatch noch nicht.
 - **Not-Kopf** (`[Not(GameCardId)] => …`, das übliche Muster für einen frühen Ausstieg): erst der Schritt für `X`, dann
   der Test verneint. Er ist genauso exakt wie der für `X`. Nach dem Branch bleibt, was `X` fängt. Genau bekannt ist
-  das nur, wenn der Schritt für `X` die Glieder vollständig teilt (`always`, `never`, `jsKind`, `literals`). Bei
+  das nur, wenn der Schritt für `X` die Glieder vollständig teilt (`always`, `never`, `valueKind`, `literals`). Bei
   Literal, Grenze und Feld kann ein Glied teilweise gefangen sein (1 aus Integer), dann bleibt der ganze Rest: weniger
   genau für die folgenden Branches, nie falsch. Ohne Schritt für `X` Rückfall. Wie überall gilt der statische Typ:
   Ein Wert, den erst die volle Laufzeitprüfung ablehnt (etwa `atk: undefined` bei `atk?: Integer`), nimmt jetzt den
@@ -101,9 +101,9 @@ Test allein das nicht sagt (letztes Literal einer Literal-Union).
 `[a: Any]` für eine Teilmenge von `[a: Integer]`. Ein Glied, das irgendwo `Any` oder einen unbekannten Typ enthält,
 führt deshalb zum Rückfall.
 
-Laufzeitarten, passend zu `_isOfType` in der Runtime: `empty→undefined`, `boolean(Literal)→boolean`,
-`integer→number oder bigint` (ein Literal genau eine von beiden, siehe `docs/integer-darstellung.md`), `float(Literal)→number`, `text(Literal)→string`, `list/tuple→array`, `function→function`,
-`date/blob/error/fraction→instanceof`, `dictionary/dictionaryLiteral/stream→object`. Alles andere ist unbestimmt.
+Die Laufzeitarten (`ValueKind` in `branch-dispatch.ts`) gelten für jedes Ziel, den Vergleich dazu wählt der Emitter. Ein Integer ist
+`number` oder `largeInteger` (ein Literal genau eines von beiden, siehe [integer-darstellung.md](../integer-darstellung.md)), ein Float immer
+`number`. `Any`, Typwerte und Unbekanntes haben keine bestimmbare Art.
 
 ### Emitter
 
