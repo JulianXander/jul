@@ -17,7 +17,6 @@ import { fileURLToPath } from 'node:url';
 const siteDirectory = fileURLToPath(new URL('..', import.meta.url));
 const examplesDirectory = fileURLToPath(new URL('../../../jul-examples', import.meta.url));
 const compilerDirectory = fileURLToPath(new URL('../../../jul-compiler', import.meta.url));
-const cliPath = join(compilerDirectory, 'out', 'compiler', 'cli.js');
 const docsOutput = join(siteDirectory, 'docs', 'examples');
 const staticOutput = join(siteDirectory, 'static', 'examples');
 const sourceBaseUrl = 'https://github.com/JulianXander/jul/tree/master/jul-examples';
@@ -33,7 +32,9 @@ const languageByExtension = {
 	'.json': 'json',
 };
 
-const compilerVersion = JSON.parse(readFileSync(join(compilerDirectory, 'package.json'), 'utf8')).version;
+const compilerPackage = JSON.parse(readFileSync(join(compilerDirectory, 'package.json'), 'utf8'));
+const compilerVersion = compilerPackage.version;
+const cliPath = join(compilerDirectory, compilerPackage.bin.jul);
 
 /**
  * @typedef {{

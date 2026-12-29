@@ -89,6 +89,9 @@ der Bereiche und nur bei gleicher Stichprobengröße.
 - **`cli/`:** `cli.ts`, `build.ts` und `native-build.ts` haben keine Tests, sie lesen und schreiben Dateien. Belegt sind sie
   nur durch die Aufrufe auf `jul-examples` und yugioh.
 - **`server.ts`:** nur der Snapshot, siehe oben.
+- **Extension und Skripte der Homepage:** keine Tests, nur `tsc` prüft die Extension. Nach dem Umzug der CLI in einen anderen
+  Ordner fand der Test Explorer sie unter Windows deshalb unbemerkt nicht mehr. Der Pfad kommt jetzt aus `bin` in der
+  `package.json` des Compilers.
 - **Performance:** Ohne Uhr geprüft wird nur der Checker (Zähler-Gate). Werden Parser, Emitter, Runtime oder
   Server langsamer, zeigt das nur ein Bench, den jemand aufruft.
 - **Bench-Protokoll:** Einzelne Fixtures und der Gesamtlauf von `bench-runtime` stehen im selben Protokoll und

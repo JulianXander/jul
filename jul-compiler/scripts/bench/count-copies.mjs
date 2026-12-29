@@ -7,7 +7,7 @@
 //   2. node scripts/bench/count-copies.mjs <bundle.js> [argumente des programms]
 //
 // Beispiel yugioh (PowerShell, im yugioh-Repo):
-//   $env:JUL_COUNT_COPIES = '1'; node ..\JUL\jul-compiler\out\compiler\cli.js --config bench.jul-config.yaml
+//   $env:JUL_COUNT_COPIES = '1'; node ..\JUL\jul-compiler\out\cli\cli.js --config bench.jul-config.yaml
 //   Remove-Item Env:JUL_COUNT_COPIES
 //   node ..\JUL\jul-compiler\scripts\bench\count-copies.mjs out-bench\bundle.js 1
 //
