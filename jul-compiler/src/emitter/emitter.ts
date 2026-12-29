@@ -32,11 +32,12 @@ import { Extension, NonEmptyArray, escapeReservedJsVariableName, isDefined, isTe
 import { extname } from '../path-util.js';
 import { getPathExpression, getPathFromImport as getImportedPath, isImportFunction, isImportFunctionCall, isNamedFunction } from '../parser/parser.js';
 import { getAssertCallArguments, getCheckedEscapableName, getJunction, getTestCallArguments, julHasDefaultExport } from '../parser/parser-utils.js';
-import { BranchDispatch, BranchTest, getBranchDispatch, LiteralValue, ValueKind } from '../checker/branch-dispatch.js';
+import { BranchDispatch, getBranchDispatch } from '../checker/branch-dispatch.js';
 import { containsPlaceholder, getIntegerHull, isFunctionType, isParametersType, isProvenSubtype, isTypePlaceholder, resolveAlias, typesOverlap, typeToString, readValueAsType, createNormalizedUnionType, type IntegerHull } from '../checker/type-algebra.js';
 import { AssertValues, getAssertValues } from './assert-values.js';
 import { escapeStringForBacktickJs, fractionToJs, integerToJs, markerEnd, markerStart, maxSafeBigInt, regexSourceToJs, stringToJs } from './js-text.js';
 import { floatArithmeticOperators, getIntegerOperationBounds, integerArithmeticOperators, type IntegerHelper, isSafeIntegerHull, maxJsLength, mayProduceNegativeZero, primitiveType } from './js-operators.js';
+import { branchTestToJs } from './js-branch-dispatch.js';
 import { classifyCopySource, copyingBuiltinNames } from './copy-sites.js';
 
 const runtimeKeys = Object.keys(runtime);
@@ -1753,7 +1754,7 @@ function branchingStatementsToJs(
 			? `${getRowDelimiterJs(indent + 1)}const ${parameterName} = ${argumentJs};`
 			: '';
 		// Ein Block muss die Anweisungsfolge verlassen, auch wenn diese selbst am Ende steht.
-		statementsJs.push(`if (${branchTestToJs(test, argumentJs)}) {${bindingJs}${functionBodyToJs(checkResult, branch.body, indent + 1, tail, coverageCounterJs(branch), nonFinalExit(exit))}${delimiterJs}}`);
+		statementsJs.push(`if (${branchTestToJs(test, argumentJs, name => name)}) {${bindingJs}${functionBodyToJs(checkResult, branch.body, indent + 1, tail, coverageCounterJs(branch), nonFinalExit(exit))}${delimiterJs}}`);
 	}
 	statementsJs.push(exitToJs(exit, `_noBranchMatched(${argumentJs})`, indent));
 	return statementsJs.join(delimiterJs);
@@ -1865,7 +1866,7 @@ function branchDispatchToJs(checkResult: CheckResult, branching: ParseBranching,
 				chainJs += callJs;
 				return;
 			}
-			chainJs += `${branchTestToJs(test, argumentJs)}${delimiterJs}? ${callJs}${delimiterJs}: `;
+			chainJs += `${branchTestToJs(test, argumentJs, name => name)}${delimiterJs}? ${callJs}${delimiterJs}: `;
 		});
 		if (!dispatch.exhaustive) {
 			chainJs += `_noBranchMatched(${argumentJs})`;
@@ -1899,149 +1900,6 @@ function branchCallToJs(checkResult: CheckResult, branch: ParseValueExpression, 
 	const bindsArgument = branch.params.type === 'parameters'
 		&& branch.params.singleFields.length === 1;
 	return `${reservedName ? namedJs : `(${functionJs})`}(${bindsArgument ? argumentJs : ''})`;
-}
-
-function branchTestToJs(test: BranchTest, argumentJs: string): string {
-	switch (test.kind) {
-		case 'always':
-			return 'true';
-		case 'never':
-			return 'false';
-		case 'valueKind':
-			return valueKindTestToJs(test.kinds, test.otherKinds, argumentJs);
-		case 'literal':
-			return `${argumentJs} === ${literalValueToJs(test.value)}`;
-		case 'literals':
-			return test.values
-				.map(value => `${argumentJs} === ${literalValueToJs(value)}`)
-				.join(' || ');
-		case 'field':
-			return test.values
-				.map(value => `${argumentJs}?.[${stringToJs(test.name)}] === ${literalValueToJs(value)}`)
-				.join(' || ');
-		case 'bound': {
-			const compareJs = `${argumentJs} ${test.relation === 'greater' ? '>' : '<'} ${literalValueToJs(test.value)}`;
-			if (!test.guarded) {
-				return compareJs;
-			}
-			// Ohne Test der Art wäre der Vergleich falsch: '5' > 1 ist in JS true.
-			const numberTestJs = test.family === 'integer'
-				? `(${singleKindTestToJs('number', argumentJs, false)} || ${singleKindTestToJs('largeInteger', argumentJs, false)})`
-				: singleKindTestToJs('number', argumentJs, false);
-			return `(${numberTestJs} && ${compareJs})`;
-		}
-		case 'not':
-			return `!(${branchTestToJs(test.test, argumentJs)})`;
-		default: {
-			const assertNever: never = test;
-			throw new Error(`Unexpected BranchTest ${(assertNever as BranchTest).kind}`);
-		}
-	}
-}
-
-/**
- * Getestet wird die billigere Seite: die gesuchten Arten direkt oder die übrigen verneint. Bei Gleichstand die
- * gesuchten, das liest sich wie der branch selbst.
- */
-function valueKindTestToJs(kinds: ValueKind[], otherKinds: ValueKind[], argumentJs: string): string {
-	return getKindsCost(kinds) <= getKindsCost(otherKinds)
-		? kinds.map(kind => singleKindTestToJs(kind, argumentJs, false)).join(' || ')
-		: otherKinds.map(kind => singleKindTestToJs(kind, argumentJs, true)).join(' && ');
-}
-
-function getKindsCost(kinds: ValueKind[]): number {
-	return kinds.reduce((sum, kind) => sum + getKindCost(kind), 0);
-}
-
-function getKindCost(kind: ValueKind): number {
-	switch (kind) {
-		case 'empty':
-			return 0;
-		case 'boolean':
-		case 'number':
-		case 'largeInteger':
-		case 'text':
-		case 'function':
-			return 1;
-		case 'list':
-		case 'date':
-		case 'blob':
-		case 'error':
-		case 'regex':
-		case 'fraction':
-		case 'stream':
-			return 2;
-		case 'dictionary':
-			// Kein einzelner Vergleich: Auch Array, Date, Error usw. sind Objekte. Die andere Seite hat immer einen.
-			return Infinity;
-		default: {
-			const assertNever: never = kind;
-			throw new Error(`Unexpected ValueKind ${assertNever}`);
-		}
-	}
-}
-
-/** Was typeof für die Art liefert */
-const valueKindTypeofs = {
-	boolean: 'boolean',
-	number: 'number',
-	largeInteger: 'bigint',
-	text: 'string',
-	function: 'function',
-};
-
-const valueKindClasses = {
-	date: 'Date',
-	blob: 'Blob',
-	error: 'Error',
-	regex: 'RegExp',
-	fraction: '_Fraction',
-};
-
-function singleKindTestToJs(kind: ValueKind, argumentJs: string, negated: boolean): string {
-	switch (kind) {
-		case 'empty':
-			return `${argumentJs} ${negated ? '!==' : '==='} undefined`;
-		case 'boolean':
-		case 'number':
-		case 'largeInteger':
-		case 'text':
-		case 'function':
-			return `typeof ${argumentJs} ${negated ? '!==' : '==='} '${valueKindTypeofs[kind]}'`;
-		case 'list':
-			return `${negated ? '!' : ''}Array.isArray(${argumentJs})`;
-		case 'stream':
-			return `${negated ? '!' : ''}_isStream(${argumentJs})`;
-		case 'date':
-		case 'blob':
-		case 'error':
-		case 'regex':
-		case 'fraction': {
-			const instanceTestJs = `${argumentJs} instanceof ${valueKindClasses[kind]}`;
-			return negated
-				? `!(${instanceTestJs})`
-				: instanceTestJs;
-		}
-		case 'dictionary':
-			throw new Error('no single test for dictionary');
-		default: {
-			const assertNever: never = kind;
-			throw new Error(`Unexpected ValueKind ${assertNever}`);
-		}
-	}
-}
-
-function literalValueToJs(value: LiteralValue | undefined): string {
-	switch (typeof value) {
-		case 'bigint':
-			return integerToJs(value);
-		case 'string':
-			return stringToJs(value);
-		case 'undefined':
-			return 'undefined';
-		default:
-			return String(value);
-	}
 }
 
 //#endregion branching mit Typinformation

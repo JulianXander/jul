@@ -1,11 +1,5 @@
 import { expect } from 'chai';
-// Lädt die core-lib für den Checker
-import '../project/node-host.js';
-import { parseCode } from '../parser/parser.js';
-import { checkTypes } from '../checker/checker.js';
-import { syntaxTreeToJs } from './emitter.js';
-import * as runtime from '../runtime/runtime.js';
-import { standaloneModule } from '../test-util.js';
+import { compileF, type JulFunction } from './emit-test-util.js';
 
 /**
  * Vorziehen aus Ausdrücken (HoistContext im Emitter): Schleifen, branchings und Aufrufe werden vor die Anweisung
@@ -16,33 +10,30 @@ import { standaloneModule } from '../test-util.js';
 
 type Run = (...args: unknown[]) => { result: unknown; said: unknown[]; };
 
-/**
- * Kompiliert den Code mit Typinformation und liefert f, aufgerufen mit `say` als erstem Argument
- */
-function compileF(code: string): { js: string; run: Run; } {
-	const parsed = parseCode(code, 'dummy.jul');
-	checkTypes(parsed, {});
-	expect(parsed.checked?.errors, 'Typfehler').to.deep.equal([]);
-	const js = syntaxTreeToJs(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule);
-	const body = js + '\nreturn $$m0.f;';
-	const runtimeNames = Object.keys(runtime);
-	const f = new Function(...runtimeNames, body)(...runtimeNames.map(name => (runtime as { [name: string]: unknown; })[name])) as (...args: unknown[]) => unknown;
+/** Führt f mit `say` als erstem Argument aus, direkt emittiert und über die Zwischendarstellung. js stammt vom direkten Weg. */
+function compileWithSay(code: string): { js: string; run: Run; } {
+	const { direct, lowered } = compileF(code);
+	const runF = (f: JulFunction, args: unknown[]): ReturnType<Run> => {
+		const said: unknown[] = [];
+		const say = (value: unknown): unknown => {
+			said.push(value);
+			return value;
+		};
+		return { result: f(say, ...args), said: said };
+	};
 	return {
-		js: js,
+		js: direct.js,
 		run: (...args) => {
-			const said: unknown[] = [];
-			const say = (value: unknown): unknown => {
-				said.push(value);
-				return value;
-			};
-			return { result: f(say, ...args), said: said };
+			const result = runF(direct.f, args);
+			expect(runF(lowered.f, args), 'über die Zwischendarstellung').to.deep.equal(result);
+			return result;
 		},
 	};
 }
 
 describe('Emitter Vorziehen aus Ausdrücken: Reihenfolge der Auswertung', () => {
 	it('ein Aufruf vor einem vorgezogenen branching läuft vor ihm', () => {
-		const { js, run } = compileF(`f = (say: (value: Integer) :> Integer x: Or([] Text)) =>
+		const { js, run } = compileWithSay(`f = (say: (value: Integer) :> Integer x: Or([] Text)) =>
 	add(
 		say(1)
 		x ?
@@ -54,7 +45,7 @@ describe('Emitter Vorziehen aus Ausdrücken: Reihenfolge der Auswertung', () => 
 		expect(run(undefined)).to.deep.equal({ result: 4, said: [1, 3] });
 	});
 	it('ein Aufruf vor einer vorgezogenen Listenschleife läuft vor ihr', () => {
-		const { js, run } = compileF(`f = (say: (value: Integer) :> Integer xs: List(Integer)) =>
+		const { js, run } = compileWithSay(`f = (say: (value: Integer) :> Integer xs: List(Integer)) =>
 	add(
 		say(1)
 		xs.map((value) => say(value)).length()
@@ -63,7 +54,7 @@ describe('Emitter Vorziehen aus Ausdrücken: Reihenfolge der Auswertung', () => 
 		expect(run([5, 6])).to.deep.equal({ result: 3, said: [1, 5, 6] });
 	});
 	it('das Argument eines branchings läuft vor den Aufrufen in seinen Armen und nach den Aufrufen davor', () => {
-		const { run } = compileF(`f = (say: (value: Integer) :> Integer) =>
+		const { run } = compileWithSay(`f = (say: (value: Integer) :> Integer) =>
 	add(
 		say(1)
 		say(2) ?
@@ -76,7 +67,7 @@ describe('Emitter Vorziehen aus Ausdrücken: Reihenfolge der Auswertung', () => 
 
 describe('Emitter Vorziehen aus Ausdrücken: bedingt ausgewertete Positionen', () => {
 	it('and: ein vorgezogener zweiter Operand läuft nur, wenn der erste wahr ist', () => {
-		const { js, run } = compileF(`f = (say: (value: Boolean) :> Boolean x: Or([] Text) first: Boolean) =>
+		const { js, run } = compileWithSay(`f = (say: (value: Boolean) :> Boolean x: Or([] Text) first: Boolean) =>
 	say(first).and(
 		x ?
 			(t: Text) => say(true)
@@ -88,7 +79,7 @@ describe('Emitter Vorziehen aus Ausdrücken: bedingt ausgewertete Positionen', (
 		expect(run(undefined, true)).to.deep.equal({ result: false, said: [true, false] });
 	});
 	it('or: ein vorgezogener zweiter Operand läuft nur, wenn der erste falsch ist', () => {
-		const { js, run } = compileF(`f = (say: (value: Boolean) :> Boolean x: Or([] Text) first: Boolean) =>
+		const { js, run } = compileWithSay(`f = (say: (value: Boolean) :> Boolean x: Or([] Text) first: Boolean) =>
 	say(first).or(
 		x ?
 			(t: Text) => say(true)
@@ -99,7 +90,7 @@ describe('Emitter Vorziehen aus Ausdrücken: bedingt ausgewertete Positionen', (
 		expect(run('a', false)).to.deep.equal({ result: true, said: [false, true] });
 	});
 	it('ein vorgezogener Ausdruck in einem Arm läuft nur, wenn der Arm gewählt wird', () => {
-		const { js, run } = compileF(`g = (v: Any) => v
+		const { js, run } = compileWithSay(`g = (v: Any) => v
 f = (say: (value: Integer) :> Integer x: Or([] Text) n: Integer) =>
 	g(
 		n ?
@@ -115,7 +106,7 @@ f = (say: (value: Integer) :> Integer x: Or([] Text) n: Integer) =>
 		expect(run(undefined, 1)).to.deep.equal({ result: 3, said: [3] });
 	});
 	it('ein Aufruf in einem einfachen Arm der ?:-Kette läuft nur, wenn der Arm gewählt wird', () => {
-		const { run } = compileF(`g = (v: Any) => v
+		const { run } = compileWithSay(`g = (v: Any) => v
 f = (say: (value: Integer) :> Integer x: Or([] Text)) =>
 	g(
 		x ?

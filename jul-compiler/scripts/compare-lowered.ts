@@ -90,7 +90,7 @@ function compareStatement(
 	const direct = syntaxTreeToJsWithMappings(checkResult, [statement], { moduleJs: '$$m0', getImportedModule: () => undefined });
 	const lowered = irModuleToJs(module, '$$m0');
 	const difference = getJsDifference(direct.js, lowered.js);
-	const isImproved = !!difference && isImprovedByLowering(statement);
+	const isImproved = !!difference && (isImprovedByLowering(statement) || hasMoreLoops(direct.js, lowered.js));
 	const syntaxProblem = getJsSyntaxProblem(lowered.js);
 	if (syntaxProblem) {
 		return { kind: 'different', text: syntaxProblem };
@@ -103,7 +103,8 @@ function compareStatement(
 		...difference && !isImproved
 			? [describeJsDifference(direct.js, lowered.js, difference)]
 			: [],
-		...getPositionProblems(direct, lowered),
+		// Eine Verzweigung auf oberster Ebene hat jetzt mehr Anweisungen und damit mehr Stellen.
+		...isImproved ? [] : getPositionProblems(direct, lowered),
 		...getNameProblems(lowered),
 		...findIrProblems(module, {
 			isBuiltin: name => Object.hasOwn(builtInSymbols, name),
@@ -131,16 +132,38 @@ function definesName(expression: ParseExpression, name: string): boolean {
 }
 
 /**
- * Benannte Argumente sind nach der Absenkung gewöhnliche Argumente. Der direkte Emitter macht daraus dagegen nie einen
- * JS-Operator, und den Empfänger übersetzt er zweimal, wovon ungenutzte Namen für anonyme Funktionen bleiben.
+ * - Benannte Argumente sind nach der Absenkung gewöhnliche Argumente. Der direkte Emitter macht daraus dagegen nie einen
+ *   JS-Operator, und den Empfänger übersetzt er zweimal, wovon ungenutzte Namen für anonyme Funktionen bleiben.
+ * - Eine Verzweigung auf oberster Ebene, die Anweisungen braucht, wird eine Funktion. Der direkte Emitter erzeugt eine je
+ *   Zweig und noch eine für das Argument.
  */
 function isImprovedByLowering(expression: PositionedExpression): boolean {
+	return hasNamedArguments(expression)
+		|| containsBranchingOutsideFunction(expression);
+}
+
+function containsBranchingOutsideFunction(expression: PositionedExpression): boolean {
+	return expression.type === 'branching'
+		|| (expression.type !== 'functionLiteral'
+			&& !!forEachChild(expression, child => containsBranchingOutsideFunction(child) || undefined));
+}
+
+/**
+ * Endrekursion wird auch dann zur Schleife, wenn im Rumpf eine Listenschleife steht oder der Aufruf einen Empfänger hat.
+ * Der direkte Emitter lässt sie dann als Rekursion.
+ */
+function hasMoreLoops(directJs: string, loweredJs: string): boolean {
+	const countLoops = (js: string): number => js.split('while (true)').length;
+	return countLoops(loweredJs) > countLoops(directJs);
+}
+
+function hasNamedArguments(expression: PositionedExpression): boolean {
 	return expression.type === 'functionCall'
 		&& expression.arguments?.type === 'dictionary'
 		&& expression.functionExpression?.type === 'reference'
 		&& (operatorNames.has(expression.functionExpression.name.name)
 			|| (!!expression.prefixArgument && containsFunction(expression.prefixArgument)))
-		|| !!forEachChild(expression, child => isImprovedByLowering(child) || undefined);
+		|| !!forEachChild(expression, child => hasNamedArguments(child) || undefined);
 }
 
 const operatorNames: ReadonlySet<string> = new Set(['equal', 'not', ...Object.keys(integerArithmeticOperators), ...Object.keys(floatArithmeticOperators)]);
@@ -153,9 +176,13 @@ function containsFunction(expression: PositionedExpression): boolean {
 type Emitted = Pick<ReturnType<typeof irModuleToJs>, 'js' | 'mappings' | 'runtimeNames'>;
 
 function getPositionProblems(direct: Emitted, lowered: Emitted): string[] {
-	// Die Definition am Ende eines Rumpfs und ihr return stehen an derselben Stelle, sie darf auch zwei Einträge haben.
+	// Mehrere Anweisungen dürfen von derselben Stelle stammen. Von zwei Einträgen für dieselbe Stelle im JS gilt der letzte.
 	const getPositions = ({ mappings }: Emitted): string =>
-		[...new Set(mappings.map(({ sourceLine, sourceColumn }) => `${sourceLine}:${sourceColumn}`))].join(' ');
+		[...new Set(mappings.filter((mapping, index) => {
+			const next = mappings[index + 1];
+			return next?.generatedLine !== mapping.generatedLine
+				|| next.generatedColumn !== mapping.generatedColumn;
+		}).map(({ sourceLine, sourceColumn }) => `${sourceLine}:${sourceColumn}`))].join(' ');
 	return getPositions(direct) === getPositions(lowered)
 		? []
 		: [`  Stellen für die Source Map: ${getPositions(direct)}, jetzt ${getPositions(lowered)}`];

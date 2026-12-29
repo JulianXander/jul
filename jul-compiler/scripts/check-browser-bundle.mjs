@@ -89,7 +89,7 @@ function findSourceFiles(directory) {
 		if (statSync(path).isDirectory()) {
 			return findSourceFiles(path);
 		}
-		return name.endsWith('.ts') && !name.endsWith('.test.ts') && name !== 'test-util.ts'
+		return name.endsWith('.ts') && !name.endsWith('.test.ts') && !name.endsWith('test-util.ts')
 			? [path]
 			: [];
 	});

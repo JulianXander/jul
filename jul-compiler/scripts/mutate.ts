@@ -58,6 +58,7 @@ const workFolder = join(compilerRoot, '.mutate');
 /** Testhilfen und Zähler ohne Einfluss auf das Verhalten */
 const ignoredFiles = new Set([
 	'src/test-util.ts',
+	'src/emitter/emit-test-util.ts',
 	'src/checker/checker-stats.ts',
 	'src/checker/stress-fixtures.ts',
 ]);

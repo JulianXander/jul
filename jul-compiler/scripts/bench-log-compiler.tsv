@@ -1040,3 +1040,7 @@
 2026-12-29 14:08:38	618adcac+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1800.76	1831.69	1831.69	Gerüst der Zwischendarstellung, Fehler bei Destructuring und Text behoben
 2026-12-29 14:08:38	618adcac+	-	ADV-DEV-56627	yugioh	parse	10	128.66	141.92	141.92	Gerüst der Zwischendarstellung, Fehler bei Destructuring und Text behoben
 2026-12-29 14:08:38	618adcac+	-	ADV-DEV-56627	yugioh	emit	10	122.32	129.23	129.23	Gerüst der Zwischendarstellung, Fehler bei Destructuring und Text behoben
+2026-12-29 15:38:15	3f10d908+	-	ADV-DEV-56627	yugioh	parse+check	1	33587.67	33587.67	33587.67	Test je Zweig in eigener Datei, von beiden Emittern geteilt
+2026-12-29 15:38:15	3f10d908+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1893.92	1972.26	1972.26	Test je Zweig in eigener Datei, von beiden Emittern geteilt
+2026-12-29 15:38:15	3f10d908+	-	ADV-DEV-56627	yugioh	parse	10	131.64	145.02	145.02	Test je Zweig in eigener Datei, von beiden Emittern geteilt
+2026-12-29 15:38:15	3f10d908+	-	ADV-DEV-56627	yugioh	emit	10	127.88	142.91	142.91	Test je Zweig in eigener Datei, von beiden Emittern geteilt

@@ -2,6 +2,7 @@ import { getIntegerHull, isProvenSubtype, type IntegerHull } from '../checker/ty
 import type {
 	IrDestructuringField,
 	IrExpression,
+	IrForEach,
 	IrFunction,
 	IrListElement,
 	IrModule,
@@ -15,6 +16,7 @@ import * as testRuntime from '../runtime/test-runtime.js';
 import { builtinFloat, builtinInteger, type CompileTimeType } from '../syntax-tree.js';
 import { escapeReservedJsVariableName } from '../util.js';
 import type { SourceMapping } from './emitter.js';
+import { branchTestToJs } from './js-branch-dispatch.js';
 import {
 	floatArithmeticOperators,
 	getIntegerOperationBounds,
@@ -43,8 +45,8 @@ export interface EmittedModule {
 
 /** moduleJs: Name der Bindung, in der das Modul seinen Wert ablegt */
 export function irModuleToJs(module: IrModule, moduleJs: string): EmittedModule {
-	const context: ModuleContext = { usedNames: new Set(), functionCounts: new Map() };
-	const scope: FunctionScope = { module: context, assignedNames: [] };
+	const context: ModuleContext = { usedNames: new Set(), functionCounts: new Map(), generatedVariables: new Map(), generatedNameCount: 0 };
+	const scope: FunctionScope = { module: context, assignedNames: [], parameterNamesJs: [] };
 	const statements = module.statements.map(statement => statementToJs(statement, scope));
 	const { value } = module;
 	const bindingJs: Js = value
@@ -78,6 +80,9 @@ interface ModuleContext {
 	readonly usedNames: Set<string>;
 	/** Vergebene Namen anonymer Funktionen je Präfix */
 	readonly functionCounts: Map<string, number>;
+	/** Wie die Variablen des Compilers im JS heißen. Element und Index einer Schleife stehen für einen Ausdruck. */
+	readonly generatedVariables: Map<IrVariable, JsExpression>;
+	generatedNameCount: number;
 }
 
 /** Eine erzeugte JS-Funktion, deren Rumpf gerade entsteht, oder das Modul */
@@ -85,6 +90,8 @@ interface FunctionScope {
 	readonly module: ModuleContext;
 	/** Hilfsnamen, die in diesem Rumpf zugewiesen werden, er deklariert sie am Anfang */
 	readonly assignedNames: string[];
+	/** Die Namen der Parameter, für restart */
+	readonly parameterNamesJs: readonly string[];
 	/** Die Definition, nach der anonyme Funktionen heißen */
 	readonly definition?: EnclosingDefinition;
 }
@@ -114,6 +121,7 @@ function declareAssignedNames({ assignedNames }: FunctionScope): Js[] {
 /** Bindet stärker, je größer */
 const enum Precedence {
 	assignment,
+	conditional,
 	or,
 	and,
 	equality,
@@ -174,6 +182,27 @@ function unpositionedStatementToJs(statement: IrStatement, scope: FunctionScope)
 			return definitionToJs(statement.variable, statement.value, scope);
 		case 'destructure':
 			return destructuringToJs(statement.value, statement.fields, scope);
+		case 'declare':
+			return ['let ', getNameJs(statement.variable, scope), ' = ', expressionToJs(statement.value, scope).js, ';'];
+		case 'assign':
+			return assignmentToJs(getNameJs(statement.variable, scope), statement.value, scope);
+		case 'compute': {
+			const nameJs = getNameJs(statement.variable, scope);
+			// Die Marke für leave heißt wie die Variable.
+			return [`let ${nameJs};`, line, nameJs, ': ', blockToJs(statement.body, enterDefinition(statement.variable, false, scope))];
+		}
+		case 'leave':
+			return `break ${getNameJs(statement.variable, scope)};`;
+		case 'if':
+			return ['if (', expressionToJs(statement.condition, scope).js, ') ', blockToJs(statement.body, scope)];
+		case 'forEach':
+			return forEachToJs(statement, scope);
+		case 'next':
+			return 'continue;';
+		case 'append':
+			return [getNameJs(statement.builder, scope), '.push(', expressionToJs(statement.value, scope).js, ');'];
+		case 'restart':
+			return restartToJs(statement.arguments, scope);
 		case 'evaluate':
 			return [withoutLeadingBrace(expressionToJs(statement.value, scope).js), ';'];
 		case 'return':
@@ -181,15 +210,48 @@ function unpositionedStatementToJs(statement: IrStatement, scope: FunctionScope)
 	}
 }
 
+function assignmentToJs(nameJs: string, value: IrExpression, scope: FunctionScope): Js {
+	return [nameJs, ' = ', expressionToJs(value, scope).js, ';'];
+}
+
+function blockToJs(statements: readonly IrStatement[], scope: FunctionScope): Js {
+	return block(statements.map(statement => statementToJs(statement, scope)));
+}
+
+/** Eine Zählschleife: for…of ist in V8 langsamer und kennt den Index nicht. */
+function forEachToJs({ list, element, index, body }: IrForEach, scope: FunctionScope): Js {
+	const { generatedVariables } = scope.module;
+	const listJs = getNameJs(list, scope);
+	const counterJs = createGeneratedName('index', scope);
+	generatedVariables.set(element, { js: `${listJs}[${counterJs}]`, precedence: Precedence.member });
+	generatedVariables.set(index, binaryJs(primary(counterJs), '+', primary('1'), Precedence.additive));
+	return [`for (let ${counterJs} = 0; ${counterJs} < ${listJs}.length; ${counterJs}++) `, blockToJs(body, scope)];
+}
+
+/** Alle Argumente werden ausgewertet, bevor sich der erste Parameter ändert. */
+function restartToJs(args: readonly IrExpression[], scope: FunctionScope): Js {
+	const parameterNamesJs = scope.parameterNamesJs;
+	const [first, ...others] = args;
+	return [
+		others.length
+			? [`[${parameterNamesJs.join(', ')}] = [`, join(args.map(argument => expressionToJs(argument, scope).js), ', '), '];']
+			: assignmentToJs(parameterNamesJs[0]!, first!, scope),
+		line,
+		'continue;',
+	];
+}
+
+/** Anonyme Funktionen heißen nach der innersten Definition einer Funktion, sonst nach der äußersten Definition. */
+function enterDefinition(variable: IrVariable, isFunction: boolean, scope: FunctionScope): FunctionScope {
+	return !variable.isGenerated && (isFunction || !scope.definition)
+		? { ...scope, definition: { nameJs: getNameJs(variable, scope), isFunction: isFunction } }
+		: scope;
+}
+
 function definitionToJs(variable: IrVariable, value: IrExpression, scope: FunctionScope): Js {
-	const nameJs = variableToJs(variable);
+	const nameJs = getNameJs(variable, scope);
 	const isFunction = value.kind === 'function';
-	const ownScope: FunctionScope = {
-		...scope,
-		definition: isFunction || !scope.definition
-			? { nameJs: nameJs, isFunction: isFunction }
-			: scope.definition,
-	};
+	const ownScope = enterDefinition(variable, isFunction, scope);
 	if (!isFunction) {
 		return ['const ', nameJs, ' = ', expressionToJs(value, ownScope).js, ';'];
 	}
@@ -205,12 +267,12 @@ function definitionToJs(variable: IrVariable, value: IrExpression, scope: Functi
 /** Ob der Wert eine Liste oder ein Dictionary ist, entscheidet sich zur Laufzeit. */
 function destructuringToJs(value: IrExpression, fields: readonly IrDestructuringField[], scope: FunctionScope): Js {
 	return join([
-		...fields.map(({ variable }) => `let ${variableToJs(variable)};`),
+		...fields.map(({ variable }) => `let ${getNameJs(variable, scope)};`),
 		block([
 			['const _temp = ', expressionToJs(value, scope).js, ';'],
 			'const _isArray = Array.isArray(_temp);',
 			...fields.map(({ variable, index, key }) =>
-				`${variableToJs(variable)} = _isArray ? _temp[${index}] : _temp?.${key};`),
+				`${getNameJs(variable, scope)} = _isArray ? _temp[${index}] : _temp?.${key};`),
 		]),
 	], line);
 }
@@ -219,12 +281,36 @@ function destructuringToJs(value: IrExpression, fields: readonly IrDestructuring
 
 //#region Ausdrücke
 
-/** JUL-Namen verdecken einander nicht, der Name aus dem JUL-Code ist also schon eindeutig. */
-function variableToJs({ name }: IrVariable): string {
+function variableToJs(variable: IrVariable, scope: FunctionScope): JsExpression {
+	const { name, isGenerated } = variable;
 	if (name === undefined) {
 		throw new Error('variable without name is used');
 	}
-	return escapeReservedJsVariableName(name);
+	if (!isGenerated) {
+		return primary(escapeReservedJsVariableName(name));
+	}
+	const { generatedVariables } = scope.module;
+	const knownJs = generatedVariables.get(variable);
+	if (knownJs) {
+		return knownJs;
+	}
+	const createdJs = primary(createGeneratedName(name, scope));
+	generatedVariables.set(variable, createdJs);
+	return createdJs;
+}
+
+/** Eindeutig in der Datei. Ein JUL-Name beginnt nie mit _. */
+function createGeneratedName(purpose: string, { module }: FunctionScope): string {
+	return `_${purpose}$${module.generatedNameCount++}`;
+}
+
+/** Für eine Variable, die definiert oder zugewiesen wird, nicht für Element und Index einer Schleife */
+function getNameJs(variable: IrVariable, scope: FunctionScope): string {
+	const { js } = variableToJs(variable, scope);
+	if (typeof js !== 'string') {
+		throw new Error(`${variable.name} is not a name`);
+	}
+	return js;
 }
 
 function expressionToJs(expression: IrExpression, scope: FunctionScope): JsExpression {
@@ -249,7 +335,7 @@ function expressionToJs(expression: IrExpression, scope: FunctionScope): JsExpre
 			return { js: [helperJs, '([', sources.map(stringToJs).join(', '), '], [', join(patternsJs, ', '), '])'], precedence: Precedence.member };
 		}
 		case 'variable':
-			return primary(variableToJs(expression.variable));
+			return variableToJs(expression.variable, scope);
 		case 'builtin':
 			return primary(useName(escapeReservedJsVariableName(expression.name), scope));
 		case 'call':
@@ -261,6 +347,29 @@ function expressionToJs(expression: IrExpression, scope: FunctionScope): JsExpre
 				? ['&&', Precedence.and] as const
 				: ['||', Precedence.or] as const;
 			return rest.reduce((left, right) => binaryJs(left, operatorJs, right, precedence), first!);
+		}
+		case 'conditional':
+			return {
+				js: [
+					operandToJs(expressionToJs(expression.condition, scope), Precedence.or),
+					indent([line, '? ', expressionToJs(expression.then, scope).js]),
+					indent([line, ': ', expressionToJs(expression.else, scope).js]),
+				],
+				precedence: Precedence.conditional,
+			};
+		case 'test': {
+			const valueJs = printJs(expressionToJs(expression.value, scope).js).js;
+			return { js: branchTestToJs(expression.test, valueJs, name => useName(name, scope)), precedence: Precedence.or };
+		}
+		case 'match':
+			return callJs(useName('_branch', scope), [expression.arguments, ...expression.branches].map(value => expressionToJs(value, scope).js));
+		case 'unmatched':
+			return callJs(useName('_noBranchMatched', scope), [expressionToJs(expression.value, scope).js]);
+		case 'listBuilder':
+			return primary('[]');
+		case 'builtList': {
+			const nameJs = getNameJs(expression.builder, scope);
+			return { js: `${nameJs}.length ? ${nameJs} : undefined`, precedence: Precedence.conditional };
 		}
 		case 'list':
 			return primary(['[', commaSeparated(listElementsToJs(expression.elements, scope)), ']']);
@@ -561,10 +670,10 @@ function createFunctionName(receiverName: string, { module, definition }: Functi
 		: `${prefix}${count}`;
 }
 
-function functionToJs({ parameters, rest, body }: IrFunction, outerScope: FunctionScope): Js {
-	const scope: FunctionScope = { ...outerScope, assignedNames: [] };
-	const parameterNamesJs = parameters.map(getParameterNameJs);
-	const restNameJs = rest && getParameterNameJs(rest.variable, parameters.length);
+function functionToJs({ parameters, rest, body, isRepeated }: IrFunction, outerScope: FunctionScope): Js {
+	const parameterNamesJs = parameters.map((parameter, index) => getParameterNameJs(parameter, index, outerScope));
+	const restNameJs = rest && getParameterNameJs(rest.variable, parameters.length, outerScope);
+	const scope: FunctionScope = { ...outerScope, assignedNames: [], parameterNamesJs: parameterNamesJs };
 	const statements = body.map(statement => statementToJs(statement, scope));
 	return [
 		'(',
@@ -576,16 +685,18 @@ function functionToJs({ parameters, rest, body }: IrFunction, outerScope: Functi
 			...rest?.mayBeEmpty
 				? [`if (!${restNameJs}.length) { ${restNameJs} = undefined; }`]
 				: [],
-			...statements,
+			...isRepeated
+				? [['while (true) ', block(statements)]]
+				: statements,
 		]),
 	];
 }
 
 /** Mehrere gleichnamige Parameter sind in JS ein Fehler, einer ohne Namen heißt deshalb nach seiner Position. */
-function getParameterNameJs(variable: IrVariable, index: number): string {
+function getParameterNameJs(variable: IrVariable, index: number, scope: FunctionScope): string {
 	return variable.name === undefined
 		? `_${index}`
-		: variableToJs(variable);
+		: getNameJs(variable, scope);
 }
 
 function expressionArrowToJs(parametersJs: string, value: IrExpression, outerScope: FunctionScope): Js {
@@ -625,7 +736,7 @@ function runtimeParameterToJs({ name, source, type, typeDependencies }: IrRuntim
 	const lastDependencyIndex = typeDependencies.findLastIndex(variable => variable);
 	const dependenciesJs = typeDependencies
 		.slice(0, lastDependencyIndex + 1)
-		.map(variable => variable ? variableToJs(variable) : '')
+		.map(variable => variable ? getNameJs(variable, scope) : '')
 		.join(', ');
 	return dictionaryToJs([
 		fieldToJs('name', stringToJs(name)),

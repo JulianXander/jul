@@ -1,3 +1,4 @@
+import type { BranchTest } from '../checker/branch-dispatch.js';
 import type { CompileTimeType } from '../syntax-tree.js';
 
 /**
@@ -6,18 +7,21 @@ import type { CompileTimeType } from '../syntax-tree.js';
  *
  * - Ein Ausdruck enthält nie eine Anweisung, außer im Rumpf einer Funktion.
  * - Ausgewertet wird von links nach rechts, Operanden vor der Operation. Ausnahmen sind and und or (bis das Ergebnis
- *   feststeht) und lazyType (erst bei Bedarf).
+ *   feststeht), conditional (nur der gewählte Arm) und lazyType (erst bei Bedarf).
+ * - Eine Variable bekommt ihren Wert einmal, außer mit declare und bei den Parametern einer Funktion mit restart.
  */
 
 //#region Variablen
 
-/**
- * Verglichen wird das Objekt, nicht der Name. Namen im erzeugten Code vergibt das Backend, name ist der Name aus dem
- * JUL-Code, für Lesbarkeit und Stacktraces.
- */
+/** Verglichen wird das Objekt, nicht der Name. Namen im erzeugten Code vergibt das Backend. */
 export interface IrVariable {
 	/** undefined: ein Parameter, der nichts bindet */
 	readonly name: string | undefined;
+	/**
+	 * false: name ist der Name aus dem JUL-Code, und keine sichtbare Variable heißt ebenso. true: Die Variable stammt
+	 * vom Compiler, name sagt nur, wozu sie dient, und kommt mehrfach vor.
+	 */
+	readonly isGenerated: boolean;
 }
 
 //#endregion Variablen
@@ -34,12 +38,37 @@ export type IrStatement = {
 	readonly position: IrPosition;
 } & (
 		| { readonly kind: 'define'; readonly variable: IrVariable; readonly value: IrExpression; }
+		/** Eine Variable, die assign später ändert */
+		| { readonly kind: 'declare'; readonly variable: IrVariable; readonly value: IrExpression; }
+		| { readonly kind: 'assign'; readonly variable: IrVariable; readonly value: IrExpression; }
+		/** Definiert variable: Der Rumpf weist sie auf jedem Weg zu, bevor er endet oder ihn ein leave verlässt. */
+		| { readonly kind: 'compute'; readonly variable: IrVariable; readonly body: readonly IrStatement[]; }
+		/** Beendet das umgebende compute dieser Variable */
+		| { readonly kind: 'leave'; readonly variable: IrVariable; }
+		| { readonly kind: 'if'; readonly condition: IrExpression; readonly body: readonly IrStatement[]; }
+		| IrForEach
+		/** Weiter mit dem nächsten Element der innersten Schleife */
+		| { readonly kind: 'next'; }
+		/** builder stammt aus listBuilder */
+		| { readonly kind: 'append'; readonly builder: IrVariable; readonly value: IrExpression; }
+		/** Setzt alle Parameter der Funktion zugleich neu und beginnt ihren Rumpf von vorn. Nicht in einem forEach. */
+		| { readonly kind: 'restart'; readonly arguments: readonly IrExpression[]; }
 		/** value ist eine Liste oder ein Dictionary. Aus einer Liste zählt die Position (0-basiert), sonst der Schlüssel. */
 		| { readonly kind: 'destructure'; readonly value: IrExpression; readonly fields: readonly IrDestructuringField[]; }
 		/** Nur auswerten, das Ergebnis nimmt niemand. */
 		| { readonly kind: 'evaluate'; readonly value: IrExpression; }
 		| { readonly kind: 'return'; readonly value: IrExpression; }
 	);
+
+export interface IrForEach {
+	readonly kind: 'forEach';
+	/** Nicht Empty */
+	readonly list: IrVariable;
+	readonly element: IrVariable;
+	/** 1-basiert */
+	readonly index: IrVariable;
+	readonly body: readonly IrStatement[];
+}
 
 export interface IrDestructuringField {
 	readonly variable: IrVariable;
@@ -68,8 +97,19 @@ export type IrExpression = {
 		| { readonly kind: 'call'; readonly callee: IrExpression; readonly arguments: readonly IrListElement[]; }
 		/** Mindestens ein Operand, ausgewertet bis zum ersten false (and) bzw. true (or) */
 		| { readonly kind: 'and' | 'or'; readonly operands: readonly IrExpression[]; }
+		| { readonly kind: 'conditional'; readonly condition: IrExpression; readonly then: IrExpression; readonly else: IrExpression; }
+		/** value ist eine Variable oder Konstante, ein Backend darf sie mehrmals nennen. */
+		| { readonly kind: 'test'; readonly test: BranchTest; readonly value: IrExpression; }
+		/** Der erste Zweig, dessen runtimeParameters zu den Argumenten passen, sonst der Fehler wie bei unmatched */
+		| { readonly kind: 'match'; readonly arguments: IrExpression; readonly branches: readonly IrExpression[]; }
+		/** Kein Zweig passt zu value: der Fehler, den eine Verzweigung dann liefert */
+		| { readonly kind: 'unmatched'; readonly value: IrExpression; }
 		| { readonly kind: 'list'; readonly elements: readonly IrListElement[]; }
 		| { readonly kind: 'dictionary'; readonly fields: readonly (IrField | IrSpread)[]; }
+		/** Eine leere Liste, die append füllt */
+		| { readonly kind: 'listBuilder'; }
+		/** Die fertige Liste, Empty ohne Elemente. Danach folgt kein append mehr. */
+		| { readonly kind: 'builtList'; readonly builder: IrVariable; }
 		/** Nur Spreads: Ob eine Liste oder ein Dictionary entsteht, zeigen erst die Werte. */
 		| { readonly kind: 'combine'; readonly values: readonly IrExpression[]; }
 		| { readonly kind: 'field'; readonly source: IrExpression; readonly key: string; }
@@ -121,6 +161,8 @@ export interface IrFunction {
 	readonly runtimeParameters?: IrRuntimeParameters;
 	/** Name der Funktion, an die diese übergeben wird, für Stacktraces */
 	readonly receiverName?: string;
+	/** Der Rumpf enthält ein restart. */
+	readonly isRepeated: boolean;
 }
 
 export interface IrRestParameter {

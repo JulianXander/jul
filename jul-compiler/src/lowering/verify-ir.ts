@@ -1,15 +1,16 @@
 import type { IrExpression, IrFunction, IrListElement, IrModule, IrRuntimeParameter, IrStatement, IrVariable } from './ir.js';
+import { getOperands } from './ir-util.js';
 
 /**
- * Prüft die Zwischendarstellung einer Datei ohne Fehler: Variablen sind definiert, bevor ihr Wert gebraucht wird, der
- * Rumpf einer Funktion endet mit ihrem einzigen return, jeder Name ohne Definition ist ein Builtin, jeder Wert hat
- * einen Typ, und es gibt keine Lücken. Läuft in den Tests und beim Vergleich der Emitter, nicht im Build.
+ * Prüft die Zwischendarstellung einer Datei ohne Fehler: Variablen sind definiert, bevor ihr Wert gebraucht wird, jeder
+ * Weg durch eine Funktion endet mit return oder restart, jeder Weg durch ein compute weist seine Variable zu, Sprünge
+ * haben ein Ziel, jeder Name ohne Definition ist ein Builtin, jeder Wert hat einen Typ, und es gibt keine Lücken. Läuft in den Tests und beim Vergleich der Emitter, nicht im Build.
  */
 export function findIrProblems(module: IrModule, options: IrVerifyOptions): string[] {
 	const problems: string[] = [];
-	const scope = new VerifyScope(module.statements, []);
+	const scope = new VerifyScope(module.statements.flatMap(getDefinedVariables), createFlow(undefined, []));
 	const verifier: Verifier = { problems: problems, isBuiltin: options.isBuiltin, isOuterName: options.isOuterName ?? (() => false) };
-	verifyStatements(module.statements, scope, verifier, false);
+	verifyStatements(module.statements, scope, verifier);
 	if (module.value) {
 		verifyExpression(module.value.expression, scope, verifier);
 	}
@@ -31,38 +32,71 @@ interface Verifier {
 	readonly isOuterName: (name: string) => boolean;
 }
 
-/** Die Variablen eines Rumpfs. Definiert sind sie von Anfang an, einen Wert haben sie erst nach ihrer Anweisung. */
+/**
+ * Die Variablen eines Rumpfs. Definiert sind sie von Anfang an, einen Wert haben sie erst nach ihrer Anweisung. Alle
+ * Rümpfe innerhalb einer Funktion teilen sich den Ablauf (flow).
+ */
 class VerifyScope {
 	private readonly defined: ReadonlySet<IrVariable>;
-	private readonly initialized: Set<IrVariable>;
 
-	constructor(statements: readonly IrStatement[], initialized: readonly IrVariable[], private readonly parent?: VerifyScope) {
-		this.defined = new Set([...initialized, ...statements.flatMap(getDefinedVariables)]);
-		this.initialized = new Set(initialized);
-	}
-
-	/** false: Die Variable hatte schon einen Wert. */
-	initialize(variable: IrVariable): boolean {
-		const isFirst = !this.initialized.has(variable);
-		this.initialized.add(variable);
-		return isFirst;
+	constructor(
+		variables: readonly IrVariable[],
+		readonly flow: Flow,
+		private readonly parent?: VerifyScope,
+	) {
+		this.defined = new Set(variables);
 	}
 
 	isInitialized(variable: IrVariable): boolean {
-		return this.initialized.has(variable)
+		return this.flow.initialized.has(variable)
 			// Eine innere Funktion läuft erst, wenn die Definitionen außen herum ihren Wert haben.
-			|| !!this.parent?.isDefined(variable);
+			|| !!this.getOuterFunctionScope()?.isDefined(variable);
 	}
 
 	isDefined(variable: IrVariable): boolean {
 		return this.defined.has(variable)
 			|| !!this.parent?.isDefined(variable);
 	}
+
+	private getOuterFunctionScope(): VerifyScope | undefined {
+		return this.parent?.flow === this.flow
+			? this.parent.getOuterFunctionScope()
+			: this.parent;
+	}
+}
+
+/** Was beim Durchlaufen eines Funktionsrumpfs an der aktuellen Stelle gilt */
+interface Flow {
+	/** Variablen mit Wert */
+	initialized: Set<IrVariable>;
+	/** Variablen, die assign ändern darf */
+	readonly assignable: Set<IrVariable>;
+	readonly builders: Set<IrVariable>;
+	/** Die umgebenden compute, je mit den Variablen, die an jedem leave bisher einen Wert hatten */
+	readonly computes: Map<IrVariable, Set<IrVariable> | undefined>;
+	loopDepth: number;
+	/** undefined auf oberster Ebene der Datei */
+	readonly irFunction: IrFunction | undefined;
+	restartCount: number;
+}
+
+function createFlow(irFunction: IrFunction | undefined, initialized: readonly IrVariable[]): Flow {
+	return {
+		initialized: new Set(initialized),
+		assignable: new Set(),
+		builders: new Set(),
+		computes: new Map(),
+		loopDepth: 0,
+		irFunction: irFunction,
+		restartCount: 0,
+	};
 }
 
 function getDefinedVariables(statement: IrStatement): IrVariable[] {
 	switch (statement.kind) {
 		case 'define':
+		case 'declare':
+		case 'compute':
 			return [statement.variable];
 		case 'destructure':
 			return statement.fields.map(field => field.variable);
@@ -71,18 +105,157 @@ function getDefinedVariables(statement: IrStatement): IrVariable[] {
 	}
 }
 
-function verifyStatements(statements: readonly IrStatement[], scope: VerifyScope, verifier: Verifier, isFunctionBody: boolean): void {
-	statements.forEach((statement, index) => {
-		verifyExpression(statement.value, scope, verifier);
-		getDefinedVariables(statement)
-			.filter(variable => !scope.initialize(variable))
-			.forEach(variable => verifier.problems.push(`variable ${variable.name} is defined twice`));
-		if (statement.kind === 'return' && !(isFunctionBody && index === statements.length - 1)) {
-			verifier.problems.push('return is not the last statement of a function');
+/** false: Der Ablauf verlässt die Anweisungen auf jedem Weg vor ihrem Ende. */
+function verifyStatements(statements: readonly IrStatement[], scope: VerifyScope, verifier: Verifier): boolean {
+	let isReachable = true;
+	for (const statement of statements) {
+		if (!isReachable) {
+			verifier.problems.push(`${statement.kind} is unreachable`);
 		}
-	});
-	if (isFunctionBody && statements.at(-1)?.kind !== 'return') {
-		verifier.problems.push('function does not end with return');
+		isReachable = verifyStatement(statement, scope, verifier);
+	}
+	return isReachable;
+}
+
+/** Ein Rumpf in einer Anweisung, mit eigenen Variablen */
+function verifyBlock(statements: readonly IrStatement[], loopVariables: readonly IrVariable[], scope: VerifyScope, verifier: Verifier): boolean {
+	loopVariables.forEach(variable => scope.flow.initialized.add(variable));
+	return verifyStatements(statements, new VerifyScope([...loopVariables, ...statements.flatMap(getDefinedVariables)], scope.flow, scope), verifier);
+}
+
+function verifyStatement(statement: IrStatement, scope: VerifyScope, verifier: Verifier): boolean {
+	const { flow } = scope;
+	const { problems } = verifier;
+	const initialize = (variable: IrVariable): void => {
+		if (flow.initialized.has(variable)) {
+			problems.push(`variable ${variable.name} is defined twice`);
+		}
+		flow.initialized.add(variable);
+	};
+	switch (statement.kind) {
+		case 'define':
+			verifyExpression(statement.value, scope, verifier);
+			initialize(statement.variable);
+			if (statement.value.kind === 'listBuilder') {
+				flow.builders.add(statement.variable);
+			}
+			return true;
+		case 'declare':
+			verifyExpression(statement.value, scope, verifier);
+			initialize(statement.variable);
+			flow.assignable.add(statement.variable);
+			return true;
+		case 'destructure':
+			verifyExpression(statement.value, scope, verifier);
+			statement.fields.forEach(({ variable }) => initialize(variable));
+			return true;
+		case 'evaluate':
+			verifyExpression(statement.value, scope, verifier);
+			return true;
+		case 'assign':
+			verifyExpression(statement.value, scope, verifier);
+			if (!flow.assignable.has(statement.variable)) {
+				problems.push(`variable ${statement.variable.name} cannot be assigned`);
+			}
+			flow.initialized.add(statement.variable);
+			return true;
+		case 'compute':
+			return verifyCompute(statement.variable, statement.body, scope, verifier);
+		case 'leave':
+			if (!flow.computes.has(statement.variable)) {
+				problems.push(`leave without compute of ${statement.variable.name}`);
+				return false;
+			}
+			flow.computes.set(statement.variable, intersect(flow.computes.get(statement.variable), flow.initialized));
+			return false;
+		case 'if': {
+			verifyExpression(statement.condition, scope, verifier);
+			const before = new Set(flow.initialized);
+			verifyBlock(statement.body, [], scope, verifier);
+			flow.initialized = before;
+			return true;
+		}
+		case 'forEach': {
+			verifyVariable(statement.list, scope, verifier);
+			const before = new Set(flow.initialized);
+			flow.loopDepth++;
+			verifyBlock(statement.body, [statement.element, statement.index], scope, verifier);
+			flow.loopDepth--;
+			flow.initialized = before;
+			return true;
+		}
+		case 'next':
+			if (!flow.loopDepth) {
+				problems.push('next without forEach');
+			}
+			return false;
+		case 'append':
+			verifyExpression(statement.value, scope, verifier);
+			verifyBuilder(statement.builder, scope, verifier);
+			return true;
+		case 'restart':
+			statement.arguments.forEach(argument => verifyExpression(argument, scope, verifier));
+			flow.restartCount++;
+			if (statement.arguments.length !== flow.irFunction?.parameters.length || flow.irFunction.rest) {
+				problems.push('restart does not match the parameters');
+			}
+			if (flow.loopDepth) {
+				problems.push('restart in forEach');
+			}
+			return false;
+		case 'return':
+			verifyExpression(statement.value, scope, verifier);
+			if (!flow.irFunction) {
+				problems.push('return outside of a function');
+			}
+			return false;
+	}
+}
+
+function verifyCompute(variable: IrVariable, body: readonly IrStatement[], scope: VerifyScope, verifier: Verifier): boolean {
+	const { flow } = scope;
+	if (flow.initialized.has(variable)) {
+		verifier.problems.push(`variable ${variable.name} is defined twice`);
+	}
+	const before = new Set(flow.initialized);
+	flow.assignable.add(variable);
+	flow.computes.set(variable, undefined);
+	const isEndReachable = verifyBlock(body, [], scope, verifier);
+	const initializedAtLeave = flow.computes.get(variable);
+	const initializedAfter = isEndReachable
+		? intersect(initializedAtLeave, flow.initialized)
+		: initializedAtLeave;
+	if (initializedAfter && !initializedAfter.has(variable)) {
+		verifier.problems.push(`compute does not always assign ${variable.name}`);
+	}
+	flow.computes.delete(variable);
+	flow.assignable.delete(variable);
+	flow.initialized = before.add(variable);
+	return !!initializedAfter;
+}
+
+/** first undefined: noch nichts bekannt */
+function intersect(first: ReadonlySet<IrVariable> | undefined, second: ReadonlySet<IrVariable>): Set<IrVariable> {
+	return new Set([...second].filter(variable => !first || first.has(variable)));
+}
+
+function verifyBuilder(builder: IrVariable, scope: VerifyScope, verifier: Verifier): void {
+	verifyVariable(builder, scope, verifier);
+	if (!scope.flow.builders.has(builder)) {
+		verifier.problems.push(`variable ${builder.name} is not a listBuilder`);
+	}
+}
+
+function verifyVariable(variable: IrVariable, scope: VerifyScope, { problems, isOuterName }: Verifier): void {
+	if (scope.isInitialized(variable)) {
+		return;
+	}
+	if (scope.isDefined(variable)) {
+		problems.push(`variable ${variable.name} is used before its definition`);
+		return;
+	}
+	if (variable.name === undefined || variable.isGenerated || !isOuterName(variable.name)) {
+		problems.push(`variable ${variable.name} is not defined`);
 	}
 }
 
@@ -104,16 +277,7 @@ function verifyUntypedExpression(expression: IrExpression, scope: VerifyScope, v
 		case 'functionType':
 			return;
 		case 'variable':
-			if (scope.isInitialized(expression.variable)) {
-				return;
-			}
-			if (scope.isDefined(expression.variable)) {
-				problems.push(`variable ${expression.variable.name} is used before its definition`);
-				return;
-			}
-			if (expression.variable.name === undefined || !verifier.isOuterName(expression.variable.name)) {
-				problems.push(`variable ${expression.variable.name} is not defined`);
-			}
+			verifyVariable(expression.variable, scope, verifier);
 			return;
 		case 'builtin':
 			if (!verifier.isBuiltin(expression.name)) {
@@ -139,6 +303,22 @@ function verifyUntypedExpression(expression: IrExpression, scope: VerifyScope, v
 				problems.push(`${expression.kind} without operands`);
 			}
 			expression.operands.forEach(verify);
+			return;
+		case 'conditional':
+		case 'match':
+		case 'unmatched':
+			getOperands(expression).forEach(verify);
+			return;
+		case 'test':
+			if (!isRepeatable(expression.value)) {
+				problems.push(`test of ${expression.value.kind}`);
+			}
+			verify(expression.value);
+			return;
+		case 'listBuilder':
+			return;
+		case 'builtList':
+			verifyBuilder(expression.builder, scope, verifier);
 			return;
 		case 'list':
 			verifyElements(expression.elements);
@@ -166,7 +346,7 @@ function verifyUntypedExpression(expression: IrExpression, scope: VerifyScope, v
 			return;
 		case 'lazyType':
 			// Wird erst ausgewertet, wenn alles definiert ist.
-			verifyExpression(expression.value, new VerifyScope([], [], scope), verifier);
+			verifyExpression(expression.value, new VerifyScope([], createFlow(undefined, []), scope), verifier);
 			return;
 		case 'missing':
 			problems.push('missing value');
@@ -174,14 +354,21 @@ function verifyUntypedExpression(expression: IrExpression, scope: VerifyScope, v
 	}
 }
 
-function verifyFunction({ parameters, rest, body, runtimeParameters }: IrFunction, outerScope: VerifyScope, verifier: Verifier): void {
+function verifyFunction(irFunction: IrFunction, outerScope: VerifyScope, verifier: Verifier): void {
+	const { parameters, rest, body, runtimeParameters, isRepeated } = irFunction;
 	const variables = rest
 		? [...parameters, rest.variable]
 		: parameters;
 	if (new Set(variables).size < variables.length) {
 		verifier.problems.push('parameter is defined twice');
 	}
-	verifyStatements(body, new VerifyScope(body, variables, outerScope), verifier, true);
+	const flow = createFlow(irFunction, variables);
+	if (verifyStatements(body, new VerifyScope([...variables, ...body.flatMap(getDefinedVariables)], flow, outerScope), verifier)) {
+		verifier.problems.push('function does not end with return');
+	}
+	if (isRepeated !== flow.restartCount > 0) {
+		verifier.problems.push('isRepeated does not match the body');
+	}
 	switch (runtimeParameters?.kind) {
 		case undefined:
 			return;
@@ -205,7 +392,14 @@ function verifyRuntimeParameter({ type, typeDependencies }: IrRuntimeParameter, 
 	const dependencies = typeDependencies.filter(variable => variable !== undefined);
 	// Ein Typ, der von Argumenten abhängt, entsteht erst beim Aufruf.
 	const scope = dependencies.length
-		? new VerifyScope([], dependencies, outerScope)
+		? new VerifyScope(dependencies, createFlow(undefined, dependencies), outerScope)
 		: outerScope;
 	verifyExpression(type, scope, verifier);
+}
+
+/** Ein Test nennt seinen Wert womöglich mehrmals. */
+function isRepeatable({ kind }: IrExpression): boolean {
+	return kind === 'variable'
+		|| kind === 'builtin'
+		|| kind === 'constant';
 }

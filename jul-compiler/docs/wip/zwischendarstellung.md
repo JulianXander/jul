@@ -237,9 +237,9 @@ Mischbetrieb mit Knoten, die fertiges JS enthalten, ist verworfen: Er trüge JS-
 2. **Laufzeitarten (A4)** im alten Emitter umstellen (erledigt).
 3. **Gerüst (erledigt):** Knoten, Prüfer, JS-Backend für Konstanten, Variablen, Funktionen, Aufrufe, Records, Listen, Typen als Werte.
    Siehe „Stand“.
-4. **Verzweigung und Vorziehen,** danach **Endrekursion,** danach **Listenschleifen.**
+4. **Verzweigung und Vorziehen,** danach **Endrekursion,** danach **Listenschleifen** (erledigt). Siehe „Stand“ und „Probe für C“.
 5. **Rest:** Importe, JSON und YAML, Coverage, `assert`, Source Maps, Constant Folding.
-6. **`convert`** an allen Stellen, der Prüfer verlangt ihn ab hier.
+6. **`convert`** an allen Stellen, der Prüfer verlangt ihn ab hier. Dafür bekommt jede Variable einen Typ (siehe „Probe für C“).
 7. **Umschalten und den alten Weg löschen,** im selben Commit. `architektur.md`, `CLAUDE.md` und `backlog/emitter-js-ast.md` nachziehen.
 
 **Maßstab beim Umschalten:** Das JS ist gleich bis auf Namen von Hilfsvariablen und Klammern, jede andere Abweichung ist einzeln
@@ -260,18 +260,70 @@ Abweichungen von der Skizze oben:
 - **Typen als Werte haben eigene Knoten** (`dictionaryType`, `functionType`, `lazyType`) statt eines `typeValue`: Felder und Spreads sind
   Ausdrücke, die ausgewertet werden.
 - **Eine Position trägt nur die Anweisung,** wie die Source Map heute.
+- **`compute` statt `define` ohne Wert und `block`:** eine Variable mit dem Rumpf, der sie berechnet. `leave` nennt diese Variable, eigene
+  Sprungmarken gibt es nicht. `next` gilt immer der innersten Schleife.
+- **`if` hat kein `else`.** Jeder Zweig verlässt den Rumpf am Ende selbst, der letzte steht dahinter.
+- **`restart` statt `tailLoop` und `tailCall`.** Endrekursion ist ein Durchgang über die fertige Darstellung einer Funktion
+  (`tail-calls.ts`), keine Analyse des Syntaxbaums mehr.
+- **`unmatched` ist ein Ausdruck** und geht an den Ausgang wie jedes Ergebnis.
+- **Listen entstehen über `listBuilder`, `append` und `builtList`.** Eine Liste selbst ändert sich nie.
 
-Gewollt anders als der direkte Weg: Benannte Argumente sind nach der Absenkung gewöhnliche, `equal(first = a second = b)` wird also auch
-zum Operator, und der Empfänger wird nicht mehr zweimal übersetzt.
+Gewollt anders als der direkte Weg:
+
+- Benannte Argumente sind nach der Absenkung gewöhnliche, `equal(first = a second = b)` wird also auch zum Operator, und der Empfänger
+  wird nicht mehr zweimal übersetzt.
+- Endrekursion wird auch dann zur Schleife, wenn im Rumpf eine Listenschleife steht oder der Aufruf einen Empfänger hat. In yugioh
+  betrifft das drei Funktionen.
+- Eine Verzweigung auf oberster Ebene, die Anweisungen braucht, wird eine einzige Funktion statt einer je Zweig.
+- Ein Wert kommt nur in eine Hilfsvariable, wenn danach Anweisungen laufen und man die Reihenfolge merken könnte. Der direkte Weg legt in
+  so einer Anweisung jeden Aufruf in eine. Der Vergleich setzt solche Hilfsvariablen ein und sieht die Reihenfolge deshalb nicht, die
+  prüft `evaluation-order.test.ts` an erzeugten Programmen, die auf beiden Wegen laufen.
 
 Offen für Schritt 5: die Messinstrumente `JUL_COUNT_COPIES` und `JUL_COUNT_COMPARISONS`, die der direkte Weg beim Emittieren einbaut.
+
+## Probe für C
+
+Das Beispiel oben, aus der erzeugten Darstellung von Hand nach C übertragen (nicht kompiliert):
+
+```c
+Text describe(Value wanted, IntegerList *values) {
+	bool found;
+	{
+		if (values == NULL) { found = false; goto found_end; }
+		for (size_t i = 0; i < values->length; i++) {
+			int64_t value = values->items[i];
+			if (equal(value_from_integer(value), wanted)) { found = true; goto found_end; }
+		}
+		found = false;
+	}
+found_end:
+	if (found == true) { return text_known; }
+	if (found == false) {
+		if (wanted.kind != KIND_TEXT) { return text_number; }
+		return value_to_text(wanted);
+	}
+	abort_unmatched();
+}
+```
+
+Der Ablauf überträgt sich eins zu eins: `compute` wird eine Deklaration mit Block, `leave` ein `goto`. Es fehlt:
+
+- **Variablen haben keinen Typ.** Bei `define` steht er am Wert, bei `compute`, beim Element einer Schleife und bei Parametern nirgends. C
+  braucht ihn für die Deklaration, `convert` braucht ihn als Ziel. Gehört zu Schritt 6.
+- **Typen sind Verweise.** Der Typ von `wanted` ist `TypeOf(wanted)`, erst aufgelöst steht dort `Or(Integer Text)`. Das Backend braucht je
+  Variable den aufgelösten Typ, das erledigt derselbe Schritt.
+- **Der Typ eines Elements ist unbekannt,** wenn der Callback keinen Parameter dafür hat. Heute steht dort `Any`.
+- **`convert`** an den zwei Stellen, an denen oben `value_from_integer` und `value_to_text` stehen (Schritt 6).
+- **`unmatched` liefert in JS einen Error als Wert,** auch wo der Typ `Text` verspricht. Nativ geht das nicht, dort muss es abbrechen.
+- **`runtimeParameters` hängt an jeder Funktion mit Parametertypen,** auch wenn niemand sie als Prädikat verwendet. Nativ
+  wäre das je Funktion ein Typobjekt.
+- **`captures` fehlt** noch, C braucht die Liste für Closures. Sie lässt sich aus dem Baum berechnen.
 
 ## Risiken
 
 - **Doppelte Pflege während der Schritte 3 bis 6.** Eine Sprachänderung am Emitter wäre in beiden Wegen fällig. In dieser Zeit
   sollte daran nichts anderes gebaut werden.
-- **Die Form passt nicht zu C.** Bis zum Durchstich prüft das niemand. Abhilfe: nach Schritt 4 das Beispiel oben von Hand nach C
-  übertragen und nachsehen, was fehlt.
+- **Die Form passt nicht zu C.** Bis zum Durchstich prüft das nur die Probe oben, an einem kleinen Beispiel.
 - **Generische Funktionen:** Ein Wert vom Typ `T` hat nativ keine feste Darstellung. `convert` macht den Übergang am Aufruf sichtbar, ob
   verpackt oder je Typ eine eigene Fassung erzeugt wird, entscheidet das C-Backend.
 

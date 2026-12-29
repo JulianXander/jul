@@ -28,16 +28,38 @@ describe('getJsDifference', () => {
 		expectDifferent('_addInteger(1, 2)', '_subtractInteger(1, 2)');
 	});
 	it('zwei Hilfsvariablen vertauscht', () => {
-		expectDifferent('const _a = f(); const _b = f(); g(_a, _b);', 'const _a = f(); const _b = f(); g(_b, _a);');
+		expectDifferent('const _a = f(); const _b = f(); g(_a, _b, _a, _b);', 'const _a = f(); const _b = f(); g(_b, _a, _b, _a);');
 	});
 	it('zwei Hilfsvariablen zu einer zusammengefallen', () => {
 		expectDifferent('const _a = 1; { const _b = 2; f(_a); }', 'const _a = 1; { const _a = 2; f(_a); }');
+	});
+	it('eine Hilfskonstante, die nur einmal vorkommt, zählt wie ihr Wert', () => {
+		expectSame('const _a = f(); const _b = g(_a); h(_b);', 'h(g(f()));');
+		expectDifferent('const _a = f(); h(_a);', 'h(g());');
+	});
+	it('eine Hilfskonstante, die mehrmals vorkommt, eine Variable und ein JUL-Name nicht', () => {
+		expectDifferent('const _a = f(); h(_a, _a);', 'h(f(), f());');
+		expectDifferent('let _a = f(); h(_a);', 'h(f());');
+		expectDifferent('const a = f(); h(a);', 'h(f());');
+	});
+	it('ein verneinter Vergleich', () => {
+		expectSame('f(!(a === b))', 'f(a !== b)');
+		expectSame('f(!(a !== b))', 'f(a === b)');
+		expectDifferent('f(!(a === b))', 'f(a === b)');
+		expectDifferent('f(a === b)', 'f(a === c)');
+	});
+	it('eine verneinte Hilfsvariable ist ein Vergleich mit undefined, sonst nichts', () => {
+		expectSame('let _a = f(); g(!_a);', 'let _a = f(); g(_a === undefined);');
+		expectSame('let _a = f(); g(_a === undefined);', 'let _a = f(); g(!_a);');
+		expectDifferent('let _a = f(); g(!_a);', 'let _a = f(); g(_a === 1);');
+		expectDifferent('let _a = f(); g(_a !== undefined);', 'let _a = f(); g(!_a);');
+		expectDifferent('g(!a);', 'g(a === undefined);');
 	});
 	it('Hilfsvariable statt eines freien Namens', () => {
 		expectDifferent('const _a = 1; f(_b);', 'const _a = 1; f(_a);');
 	});
 	it('eine umbenannte Variable als Schlüssel', () => {
-		expectDifferent('const _a = 1; f({ _a });', 'const _b = 1; f({ _b });');
+		expectDifferent('const _a = 1; f({ _a }, _a);', 'const _b = 1; f({ _b }, _b);');
 	});
 	it('Feldnamen zählen', () => {
 		expectDifferent('f(a._x)', 'f(a._y)');

@@ -99,11 +99,12 @@ type RandomValues = { readonly [name: string]: (...args: never[]) => unknown; };
 /**
  * Liefert einen Helfer, der eine Eigenschaft für viele zufällige Werte prüft. Seed, Runde und die gezogenen
  * Werte stehen in der Meldung. copies liefert dieselbe Folge noch einmal, je Wert ein gleich gebautes, eigenes
- * Exemplar.
+ * Exemplar. Weniger rounds nur, wenn eine Runde so teuer ist, dass man sie in der Suite merkt.
  */
 export function createPropertyCheck<T extends RandomValues>(
 	createValues: (seed: number) => T,
 	formatValue: (value: never) => string = value => inspect(value, { depth: null }),
+	rounds = 500,
 ) {
 	return reportAtCaller((check: (values: T, copies: T) => boolean) => {
 		const { seed } = propertyRun;
@@ -116,7 +117,7 @@ export function createPropertyCheck<T extends RandomValues>(
 				return value;
 			}])) as unknown as T;
 		const copies = createValues(seed);
-		for (let round = 0; round < 500; round++) {
+		for (let round = 0; round < rounds; round++) {
 			drawnValues = [];
 			if (!check(values, copies)) {
 				const formattedValues = drawnValues.map(value => `\n  ${formatValue(value as never).replace(/\s+/g, ' ')}`);
