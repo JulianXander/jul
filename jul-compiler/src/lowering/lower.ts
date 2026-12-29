@@ -1065,6 +1065,14 @@ function lowerCall(call: ParseFunctionCall, type: CompileTimeType | undefined, p
 		const [loweredName, loweredCallback] = lowerOperands([name, callback], place);
 		return { kind: 'registerTest', type: type, position: call, name: loweredName!, callback: loweredCallback! };
 	}
+	if (isNamedFunction(functionExpression, 'testProperty')) {
+		const { name, callback, settings } = getTestCallArguments(call);
+		if (!name || !callback) {
+			return missing;
+		}
+		const [loweredName, loweredCallback, loweredSettings] = lowerOperands(settings ? [name, callback, settings] : [name, callback], place);
+		return { kind: 'registerProperty', type: type, position: call, name: loweredName!, callback: loweredCallback!, settings: loweredSettings };
+	}
 	return lowerJunction(call, type, place)
 		?? measureCall(call, lowerSelfAppliedType(call, functionExpression, type, place)
 			?? lowerEvaluatedCall(call, functionExpression, type, place), place.file);
@@ -1328,8 +1336,9 @@ function mayRestBeEmpty(rest: ParseParameterField, file: FileContext): boolean {
 }
 
 /**
- * Liest die Laufzeit die Parameterliste? Nur für ein Prädikat in Typposition und für die Zweige einer Verzweigung ohne
- * billigen Test, und dort nur die Typen: Ohne sie bindet sie der Reihe nach, wie ein direkter Aufruf.
+ * Liest die Laufzeit die Parameterliste? Nur für ein Prädikat in Typposition, für die Zweige einer Verzweigung ohne
+ * billigen Test und für den Callback von testProperty, und dort nur die Typen: Ohne sie bindet sie der Reihe nach, wie
+ * ein direkter Aufruf.
  */
 function needsRuntimeParameters(literal: ParseFunctionLiteral): boolean {
 	const { params } = literal;

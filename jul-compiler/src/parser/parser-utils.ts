@@ -480,14 +480,16 @@ export function getTestFunctionName(call: ParseFunctionCall): TestFunctionName |
 }
 
 /**
- * Name- und Callback-Argument eines test- oder testProperty-Aufrufs, siehe getArgumentsByParameter.
+ * Die Argumente eines test- oder testProperty-Aufrufs, siehe getArgumentsByParameter. settings gibt es nur bei
+ * testProperty.
  */
 export function getTestCallArguments(call: ParseFunctionCall): {
 	name: ParseValueExpression | undefined;
 	callback: ParseValueExpression | undefined;
+	settings: ParseValueExpression | undefined;
 } {
-	const [name, callback] = getArgumentsByParameter(call, ['name', 'callback']);
-	return { name: name, callback: callback };
+	const [name, callback, settings] = getArgumentsByParameter(call, ['name', 'callback', 'settings']);
+	return { name: name, callback: callback, settings: settings };
 }
 
 /**

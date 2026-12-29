@@ -3,7 +3,7 @@ import { resolve } from 'path';
 import { pathToFileURL } from 'url';
 import * as runtime from './runtime.js';
 import { _assert, _isOfType, _lazyType, _optionalField, RuntimeType } from './runtime.js';
-import { _catchLoadFailure, _createRandom, _createValueGenerator, _getLoadFailure, _runTests, _shrinkValue, test, TestLocation, TestResult } from './test-runtime.js';
+import { _catchLoadFailure, _createRandom, _createValueGenerator, _getLoadFailure, _runTests, _shrinkValue, test, testProperty, TestLocation, TestResult } from './test-runtime.js';
 import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../test-util.js';
 
 /**
@@ -67,6 +67,12 @@ describe('_runTests', () => {
 			() => test('a', () => undefined, location),
 			[undefined],
 			0);
+	});
+	it('testProperty schlägt fehl, solange es nichts prüft', () => {
+		expectTestRun(
+			() => testProperty('a', () => undefined, undefined, location),
+			['threw Error: testProperty can not be run yet.'],
+			1);
 	});
 	// Geprüft wird nur mit assert, der Rückgabewert zählt nicht.
 	it('ignores-return-value', () => {

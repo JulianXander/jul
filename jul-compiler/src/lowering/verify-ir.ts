@@ -515,6 +515,7 @@ function verifyUntypedExpression(expression: IrExpression, scope: VerifyScope, v
 			}
 			return;
 		case 'registerTest':
+		case 'registerProperty':
 		case 'measured':
 			getOperands(expression).forEach(verify);
 			return;

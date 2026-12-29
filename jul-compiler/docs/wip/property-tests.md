@@ -3,8 +3,8 @@
 Plan, entschieden am 29.12.2026. Es geht um Tests, die JUL-Projekte selbst schreiben, nicht um die
 Property-Tests der Compiler-Suite ([testnetz.md](../testnetz.md)).
 
-**Stand (29.12.2026):** Schritte 1 und 2 fertig. Nächster Schritt: 3. Bis Schritt 4 wird `testProperty` geprüft,
-läuft aber noch nicht.
+**Stand (29.12.2026):** Schritte 1 bis 3 fertig. Nächster Schritt: 4. Bis dahin schlägt jeder `testProperty`-Test
+fehl, statt ungeprüft grün zu sein.
 
 ## Was es wäre
 
@@ -149,7 +149,7 @@ das ein Beweis, ganz ohne Solver. Die Ausgabe sollte beides unterscheiden, etwa 
 ## Festlegungen
 
 - **Einstellungen als optionales drittes Argument**, etwa `[cases = 200 maxListLength = 400]`. Weggelassen
-  gilt der Standard. Nicht in der `jul-config.yaml`: Die Werte sind je Test verschieden.
+  gilt der Standard: 100 Fälle, Listen bis 20 Einträge. Nicht in der `jul-config.yaml`: Die Werte sind je Test verschieden.
 - **Erzeugt werden** Zahlen, `Boolean`, `Text`, `Date`, `Error`, Literale, `Or`, Listen, Tupel, Records
   und Dictionarys.
 - **`And` und `Not`** durch Erzeugen und Verwerfen unpassender Werte. Bleiben zu wenige übrig, ist das ein
@@ -192,9 +192,10 @@ Jeder Schritt beginnt mit den Tests und lässt Suite und `typecheck` grün.
      JUL2706 (kein Parameter), JUL2707 (Parameter ohne Typ oder nicht erzeugbar).
    - Ob ein Typ erzeugbar ist, entscheidet `checker/generatable-type.ts`. Ein Property-Test vergleicht das mit
      dem Generator.
-3. **Emitter:** Die Stelle des Aufrufs wie in `testCallToJs`, hinter den optionalen Einstellungen. Mit
-   Typ am Parameter bleibt die Parameterliste zur Laufzeit erhalten (`needsRuntimeParams`), dort holt sich
-   der Generator die Typen.
+3. **Emitter**, fertig: ein eigener Knoten `registerProperty` in der Zwischendarstellung. Die Stelle des Aufrufs steht
+   als viertes Argument hinter den optionalen Einstellungen. Mit Typ am Parameter bleibt die Parameterliste zur
+   Laufzeit erhalten (`needsRuntimeParameters`), dort holt sich der Generator die Typen. `testProperty` in
+   `test-runtime.ts` registriert den Test, führt ihn aber noch nicht aus. Native Programme lehnen es ab wie `test`.
 4. **Ausführen** in `_runTests`: Startwert je Test aus Seed, Datei und Name, Fälle laufen lassen, beim ersten
    Bruch verkleinern. Ein Kandidat zählt nur, wenn er am selben `assert` scheitert, sonst
    wandert die Suche zu einem anderen Fehler. Nach jedem Fall ist `_takeAssertionViolation` zu leeren.
@@ -222,7 +223,6 @@ Die Schritte 1 bis 4 ergeben die erste nutzbare Fassung, 5 bis 7 sind danach von
 
 ## Offen
 
-- **Standardwerte.** Vorschlag: 100 Fälle, Listen bis 20 Einträge. Vor Schritt 4 festlegen.
 - **Playground:** Der Lauf endet dort nach 3 s. Reicht das mit dem Standard, oder braucht es dort weniger
   Fälle? Bei Schritt 4 messen.
 - **Verworfene Fälle:** ein Mittel für Vorbedingungen, das sie zählt und meldet, wenn kaum welche übrig

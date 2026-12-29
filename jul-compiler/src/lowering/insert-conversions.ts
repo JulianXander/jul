@@ -209,6 +209,13 @@ function convertExpression(expression: IrExpression): IrExpression {
 			return { ...expression, function: convertFunction(expression.function, type) };
 		case 'registerTest':
 			return { ...expression, name: convertExpression(expression.name), callback: convertExpression(expression.callback) };
+		case 'registerProperty':
+			return {
+				...expression,
+				name: convertExpression(expression.name),
+				callback: convertExpression(expression.callback),
+				settings: expression.settings && convertExpression(expression.settings),
+			};
 		case 'assert':
 			return { ...expression, condition: convertExpression(expression.condition), message: convertExpression(expression.message) };
 		case 'record':

@@ -34,6 +34,11 @@ interface RegisteredTest {
 	callback: () => unknown;
 	location: TestLocation | undefined;
 }
+/** Die Einstellungen von testProperty, siehe core-lib.jul. */
+interface PropertySettings {
+	cases?: RuntimeInteger;
+	maxListLength?: RuntimeInteger;
+}
 const registeredTests: RegisteredTest[] = [];
 /**
  * Registriert nur, ausgeführt wird erst über _runTests. Ein Test ist bestanden, wenn der Callback
@@ -53,6 +58,34 @@ export const test = /*#__PURE__*/ _createFunction(
 				name: 'callback',
 				type: _Function
 			},
+		]
+	}
+);
+/**
+ * Registriert einen Test für viele Werte. Die Stelle setzt der Emitter wie bei test, hier als viertes Argument.
+ * Ausführen kann _runTests ihn noch nicht. Er schlägt deshalb fehl, statt ungeprüft grün zu sein.
+ */
+export const testProperty = /*#__PURE__*/ _createFunction(
+	function testProperty(name: string, _callback: Function, _settings: PropertySettings | undefined, location?: TestLocation) {
+		registeredTests.push({
+			name,
+			callback: () => {
+				throw new Error('testProperty can not be run yet.');
+			},
+			location,
+		});
+	},
+	{
+		singleNames: [
+			{
+				name: 'name',
+				type: _Text
+			},
+			{
+				name: 'callback',
+				type: _Function
+			},
+			{ name: 'settings' },
 		]
 	}
 );

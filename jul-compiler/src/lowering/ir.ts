@@ -150,6 +150,14 @@ export type IrExpression = {
 		| { readonly kind: 'native'; readonly name: string; }
 		//#region Tests
 		| { readonly kind: 'registerTest'; readonly position: IrPosition; readonly name: IrExpression; readonly callback: IrExpression; }
+		/** callback trägt seine Parameterliste zur Laufzeit: Aus ihren Typen entstehen die Werte. */
+		| {
+			readonly kind: 'registerProperty';
+			readonly position: IrPosition;
+			readonly name: IrExpression;
+			readonly callback: IrExpression;
+			readonly settings: IrExpression | undefined;
+		}
 		| IrAssert
 		/** Merkt den Wert für die Meldung des umgebenden assert. */
 		| { readonly kind: 'record'; readonly id: number; readonly value: IrExpression; }

@@ -2273,6 +2273,7 @@ var $$m0 = { f };`);
 	it('test und assert ohne eines ihrer Argumente', () => {
 		expectLoweredJs('test(§a§)', 'var $$m0 = undefined;');
 		expectLoweredJs('test(callback = () => [])', 'var $$m0 = undefined;');
+		expectLoweredJs('testProperty(§a§)', 'var $$m0 = undefined;');
 		expectLoweredJs('assert(§a§)', 'var $$m0 = undefined;', false, { assertSource: '' });
 		expectLoweredJs('assert(condition = true)', 'var $$m0 = undefined;', false, { assertSource: '' });
 	});
@@ -2532,8 +2533,10 @@ describe('findIrProblems', () => {
 	it('test und Messinstrument', () => {
 		expectProblems([
 			evaluate({ kind: 'registerTest', type: builtinEmpty, position: position, name: nope, callback: nope }),
+			evaluate({ kind: 'registerProperty', type: builtinEmpty, position: position, name: nope, callback: nope, settings: nope }),
+			evaluate({ kind: 'registerProperty', type: builtinEmpty, position: position, name: one, callback: nope, settings: undefined }),
 			evaluate({ kind: 'measured', type: builtinInteger, measurement: 'copy', site: 'main.jul:1', value: nope }),
-		], ['nope is not a builtin', 'nope is not a builtin', 'nope is not a builtin']);
+		], Array.from({ length: 7 }, () => 'nope is not a builtin'));
 	});
 	//#region Typen
 	it('Variable: Der Wert hat ihren Typ, Never passt überall', () => {

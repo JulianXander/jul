@@ -511,7 +511,16 @@ function expressionToJs(expression: IrExpression, scope: FunctionScope): JsExpre
 			return callJs(useName('test', scope), [
 				expressionToJs(expression.name, scope).js,
 				expressionToJs(expression.callback, scope).js,
-				`{ ${getLocation(expression.position, scope).map(([name, valueJs]) => `${name}: ${valueJs}`).join(', ')} }`,
+				testLocationToJs(expression.position, scope),
+			]);
+		case 'registerProperty':
+			return callJs(useName('testProperty', scope), [
+				expressionToJs(expression.name, scope).js,
+				expressionToJs(expression.callback, scope).js,
+				expression.settings
+					? expressionToJs(expression.settings, scope).js
+					: 'undefined',
+				testLocationToJs(expression.position, scope),
 			]);
 		case 'assert':
 			return assertToJs(expression, scope);
@@ -524,6 +533,11 @@ function expressionToJs(expression: IrExpression, scope: FunctionScope): JsExpre
 		case 'missing':
 			return undefinedJs;
 	}
+}
+
+/** Die Test-Runtime meldet damit, wo der Test steht (TestLocation). */
+function testLocationToJs(position: IrPosition, scope: FunctionScope): string {
+	return `{ ${getLocation(position, scope).map(([name, valueJs]) => `${name}: ${valueJs}`).join(', ')} }`;
 }
 
 type IrImport = Extract<IrExpression, { kind: 'import'; }>;

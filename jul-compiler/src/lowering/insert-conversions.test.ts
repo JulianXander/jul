@@ -13,8 +13,8 @@ import type { IrExpression } from './ir.js';
 import { lowerModule } from './lower.js';
 
 /** Die Typwechsel der Datei als „vorher -> nachher“, in der Reihenfolge der Darstellung, der äußere vor dem inneren */
-const expectConversions = reportAtCaller((code: string, conversions: string[]) => {
-	const parsed = loadFile('main.jul', {}, createInMemoryHost({ 'main.jul': code }), code);
+const expectConversions = reportAtCaller((code: string, conversions: string[], filePath: string = 'main.jul') => {
+	const parsed = loadFile(filePath, {}, createInMemoryHost({ [filePath]: code }), code);
 	expect(parsed.checked?.errors.map(error => error.message)).to.deep.equal([]);
 	expect(findLoweringProblems(parsed, code)).to.deep.equal([]);
 	const found: string[] = [];
@@ -172,5 +172,10 @@ describe('insertConversions', () => {
 			'		[0] => a',
 			'		() => [4 ...a/2]',
 		].join('\n'), ['List([Integer Integer]) -> Or(List([Integer Integer]) [4] [4 Integer Integer])', 'Or([4] [4 Integer Integer]) -> Or(List([Integer Integer]) [4] [4 Integer Integer])']);
+	});
+	it('Einstellungen von testProperty', () => {
+		const f = 'f = (a: Or([] PositiveInteger)) :> PositiveInteger => 1\n';
+		expectConversions(f + 'testProperty(§a§ (b: Integer) => [] [cases = f(2)])', ['1 -> PositiveInteger', 'PositiveInteger -> 1', '2 -> Or(Empty PositiveInteger)'], 'main.test.jul');
+		expectConversions(f + 'testProperty(§a§ (b: Integer) => [])', ['1 -> PositiveInteger'], 'main.test.jul');
 	});
 });

@@ -641,6 +641,7 @@ function expressionToC(expression: IrExpression, body: Body, block: Block): CVal
 		case 'native':
 			throw new UnsupportedError('a function implemented in C');
 		case 'registerTest':
+		case 'registerProperty':
 			throw new UnsupportedError('a test');
 		case 'assert':
 		case 'record':

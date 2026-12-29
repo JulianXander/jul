@@ -48,6 +48,8 @@ export function getOperands(expression: IrExpression): readonly IrExpression[] {
 			return [expression.value];
 		case 'registerTest':
 			return [expression.name, expression.callback];
+		case 'registerProperty':
+			return [expression.name, expression.callback, ...expression.settings ? [expression.settings] : []];
 		case 'assert':
 			return [expression.condition, expression.message];
 	}
@@ -76,6 +78,7 @@ export function hasNoEffect(expression: IrExpression): boolean {
 		case 'call':
 		case 'match':
 		case 'registerTest':
+		case 'registerProperty':
 		case 'assert':
 		case 'record':
 		case 'recordIndex':

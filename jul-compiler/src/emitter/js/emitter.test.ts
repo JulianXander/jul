@@ -1460,6 +1460,60 @@ var $$m0 = test(
 	{ file: 'dummy.test.jul', row: 1, column: 1 },
 );`);
 	});
+	// Der Generator liest die Typen aus der Parameterliste, sie darf beim Callback nie wegfallen.
+	it('testProperty: Parameterliste am Callback, die Stelle hinter den Einstellungen', () => {
+		expectTestEmit('testProperty(§a§ (a: Integer) => log(a))', `let $testProperty1;
+var $$m0 = testProperty(
+	\`a\`,
+	_createFunction(
+		$testProperty1 = (a) => {
+			return log(a);
+		},
+		{singleNames: [{
+			name: 'a',
+			type: Integer,
+		}]},
+	),
+	undefined,
+	{ file: 'dummy.test.jul', row: 1, column: 1 },
+);`);
+	});
+	it('testProperty mit Einstellungen', () => {
+		expectTestEmit('testProperty(§a§ (a: Integer) => [] [cases = 5])', `let $testProperty1;
+var $$m0 = testProperty(
+	\`a\`,
+	_createFunction(
+		$testProperty1 = (a) => {
+			return undefined;
+		},
+		{singleNames: [{
+			name: 'a',
+			type: Integer,
+		}]},
+	),
+	{'cases': 5},
+	{ file: 'dummy.test.jul', row: 1, column: 1 },
+);`);
+	});
+	it('testProperty mit benannten Argumenten und einer Funktion unter einem Namen', () => {
+		expectTestEmit('check = (a: Integer) => []\ntestProperty(settings = [cases = 5] callback = check name = §a§)', `const check = (a) => {
+	return undefined;
+};
+_createFunction(
+	check,
+	{singleNames: [{
+		name: 'a',
+		type: Integer,
+	}]},
+);
+testProperty(
+	\`a\`,
+	check,
+	{'cases': 5},
+	{ file: 'dummy.test.jul', row: 2, column: 1 },
+);
+var $$m0 = { check };`);
+	});
 });
 
 /**
@@ -1551,6 +1605,7 @@ describe('Emitter Runtime-Namen', () => {
 	});
 	it('Testdatei verwendet aus der Test-Runtime nur die benutzten Namen', () => {
 		expectTestRuntimeNames('test(§x§ () => log(1))', ['test']);
+		expectTestRuntimeNames('testProperty(§x§ (a: Integer) => log(a))', ['testProperty']);
 	});
 	it('Testdatei ohne test-Aufruf verwendet die Test-Runtime nicht', () => {
 		expectTestRuntimeNames('x = 1', []);
@@ -2835,6 +2890,10 @@ describe('Emitter mit Fehlern im Code', () => {
 	});
 	it('test ohne Callback', () => {
 		expectValidJs('test(§a§)', 'main.test.jul');
+	});
+	it('testProperty ohne Callback und mit einem, der keine Funktion ist', () => {
+		expectValidJs('testProperty(§a§)', 'main.test.jul');
+		expectValidJs('testProperty(§a§ 5 [cases = ])', 'main.test.jul');
 	});
 	it('import an nicht unterstützter Stelle wird undefined', () => {
 		expect(emitWithErrors('log(import(§./a.jul§))')).to.equal('var $$m0 = log(undefined);');

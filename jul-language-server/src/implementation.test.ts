@@ -91,6 +91,6 @@ describe('getImplementationLocations', () => {
 		const sources = runtimeSourcePaths.map(filePath => ({ filePath: filePath, code: readFileSync(filePath, 'utf8') }));
 		const missing = Object.keys(builtInSymbols)
 			.filter(name => !findRuntimeImplementation(name, sources));
-		expect(missing).to.have.members(['true', 'false', 'import', 'assert', 'testProperty', 'native']);
+		expect(missing).to.have.members(['true', 'false', 'import', 'assert', 'native']);
 	});
 });
