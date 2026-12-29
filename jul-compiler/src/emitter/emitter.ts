@@ -683,7 +683,8 @@ function getStatementRoots(statement: ParseExpression): (ParseExpression | undef
 		roots.push((value.args as { values: ParseListValue[]; } | undefined)?.values[0] as ParseValueExpression | undefined);
 	}
 	if (value?.type === 'functionCall') {
-		roots.push(...getInlinedListCall(value)?.inputs ?? []);
+		// Nur das letzte: Hat der Startwert etwas vorzuziehen, muss die Liste davor schon ausgewertet sein.
+		roots.push(getInlinedListCall(value)?.inputs.at(-1));
 	}
 	return roots;
 }

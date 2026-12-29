@@ -53,6 +53,16 @@ describe('Emitter Vorziehen aus Ausdrücken: Reihenfolge der Auswertung', () => 
 		expect(js, 'Schleife nicht vorgezogen').to.contain('_listOut');
 		expect(run([5, 6])).to.deep.equal({ result: 3, said: [1, 5, 6] });
 	});
+	it('die Liste von aggregate läuft vor einem vorgezogenen Startwert', () => {
+		const { run } = compileWithSay(`f = (say: (value: List(Integer)) :> List(Integer)) =>
+	aggregate(
+		say([1])
+		Integer
+		say([2]).aggregate(Integer 0 (accumulator value) => value)
+		(accumulator value) => accumulator.add(value)
+	)`);
+		expect(run()).to.deep.equal({ result: 3, said: [[1], [2]] });
+	});
 	it('das Argument eines branchings läuft vor den Aufrufen in seinen Armen und nach den Aufrufen davor', () => {
 		const { run } = compileWithSay(`f = (say: (value: Integer) :> Integer) =>
 	add(

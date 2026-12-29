@@ -15,6 +15,7 @@ Language Servers zusammen, `typecheck` und `check-runtime-purity` laufen getrenn
 | Beispieltests | falsches Verhalten in einem bekannten Fall | `node --run test` |
 | Property-Tests | Verstöße gegen eine Regel, die für alle Werte gilt (Typalgebra-Gesetze, JSON hin und zurück, Rechnen), an 500 erzeugten Fällen je Eigenschaft mit festem Seed | in der Suite |
 | Differenztest | ein `branching`, das der Emitter vereinfacht und das anders entscheidet als `_branch` | in der Suite |
+| Auswertungsreihenfolge | Aufrufe, die in anderer Reihenfolge laufen als geschrieben oder obwohl ihr Zweig nicht gewählt ist, an 100 erzeugten Programmen auf beiden Wegen des Emitters (`evaluation-order.test.ts`) | in der Suite |
 | Soundness-Test | ein fehlerfrei geprüftes Programm, dessen Ergebnis nicht zu seinem Typ passt oder das wirft, an 150 erzeugten Programmen | in der Suite |
 | Cache-Prüfung | ein vorläufiges Ergebnis der Typalgebra, das trotzdem gemerkt wurde: Nach jedem Test wird jedes gemerkte neu berechnet (`JUL_VERIFY_RESULT_CACHES` in `test-setup.mjs`). Längenterme vergleicht sie nicht | in der Suite |
 | Checker-Snapshot | geänderte Typen und Meldungen auf `jul-examples` | in der Suite |
@@ -40,7 +41,7 @@ Gate.
 | `npm run soundness` | Passt das Ergebnis fehlerfrei geprüfter Programme zu ihrem Typ? Dieselbe Prüfung wie in der Suite, mit Tausenden Programmen | nach einem Umbau an Checker, Emitter, Runtime oder core-lib, mit mehreren neuen Seeds |
 | `npm run mutate` | Merkt die Suite einen Fehler im Compiler? | nach neuen Tests oder einem Umbau mit `--changed`, sonst als Stichprobe |
 | `npm run compare-emitted -- --against <commit>` | Erzeugt der Compiler noch dasselbe JS wie zum Commit? Über `jul-examples`, die Fixtures von `bench-runtime`, yugioh und erzeugte Programme, Namen von Hilfsvariablen und Klammern zählen nicht | nach einem Umbau am Emitter, der das JS nicht ändern soll. Sonst, um die Änderungen anzusehen |
-| `npm run compare-emitted -- --lowered` | Ergibt der Weg über die Zwischendarstellung (`lowering/`, `ir-to-js.ts`) dasselbe JS wie der direkte, und ist sie in sich stimmig? Je Anweisung auf oberster Ebene, mit der Zahl der noch nicht abgesenkten | nach jeder Änderung an `lowering/`, `ir-to-js.ts` oder am Emitter |
+| `npm run compare-emitted -- --lowered` | Ergibt der Weg über die Zwischendarstellung (`lowering/`, `ir-to-js.ts`) dasselbe JS wie der direkte, und ist sie in sich stimmig? Je Anweisung auf oberster Ebene, mit der Zahl der noch nicht abgesenkten. Die Reihenfolge der Auswertung sieht er nicht, die prüft die Suite | nach jeder Änderung an `lowering/`, `ir-to-js.ts` oder am Emitter |
 | `npm run bench` | Sind Parser, Checker und Emitter auf yugioh langsamer geworden? | vor und nach einem Umbau daran |
 | `npm run bench-runtime` | Ist der erzeugte Code langsamer geworden? | vor und nach einem Umbau an Emitter oder Runtime |
 | `npx tsx scripts/bench-handwritten.ts` | Wie weit ist das erzeugte JS von handgeschriebenem entfernt? Ohne Protokoll, die Zahlen stehen in [sprachvergleich.md](sprachvergleich.md) | nach einem größeren Umbau an Emitter oder Runtime |
