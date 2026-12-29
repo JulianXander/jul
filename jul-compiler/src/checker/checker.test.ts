@@ -13043,3 +13043,76 @@ f = (x: Or([] Source)) =>
 });
 
 //#endregion Köpfe, die die Laufzeit nicht prüfen kann
+
+//#region crash
+
+describe('crash', () => {
+	const head = `Card = [name: Text]
+`;
+	it('Never ist der leere Typ', () => expectLastTypeString('x = (a: Integer) :> Never => crash(§a§)', '(a: Integer) -> Never'));
+	it('nichts passt in Never', () => {
+		expectCheck('a: Never = 1', {
+			errors: [
+				{
+					code: ErrorCode.definitionTypeMismatch,
+					message: 'Definition type mismatch.\nCan not assign 1 to Never.',
+					startRowIndex: 0,
+					startColumnIndex: 0,
+					endRowIndex: 0,
+					endColumnIndex: 12,
+				},
+			],
+		});
+	});
+	it('ein abbrechender Zweig fehlt im Typ der Verzweigung', () => {
+		expectLastTypeString(`${head}f = (card: Or([] Card)) =>
+	card ?
+		[[]] => crash(§keine Karte§)
+		[Card] => 1`, '(card: Or(Empty Card)) -> 1');
+	});
+	it('beweist ein Listenelement', () => {
+		expectCheck(`${head}f = (cards: List(Card) id: PositiveInteger) :> Card =>
+	card = cards.getElement(id)
+	card ?
+		[[]] => crash(§keine Karte§)
+		[Card] => card`);
+	});
+	it('beweist einen Index', () => {
+		expectCheck(`${head}f = (cards: List(Card) id: PositiveInteger card: Card) :> List(Card) =>
+	id ?
+		[And(PositiveInteger Not(GreaterInteger(length(cards))))] => cards.setElement(id card)
+		() => crash(§kein Index§)`);
+	});
+	it('als Wächter vor dem Hauptweg', () => {
+		expectCheck(`f = (a: Or([] Integer)) :> Integer =>
+	a ?
+		[[]] => crash(§leer§)
+	a`);
+	});
+	it('ein gewöhnlicher Wert im selben Zweig passt nicht', () => {
+		const parsed = parseCode(`${head}f = (card: Or([] Card)) :> Card =>
+	card ?
+		[[]] => §keine Karte§
+		[Card] => card`, 'dummy.jul');
+		checkTypes(parsed, {});
+		expect(parsed.checked?.errors.map(error => error.code)).to.deep.equal([ErrorCode.returnTypeMismatch]);
+	});
+	// Der Aufruf ist rein und seine Argumente sind konstant, gefaltet wird er trotzdem nicht: Es gibt keinen Wert.
+	it('ein Aufruf mit konstanten Argumenten bleibt Never', () => {
+		expectLastTypeString('f = () => crash(§immer§)\nx = f()', 'Never');
+	});
+	it('ein konstanter Aufruf, der abbricht, behält den deklarierten Typ', () => {
+		expectLastTypeString(`f = (a: Or([] Integer)) :> Integer =>
+	a ?
+		[[]] => crash(§leer§)
+	a
+x = f([])`, 'Integer');
+	});
+	it('die Meldung ist ein Text', () => {
+		const parsed = parseCode('x = () => crash(1)', 'dummy.jul');
+		checkTypes(parsed, {});
+		expect(parsed.checked?.errors.map(error => error.code)).to.deep.equal([ErrorCode.argumentTypeMismatch]);
+	});
+});
+
+//#endregion crash

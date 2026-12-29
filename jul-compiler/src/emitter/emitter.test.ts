@@ -3392,3 +3392,19 @@ describe('Parametertyp mit früherem Parameter', () => {
 r = f(1 2)`, 2);
 	});
 });
+
+describe('crash', () => {
+	const getOrCrash = `f = (a: Or([] Integer)) :> Integer =>
+	a ?
+		[[]] => crash(§leer§)
+	a
+`;
+	it('der Hauptweg liefert seinen Wert', () => expectValue(`${getOrCrash}r = f(1)`, 1));
+	it('bricht mit der Meldung ab', () => {
+		expect(() => expectValue(`${getOrCrash}r = f([])`, undefined)).to.throw(Error, /^leer$/);
+	});
+	// Rein, aber der Wert wird gebraucht: Der Aufruf darf nicht wegfallen.
+	it('bricht auch als Rückgabewert einer Funktion ab', () => {
+		expect(() => expectValue('f = (a: Integer) => crash(§immer§)\nr = f(1)', undefined)).to.throw(Error, /^immer$/);
+	});
+});

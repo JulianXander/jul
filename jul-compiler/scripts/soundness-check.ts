@@ -9,7 +9,7 @@ import '../src/project/node-host.js';
 import * as runtime from '../src/runtime/runtime.js';
 import { CompileTimeType, createCompileTimeTupleType, ParseExpressionBase } from '../src/syntax-tree.js';
 import { standaloneModule } from '../src/test-util.js';
-import type { TypedValue } from './soundness-programs.js';
+import { crashMessage, TypedValue } from './soundness-programs.js';
 
 /**
  * Die Prüfung des Soundness-Tests: Ein Programm ohne Fehlermeldung ausführen und das Ergebnis gegen den
@@ -237,6 +237,7 @@ export function checkSoundness(code: string, argumentSets: TypedValue[][]): Soun
 	catch (error) {
 		return createExceptionFinding('emitThrows', error);
 	}
+	let calls = 0;
 	let undecided = 0;
 	for (const typedArguments of argumentSets) {
 		const values = typedArguments.map(argument => argument.value);
@@ -246,8 +247,13 @@ export function checkSoundness(code: string, argumentSets: TypedValue[][]): Soun
 			result = f(...values);
 		}
 		catch (error) {
+			// Ein gewollter Abbruch liefert keinen Wert, den der Typ beschreiben müsste.
+			if (error instanceof Error && error.message === crashMessage) {
+				continue;
+			}
 			return createExceptionFinding('runThrows', error, call);
 		}
+		calls++;
 		const argumentsType = createCompileTimeTupleType(typedArguments.map(argument => argument.type));
 		const resultType = dereferenceArgumentTypesNested(functionType, argumentsType, functionType.ReturnType);
 		const answer = fitsType(result, resultType);
@@ -265,7 +271,7 @@ export function checkSoundness(code: string, argumentSets: TypedValue[][]): Soun
 			undecided++;
 		}
 	}
-	return { state: 'sound', calls: argumentSets.length, undecided: undecided };
+	return { state: 'sound', calls: calls, undecided: undecided };
 }
 
 //#endregion Programm prüfen

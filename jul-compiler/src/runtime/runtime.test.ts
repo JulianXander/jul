@@ -9,10 +9,10 @@ import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../
 import { escapeReservedJsVariableName } from '../util.js';
 import * as runtime from './runtime.js';
 import {
-	_assert, _branch, _checkAssume, _checkAssumeTest, _combineObject, _createFunction, _takeAssertionViolation, add, addDate, and, combine$, combineTexts, compareOrdinal, complete, slice, splitText, toLowerCase,
+	_assert, _branch, _checkAssume, _checkAssumeTest, _combineObject, _createFunction, _takeAssertionViolation, add, addDate, and, combine$, combineTexts, compareOrdinal, complete, crash, slice, splitText, toLowerCase,
 	completed$, createStream, getCurrentValue, delay$, divide, equal, findFirstIndex, findLastIndex, flatten, getElement, GreaterInteger, httpTextRequest$, Integer, LessInteger, multiply, or, parseJson, rationalToFloat, removeField, roundUp, floatToInteger, parseInteger, parseFloat,
 	matchRegex, parseRegex, escapeRegex, _createRegex, _tryCreateRegex, setElement, sort, subscribe, subtract, take$, takeUntil$, interval$, toJson, _julTypeSymbol, _optionalField, _Text, Or,
-	_addInteger, _subtractInteger, _multiplyInteger, _toCanonicalInteger, _isInteger, _fromTs, _isOfType, Float, GreaterFloat, LessFloat, divideFloat, addFloat, subtractFloat, multiplyFloat, _checkFloat, length, range, modulo, KeyOf, hasField,
+	_addInteger, _subtractInteger, _multiplyInteger, _toCanonicalInteger, _isInteger, _fromTs, _isOfType, Float, GreaterFloat, LessFloat, divideFloat, addFloat, subtractFloat, multiplyFloat, _checkFloat, length, range, modulo, KeyOf, hasField, Never,
 } from './runtime.js';
 
 /** Der Bruch, wie ihn die Runtime darstellt, unabhängig von der geprüften Rechnung. */
@@ -2867,3 +2867,14 @@ describe('Testabdeckung der Runtime', () => {
 });
 
 //#endregion Testabdeckung
+
+describe('crash', () => {
+	it('wirft mit der Meldung', () => {
+		expect(() => crash('kaputt')).to.throw(Error, /^kaputt$/);
+	});
+	it('kein Wert ist vom Typ Never', () => {
+		expect(_isOfType(undefined, Never)).to.equal(false);
+		expect(_isOfType(1, Never)).to.equal(false);
+		expect(_isOfType([], Never)).to.equal(false);
+	});
+});

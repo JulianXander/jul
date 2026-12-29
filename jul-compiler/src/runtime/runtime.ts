@@ -2220,6 +2220,7 @@ export const Not = /*#__PURE__*/ _createFunction(
 	}
 );
 // TODO Without
+export const Never = /*#__PURE__*/ Not(Any);
 export const TypeOf = /*#__PURE__*/ _createFunction(
 	function TypeOf(value: any): TypeOfType {
 		return {
@@ -3160,6 +3161,19 @@ export const splitText = /*#__PURE__*/ _createFunction(
 export const error = /*#__PURE__*/ _createFunction(
 	function error(message: string) {
 		return new Error(message);
+	},
+	{
+		singleNames: [
+			{
+				name: 'message',
+				type: _Text,
+			},
+		]
+	}
+);
+export const crash = /*#__PURE__*/ _createFunction(
+	function crash(message: string): never {
+		throw new Error(message);
 	},
 	{
 		singleNames: [

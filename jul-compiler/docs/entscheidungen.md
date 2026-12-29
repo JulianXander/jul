@@ -12,12 +12,14 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 
 ## `crash` statt `assume` (29.12.2026)
 
-- **Angenommen, noch nicht umgesetzt.** `crash(message)` bricht das Programm ab und kehrt nie zurück, sein Rückgabetyp ist der leere
+- **Angenommen.** `crash` und `Never` gibt es, `assume` bleibt, bis die letzten Stellen umgestellt sind. `crash(message)` bricht das Programm ab und kehrt nie zurück, sein Rückgabetyp ist der leere
   Typ. Steht es im unmöglichen Zweig einer Verzweigung, beweist der Checker den Typ des Ergebnisses selbst. `assume` entfällt.
 - **Begründung:** `assume` behauptet einen Typ, den ein normaler Build nicht prüft. In JS ergibt ein Irrtum einen falschen Wert, nativ
   falsche Speicherzugriffe. Mit `crash` ist kein Typ mehr unbewiesen, ein Irrtum endet mit einer Meldung. Rust (`panic!`) und Roc
   (`crash`) machen es genauso.
 - **Nur für Programmierfehler.** Ein erwartbarer Fehler bleibt ein `Error`-Wert.
+- **Kosten:** Geprüft wird in jedem Build, soweit der Typ den Fall offen lässt. Gegen Empty ist das ein Vergleich, gegen `Any` der ganze
+  Wert. In der KI-Suche von yugioh (`memoizeSearch`, der `GameState` je Knoten) dauert ein Durchgang damit 7,5 statt 1,8 s.
 - **Verworfen: ganz ohne Abbruch.** Der unmögliche Fall wandert in den Rückgabetyp. In yugioh müssten 156 Aufrufer von `getGameCard`
   ihn behandeln, meist ohne sinnvolle Antwort.
 - **Verworfen: `expect(value Type)`,** eine immer geprüfte Umwandlung. Sie verhält sich gleich, braucht aber eine Sonderregel im

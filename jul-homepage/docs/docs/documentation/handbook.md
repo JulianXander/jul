@@ -1232,6 +1232,26 @@ parse = (text: Text) => parseFloat(text) ?
 	(n: Float) => n
 ```
 
+#### crash
+
+`crash` bricht das Programm mit einer Meldung ab. Es ist für Fälle da, die nur durch einen Fehler im Programm
+eintreten können. Ein Fehler, mit dem zu rechnen ist, wird als `Error` zurückgegeben.
+
+```
+Card = [name: Text]
+getCard = (cards: List(Card) id: PositiveInteger) :> Card =>
+	card = cards.getElement(id)
+	card ?
+		[[]] => crash(§Ungültige Karten-Id§)
+		[Card] => card
+```
+
+`crash` kehrt nie zurück, sein Rückgabetyp ist `Never`, der Typ ohne Werte. Der Typ einer Verzweigung enthält
+deshalb nur die übrigen Zweige, hier `Card`.
+
+`crash` ist rein (`->`): Wird das Ergebnis eines Aufrufs nicht verwendet, kann der Aufruf entfallen. In `jul test`
+schlägt ein Test fehl, der `crash` erreicht.
+
 ### Date
 
 ## Container

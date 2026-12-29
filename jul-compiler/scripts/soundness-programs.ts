@@ -22,6 +22,10 @@ import { createRandom } from '../src/test-util.js';
  * er wirklich passt, entscheidet der Checker: Ein Programm mit Fehler wird verworfen.
  */
 
+/** Die Meldung, mit der ein erzeugtes Programm gewollt abbricht. */
+export const crashMessage = 'crash';
+const crashCode = `crash(§${crashMessage}§)`;
+
 //#region Typen
 
 /** Ein Laufzeitwert und der Typ, der genau ihn beschreibt. */
@@ -607,6 +611,8 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		}
 		const path = createPath(pick(parameters));
 		const choices = getChoices(path.kind);
+		// Ein abbrechender Zweig fehlt im Ergebnistyp, der andere muss dann allein stimmen.
+		const crashingBranch = chance(0.15) ? pick(['head', 'rest']) : undefined;
 		const head = choices.length && chance(0.75)
 			? pick(choices)
 			: createType(1);
@@ -616,10 +622,10 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 			: variables;
 		return [
 			`${prefix}${path.code} ?`,
-			`\t[${isNegated ? `Not(${head.code})` : head.code}] => ${createResult(isNegated ? variables : narrow(head.kind))}`,
+			`\t[${isNegated ? `Not(${head.code})` : head.code}] => ${crashingBranch === 'head' ? crashCode : createResult(isNegated ? variables : narrow(head.kind))}`,
 			...isGuard
 				? []
-				: [`\t() => ${createResult(narrow(choices.find(choice => choice !== head)?.kind))}`],
+				: [`\t() => ${crashingBranch === 'rest' ? crashCode : createResult(narrow(choices.find(choice => choice !== head)?.kind))}`],
 		];
 	}
 

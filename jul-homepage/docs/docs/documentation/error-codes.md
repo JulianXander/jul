@@ -1810,8 +1810,7 @@ f = [Integer] => 0   # gemeint war das
 ```
 
 Gemeldet wird nur, wenn der Typ bewohnt ist. `Never` fällt nicht darunter, denn dort gibt es keinen
-Wert, der die Regel verletzen könnte — und schreiben lässt sich `Never` ohnehin nicht, es entsteht
-nur aus Typarithmetik.
+Wert, der die Regel verletzen könnte.
 
 ### JUL5004 — Spread in einem Dictionary-Typ ist kein Dictionary-Typ {#jul5004}
 

@@ -226,6 +226,8 @@ function getBuiltinRuntimeType(type: CompileTimeType): unknown | undefined {
 			return runtime.Any;
 		case 'empty':
 			return runtime.Empty;
+		case 'never':
+			return runtime.Never;
 		case 'boolean':
 			return runtime._Boolean;
 		case 'integer':

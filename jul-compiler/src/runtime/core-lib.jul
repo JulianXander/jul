@@ -75,6 +75,8 @@ TypeOf = native(
 )
 # The type that only contains the empty literal [].
 Empty = native(Type §Empty§)
+# Der leere Typ, kein Wert gehört dazu. Als Rückgabetyp: Die Funktion kehrt nie zurück, wie crash.
+Never = native(Type §Never§)
 # true or false
 Boolean = native(Type §_Boolean§)
 #region Number
@@ -153,6 +155,18 @@ error = native(
 	(message: Text) -> Error
 	js§
 		(message) => new Error(message)
+	§
+)
+# Bricht das Programm mit der gegebenen Meldung ab, in jedem Build. Für einen Fall, der nur durch einen Fehler im
+# Programm eintreten kann. Ein Fehler, mit dem zu rechnen ist, ist ein Rückgabewert, siehe error.
+# Steht der Aufruf in einem Zweig einer Verzweigung, bleibt der Typ der anderen Zweige übrig.
+# Rein: Ein Aufruf, dessen Ergebnis niemand verwendet, kann entfallen.
+crash = native(
+	(message: Text) -> Never
+	js§
+		(message) => {
+			throw new Error(message);
+		}
 	§
 )
 # Ein Regex-Pattern ohne Flags, geschrieben als regex§…§ oder erzeugt mit parseRegex und escapeRegex.

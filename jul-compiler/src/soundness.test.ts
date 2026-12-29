@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 
 import { checkSoundness, fitsType, SoundnessResult } from '../scripts/soundness-check.js';
-import { createProgramGenerator, programToCode, TypedValue } from '../scripts/soundness-programs.js';
+import { crashMessage, createProgramGenerator, programToCode, TypedValue } from '../scripts/soundness-programs.js';
 import { createNormalizedUnionType } from './checker/type-algebra.js';
 import {
 	builtinEmpty,
@@ -49,6 +49,16 @@ describe('Soundness', () => {
 		});
 		it('findet eine Exception zur Laufzeit', () => {
 			expectState('g = native((x: Integer) -> Integer js§(x) => x.a.b§)\nf = (p: Integer) => g(p)', 'found', [[one]]);
+		});
+	});
+
+	describe('Abbruch mit crash', () => {
+		const one: TypedValue = { value: 1, type: createIntegerLiteral(1n) };
+		it('ein gewollter Abbruch ist kein Fund und zählt nicht als geprüfter Aufruf', () => {
+			expect(checkSoundness(`f = (p: Integer) => crash(§${crashMessage}§)`, [[one]])).to.deep.equal({ state: 'sound', calls: 0, undecided: 0 });
+		});
+		it('ein anderer Abbruch ist einer', () => {
+			expect(checkSoundness('f = (p: Integer) => crash(§anders§)', [[one]]).state).to.equal('found');
 		});
 	});
 
