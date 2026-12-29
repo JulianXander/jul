@@ -10,6 +10,19 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Float und Error in nativen Programmen (29.12.2026)
+
+- **Angenommen** (umgesetzt, `emitter/c/`, `runtime.c`). Ein Float ist ein `double`, ein Error ein Objekt mit seiner Meldung.
+- **Derselbe Wert, dieselbe Kennung:** Steht ein Float in einem Wert mit Kennung (`Any`, Liste, Union), trägt eine ganze Zahl bis ±(2^53 − 1)
+  die Kennung von Integer. `equal`, Literale und Verzweigungen brauchen dann keinen Sonderfall für `1` und `1f`
+  ([integer-darstellung.md](integer-darstellung.md)). Verworfen: Float behält seine Kennung, dann müsste jeder Vergleich beide Fälle kennen.
+- **Auf Überlauf geprüft wird nur, wenn der Typ Error zulässt.** Schließt der Bereich der Operanden ihn aus, bleibt die nackte Rechnung.
+- **Jede Rechnung rundet einzeln** (`FP_CONTRACT OFF`). Sonst fasste C Multiplikation und Addition auf ARM zusammen, und das Ergebnis hinge vom
+  Prozessor ab.
+- **Als Text dieselben Ziffern wie in JS:** so wenige, wie den Float eindeutig machen. `compare-native` vergleicht das mit zufälligen Zahlen.
+- **Eine Verzweigung ohne passenden Zweig liefert auch nativ einen Error,** wie es der Checker sagt. Die Zwischendarstellung nannte den Typ `Never`,
+  das native Programm brach deshalb ab.
+
 ## Funktionen als Wert in nativen Programmen (29.12.2026)
 
 - **Angenommen** (umgesetzt, `emitter/c/`, `runtime.c`). Ein Funktionswert ist ein Objekt mit Referenzzählung: ein Zeiger auf den Code und

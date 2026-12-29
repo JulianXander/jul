@@ -1,0 +1,96 @@
+# Verhindert, dass der Compiler schon alles ausrechnet
+read = (value: Float) ~> Float =>
+	log(§read§)
+	value
+half = read(0.5f)
+one = read(1f)
+show = (value: Or(Float Error)) =>
+	value ?
+		[Error] => value/message
+		() => §§(value)§
+
+parse = (text: Text) =>
+	value = parseFloat(text)
+	value ?
+		[Error] => crash(value/message)
+		() => value
+large = parse(§1e300§)
+
+# Rechnen
+log(show(addFloat(half one 0.25f)) show(half.subtractFloat(one)) show(multiplyFloat(half 3f half)) show(one.divideFloat(3f)))
+log(show(multiplyFloat(large large)) show(large.divideFloat(parse(§1e-10§))) show(addFloat(large large)))
+unit = (value: And(Float Not(LessFloat(0f)) Not(GreaterFloat(1f)))) => value.addFloat(0.5f).multiplyFloat(2f)
+log(unit(0.25f) unit(1f))
+log(maxFloat(half one -3f) greaterFloat(half one) greaterFloat(one half))
+log(rationalToFloat(3) floatToInteger(half §up§) floatToInteger(half §down§))
+round = (value: Float) => [
+	floatToInteger(value §down§)
+	floatToInteger(value §up§)
+	floatToInteger(value §towardZero§)
+	floatToInteger(value §nearest§)
+]
+log(round(half) round(read(-0.5f)) round(read(2.5f)) round(read(-2.5f)) round(read(0.49999999999999994f)) round(read(9007199254740994f)))
+
+# Ein ganzzahliger Float ist derselbe Wert wie der Integer.
+same = (first: Any second: Any) => equal(first second)
+log(same(one 1) same(half 0.5f) same(half one) same([one] [1]) same(read(9007199254740992f) 9007199254740992))
+mixed = [half one 7 §x§]
+log(mixed mixed.map((value) => value.equal(1)))
+sumAll = [half one 2f].aggregate(
+	Or(Float Error)
+	0f
+	(accumulator value) =>
+		accumulator ?
+			[Error] => accumulator
+			(sum) => sum.addFloat(value)
+)
+log(show(sumAll))
+
+# Verzweigen
+describe = (value: Or([] Float Text)) =>
+	value ?
+		[[]] => §Empty§
+		[Float] => §Float §(value)§
+		() => §Text §(value)§
+log(describe([]) describe(half) describe(one) describe(§1§))
+range3 = (value: Float) =>
+	value ?
+		[GreaterFloat(1f)] => §groß§
+		[1f] => §eins§
+		[0.5f] => §halb§
+		[LessFloat(-1f)] => §sehr klein§
+		() => §klein§
+log(range3(half) range3(one) range3(read(1.5f)) range3(read(-3f)) range3(read(0f)))
+boundOrText = (value: Or(Text Float)) =>
+	value ?
+		[GreaterFloat(0.75f)] => §groß§
+		() => §sonst§
+log(boundOrText(half) boundOrText(one) boundOrText(§9§))
+
+# Als Text wie in JavaScript: so kurz wie möglich, aber eindeutig
+texts = (values: List(Float)) => values.map((value) => §§(value)§)
+log(texts([half one -1.5f 0.1f 0.30000000000000004f 100f 123456789.125f 0.000001f]))
+exact = (values: List(Text)) => values.map((value) => show(parseFloat(value)))
+log(exact([§1e20§ §1e21§ §1.5e21§ §123456789012345680000§ §9007199254740993§]))
+log(exact([§0.0000001§ §0.00000123456§ §-1.25e-9§]))
+log(exact([§5e-324§ §2.2250738585072014e-308§ §1.7976931348623157e308§ §4.450147717014403e-308§]))
+log(half -2.5f [half] [a = half] parse(§1e25§) parse(§9007199254740992§))
+
+# Lesen
+log(exact([§1.5§ § 2 § §-.5§ §5.§ §1e3§ §+7§ §§ § § §x§]))
+log(exact([§1e400§ §Infinity§ §NaN§ §0x1F§ §0b101§ §0o17§ §-0x1§ §1e§ §1.2.3§ §.§]))
+log(exact([§0x20000000000001§ §0x20000000000003§ §1_0§ §1e-400§ §0x§ §0.1e1§ §1 2§]))
+integerOrMessage = (text: Text) =>
+	integer = parseInteger(text)
+	integer ?
+		[Error] => integer/message
+		() => integer
+log([§12§ §-7§ §-0§ §007§ §§ §1.5§ § 1§ §9007199254740993§ §-9223372036854775808§ §-§].map((value) => integerOrMessage(value)))
+
+# Fehler als Wert
+failed = error(§kaputt§)
+log(failed/message equal(failed error(§kaputt§)) equal(failed error(§x§)) same(failed §kaputt§))
+errors = [failed error(§a§)]
+log(errors.map((value) => value/message))
+halve = (value: Float) => value.divideFloat(2f)
+log([one 3f].map(halve).map(show))

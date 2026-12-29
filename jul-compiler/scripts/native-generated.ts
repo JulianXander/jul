@@ -1,7 +1,6 @@
 import { spawnSync } from 'child_process';
 import { mkdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
-import { inspect } from 'util';
 import { getFileCheckResult } from '../src/checker/check-result.js';
 import type { ParsedDocuments } from '../src/checker/checker.js';
 import { setFunctionLiteralToJs } from '../src/checker/constant-folding.js';
@@ -14,6 +13,7 @@ import '../src/project/node-host.js';
 import { createInMemoryHost, loadFile } from '../src/project/project-loader.js';
 import * as runtime from '../src/runtime/runtime.js';
 import { standaloneModule } from '../src/test-util.js';
+import { isRecord, valuesToLine } from './native-log.js';
 import { valueToText } from './soundness-check.js';
 import { createProgramGenerator, programToCode } from './soundness-programs.js';
 
@@ -46,11 +46,18 @@ export interface GeneratedComparison {
 const callsPerProgram = 6;
 const runtimeNames = Object.keys(runtime);
 
-/** Wie jul_log in runtime.c */
-function valuesToLine(values: readonly unknown[]): string {
-	return values.map(value => typeof value === 'string'
-		? value
-		: inspect(value, { breakLength: Infinity, compact: true, depth: Infinity, maxArrayLength: null, maxStringLength: null })).join(' ');
+/** Ein Argument als JUL-Code. Als Wert sieht ein Float aus wie ein Bruch oder ein großer Integer. */
+function valueToCode(value: unknown): string {
+	if (typeof value === 'number' && !Number.isSafeInteger(value)) {
+		return Number.isInteger(value)
+			? `${BigInt(value)}f`
+			: `${value}f`;
+	}
+	return Array.isArray(value)
+		? `[${value.map(valueToCode).join(' ')}]`
+		: isRecord(value)
+			? `[${Object.entries(value).map(([name, field]) => `${name} = ${valueToCode(field)}`).join(' ')}]`
+			: valueToText(value);
 }
 
 /** Die Ausgabe in JS. Ein Abbruch steht mit seiner Meldung am Ende, wie nativ. */
@@ -113,10 +120,15 @@ function combinePrograms(programs: readonly ComparedProgram[]): string {
 	].join('\n');
 }
 
+/** Welchen Wert eine Verzweigung ohne passenden Zweig in ihrer Meldung nennt, schreibt JS anders: Ein Dictionary ist dort [object Object]. */
+function hideUnmatchedValues(output: string): string {
+	return output.replaceAll(/\[Error: .*? did not match any branch\]/g, '[Error: … did not match any branch]');
+}
+
 /** JS stellt Felder, deren Schlüssel wie eine Zahl aussieht, nach vorn. Dann zählt nur, dass dieselben Zeichen dastehen. */
 function isSameOutput(expected: string, actual: string): boolean {
 	const sort = (text: string): string => [...text].sort().join('');
-	return expected === actual
+	return hideUnmatchedValues(expected) === hideUnmatchedValues(actual)
 		|| (/'-?\d+':/.test(expected) && sort(expected) === sort(actual));
 }
 
@@ -134,7 +146,7 @@ export function compareGenerated(seed: number, seconds: number, folderPath: stri
 	while (performance.now() < end) {
 		const generated = createProgram();
 		const calls = generated.argumentSets.slice(0, callsPerProgram)
-			.map(args => `log(f(${args.map(({ value }) => valueToText(value)).join(' ')}))`);
+			.map(args => `log(f(${args.map(({ value }) => valueToCode(value)).join(' ')}))`);
 		const code = [programToCode(generated), ...calls].join('\n');
 		const { isValid, program, exception } = createComparedProgram(code);
 		if (isValid) {

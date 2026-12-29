@@ -125,14 +125,27 @@ describe('createNativeProgram', () => {
 		expectUnsupported('Point = [x: Integer]\nlog(Point)', ['2: The type \'Point\' as a value']);
 	});
 
+	it('Eine Float-Rechnung prüft nur auf Überlauf, wenn ihr Typ Error zulässt', () => {
+		const getAddition = (type: string): string | undefined => /^\t*.* = (.* \+ .*);$/m.exec(getC(`f = (a: ${type}) => a.addFloat(a)\nlog(equal(f(0.5f) 1))`))?.[1];
+		expect(getAddition('Float')).to.match(/^jul_check_float\(a_\d+ \+ a_\d+\)$/);
+		expect(getAddition('And(Float GreaterFloat(0f) LessFloat(1f))')).to.match(/^a_\d+ \+ a_\d+$/);
+	});
+	it('Ein ganzzahliger Float wechselt zwischen den Darstellungen von Integer und Float', () => {
+		const c = getC('f = (a: Float) => a.greaterFloat(2f)\nlog(f(1f))');
+		expect(c).to.match(/^static bool f_\d+\(double a_\d+\);$/m);
+		expect(c).to.contain('(jul_untag_float(jul_tag_integer(INT64_C(1))))');
+	});
+	it('Trifft kein Zweig, entsteht ein Error', () => {
+		expect(getC('f = (a: Integer) =>\n\ta ?\n\t\t[1] => 5\nlog(f(1))')).to.contain(' = jul_no_branch_matched(');
+	});
 	it('Ein Integer mit mehr als 64 Bit', () => {
 		expectUnsupported('log(9223372036854775808)', ['1: The integer 9223372036854775808 outside of 64 bits']);
 	});
 	it('Jede Stelle wird gemeldet, eine Folge daraus nicht', () => {
-		expectUnsupported('a = 0.5f\nlog(a)\nlog(1.5f)', ['1: A Float', '3: A Float']);
+		expectUnsupported('a = 0.5\nlog(a)\nlog(1.5)', ['1: A fraction', '3: A fraction']);
 	});
 	it('Die Meldung steht in der Funktion, die etwas nicht kann', () => {
-		expectUnsupported('f = (a: Integer) =>\n\tb = [a 0.5f]\n\tb/1\nlog(f(1))', ['2: A Float']);
+		expectUnsupported('f = (a: Integer) =>\n\tb = [a 0.5]\n\tb/1\nlog(f(1))', ['2: A fraction']);
 	});
 	it('Eine Funktion wird erst als Wert zum Objekt, einmal im Programm', () => {
 		const definitions = 'f = (value: Integer) :> Integer => value\ncall = (g: (value: Integer) :> Integer) => g(1)\n';

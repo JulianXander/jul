@@ -5,6 +5,8 @@ import { getResultType, getSingleParameterTypes } from '../../lowering/value-typ
 import { builtins, typeArgumentIndexes } from './c-builtins.js';
 import { AlreadyReportedError, UnsupportedError } from './unsupported.js';
 import {
+	canBePartOfText,
+	canChangeRepresentation,
 	convertTo,
 	type CValue,
 	declarationToC,
@@ -516,8 +518,16 @@ function expressionToC(expression: IrExpression, body: Body, block: Block): CVal
 			}
 			return value;
 		}
-		case 'convert':
-			return convertTo(expressionToC(expression.value, body, block), getRepresentation(expression.type));
+		case 'convert': {
+			const value = expressionToC(expression.value, body, block);
+			const target = getRepresentation(expression.type);
+			if (!canChangeRepresentation(value.representation, target)) {
+				// Kein Wert hat beide Typen, das Programm kommt hier nicht an: das Ergebnis von findFirst mit einem Prädikat, das nie zutrifft.
+				block.add('jul_unreachable();');
+				return { c: '', representation: 'never' };
+			}
+			return convertTo(value, target);
+		}
 		case 'builtin':
 			return builtinFunctionToC(expression.name, expression.type, program);
 		case 'call':
@@ -551,10 +561,14 @@ function expressionToC(expression: IrExpression, body: Body, block: Block): CVal
 		}
 		case 'test':
 			return { c: testToC(expression.test, expressionToC(expression.value, body, block), program), representation: 'boolean' };
-		case 'unmatched':
-			expressionToC(expression.value, body, block);
-			block.add('jul_no_branch_matched();');
-			return { c: '', representation: 'never' };
+		case 'unmatched': {
+			const value = expressionToC(expression.value, body, block);
+			if (getRepresentation(expression.type) === 'never') {
+				block.add('jul_unreachable();');
+				return { c: '', representation: 'never' };
+			}
+			return addResult({ c: `jul_no_branch_matched(${withRepresentation(value, 'tagged')})`, representation: 'error' }, program, block);
+		}
 		case 'function':
 			return functionValueToC(expression.function, undefined, body, block);
 		case 'fraction':
@@ -626,8 +640,16 @@ function constantToC(value: undefined | boolean | bigint | number): CValue {
 			if (Number.isSafeInteger(value)) {
 				return { c: integerToC(BigInt(value)), representation: 'integer' };
 			}
-			throw new UnsupportedError('a Float');
+			return { c: floatToC(value), representation: 'float' };
 	}
+}
+
+/** Die kürzeste Schreibweise, die JS wieder als denselben Wert läse, liest auch C so. */
+function floatToC(value: number): string {
+	const text = String(value);
+	return /[.e]/.test(text)
+		? text
+		: `${text}.0`;
 }
 
 function integerToC(value: bigint): string {
@@ -647,17 +669,12 @@ function textToC(parts: readonly (string | IrExpression)[], body: Body, block: B
 		return textLiteralToC(first, program);
 	}
 	const partsC = parts.map(part => {
-		const value = typeof part === 'string'
-			? textLiteralToC(part, program)
-			: expressionToC(part, body, block);
-		switch (value.representation) {
-			case 'text':
-			case 'integer':
-			case 'never':
-				return withRepresentation(value, 'tagged');
-			default:
-				throw new UnsupportedError('a value other than Text or Integer inside of a text');
+		if (typeof part !== 'string' && !canBePartOfText(part.type)) {
+			throw new UnsupportedError('a value other than a Text, an Integer or a Float inside of a text');
 		}
+		return withRepresentation(typeof part === 'string'
+			? textLiteralToC(part, program)
+			: expressionToC(part, body, block), 'tagged');
 	});
 	return addResult({ c: `jul_join_texts((JulValue[]){${partsC.join(', ')}}, ${partsC.length}, NULL)`, representation: 'text' }, program, block);
 }
@@ -725,7 +742,7 @@ function callToC({ type, callee, arguments: args }: Extract<IrExpression, { kind
 		const typeArgumentIndex = typeArgumentIndexes[callee.name];
 		const result = builtin(args.map((argument, index) => index === typeArgumentIndex
 			? emptyValue
-			: expressionToC(argument as IrExpression, body, block)));
+			: expressionToC(argument as IrExpression, body, block)), () => getRepresentation(type));
 		const value = result.isBorrowed
 			? addBorrowed(result, program, block)
 			: addResult(result, program, block);
@@ -909,7 +926,8 @@ function builtinFunctionToC(name: string, type: IrExpression['type'], program: P
 			false,
 			program,
 			block);
-		const result = builtin(parameters);
+		// Jeder Aufruf kann einen anderen Typ haben, hier gilt der allgemeinste.
+		const result = builtin(parameters, () => 'tagged');
 		if (result.isBorrowed) {
 			block.add(`return ${takeOwnership(result, 'tagged')};`);
 		}
@@ -942,19 +960,20 @@ function testToC(test: BranchTest, value: CValue, program: Program): string {
 		case 'never':
 			return 'false';
 		case 'valueKind':
-			return valueKindsTestToC(test.kinds, value);
+			return valueKindsTestToC(test.kinds, test.otherKinds, value);
 		case 'literal':
 			return literalTestToC(test.value, value, program);
 		case 'literals':
 			return anyOf(test.values.map(literal => literalTestToC(literal, value, program)));
 		case 'bound': {
-			if (typeof test.value !== 'bigint') {
-				throw new UnsupportedError('a comparison with a Float');
+			const { family, relation, value: bound } = test;
+			if (!['tagged', 'integer', 'float'].includes(value.representation)) {
+				return 'false';
 			}
-			const integerC = scalarOf(value, 'integer');
-			return integerC === undefined
-				? 'false'
-				: bothOf(hasRepresentation(value, 'integer'), `${integerC} ${test.relation === 'greater' ? '>' : '<'} ${integerToC(test.value)}`);
+			const compareC = `${withRepresentation(value, family)} ${relation === 'greater' ? '>' : '<'} ${withRepresentation(constantToC(bound as bigint | number), family)}`;
+			return test.guarded
+				? bothOf(valueKindsTestToC(family === 'integer' ? numberKinds : ['number'], [], value), compareC)
+				: compareC;
 		}
 		case 'not': {
 			const testC = testToC(test.test, value, program);
@@ -971,7 +990,8 @@ function testToC(test: BranchTest, value: CValue, program: Program): string {
 	}
 }
 
-function valueKindsTestToC(kinds: readonly ValueKind[], value: CValue): string {
+/** otherKinds: Sonst ist der Wert von einer dieser Arten. */
+function valueKindsTestToC(kinds: readonly ValueKind[], otherKinds: readonly ValueKind[], value: CValue): string {
 	const tests = kinds.filter(kind => !numberKinds.includes(kind)).map(kind => {
 		switch (kind) {
 			case 'empty':
@@ -980,20 +1000,28 @@ function valueKindsTestToC(kinds: readonly ValueKind[], value: CValue): string {
 			case 'list':
 			case 'dictionary':
 			case 'function':
+			case 'error':
 				return hasRepresentation(value, kind);
 			default:
 				// Einen solchen Wert kann das Programm nicht erzeugen.
 				return 'false';
 		}
 	});
-	const requiredNumberKinds = numberKinds.filter(kind => kinds.includes(kind));
-	if (requiredNumberKinds.length === numberKinds.length) {
-		tests.push(hasRepresentation(value, 'integer'));
-	}
-	else if (requiredNumberKinds.length) {
-		throw new UnsupportedError('a distinction between Integer and Float');
+	if (kinds.some(kind => numberKinds.includes(kind))) {
+		tests.push(numberTestToC(kinds, otherKinds, value));
 	}
 	return anyOf(tests);
+}
+
+function numberTestToC(kinds: readonly ValueKind[], otherKinds: readonly ValueKind[], value: CValue): string {
+	const { representation } = value;
+	if (!['tagged', 'integer', 'float'].includes(representation)) {
+		return 'false';
+	}
+	if (!otherKinds.some(kind => numberKinds.includes(kind))) {
+		return anyOf([hasRepresentation(value, 'integer'), hasRepresentation(value, 'float')]);
+	}
+	return `${kinds.includes('number') ? 'jul_is_float' : 'jul_is_large_integer'}(${withRepresentation(value, 'tagged')})`;
 }
 
 function literalTestToC(literal: LiteralValue | undefined, value: CValue, program: Program): string {
@@ -1001,6 +1029,9 @@ function literalTestToC(literal: LiteralValue | undefined, value: CValue, progra
 		? textLiteralToC(literal, program)
 		: constantToC(literal);
 	const representation = constant.representation as UntaggedRepresentation;
+	if (representation === 'integer' && value.representation === 'float') {
+		return `${value.c} == ${Number(literal)}.0`;
+	}
 	const scalarC = scalarOf(value, representation);
 	return scalarC === undefined
 		? 'false'
@@ -1024,7 +1055,7 @@ function bothOf(first: string, second: string): string {
 			? second
 			: second === 'true'
 				? first
-				: `${first} && ${second}`;
+				: [first, second].map(test => test.includes(' || ') ? `(${test})` : test).join(' && ');
 }
 
 function hasRepresentation(value: CValue, representation: UntaggedRepresentation): string {
@@ -1038,7 +1069,7 @@ function scalarOf(value: CValue, representation: UntaggedRepresentation): string
 	return value.representation === 'tagged'
 		? representation === 'empty'
 			? 'JUL_EMPTY'
-			: `${value.c}.value.${representation}`
+			: `${value.c}.value.${representation === 'float' ? 'floating' : representation}`
 		: value.representation === representation
 			? value.c
 			: undefined;

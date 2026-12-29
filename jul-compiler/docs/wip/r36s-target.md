@@ -1,7 +1,7 @@
 # Plan: Kompilieren für den R36S (ArkOS)
 
 Angelegt am 29.12.2026. **Stand:** Schritt 3 bis auf die Bibliotheken je Ziel und Schritt 4 sind umgesetzt (`src/emitter/c/`, `runtime.c`). Schritt 1
-steht aus, er braucht das Gerät. Von Schritt 5 gibt es Texte, Listen, Dictionaries und Funktionen als Wert mit Referenzzählung.
+steht aus, er braucht das Gerät. Von Schritt 5 gibt es Texte, Listen, Dictionaries, Funktionen als Wert und Errors mit Referenzzählung, dazu Float.
 
 **Ziel:** `jul` baut aus einem JUL-Projekt ein natives Programm, das auf dem R36S aus dem Menü „Ports“ startet, ein Bild
 zeigt und auf die Tasten reagiert.
@@ -63,7 +63,8 @@ Jeder Schritt endet mit etwas, das läuft.
    - Der Soundness-Generator läuft gegen beide Ziele und vergleicht die Ausgaben, dazu eine Zählung nicht freigegebener Objekte (erledigt).
    - Funktionen als Wert und alle Funktionen der core-lib mit Callback über Listen und Dictionaries (erledigt). Eine core-lib-Funktion mit beliebig
      vielen Argumenten (`add`, `log`) geht noch nicht als Wert.
-   - Als Nächstes Float, dann große Integer, Brüche.
+   - Float und Error (erledigt), mit `parseFloat`, `parseInteger` und `floatToInteger`.
+   - Als Nächstes große Integer, dann Brüche.
    - Ganze Importe (`.json`, `.yaml`): in yugioh die häufigste Lücke nach den Tests und `.ts`-Importen.
    - Zu messen an `engine-bench`: ob große Dictionaries einen Index über ihre Schlüssel brauchen (gesucht wird linear) und ob sich ein nur
      einmal benutzter Wert ändern statt kopieren lässt.

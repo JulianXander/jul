@@ -1,6 +1,6 @@
 import { type BranchTest, getBranchDispatch } from '../checker/branch-dispatch.js';
 import { type CheckResult, getCalledParameterNames, getTypeInfo } from '../checker/check-result.js';
-import { resolveAlias, typesOverlap } from '../checker/type-algebra.js';
+import { getErasedType, resolveAlias, typesOverlap, upperBoundsFit } from '../checker/type-algebra.js';
 import { getAssertCallArguments, getCheckedEscapableName, getJunction, getTestCallArguments, julHasDefaultExport } from '../parser/parser-utils.js';
 import { getPathFromImport, isImportFunction, isImportFunctionCall, isNamedFunction, isNativeDefinition } from '../parser/parser.js';
 import * as runtime from '../runtime/runtime.js';
@@ -8,6 +8,7 @@ import {
 	builtinAny,
 	builtinBoolean,
 	builtinEmpty,
+	builtinError,
 	builtinNever,
 	createCompileTimeFunctionType,
 	createCompileTimeListType,
@@ -569,6 +570,11 @@ function getBranchingCompound(branching: ParseBranching, file: FileContext): Com
 	}
 	// Mit Dispatch hat die Verzweigung genau ein Argument, und jeder Zweig ist ein Funktionsliteral mit höchstens einem
 	// Parameter ohne Rest.
+	const type = getType(branching, file);
+	// Der Checker weiß mehr als die Tests: Nennt er keinen Error, bleibt kein Wert übrig.
+	const unmatchedType = type && !upperBoundsFit(builtinError, getErasedType(type))
+		? builtinNever
+		: builtinError;
 	const argumentExpression = (branching.args as { values: ParseValueExpression[]; }).values[0]!;
 	return {
 		isLoop: false,
@@ -596,7 +602,7 @@ function getBranchingCompound(branching: ParseBranching, file: FileContext): Com
 					body: body,
 				});
 			}
-			pushExit(exit, { kind: 'unmatched', type: builtinNever, value: argument }, place);
+			pushExit(exit, { kind: 'unmatched', type: unmatchedType, value: argument }, place);
 		},
 	};
 }

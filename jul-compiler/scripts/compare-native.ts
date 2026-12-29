@@ -1,6 +1,7 @@
 import { spawnSync } from 'child_process';
 import { globSync, mkdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
+import { pathToFileURL } from 'url';
 import type { ParsedDocuments } from '../src/checker/checker.js';
 import { readRuntimeSource } from '../src/cli/build.js';
 import { buildNative, compileC, getOwnMachine } from '../src/cli/native-build.js';
@@ -8,6 +9,7 @@ import { errorInfos } from '../src/compiler-errors.js';
 import { bundle } from '../src/emitter/js/bundler.js';
 import { createFileSystemHost } from '../src/project/node-host.js';
 import { loadFile } from '../src/project/project-loader.js';
+import { compareFloats } from './native-floats.js';
 import { compareGenerated } from './native-generated.js';
 
 /**
@@ -15,7 +17,7 @@ import { compareGenerated } from './native-generated.js';
  * (siehe native-build.ts) und den gebauten Compiler (npm run build), von dort kommt die JS-Runtime.
  * Das native Programm prüft dabei auch, ob es alles freigibt (JUL_CHECK_LEAKS).
  *
- * Danach dasselbe mit erzeugten Programmen (native-generated.ts), mit gleichem Seed dieselben.
+ * Danach dasselbe mit zufälligen Floats (native-floats.ts) und erzeugten Programmen (native-generated.ts), mit gleichem Seed dieselben.
  *
  * Aufruf: npm run compare-native [-- --seed 42 --seconds 10]
  */
@@ -59,7 +61,7 @@ function findDifference(name: string): string | undefined {
 		return js.errors.map(({ message }) => message).join('\n');
 	}
 	writeFileSync(bundlePath, js.js);
-	const expected = run(process.execPath, [bundlePath]);
+	const expected = run(process.execPath, ['--import', 'tsx', '--import', pathToFileURL(join(import.meta.dirname, 'native-log-preload.ts')).href, bundlePath]);
 	const actual = run(resolve(native.filePath), []);
 	if (expected !== actual) {
 		return `Node:\n${expected}\nnative:\n${actual}`;
@@ -96,10 +98,16 @@ console.log(`${names.length} Programme, ${differenceCount} verschieden`);
 
 const seed = getNumber('--seed', 42);
 const seconds = getNumber('--seconds', 10);
+const floatCount = 9000;
+const floatDifferences = compareFloats(seed, floatCount, join(workFolder, 'floats'));
+floatDifferences.slice(0, 10).forEach(({ text, expected, actual }) => {
+	console.log(`parseFloat(§${text}§): JS ${expected}, native ${actual}`);
+});
+console.log(`Seed ${seed}: ${floatCount} Floats, ${floatDifferences.length} verschieden`);
 const { validCount, comparedCount, differences } = compareGenerated(seed, seconds, join(workFolder, 'generated'));
 const shownDifferenceCount = 5;
 differences.slice(0, shownDifferenceCount).forEach(({ code, expected, actual }) => {
 	console.log(`\n${code}\n\nJS:\n${expected}\nnative:\n${actual}`);
 });
 console.log(`Seed ${seed}: ${validCount} erzeugte Programme ohne Fehler, ${comparedCount} davon verglichen, ${differences.length} verschieden`);
-process.exitCode = differenceCount || differences.length ? 1 : 0;
+process.exitCode = differenceCount || floatDifferences.length || differences.length ? 1 : 0;

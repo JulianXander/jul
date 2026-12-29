@@ -72,6 +72,7 @@
 	-kommentar- und leerzeilen zwischen den folgezeilen einer einzeiligen klammerliste parst der parser nicht wieder her, dort bleibt es bei JUL1110
 -native programme (docs/wip/r36s-target.md)
 	-was log ausgibt, legt heute console.log fest: Empty als undefined, große Integer mit n, §100%d§ als erstes argument wird als format gelesen (log(§100%d§ 5) zeigt 1005). als regel der sprache festlegen, dann in beiden zielen gleich umsetzen. nativ ist es bis dahin nachgebaut, ohne die %-formate, und listen und dictionaries stehen immer vollständig in einer zeile (console.log bricht um und kürzt ab der dritten ebene)
+	-dazu die meldung einer verzweigung ohne passenden zweig (_noBranchMatched): js setzt den wert mit String() ein, eine liste ohne klammern, ein dictionary als [object Object]. nativ steht er wie in log. compare-native vergleicht diesen teil bis dahin nicht
 	-reihenfolge der felder: js stellt schlüssel, die wie eine zahl aussehen, nach vorn ([a = 1 §12§ = 2] zeigt 12 zuerst), nativ bleibt die geschriebene. sichtbar nur in log, toJson und toList sortieren. als regel der sprache festlegen
 -bibliotheken je ziel (entwurf: docs/backlog/ziele-und-importe.md)
 	-httpRequest, runJs aus corelib rausziehen in node/browser libs

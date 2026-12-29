@@ -1072,3 +1072,7 @@
 2026-12-29 20:57:49	adc3430e+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1922.38	2079.91	2079.91	Funktionen als Wert im C-Backend, sort fragt compare auch bei Empty
 2026-12-29 20:57:49	adc3430e+	-	ADV-DEV-56627	yugioh	parse	10	132.15	135.93	135.93	Funktionen als Wert im C-Backend, sort fragt compare auch bei Empty
 2026-12-29 20:57:49	adc3430e+	-	ADV-DEV-56627	yugioh	emit	10	138.75	162.96	162.96	Funktionen als Wert im C-Backend, sort fragt compare auch bei Empty
+2026-12-29 21:17:24	2f25c478+	-	ADV-DEV-56627	yugioh	parse+check	1	34729.83	34729.83	34729.83	Float und Error im C-Backend, unmatched trägt den Typ Error
+2026-12-29 21:17:24	2f25c478+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1832.64	1942.18	1942.18	Float und Error im C-Backend, unmatched trägt den Typ Error
+2026-12-29 21:17:24	2f25c478+	-	ADV-DEV-56627	yugioh	parse	10	126.13	140.69	140.69	Float und Error im C-Backend, unmatched trägt den Typ Error
+2026-12-29 21:17:24	2f25c478+	-	ADV-DEV-56627	yugioh	emit	10	133.36	140.88	140.88	Float und Error im C-Backend, unmatched trägt den Typ Error

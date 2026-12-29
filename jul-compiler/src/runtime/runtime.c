@@ -2,7 +2,7 @@
  * Die Laufzeit nativer Programme. Der Compiler bindet sie am Anfang des erzeugten C ein (emitter/c/native-program.ts), es gibt
  * deshalb keine Header-Datei.
  *
- * Speicher: Texte, Listen, Dictionaries und Funktionen zählen, wie viele Stellen auf sie verweisen, und verschwinden mit der letzten.
+ * Speicher: Texte, Listen, Dictionaries, Funktionen und Errors zählen, wie viele Stellen auf sie verweisen, und verschwinden mit der letzten.
  * Sie sind unveränderlich und enthalten nur, was es vor ihnen gab, Zyklen entstehen also nicht. Eine Funktion, die sich selbst
  * aufruft, verwendet dafür self und keine Kopie ihres eigenen Werts.
  * - Argumente sind geliehen: Der Aufrufer behält seinen Verweis, bis der Aufruf fertig ist.
@@ -10,7 +10,9 @@
  *   ihr Ergebnis ist geliehen und gilt, solange es das Ganze gibt.
  * - Was in einen neuen Wert kommt (jul_create_list, jul_append …), geht in dessen Besitz über.
  */
+#include <float.h>
 #include <inttypes.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -22,6 +24,9 @@
 #include <windows.h>
 #endif
 
+/* Jede Rechnung rundet einzeln, sonst hinge das Ergebnis vom Prozessor ab. */
+#pragma STDC FP_CONTRACT OFF
+
 /* Nicht jedes Programm verwendet alles. */
 #pragma clang diagnostic ignored "-Wunused-function"
 
@@ -31,7 +36,7 @@
 typedef unsigned char JulEmpty;
 #define JUL_EMPTY ((JulEmpty)0)
 
-typedef enum JulKind { JUL_KIND_TEXT, JUL_KIND_LIST, JUL_KIND_SHAPE, JUL_KIND_DICTIONARY, JUL_KIND_FUNCTION } JulKind;
+typedef enum JulKind { JUL_KIND_TEXT, JUL_KIND_LIST, JUL_KIND_SHAPE, JUL_KIND_DICTIONARY, JUL_KIND_FUNCTION, JUL_KIND_ERROR } JulKind;
 
 /* Der Anfang jedes Werts, der eigenen Speicher hat */
 typedef struct JulObject {
@@ -64,16 +69,20 @@ typedef struct JulText {
 struct JulList;
 struct JulDictionary;
 struct JulFunction;
+struct JulError;
 
 /* Ab JUL_TAG_TEXT hat der Wert eigenen Speicher. */
 typedef enum JulTag {
 	JUL_TAG_EMPTY,
 	JUL_TAG_BOOLEAN,
+	/* Auch jede ganze Zahl bis ±JUL_MAX_SAFE_INTEGER, die aus einem Float kommt: Derselbe Wert hat immer dieselbe Kennung. */
 	JUL_TAG_INTEGER,
+	JUL_TAG_FLOAT,
 	JUL_TAG_TEXT,
 	JUL_TAG_LIST,
 	JUL_TAG_DICTIONARY,
-	JUL_TAG_FUNCTION
+	JUL_TAG_FUNCTION,
+	JUL_TAG_ERROR
 } JulTag;
 
 /* Ein Wert, der seine Art selbst nennt, für Typen wie Or(Integer Text) und Any und für alles, was in einem anderen Wert liegt */
@@ -82,11 +91,13 @@ typedef struct JulValue {
 	union {
 		bool boolean;
 		int64_t integer;
+		double floating;
 		JulObject *object;
 		JulText *text;
 		struct JulList *list;
 		struct JulDictionary *dictionary;
 		struct JulFunction *function;
+		struct JulError *error;
 	} value;
 } JulValue;
 
@@ -129,6 +140,11 @@ typedef struct JulFunction {
 	JulValue captures[];
 } JulFunction;
 
+typedef struct JulError {
+	JulObject object;
+	JulText *message;
+} JulError;
+
 /* Eine Funktion auf oberster Ebene als Wert */
 #define JUL_FUNCTION_LITERAL(name, code) static JulFunction name = { { { JUL_STATIC }, JUL_KIND_FUNCTION, 0 }, code, 0 }
 
@@ -149,10 +165,6 @@ static _Noreturn void jul_abort_with(const char *message) {
 
 static _Noreturn void jul_crash(const JulText *message) {
 	jul_abort(message->bytes, (size_t)message->byteLength);
-}
-
-static _Noreturn void jul_no_branch_matched(void) {
-	jul_abort_with("no branch matched");
 }
 
 /* Laut Typen kommt das Programm hier nicht an. Ein Fehler im Compiler soll auffallen, statt falsch weiterzurechnen. */
@@ -306,6 +318,9 @@ static __attribute__((noinline)) void jul_free_object(JulObject *object) {
 				jul_release_parts(function->captures, function->captureCount, &toFree);
 				break;
 			}
+			case JUL_KIND_ERROR:
+				jul_release_part(&((JulError *)current)->message->object, &toFree);
+				break;
 		}
 #ifdef JUL_CHECK_LEAKS
 		current->referenceCount = JUL_FREED;
@@ -364,6 +379,7 @@ JUL_DEFINE_OBJECT_REFERENCE(list, JulList)
 JUL_DEFINE_OBJECT_REFERENCE(shape, JulShape)
 JUL_DEFINE_OBJECT_REFERENCE(dictionary, JulDictionary)
 JUL_DEFINE_OBJECT_REFERENCE(function, JulFunction)
+JUL_DEFINE_OBJECT_REFERENCE(error, JulError)
 
 static JulValue jul_retain_tagged(JulValue value) {
 	if (value.tag >= JUL_TAG_TEXT) {
@@ -395,6 +411,15 @@ static JulValue jul_tag_integer(int64_t value) {
 	return (JulValue){ .tag = JUL_TAG_INTEGER, .value.integer = value };
 }
 
+/* So weit stellt ein Float jede ganze Zahl eindeutig dar. Eine größere ganze Zahl ist entweder ein Float oder ein Integer. */
+#define JUL_MAX_SAFE_INTEGER INT64_C(9007199254740991)
+
+static JulValue jul_tag_float(double value) {
+	return fabs(value) <= (double)JUL_MAX_SAFE_INTEGER && (double)(int64_t)value == value
+		? jul_tag_integer((int64_t)value)
+		: (JulValue){ .tag = JUL_TAG_FLOAT, .value.floating = value };
+}
+
 static JulValue jul_tag_text(JulText *value) {
 	return (JulValue){ .tag = JUL_TAG_TEXT, .value.text = value };
 }
@@ -409,6 +434,20 @@ static JulValue jul_tag_dictionary(JulDictionary *value) {
 
 static JulValue jul_tag_function(JulFunction *value) {
 	return (JulValue){ .tag = JUL_TAG_FUNCTION, .value.function = value };
+}
+
+static JulValue jul_tag_error(JulError *value) {
+	return (JulValue){ .tag = JUL_TAG_ERROR, .value.error = value };
+}
+
+static bool jul_is_large_integer(JulValue value) {
+	return value.tag == JUL_TAG_INTEGER
+		&& (value.value.integer > JUL_MAX_SAFE_INTEGER || value.value.integer < -JUL_MAX_SAFE_INTEGER);
+}
+
+static bool jul_is_float(JulValue value) {
+	return value.tag == JUL_TAG_FLOAT
+		|| (value.tag == JUL_TAG_INTEGER && !jul_is_large_integer(value));
 }
 
 static void jul_expect_tag(JulValue value, JulTag tag) {
@@ -432,6 +471,15 @@ static int64_t jul_untag_integer(JulValue value) {
 	return value.value.integer;
 }
 
+static double jul_untag_float(JulValue value) {
+	if (!jul_is_float(value)) {
+		jul_unreachable();
+	}
+	return value.tag == JUL_TAG_FLOAT
+		? value.value.floating
+		: (double)value.value.integer;
+}
+
 static JulText *jul_untag_text(JulValue value) {
 	jul_expect_tag(value, JUL_TAG_TEXT);
 	return value.value.text;
@@ -450,6 +498,11 @@ static JulDictionary *jul_untag_dictionary(JulValue value) {
 static JulFunction *jul_untag_function(JulValue value) {
 	jul_expect_tag(value, JUL_TAG_FUNCTION);
 	return value.value.function;
+}
+
+static JulError *jul_untag_error(JulValue value) {
+	jul_expect_tag(value, JUL_TAG_ERROR);
+	return value.value.error;
 }
 
 /* --- Integer --- */
@@ -515,12 +568,106 @@ static int jul_order_texts(const JulText *first, const JulText *second) {
 		: (first->byteLength > second->byteLength) - (first->byteLength < second->byteLength);
 }
 
-#define JUL_INTEGER_TEXT_SIZE 24
+#define JUL_NUMBER_TEXT_SIZE 40
+/* So viele Ziffern genügen für jeden Float. */
+#define JUL_MAX_FLOAT_DIGITS 17
 
-/* Die Bytes eines Texts oder Integers. buffer hat JUL_INTEGER_TEXT_SIZE Bytes. */
+/* Der nächste Wert mit so vielen Ziffern, als Ziffern und Zehnerpotenz: 0.d1d2… * 10^exponent. false: Er liest sich als anderer Float. */
+static bool jul_try_digits(double value, int count, char *digits, int *exponent) {
+	char text[JUL_NUMBER_TEXT_SIZE];
+	snprintf(text, sizeof(text), "%.*e", count - 1, value);
+	bool isExact = strtod(text, NULL) == value;
+	digits[0] = text[0];
+	/* Hinter der ersten Ziffer steht ein Punkt, wenn weitere folgen. */
+	memcpy(&digits[1], &text[2], (size_t)(count - 1));
+	digits[count] = 0;
+	*exponent = atoi(strchr(text, 'e') + 1) + 1;
+	return isExact;
+}
+
+/*
+ * Bei einer Zweierpotenz liegt der nächstkleinere Float näher als der nächstgrößere: Der nächste Wert mit so vielen Ziffern kann dann
+ * danebenliegen, obwohl der darüber passt.
+ */
+static bool jul_try_next_digits(double value, int count, char *digits, int *exponent) {
+	int unused;
+	if (frexp(value, &unused) != 0.5) {
+		return false;
+	}
+	int index = count - 1;
+	while (index >= 0 && digits[index] == '9') {
+		digits[index--] = '0';
+	}
+	if (index < 0) {
+		digits[0] = '1';
+		*exponent += 1;
+	}
+	else {
+		digits[index]++;
+	}
+	char text[JUL_NUMBER_TEXT_SIZE];
+	snprintf(text, sizeof(text), "0.%se%d", digits, *exponent);
+	return strtod(text, NULL) == value;
+}
+
+/* Wie in JavaScript: so wenige Ziffern, wie nötig sind, um den Float wieder zu lesen, ab 1e21 und unter 1e-6 mit Exponent */
+static int64_t jul_print_float(double value, char *buffer) {
+	if (value == 0) {
+		buffer[0] = '0';
+		return 1;
+	}
+	char digits[JUL_MAX_FLOAT_DIGITS + 1];
+	int exponent;
+	char *end = buffer;
+	if (value < 0) {
+		*end++ = '-';
+		value = -value;
+	}
+	/* Bis DBL_DIG Ziffern sind eindeutig: Passt es mit DBL_DIG, bleiben nach dem Kürzen der Nullen die wenigsten. Winzige Zahlen haben weniger. */
+	int count = value < DBL_MIN ? 1 : DBL_DIG;
+	while (!jul_try_digits(value, count, digits, &exponent)
+		&& !jul_try_next_digits(value, count, digits, &exponent)
+		&& count < JUL_MAX_FLOAT_DIGITS) {
+		count++;
+	}
+	while (count > 1 && digits[count - 1] == '0') {
+		count--;
+	}
+	if (exponent > 21 || exponent <= -6) {
+		*end++ = digits[0];
+		if (count > 1) {
+			*end++ = '.';
+			memcpy(end, &digits[1], (size_t)(count - 1));
+			end += count - 1;
+		}
+		end += sprintf(end, "e%+d", exponent - 1);
+		return end - buffer;
+	}
+	if (exponent <= 0) {
+		*end++ = '0';
+		*end++ = '.';
+		for (int index = exponent; index < 0; index++) {
+			*end++ = '0';
+		}
+	}
+	for (int index = 0; index < count || index < exponent; index++) {
+		if (index > 0 && index == exponent) {
+			*end++ = '.';
+		}
+		*end++ = index < count ? digits[index] : '0';
+	}
+	return end - buffer;
+}
+
+
+/* Die Bytes eines Texts oder einer Zahl. buffer hat JUL_NUMBER_TEXT_SIZE Bytes. */
 static const char *jul_get_bytes(JulValue part, char *buffer, int64_t *byteLength) {
 	if (part.tag == JUL_TAG_INTEGER) {
-		*byteLength = snprintf(buffer, JUL_INTEGER_TEXT_SIZE, "%" PRId64, part.value.integer);
+		*byteLength = snprintf(buffer, JUL_NUMBER_TEXT_SIZE, "%" PRId64, part.value.integer);
+		return buffer;
+	}
+	if (part.tag == JUL_TAG_FLOAT) {
+		*byteLength = jul_print_float(part.value.floating, buffer);
 		return buffer;
 	}
 	JulText *text = jul_untag_text(part);
@@ -529,7 +676,7 @@ static const char *jul_get_bytes(JulValue part, char *buffer, int64_t *byteLengt
 }
 
 static JulText *jul_join_texts(const JulValue *parts, int64_t count, const JulText *separator) {
-	char buffer[JUL_INTEGER_TEXT_SIZE];
+	char buffer[JUL_NUMBER_TEXT_SIZE];
 	int64_t separatorLength = separator ? separator->byteLength : 0;
 	int64_t byteLength = count > 1 ? (count - 1) * separatorLength : 0;
 	int64_t partLength;
@@ -567,6 +714,185 @@ static JulText *jul_combine_texts(JulValue texts, JulValue separator) {
 	return texts.tag == JUL_TAG_EMPTY
 		? jul_allocate_text(0)
 		: jul_join_texts(jul_untag_list(texts)->elements, texts.value.list->length, separatorText);
+}
+
+/* --- Error --- */
+
+/* Übernimmt message. */
+static JulError *jul_create_error(JulText *message) {
+	JulError *error = jul_allocate(JUL_KIND_ERROR, sizeof(JulError));
+	error->message = message;
+	return error;
+}
+
+JUL_TEXT_LITERAL(jul_message, 7, "message");
+JUL_TEXT_LITERAL(jul_float_overflow, 15, "Float overflow.");
+JUL_TEXT_LITERAL(jul_invalid_number, 15, "Invalid number.");
+JUL_TEXT_LITERAL(jul_invalid_integer, 16, "Invalid integer.");
+
+/* --- Float --- */
+
+/* Das Ergebnis einer Rechnung, die überlaufen kann. Aus einem nicht endlichen Zwischenergebnis wird nie wieder ein endliches. */
+static JulValue jul_check_float(double value) {
+	return isfinite(value)
+		? jul_tag_float(value)
+		: jul_tag_error(jul_create_error(JUL_TEXT(jul_float_overflow)));
+}
+
+static double jul_max_float(double first, double second) {
+	return first > second ? first : second;
+}
+
+/* rounding: "down", "up", "towardZero" oder "nearest", bei .5 weg von der Null */
+static int64_t jul_float_to_integer(double value, const JulText *rounding) {
+	double rounded;
+	switch (rounding->bytes[0]) {
+		case 'd': rounded = floor(value); break;
+		case 'u': rounded = ceil(value); break;
+		case 't': rounded = trunc(value); break;
+		case 'n': rounded = round(value); break;
+		default: jul_unreachable();
+	}
+	/* 2^63 ist die erste Zahl, die nicht mehr passt, -2^63 passt noch. */
+	if (rounded >= 0x1p63 || rounded < -0x1p63) {
+		jul_integer_overflow();
+	}
+	return (int64_t)rounded;
+}
+
+/* Die Länge des Leerraums am Anfang, wie String.trim in JavaScript ihn versteht */
+static int64_t jul_measure_space(const char *bytes, int64_t length) {
+	static const char *const spaces[] = {
+		" ", "\t", "\n", "\v", "\f", "\r", "\302\240", "\341\232\200", "\342\200\200", "\342\200\201", "\342\200\202", "\342\200\203",
+		"\342\200\204", "\342\200\205", "\342\200\206", "\342\200\207", "\342\200\210", "\342\200\211", "\342\200\212", "\342\200\250",
+		"\342\200\251", "\342\200\257", "\342\201\237", "\343\200\200", "\357\273\277"
+	};
+	for (size_t index = 0; index < sizeof(spaces) / sizeof(*spaces); index++) {
+		int64_t spaceLength = (int64_t)strlen(spaces[index]);
+		if (spaceLength <= length && memcmp(bytes, spaces[index], (size_t)spaceLength) == 0) {
+			return spaceLength;
+		}
+	}
+	return 0;
+}
+
+static int64_t jul_skip_digits(const char *text, int64_t position) {
+	while (text[position] >= '0' && text[position] <= '9') {
+		position++;
+	}
+	return position;
+}
+
+/* Eine Zahl im Dezimalformat: 1, -1.5, .5, 5., 1e3. text endet mit 0. */
+static bool jul_is_decimal_number(const char *text, int64_t length) {
+	int64_t start = text[0] == '-' || text[0] == '+' ? 1 : 0;
+	int64_t position = jul_skip_digits(text, start);
+	int64_t digitCount = position - start;
+	if (text[position] == '.') {
+		int64_t fractionStart = position + 1;
+		position = jul_skip_digits(text, fractionStart);
+		digitCount += position - fractionStart;
+	}
+	if (digitCount == 0) {
+		return false;
+	}
+	if (text[position] == 'e' || text[position] == 'E') {
+		int64_t exponentStart = position + 1;
+		if (text[exponentStart] == '-' || text[exponentStart] == '+') {
+			exponentStart++;
+		}
+		position = jul_skip_digits(text, exponentStart);
+		if (position == exponentStart) {
+			return false;
+		}
+	}
+	return position == length;
+}
+
+/* 0x1F, 0o17 oder 0b101, ohne Vorzeichen. bitCount: so viele Bits hat eine Ziffer. NAN, wenn es keine solche Zahl ist */
+static double jul_parse_prefixed(const char *text, int64_t length, int bitCount) {
+	uint64_t value = 0;
+	int shift = 0;
+	bool isInexact = false;
+	for (int64_t position = 2; position < length; position++) {
+		char byte = text[position];
+		int digit = byte >= '0' && byte <= '9' ? byte - '0'
+			: byte >= 'a' && byte <= 'f' ? byte - 'a' + 10
+			: byte >= 'A' && byte <= 'F' ? byte - 'A' + 10
+			: 16;
+		if (digit >= 1 << bitCount) {
+			return NAN;
+		}
+		for (int bit = bitCount - 1; bit >= 0; bit--) {
+			if (value >> 63) {
+				/* Mehr Stellen, als ein Float hat. Für das Runden zählt nur noch, ob dort etwas anderes als 0 steht. */
+				isInexact = isInexact || (digit >> bit & 1);
+				shift += shift < 2000 ? 1 : 0;
+			}
+			else {
+				value = value << 1 | (uint64_t)(digit >> bit & 1);
+			}
+		}
+	}
+	return length > 2
+		? ldexp((double)(value | (isInexact ? 1 : 0)), shift)
+		: NAN;
+}
+
+/* Liest dasselbe wie JavaScript mit +text. */
+static JulValue jul_parse_float(const JulText *text) {
+	const char *start = text->bytes;
+	int64_t length = text->byteLength;
+	for (int64_t space = jul_measure_space(start, length); space > 0; space = jul_measure_space(start, length)) {
+		start += space;
+		length -= space;
+	}
+	/* Leerraum am Ende: Ab hier folgt nur noch solcher. */
+	int64_t end = 0;
+	for (int64_t position = 0; position < length;) {
+		int64_t space = jul_measure_space(&start[position], length - position);
+		position += space ? space : 1;
+		end = space ? end : position;
+	}
+	char *copy = jul_allocate_bytes((size_t)end + 1);
+	memcpy(copy, start, (size_t)end);
+	copy[end] = 0;
+	double value = NAN;
+	char prefix = end > 1 && copy[0] == '0' ? copy[1] : 0;
+	int bitCount = prefix == 'x' || prefix == 'X' ? 4
+		: prefix == 'o' || prefix == 'O' ? 3
+		: prefix == 'b' || prefix == 'B' ? 1
+		: 0;
+	if (bitCount) {
+		value = jul_parse_prefixed(copy, end, bitCount);
+	}
+	else if (jul_is_decimal_number(copy, end)) {
+		value = strtod(copy, NULL);
+	}
+	free(copy);
+	return isfinite(value)
+		? jul_tag_float(value)
+		: jul_tag_error(jul_create_error(JUL_TEXT(jul_invalid_number)));
+}
+
+/* Ein optionales Minus, dann nur Ziffern */
+static JulValue jul_parse_integer(const JulText *text) {
+	bool isNegative = text->byteLength > 0 && text->bytes[0] == '-';
+	int64_t start = isNegative ? 1 : 0;
+	bool isValid = text->byteLength > start;
+	for (int64_t index = start; index < text->byteLength && isValid; index++) {
+		isValid = text->bytes[index] >= '0' && text->bytes[index] <= '9';
+	}
+	if (!isValid) {
+		return jul_tag_error(jul_create_error(JUL_TEXT(jul_invalid_integer)));
+	}
+	int64_t value = 0;
+	for (int64_t index = start; index < text->byteLength; index++) {
+		int64_t digit = text->bytes[index] - '0';
+		/* Negativ gerechnet passt auch die kleinste Zahl. */
+		value = jul_subtract(jul_multiply(value, 10), digit);
+	}
+	return jul_tag_integer(isNegative ? value : jul_subtract(0, value));
 }
 
 /* --- Liste --- */
@@ -753,8 +1079,11 @@ static const JulValue *jul_find_field(JulValue value, const JulText *key) {
 		: &dictionary->values[index];
 }
 
-/* Ein fehlendes Feld ist Empty. */
+/* Ein fehlendes Feld ist Empty. Ein Error hat das Feld message. */
 static JulValue jul_get_field(JulValue dictionary, const JulText *key) {
+	if (dictionary.tag == JUL_TAG_ERROR && jul_texts_equal(key, JUL_TEXT(jul_message))) {
+		return jul_tag_text(dictionary.value.error->message);
+	}
 	const JulValue *field = jul_find_field(dictionary, key);
 	return field
 		? *field
@@ -1310,6 +1639,8 @@ static bool jul_values_equal(JulValue first, JulValue second) {
 			return first.value.boolean == second.value.boolean;
 		case JUL_TAG_INTEGER:
 			return first.value.integer == second.value.integer;
+		case JUL_TAG_FLOAT:
+			return first.value.floating == second.value.floating;
 		case JUL_TAG_TEXT:
 			return jul_texts_equal(first.value.text, second.value.text);
 		case JUL_TAG_LIST:
@@ -1319,46 +1650,81 @@ static bool jul_values_equal(JulValue first, JulValue second) {
 		case JUL_TAG_FUNCTION:
 			/* Ob zwei Funktionen dasselbe tun, lässt sich nicht feststellen. */
 			return first.value.function == second.value.function;
+		case JUL_TAG_ERROR:
+			return jul_texts_equal(first.value.error->message, second.value.error->message);
 	}
 	jul_unreachable();
 }
 
 /* --- Ausgabe --- */
 
+/* Ein Text im Aufbau */
+typedef struct JulTextBuilder {
+	char *bytes;
+	int64_t length;
+	int64_t capacity;
+} JulTextBuilder;
+
+static void jul_add_bytes(JulTextBuilder *builder, const char *bytes, int64_t length) {
+	if (length == 0) {
+		/* memcpy verlangt auch dann gültige Adressen. */
+		return;
+	}
+	if (builder->length + length > builder->capacity) {
+		builder->capacity = (builder->length + length) * 2;
+		builder->bytes = realloc(builder->bytes, (size_t)builder->capacity);
+		if (!builder->bytes) {
+			jul_abort_with("out of memory");
+		}
+	}
+	memcpy(&builder->bytes[builder->length], bytes, (size_t)length);
+	builder->length += length;
+}
+
+static void jul_add_characters(JulTextBuilder *builder, const char *characters) {
+	jul_add_bytes(builder, characters, (int64_t)strlen(characters));
+}
+
+static void jul_add_text(JulTextBuilder *builder, const JulText *text) {
+	jul_add_bytes(builder, text->bytes, text->byteLength);
+}
+
 static bool jul_contains(const JulText *text, char character) {
 	return memchr(text->bytes, character, (size_t)text->byteLength) != NULL;
 }
 
 /* Ein Text innerhalb eines anderen Werts, in dem Anführungszeichen, das er nicht enthält */
-static void jul_print_quoted(const JulText *text) {
+static void jul_add_quoted(JulTextBuilder *builder, const JulText *text) {
 	char quote = !jul_contains(text, '\'') ? '\''
 		: !jul_contains(text, '"') ? '"'
 		: !jul_contains(text, '`') ? '`'
 		: '\'';
-	fputc(quote, stdout);
+	jul_add_bytes(builder, &quote, 1);
 	for (int64_t index = 0; index < text->byteLength; index++) {
 		unsigned char byte = (unsigned char)text->bytes[index];
 		switch (byte) {
-			case '\b': fputs("\\b", stdout); break;
-			case '\t': fputs("\\t", stdout); break;
-			case '\n': fputs("\\n", stdout); break;
-			case '\f': fputs("\\f", stdout); break;
-			case '\r': fputs("\\r", stdout); break;
-			case '\\': fputs("\\\\", stdout); break;
+			case '\b': jul_add_characters(builder, "\\b"); break;
+			case '\t': jul_add_characters(builder, "\\t"); break;
+			case '\n': jul_add_characters(builder, "\\n"); break;
+			case '\f': jul_add_characters(builder, "\\f"); break;
+			case '\r': jul_add_characters(builder, "\\r"); break;
+			case '\\': jul_add_characters(builder, "\\\\"); break;
 			default:
 				if (byte == (unsigned char)quote) {
-					fputc('\\', stdout);
-					fputc(byte, stdout);
+					jul_add_characters(builder, "\\");
+					jul_add_bytes(builder, &text->bytes[index], 1);
 				}
 				else if (byte < 0x20 || byte == 0x7F) {
-					printf("\\x%02X", byte);
+					char buffer[8];
+					snprintf(buffer, sizeof(buffer), "\\x%02X", byte);
+					jul_add_characters(builder, buffer);
 				}
 				else {
-					fputc(byte, stdout);
+					jul_add_bytes(builder, &text->bytes[index], 1);
 				}
 		}
 	}
-	fputc(quote, stdout);
+	jul_add_bytes(builder, &quote, 1);
 }
 
 static bool jul_is_name(const JulText *key) {
@@ -1372,69 +1738,93 @@ static bool jul_is_name(const JulText *key) {
 	return key->byteLength > 0;
 }
 
-static void jul_print(JulValue value, bool isNested) {
-	const int64_t maxSafeInteger = INT64_C(9007199254740991);
+/* Ein Wert, wie log ihn zeigt */
+static void jul_add_value(JulTextBuilder *builder, JulValue value, bool isNested) {
 	switch (value.tag) {
 		case JUL_TAG_EMPTY:
-			fputs("undefined", stdout);
+			jul_add_characters(builder, "undefined");
 			break;
 		case JUL_TAG_BOOLEAN:
-			fputs(value.value.boolean ? "true" : "false", stdout);
+			jul_add_characters(builder, value.value.boolean ? "true" : "false");
 			break;
-		case JUL_TAG_INTEGER: {
-			int64_t integer = value.value.integer;
-			bool isLarge = integer > maxSafeInteger || integer < -maxSafeInteger;
-			printf("%" PRId64 "%s", integer, isLarge ? "n" : "");
+		case JUL_TAG_INTEGER:
+		case JUL_TAG_FLOAT: {
+			char buffer[JUL_NUMBER_TEXT_SIZE];
+			int64_t length;
+			const char *bytes = jul_get_bytes(value, buffer, &length);
+			jul_add_bytes(builder, bytes, length);
+			if (jul_is_large_integer(value)) {
+				jul_add_characters(builder, "n");
+			}
 			break;
 		}
 		case JUL_TAG_TEXT:
 			if (isNested) {
-				jul_print_quoted(value.value.text);
+				jul_add_quoted(builder, value.value.text);
 			}
 			else {
-				fwrite(value.value.text->bytes, 1, (size_t)value.value.text->byteLength, stdout);
+				jul_add_text(builder, value.value.text);
 			}
 			break;
 		case JUL_TAG_LIST:
 			for (int64_t index = 0; index < value.value.list->length; index++) {
-				fputs(index ? ", " : "[ ", stdout);
-				jul_print(value.value.list->elements[index], true);
+				jul_add_characters(builder, index ? ", " : "[ ");
+				jul_add_value(builder, value.value.list->elements[index], true);
 			}
-			fputs(" ]", stdout);
+			jul_add_characters(builder, " ]");
 			break;
 		case JUL_TAG_DICTIONARY: {
 			const JulDictionary *dictionary = value.value.dictionary;
 			for (int64_t index = 0; index < dictionary->shape->length; index++) {
 				const JulText *key = dictionary->shape->keys[index];
-				fputs(index ? ", " : "{ ", stdout);
+				jul_add_characters(builder, index ? ", " : "{ ");
 				if (jul_is_name(key)) {
-					fwrite(key->bytes, 1, (size_t)key->byteLength, stdout);
+					jul_add_text(builder, key);
 				}
 				else {
-					jul_print_quoted(key);
+					jul_add_quoted(builder, key);
 				}
-				fputs(": ", stdout);
-				jul_print(dictionary->values[index], true);
+				jul_add_characters(builder, ": ");
+				jul_add_value(builder, dictionary->values[index], true);
 			}
-			fputs(" }", stdout);
+			jul_add_characters(builder, " }");
 			break;
 		}
 		case JUL_TAG_FUNCTION:
-			fputs("[Function]", stdout);
+			jul_add_characters(builder, "[Function]");
+			break;
+		case JUL_TAG_ERROR:
+			jul_add_characters(builder, "[Error: ");
+			jul_add_text(builder, value.value.error->message);
+			jul_add_characters(builder, "]");
 			break;
 	}
 }
 
 /* Dieselbe Ausgabe wie console.log in JavaScript, Listen und Dictionaries aber immer vollständig in einer Zeile */
 static JulEmpty jul_log(int count, const JulValue *values) {
+	JulTextBuilder builder = { 0 };
 	for (int index = 0; index < count; index++) {
 		if (index > 0) {
-			fputc(' ', stdout);
+			jul_add_characters(&builder, " ");
 		}
-		jul_print(values[index], false);
+		jul_add_value(&builder, values[index], false);
 	}
-	fputc('\n', stdout);
+	jul_add_characters(&builder, "\n");
+	fwrite(builder.bytes, 1, (size_t)builder.length, stdout);
+	free(builder.bytes);
 	return JUL_EMPTY;
+}
+
+/* Das Ergebnis einer Verzweigung, bei der kein Zweig zu value passt */
+static JulError *jul_no_branch_matched(JulValue value) {
+	JulTextBuilder builder = { 0 };
+	jul_add_value(&builder, value, false);
+	jul_add_characters(&builder, " did not match any branch");
+	JulText *message = jul_allocate_text(builder.length);
+	memcpy(message->bytes, builder.bytes, (size_t)builder.length);
+	free(builder.bytes);
+	return jul_create_error(message);
 }
 
 /* --- Programm --- */

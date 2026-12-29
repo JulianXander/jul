@@ -11,8 +11,11 @@ export const typeArgumentIndexes: { readonly [name: string]: number | undefined;
 	aggregate: 1,
 };
 
-/** Die Fassung einer core-lib-Funktion für die Darstellungen ihrer Argumente. Liefert den Aufruf. */
-type Builtin = (args: readonly CValue[]) => BuiltinCall;
+/**
+ * Die Fassung einer core-lib-Funktion für die Darstellungen ihrer Argumente. Liefert den Aufruf. getResult: die Darstellung, die der Typ
+ * des Aufrufs verlangt
+ */
+type Builtin = (args: readonly CValue[], getResult: () => Representation) => BuiltinCall;
 
 /** Was es für native schon gibt. Die Namen sind die der core-lib, die Implementierungen stehen in runtime/runtime.c. */
 export const builtins: { readonly [name: string]: Builtin | undefined; } = {
@@ -20,7 +23,7 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 	equal: ([first, second]) => ({ c: `jul_values_equal(${taggedToC(first)}, ${taggedToC(second)})`, representation: 'boolean' }),
 	//#endregion Any
 	//#region Boolean
-	not: ([value]) => ({ c: `!${withRepresentation(value!, 'boolean')}`, representation: 'boolean' }),
+	not: ([value]) => ({ c: `!(${withRepresentation(value!, 'boolean')})`, representation: 'boolean' }),
 	//#endregion Boolean
 	//#region Number
 	add: integerChain('jul_add'),
@@ -32,9 +35,20 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 		const [first, second] = getIntegers(args, 2);
 		return { c: `${first} > ${second}`, representation: 'boolean' };
 	},
+	addFloat: (args, getResult) => floatResult(args.map(floatToC).join(' + '), getResult),
+	subtractFloat: ([minuend, subtrahend], getResult) => floatResult(`${floatToC(minuend)} - ${floatToC(subtrahend)}`, getResult),
+	multiplyFloat: (args, getResult) => floatResult(args.map(floatToC).join(' * '), getResult),
+	divideFloat: ([dividend, divisor], getResult) => floatResult(`${floatToC(dividend)} / ${floatToC(divisor)}`, getResult),
+	maxFloat: args => ({ c: args.map(floatToC).reduce((left, right) => `jul_max_float(${left}, ${right})`), representation: 'float' }),
+	greaterFloat: ([first, second]) => ({ c: `${floatToC(first)} > ${floatToC(second)}`, representation: 'boolean' }),
+	// Jeder Integer mit 64 Bit liegt im Bereich von Float.
+	rationalToFloat: args => ({ c: `(double)${getIntegers(args, 1)[0]!}`, representation: 'float' }),
+	floatToInteger: ([value, rounding]) => ({ c: `jul_float_to_integer(${floatToC(value)}, ${textToC(rounding)})`, representation: 'integer' }),
 	//#endregion Number
 	//#region Text
 	compareOrdinal: ([first, second]) => ({ c: `jul_compare_ordinal(${textToC(first)}, ${textToC(second)})`, representation: 'text' }),
+	parseFloat: ([text]) => ({ c: `jul_parse_float(${textToC(text)})`, representation: 'tagged' }),
+	parseInteger: ([text]) => ({ c: `jul_parse_integer(${textToC(text)})`, representation: 'tagged' }),
 	combineTexts: ([texts, separator]) => ({ c: `jul_combine_texts(${taggedToC(texts)}, ${taggedToC(separator)})`, representation: 'text' }),
 	//#endregion Text
 	//#region List
@@ -83,6 +97,7 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 	//#endregion Dictionary
 	//#region Ablauf
 	repeat: ([count, iteratee]) => ({ c: `jul_repeat(${integerToC(count)}, ${functionToC(iteratee)})`, representation: 'empty' }),
+	error: ([message]) => ({ c: `jul_create_error(${takeOwnership(message!, 'text')})`, representation: 'error' }),
 	crash: ([message]) => ({ c: `jul_crash(${textToC(message)})`, representation: 'never' }),
 	log: args => ({
 		c: args.length
@@ -107,6 +122,18 @@ function ownTaggedToC(value: CValue | undefined): string {
 
 function integerToC(value: CValue | undefined): string {
 	return withRepresentation(value!, 'integer');
+}
+
+function floatToC(value: CValue | undefined): string {
+	return withRepresentation(value!, 'float');
+}
+
+/** Ein Float ist immer endlich. Geprüft wird das nur, wenn die Rechnung laut Typ überlaufen kann, sonst schließt er es aus. */
+function floatResult(c: string, getResult: () => Representation): BuiltinCall {
+	const result = getResult();
+	return result === 'tagged' || result === 'error'
+		? { c: `jul_check_float(${c})`, representation: 'tagged' }
+		: { c: c, representation: 'float' };
 }
 
 function textToC(value: CValue | undefined): string {
@@ -138,7 +165,7 @@ function getIntegers(args: readonly CValue[], count: number = args.length): stri
 	if (!args.length
 		|| args.length < count
 		|| args.some(({ representation }) => representation !== 'integer' && representation !== 'never')) {
-		throw new UnsupportedError('a calculation with other numbers than Integer');
+		throw new UnsupportedError('an exact calculation with other numbers than Integer');
 	}
 	return args.slice(0, count).map(integerToC);
 }

@@ -117,7 +117,10 @@ export type IrExpression = {
 		| { readonly kind: 'test'; readonly test: BranchTest; readonly value: IrExpression; }
 		/** Der erste Zweig, dessen runtimeParameters zu den Argumenten passen, sonst der Fehler wie bei unmatched */
 		| { readonly kind: 'match'; readonly arguments: IrExpression; readonly branches: readonly IrExpression[]; }
-		/** Kein Zweig passt zu value: der Fehler, den eine Verzweigung dann liefert */
+		/**
+		 * Kein Zweig passt zu value: der Error, den eine Verzweigung dann liefert. Mit dem Typ Never kommt das Programm hier laut Checker
+		 * nicht an.
+		 */
 		| { readonly kind: 'unmatched'; readonly value: IrExpression; }
 		| { readonly kind: 'list'; readonly elements: readonly IrListElement[]; }
 		| { readonly kind: 'dictionary'; readonly fields: readonly (IrField | IrSpread)[]; }

@@ -41,7 +41,7 @@ Gate.
 | `npm run soundness` | Passt das Ergebnis fehlerfrei geprüfter Programme zu ihrem Typ? Dieselbe Prüfung wie in der Suite, mit Tausenden Programmen | nach einem Umbau an Checker, Emitter, Runtime oder core-lib, mit mehreren neuen Seeds |
 | `npm run mutate` | Merkt die Suite einen Fehler im Compiler? | nach neuen Tests oder einem Umbau mit `--changed`, sonst als Stichprobe |
 | `npm run compare-emitted -- --against <commit>` | Erzeugt der Compiler noch dasselbe JS wie zum Commit? Über `jul-examples`, die Fixtures von `bench-runtime`, yugioh und erzeugte Programme, Namen von Hilfsvariablen und Klammern zählen nicht | nach einem Umbau am Emitter, der das JS nicht ändern soll. Sonst, um die Änderungen anzusehen |
-| `npm run compare-native` | Gibt ein natives Programm dasselbe aus wie unter Node, gibt es allen Speicher frei und greift auf nichts Freigegebenes zu? Über die Programme in `scripts/native-programs` und die des Soundness-Generators. Braucht Zig | nach einer Änderung an `emitter/c/`, `lowering/` oder `runtime.c`, mit mehreren neuen Seeds |
+| `npm run compare-native` | Gibt ein natives Programm dasselbe aus wie unter Node, gibt es allen Speicher frei und greift auf nichts Freigegebenes zu? Über die Programme in `scripts/native-programs`, die des Soundness-Generators und zufällige Floats als Text. Braucht Zig | nach einer Änderung an `emitter/c/`, `lowering/` oder `runtime.c`, mit mehreren neuen Seeds |
 | `npm run bench` | Sind Parser, Checker und Emitter auf yugioh langsamer geworden? | vor und nach einem Umbau daran |
 | `npm run bench-runtime` | Ist der erzeugte Code langsamer geworden? | vor und nach einem Umbau an Emitter oder Runtime |
 | `npx tsx scripts/bench/bench-handwritten.ts` | Wie weit ist das erzeugte JS von handgeschriebenem entfernt? Ohne Protokoll, die Zahlen stehen in [sprachvergleich.md](sprachvergleich.md) | nach einem größeren Umbau an Emitter oder Runtime |
@@ -106,9 +106,9 @@ der Bereiche und nur bei gleicher Stichprobengröße.
   und jeder Name definiert (`scripts/emitted-js-check.ts`). Greift ein Name vor seiner Definition zu oder rechnet das JS
   etwas Falsches, fällt das in einem Programmteil, den kein Generator schreibt, nicht auf.
 - **Typwechsel:** Der Prüfer der Zwischendarstellung verlangt, dass jeder Wechsel als `convert` dasteht. Ausgeführt werden sie nur im
-  nativen Backend, bisher ohne Float und Brüche. Ohne `convert` bleiben Spread, Destructuring und
+  nativen Backend, bisher ohne Brüche. Ohne `convert` bleiben Spread, Destructuring und
   Builtins, dort prüft er nichts.
-- **Native Programme:** Verglichen wird knapp jedes dritte erzeugte Programm, die übrigen brauchen Float, Brüche oder andere Dinge, die es
+- **Native Programme:** Verglichen wird knapp jedes dritte erzeugte Programm, die übrigen brauchen Brüche oder andere Dinge, die es
   nativ noch nicht gibt. In der Suite steht nur, wie das C aussieht, übersetzt wird es dort nicht. Die Prüfung des Speichers gibt Plätze
   nicht wieder aus, das tun nur die von Hand geschriebenen Programme ohne diese Prüfung. Programme für Linux/arm64 entstehen,
   ausgeführt hat sie noch niemand.

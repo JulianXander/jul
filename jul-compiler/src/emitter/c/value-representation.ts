@@ -1,25 +1,28 @@
 import { getValueKinds, type ValueKind } from '../../checker/branch-dispatch.js';
 import { getErasedType, getUpperBoundChoices, upperBoundsFit } from '../../checker/type-algebra.js';
-import { builtinInteger, type CompileTimeType } from '../../syntax-tree.js';
+import { builtinFloat, builtinInteger, type CompileTimeType } from '../../syntax-tree.js';
 import { UnsupportedError } from './unsupported.js';
 
 /**
  * Wie ein Wert in C liegt. Das entscheidet sein Typ:
  * - eine eigene, wenn jeder Wert des Typs dieselbe hat (Integer, Text …)
- * - tagged, wenn der Wert seine Darstellung selbst nennen muss (Or(Integer Text), Any)
+ * - tagged, wenn der Wert seine Darstellung selbst nennen muss (Or(Integer Text), Any). Eine ganze Zahl, die auch ein Float ist, nennt
+ *   sich dort immer integer: 1 und 1f sind derselbe Wert.
  * - never: Einen solchen Wert gibt es nicht, das Programm kommt hier nicht an.
  */
 export type Representation = UntaggedRepresentation | 'tagged' | 'never';
-export type UntaggedRepresentation = 'empty' | 'boolean' | 'integer' | 'text' | 'list' | 'dictionary' | 'function';
+export type UntaggedRepresentation = 'empty' | 'boolean' | 'integer' | 'float' | 'text' | 'list' | 'dictionary' | 'function' | 'error';
 
 const cTypes: { readonly [representation in Representation]: string; } = {
 	empty: 'JulEmpty',
 	boolean: 'bool',
 	integer: 'int64_t',
+	float: 'double',
 	text: 'JulText *',
 	list: 'JulList *',
 	dictionary: 'JulDictionary *',
 	function: 'JulFunction *',
+	error: 'JulError *',
 	tagged: 'JulValue',
 	never: 'void',
 };
@@ -66,7 +69,9 @@ function getChoiceRepresentation(choice: CompileTimeType): Representation {
 		if (upperBoundsFit(choice, builtinInteger)) {
 			return 'integer';
 		}
-		throw new UnsupportedError('a Float');
+		return upperBoundsFit(choice, builtinFloat)
+			? 'float'
+			: 'tagged';
 	}
 	// Mehrere Arten ohne eine Union zu sein: ein Schnitt wie And(Or(Integer Text) Not(1))
 	const representations = [...kinds].map(kind => {
@@ -89,7 +94,8 @@ const kindRepresentations: { readonly [kind in ValueKind]?: UntaggedRepresentati
 	list: 'list',
 	dictionary: 'dictionary',
 	function: 'function',
-	number: 'integer',
+	error: 'error',
+	number: 'float',
 	largeInteger: 'integer',
 };
 
@@ -97,7 +103,7 @@ const unsupportedKinds: { readonly [kind in ValueKind]: string; } = {
 	empty: 'Empty',
 	boolean: 'a Boolean',
 	text: 'a Text',
-	number: 'a Float',
+	number: 'a number',
 	largeInteger: 'an Integer',
 	function: 'a function',
 	list: 'a list',
@@ -119,11 +125,13 @@ export function isCounted(representation: Representation): boolean {
 		case 'list':
 		case 'dictionary':
 		case 'function':
+		case 'error':
 		case 'tagged':
 			return true;
 		case 'empty':
 		case 'boolean':
 		case 'integer':
+		case 'float':
 		case 'never':
 			return false;
 	}
@@ -144,11 +152,20 @@ export const tags: { readonly [representation in UntaggedRepresentation]: string
 	empty: 'JUL_TAG_EMPTY',
 	boolean: 'JUL_TAG_BOOLEAN',
 	integer: 'JUL_TAG_INTEGER',
+	float: 'JUL_TAG_FLOAT',
 	text: 'JUL_TAG_TEXT',
 	list: 'JUL_TAG_LIST',
 	dictionary: 'JUL_TAG_DICTIONARY',
 	function: 'JUL_TAG_FUNCTION',
+	error: 'JUL_TAG_ERROR',
 };
+
+/** false: Kein Wert kann in beiden Darstellungen liegen. */
+export function canChangeRepresentation(representation: Representation, target: Representation): boolean {
+	return representation === target
+		|| [representation, target].some(either => either === 'tagged' || either === 'never')
+		|| (isNumber(representation) && isNumber(target));
+}
 
 function changeRepresentation(c: string, representation: Representation, target: Representation): string {
 	if (representation === target) {
@@ -167,7 +184,22 @@ function changeRepresentation(c: string, representation: Representation, target:
 	if (representation === 'tagged') {
 		return `jul_untag_${target}(${c})`;
 	}
+	if (canChangeRepresentation(representation, target)) {
+		// Eine ganze Zahl, die auch ein Float ist: Beide Typen lassen sie zu, je nach Typ liegt sie anders.
+		return `jul_untag_${target}(jul_tag_${representation}(${c}))`;
+	}
 	throw new Error(`representation ${representation} where ${target} is needed`);
+}
+
+function isNumber(representation: Representation): boolean {
+	return representation === 'integer' || representation === 'float';
+}
+
+/** Kann jeder Wert dieses Typs in einem Text stehen? */
+export function canBePartOfText(type: CompileTimeType | undefined): boolean {
+	const kinds = type && getValueKinds(getErasedType(type));
+	return kinds !== undefined
+		&& [...kinds].every(kind => kind === 'text' || kind === 'number' || kind === 'largeInteger');
 }
 
 /** Der geliehene Wert in einer anderen Darstellung. Den Wechsel erlaubt der Typ, er steht als convert im Programm. */
