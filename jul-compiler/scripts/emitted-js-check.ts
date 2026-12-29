@@ -54,60 +54,92 @@ export function getEmittedJsProblem(
 //#region Freie Namen
 
 interface Scope {
-	names: Set<string>;
+	/** Der Bezeichner der Definition, bei arguments die Funktion */
+	names: Map<string, typescript.Node>;
 	/** Der Scope einer Funktion oder des Moduls. var gilt dort, let und const im innersten. */
 	isFunction: boolean;
 	parent?: Scope;
 }
 
-/**
- * Die Namen, die das JS verwendet, aber an der Stelle nicht definiert, je einmal in der Reihenfolge des
- * Vorkommens. Eine Verwendung vor der Definition im selben Scope zählt nicht als frei.
- */
-export function getFreeNames(js: string): string[] {
-	const sourceFile = typescript.createSourceFile('dummy.js', js, typescript.ScriptTarget.Latest, true, typescript.ScriptKind.JS);
-	const references: { name: string; scope: Scope; }[] = [];
-	// Erst alle Definitionen sammeln, dann auflösen: Eine Funktion darf nennen, was erst danach steht.
-	collectNames(sourceFile, { names: new Set(), isFunction: true }, references);
-	return [...new Set(references
-		.filter(({ name, scope }) => !isDefined(name, scope))
-		.map(({ name }) => name))];
+interface NameUse {
+	identifier: typescript.Identifier;
+	scope: Scope;
+	isDefinition: boolean;
 }
 
-function isDefined(name: string, scope: Scope): boolean {
+export interface ResolvedName {
+	identifier: typescript.Identifier;
+	isDefinition: boolean;
+	/** Derselbe Knoten bei jeder Verwendung derselben Bindung. undefined: frei */
+	definition: typescript.Node | undefined;
+}
+
+export function parseJs(js: string): typescript.SourceFile {
+	return typescript.createSourceFile('dummy.js', js, typescript.ScriptTarget.Latest, true, typescript.ScriptKind.JS);
+}
+
+/**
+ * Alle Bezeichner, die eine Bindung definieren oder verwenden, in der Reihenfolge des Vorkommens. Eine
+ * Verwendung vor der Definition im selben Scope zählt nicht als frei.
+ */
+export function resolveNames(sourceFile: typescript.SourceFile): ResolvedName[] {
+	const uses: NameUse[] = [];
+	// Erst alle Definitionen sammeln, dann auflösen: Eine Funktion darf nennen, was erst danach steht.
+	collectNames(sourceFile, { names: new Map(), isFunction: true }, uses);
+	return uses.map(({ identifier, scope, isDefinition }) =>
+		({ identifier: identifier, isDefinition: isDefinition, definition: findDefinition(identifier.text, scope) }));
+}
+
+/** Die Namen, die das JS verwendet, aber an der Stelle nicht definiert, je einmal in der Reihenfolge des Vorkommens. */
+export function getFreeNames(js: string): string[] {
+	return [...new Set(resolveNames(parseJs(js))
+		.filter(({ definition }) => !definition)
+		.map(({ identifier }) => identifier.text))];
+}
+
+function findDefinition(name: string, scope: Scope): typescript.Node | undefined {
 	for (let current: Scope | undefined = scope; current; current = current.parent) {
-		if (current.names.has(name)) {
-			return true;
+		const definition = current.names.get(name);
+		if (definition) {
+			return definition;
 		}
 	}
-	return false;
+	return undefined;
 }
 
-function collectNames(node: typescript.Node, scope: Scope, references: { name: string; scope: Scope; }[]): void {
+function addName(identifier: typescript.Identifier, scope: Scope, uses: NameUse[]): void {
+	scope.names.set(identifier.text, identifier);
+	uses.push({ identifier: identifier, scope: scope, isDefinition: true });
+}
+
+function collectNames(node: typescript.Node, scope: Scope, uses: NameUse[]): void {
 	if (typescript.isIdentifier(node)) {
 		if (isReference(node)) {
-			references.push({ name: node.text, scope: scope });
+			uses.push({ identifier: node, scope: scope, isDefinition: false });
 		}
 		return;
 	}
 	let innerScope = scope;
 	if (typescript.isFunctionLike(node)) {
 		if (typescript.isFunctionDeclaration(node) && node.name) {
-			scope.names.add(node.name.text);
+			addName(node.name, scope, uses);
 		}
-		innerScope = { names: new Set(), isFunction: true, parent: scope };
+		innerScope = { names: new Map(), isFunction: true, parent: scope };
 		if (!typescript.isArrowFunction(node)) {
-			innerScope.names.add('arguments');
+			innerScope.names.set('arguments', node);
 		}
 		if (typescript.isFunctionExpression(node) && node.name) {
-			innerScope.names.add(node.name.text);
+			addName(node.name, innerScope, uses);
 		}
 	}
 	else if (typescript.isClassLike(node)) {
 		if (typescript.isClassDeclaration(node) && node.name) {
-			scope.names.add(node.name.text);
+			addName(node.name, scope, uses);
 		}
-		innerScope = { names: new Set(node.name && [node.name.text]), isFunction: false, parent: scope };
+		innerScope = { names: new Map(), isFunction: false, parent: scope };
+		if (node.name) {
+			addName(node.name, innerScope, uses);
+		}
 	}
 	else if (typescript.isBlock(node)
 		|| typescript.isCaseBlock(node)
@@ -115,19 +147,19 @@ function collectNames(node: typescript.Node, scope: Scope, references: { name: s
 		|| typescript.isForStatement(node)
 		|| typescript.isForInStatement(node)
 		|| typescript.isForOfStatement(node)) {
-		innerScope = { names: new Set(), isFunction: false, parent: scope };
+		innerScope = { names: new Map(), isFunction: false, parent: scope };
 	}
 	else if (typescript.isParameter(node)) {
-		addBindingNames(node.name, scope);
+		addBindingNames(node.name, scope, uses);
 	}
 	else if (typescript.isVariableDeclaration(node)) {
 		const isBlockScoped = !typescript.isVariableDeclarationList(node.parent)
 			|| !!(node.parent.flags & typescript.NodeFlags.BlockScoped);
 		addBindingNames(node.name, isBlockScoped
 			? scope
-			: getFunctionScope(scope));
+			: getFunctionScope(scope), uses);
 	}
-	typescript.forEachChild(node, child => collectNames(child, innerScope, references));
+	typescript.forEachChild(node, child => collectNames(child, innerScope, uses));
 }
 
 function getFunctionScope(scope: Scope): Scope {
@@ -136,14 +168,14 @@ function getFunctionScope(scope: Scope): Scope {
 		: getFunctionScope(scope.parent);
 }
 
-function addBindingNames(name: typescript.BindingName, scope: Scope): void {
+function addBindingNames(name: typescript.BindingName, scope: Scope, uses: NameUse[]): void {
 	if (typescript.isIdentifier(name)) {
-		scope.names.add(name.text);
+		addName(name, scope, uses);
 		return;
 	}
 	name.elements.forEach(element => {
 		if (typescript.isBindingElement(element)) {
-			addBindingNames(element.name, scope);
+			addBindingNames(element.name, scope, uses);
 		}
 	});
 }

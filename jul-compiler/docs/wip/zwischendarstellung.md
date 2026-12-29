@@ -223,7 +223,7 @@ Literals, Arm einer Verzweigung und Variable, deren Typ ein Zweig eingeengt hat.
   Absenkung braucht dafür wie heute eine Betriebsart ohne Typen, als Parameter statt als Modulvariable. Ob später auf der
   Zwischendarstellung gefaltet wird, ist eine eigene Entscheidung: Ein Interpreter dafür wäre eine zweite Umsetzung der Semantik, und das
   wurde beim Falten schon einmal verworfen ([entscheidungen.md](../entscheidungen.md)).
-- **Compilezeit:** Ein Baum mehr je Datei. `npm run bench` misst nur Parsen und Prüfen, für das Emittieren fehlt eine Messung.
+- **Compilezeit:** Ein Baum mehr je Datei. `npm run bench` misst das Emittieren unter `emit`.
 - **`backlog/emitter-js-ast.md` erledigt sich:** Die Knoten tragen Positionen, und das Backend kennt beim Drucken den Vorrang. Marker und
   verstreute Klammerregeln entfallen.
 
@@ -232,8 +232,9 @@ Literals, Arm einer Verzweigung und Variable, deren Typ ein Zweig eingeengt hat.
 Der neue Weg entsteht neben dem alten und wird erst benutzt, wenn er alles kann. Der alte Emitter ist so lange die Referenz. Ein
 Mischbetrieb mit Knoten, die fertiges JS enthalten, ist verworfen: Er trüge JS-Begriffe in die Schicht, die sie loswerden soll.
 
-1. **Vergleich und Messung.** Ein Skript übersetzt yugioh, `jul-examples` und die Programme des Soundness-Generators auf beiden Wegen und
-   meldet je Modul Unterschiede im JS. Dazu eine Messung der Emitterzeit.
+1. **Vergleich und Messung (erledigt).** `npm run compare-emitted` vergleicht das JS mit dem eines beliebigen Commits, über yugioh,
+   `jul-examples`, die Fixtures von `bench-runtime` und erzeugte Programme. `npm run bench` misst auch das Emittieren. Ab Schritt 3 kommt
+   der Vergleich der beiden Wege im selben Stand dazu.
 2. **Laufzeitarten (A4)** im alten Emitter umstellen. Unabhängig vom Rest und sofort in Benutzung.
 3. **Gerüst:** Knoten, Prüfer, JS-Backend für Konstanten, Variablen, Funktionen, Aufrufe, Records, Listen, Typen als Werte.
 4. **Verzweigung und Vorziehen,** danach **Endrekursion,** danach **Listenschleifen.**

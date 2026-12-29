@@ -39,7 +39,8 @@ Gate.
 | `npm run properties` | Halten die Eigenschaften der Property-Tests auch für andere Werte? Dieselben Tests wie in der Suite, mit immer neuen Seeds | nach einem Umbau an Typalgebra oder Runtime und nach einer neuen Eigenschaft, mit mehreren neuen Seeds |
 | `npm run soundness` | Passt das Ergebnis fehlerfrei geprüfter Programme zu ihrem Typ? Dieselbe Prüfung wie in der Suite, mit Tausenden Programmen | nach einem Umbau an Checker, Emitter, Runtime oder core-lib, mit mehreren neuen Seeds |
 | `npm run mutate` | Merkt die Suite einen Fehler im Compiler? | nach neuen Tests oder einem Umbau mit `--changed`, sonst als Stichprobe |
-| `npm run bench` | Sind Parser und Checker auf yugioh langsamer geworden? | vor und nach einem Umbau daran |
+| `npm run compare-emitted -- --against <commit>` | Erzeugt der Compiler noch dasselbe JS wie zum Commit? Über `jul-examples`, die Fixtures von `bench-runtime`, yugioh und erzeugte Programme, Namen von Hilfsvariablen und Klammern zählen nicht | nach einem Umbau am Emitter, der das JS nicht ändern soll. Sonst, um die Änderungen anzusehen |
+| `npm run bench` | Sind Parser, Checker und Emitter auf yugioh langsamer geworden? | vor und nach einem Umbau daran |
 | `npm run bench-runtime` | Ist der erzeugte Code langsamer geworden? | vor und nach einem Umbau an Emitter oder Runtime |
 | `npx tsx scripts/bench-handwritten.ts` | Wie weit ist das erzeugte JS von handgeschriebenem entfernt? Ohne Protokoll, die Zahlen stehen in [sprachvergleich.md](sprachvergleich.md) | nach einem größeren Umbau an Emitter oder Runtime |
 | `npm run bench` in `jul-language-server` | Antwortet der Server langsamer? | vor und nach einem Umbau an Server oder Checker, nach `build-all` |

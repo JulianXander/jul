@@ -8,6 +8,7 @@ import { checkerStats, resetCheckerStats } from '../src/checker/checker-stats.js
 import { loadFile, ProjectHost } from '../src/project/project-loader.js';
 import { createFileSystemHost } from '../src/project/node-host.js';
 import { parseCode } from '../src/parser/parser.js';
+import { emitToJs } from '../src/emitter/emit-file.js';
 import {
 	alarmingDeviation,
 	appendEntries,
@@ -24,14 +25,15 @@ import {
 } from './bench-log.js';
 
 /**
- * Wall-Clock Messung von parse + check, zweimal: mit gemeinsamen Dokumenten über alle Wurzeln
+ * Wall-Clock Messung von parse + check und emit. parse + check zweimal: mit gemeinsamen Dokumenten über alle Wurzeln
  * (jede Datei wird einmal geparst und gecheckt, wie bei einem CLI-Lauf, Label 'parse+check geteilt')
  * und je Datei mit frischem Host (jede Wurzel lädt ihre ganze Importkette neu, Label 'parse+check').
- * Dazu 'parse': nur der Parser über alle .jul-Dateien, Quellen vorab gelesen.
+ * Dazu 'parse': nur der Parser über alle .jul-Dateien, Quellen vorab gelesen, und 'emit': nur das JS dieser Dateien,
+ * vorab geprüft, ohne Bündeln und Schreiben.
  * 'parse+check' läuft nur einmal und zuletzt: Ein Durchlauf dauert auf yugioh etwa 25 s und lädt jede
  * Datei schon vielfach, Wiederholungen streuen weniger als zwei Aufrufe des Benchs untereinander.
  * Aufgewärmt ist der JIT dann durch die Durchläufe davor.
- * Kein Test-Gate, nur Beleg für Umbauten am Checker.
+ * Kein Test-Gate, nur Beleg für Umbauten an Parser, Checker und Emitter.
  * Aufruf: npm run bench [--save] [--note "grund"] [ordner...]
  * Mit --save wird die Messung an scripts/bench-log-compiler.tsv angehängt, ohne nur verglichen.
  */
@@ -95,6 +97,16 @@ function benchFolder(folder: string, save: boolean, note: string): void {
 	const sources = julFiles.map(filePath => [filePath, readFileSync(filePath, { encoding: 'utf8' })] as const);
 	const parseDurations = measureRuns(() =>
 		sources.forEach(([filePath, code]) => parseCode(code, filePath)));
+	const checkedDocuments: ParsedDocuments = {};
+	const checkedHost = createFileSystemHost();
+	julFiles.forEach(filePath => tryLoadFile(filePath, checkedDocuments, checkedHost));
+	const emitDurations = measureRuns(() =>
+		sources.forEach(([filePath, code]) => {
+			const parsed = checkedDocuments[filePath];
+			if (parsed) {
+				emitToJs(parsed, code, checkedDocuments, { moduleJs: '$$m0', getModuleJs: () => '$$m1' });
+			}
+		}));
 	resetCheckerStats();
 	const separateDuration = measureOnce(() =>
 		julFiles.forEach(filePath => tryLoadFile(filePath, {}, createFileSystemHost())));
@@ -112,6 +124,10 @@ function benchFolder(folder: string, save: boolean, note: string): void {
 		{
 			label: 'parse',
 			values: stats(parseDurations),
+		},
+		{
+			label: 'emit',
+			values: stats(emitDurations),
 		},
 	];
 	const previous = readPrevious(logPath, target, machine);

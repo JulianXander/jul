@@ -37,6 +37,7 @@
 		"mutate": "tsx scripts/mutate.ts",
 		"properties": "node --import=tsx --import=./test-setup.mjs scripts/properties.ts",
 		"soundness": "tsx scripts/soundness.ts",
+		"compare-emitted": "tsx scripts/compare-emitted.ts",
 		"check-runtime-purity": "node scripts/check-runtime-purity.mjs",
 		"check-ternary": "node scripts/check-ternary.mjs",
 		"typecheck": "tsc -p tsconfig.json && node scripts/check-ternary.mjs",

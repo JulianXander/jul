@@ -48,7 +48,7 @@ Language Server aus `jul-compiler/out` und `jul-language-server/out` für ihre P
 
 ### Performance messen
 
-`npm run bench -- --save --note "grund"` in `jul-compiler` (parse + check) und in
+`npm run bench -- --save --note "grund"` in `jul-compiler` (parse + check, emit) und in
 `jul-language-server` (Server-Latenzen), `npm run bench-runtime` für den erzeugten Code. Das `--`
 ist nötig, sonst erreicht `--save` das Skript nicht. **Vor und nach jedem Umbau** an Checker,
 Parser, Server, Emitter oder Runtime messen, mit `--save`: Es gibt keine CI, und einzelne Umbauten
@@ -68,6 +68,11 @@ fehlerfreiem Code einen undefinierten Namen verwenden. Ob ein Ergebnis **richtig
 nicht, dafür sind Tests da. Er ist kein Test-Gate: nach einem Umbau an Parser, Checker oder Emitter aufrufen, mit
 mehreren Seeds. Funde liegen verkleinert in `scripts/fuzz-findings/` (nicht im Git), ein behobener Fund
 kommt als Test in die Suite (Regel „Bugfix per Test“ unter „Tests“).
+
+### JS vergleichen
+
+`npm run compare-emitted -- --against <commit>` in `jul-compiler` vergleicht das erzeugte JS mit dem eines früheren Stands
+(Standard: `HEAD`) und zeigt die Unterschiede. Nach jedem Umbau am Emitter aufrufen, der das JS nicht ändern soll.
 
 ### Property-Tests mit neuen Seeds
 
