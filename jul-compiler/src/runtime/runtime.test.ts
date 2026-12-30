@@ -178,15 +178,9 @@ describe('_branch', () => {
 		(a: unknown, ...args: unknown[]) => [a, args],
 		{ singleNames: [{ name: 'a' }], rest: { name: 'args' } },
 	);
-	it('neben Namen ist der Rest leer', () => {
-		expect(_branch({ a: 1, b: 2 }, restBranch)).to.deep.equal([1, []]);
-	});
-	it('der Rest nimmt die Liste unter seinem Namen', () => {
-		expect(_branch({ a: 1, args: [2, 3] }, restBranch)).to.deep.equal([1, [2, 3]]);
-	});
-	it('ein einzelner Wert unter dem Namen des Rests passt nicht', () => {
-		const fallback = _createFunction(() => 'fallback', {});
-		expect(_branch({ a: 1, args: 2 }, restBranch, fallback)).to.equal('fallback');
+	it('der Rest bekommt, was hinter den einzelnen Parametern steht', () => {
+		expect(_branch([1], restBranch)).to.deep.equal([1, []]);
+		expect(_branch([1, 2, 3], restBranch)).to.deep.equal([1, [2, 3]]);
 	});
 	it('Bleibt für den Rest kein Argument übrig, prüft sein Typ Empty', () => {
 		const fallback = _createFunction(() => 'fallback', {});
@@ -242,7 +236,7 @@ describe('Prädikat als Typ', () => {
 			expect(_branch([1], headBranch(Integer, Integer), fallback)).to.equal('fallback');
 		});
 		it('does not match a dictionary', () => {
-			expect(_branch({ a: 1 }, headBranch(Integer), fallback)).to.equal('fallback');
+			expect(_branch([{ a: 1 }], headBranch(Integer), fallback)).to.equal('fallback');
 		});
 		it('binds nothing', () => {
 			const branch = _createFunction((...bound: unknown[]) => bound.length, { head: [Integer] });
@@ -3001,14 +2995,12 @@ describe('core-lib.jul und Runtime', () => {
 		expect(_isOfType(1, type)).to.equal(true);
 		expect(_isOfType('a', type)).to.equal(false);
 	});
-	// Benannte Argumente ordnet die Laufzeit nach diesen Namen zu.
 	it('jeder Export hat die Parameternamen aus core-lib.jul', () => {
 		const different = definitions.flatMap(({ name: { name }, value }) => {
 			const functionType = value?.type === 'functionCall'
 				&& value.functionExpression?.type === 'reference'
 				&& value.functionExpression.name.name === 'native'
-				&& value.arguments?.type === 'list'
-				&& value.arguments.values[0];
+				&& value.arguments?.values[0];
 			if (!functionType || functionType.type !== 'functionTypeLiteral' || functionType.params.type !== 'parameters'
 				|| compiledByEmitter.has(name)) {
 				return [];

@@ -14,9 +14,10 @@ import {
 	TextLiteralType,
 } from 'jul-compiler/out/syntax-tree.js';
 import { builtInSymbols, getScopeSymbolTypeInfo } from 'jul-compiler/out/checker/checker.js';
+import { getCheckedEscapableName } from 'jul-compiler/out/parser/parser-utils.js';
 import { knownLanguages } from 'jul-compiler/out/parser/parser.js';
 import { isDefined, map } from 'jul-compiler/out/util.js';
-import { getDeclaredResolvedType, getParameterIndex, getResolvedType } from './util.js';
+import { getArgumentPosition, getDeclaredResolvedType, getResolvedType } from './util.js';
 
 /**
  * Erkennt den Infix-Aufruf (`a.f(...)`, `prefixArgument` gesetzt), wenn die Cursorposition
@@ -143,10 +144,12 @@ export function getExpectedArgumentType(
 	if (!paramsType) {
 		return undefined;
 	}
-	const parameterCount = paramsType.singleNames.length + (paramsType.rest ? 1 : 0);
-	const parameterIndex = getParameterIndex(functionCall, rowIndex, columnIndex, parameterCount);
-	if (parameterIndex < paramsType.singleNames.length) {
-		return paramsType.singleNames[parameterIndex]?.type;
+	const { position } = getArgumentPosition(checkResult, functionCall, rowIndex, columnIndex);
+	if (position === undefined) {
+		return undefined;
+	}
+	if (position < paramsType.singleNames.length) {
+		return paramsType.singleNames[position]?.type;
 	}
 	const restType = paramsType.rest?.type && resolveAlias(paramsType.rest.type);
 	if (isListType(restType)) {
@@ -162,17 +165,19 @@ export function getExpectedArgumentType(
 
 /**
  * Der Aufruf, in dessen Argumentliste die Cursorposition liegt. `expression` ist die Argumentliste
- * selbst (leer: `empty`, sonst `list`) oder ein Argumentwert darin.
+ * selbst, ein Argument darin oder der Wert eines benannten.
  */
 function getCallOfArgumentPosition(expression: PositionedExpression | undefined): ParseFunctionCall | undefined {
-	const argumentList = expression?.type === 'list' || expression?.type === 'empty'
-		? expression
-		: expression?.parent?.type === 'list'
-			? expression.parent
+	const argument = expression?.parent?.type === 'namedArgument'
+		? expression.parent
+		: expression;
+	const argumentList = argument?.type === 'arguments'
+		? argument
+		: argument?.parent?.type === 'arguments'
+			? argument.parent
 			: undefined;
-	const functionCall = argumentList?.parent;
-	return functionCall?.type === 'functionCall' && functionCall.arguments === argumentList
-		? functionCall
+	return argumentList?.parent?.type === 'functionCall'
+		? argumentList.parent
 		: undefined;
 }
 
@@ -253,33 +258,16 @@ export function getPositionKindForExpectedType(
 		: 'value';
 }
 
-/**
- * Sortier-Seite an einer Argument-Position in einem Funktionsaufruf (z.B. `Or([] )`) - deckt
- * beide Fälle ab: `expression` ist die Argumentliste selbst (Cursor nach dem letzten Argument,
- * noch nichts getippt) oder ein bereits angefangener Argumentwert darin (`expression.parent`
- * ist die Liste).
- */
+/** Sortier-Seite an einer Argument-Position in einem Funktionsaufruf (z.B. `Or([] )`) */
 export function getArgumentPositionKind(
 	checkResult: CheckResult,
 	expression: PositionedExpression | undefined,
 	rowIndex: number,
 	columnIndex: number,
 ): 'type' | 'value' | undefined {
-	if (!expression) {
-		return undefined;
-	}
-	const list = expression.type === 'list' ? expression
-		: expression.parent?.type === 'list' ? expression.parent
-			: undefined;
-	if (!list) {
-		return undefined;
-	}
-	const functionCall = list.parent;
-	if (functionCall?.type !== 'functionCall' || functionCall.arguments !== list) {
-		return undefined;
-	}
-	const expectedType = getExpectedArgumentType(checkResult, functionCall, rowIndex, columnIndex);
-	return getPositionKindForExpectedType(expectedType);
+	const functionCall = getCallOfArgumentPosition(expression);
+	return functionCall
+		&& getPositionKindForExpectedType(getExpectedArgumentType(checkResult, functionCall, rowIndex, columnIndex));
 }
 
 /**
@@ -334,17 +322,6 @@ export function getDictionaryFieldCompletionItemsFromType(declaredType: CompileT
 					}
 				});
 			});
-			return allCompletionItems;
-		}
-		case 'parameters': {
-			// function call arg
-			const allCompletionItems = resolvedType.singleNames.map((singleName, index) => {
-				return withFieldAssignmentInsertText(parameterToCompletionItem(singleName, index, false));
-			});
-			if (resolvedType.rest) {
-				allCompletionItems.push(withFieldAssignmentInsertText(
-					parameterToCompletionItem(resolvedType.rest, resolvedType.singleNames.length, false)));
-			}
 			return allCompletionItems;
 		}
 		default:
@@ -411,7 +388,8 @@ export function getInfixCallInsertText(
 
 /**
  * Ein Feld eines Dictionary-Literals (Wert, nicht Typ) braucht immer einen zugewiesenen Wert -
- * anders als im Dictionary-Typ ist `f1: Integer` ohne `= ...` hier kein gültiger Ausdruck.
+ * anders als im Dictionary-Typ ist `f1: Integer` ohne `= ...` hier kein gültiger Ausdruck. Ebenso der Name eines
+ * Arguments.
  */
 function withFieldAssignmentInsertText(completionItem: CompletionItem): CompletionItem {
 	return {
@@ -441,16 +419,9 @@ export function getDictionaryLiteralFieldCompletionItems(checkResult: CheckResul
 		|| expression?.type === 'dictionary'
 		|| expression?.type === 'object') {
 		const declaredType = getDeclaredResolvedType(checkResult, expression);
-		let allCompletionItems = declaredType && getDictionaryFieldCompletionItemsFromType(declaredType);
+		const allCompletionItems = declaredType && getDictionaryFieldCompletionItemsFromType(declaredType);
 		if (!allCompletionItems) {
 			return undefined;
-		}
-		// Das Präfixargument (`a.f(...)`) belegt den ersten Parameter schon.
-		if (declaredType?.julType === 'parameters'
-			&& expression.parent?.type === 'functionCall'
-			&& expression.parent.arguments === expression
-			&& expression.parent.prefixArgument) {
-			allCompletionItems = allCompletionItems.slice(1);
 		}
 		// schon definierte Felder ausschließen
 		if (expression.type === 'dictionary') {
@@ -492,43 +463,40 @@ export function getDictionaryLiteralFieldCompletionItems(checkResult: CheckResul
 }
 
 /**
- * Ob an der Cursorposition ein Feldname stehen kann und ob daneben auch ein Wert gültig ist:
- * - `'exclusive'`: nur ein Feldname ist gültig (z.B. `x: MyType = [f]`, `f(a = 1 r)`)
- * - `'mixed'`: Feldname und Wert sind gültig (einziges Argument, z.B. `f(r)`)
- * - `'none'`: kein Feldname möglich (z.B. nach einem positionalen Argument, `f(1 r)`)
- * Unterschieden wird nur in der Argumentliste eines Aufrufs, denn nur dort ist neben dem
- * benannten auch das positionale Argument gültig. Überall sonst bleibt es bei `'exclusive'`,
- * ob dort überhaupt Feldnamen angeboten werden, entscheidet der erwartete Typ.
+ * Die Namen, die das Argument an der Cursorposition tragen kann: die der Parameter hinter dem vorherigen Argument.
+ * undefined, wenn dort kein Name stehen kann.
  */
-export function getFieldNamePositionKind(
+export function getArgumentNameCompletionItems(
+	checkResult: CheckResult,
 	expression: PositionedExpression | undefined,
-): 'exclusive' | 'mixed' | 'none' {
-	// Eine leere Argumentliste erlaubt Feldnamen und positionale Argumente.
-	if (expression?.type === 'empty'
-		&& expression.parent?.type === 'functionCall'
-		&& expression.parent.arguments === expression) {
-		return 'mixed';
-	}
-	// Ist das Argument selbst ein Dictionary-Literal, steht der Cursor in dessen Klammern.
-	if (expression?.type === 'empty'
-		|| expression?.type === 'dictionary'
-		|| expression?.type === 'object') {
-		return 'exclusive';
-	}
-	const list = expression?.type === 'list' ? expression
-		: expression?.parent?.type === 'list' ? expression.parent
+	rowIndex: number,
+	columnIndex: number,
+): CompletionItem[] | undefined {
+	const argumentList = expression?.type === 'arguments'
+		? expression
+		: expression?.type === 'reference' && expression.parent?.type === 'arguments'
+			? expression.parent
 			: undefined;
-	const functionCall = list?.parent;
-	if (!list
-		|| functionCall?.type !== 'functionCall'
-		|| functionCall.arguments !== list) {
-		return 'exclusive';
+	const functionCall = argumentList?.parent;
+	if (functionCall?.type !== 'functionCall') {
+		return undefined;
 	}
-	// Positionale und benannte Argumente lassen sich nicht mischen: steht schon ein
-	// positionales Argument da, kann keines mehr benannt werden.
-	return list.values.length === 1 && expression !== list
-		? 'mixed'
-		: 'none';
+	const functionType = getResolvedType(getTypeInfo(checkResult, functionCall.functionExpression));
+	const paramsType = isFunctionType(functionType)
+		? asParametersType(functionType.ParamsType)
+		: undefined;
+	const { position, hasName } = getArgumentPosition(checkResult, functionCall, rowIndex, columnIndex);
+	if (!paramsType || position === undefined || hasName) {
+		return undefined;
+	}
+	const writtenNames = argumentList!.values.map(argument => argument.type === 'namedArgument'
+		? getCheckedEscapableName(argument.name)
+		: undefined);
+	return paramsType.singleNames
+		.map((parameter, index) => index < position || writtenNames.includes(parameter.name)
+			? undefined
+			: withFieldAssignmentInsertText(parameterToCompletionItem(parameter, index, false)))
+		.filter(isDefined);
 }
 
 export function dictionaryTypeToCompletionItems(
@@ -747,25 +715,25 @@ export function getCompletionItems(
 	//#region dictionary literal field
 	const dictionaryLiteralFieldCompletionItems = getDictionaryLiteralFieldCompletionItems(checkResult, expression);
 	if (dictionaryLiteralFieldCompletionItems) {
-		switch (getFieldNamePositionKind(expression)) {
-			case 'exclusive':
-				return dictionaryLiteralFieldCompletionItems;
-			case 'mixed':
-				// positionale Argumente sind der Normalfall, die Feldnamen kommen dahinter
-				return [
-					...lambdaCompletionItems,
-					...symbolsToCompletionItems(checkResult, allScopes, undefined, positionKind),
-					...getLanguageTextCompletionItems(positionKind),
-					...dictionaryLiteralFieldCompletionItems.map(completionItem => ({
-						...completionItem,
-						sortText: '2' + (completionItem.sortText ?? completionItem.label),
-					})),
-				];
-			case 'none':
-				break;
-		}
+		return dictionaryLiteralFieldCompletionItems;
 	}
 	//#endregion dictionary literal field
+
+	//#region Name eines Arguments
+	const argumentNameCompletionItems = getArgumentNameCompletionItems(checkResult, expression, rowIndex, columnIndex);
+	if (argumentNameCompletionItems) {
+		// Argumente ohne Namen sind der Normalfall, die Namen kommen dahinter
+		return [
+			...lambdaCompletionItems,
+			...symbolsToCompletionItems(checkResult, allScopes, undefined, positionKind),
+			...getLanguageTextCompletionItems(positionKind),
+			...argumentNameCompletionItems.map(completionItem => ({
+				...completionItem,
+				sortText: '2' + (completionItem.sortText ?? completionItem.label),
+			})),
+		];
+	}
+	//#endregion Name eines Arguments
 
 	//#region destructuring definition field
 	let destructuringFields: ParseDestructuringFields | undefined;

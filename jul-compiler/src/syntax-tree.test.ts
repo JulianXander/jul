@@ -41,7 +41,7 @@ describe('forEachChild', () => {
 		expectTypes('a: Integer = 1', 'definition name reference integer');
 	});
 	it('f(1 2)', () => {
-		expectTypes('f(1 2)', 'functionCall reference list integer integer');
+		expectTypes('f(1 2)', 'functionCall reference arguments integer integer');
 	});
 	it('[a = 1]', () => {
 		expectTypes('[a = 1]', 'dictionary singleDictionaryField name integer');
@@ -84,6 +84,6 @@ describe('forEachChild', () => {
 			return undefined;
 		});
 		assert.equal(found, undefined);
-		assert.deepEqual(visited, ['reference', 'list']);
+		assert.deepEqual(visited, ['reference', 'arguments']);
 	});
 });

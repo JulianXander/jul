@@ -1124,3 +1124,15 @@
 2026-12-30 19:28:45	d26c20a9+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1941.48	2164.40	2164.40	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
 2026-12-30 19:28:45	d26c20a9+	-	ADV-DEV-56627	yugioh	parse	10	135.01	138.42	138.42	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
 2026-12-30 19:28:45	d26c20a9+	-	ADV-DEV-56627	yugioh	emit	10	125.44	136.33	136.33	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
+2026-12-30 19:34:28	100baf5f+	-	ADV-DEV-56627	yugioh	parse+check	1	31967.11	31967.11	31967.11	vor Umbau Argumentliste
+2026-12-30 19:34:28	100baf5f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1950.39	2220.35	2220.35	vor Umbau Argumentliste
+2026-12-30 19:34:28	100baf5f+	-	ADV-DEV-56627	yugioh	parse	10	127.37	146.53	146.53	vor Umbau Argumentliste
+2026-12-30 19:34:28	100baf5f+	-	ADV-DEV-56627	yugioh	emit	10	122.54	131.71	131.71	vor Umbau Argumentliste
+2026-12-30 20:00:34	100baf5f+	-	ADV-DEV-56627	yugioh	parse+check	1	31980.37	31980.37	31980.37	Argumentliste ist immer eine Liste, Namen benennen nur
+2026-12-30 20:00:34	100baf5f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	2016.13	2130.42	2130.42	Argumentliste ist immer eine Liste, Namen benennen nur
+2026-12-30 20:00:34	100baf5f+	-	ADV-DEV-56627	yugioh	parse	10	131.34	155.12	155.12	Argumentliste ist immer eine Liste, Namen benennen nur
+2026-12-30 20:00:34	100baf5f+	-	ADV-DEV-56627	yugioh	emit	10	132.79	139.24	139.24	Argumentliste ist immer eine Liste, Namen benennen nur
+2026-12-30 20:17:31	100baf5f+	-	ADV-DEV-56627	yugioh	parse+check	1	31778.25	31778.25	31778.25	Paar-Builtins mit Rest-Tupel, Warnung für Literale ohne Namen
+2026-12-30 20:17:31	100baf5f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1639.56	1717.16	1717.16	Paar-Builtins mit Rest-Tupel, Warnung für Literale ohne Namen
+2026-12-30 20:17:31	100baf5f+	-	ADV-DEV-56627	yugioh	parse	10	132.69	141.34	141.34	Paar-Builtins mit Rest-Tupel, Warnung für Literale ohne Namen
+2026-12-30 20:17:31	100baf5f+	-	ADV-DEV-56627	yugioh	emit	10	132.01	137.92	137.92	Paar-Builtins mit Rest-Tupel, Warnung für Literale ohne Namen

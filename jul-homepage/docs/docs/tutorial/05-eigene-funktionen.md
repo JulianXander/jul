@@ -19,12 +19,14 @@ log(21.double())
 ## Mehrere Parameter
 
 Parameter werden durch Leerzeichen getrennt. Argumente können mit Namen übergeben werden, in der
-Reihenfolge der Parameter.
+Reihenfolge der Parameter. Eine Zahl, `true`, `false` oder `[]` ohne Namen ist bei mehreren Parametern
+eine Warnung.
 
 ```jul live
 area = (width: Integer height: Integer) => multiply(width height)
-log(area(3 4))
+side = 3
 log(area(width = 3 height = 4))
+log(area(side side))
 ```
 
 ## Rumpf über mehrere Zeilen
@@ -36,7 +38,7 @@ Definitionen enthalten, das Ergebnis ist die letzte Zeile.
 perimeter = (width: Integer height: Integer) =>
 	sum = add(width height)
 	multiply(sum 2)
-log(perimeter(3 4))
+log(perimeter(width = 3 height = 4))
 ```
 
 ## Rückgabetypen
@@ -63,7 +65,7 @@ sum = (a: Integer b: Integer) -> Integer => add(a b)
 show = (value: Integer) ~> Integer =>
 	log(value)
 	value
-three = sum(1 2)
+three = sum(a = 1 b = 2)
 alsoThree = show(3)
 log(three alsoThree)
 ```

@@ -292,8 +292,7 @@ function getRawCollectionBoxes(rawType: CompileTimeType): CollectionBoxes {
 				exact: false,
 			};
 		default:
-			// Dictionary (benannte Argumente), Prädikat über die Kollektion: Über die einzelnen
-			// Stellen ist nichts bekannt.
+			// Prädikat über die Kollektion: Über die einzelnen Stellen ist nichts bekannt.
 			return {
 				boxes: [[builtinAny]],
 				exact: false,

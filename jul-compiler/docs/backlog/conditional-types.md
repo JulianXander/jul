@@ -31,9 +31,9 @@ multiply = native(
 	§js … §
 )
 subtract = native(
-	(minuend: Rational subtrahend: Rational)
+	(...operands: [Rational Rational])
 		->
-			(TypeOf(minuend) TypeOf(subtrahend)) :?
+			(TypeOf(operands/1) TypeOf(operands/2)) :?
 				[Integer Integer] => Integer
 				[Integer Fraction] => Fraction
 				[Fraction Integer] => Fraction

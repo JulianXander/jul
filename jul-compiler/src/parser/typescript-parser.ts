@@ -282,7 +282,7 @@ function tsFunctionToJulAst(
 					...position,
 				},
 				arguments: {
-					type: 'list',
+					type: 'arguments',
 					values: [
 						{
 							type: 'reference',
@@ -1008,8 +1008,8 @@ function createCall(
 		type: 'functionCall',
 		functionExpression: createReference(functionName, position),
 		arguments: {
-			type: 'list',
-			values: args as NonEmptyArray<ParseValueExpression>,
+			type: 'arguments',
+			values: args,
 			...position,
 		},
 		...position,

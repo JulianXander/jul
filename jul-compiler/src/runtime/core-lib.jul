@@ -194,7 +194,7 @@ Is = native((value: Any ValueType: Type) -> Type)
 #region Any
 # Liefert true, wenn die beiden Werte gleich sind. Listen und Dictionaries werden nach Inhalt verglichen,
 # Funktionen, Streams und Blobs sind nur sich selbst gleich.
-equal = native((first second) -> Is(first TypeOf(second)))
+equal = native((...values: [Any Any]) -> Is(values/1 TypeOf(values/2)))
 #endregion Any
 #region Boolean
 # Liefert die Negation des value
@@ -223,12 +223,12 @@ add = native(
 )
 # Liefert die Summe der args.
 addFloat = native((...args: List(Float)) -> FloatResult(§add§ TypeOf(args)))
-# minuend - subtrahend
+# Der erste Wert minus der zweite
 subtract = native(
-	(minuend: Rational subtrahend: Rational)
+	(...operands: [Rational Rational])
 		->
-			(TypeOf(minuend) TypeOf(subtrahend)) :?
-				[Integer Integer] => Subtract(TypeOf(minuend) TypeOf(subtrahend))
+			(TypeOf(operands/1) TypeOf(operands/2)) :?
+				[Integer Integer] => Subtract(TypeOf(operands/1) TypeOf(operands/2))
 				[Integer Decimal] => Decimal
 				[Decimal Integer] => Decimal
 				[Decimal Decimal] => Or(Integer Decimal)
@@ -236,8 +236,8 @@ subtract = native(
 				[Fraction Integer] => Fraction
 				() => Rational
 )
-# minuend - subtrahend
-subtractFloat = native((minuend: Float subtrahend: Float) -> FloatResult(§subtract§ TypeOf(minuend) TypeOf(subtrahend)))
+# Der erste Wert minus der zweite
+subtractFloat = native((...operands: [Float Float]) -> FloatResult(§subtract§ TypeOf(operands/1) TypeOf(operands/2)))
 # Liefert das Produkt der args
 multiply = native(
 	(...args: List(Rational))
@@ -249,13 +249,13 @@ multiply = native(
 )
 # Liefert das Produkt der args
 multiplyFloat = native((...args: List(Float)) -> FloatResult(§multiply§ TypeOf(args)))
-# dividend / divisor, exakt als Rational (ein ganzzahliges Ergebnis ist ein Integer).
-divide = native((dividend: Rational divisor: NonZeroRational) -> Rational)
-# dividend / divisor
-divideFloat = native((dividend: Float divisor: NonZeroFloat) -> FloatResult(§divide§ TypeOf(dividend) TypeOf(divisor)))
-# Liefert den Rest bei ganzzahliger Division.
+# Der erste Wert geteilt durch den zweiten, exakt als Rational (ein ganzzahliges Ergebnis ist ein Integer).
+divide = native((...operands: [Rational NonZeroRational]) -> Rational)
+# Der erste Wert geteilt durch den zweiten
+divideFloat = native((...operands: [Float NonZeroFloat]) -> FloatResult(§divide§ TypeOf(operands/1) TypeOf(operands/2)))
+# Liefert den Rest, wenn der erste Wert ganzzahlig durch den zweiten geteilt wird.
 #TODO moduloFloat?
-modulo = native((dividend: Integer divisor: NonZeroInteger) -> Integer)
+modulo = native((...operands: [Integer NonZeroInteger]) -> Integer)
 # Rundet value auf dem Zahlenstrahl nach oben zur nächsten ganzen Zahl (roundUp(1.5) ist 2, roundUp(-1.5) ist -1).
 roundUp = native((value: Rational) -> Integer)
 # Wandelt value in eine ganze Zahl, gerundet nach rounding:
@@ -269,20 +269,10 @@ floatToInteger = native(
 )
 #endregion arithmetic
 #TODO greater für Rational-Werte
-# Liefert true, wenn first größer als second ist.
-greaterInteger = native(
-	(
-		first: Integer
-		second: Integer
-	) -> Is(first GreaterInteger(second))
-)
-# Liefert true, wenn first größer als second ist.
-greaterFloat = native(
-	(
-		first: Float
-		second: Float
-	) -> Is(first GreaterFloat(second))
-)
+# Liefert true, wenn der erste Wert größer als der zweite ist.
+greaterInteger = native((...values: [Integer Integer]) -> Is(values/1 GreaterInteger(values/2)))
+# Liefert true, wenn der erste Wert größer als der zweite ist.
+greaterFloat = native((...values: [Float Float]) -> Is(values/1 GreaterFloat(values/2)))
 #TODO support Rational values
 maxInteger = native((...args: List(Integer)) -> Integer)
 maxFloat = native((...args: List(Float)) -> Float)
@@ -309,11 +299,11 @@ parseFloat = native((textNumber: Text) -> Or(Float Error))
 # Liest eine ganze Zahl im Dezimalformat: optionales Minus, dann nur Ziffern.
 # Liefert Error bei jedem anderen Text, auch bei leerem Text, Leerzeichen, Nachkommastellen oder Exponent.
 parseInteger = native((text: Text) -> Or(Integer Error))
-# Ergebnis eines Vergleichs: first ist kleiner, gleich oder größer als second.
+# Ergebnis eines Vergleichs: Der erste Wert ist kleiner, gleich oder größer als der zweite.
 Ordering = Or(§less§ §equal§ §greater§)
 # Vergleicht zwei Texte ordinal, also nach Unicode-Codepoints und unabhängig von Sprache und Umgebung.
 # Großbuchstaben stehen damit vor Kleinbuchstaben (§B§ vor §a§), §a10§ steht vor §a2§.
-compareOrdinal = native((first: Text second: Text) -> Ordering)
+compareOrdinal = native((...texts: [Text Text]) -> Ordering)
 # Text in Kleinbuchstaben nach den Unicode-Regeln, unabhängig von Sprache und Umgebung (wie String.toLowerCase in JavaScript).
 # Für einen Vergleich ohne Unterscheidung von Groß- und Kleinschreibung: compareOrdinal(toLowerCase(first) toLowerCase(second)).
 toLowerCase = native((text: Text) -> Text)
@@ -468,17 +458,14 @@ slice = native(
 		end: Or([] Integer)
 	) -> ElementAt(TypeOf(values) IndexRange(start end))
 )
-# Die ganzen Zahlen von start bis end, beide inklusive, aufsteigend.
-# Empty, wenn start größer als end ist.
+# Die ganzen Zahlen von der ersten bis zur zweiten Grenze, beide inklusive, aufsteigend.
+# Empty, wenn die erste größer als die zweite ist.
 range = native(
-	(
-		start: Integer
-		end: Integer
-	) -> Or([] List(And(
-		# >= start
-		Or(start GreaterInteger(start))
-		# <= end
-		Or(end LessInteger(end))
+	(...bounds: [Integer Integer]) -> Or([] List(And(
+		# >= erste Grenze
+		Or(bounds/1 GreaterInteger(bounds/1))
+		# <= zweite Grenze
+		Or(bounds/2 LessInteger(bounds/2))
 	)))
 )
 # Liefert das erste Element, für das predicate true liefert.

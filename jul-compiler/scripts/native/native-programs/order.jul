@@ -4,14 +4,14 @@ say = (text: Text result: Integer) :> Integer =>
 check = (text: Text result: Boolean) :> Boolean =>
 	log(text)
 	result
-log(say(§a§ 1) say(§b§ 2).add(say(§c§ 3)) say(§d§ 4))
+log(say(§a§ result = 1) say(§b§ result = 2).add(say(§c§ result = 3)) say(§d§ result = 4))
 numbered = (n: Integer) :> Integer =>
 	log(n)
 	n
 log(§§(numbered(1)) und §(numbered(2))§)
-log(and(check(§f§ true) check(§g§ false) check(§h§ true)))
-log(or(check(§i§ false) check(§j§ true) check(§k§ true)))
-log(not(check(§l§ true)))
+log(and(check(§f§ result = true) check(§g§ result = false) check(§h§ result = true)))
+log(or(check(§i§ result = false) check(§j§ result = true) check(§k§ result = true)))
+log(not(check(§l§ result = true)))
 optional = (first: Integer second: Or([] Integer)) => equal(second [])
-log(optional(1) optional(1 2))
-log(optional(first = say(§m§ 1) second = say(§n§ 2)))
+log(optional(first = 1) optional(first = 1 second = 2))
+log(optional(first = say(§m§ result = 1) second = say(§n§ result = 2)))

@@ -41,7 +41,7 @@ withdraw = (balance: Integer amount: PositiveInteger) :> Integer =>
 	assert(§Betrag abgezogen§ equal(add(remaining amount) balance))
 	remaining
 
-test(§withdraw§ () => assert(§10 minus 3§ equal(withdraw(10 3) 7)))
+test(§withdraw§ () => assert(§10 minus 3§ equal(withdraw(balance = 10 amount = 3) 7)))
 ```
 
 ## crash

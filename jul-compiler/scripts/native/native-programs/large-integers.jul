@@ -20,21 +20,21 @@ double = (count: Integer value: Integer) :> Integer =>
 	count ?
 		[0] => value
 		() => double(count.subtract(1) value.add(value))
-power = double(200 1)
+power = double(count = 200 value = 1)
 log(power power.subtract(power) power.subtract(power.subtract(5)))
 rest = (dividend: Integer divisor: Integer) =>
 	divisor ?
 		[0] => 0
 		() => dividend.modulo(divisor)
-log(rest(power 1000000007) rest(power.multiply(-1) 1000000007) rest(power above) rest(factorial(60) factorial(30).add(1)))
-log(rest(read(7) above) rest(read(-7) below) rest(smallest -1) rest(smallest above))
+log(rest(power divisor = 1000000007) rest(power.multiply(-1) divisor = 1000000007) rest(power above) rest(factorial(60) factorial(30).add(1)))
+log(rest(read(7) above) rest(read(-7) below) rest(smallest divisor = -1) rest(smallest above))
 
 # Vergleichen
 log(greaterInteger(above largest) greaterInteger(below smallest) greaterInteger(above power) greaterInteger(power.multiply(-1) below) greaterInteger(above above))
 same = (first: Any second: Any) => equal(first second)
 # Auf zwei Wegen zum selben Wert, einer führt über 64 Bit hinaus
 log(same(above.multiply(-1) largest.multiply(-1).subtract(one)) same(below.add(one) smallest) same(above.subtract(one) largest))
-log(same(above largest.add(one)) same(above below) same(above 9223372036854775808) same(largest above) same([above] [largest.add(1)]))
+log(same(above largest.add(one)) same(above below) same(above second = 9223372036854775808) same(largest above) same([above] [largest.add(1)]))
 describe = (value: Integer) :> Text =>
 	value ?
 		[9223372036854775808] => §2^63§
@@ -68,7 +68,7 @@ show = (value: Or(Integer Float Error)) =>
 		() => §§(value)§
 parse = (text: Text) => show(parseInteger(text))
 log(parse(§123456789012345678901234567890§) parse(§-000000000000000000000000000012§) parse(§-9223372036854775809§) parse(§9223372036854775807§) parse(§-0§) parse(§12a§))
-log(show(rationalToFloat(above)) show(rationalToFloat(power.add(1))) show(rationalToFloat(double(2000 1))) show(rationalToFloat(below)))
+log(show(rationalToFloat(above)) show(rationalToFloat(power.add(1))) show(rationalToFloat(double(count = 2000 value = 1))) show(rationalToFloat(below)))
 round = (value: Float) => floatToInteger(value §down§)
 log(round(9223372036854775808f) round(-9223372036854775808f) round(-1000000000000000000000000f))
 

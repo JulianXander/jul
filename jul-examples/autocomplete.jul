@@ -37,7 +37,7 @@ myValue: MyType = [
 	field1 = 
 ]
 
-myFn([
+myFn(par1 = [
 	# hier schlägt autocomplete nur die Feldnamen aus MyType vor
 	
 ])
@@ -46,4 +46,4 @@ myFn([
 _ = myFn
 
 # beim tippen von Leerzeichen hinter () kommt function signature help mit parameter 2
-myFn([])
+myFn(par1 = [])

@@ -7,7 +7,7 @@ import { getErasedType, typeToString } from '../checker/type-algebra.js';
 import '../project/node-host.js';
 import { createInMemoryHost, loadFile } from '../project/project-loader.js';
 import type { CompileTimeType } from '../syntax-tree.js';
-import { reportAtCaller } from '../test-util.js';
+import { getCheckErrors, reportAtCaller } from '../test-util.js';
 import { insertConversions } from './insert-conversions.js';
 import type { IrExpression } from './ir.js';
 import { lowerModule } from './lower.js';
@@ -15,7 +15,7 @@ import { lowerModule } from './lower.js';
 /** Die Typwechsel der Datei als „vorher -> nachher“, in der Reihenfolge der Darstellung, der äußere vor dem inneren */
 const expectConversions = reportAtCaller((code: string, conversions: string[], filePath: string = 'main.jul') => {
 	const parsed = loadFile(filePath, {}, createInMemoryHost({ [filePath]: code }), code);
-	expect(parsed.checked?.errors.map(error => error.message)).to.deep.equal([]);
+	expect(getCheckErrors(parsed).map(error => error.message)).to.deep.equal([]);
 	expect(findLoweringProblems(parsed, code)).to.deep.equal([]);
 	const found: string[] = [];
 	const visit = (node: unknown): void => {

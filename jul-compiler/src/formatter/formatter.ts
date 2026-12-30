@@ -281,7 +281,8 @@ const closingCharacters: { [opening: string]: string; } = {
  * Knotentypen, die aus einer Klammerliste entstehen. Ob der Knoten tatsächlich geklammert ist,
  * zeigen erst die Zeichen an seinen Enden (eine Argumentliste ohne Klammern gibt es auch).
  */
-const bracketListTypes = new Set<string>([
+const bracketListTypes = new Set<PositionedExpression['type']>([
+	'arguments',
 	'binding',
 	'data',
 	'list',
@@ -484,7 +485,7 @@ function getShiftedText(field: PositionedExpression, rows: string[], newIndent: 
  * Wert eines benannten Felds oder Spreads.
  */
 function hasBlockBody(field: PositionedExpression): boolean {
-	const value = field.type === 'singleDictionaryField' || field.type === 'spread'
+	const value = field.type === 'singleDictionaryField' || field.type === 'namedArgument' || field.type === 'spread'
 		? field.value
 		: field.type === 'field'
 			? field.assignedValue ?? field.name

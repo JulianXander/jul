@@ -1,7 +1,7 @@
 # jul test
 (addMinutes MinuteOfDay toMinuteOfDay toTimeOfDay) = import(§./time-of-day.jul§)
 
-test(§23:30 und 45 Minuten ist 0:15§ () => assert(§0:15§ equal(toTimeOfDay(addMinutes(1410 45)) [hours = 0 minutes = 15])))
+test(§23:30 und 45 Minuten ist 0:15§ () => assert(§0:15§ equal(toTimeOfDay(addMinutes(minuteOfDay = 1410 minutes = 45)) [hours = 0 minutes = 15])))
 
 # So viele Fälle, wie es Werte gibt: Jede Minute kommt genau einmal vor.
 testProperty(

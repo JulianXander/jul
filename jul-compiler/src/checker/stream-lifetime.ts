@@ -8,7 +8,8 @@ import {
 	PositionedExpression,
 } from '../syntax-tree.js';
 import { isImportFunction } from '../parser/parser.js';
-import { last } from '../util.js';
+import { getArgumentValue } from '../parser/argument-binding.js';
+import { isDefined, last } from '../util.js';
 import { getInfiniteStreamPaths, mayContainStream, StreamPath } from './type-algebra.js';
 
 /**
@@ -128,14 +129,12 @@ function getCompletedStream(call: ParseFunctionCall): NamedPath | undefined {
 		|| functionExpression.name.name !== 'complete') {
 		return undefined;
 	}
-	return getNamedPath(call.prefixArgument ?? getFirstListArgument(call));
+	return getNamedPath(call.prefixArgument ?? getFirstArgument(call));
 }
 
-function getFirstListArgument(call: ParseFunctionCall): PositionedExpression | undefined {
-	const args = call.arguments;
-	return args?.type === 'list'
-		? args.values[0]
-		: undefined;
+function getFirstArgument(call: ParseFunctionCall): PositionedExpression | undefined {
+	const first = call.arguments?.values[0];
+	return first && getArgumentValue(first);
 }
 
 //#endregion complete im Rumpf
@@ -293,17 +292,7 @@ function getSourcePaths(checkResult: CheckResult, call: ParseFunctionCall): read
 }
 
 function getArgumentValues(args: ParseFunctionCall['arguments']): ParseValueExpression[] {
-	switch (args?.type) {
-		case 'list':
-			return args.values.map(value => value.type === 'spread' ? value.value : value);
-		case 'dictionary':
-			return args.fields.flatMap(field => {
-				const value = field.value;
-				return value ? [value] : [];
-			});
-		default:
-			return [];
-	}
+	return args?.values.map(getArgumentValue).filter(isDefined) ?? [];
 }
 
 /**
@@ -318,21 +307,15 @@ function collectPassedOnStreams(body: readonly PositionedExpression[]): StreamPa
 			addNamedPath(passedOn, namedPath);
 		}
 	};
-	// Eine Argumentliste ist im Baum ebenfalls list oder dictionary. Ein Argument ist aber nur
-	// geliehen, nicht weitergegeben.
-	const argumentLists = new Set<PositionedExpression>();
+	// Ein Argument ist nur geliehen, nicht weitergegeben.
 	const visit = (expression: PositionedExpression): void => {
 		if (expression.type === 'functionLiteral') {
 			return;
 		}
-		if (expression.type === 'functionCall' && expression.arguments) {
-			argumentLists.add(expression.arguments);
-		}
-		const isLiteral = !argumentLists.has(expression);
-		if (isLiteral && expression.type === 'list') {
+		if (expression.type === 'list') {
 			expression.values.forEach(addValue);
 		}
-		else if (isLiteral && expression.type === 'dictionary') {
+		else if (expression.type === 'dictionary') {
 			expression.fields.forEach(field => {
 				if (field.type === 'singleDictionaryField') {
 					addValue(field.value);

@@ -104,6 +104,10 @@ export enum ErrorCode {
 	 * `f(a: Integer)`: Ein Argument ist ein Wert, eine Argumentliste aus Feldtypen gibt es nicht.
 	 */
 	argumentIsFieldType = 2106,
+	/** `f(...a = 1)` */
+	definitionNotAllowedForSpreadArgument = 2107,
+	/** `f(a = )` */
+	assignedValueMissingForNamedArgument = 2108,
 	// Dictionary- und DictionaryType-Felder
 	typeGuardNotAllowedForSpreadDictionaryField = 2200,
 	definitionNotAllowedForSpreadDictionaryField = 2201,
@@ -148,6 +152,15 @@ export enum ErrorCode {
 	 */
 	spreadArgumentNotList = 2502,
 	/**
+	 * Der Name eines Arguments zeigt auf keinen Parameter: Es gibt ihn nicht, er ist schon belegt, oder seine Stelle steht
+	 * nicht fest (hinter einem Spread unbekannter Länge, bei unbekannter Signatur). Das Argument hat damit keine Position.
+	 */
+	unboundArgumentName = 2503,
+	/**
+	 * `(a = 1) ?`: Jeder Zweig nennt seine Parameter selbst, ein Name zeigte auf keinen bestimmten.
+	 */
+	branchingArgumentName = 2504,
+	/**
 	 * assert wie ein Keyword: Nur einen direkten Aufruf kann der Emitter ohne checkAssertions samt
 	 * Argumenten entfernen und mit checkAssertions mit Stelle prüfen.
 	 */
@@ -169,6 +182,11 @@ export enum ErrorCode {
 	 * Hilfsfunktion, die in der Bedingung aufgerufen wird.
 	 */
 	usedOnlyInAssert = 2508,
+	/**
+	 * `renderCard(state true)`: true, false, [] und Zahlen sagen nur ihren Wert, nicht, wofür er steht. Bei mehreren
+	 * Parametern gehört der Name davor.
+	 */
+	unnamedLiteralArgument = 2509,
 	/**
 	 * Ein Name passt in der Schreibweise nicht zu seinem Wert: Typen und Funktionen, die einen Typ
 	 * liefern, beginnen groß, alles, was sicher kein Typ ist, beginnt klein. Gemeldet wird nur,
@@ -542,6 +560,8 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.invalidBracketedExpression]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.dataLiteralMustUseSquareBrackets]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.argumentIsFieldType]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.definitionNotAllowedForSpreadArgument]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.assignedValueMissingForNamedArgument]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.typeGuardNotAllowedForSpreadDictionaryField]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.definitionNotAllowedForSpreadDictionaryField]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.assignedValueMissingForDictionaryField]: { type: 'semantic', severity: 'error' },
@@ -561,10 +581,13 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.discardedValue]: { type: 'semantic', severity: 'warning' },
 	[ErrorCode.argumentsOutOfOrder]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.spreadArgumentNotList]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.unboundArgumentName]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.branchingArgumentName]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.assertNotCalled]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.assertConditionAlwaysTrue]: { type: 'semantic', severity: 'warning' },
 	[ErrorCode.assertConditionAlwaysFalse]: { type: 'semantic', severity: 'warning' },
 	[ErrorCode.usedOnlyInAssert]: { type: 'semantic', severity: 'warning' },
+	[ErrorCode.unnamedLiteralArgument]: { type: 'semantic', severity: 'warning' },
 	[ErrorCode.namingCase]: { type: 'semantic', severity: 'warning' },
 	[ErrorCode.testOutsideTestFile]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.testNameNotLiteral]: { type: 'semantic', severity: 'error' },

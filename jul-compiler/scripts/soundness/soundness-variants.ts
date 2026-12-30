@@ -15,7 +15,7 @@ import {
  */
 
 export interface ProgramVariant {
-	kind: 'receiver' | 'noReceiver' | 'names' | 'variable' | 'order';
+	kind: 'receiver' | 'noReceiver' | 'names' | 'someNames' | 'variable' | 'order';
 	code: string;
 }
 
@@ -44,12 +44,10 @@ export function createVariants(parsed: ParsedFile, code: string): ProgramVariant
 	const visitCall = (call: ParseFunctionCall): void => {
 		const { prefixArgument, functionExpression, arguments: args } = call;
 		if (functionExpression?.type !== 'reference'
-			|| (args?.type !== 'list' && args?.type !== 'empty')) {
+			|| !args) {
 			return;
 		}
-		const values = args.type === 'list'
-			? args.values
-			: [];
+		const { values } = args;
 		const functionName = functionExpression.name.name;
 		const texts = values.map(getText);
 		if (prefixArgument) {
@@ -72,11 +70,17 @@ export function createVariants(parsed: ParsedFile, code: string): ProgramVariant
 		if (names
 			&& values.length
 			&& values.length <= names.length
-			&& values.every(value => value.type !== 'spread')) {
+			&& values.every(value => value.type !== 'spread' && value.type !== 'namedArgument')) {
 			variants.push({
 				kind: 'names',
 				code: replace(args, `(${texts.map((text, index) => `${names[index]!} = ${text}`).join(' ')})`),
 			});
+			if (values.length > 1) {
+				variants.push({
+					kind: 'someNames',
+					code: replace(args, `(${texts.map((text, index) => index % 2 ? text : `${names[index]!} = ${text}`).join(' ')})`),
+				});
+			}
 		}
 	};
 	const visit = (node: PositionedExpression): undefined => {

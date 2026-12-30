@@ -81,6 +81,24 @@ nameUsage = name
 `;
 
 describe('references', () => {
+	describe('Name eines Arguments', () => {
+		const code = 'f = (first: Integer second: Integer) =>\n\tfirst ?\n\t\t[0] => second\n\tf(first = 0 second = 1)\nx = f(1 second = 2)\n1.f(second = 3)\n';
+		function renameAt(source: string, rowIndex: number, columnIndex: number): string[] | undefined {
+			const { documents, referenceIndex } = check(source);
+			const targets = getTargetsAt(documents[filePath]!, rowIndex, columnIndex, documents, referenceIndex);
+			return targets && describeEdits(getRenameEdits(targets, 'other', referenceIndex, documents));
+		}
+		const expected = ['1:21 other', '3:10 other', '4:14 other', '5:9 other', '6:5 other'];
+		it('wird mit dem Parameter umbenannt, auch im rekursiven Aufruf', () => {
+			expect(renameAt(code, 0, 22)).to.deep.equal(expected);
+		});
+		it('benennt den Parameter um', () => {
+			expect(renameAt(code, 4, 10)).to.deep.equal(expected);
+		});
+		it('ein Parameter mit Quelle heißt für den Aufrufer weiter wie sie', () => {
+			expect(renameAt('f = (inner: Integer = a) => inner\nx = f(a = 1)\n', 0, 6)).to.deep.equal(['1:29 other', '1:6 other']);
+		});
+	});
 	describe('resolveRelatedTargets', () => {
 		it('ein Typfeld ist sein eigenes Ziel', () => {
 			const { documents, referenceIndex } = check(fieldCode);

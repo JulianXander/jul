@@ -179,12 +179,12 @@ export function getBranchDispatchOrFallback(checkResult: CheckResult, branching:
 /** Nur ein geschriebenes Argument, kein Spread (x ?). */
 function getSingleArgument(branching: ParseBranching): ParseValueExpression | undefined {
 	const args = branching.args;
-	if (args?.type !== 'list'
-		|| args.values.length !== 1) {
+	if (args?.values.length !== 1) {
 		return undefined;
 	}
 	const value = args.values[0]!;
-	return value.type === 'spread'
+	// Der Name ist ein Fehler (JUL2504).
+	return value.type === 'spread' || value.type === 'namedArgument'
 		? undefined
 		: value;
 }

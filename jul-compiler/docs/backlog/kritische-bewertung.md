@@ -89,9 +89,8 @@ heute nur der Lauf gegen yugioh.
 - In 7 von 14 invaliden Snippets sieht der Nutzer nur `multilineParser should parse until end of
   row`, andere Meldungen leaken Kombinatornamen. Das verstößt gegen die eigene Regel „Meldungen
   sprechen vom Quelltext“ und trifft genau den Einstieg.
-- Die Vereinheitlichung von positionellen und benannten Argumenten macht Parameternamen zum Teil
-  des Funktionstyps: Umbenennen ist ein Breaking Change, auch in einer importierten TS-Signatur, deren
-  Autor das nicht weiß; benannte Argumente gegen einen `rest`-Parameter sind semantisch ungeklärt.
+- Benannte Argumente machen Parameternamen zum Teil des Funktionstyps: Umbenennen ist ein Breaking
+  Change, auch in einer importierten TS-Signatur, deren Autor das nicht weiß.
 - `§` als Textbegrenzer ist auf der deutschen Tastatur bequem, außerhalb davon eine Hürde.
 
 ### 6. Ökosystem und Prozess

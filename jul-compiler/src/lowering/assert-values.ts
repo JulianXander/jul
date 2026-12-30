@@ -1,9 +1,8 @@
-import { CheckResult, getTypeInfo } from '../checker/check-result.js';
+import { CheckResult, getPositionedArguments, getTypeInfo } from '../checker/check-result.js';
 import { isFunctionType, resolveAlias } from '../checker/type-algebra.js';
 import { Positioned } from '../compiler-errors.js';
 import { _differenceContextLength, _shortenViolationText, AssertDescription } from '../runtime/runtime.js';
 import { isNamedFunction } from '../parser/parser.js';
-import { getArgumentsByParameter } from '../parser/parser-utils.js';
 import { CompileTimeType, forEachChild, ParseExpression, ParseFunctionCall, ParseValueExpression, PositionedExpression } from '../syntax-tree.js';
 
 /**
@@ -85,7 +84,7 @@ export function getAssertValues(checkResult: CheckResult, condition: ParseValueE
 		}
 		const callId = ids.get(call) ?? -1;
 		if (isNamedFunction(functionExpression, 'equal')) {
-			const [first, second] = getArgumentsByParameter(call, ['first', 'second']);
+			const [first, second] = getArguments(checkResult, call);
 			if (first && second
 				&& canDifferInside(checkResult, first)
 				&& canDifferInside(checkResult, second)) {
@@ -95,7 +94,7 @@ export function getAssertValues(checkResult: CheckResult, condition: ParseValueE
 		}
 		const isExists = isNamedFunction(functionExpression, 'exists');
 		if (isExists || isNamedFunction(functionExpression, 'all')) {
-			const [values, predicate] = getArgumentsByParameter(call, ['values', 'predicate']);
+			const [values, predicate] = getArguments(checkResult, call);
 			if (values && predicate) {
 				entries.push([callId, isExists, getOrAddId(values), getOrAddId(predicate, indexIds)]);
 			}
@@ -119,6 +118,14 @@ export function getAssertValues(checkResult: CheckResult, condition: ParseValueE
 			? tree[0]![0]
 			: undefined,
 	};
+}
+
+/** Die Argumente samt Empfänger in der Reihenfolge der Parameter. Für einen Spread steht undefined. */
+function getArguments(checkResult: CheckResult, { prefixArgument, arguments: args }: ParseFunctionCall): (ParseValueExpression | undefined)[] {
+	return [
+		...prefixArgument ? [prefixArgument] : [],
+		...getPositionedArguments(checkResult, args).map(argument => argument?.type === 'spread' ? undefined : argument),
+	];
 }
 
 function isShown(checkResult: CheckResult, expression: PositionedExpression): boolean {
@@ -225,8 +232,7 @@ function getCallLine(call: ParseFunctionCall, ids: ReadonlyMap<PositionedExpress
 	const args = call.arguments;
 	const values: PositionedExpression[] = [
 		...call.prefixArgument ? [call.prefixArgument] : [],
-		...args?.type === 'list' || args?.type === 'object' ? args.values : [],
-		...args?.type === 'dictionary' ? args.fields : [],
+		...args?.values ?? [],
 	];
 	const functionText = call.functionExpression
 		? getSourceText(call.functionExpression, sourceRows)

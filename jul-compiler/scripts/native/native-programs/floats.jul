@@ -33,12 +33,12 @@ log(round(half) round(read(-0.5f)) round(read(2.5f)) round(read(-2.5f)) round(re
 
 # Ein ganzzahliger Float ist derselbe Wert wie der Integer.
 same = (first: Any second: Any) => equal(first second)
-log(same(one 1) same(half 0.5f) same(half one) same([one] [1]) same(read(9007199254740992f) 9007199254740992))
+log(same(one second = 1) same(half second = 0.5f) same(half one) same([one] [1]) same(read(9007199254740992f) second = 9007199254740992))
 mixed = [half one 7 §x§]
 log(mixed mixed.map((value) => value.equal(1)))
 sumAll = [half one 2f].aggregate(
 	Or(Float Error)
-	0f
+	initialValue = 0f
 	(accumulator value) =>
 		accumulator ?
 			[Error] => accumulator

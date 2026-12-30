@@ -15,39 +15,39 @@ values = [
 test(
 	§ohne Prüfung Empty hinter dem Ende§
 	() =>
-		assert(§Index 4 ist Empty§ elementOrEmpty(values 4).equal())
+		assert(§Index 4 ist Empty§ elementOrEmpty(values index = 4).equal([]))
 )
 
 test(
 	§Bedingung innerhalb der Länge§
 	() =>
-		assert(§letztes Element§ elementOrZero(values 3).equal(30))
+		assert(§letztes Element§ elementOrZero(values index = 3).equal(30))
 )
 
 test(
 	§Bedingung hinter dem Ende§
 	() =>
-		assert(§Index 4 ist 0§ elementOrZero(values 4).equal(0))
+		assert(§Index 4 ist 0§ elementOrZero(values index = 4).equal(0))
 )
 
 test(
 	§Bedingung mit beiden Grenzen§
 	() =>
-		assert(§erstes Element§ elementOrZeroAnyIndex(values 1).equal(10))
-		assert(§Index 0 ist 0§ elementOrZeroAnyIndex(values 0).equal(0))
-		assert(§Index 4 ist 0§ elementOrZeroAnyIndex(values 4).equal(0))
+		assert(§erstes Element§ elementOrZeroAnyIndex(values index = 1).equal(10))
+		assert(§Index 0 ist 0§ elementOrZeroAnyIndex(values index = 0).equal(0))
+		assert(§Index 4 ist 0§ elementOrZeroAnyIndex(values index = 4).equal(0))
 )
 
 test(
 	§Bedingung über einen Namen§
 	() =>
-		assert(§zweites Element§ elementOrZeroByCount(values 2).equal(20))
-		assert(§Index 4 ist 0§ elementOrZeroByCount(values 4).equal(0))
+		assert(§zweites Element§ elementOrZeroByCount(values index = 2).equal(20))
+		assert(§Index 4 ist 0§ elementOrZeroByCount(values index = 4).equal(0))
 )
 
 test(
 	§Typmuster§
 	() =>
-		assert(§zweites Element§ elementOrZeroByPattern(values 2).equal(20))
-		assert(§Index 4 ist 0§ elementOrZeroByPattern(values 4).equal(0))
+		assert(§zweites Element§ elementOrZeroByPattern(values index = 2).equal(20))
+		assert(§Index 4 ist 0§ elementOrZeroByPattern(values index = 4).equal(0))
 )

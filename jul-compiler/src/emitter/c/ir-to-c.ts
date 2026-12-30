@@ -2,7 +2,7 @@ import type { BranchTest, LiteralValue, ValueKind } from '../../checker/branch-d
 import { resolveAlias } from '../../checker/type-algebra.js';
 import type { IrExpression, IrField, IrFunction, IrListElement, IrRuntimeParameters, IrSpread, IrStatement, IrVariable } from '../../lowering/ir.js';
 import { hasNoEffect, withoutConversions } from '../../lowering/ir-util.js';
-import { getHeadTypes, getKnownCallee, getResultType, getSingleParameterTypes } from '../../lowering/value-types.js';
+import { getHeadTypes, getKnownCallee, getResultType, getFixedArgumentTypes } from '../../lowering/value-types.js';
 import type { CompileTimeType } from '../../syntax-tree.js';
 import { builtins, integerOrderToC, typeArgumentIndexes } from './c-builtins.js';
 import { AlreadyReportedError, UnsupportedError } from './unsupported.js';
@@ -361,7 +361,7 @@ function functionHeadToC({ name, result }: CFunction, parameters: readonly CValu
 
 /** Eine Funktion aus einer .c-Datei. Jeder JUL-Name ist auch in C einer, clang erlaubt das $ am Ende. */
 function createForeignFunction(name: string, type: IrExpression['type']): CFunction {
-	const parameterTypes = type && getSingleParameterTypes(type);
+	const parameterTypes = type && getFixedArgumentTypes(type);
 	if (!parameterTypes) {
 		throw new UnsupportedError(`the function '${name}' implemented in C with any number of arguments`);
 	}
@@ -911,9 +911,27 @@ function getImportedDefinition(expression: IrExpression, program: Program): IrEx
 		: expression;
 }
 
+/** Entsteht der Wert laut Typ nie, auch vor einem Wechsel des Typs? */
+function hasNoValue(expression: IrExpression): boolean {
+	const { type } = expression;
+	return (type !== undefined && !isTypeOfTypes(type) && getRepresentation(type) === 'never')
+		|| (expression.kind === 'convert' && hasNoValue(expression.value));
+}
+
 function callToC({ type, callee: usedCallee, arguments: args }: Extract<IrExpression, { kind: 'call'; }>, body: Body, block: Block): CValue {
 	const { program, scope } = body;
 	const callee = getImportedDefinition(usedCallee, program);
+	const argumentValues = args.map(argument => argument.kind === 'spread' ? argument.value : argument);
+	const neverIndex = argumentValues.findIndex(hasNoValue);
+	if (neverIndex >= 0) {
+		// Das Programm bricht schon bei diesem Argument ab. Der Aufruf findet nie statt, deshalb dürfen ihm auch Pflichtargumente fehlen.
+		if (!hasNoEffect(callee)) {
+			expressionToC(callee, body, block);
+		}
+		argumentValues.slice(0, neverIndex + 1).forEach(value => expressionToC(value, body, block));
+		block.add('jul_unreachable();');
+		return { c: '', representation: 'never' };
+	}
 	if (callee.kind === 'function') {
 		return inlineCallToC(callee.function, getRepresentation(callee.type && getResultType(callee.type)), args, body, block);
 	}
@@ -1249,7 +1267,7 @@ function topLevelFunctionToC(variable: IrVariable, program: Program): CValue | u
 /** Der Wert einer Funktion der core-lib. Ihr Typ legt fest, wie sie ihre Argumente bekommt. */
 function builtinFunctionToC(name: string, type: IrExpression['type'], program: Program): CValue {
 	const builtin = builtins[name];
-	const parameterTypes = type && getSingleParameterTypes(type);
+	const parameterTypes = type && getFixedArgumentTypes(type);
 	if (!builtin || !parameterTypes) {
 		throw new UnsupportedError(`the core library value '${name}'`);
 	}

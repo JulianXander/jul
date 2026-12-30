@@ -31,7 +31,7 @@ confirm$ = (
 	title: Or(Text Stream(Text))
 	question: Or(Text Stream(Text))
 ) =>
-	result = createStream(Or([] §ok§ §cancel§) [])
+	result = createStream(Or([] §ok§ §cancel§) initialValue = [])
 	dialog = appendHtml(
 		html§
 			<dialog>
@@ -61,7 +61,7 @@ confirm$ = (
 
 elementById(§delete§).onClick(
 	() =>
-		seconds$ = interval$(1000f)
+		seconds$ = interval$(delayMs = 1000f)
 		result$ = confirm$(
 			§Löschen§
 			seconds$.map$(

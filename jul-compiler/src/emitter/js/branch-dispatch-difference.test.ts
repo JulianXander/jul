@@ -7,7 +7,7 @@ import { ErrorCode } from '../../compiler-errors.js';
 import { getFileCheckResult } from '../../checker/check-result.js';
 import { emitModule } from './emitter.js';
 import * as runtime from '../../runtime/runtime.js';
-import { standaloneModule } from '../../test-util.js';
+import { getCheckErrors, standaloneModule } from '../../test-util.js';
 
 /**
  * Differenzprüfung des Branch-Dispatch (getBranchDispatch): Für ein branching über einem typisierten
@@ -201,7 +201,7 @@ function getDispatchDifferences(type: string, branches: string, form: EmitForm =
 	const referenceJs = emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule).js;
 	checkTypes(parsed, {});
 	// Ein unerreichbarer branch ist nur eine Warnung, und dass der Emitter ihn weglassen darf, ist hier ein eigener Fall.
-	const typeErrors = parsed.checked?.errors.filter(error => error.code !== ErrorCode.unreachableBranch);
+	const typeErrors = getCheckErrors(parsed).filter(error => error.code !== ErrorCode.unreachableBranch);
 	expect(typeErrors, 'Typfehler').to.deep.equal([]);
 	const dispatchJs = emitModule(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule).js;
 	expect(dispatchJs, 'kein Dispatch emittiert').not.to.contain('_branch(');

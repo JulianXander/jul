@@ -13,10 +13,10 @@ swap = (count: Integer first: Integer second: Integer) :> Text =>
 		[0] => §§(first) §(second)§
 		() => swap(count.subtract(1) second first)
 
-log(fibonacci(25) sum(3000000 0) swap(3 1 2))
+log(fibonacci(25) sum(n = 3000000 total = 0) swap(count = 3 first = 1 second = 2))
 rest = (dividend: Integer) => dividend.modulo(3)
 log(rest(7) rest(-7) rest(0))
 product = (a: Integer b: Integer) => multiply(a b -2)
-log(product(3 4) product(0 5) maxInteger(3 9 -4))
+log(product(a = 3 b = 4) product(a = 0 b = 5) maxInteger(3 9 -4))
 large = (a: Integer) => a.add(9007199254740990)
 log(large(1) large(2) large(-100))

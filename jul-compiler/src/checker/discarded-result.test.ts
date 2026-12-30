@@ -4,13 +4,13 @@ import { ErrorCode } from '../compiler-errors.js';
 import { parseCode } from '../parser/parser.js';
 // Lädt die core-lib.
 import '../project/node-host.js';
-import { reportAtCaller } from '../test-util.js';
+import { getCheckErrors, reportAtCaller } from '../test-util.js';
 import { checkTypes } from './checker.js';
 
 function getErrors(code: string, fileName: string) {
 	const parsed = parseCode(code, fileName);
 	checkTypes(parsed, {});
-	return parsed.checked!.errors;
+	return getCheckErrors(parsed);
 }
 
 /** Fehlercode und Zeile (0-basiert) jeder Meldung */

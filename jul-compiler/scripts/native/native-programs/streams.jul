@@ -1,5 +1,5 @@
 # Streams: schreiben, ableiten, beenden, mit und ohne Timer
-(count$ = value$ setCount = push) = createStream(Integer 1)
+(count$ = value$ setCount = push) = createStream(Integer initialValue = 1)
 count$.subscribe((count = value) => log(§count§ count))
 doubled$ = count$.map$((count = value) => multiply(count 2))
 doubled$.subscribe((doubled = value) => log(§doppelt§ doubled))
@@ -13,13 +13,13 @@ sum$ = combine$(count$ doubled$).map$((values = value) => add(values/1 values/2)
 sum$.subscribe((sum = value) => log(§summe§ sum))
 setCount(4)
 
-nextTwo$ = count$.take$(2)
+nextTwo$ = count$.take$(count = 2)
 nextTwo$.subscribe((next = value) => log(§take§ next))
 setCount(5)
 setCount(6)
 setCount(7)
 
-(stop$ = value$ stop = push) = createStream(Boolean false)
+(stop$ = value$ stop = push) = createStream(Boolean initialValue = false)
 until$ = count$.takeUntil$(stop$)
 until$.subscribe((next = value) => log(§until§ next))
 setCount(8)
@@ -27,14 +27,14 @@ stop(true)
 setCount(9)
 
 # Ein Listener, der wieder in einen Stream schreibt
-(log$ = value$ addLog = push) = createStream(Or([] List(Integer)) [])
+(log$ = value$ addLog = push) = createStream(Or([] List(Integer)) initialValue = [])
 count$.subscribe((count = value) => addLog([...getCurrentValue(log$) count]))
 setCount(10)
 log(getCurrentValue(log$))
 
 (inner1$ = value$ setInner1 = push) = createStream(Text §a§)
 (inner2$ = value$ setInner2 = push) = createStream(Text §b§)
-(choice$ = value$ choose = push) = createStream(Integer 1)
+(choice$ = value$ choose = push) = createStream(Integer initialValue = 1)
 pick = (choice: Integer) =>
 	choice ?
 		[1] => inner1$
@@ -56,22 +56,22 @@ done$ = completed$(§fertig§)
 done$.subscribe((text = value) => log(text))
 log(getCurrentValue(done$))
 
-delay$(30f §später§).subscribe((text = value) => log(§delay§ text))
-interval$(100f 3).subscribe((tick = value) => log(§tick§ tick))
-interval$(5f 0).subscribe((tick = value) => log(§nie§ tick))
+delay$(delayMs = 30f §später§).subscribe((text = value) => log(§delay§ text))
+interval$(delayMs = 100f count = 3).subscribe((tick = value) => log(§tick§ tick))
+interval$(delayMs = 5f count = 0).subscribe((tick = value) => log(§nie§ tick))
 # Nur der abgeleitete Stream endet nach zwei Werten, die Quelle beendet erst complete
-source$ = interval$(70f)
-source$.take$(2).subscribe(
+source$ = interval$(delayMs = 70f)
+source$.take$(count = 2).subscribe(
 	(tick = value) =>
 		log(§take§ tick)
 		tick ?
 			[2] => complete(source$)
 			() => []
 )
-canceled$ = delay$(10f §nie§)
+canceled$ = delay$(delayMs = 10f §nie§)
 canceled$.subscribe((text = value) => log(§abgebrochen§ text))
 complete(canceled$)
-ticks$ = interval$(160f)
+ticks$ = interval$(delayMs = 160f)
 ticks$.subscribe(
 	(tick = value) =>
 		tick ?
@@ -87,7 +87,7 @@ getText = (value: Or(Text Stream(Integer))) =>
 log(getText(count$) getText(§Text§))
 
 # Vorzeitig beendet, die Quelle läuft weiter
-canceledTake$ = count$.take$(5)
+canceledTake$ = count$.take$(count = 5)
 complete(canceledTake$)
 setCount(11)
 log(getCurrentValue(canceledTake$))

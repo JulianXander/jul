@@ -51,14 +51,14 @@ checkWinner = (
 	row = gameBoard.getElement(rowIndex)
 	column = range(1 3).map((value) => gameBoard.getElement(value).getElement(columnIndex))
 	topLeftDiagonal = [
-		gameBoard.getElement(1).getElement(1)
-		gameBoard.getElement(2).getElement(2)
-		gameBoard.getElement(3).getElement(3)
+		gameBoard.getElement(index = 1).getElement(index = 1)
+		gameBoard.getElement(index = 2).getElement(index = 2)
+		gameBoard.getElement(index = 3).getElement(index = 3)
 	]
 	bottomLeftDiagonal = [
-		gameBoard.getElement(3).getElement(1)
-		gameBoard.getElement(2).getElement(2)
-		gameBoard.getElement(1).getElement(3)
+		gameBoard.getElement(index = 3).getElement(index = 1)
+		gameBoard.getElement(index = 2).getElement(index = 2)
+		gameBoard.getElement(index = 1).getElement(index = 3)
 	]
 	isWinner = or(
 		allEqual(row player)

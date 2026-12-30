@@ -16,7 +16,7 @@ log(startsWith(§Blackwing§ §Black§) startsWith(§Blackwing§ §wing§) start
 log(reverse([1 §zwei§ [3]]))
 log(reverse([]))
 log(split(§abc§) split(§a§))
-log(applyTwice(5 (value) => multiply(value value)))
+log(applyTwice(start = 5 (value) => multiply(value value)))
 log(applyTwice(pick(2) (value) => add(value 1)))
 log([1 2].map((number = value) => functions/nextState(number)))
 log([1 2 3].map(square))

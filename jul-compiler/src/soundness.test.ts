@@ -72,6 +72,9 @@ describe('Soundness', () => {
 		it('benennt die Argumente', () => {
 			expectVariants('g = (a: Any b: Any) => a\nf = (p: Integer) => g(p 1)', 'names', ['g = (a: Any b: Any) => a\nf = (p: Integer) => g(a = p b = 1)']);
 		});
+		it('benennt einen Teil der Argumente', () => {
+			expectVariants('g = (a: Any b: Any) => a\nf = (p: Integer) => g(p 1)', 'someNames', ['g = (a: Any b: Any) => a\nf = (p: Integer) => g(a = p 1)']);
+		});
 		it('benennt hinter einem Empfänger nur die übrigen', () => {
 			expectVariants('g = (a: Any b: Any) => a\nf = (p: Integer) => p.g(1)', 'names', ['g = (a: Any b: Any) => a\nf = (p: Integer) => p.g(b = 1)']);
 		});

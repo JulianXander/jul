@@ -84,12 +84,12 @@ Wer eine beliebige Anzahl fordern will, schreibt `List(X)`. Bei Funktionen nimmt
 ```
 f = (...args: Or([] List(Integer))) => args
 ```
-Ohne übrige Argumente ist er Empty. Bei einem Aufruf mit Namen bekommt er die Liste, die unter seinem Namen steht:
+Ohne übrige Argumente ist er Empty. Seine Werte haben keinen Namen, auch wenn andere Argumente einen haben:
 ```
 g = (a: Integer ...args: Or([] List(Integer))) => args
-_ = g(1 2 3)                # [2 3]
-_ = g(a = 1 args = [2 3])   # [2 3]
-g(a = 1)                # []
+_ = g(a = 1 2 3)            # [2 3]
+_ = g(a = 1 ...[2 3])       # [2 3]
+_ = g(a = 1)                # []
 ```
 Beim Aufruf werden überzählige Argumente verworfen. Ein Kopf eines Zweigs (`[Integer] => …`) prüft nur die Positionen, die er nennt, weitere Argumente sind zulässig.
 
@@ -225,9 +225,9 @@ mit dieser Signatur. Wer die Menge meint, die nur genau eine bestimmte Funktion 
 `:?` wählt einen Rückgabetyp abhängig von den Typen der Argumente, hier bei `subtract` aus der core-lib:
 ```
 subtract = native(
-	(minuend: Rational subtrahend: Rational)
+	(...operands: [Rational Rational])
 		->
-			(TypeOf(minuend) TypeOf(subtrahend)) :?
+			(TypeOf(operands/1) TypeOf(operands/2)) :?
 				[Integer Integer] => Integer
 				[Integer Decimal] => Decimal
 				[Decimal Integer] => Decimal
@@ -251,10 +251,10 @@ Der Rückgabetyp ist die Vereinigung aller geltenden Ergebnisse:
 | Aufruf | Rückgabetyp |
 |---|---|
 | `subtract(3 1)` mit Integern | `Integer` |
-| mit `minuend: Fraction`, `subtrahend: Integer` | `Fraction` |
+| mit einer Fraction und einem Integer | `Fraction` |
 | mit zwei Decimals | `Or(Integer Decimal)` |
 | mit zwei Fractions | `Rational` |
-| mit `minuend: Rational`, `subtrahend: Integer` | `Rational` |
+| mit einem Rational und einem Integer | `Rational` |
 
 Trifft kein Zweig, ist der Rückgabetyp `Never`. `:?` steht nur als Rückgabetyp, und zwar immer als
 Block unter dem Rückgabepfeil (JUL1107, JUL5153). Ein Zweig bindet in seinem Kopf keinen Namen
@@ -309,14 +309,28 @@ myFunction([a = 1 b = 2])   # ein Dictionary als ein Argument
 restFunction(1 2)           # restParameter = [1 2]
 restFunction([1 2])         # restParameter = [[1 2]]
 ```
-Benannte Argumente stehen in der Reihenfolge der Parameter. Ein Argument darf fehlen, wenn der
-Parametertyp Empty zulässt:
+Die Argumente stehen in der Reihenfolge der Parameter. Ein Name beschriftet ein Argument, Argumente mit
+und ohne Namen dürfen sich abwechseln. Ein Argument ohne Namen gehört zum nächsten Parameter nach dem
+vorherigen Argument. Mit einem Namen lassen sich Parameter überspringen, deren Typ Empty zulässt:
 ```
-f = (a: Integer b: Or([] Integer) c: Integer) => a
+f = (a: Integer b: Or([] Integer) c: Integer d: Integer) => [a b c d]
+eins = 1
 
-_ = f(a = 1 b = 2 c = 3)        # ok
-_ = f(a = 1 c = 3)              # ok, b fehlt
-_ = f(c = 3 a = 1)              # Fehler JUL2501: a steht nach c
+_ = f(eins b = 2 c = 3 d = 4)   # ok
+_ = f(eins c = 3 d = 4)         # ok, b ist Empty
+_ = f(a = 1 c = 3 eins)         # ok, der letzte Wert ist d
+_ = f(c = 3 a = 1 d = 4)        # Fehler JUL2501: a steht nach c
+_ = f(a = 1 x = 2)              # Fehler JUL2503: Es gibt keinen Parameter x
+```
+Vor `true`, `false`, `[]` und Zahlen gehört der Name, sonst gibt es eine Warnung (JUL2509). Bei einer
+Funktion mit nur einem Parameter ist er nicht nötig.
+
+Ein Rest-Parameter bekommt alle übrigen Argumente. Sie haben keinen Namen:
+```
+g = (a: Integer ...rest: Or([] List(Integer))) => rest
+
+_ = g(a = 1 2 3)                # rest ist [2 3]
+_ = g(a = 1)                    # rest ist Empty
 ```
 Ein Spread in der Argumentliste muss eine List sein:
 ```
@@ -354,8 +368,8 @@ myResult = someExpression ?
 Das `?` steht mit einem Leerzeichen davor am Ende der Zeile, die Zweige stehen eingerückt darunter.
 Links vom `?` stehen die Argumente, bis zum `=`, `=>` oder `:` davor bzw. über die ganze Zeile. Ein
 Ausdruck ohne Klammer ist genau ein Argument. Eine runde Klammer ist die Argumentliste wie bei einem
-Aufruf, mit mehreren, benannten oder gespreadeten Argumenten. Eine eckige Klammer ist ein einziges
-Argument, eine Liste. Hier zuerst ein Argument, dann zwei, dann ein Argument, die Liste `[a b]`:
+Aufruf, mit mehreren oder gespreadeten Argumenten. Namen haben sie nicht (JUL2504). Eine eckige Klammer
+ist ein einziges Argument, eine Liste. Hier zuerst ein Argument, dann zwei, dann ein Argument, die Liste `[a b]`:
 ```
 size = count ?
 	[0] => §keins§
@@ -408,7 +422,7 @@ gilt jedes Argument als false. Im jeweils anderen Zweig bleiben die Typen unver�
 Argumente müssen einzeln dastehen, nicht als Spread.
 ```
 add2 = (first: Or([] Integer) second: Or([] Integer)) :> Integer =>
-	and(first.equal().not() second.equal().not()) ?
+	and(first.equal([]).not() second.equal([]).not()) ?
 		[true] => first.add(second)   # first, second: Integer
 		[false] => 0
 
@@ -773,14 +787,14 @@ test2 = 2
 #### Warnungen abschalten
 ```
 #ignore JUL2800 lebt so lange wie die App
-state = createStream(Integer 0)
+state = createStream(Integer initialValue = 0)
 ```
 Siehe [Warnungen abschalten](error-codes#warnungen-abschalten).
 
 #### TODO
 ```
 #TODO Fehlerbehandlung für leere Antworten
-response$ = httpTextRequest$(url §get§ 5000f)
+response$ = httpTextRequest$(url §get§ timeoutMs = 5000f)
 ```
 `#TODO` markiert einen offenen Punkt und wird im Editor hervorgehoben. Andere Schreibweisen am
 Anfang eines Kommentars, etwa `# TODO` oder `#todo`, sind eine Warnung
@@ -870,7 +884,7 @@ fibonacciHelper = (
 		[0] => previous
 	fibonacciHelper(subtract(countdown 1) add(current previous) current)
 fibonacci = (x: Integer) =>
-	fibonacciHelper(x 1 0)
+	fibonacciHelper(x current = 1 previous = 0)
 ```
 Der Name ist ein Text-Literal ohne Interpolation ([JUL2701](error-codes#jul2701)) und innerhalb der
 Datei eindeutig ([JUL2703](error-codes#jul2703)). `test` steht auf oberster Ebene der Datei
@@ -1346,8 +1360,8 @@ Share = And(Or(0f GreaterFloat(0f)) Or(1f LessFloat(1f)))   # 0 bis 1, beide ink
 `floatToInteger` rundet zu einem Integer: `§down§` ab, `§up§` auf, `§towardZero§` schneidet die
 Nachkommastellen ab, `§nearest§` rundet zur nächsten ganzen Zahl, bei `.5` weg von der Null.
 ```
-_ = floatToInteger(2.5f §nearest§)    # 3
-_ = floatToInteger(-2.5f §down§)      # -3
+_ = floatToInteger(value = 2.5f §nearest§) # 3
+_ = floatToInteger(value = -2.5f §down§) # -3
 ```
 
 `parseFloat` liest einen Text und liefert `Or(Float Error)`, einen Error, wenn er keine Zahl oder
@@ -1664,10 +1678,10 @@ complete
 
 #### Stream erzeugen
 ```
-counter = createStream(Integer 0)
+counter = createStream(Integer initialValue = 0)
 counter/push(1)
 _ = counter/value$.getCurrentValue()    # 1
-(value$ push) = createStream(Integer 0)
+(value$ push) = createStream(Integer initialValue = 0)
 ```
 TODO
 

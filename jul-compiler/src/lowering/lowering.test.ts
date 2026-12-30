@@ -28,7 +28,7 @@ import {
 	type ParseListLiteral,
 	type ParseSingleDefinition,
 } from '../syntax-tree.js';
-import { reportAtCaller, standaloneModule } from '../test-util.js';
+import { getCheckErrors, reportAtCaller, standaloneModule } from '../test-util.js';
 import type { ConvertedIrModule, IrExpression, IrFunction, IrModule, IrStatement, IrVariable } from './ir.js';
 import { hasNoEffect } from './ir-util.js';
 import { lowerModule, type LoweringOptions } from './lower.js';
@@ -52,7 +52,7 @@ function load(code: string, files: { [path: string]: string; } = {}, filePath: s
 /** Das JS der ganzen Datei, und die Zwischendarstellung ist vollständig, auch mit Prüfungen und Zählern für Tests. */
 const expectJs = reportAtCaller((code: string, js: string, files?: { [path: string]: string; }, filePath?: string) => {
 	const parsed = load(code, files, filePath);
-	expect(parsed.checked?.errors.map(error => error.message)).to.deep.equal([]);
+	expect(getCheckErrors(parsed).map(error => error.message)).to.deep.equal([]);
 	expect(findLoweringProblems(parsed, code)).to.deep.equal([]);
 	const module = lowerModule(getFileCheckResult(parsed), parsed.checked!.expressions!, {});
 	expect(irModuleToJs(module, testBundle).js).to.equal(js);
@@ -76,7 +76,7 @@ const expectFoldedJs = reportAtCaller((code: string, js: string) => {
 /** Mit Fehlern im Code entsteht trotzdem gültiges JS. */
 const expectTolerated = reportAtCaller((code: string) => {
 	const parsed = load(code);
-	expect(parsed.checked?.errors).to.not.deep.equal([]);
+	expect(getCheckErrors(parsed)).to.not.deep.equal([]);
 	expect(findLoweringProblems(parsed, code)).to.deep.equal([]);
 });
 
@@ -551,8 +551,8 @@ const x = g(
 );
 var $$m0 = { g, x };`);
 	});
-	it('benannter Rest', () => {
-		expectJs('g = (a: Integer ...rest: Or([] List(Any))) => [a rest]\nx = g(a = 1 rest = [2 3])', `const g = (a, ...rest) => {
+	it('Rest neben einem Namen', () => {
+		expectJs('g = (a: Integer ...rest: Or([] List(Any))) => [a rest]\nx = g(a = 1 ...[2 3])', `const g = (a, ...rest) => {
 	if (!rest.length) { rest = undefined; }
 	return [
 		a,
@@ -730,7 +730,7 @@ _createFunction(
 var $$m0 = { f };`);
 	});
 	it('fehlende und überzählige Operanden', () => {
-		expectTolerated('a = [equal() not() not(true false) subtract(1 2 3) subtractFloat(1f 2f 3f) addFloat(1f §a§)]');
+		expectTolerated('a = [equal([]) not() not(true false) subtract(1 2 3) subtractFloat(1f 2f 3f) addFloat(1f §a§)]');
 		expectLoweredJs('a = [not() not(true false)]', 'const a = [\n\t!undefined,\n\tnot(\n\t\ttrue,\n\t\tfalse,\n\t),\n];\nvar $$m0 = { a };');
 	});
 	it('mit einem überzähligen Operanden bleibt es beim Aufruf', () => {
@@ -872,7 +872,7 @@ _createFunction(
 var $$m0 = { f };`);
 	});
 	it('benannte Argumente werden auch zum Operator', () => {
-		expectLoweredJs('x = equal(first = 1 second = 2)', 'const x = 1 === 2;\nvar $$m0 = { x };');
+		expectLoweredJs('x = [1].length().equal(1)\ny = not(value = x)', 'const x = length([1]) === 1;\nconst y = !x;\nvar $$m0 = { x, y };');
 	});
 	//#endregion Operatoren
 
@@ -2228,30 +2228,8 @@ var $$m0 = { f };`);
 	//#endregion Falten
 
 	//#region Fehler im Code
-	it('Argument ohne Parameter, das man nicht merkt', () => {
+	it('Argument mit unbekanntem Namen entfällt', () => {
 		expectLoweredJs('g = (a) => a\nx = g(a = 1 b = §c§)', 'const g = (a) => {\n\treturn a;\n};\nconst x = g(1);\nvar $$m0 = { g, x };');
-	});
-	it('Argument ohne Parameter, das man merkt, läuft nach denen davor', () => {
-		expectLoweredJs('g = (a) => a\nf = () => g(a = log(1) b = log(2))', [
-			'const g = (a) => {',
-			'	return a;',
-			'};',
-			'const f = () => {',
-			'	const _value$0 = log(1);',
-			'	const _value$1 = log(2);',
-			'	return g(_value$0);',
-			'};',
-		].join('\n'), true);
-		expectLoweredJs('g = (a) => a\nx = g(a = 1 b = log(2))', [
-			'let x$fn1;',
-			'const g = (a) => {',
-			'	return a;',
-			'};',
-			'const x = (x$fn1 = () => {',
-			'	const _value$0 = log(2);',
-			'	return g(1);',
-			'})();',
-		].join('\n'), true);
 	});
 	it('ein Name verdeckt einen äußeren', () => {
 		expectLoweredJs('f = (a: Integer) =>\n\ta ?\n\t\t[1] => 1\n\t\t() =>\n\t\t\ta = 2\n\t\t\ta', [

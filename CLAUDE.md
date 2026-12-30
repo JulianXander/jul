@@ -146,8 +146,9 @@ Seiten: Implementierung in `runtime.ts` und Deklaration mit Typ in `core-lib.jul
 Argumentliste eines Aufrufs (`f(1 2)`), die Parameterliste (`(a: Integer) => a`) und das
 Destructuring-Ziel (`(a b) = [4 5]`). Eckige Klammern sind Daten: List, Dictionary, DictionaryType,
 Empty (`[1 2 3]`, `[a = 1]`, `[a: Integer]`, `[]`). Ein rundes Datenliteral ist ein Fehler. Im AST
-heißen die unaufgelösten Knoten `binding` und `data`. Die Argumentliste wird rund geschrieben, ihr
-Inhalt ist aber eine Kollektion und wird zu `list`/`dictionary`/`empty` aufgelöst.
+heißen die unaufgelösten Knoten `binding` und `data`. Die Argumentliste wird rund geschrieben (Knoten
+`arguments`) und ist immer eine Liste: Ein Name (`f(a = 1 2)`) beschriftet ein Argument, die Zuordnung zu
+den Parametern steht in `parser/argument-binding.ts`, danach zählen nur Positionen.
 
 Werte und Typen leben im selben Namensraum (`Integer`, `List(Type)`, `Or`, `And`, `Not`, `TypeOf`).
 Zahlen sind Integer, Float oder Fraction. Integer sind zur Laufzeit `number` im sicheren Bereich

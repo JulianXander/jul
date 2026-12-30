@@ -10,7 +10,7 @@ two = read(2)
 Operation = (value: Integer) :> Integer
 apply = (operation: Operation value: Integer) :> Integer => operation(value)
 double = (value: Integer) :> Integer => value.multiply(2)
-log(apply(double two) double.apply(5))
+log(apply(double two) double.apply(value = 5))
 log(apply((value) => value.add(1) two))
 
 # Eine Funktion behält, was sie von außen verwendet: Zahl, Text, Liste, Record, Funktion.
@@ -86,7 +86,7 @@ log(equal(double double) equal(double addTwo) equal(addTwo addTwo))
 log(equal(createAdder(1) createAdder(1)))
 flip = (value: Boolean) => value
 callFlip = (function: (value: Boolean) :> Boolean argument: Boolean) => function(argument)
-log(callFlip(not true) callFlip(flip true))
+log(callFlip(not argument = true) callFlip(flip argument = true))
 
 # Das Ergebnis gehört einer Liste, die schon freigegeben ist, wenn es ankommt.
 Select = (values: Or([] List(Any))) :> Any
@@ -98,7 +98,7 @@ adders = (n: Integer done: Or([] List(Operation))) :> Or([] List(Operation)) =>
 	n ?
 		[0] => done
 		() => adders(n.subtract(1) [...done (value) => value.multiply(10).add(n)])
-log(adders(two []).map((operation = value) => operation(one)))
+log(adders(two done = []).map((operation = value) => operation(one)))
 
 # Was sich in einer Schleife ändert, behält die Funktion so, wie es bei ihr war.
 fromElements = [one two 5].map((element = value index) => (value: Integer) => [value element index])
@@ -146,12 +146,12 @@ useAll = (numbers: Or([] List(Integer))) =>
 	log(numbers.map(double) numbers.filter(isBig) numbers.filter(isHuge) numbers.filterMap(bigText))
 	log(numbers.findFirst(isBig) numbers.findFirstIndex(isBig) numbers.findLast(isBig) numbers.findLastIndex(isBig))
 	log(numbers.findFirst(isHuge) numbers.findFirstIndex(isHuge) numbers.findLast(isHuge) numbers.findLastIndex(isHuge))
-	log(numbers.exists(isBig) numbers.exists(isHuge) numbers.all(isBig) numbers.aggregate(Integer 5 sum))
+	log(numbers.exists(isBig) numbers.exists(isHuge) numbers.all(isBig) numbers.aggregate(Integer initialValue = 5 sum))
 useAll([one 2 3 4])
 useAll([])
 [§p§ §q§].forEach((value index) => log(value index))
 repeat(two (index) => log(index))
-repeat(0 (index) => log(index))
+repeat(count = 0 (index) => log(index))
 
 runBoth = (first: (text: Text) :> Text second: (n: Integer) :> Boolean) => [first(§x§) second(two)]
 log(runBoth(shout even))
@@ -193,10 +193,10 @@ sortAll = (texts: Or([] List(Text))) => texts.sort(compareOrdinal)
 log(sortAll([]) sortAll([§x§]) sortAll([§b§ §a§]))
 
 # Dictionaries
-log(items.slice(1 4).toDictionary((item = value) => item/name (item = value index) => [item/size index]))
+log(items.slice(start = 1 end = 4).toDictionary((item = value) => item/name (item = value index) => [item/size index]))
 log(items.toDictionary((item = value) => §n§(item/size)§ (item = value) => item/name))
 toAll = (texts: Or([] List(Text)) getKey: (value: Text) :> Text) => texts.toDictionary(getKey (text = value) => text)
-log(toAll([] onlyValue) toAll([§x§ §y§ §x§] onlyValue))
+log(toAll(texts = [] onlyValue) toAll([§x§ §y§ §x§] onlyValue))
 many = range(1 two.multiply(500)).toDictionary((value) => §key §(value.modulo(700))§ (value) => value)
 log(many.toList().length() many.getField(§key 5§) many.getField(§key 699§) many.getField(§key 0§))
 Numbers = Dictionary(Integer)

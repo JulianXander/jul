@@ -6,7 +6,7 @@ import { checkTypes } from '../../checker/checker.js';
 import { emitModule } from './emitter.js';
 import * as runtime from '../../runtime/runtime.js';
 import { _runTests, test } from '../../runtime/test-runtime.js';
-import { reportAtCaller, standaloneModule } from '../../test-util.js';
+import { getCheckErrors, reportAtCaller, standaloneModule } from '../../test-util.js';
 
 /**
  * Die Meldung eines verletzten assert, vom JUL-Code bis zum Text: Die Tests führen den erzeugten Code aus und
@@ -19,7 +19,7 @@ import { reportAtCaller, standaloneModule } from '../../test-util.js';
 function compileF(code: string, sourceCode = code): (...args: unknown[]) => unknown {
 	const parsed = parseCode(code, 'dummy.jul');
 	checkTypes(parsed, {});
-	expect(parsed.checked?.errors, 'Typfehler').to.deep.equal([]);
+	expect(getCheckErrors(parsed), 'Typfehler').to.deep.equal([]);
 	const js = emitModule(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule, { checkAssertions: true, sourceCode: sourceCode }).js;
 	const runtimeNames = Object.keys(runtime);
 	return new Function(...runtimeNames, js + '\nreturn $$m0.f;')(...runtimeNames.map(name => (runtime as { [name: string]: unknown; })[name]));
@@ -54,8 +54,9 @@ describe('Meldung eines assert: eine Zeile', () => {
 	assert(§atk§ equal(card/stats/atk 4))`, [{ stats: { atk: 3 } }], 'assert failed: atk: equal(3 4) returned false');
 	});
 	it('benannte Argumente', () => {
-		expectFailure(`f = (x: Integer) =>
-	assert(§gleich§ equal(first = x second = 4))`, [3], 'assert failed: gleich: equal(first = 3 second = 4) returned false');
+		expectFailure(`g = (first: Integer second: Integer) => first.equal(second)
+f = (x: Integer) =>
+	assert(§gleich§ g(first = x second = 4))`, [3], 'assert failed: gleich: g(first = 3 second = 4) returned false');
 	});
 	it('ein Callback steht als Quelltext da', () => {
 		expectFailure(`f = (xs: List(Integer)) =>
@@ -257,11 +258,6 @@ ${rows.join('\n')}
       a             →  [1]
       b             →  [1]`);
 	});
-	it('benannte Argumente', () => {
-		expectFailure(`f = (a: Any b: Any) =>
-	assert(§m§ equal(first = a second = b))`, [createEvent(1), createEvent(2)], `assert failed: m: equal(first = a second = b) returned false
-  gameCardId:  1  ≠  2`);
-	});
 });
 
 const equalTextCode = `f = (a: Text b: Text) =>
@@ -333,6 +329,10 @@ describe('Meldung eines assert: der entscheidende Eintrag bei exists und all', (
 	it('all nennt den ersten Eintrag, der nicht passt', () => {
 		expectFailure(`f = (xs: List(Integer)) =>
 	assert(§m§ xs.all((value) => value.greaterInteger(5)))`, [[7, 3, 2]], 'assert failed: m: all([7 3 2] (value) => value.greaterInteger(5)) returned false, entry 2: 3');
+	});
+	it('all mit benannten Argumenten', () => {
+		expectFailure(`f = (xs: List(Integer)) =>
+	assert(§m§ all(values = xs predicate = (value) => value.greaterInteger(5)))`, [[7, 3]], 'assert failed: m: all(values = [7 3] predicate = (value) => value.greaterInteger(5)) returned false, entry 2: 3');
 	});
 	it('all, bei dem alle passen, nennt keinen', () => {
 		expectFailure(`f = (xs: List(Integer)) =>

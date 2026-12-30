@@ -755,3 +755,27 @@
 2026-12-30 19:29:37	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.18	1.88	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
 2026-12-30 19:29:37	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	documentSymbol	3	9.48	10.09	10.09	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
 2026-12-30 19:29:37	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	semanticTokens	3	12.14	13.92	13.92	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
+2026-12-30 19:35:43	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	16.79	399.38	2821.50	vor Umbau Argumentliste
+2026-12-30 19:35:43	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	432.80	453.21	453.21	vor Umbau Argumentliste
+2026-12-30 19:35:43	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	442.07	459.30	459.30	vor Umbau Argumentliste
+2026-12-30 19:35:43	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1199.14	1228.80	1228.80	vor Umbau Argumentliste
+2026-12-30 19:35:43	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	435.68	820.32	820.32	vor Umbau Argumentliste
+2026-12-30 19:35:43	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	843.43	919.03	919.03	vor Umbau Argumentliste
+2026-12-30 19:35:43	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	hover	600	0.09	0.26	4.35	vor Umbau Argumentliste
+2026-12-30 19:35:43	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	definition	600	0.07	0.13	0.59	vor Umbau Argumentliste
+2026-12-30 19:35:43	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	completion	600	2.36	3.77	7.72	vor Umbau Argumentliste
+2026-12-30 19:35:43	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.14	1.85	vor Umbau Argumentliste
+2026-12-30 19:35:43	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	documentSymbol	3	8.90	9.54	9.54	vor Umbau Argumentliste
+2026-12-30 19:35:43	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	semanticTokens	3	13.63	14.55	14.55	vor Umbau Argumentliste
+2026-12-30 20:18:18	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	15.82	425.40	2575.75	Argumentliste ist immer eine Liste, Warnung für Literale ohne Namen
+2026-12-30 20:18:18	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	449.84	470.70	470.70	Argumentliste ist immer eine Liste, Warnung für Literale ohne Namen
+2026-12-30 20:18:18	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	439.11	454.33	454.33	Argumentliste ist immer eine Liste, Warnung für Literale ohne Namen
+2026-12-30 20:18:18	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1199.40	1278.28	1278.28	Argumentliste ist immer eine Liste, Warnung für Literale ohne Namen
+2026-12-30 20:18:18	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	468.71	657.19	657.19	Argumentliste ist immer eine Liste, Warnung für Literale ohne Namen
+2026-12-30 20:18:18	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	860.62	863.32	863.32	Argumentliste ist immer eine Liste, Warnung für Literale ohne Namen
+2026-12-30 20:18:18	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	hover	600	0.10	0.30	4.41	Argumentliste ist immer eine Liste, Warnung für Literale ohne Namen
+2026-12-30 20:18:18	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	definition	600	0.09	0.21	0.38	Argumentliste ist immer eine Liste, Warnung für Literale ohne Namen
+2026-12-30 20:18:18	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	completion	600	2.40	4.14	6.46	Argumentliste ist immer eine Liste, Warnung für Literale ohne Namen
+2026-12-30 20:18:18	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.18	1.88	Argumentliste ist immer eine Liste, Warnung für Literale ohne Namen
+2026-12-30 20:18:18	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	documentSymbol	3	10.43	10.55	10.55	Argumentliste ist immer eine Liste, Warnung für Literale ohne Namen
+2026-12-30 20:18:18	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	semanticTokens	3	13.92	14.74	14.74	Argumentliste ist immer eine Liste, Warnung für Literale ohne Namen

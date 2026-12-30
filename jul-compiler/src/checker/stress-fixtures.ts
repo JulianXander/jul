@@ -151,10 +151,10 @@ advance = (previousUiState: UiState result: Or([] GameHistory Error)) =>
 		[1] =>
 			uiState/passUntilPhase ?
 				[Text] =>
-					advance(uiState [])
+					advance(uiState result = [])
 			uiState
 		[2] =>
-			advance(uiState [])
+			advance(uiState result = [])
 	uiState
 `;
 
@@ -178,11 +178,11 @@ mergeTags = (item: Item other: Item) =>
 lastItem = (items: List(Item)) =>
 	getElement(items length(items))
 firstTwo = (items: [Item Item Item]) =>
-	[getElement(items 1) getElement(items 2)]
+	[getElement(items index = 1) getElement(items index = 2)]
 countAfter = (items: List(Item) removed: List(Item)) =>
 	length([...items ...removed])
 pick = (items: List(Item) index: PositiveInteger) =>
 	index.equal(1) ?
-		[true] => getElement(items 1)
+		[true] => getElement(items index = 1)
 		[false] => lastItem(items)
 `;

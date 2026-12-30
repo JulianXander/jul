@@ -3,7 +3,6 @@ import { constantValueToType, FunctionLiteralToJs, getFoldingRuntimeExport, rese
 import {
 	FloatOperation,
 	floatOperations,
-	BracketedExpression,
 	CompileTimeDictionary,
 	CompileTimeDictionaryLiteralType,
 	CompileTimeFields,
@@ -39,7 +38,9 @@ import {
 	ParseFunctionCall,
 	ParseFunctionLiteral,
 	ParseFunctionTypeLiteral,
-	ParseListLiteral,
+	ParseArgument,
+	ParseArgumentList,
+	ParseNamedArgument,
 	ParseParameterField,
 	ParseParameterFields,
 	ParseTextLiteral,
@@ -58,7 +59,6 @@ import {
 	TextToken,
 	TypedExpression,
 	TypeInfo,
-	ParseExpressionBase,
 	PositionedExpression,
 	CompileTimeAliasType,
 	createCompileTimeAliasType,
@@ -104,6 +104,7 @@ import { coreLibFileName, getPathFromImport, isCoreLibPath, isImportFunctionCall
 import { CompilerError, ErrorCode, errorInfos, Positioned } from '../compiler-errors.js';
 import { getCheckedEscapableName, getAssertCallArguments, getExportedSymbols, getJunction, getTestCallArguments, getNameFromValue, getTestFunctionName, getTestName, isInsideFunctionLiteral } from '../parser/parser-utils.js';
 import type { TestFunctionName } from '../parser/parser-utils.js';
+import { ArgumentBinder, findUnnamedLiterals, getArgumentValue, hasArgumentNames, type ArgumentNameProblem, type ParameterNames, type PositionedArgument, type UnnamedLiteral } from '../parser/argument-binding.js';
 import { getUngeneratableReason } from './generatable-type.js';
 import { FieldSymbolLocation, getFieldSymbolsFromDictionaryType, ReferenceIndex, ReferenceLocation, resolveCanonicalSymbol, resolveImportBinding } from './reference-index.js';
 import { collectCompletedStreams, collectCompletedStreamsByBody, reportStreamsWithoutEnd, StreamPathsByName } from './stream-lifetime.js';
@@ -112,7 +113,7 @@ import { applyIgnoreComments } from '../parser/comment-directives.js';
 import { checkerStats } from './checker-stats.js';
 import { analyzeRegex, InvalidInterpolationReason, RegexPart } from './regex-analysis.js';
 import {
-	type CalledParameterNames, CheckResult, createCheckResult, getAliasSymbolType, getDeclaredSignature, getExpectedType, getFunctionRef, getSymbolTypeInfo, getSymbolUse, getTypeInfo, markSymbolUsed, setCalledFunctionType, setCalledParameterNames, setDeclaredSignature, setExpectedType, setFunctionRef, setSymbolTypeInfo, setTypeInfo } from './check-result.js';
+	CheckResult, createCheckResult, getAliasSymbolType, getDeclaredSignature, getExpectedType, getFunctionRef, getPositionedArguments, getSymbolTypeInfo, getSymbolUse, getTypeInfo, markSymbolUsed, setCalledFunctionType, setDeclaredSignature, setExpectedType, setFunctionRef, setPositionedArguments, setSymbolTypeInfo, setTypeInfo } from './check-result.js';
 import {
 	applyBranchHead,
 	createBranchCoverage,
@@ -493,7 +494,7 @@ export function getNativeFieldsType(
 		&& value.functionExpression?.type === 'reference'
 		&& value.functionExpression.name.name === 'native'
 		&& value.arguments
-		? getArgValueExpressions(value.arguments)[1]
+		? getArgumentExpressions(coreLibResult, value.arguments)[1]
 		: undefined;
 	const fieldsType = asDictionaryLiteralType(fieldsArgument && readAsType(getTypeInfo(coreLibResult, fieldsArgument)?.type));
 	if (!fieldsType
@@ -836,7 +837,7 @@ function getArmsAssignability(
 	if (!args || !argsType) {
 		return undefined;
 	}
-	const operands = getArgValueExpressions(args).map(arg => getTypeInfo(checkResult, arg)?.type ?? builtinAny);
+	const operands = getArgumentExpressions(checkResult, args).map(arg => getTypeInfo(checkResult, arg)?.type ?? builtinAny);
 	const previousHeads: CompileTimeType[] = [];
 	const assignabilities: TypeAssignability[] = [];
 	for (const branch of branching.branches) {
@@ -1014,9 +1015,7 @@ function substituteProjection(
 /**
  * Stellt den Empfänger von a.f(b) als erstes Argument in die Argumentkollektion, danach ist er nur
  * noch ein Argument. Tuple und leere Argumente werden zu einem Tuple mit dem Empfänger vorn, so
- * hängt ihn auch die Laufzeit an. Sonst Concat([Empfänger] args): bei benannten Argumenten ist der
- * Schlüssel des ersten Parameters in Checker und Laufzeit verschieden (name gegen source ?? name),
- * und vor einer List ginge beim Falten verloren, dass der Empfänger an erster Stelle steht.
+ * hängt ihn auch die Laufzeit an. Sonst Concat([Empfänger] args): Vor einer List ginge beim Falten verloren, dass der Empfänger an erster Stelle steht.
  */
 export function joinReceiver(
 	receiverType: CompileTimeType | undefined,
@@ -1040,44 +1039,6 @@ export function joinReceiver(
 		default:
 			return createCompileTimeConcatType([receiverTuple, rawArgsType]);
 	}
-}
-
-/**
- * Benannte Argumente als die Positionen, an denen sie der Emitter übergibt: ausgelassene in der Mitte sind
- * Empty, am Ende fallen sie weg, unbekannte Namen auch. Die Liste unter dem Namen des Rests liefert seine
- * Elemente. Mit Empfänger ist der erste Parameter schon belegt und fehlt im Ergebnis.
- */
-function toPositionalArguments(
-	rawArgsType: CompileTimeType,
-	paramsType: ResolvedType,
-	hasReceiver: boolean,
-): CompileTimeType {
-	const argsType = resolveAlias(rawArgsType);
-	if (argsType.julType !== 'dictionaryLiteral'
-		|| !isParametersType(paramsType)) {
-		return rawArgsType;
-	}
-	const fieldTypes = argsType.FieldTypes;
-	const { singleNames, rest } = paramsType;
-	const singleTypes = singleNames
-		.slice(hasReceiver ? 1 : 0)
-		.map(parameter => getOwnField(fieldTypes, parameter.name));
-	const isRestFree = !hasReceiver || singleNames.length > 0;
-	const restType = rest && isRestFree
-		? getOwnField(fieldTypes, rest.name)
-		: undefined;
-	if (!restType) {
-		while (singleTypes.length
-			&& singleTypes[singleTypes.length - 1] === undefined) {
-			singleTypes.pop();
-		}
-	}
-	const singleArgsType = singleTypes.length
-		? createCompileTimeTupleType(singleTypes.map(type => type ?? builtinEmpty))
-		: builtinEmpty;
-	return restType
-		? createArgumentsType([singleArgsType, restType])
-		: singleArgsType;
 }
 
 //#endregion dereference
@@ -1772,7 +1733,7 @@ function getOriginExpression(symbol: SymbolDefinition): ParseValueExpression | u
  * Eine neue Umgebung mit allem, was daraus folgt, dass diese Bedingung im branch den Typ
  * getConditionType hat. Stammt sie aus einem Prädikataufruf, bekommt dessen Subjekt ifTrue, wenn sie
  * true ist, und verliert excludedIfFalse, wenn sie false ist. Ist das Subjekt selbst eine solche
- * Bedingung (x.equal().not()), geht es dort weiter. Bei and bzw. or folgt aus true bzw. false
+ * Bedingung (x.equal([]).not()), geht es dort weiter. Bei and bzw. or folgt aus true bzw. false
  * dasselbe für jeden Operanden. Ist der Wert nicht entschieden, bleibt jeder Typ, wie er ist.
  */
 function withNarrowedCondition(
@@ -1833,23 +1794,16 @@ function withNarrowedCondition(
 }
 
 /**
- * Die geschriebenen Werte einer Kollektion, Index für Index.
- * undefined, wenn sich kein Ausdruck zuordnen lässt - dann wird weder verengt noch gemeldet.
+ * Die geschriebenen Argumente, Position für Position.
+ * undefined, wenn sich nicht jeder Position ein Ausdruck zuordnen lässt - dann wird weder verengt noch gemeldet.
  */
-function getWrittenArguments(args: ParseValueExpression | undefined): ParseValueExpression[] | undefined {
-	// Leere Klammern, etwa nach einem Präfix-Argument: value.equal()
-	if (args?.type === 'empty') {
-		return [];
-	}
-	if (args?.type !== 'list') {
-		return undefined;
-	}
+function getWrittenArguments(checkResult: CheckResult, args: ParseArgumentList | undefined): ParseValueExpression[] | undefined {
+	const values = getPositionedArguments(checkResult, args);
 	// Ein Spread verschiebt alle folgenden Indizes unbekannt weit, damit ist keinem Element
 	// mehr ein Ausdruck zuzuordnen.
-	if (args.values.some(value => value.type === 'spread')) {
-		return undefined;
-	}
-	return args.values as ParseValueExpression[];
+	return values.every((value): value is ParseValueExpression => !!value && value.type !== 'spread')
+		? values as ParseValueExpression[]
+		: undefined;
 }
 
 /**
@@ -1997,10 +1951,7 @@ function getExpectedElementTypeAfterSpread(
 	}
 }
 
-/**
- * Der erwartete Typ des Felds fieldName eines Dictionary-Literals bzw. des benannten Arguments
- * fieldName.
- */
+/** Der erwartete Typ des Felds fieldName eines Dictionary-Literals */
 function getExpectedFieldType(
 	expectedType: CompileTimeType | undefined,
 	fieldName: string,
@@ -2014,9 +1965,6 @@ function getExpectedFieldType(
 			return toExpectedType(getOwnField(type.FieldTypes, fieldName));
 		case 'dictionary':
 			return toExpectedType(type.ElementType);
-		case 'parameters':
-			return toExpectedType(type.singleNames.find(parameter => parameter.name === fieldName)?.type
-				?? (type.rest?.name === fieldName ? type.rest.type : undefined));
 		case 'or':
 			return getExpectedChildTypeOfUnion(type.ChoiceTypes, choiceType =>
 				getExpectedFieldType(choiceType, fieldName));
@@ -2241,7 +2189,7 @@ function getPredicateFacts(
 	}
 	const branching = body;
 	// Die Aussage gilt dem Parameter, also muss genau er gebrancht werden.
-	const branchedValues = getWrittenArguments(branching.args);
+	const branchedValues = getWrittenArguments(checkResult, branching.args);
 	const branchedValue = branchedValues?.length === 1
 		? branchedValues[0]
 		: undefined;
@@ -2323,7 +2271,7 @@ function getPredicateFacts(
 
 /**
  * Rumpf ist genau ein Aufruf, der den Parameter an die Stelle übergibt, über die das gerufene
- * Prädikat etwas aussagt, direkt oder über weitere Prädikate (value.equal().not()).
+ * Prädikat etwas aussagt, direkt oder über weitere Prädikate (value.equal([]).not()).
  */
 function getPredicateFactsFromCall(
 	checkResult: CheckResult,
@@ -2365,7 +2313,7 @@ function getParameterFactsOfCall(
 /**
  * Die Aussagen eines inneren Prädikats über seinen Wert, gesehen durch ein äußeres Prädikat über das
  * Boolean des inneren. Es gilt nur, was das äußere über das innere Ergebnis entscheidet:
- * not(value.equal()) ist true genau dann, wenn value.equal() false ist.
+ * not(value.equal([])) ist true genau dann, wenn value.equal([]) false ist.
  */
 function chainPredicateFacts(outer: PredicateFacts, inner: PredicateFacts): PredicateFacts | undefined {
 	const trueType = coreBuiltInSymbolTypes.true!;
@@ -2415,7 +2363,7 @@ function getPredicateCall(checkResult: CheckResult, call: ParseFunctionCall): Pr
 		|| (!calleeType.contract && !calleeType.predicate)) {
 		return undefined;
 	}
-	const writtenArgs = getWrittenArguments(call.arguments);
+	const writtenArgs = getWrittenArguments(checkResult, call.arguments);
 	if (!writtenArgs) {
 		return undefined;
 	}
@@ -2423,8 +2371,8 @@ function getPredicateCall(checkResult: CheckResult, call: ParseFunctionCall): Pr
 		? [call.prefixArgument, ...writtenArgs]
 		: writtenArgs;
 	const contract = calleeType.contract;
-	const parameterIndex = contract?.parameterIndex ?? 0;
-	const subject = args[parameterIndex];
+	const argumentIndex = contract?.argumentIndex ?? 0;
+	const subject = args[argumentIndex];
 	if (!subject) {
 		return undefined;
 	}
@@ -2450,7 +2398,7 @@ function getPredicateCall(checkResult: CheckResult, call: ParseFunctionCall): Pr
 	// Die Zusicherung ist exakt (true und false sagen beide etwas), solange die übrigen Argumente
 	// feststehen. x.equal(n) mit n: Integer hieße sonst bei false "x ist kein Integer".
 	const hasOnlySingletonOthers = args.every((otherArgument, index) =>
-		index === parameterIndex
+		index === argumentIndex
 		|| (getTypeInfo(checkResult, otherArgument) !== undefined
 			&& isSingletonValue(getTypeInfo(checkResult, otherArgument)!.type)));
 	if (!hasOnlySingletonOthers) {
@@ -2532,7 +2480,7 @@ function hasUndecidableBound(type: CompileTimeType): boolean {
 /**
  * Die native-Signatur, deren Rückgabetyp isCall ist. undefined, wenn Is anderswo steht.
  */
-function getContractSignature(isCall: ParseFunctionCall): ParseFunctionTypeLiteral | undefined {
+function getContractSignature(checkResult: CheckResult, isCall: ParseFunctionCall): ParseFunctionTypeLiteral | undefined {
 	const signature = isCall.parent;
 	if (signature?.type !== 'functionTypeLiteral'
 		|| signature.returnType !== isCall) {
@@ -2543,14 +2491,14 @@ function getContractSignature(isCall: ParseFunctionCall): ParseFunctionTypeLiter
 		|| nativeCall.functionExpression?.type !== 'reference'
 		|| nativeCall.functionExpression.name.name !== 'native'
 		|| !nativeCall.arguments
-		|| getArgValueExpressions(nativeCall.arguments)[0] !== signature) {
+		|| getArgumentExpressions(checkResult, nativeCall.arguments)[0] !== signature) {
 		return undefined;
 	}
 	return signature;
 }
 
 /**
- * Is(parameter Typ) als Rückgabetyp einer native-Signatur. Der Typ darf Platzhalter auf die
+ * Is(parameter Typ) oder Is(rest/1 Typ) als Rückgabetyp einer native-Signatur. Der Typ darf Platzhalter auf die
  * übrigen Parameter enthalten, eingesetzt wird erst in getPredicateFactsFromCall.
  */
 function getPredicateContract(checkResult: CheckResult, signature: ParseFunctionTypeLiteral): PredicateContract | undefined {
@@ -2559,23 +2507,42 @@ function getPredicateContract(checkResult: CheckResult, signature: ParseFunction
 		|| isCall.functionExpression?.type !== 'reference'
 		|| isCall.functionExpression.name.name !== 'Is'
 		|| signature.params.type !== 'parameters'
-		|| !getContractSignature(isCall)) {
+		|| !getContractSignature(checkResult, isCall)) {
 		return undefined;
 	}
-	const [valueArgument, typeArgument] = getWrittenArguments(isCall.arguments) ?? [];
-	if (valueArgument?.type !== 'reference'
-		|| !getTypeInfo(checkResult, typeArgument)) {
-		return undefined;
+	const [valueArgument, typeArgument] = getWrittenArguments(checkResult, isCall.arguments) ?? [];
+	const argumentIndex = valueArgument && getArgumentIndex(signature.params, valueArgument);
+	const typeInfo = getTypeInfo(checkResult, typeArgument);
+	return argumentIndex === undefined || !typeInfo
+		? undefined
+		: {
+			argumentIndex: argumentIndex,
+			type: readValueAsType(typeInfo.type),
+		};
+}
+
+/** Welches Argument (0-basiert) bezeichnet expression? Ein Parameter oder eine Position des Rest-Parameters (values/1) */
+function getArgumentIndex({ singleFields, rest }: ParseParameterFields, expression: ParseValueExpression): number | undefined {
+	switch (expression.type) {
+		case 'reference': {
+			const index = singleFields.findIndex(field => field.name.name === expression.name.name);
+			return index === -1
+				? undefined
+				: index;
+		}
+		case 'access': {
+			const { source, key } = expression;
+			return rest
+				&& source.type === 'reference'
+				&& source.name.name === rest.name.name
+				&& key?.type === 'index'
+				&& key.name >= 1
+				? singleFields.length + key.name - 1
+				: undefined;
+		}
+		default:
+			return undefined;
 	}
-	const parameterIndex = signature.params.singleFields.findIndex(field =>
-		field.name.name === valueArgument.name.name);
-	if (parameterIndex === -1) {
-		return undefined;
-	}
-	return {
-		parameterIndex: parameterIndex,
-		type: readValueAsType(getTypeInfo(checkResult, typeArgument)!.type),
-	};
 }
 
 //#endregion branch narrowing
@@ -2719,19 +2686,6 @@ function getSymbolName(symbol: SymbolDefinition): string {
 		: 'value';
 }
 
-/** Steht der Ausdruck als Argumentliste eines Aufrufs da? Sie ist kein Wert, nur die Parameter lesen sie. */
-function isCallArguments(expression: BracketedExpression): boolean {
-	return expression.parent?.type === 'functionCall'
-		&& expression.parent.arguments === expression;
-}
-
-/** Die Aneinanderreihung der Teile einer Klammer mit Spread */
-function concatParts(expression: BracketedExpression, partTypes: CompileTimeType[]): CompileTimeType {
-	return isCallArguments(expression)
-		? createArgumentsType(partTypes)
-		: concatFromTypes(partTypes);
-}
-
 // TODO flatten nested or/and
 // TODO distribute and>or nesting chain
 // TODO merge dictionaries bei and, spread
@@ -2754,6 +2708,44 @@ function inferType(
 	const { documents: parsedDocuments, filePath, referenceIndex } = checkContext;
 	const errors = checkContext.file.errors;
 	switch (expression.type) {
+		case 'arguments': {
+			// Bei einem Aufruf sind die Werte schon mit dem Typ ihres Parameters inferiert.
+			expression.values.forEach(argument => {
+				const value = getArgumentValue(argument);
+				if (value) {
+					setInferredType(value, typeContext, undefined, checkContext);
+				}
+			});
+			const isCall = expression.parent?.type === 'functionCall';
+			const areSpreadsValid = isCall
+				// Dort gilt die strengere Regel von checkSpreadArgument.
+				|| expression.values
+					.map(argument => argument.type !== 'spread' || checkSpreadSource(argument.value, 'List', checkContext))
+					.every(isValid => isValid);
+			if (!areSpreadsValid) {
+				return { type: builtinInvalid };
+			}
+			const positionedArguments = getPositionedArguments(checkContext.result, expression);
+			if (!positionedArguments.length) {
+				return { type: builtinEmpty };
+			}
+			const getArgumentType = (argument: PositionedArgument): CompileTimeType =>
+				argument
+					? getTypeInfo(checkContext.result, argument.type === 'spread' ? argument.value : argument)!.type
+					// Ein übersprungener Parameter
+					: builtinEmpty;
+			if (!positionedArguments.some(argument => argument?.type === 'spread')) {
+				return { type: createCompileTimeTupleType(positionedArguments.map(getArgumentType)) };
+			}
+			const partTypes = positionedArguments.map(argument => argument?.type === 'spread'
+				? getArgumentType(argument)
+				: createCompileTimeTupleType([getArgumentType(argument)]));
+			return {
+				type: isCall
+					? createArgumentsType(partTypes)
+					: concatFromTypes(partTypes),
+			};
+		}
 		case 'binding':
 		case 'data':
 			// Der Parser konnte die Klammer nicht zu einer Kollektion auflösen und hat es gemeldet.
@@ -2856,7 +2848,7 @@ function inferType(
 			// Operanden, Köpfe und Ergebnisse werden gelesen wie der Ausdruck hinter ->: als
 			// Wertemenge, nicht als Typwert.
 			const operands = args
-				? getArgValueExpressions(args).map(arg => readAsType(getTypeInfo(checkContext.result, arg)?.type))
+				? getArgumentExpressions(checkContext.result, args).map(arg => readAsType(getTypeInfo(checkContext.result, arg)?.type))
 				: [];
 			const conditionalBranches: ConditionalTypeBranch[] = [];
 			expression.branches.forEach(branch => {
@@ -3364,7 +3356,15 @@ function inferType(
 			//#region erwartete Typen der Argumente
 			// Jedes Argument erwartet seinen Parametertyp. Dafür werden die Argumente hier einzeln und
 			// in Reihenfolge inferiert, die Argumentliste setzt sie danach nur noch zusammen.
-			const argsPrefixCount = prefixArgument ? 1 : 0;
+			// Ein rekursiver Aufruf sieht den eigenen Typ erst nach dem Rumpf: Seine Parameternamen stehen
+			// dann nur am Funktionsliteral.
+			const parameterNames = getKnownParameterNames(paramsType)
+				?? getSelfReferenceParameterNames(functionExpression);
+			const binder = new ArgumentBinder(parameterNames, prefixArgument ? 1 : 0);
+			/** Je Argument ohne Spread seine Position, undefined, wenn sie nicht feststeht */
+			const argumentPositions = new Map<ParseArgument, number | undefined>();
+			/** false: Ein Argument ist schon gemeldet, weil es keinem Parameter gehört. Was dadurch fehlt, wäre eine Folgemeldung. */
+			let areArgumentsBound = true;
 			// Der Empfänger roh wie die übrigen Argumente: Im Rumpf einer generischen Funktion ist der
 			// Callback-Parameter dann TypeOf(a)/ElementType, nicht die Schranke.
 			const prefixArgumentType = getTypeInfo(checkContext.result, prefixArgument)?.type;
@@ -3389,53 +3389,61 @@ function inferType(
 					? mergeExpectedArgumentTypes(expectedTypes, value)
 					: expectedTypes[0];
 			};
-			switch (args.type) {
-				case 'list': {
-					// Ein Spread verschiebt alle folgenden Positionen unbekannt weit.
-					let firstSpreadIndex: number | undefined;
-					args.values.forEach((value, index) => {
-						if (value.type === 'spread') {
-							firstSpreadIndex ??= index + argsPrefixCount;
-							setInferredType(value.value, typeContext, undefined, checkContext);
-							return;
-						}
-						const expectedArgumentType = getExpectedArgumentType(
-							calledParamsType => firstSpreadIndex === undefined
-								? getExpectedElementType(calledParamsType, index + argsPrefixCount)
-								: getExpectedElementTypeAfterSpread(calledParamsType, firstSpreadIndex),
-							// Vorläufige Argumente: die vorherigen sind schon inferiert, die übrigen Any.
-							() => createCompileTimeTupleType(args.values.map(otherValue =>
-								getTypeInfo(checkContext.result, (otherValue as ParseExpressionBase))?.type ?? builtinAny)),
-							value);
-						setInferredType(value, typeContext, expectedArgumentType, checkContext);
-					});
-					break;
+			args.values.forEach((argument, index) => {
+				const value = getArgumentValue(argument);
+				if (argument.type === 'spread') {
+					setInferredType(argument.value, typeContext, undefined, checkContext);
+					binder.addSpread(argument, getKnownLength(getTypeInfo(checkContext.result, argument.value)!.type));
+					return;
 				}
-				case 'dictionary': {
-					const provisionalFieldTypes: CompileTimeDictionary = {};
-					args.fields.forEach(field => {
-						const value = field.value;
-						if (!value) {
-							return;
+				let position: number | undefined;
+				if (argument.type === 'namedArgument') {
+					const bound = binder.addNamed(argument);
+					position = bound.position;
+					// Was über die Funktion nicht bekannt ist, ist an ihr schon gemeldet.
+					if (bound.problem
+						&& (bound.problem !== 'unknownParameters' || isKnownFunction(functionType))) {
+						errors.push(createArgumentNameError(argument, bound.problem, parameterNames, binder.argumentCount));
+					}
+					argumentPositions.set(argument, position);
+					if (bound.problem && position === undefined) {
+						areArgumentsBound = false;
+						if (value) {
+							setInferredType(value, typeContext, undefined, checkContext);
 						}
-						const fieldName = field.type === 'singleDictionaryField'
-							? getCheckedEscapableName(field.name)
-							: undefined;
-						const expectedArgumentType = getExpectedArgumentType(
-							calledParamsType => fieldName === undefined
-								? undefined
-								: getExpectedFieldType(calledParamsType, fieldName),
-							() => createCompileTimeDictionaryLiteralType(toRequiredFields(provisionalFieldTypes), true),
-							value);
-						setInferredType(value, typeContext, expectedArgumentType, checkContext);
-						if (fieldName !== undefined && getTypeInfo(checkContext.result, value)) {
-							provisionalFieldTypes[fieldName] = getTypeInfo(checkContext.result, value)!.type;
-						}
-					});
-					break;
+						return;
+					}
 				}
-				default:
-					break;
+				else {
+					position = binder.addValue(argument);
+					argumentPositions.set(argument, position);
+				}
+				if (!value) {
+					return;
+				}
+				const expectedArgumentType = getExpectedArgumentType(
+					calledParamsType => position === undefined
+						? getExpectedElementTypeAfterSpread(calledParamsType, binder.openSpreadPosition!)
+						: getExpectedElementType(calledParamsType, position),
+					// Vorläufige Argumente: die vorherigen sind schon inferiert, dieses und die folgenden Any.
+					() => createCompileTimeTupleType([
+						...binder.getArguments().flatMap(otherArgument =>
+							getProvisionalArgumentTypes(checkContext.result, otherArgument)),
+						...args.values.slice(index + 1).map(() => builtinAny),
+					]),
+					value);
+				setInferredType(value, typeContext, expectedArgumentType, checkContext);
+			});
+			if (hasArgumentNames(args)) {
+				setPositionedArguments(checkContext.result, args, binder.getArguments());
+				args.values.forEach(argument => {
+					const parameter = checkContext.referenceIndex && argument.type === 'namedArgument'
+						? getParameterOfArgument(checkContext.result, argument)
+						: undefined;
+					if (parameter) {
+						checkContext.referenceIndex!.recordReference(parameter.symbol, parameter.filePath, toReferenceLocation((argument as ParseNamedArgument).name, checkContext.filePath));
+					}
+				});
 			}
 			//#endregion erwartete Typen der Argumente
 			setInferredType(args, typeContext, undefined, checkContext);
@@ -3454,36 +3462,29 @@ function inferType(
 			const dereferencedParamsType = calledFunctionType
 				? resolveAlias(dereferenceArgumentTypesNested(calledFunctionType, callArgsType, paramsType))
 				: paramsType;
+			areArgumentsBound = checkSpreadArgument(checkContext.result, args, errors) && areArgumentsBound;
 			const argsAssignability = checkAssignability(callArgsType, dereferencedParamsType);
-			const hasArgsError = argsAssignability.assignable === 'no';
+			const hasArgsError = !areArgumentsBound || argsAssignability.assignable === 'no';
 			if (argsAssignability.assignable === 'no') {
-				const position = (prefixArgument && findErrorPositionInChild(checkContext.result, prefixArgument))
-					?? findInnermostErrorPosition(checkContext.result, args)
-					?? expression;
-				errors.push({
-					code: ErrorCode.argumentTypeMismatch,
-					message: `Argument type mismatch.\n${typeErrorToString(argsAssignability.error)}`,
-					startRowIndex: position.startRowIndex,
-					startColumnIndex: position.startColumnIndex,
-					endRowIndex: position.endRowIndex,
-					endColumnIndex: position.endColumnIndex,
-				});
+				if (areArgumentsBound) {
+					const position = (prefixArgument && findErrorPositionInChild(checkContext.result, prefixArgument))
+						?? findInnermostErrorPosition(checkContext.result, args)
+						?? expression;
+					errors.push({
+						code: ErrorCode.argumentTypeMismatch,
+						message: `Argument type mismatch.\n${typeErrorToString(argsAssignability.error)}`,
+						startRowIndex: position.startRowIndex,
+						startColumnIndex: position.startColumnIndex,
+						endRowIndex: position.endRowIndex,
+						endColumnIndex: position.endColumnIndex,
+					});
+				}
 			}
-			else {
+			else if (areArgumentsBound) {
 				reportUnknown(argsAssignability, checkContext, 'Argument', callArgsType, dereferencedParamsType, expression);
 			}
-			// Ab hier zählen nur noch Positionen, damit ein Aufruf mit Namen genau wie der positionale rechnet.
-			// Passen die Argumente nicht, bleibt es bei den Namen: Unter dem des Rests steht vielleicht keine Liste.
-			const positionalArgsType = hasArgsError
-				? callArgsType
-				: joinReceiver(prefixArgumentType, toPositionalArguments(argsType, paramsType, !!prefixArgumentType));
-			checkDiscardedArguments(args, paramsType, !!prefixArgument, errors);
-			// Ein rekursiver Aufruf sieht den eigenen Typ erst nach dem Rumpf: Seine Parameternamen stehen
-			// dann nur am Funktionsliteral.
-			const calledParameterNames = getKnownParameterNames(paramsType)
-				?? getSelfReferenceParameterNames(functionExpression);
-			checkArgumentOrder(args, calledParameterNames, !!prefixArgument, errors);
-			checkSpreadArgument(checkContext.result, args, errors);
+			checkDiscardedArguments(argumentPositions, paramsType, binder, errors);
+			checkUnnamedLiterals(checkContext.result, expression, errors);
 			const testFunctionName = getTestFunctionName(expression);
 			if (testFunctionName) {
 				checkTestCall(expression, testFunctionName, checkContext.filePath, errors);
@@ -3496,11 +3497,11 @@ function inferType(
 			if (functionExpression.type === 'reference'
 				&& functionExpression.name.name === 'assert'
 				&& !hasArgsError) {
-				checkConstantAssert(checkContext.result, expression, positionalArgsType, checkContext.filePath, errors);
+				checkConstantAssert(checkContext.result, expression, callArgsType, checkContext.filePath, errors);
 			}
-			const returnType = getReturnTypeFromFunctionCall(expression, functionExpression, positionalArgsType, checkContext);
+			const returnType = getReturnTypeFromFunctionCall(expression, functionExpression, callArgsType, checkContext);
 			// evaluate generic ReturnType
-			const outermostFunctionTypeArg = getArgValueExpressions(args)[0];
+			const outermostFunctionTypeArg = getArgumentExpressions(checkContext.result, args)[0];
 			// :> an der äußersten Signatur eines native-Aufrufs ist eine bedingte
 			// Zusicherung (Purity folgt den übergebenen Funktionsargumenten), keine unbestimmte -
 			// verschachtelte :> an Callback-Parametern derselben Signatur bleiben unknown.
@@ -3509,7 +3510,7 @@ function inferType(
 				&& outermostFunctionTypeArg?.type === 'functionTypeLiteral'
 				&& outermostFunctionTypeArg.arrow === 'unknown';
 			const unadjustedReturnType = calledFunctionType
-				? dereferenceArgumentTypesNested(calledFunctionType, positionalArgsType, returnType)
+				? dereferenceArgumentTypesNested(calledFunctionType, callArgsType, returnType)
 				: returnType;
 			const boundReturnType = isConditionallyPureSignature
 				? withConditionalPurity(unadjustedReturnType)
@@ -3524,18 +3525,14 @@ function inferType(
 					resolvedFunctionType,
 					calledFunctionType,
 					paramsType,
-					positionalArgsType,
+					callArgsType,
 					returnType,
 					isConditionallyPureSignature));
 			}
-			// Nur der Emitter-Pfad für benannte Argumente liest sie.
-			if (expression.arguments?.type === 'dictionary') {
-				setCalledParameterNames(checkContext.result, expression, calledParameterNames);
-			}
 			const foldedType = tryFoldCall(
-				functionExpression, functionType, positionalArgsType, hasArgsError);
+				functionExpression, functionType, callArgsType, hasArgsError);
 			const closureReturnType = !foldedType && !hasArgsError
-				? captureArguments(functionExpression, functionType, positionalArgsType, dereferencedReturnType)
+				? captureArguments(functionExpression, functionType, callArgsType, dereferencedReturnType)
 				: undefined;
 			return { type: foldedType ?? closureReturnType ?? dereferencedReturnType };
 		}
@@ -3570,7 +3567,7 @@ function inferType(
 				const coverage = checkContext.result.coverageBeforeBranch.get(expression.id!)
 					?? createBranchCoverage(getTypeInfo(checkContext.result, branching.args)?.type);
 				const head = getBranchHead(paramsTypeValue);
-				getWrittenArguments(branching.args)?.forEach((argument, argumentIndex) => {
+				getWrittenArguments(checkContext.result, branching.args)?.forEach((argument, argumentIndex) => {
 					// Der Parameter an dieser Stelle ist das Argument, er bekommt im Rumpf denselben Typ:
 					// seinen Kopf, geschnitten mit dem, was die Arme davor übrig lassen.
 					const parameter = params.type === 'parameters'
@@ -3826,7 +3823,7 @@ function inferType(
 			// ebenso, statt auf den deklarierten Parametertyp zurückzufallen.
 			return {
 				type: areSpreadsValid
-					? concatParts(expression, expression.values.map(element => element.type === 'spread'
+					? concatFromTypes(expression.values.map(element => element.type === 'spread'
 						? getTypeInfo(checkContext.result, element.value)!.type
 						: createCompileTimeTupleType([getTypeInfo(checkContext.result, element)!.type])))
 					: builtinInvalid,
@@ -3963,7 +3960,7 @@ function inferType(
 				.every(isValid => isValid);
 			return {
 				type: areSpreadsValid
-					? concatParts(expression, expression.values.map(element => getTypeInfo(checkContext.result, element.value)!.type))
+					? concatFromTypes(expression.values.map(element => getTypeInfo(checkContext.result, element.value)!.type))
 					: builtinInvalid,
 			};
 		}
@@ -4298,8 +4295,7 @@ function findUnproductiveSelfReference(
 			if (!isTypeCombinatorCall(expression)) {
 				return undefined;
 			}
-			// Nur in die Argumente absteigen: die Argumentliste ist syntaktisch eine Kollektion
-			// (list/dictionary), fügt aber keine Datenebene hinzu.
+			// Nur in die Argumente absteigen: die Argumentliste fügt keine Datenebene hinzu.
 			const args = expression.arguments;
 			return args
 				&& forEachChild(args, child =>
@@ -4319,6 +4315,7 @@ function findUnproductiveSelfReference(
  * Nicht beurteilt wird, was erst am Aufrufort feststeht, und ein And aus lauter Not-Choices.
  */
 function reportIneffectiveNots(
+	checkResult: CheckResult,
 	functionCall: ParseFunctionCall,
 	choiceTypes: CompileTimeType[],
 	errors: CompilerError[],
@@ -4326,7 +4323,7 @@ function reportIneffectiveNots(
 	if (choiceTypes.some(choiceType => awaitsCallSite(choiceType))) {
 		return;
 	}
-	const argumentExpressions = getWrittenArgumentExpressions(functionCall);
+	const argumentExpressions = getWrittenArgumentExpressions(checkResult, functionCall);
 	choiceTypes.forEach((choiceType, index) => {
 		const resolved = resolveAlias(choiceType);
 		if (resolved.julType !== 'not') {
@@ -4352,14 +4349,10 @@ function reportIneffectiveNots(
 	});
 }
 
-/** Die Argumente eines Aufrufs in Reihenfolge (Empfänger zuerst), undefined bei Spread oder benannten Argumenten. */
-function getWrittenArgumentExpressions(functionCall: ParseFunctionCall): Positioned[] | undefined {
-	const args = functionCall.arguments;
-	if (args && args.type !== 'list') {
-		return undefined;
-	}
-	const values = args?.values ?? [];
-	if (values.some(value => value.type === 'spread')) {
+/** Die Argumente eines Aufrufs in Reihenfolge (Empfänger zuerst), undefined bei Spread oder übersprungenem Parameter. */
+function getWrittenArgumentExpressions(checkResult: CheckResult, functionCall: ParseFunctionCall): Positioned[] | undefined {
+	const values = getWrittenArguments(checkResult, functionCall.arguments);
+	if (!values) {
 		return undefined;
 	}
 	return functionCall.prefixArgument
@@ -4432,7 +4425,7 @@ function getReturnTypeFromFunctionCall(
 					return builtinAny;
 				}
 				const choiceTypes = argTypes.map(readValueAsType);
-				reportIneffectiveNots(functionCall, choiceTypes, errors);
+				reportIneffectiveNots(checkContext.result, functionCall, choiceTypes, errors);
 				return createCompileTimeTypeOfType(createNormalizedIntersectionType(choiceTypes));
 			}
 			case 'ElementAt': {
@@ -4537,7 +4530,7 @@ function getReturnTypeFromFunctionCall(
 				// Die Zusicherung liest getPredicateContract aus der Signatur, als Typ steht hier nur Boolean.
 				// Was die Runtime zusichert, prüfen die Tests des Compilers. Bei einer Implementierung aus dem Projekt
 				// prüft es niemand.
-				if (!getContractSignature(functionCall)
+				if (!getContractSignature(checkContext.result, functionCall)
 					|| !isCoreLibPath(checkContext.filePath)) {
 					errors.push({
 						code: ErrorCode.isOutsideNativeSignature,
@@ -4835,18 +4828,13 @@ const spreadTargets = {
 
 /**
  * Meldet einen Spread, dessen Quelle nicht zur Art des Literals passt. false: gemeldet, das Literal ist ungültig.
- * In der Argumentliste eines Aufrufs gilt die strengere Regel von checkSpreadArgument.
+ * In der Argumentliste eines Aufrufs gilt stattdessen die strengere Regel von checkSpreadArgument.
  */
 function checkSpreadSource(
 	source: ParseValueExpression,
 	literalKind: keyof typeof spreadTargets,
 	checkContext: CheckContext,
 ): boolean {
-	const literal = source.parent?.parent;
-	if (literal?.parent?.type === 'functionCall'
-		&& literal.parent.arguments === literal) {
-		return true;
-	}
 	const sourceType = getTypeInfo(checkContext.result, source)!.type;
 	const target = spreadTargets[literalKind];
 	const assignability = checkAssignability(sourceType, target);
@@ -5280,7 +5268,7 @@ function tryFoldCall(
 	}
 	checkerStats.foldableCall++;
 	try {
-		const result = callWithConstantArguments(callable, resolveAlias(resolvedFunctionType.ParamsType), prefixValue?.value, argsValue.value);
+		const result = callWithConstantArguments(callable, prefixValue?.value, argsValue.value as readonly unknown[] | undefined);
 		const declaredReturnType = dereferenceArgumentTypesNested(resolvedFunctionType, callArgsType, resolvedFunctionType.ReturnType);
 		return constantValueToType(result, typeMayContainFloat(declaredReturnType));
 	}
@@ -5340,28 +5328,15 @@ function typeMayContainFloat(rawType: CompileTimeType, visited: Set<CompileTimeT
 
 /**
  * Ruft callable mit konstanten Argumenten auf, wie der Emitter es für denselben Aufruf schreibt:
- * Eine List gibt die Argumente der Reihe nach. Ein Dictionary bleibt nur bei einem Typ-Kopf übrig (siehe
- * toPositionalArguments) und ordnet nach dessen Feldern, das Prefix-Argument belegt den ersten Parameter (ein Name für ihn fällt weg). Wirft, wenn die
- * Parameternamen unbekannt sind: Der Aufruf bleibt dann ungefaltet.
+ * der Reihe nach, der Empfänger vorn.
  */
 function callWithConstantArguments(
 	callable: Function,
-	paramsType: ResolvedType,
 	prefixValue: unknown,
-	args: unknown,
+	args: readonly unknown[] | undefined,
 ): unknown {
 	const hasPrefix = prefixValue !== undefined;
-	if (args === undefined || Array.isArray(args)) {
-		return callable(...(hasPrefix ? [prefixValue] : []), ...(args ?? []));
-	}
-	const parameterNames = getKnownParameterNames(paramsType);
-	if (!parameterNames) {
-		throw new Error('Parameter names are unknown.');
-	}
-	return callable(...parameterNames.singleNames.map((name, index) =>
-		hasPrefix && !index
-			? prefixValue
-			: (args as { [name: string]: unknown; })[name]));
+	return callable(...(hasPrefix ? [prefixValue] : []), ...(args ?? []));
 }
 
 /**
@@ -5631,9 +5606,8 @@ function checkTestCall(
  * dann nicht sagen.
  */
 function hasInvalidArgument(result: CheckResult, args: ParseBranching['args']): boolean {
-	return args?.type === 'list'
-		&& args.values.some(value => {
-			const type = getTypeInfo(result, value)?.type;
+	return !!args?.values.some(argument => {
+			const type = getTypeInfo(result, getArgumentValue(argument))?.type;
 			return !!type && getResolvedUpperBound(type).julType === 'invalid';
 		});
 }
@@ -5764,73 +5738,40 @@ function getFoldedCallText(checkResult: CheckResult, call: ParseFunctionCall): s
  * Fehler: ein Typ nennt Anforderungen, kein vollständiges Bild. Gemeldet wird deshalb nur, was an
  * dieser Stelle geschrieben steht und gelöscht werden kann.
  *
- * Nur beim Aufruf: assignArgs bindet ausschließlich die deklarierten Parameter, alles weitere
+ * Nur beim Aufruf: Er bindet ausschließlich die deklarierten Parameter, alles weitere
  * fällt weg. Eine Zuweisung verwirft dagegen nichts - der TypeGuard prüft, er formt nicht um,
  * und das Symbol behält den Typ des Werts samt aller Elemente und Felder.
  */
 function checkDiscardedArguments(
-	writtenArgs: BracketedExpression,
+	argumentPositions: ReadonlyMap<ParseArgument, number | undefined>,
 	paramsType: ResolvedType,
-	hasReceiver: boolean,
+	binder: ArgumentBinder,
 	errors: CompilerError[],
 ): void {
-	const prefixArgumentCount = hasReceiver ? 1 : 0;
-	switch (writtenArgs.type) {
-		case 'list':
-			checkDiscardedElements(writtenArgs, paramsType, prefixArgumentCount, errors);
-			return;
-		case 'dictionary': {
-			const parameterNames = getKnownParameterNames(paramsType);
-			if (parameterNames) {
-				const knownNames = toNameList(parameterNames);
-				checkDiscardedFields(
-					writtenArgs,
-					knownNames,
-					fieldName => `There is no parameter named '${fieldName}'.`,
-					errors,
-					// Die Parameter-Namen, die bereits vom Prefix gebunden sind
-					knownNames.slice(0, prefixArgumentCount),
-				);
-			}
-			return;
-		}
-		default:
-			return;
-	}
-}
-
-function checkDiscardedElements(
-	writtenList: ParseListLiteral,
-	paramsType: ResolvedType,
-	prefixArgumentCount: number,
-	errors: CompilerError[],
-): void {
-	// Ein Spread verschiebt alle folgenden Indizes unbekannt weit, damit steht nicht fest,
-	// welches Element überzählig wäre.
-	if (writtenList.values.some(value => value.type === 'spread')) {
+	// Ein Spread unbekannter Länge verschiebt alle folgenden Positionen, damit steht nicht fest,
+	// welches Argument überzählig wäre.
+	if (binder.openSpreadPosition !== undefined) {
 		return;
 	}
 	const arity = getKnownArity(paramsType);
 	if (arity === undefined) {
 		return;
 	}
-	const writtenValues = writtenList.values as ParseValueExpression[];
-	const writtenFrom = arity - prefixArgumentCount;
-	if (writtenFrom >= writtenValues.length) {
-		return;
-	}
-	const totalCount = writtenValues.length + prefixArgumentCount;
 	const subject = arity === 1
 		? 'argument'
 		: 'arguments';
-	writtenValues.slice(Math.max(0, writtenFrom)).forEach(writtenValue => {
+	argumentPositions.forEach((position, argument) => {
+		if (position === undefined
+			|| position < arity) {
+			return;
+		}
 		errors.push({
 			code: ErrorCode.discardedValue,
-			message: `This value is discarded. Expected ${arity} ${subject}, got ${totalCount}.`,
-			startRowIndex: writtenValue.startRowIndex,
-			startColumnIndex: writtenValue.startColumnIndex,
-			endRowIndex: writtenValue.endRowIndex,
-			endColumnIndex: writtenValue.endColumnIndex,
+			message: `This value is discarded. Expected ${arity} ${subject}, got ${binder.argumentCount}.`,
+			startRowIndex: argument.startRowIndex,
+			startColumnIndex: argument.startColumnIndex,
+			endRowIndex: argument.endRowIndex,
+			endColumnIndex: argument.endColumnIndex,
 		});
 	});
 }
@@ -5840,7 +5781,6 @@ function checkDiscardedFields(
 	knownNames: readonly string[],
 	getMessage: (fieldName: string) => string,
 	errors: CompilerError[],
-	prefixParameterNames?: string[],
 ): void {
 	// Ein Spread bringt unbekannte Felder mit, damit steht nicht fest, welches überzählig wäre.
 	if (writtenDictionary.fields.some(field => field.type === 'spread')) {
@@ -5854,23 +5794,9 @@ function checkDiscardedFields(
 		if (fieldName === undefined) {
 			return;
 		}
-		// Prüfe ZUERST ob der Name vom Prefix-Argument bereits gebunden ist
-		if (prefixParameterNames?.includes(fieldName)) {
-			errors.push({
-				code: ErrorCode.discardedValue,
-				message: `This value is discarded. Parameter '${fieldName}' is already bound by the prefix argument.`,
-				startRowIndex: field.startRowIndex,
-				startColumnIndex: field.startColumnIndex,
-				endRowIndex: field.endRowIndex,
-				endColumnIndex: field.endColumnIndex,
-			});
+		if (knownNames.includes(fieldName)) {
 			return;
 		}
-		// Dann: ist der Name bekannt (als Parameter)?
-		if (knownNames.includes(fieldName)) {
-			return;  // Alles OK
-		}
-		// Sonst: unbekannter Name
 		errors.push({
 			code: ErrorCode.discardedValue,
 			message: `This value is discarded. ${getMessage(fieldName)}`,
@@ -5921,42 +5847,49 @@ function getKnownArity(paramsType: ResolvedType): number | undefined {
 	return undefined;
 }
 
-/**
- * Welche Namen die Parameterliste aufnimmt. Ein rest sammelt nur Positionen und nimmt neben seinem
- * eigenen keinen weiteren Namen auf.
- * undefined heißt "nicht entscheidbar" - bei Dictionary, Any oder einem Platzhalter ist die Feldmenge
- * unbekannt.
- */
-function getKnownParameterNames(paramsType: ResolvedType): CalledParameterNames | undefined {
+/** undefined, wenn die Funktion keine Namen nennt: ein Typ als Kopf, Any oder eine Union von Funktionen. */
+/** Die Literale des Aufrufs, vor die der Name ihres Parameters gehört. Erst nach dem Prüfen der Argumente. */
+export function getUnnamedLiterals(checkResult: CheckResult, call: ParseFunctionCall): UnnamedLiteral[] {
+	const { functionExpression, arguments: args, prefixArgument } = call;
+	const parameterNames = functionExpression && getCalledParameterNames(checkResult, functionExpression);
+	return args && parameterNames
+		? findUnnamedLiterals(args, parameterNames, prefixArgument ? 1 : 0, spread => {
+			const type = getTypeInfo(checkResult, spread.value)?.type;
+			return type && getKnownLength(type);
+		})
+		: [];
+}
+
+function checkUnnamedLiterals(checkResult: CheckResult, call: ParseFunctionCall, errors: CompilerError[]): void {
+	getUnnamedLiterals(checkResult, call).forEach(({ literal, parameterName }) => {
+		const literalSource = literal.type === 'empty'
+			? '[]'
+			: typeToString(getTypeInfo(checkResult, literal)!.type, 0, 0);
+		errors.push({
+			code: ErrorCode.unnamedLiteralArgument,
+			message: `This literal does not say what it is for. Write '${parameterName} = ${literalSource}'.`,
+			startRowIndex: literal.startRowIndex,
+			startColumnIndex: literal.startColumnIndex,
+			endRowIndex: literal.endRowIndex,
+			endColumnIndex: literal.endColumnIndex,
+		});
+	});
+}
+
+function getKnownParameterNames(paramsType: ResolvedType): ParameterNames | undefined {
 	if (isParametersType(paramsType)) {
 		return {
 			singleNames: paramsType.singleNames.map(parameter => parameter.name),
 			restName: paramsType.rest?.name,
 		};
 	}
-	if (isDictionaryLiteralType(paramsType)) {
-		return {
-			singleNames: Object.keys(paramsType.FieldTypes),
-			restName: undefined,
-		};
-	}
 	return undefined;
-}
-
-function toNameList(names: CalledParameterNames): readonly string[] {
-	return names.restName === undefined
-		? names.singleNames
-		: [...names.singleNames, names.restName];
 }
 
 //#endregion verworfene Werte
 
-//#region Reihenfolge der Argumente
+//#region Zuordnung der Argumente
 
-/**
- * Die Parameternamen (source ?? name) der Funktion, in deren eigener Definition der Aufruf steht,
- * wenn sie ein Literal mit einfacher Parameterliste ist. undefined sonst.
- */
 /**
  * Steht das Funktionsliteral direkt als Wert einer Definition und hat einen deklarierten
  * Rückgabetyp, gilt im eigenen Rumpf die deklarierte Signatur: Ein rekursiver Aufruf liefert den
@@ -5985,7 +5918,22 @@ function setDeclaredSignatureOfDefinition(
 	setDeclaredSignature(checkResult, ownSymbol, createClosedFunctionType(identity, paramsType, returnType, 'unknown'));
 }
 
-function getSelfReferenceParameterNames(functionExpression: SimpleExpression): CalledParameterNames | undefined {
+/**
+ * Die Parameternamen (source ?? name) der Funktion, in deren eigener Definition der Aufruf steht,
+ * wenn sie ein Literal mit einfacher Parameterliste ist. undefined sonst.
+ */
+function getSelfReferenceParameterNames(functionExpression: SimpleExpression): ParameterNames | undefined {
+	const params = getSelfReferencedLiteral(functionExpression)?.params;
+	return params?.type === 'parameters'
+		? {
+			singleNames: params.singleFields.map(field => field.source?.name ?? field.name.name),
+			restName: params.rest?.name.name,
+		}
+		: undefined;
+}
+
+/** Das Funktionsliteral, in dessen eigener Definition der Aufruf steht */
+function getSelfReferencedLiteral(functionExpression: SimpleExpression): ParseFunctionLiteral | undefined {
 	if (functionExpression.type !== 'reference') {
 		return undefined;
 	}
@@ -5994,13 +5942,8 @@ function getSelfReferenceParameterNames(functionExpression: SimpleExpression): C
 	while (current) {
 		if (current.type === 'definition'
 			&& current.name.name === name) {
-			const literal = current.value;
-			return literal?.type === 'functionLiteral'
-				&& literal.params.type === 'parameters'
-				? {
-					singleNames: literal.params.singleFields.map(field => field.source?.name ?? field.name.name),
-					restName: literal.params.rest?.name.name,
-				}
+			return current.value?.type === 'functionLiteral'
+				? current.value
 				: undefined;
 		}
 		current = current.parent;
@@ -6008,77 +5951,146 @@ function getSelfReferenceParameterNames(functionExpression: SimpleExpression): C
 	return undefined;
 }
 
+/** Die Namen, unter denen die aufgerufene Funktion Argumente annimmt, auch beim rekursiven Aufruf */
+export function getCalledParameterNames(checkResult: CheckResult, functionExpression: SimpleExpression): ParameterNames | undefined {
+	const functionType = getTypeInfo(checkResult, functionExpression)?.type;
+	return (functionType && getKnownParameterNames(getParamsType(functionType)))
+		?? getSelfReferenceParameterNames(functionExpression);
+}
+
 /**
- * Benannte Argumente stehen in der Reihenfolge der Parameter, Auslassen ist erlaubt. Ein Aufruf
- * mit Namen ist ein positionaler Aufruf mit Beschriftung: Die Namen werden geprüft, nicht zur Laufzeit
- * zugeordnet. Namen, die kein Parameter kennt, oder die das Prefix-Argument schon bindet, meldet
- * checkDiscardedArguments und gehen hier nicht in die Reihenfolge ein.
+ * Der Parameter, den der Name eines Arguments meint. undefined, wenn die Funktion kein Literal im Quelltext hat oder
+ * der Parameter im Rumpf anders heißt ((b = a) => …): Dann ist der Name im Aufruf nicht der des Symbols.
  */
-function checkArgumentOrder(
-	writtenArgs: BracketedExpression,
-	parameterNames: CalledParameterNames | undefined,
-	hasReceiver: boolean,
-	errors: CompilerError[],
-): void {
-	if (writtenArgs.type !== 'dictionary'
-		|| !parameterNames) {
-		return;
-	}
-	const knownNames = toNameList(parameterNames);
-	const prefixParameterName = hasReceiver
-		? knownNames[0]
+export function getParameterOfArgument(checkResult: CheckResult, argument: ParseNamedArgument): FieldSymbolLocation | undefined {
+	const call = argument.parent?.parent;
+	const functionExpression = call?.type === 'functionCall'
+		? call.functionExpression
 		: undefined;
-	let highestIndex = -1;
-	let highestName = '';
-	writtenArgs.fields.forEach(field => {
-		if (field.type !== 'singleDictionaryField') {
-			return;
-		}
-		const fieldName = getCheckedEscapableName(field.name);
-		if (fieldName === undefined
-			|| fieldName === prefixParameterName) {
-			return;
-		}
-		const parameterIndex = knownNames.indexOf(fieldName);
-		if (parameterIndex < 0) {
-			return;
-		}
-		// Gleich heißt derselbe Name noch einmal, das meldet schon der Parser.
-		if (parameterIndex >= highestIndex) {
-			highestIndex = parameterIndex;
-			highestName = fieldName;
-			return;
-		}
-		errors.push({
-			code: ErrorCode.argumentsOutOfOrder,
-			message: `Named arguments must follow the parameter order (${knownNames.join(', ')}). '${fieldName}' comes after '${highestName}'.`,
-			startRowIndex: field.startRowIndex,
-			startColumnIndex: field.startColumnIndex,
-			endRowIndex: field.endRowIndex,
-			endColumnIndex: field.endColumnIndex,
-		});
+	const functionTypeInfo = getTypeInfo(checkResult, functionExpression);
+	const name = getCheckedEscapableName(argument.name);
+	if (!functionExpression || !functionTypeInfo || name === undefined) {
+		return undefined;
+	}
+	const functionType = resolveAlias(functionTypeInfo.type);
+	const typeLiteral = isFunctionType(functionType)
+		? functionType.literal
+		: undefined;
+	const literal = typeLiteral ?? getSelfReferencedLiteral(functionExpression);
+	if (literal?.params.type !== 'parameters'
+		|| !literal.params.singleFields.some(field => field.name.name === name && !field.source)) {
+		return undefined;
+	}
+	const symbol = literal.symbols[name];
+	return symbol && {
+		symbol: symbol,
+		filePath: typeLiteral && isFunctionType(functionType)
+			? functionType.literalResult!.filePath
+			: checkResult.filePath,
+	};
+}
+
+function createArgumentNameError(
+	argument: ParseNamedArgument,
+	problem: ArgumentNameProblem,
+	parameterNames: ParameterNames | undefined,
+	argumentCount: number,
+): CompilerError {
+	const name = getCheckedEscapableName(argument.name) ?? '';
+	const singleNames = parameterNames?.singleNames ?? [];
+	const position: Positioned = {
+		startRowIndex: argument.startRowIndex,
+		startColumnIndex: argument.startColumnIndex,
+		endRowIndex: argument.endRowIndex,
+		endColumnIndex: argument.endColumnIndex,
+	};
+	const createError = (message: string): CompilerError => ({
+		code: ErrorCode.unboundArgumentName,
+		message: message,
+		...position,
 	});
+	switch (problem) {
+		case 'unknown':
+			return createError(singleNames.length
+				? `There is no parameter named '${name}'. The parameters are: ${singleNames.join(', ')}.`
+				: `There is no parameter named '${name}'.`);
+		case 'rest':
+			return createError(`'${name}' is a rest parameter and has no name in a call. Write the values one by one or '...list'.`);
+		case 'boundByReceiver':
+			return createError(`Parameter '${name}' is already bound by the prefix argument.`);
+		case 'alreadyBound':
+			return createError(`Parameter '${name}' is already bound by an argument before.`);
+		case 'afterSpread':
+			return createError(`An argument after a spread of unknown length can not have a name: the position of '${name}' is unknown.`);
+		case 'unknownParameters':
+			return createError(`The names of the parameters are unknown here. Write the argument without '${name} = '.`);
+		case 'outOfOrder':
+			return {
+				code: ErrorCode.argumentsOutOfOrder,
+				message: `Named arguments must follow the parameter order (${singleNames.join(', ')}). '${name}' comes after '${singleNames[Math.min(argumentCount, singleNames.length) - 1]}'.`,
+				...position,
+			};
+		default: {
+			const assertNever: never = problem;
+			throw new Error(`Unexpected problem: ${assertNever}`);
+		}
+	}
+}
+
+/** Ist die Funktion selbst ungeprüft oder ungültig, gibt es dafür schon eine Meldung. */
+function isKnownFunction(functionType: CompileTimeType): boolean {
+	return !isUntyped(functionType)
+		&& resolveAlias(functionType).julType !== 'invalid';
+}
+
+/** Die Zahl der Elemente eines Spreads, undefined, wenn sie nicht feststeht */
+export function getKnownLength(rawType: CompileTimeType): number | undefined {
+	const type = resolveAlias(rawType);
+	switch (type.julType) {
+		case 'empty':
+			return 0;
+		case 'tuple':
+			return type.ElementTypes.length;
+		default:
+			return undefined;
+	}
+}
+
+/** Die Typen eines Arguments, bevor alle Argumente inferiert sind */
+function getProvisionalArgumentTypes(checkResult: CheckResult, argument: PositionedArgument): CompileTimeType[] {
+	if (!argument) {
+		return [builtinEmpty];
+	}
+	if (argument.type !== 'spread') {
+		return [getTypeInfo(checkResult, argument)?.type ?? builtinAny];
+	}
+	const spreadType = resolveAlias(getTypeInfo(checkResult, argument.value)!.type);
+	switch (spreadType.julType) {
+		case 'empty':
+			return [];
+		case 'tuple':
+			return spreadType.ElementTypes;
+		default:
+			return [builtinAny];
+	}
 }
 
 /**
  * Ein Spread in der Argumentliste muss eine List sein. Ein Dictionary hat keine Reihenfolge,
- * die sich den Parametern zuordnen ließe, ebenso wenig ein Wert unbekannten Typs.
+ * die sich den Parametern zuordnen ließe, ebenso wenig ein Wert unbekannten Typs. false: gemeldet.
  */
 function checkSpreadArgument(
 	checkResult: CheckResult,
-	writtenArgs: BracketedExpression,
+	writtenArgs: ParseArgumentList,
 	errors: CompilerError[],
-): void {
-	const parts = writtenArgs.type === 'object' || writtenArgs.type === 'list'
-		? writtenArgs.values
-		: writtenArgs.type === 'dictionary'
-			? writtenArgs.fields
-			: [];
-	parts.filter(part => part.type === 'spread').forEach(spread => {
+): boolean {
+	let isValid = true;
+	writtenArgs.values.filter(part => part.type === 'spread').forEach(spread => {
 		const sourceType = getTypeInfo(checkResult, spread.value)?.type;
 		if (sourceType && isSpreadableAsList(sourceType)) {
 			return;
 		}
+		isValid = false;
 		errors.push({
 			code: ErrorCode.spreadArgumentNotList,
 			message: 'A spread in the argument list must be a list.',
@@ -6088,9 +6100,10 @@ function checkSpreadArgument(
 			endColumnIndex: spread.endColumnIndex,
 		});
 	});
+	return isValid;
 }
 
-//#endregion Reihenfolge der Argumente
+//#endregion Zuordnung der Argumente
 
 /**
  * Ein Params-Typ wird gegen die Argumentkollektion geprüft. Kann keiner seiner Werte eine
@@ -6241,6 +6254,10 @@ function findErrorPositionInChild(checkResult: CheckResult, child: ParseValueExp
  */
 function getWrittenChildValues(value: PositionedExpression | undefined): ParseValueExpression[] {
 	switch (value?.type) {
+		case 'arguments':
+			return value.values
+				.map(argument => argument.type === 'spread' ? undefined : getArgumentValue(argument))
+				.filter(isDefined);
 		case 'list':
 			return value.values.filter((element): element is ParseValueExpression => element.type !== 'spread');
 		case 'dictionary':
@@ -6327,32 +6344,11 @@ function getReturnTypeFromFunctionType(possibleFunctionType: TypeInfo | undefine
 	return builtinAny;
 }
 
-function getArgValueExpressions(args: BracketedExpression): (ParseValueExpression | undefined)[] {
-	switch (args.type) {
-		case 'binding':
-		case 'data':
-			return [];
-		case 'dictionary':
-			return args.fields.map(field => field.value);
-		case 'dictionaryType':
-			return [];
-		case 'empty':
-			return [];
-		case 'list':
-			return args.values.map(value => {
-				return value.type === 'spread'
-					? value.value
-					: value;
-			});
-		case 'object':
-			return args.values.map(value => {
-				return value.value;
-			});
-		default: {
-			const assertNever: never = args;
-			throw new Error(`Unexpected args.type: ${(assertNever as BracketedExpression).type}`);
-		}
-	}
+/** Je Position der geschriebene Ausdruck, beim Spread seine Quelle. undefined für einen übersprungenen Parameter. */
+function getArgumentExpressions(checkResult: CheckResult, args: ParseArgumentList): (ParseValueExpression | undefined)[] {
+	return getPositionedArguments(checkResult, args).map(argument => argument?.type === 'spread'
+		? argument.value
+		: argument);
 }
 
 //#region Fehler bei unknown

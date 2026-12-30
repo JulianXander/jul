@@ -1,6 +1,8 @@
 import { CheckResult, getExpectedType, getTypeInfo } from 'jul-compiler/out/checker/check-result.js';
 import { asParametersType, dereferenceIndexFromObject, dereferenceNameFromObject, getResolvedUpperBound, isFunctionType } from 'jul-compiler/out/checker/type-algebra.js';
+import { getCalledParameterNames, getKnownLength } from 'jul-compiler/out/checker/checker.js';
 import { Positioned } from 'jul-compiler/out/compiler-errors.js';
+import { ArgumentBinder } from 'jul-compiler/out/parser/argument-binding.js';
 import { getCheckedEscapableName } from 'jul-compiler/out/parser/parser-utils.js';
 import { isAbsolute, relative } from 'jul-compiler/out/path-util.js';
 import {
@@ -66,34 +68,55 @@ export function getPrefixArgumentDeclaredType(checkResult: CheckResult, function
 	return paramsType.singleNames[0]?.type ?? paramsType.rest?.type;
 }
 
-/**
- * Ermittelt den Index des Parameters, in dem der Cursor bei einem Funktionsaufruf steht -
- * für SignatureHelp und die Parameter-Hover-Anzeige.
- */
-export function getParameterIndex(
+export interface ArgumentPosition {
+	/** Position des Parameters, der Empfänger zählt mit. undefined hinter einem Spread unbekannter Länge. */
+	position: number | undefined;
+	/** Steht an der Stelle schon ein Name (`f(a = |)`)? */
+	hasName: boolean;
+}
+
+/** Welches Argument eines Aufrufs an der Cursorposition steht oder dort als nächstes käme */
+export function getArgumentPosition(
+	checkResult: CheckResult,
 	functionCall: ParseFunctionCall,
 	rowIndex: number,
 	columnIndex: number,
-	parameterCount: number,
-): number {
-	const argsExpression = functionCall.arguments;
-	let parameterIndex = functionCall.prefixArgument ? 1 : 0;
-	const values = argsExpression?.type === 'list' ? argsExpression.values
-		: argsExpression?.type === 'dictionary' ? argsExpression.fields
-			: undefined;
-	if (values) {
-		values.forEach(value => {
-			// values vor der aktuellen Position zählen
-			if ((value.endRowIndex < rowIndex ||
-				(value.endRowIndex === rowIndex && value.endColumnIndex < columnIndex))
-				// TODO was wenn mehr values als Parameter (ohne Rest Parameter)?
-				&& parameterIndex < parameterCount - 1
-			) {
-				parameterIndex++;
+): ArgumentPosition {
+	const functionExpression = functionCall.functionExpression;
+	const parameterNames = functionExpression && getCalledParameterNames(checkResult, functionExpression);
+	const binder = new ArgumentBinder(parameterNames, functionCall.prefixArgument ? 1 : 0);
+	for (const argument of functionCall.arguments?.values ?? []) {
+		const isBehindCursor = argument.startRowIndex > rowIndex
+			|| (argument.startRowIndex === rowIndex && argument.startColumnIndex > columnIndex);
+		if (isBehindCursor) {
+			break;
+		}
+		const isBeforeCursor = argument.endRowIndex < rowIndex
+			|| (argument.endRowIndex === rowIndex && argument.endColumnIndex < columnIndex);
+		if (argument.type === 'namedArgument') {
+			// Hinter `a = ` steht der Cursor noch in diesem Argument.
+			if (!isBeforeCursor || !argument.value) {
+				return { position: binder.addNamed(argument).position, hasName: true };
 			}
-		});
+			binder.addNamed(argument);
+			continue;
+		}
+		if (!isBeforeCursor) {
+			break;
+		}
+		if (argument.type === 'spread') {
+			const spreadType = getTypeInfo(checkResult, argument.value)?.type;
+			binder.addSpread(argument, spreadType && getKnownLength(spreadType));
+			continue;
+		}
+		binder.addValue(argument);
 	}
-	return parameterIndex;
+	return {
+		position: binder.openSpreadPosition === undefined
+			? binder.argumentCount
+			: undefined,
+		hasName: false,
+	};
 }
 
 export function getDeclaredResolvedType(checkResult: CheckResult, expression: PositionedExpression): ResolvedType | undefined {
@@ -173,7 +196,7 @@ export function getDeclaredType(checkResult: CheckResult, expression: Positioned
 				const prefixArgumentType = getPrefixArgumentDeclaredType(checkResult, expression.parent);
 				return prefixArgumentType && { type: prefixArgumentType };
 			}
-			// Die Argumentliste als Ganzes, z.B. für die Vervollständigung benannter Argumente.
+			// Die Argumentliste als Ganzes, z.B. für den Hover auf ihrer Klammer.
 			if (expression.parent.arguments !== expression) {
 				return undefined;
 			}

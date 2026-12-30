@@ -78,12 +78,12 @@ testNot1: Not(true) = true
 testNot2: Not(true) = false
 t1 = Boolean.And(true)
 t2 = Boolean.And(Not(true))
-t3 = Boolean.Without(true)
+t3 = Boolean.Without(Subtrahend = true)
 # should not error
-testWithout1: Boolean.Without(true) = false
+testWithout1: Boolean.Without(Subtrahend = true) = false
 testWithout11: Boolean.And(Not(true)) = false
 # should error
-testWithout2: Boolean.Without(true) = true
+testWithout2: Boolean.Without(Subtrahend = true) = true
 testWithout21: Boolean.And(Not(true)) = true
 # should not error
 testTuple1: [Float Integer] = [4f 1]

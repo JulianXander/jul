@@ -178,6 +178,11 @@ function addSemanticToken(
 			}
 			return;
 		}
+		case 'namedArgument':
+			if (expression.name.type === 'name') {
+				pushSemanticToken(tokens, expression.name, 'parameter', []);
+			}
+			return;
 		case 'singleDictionaryField':
 		case 'singleDictionaryTypeField':
 			if (expression.name.type === 'name') {

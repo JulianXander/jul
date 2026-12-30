@@ -37,9 +37,9 @@ _ = (1 2) ?
 	(a: Integer b: Integer) => log(a b)
 	() => log(§etwas anderes§)
 
-# Weil die Argumentliste auch ein Dictionary sein kann, geht es benannt genauso.
-_ = (a = 4 b = 6) ?
-	(a b) => log(a b)
+# Wer nach Feldern verzweigt, übergibt ein Dictionary. Der Kopf nennt seinen Typ.
+_ = [a = 4 b = 6] ?
+	(point: [a: Integer b: Integer]) => log(point/a point/b)
 	() => log(§etwas anderes§)
 
 # Erst ein geschriebenes ... macht die Elemente des Werts zu Argumenten.

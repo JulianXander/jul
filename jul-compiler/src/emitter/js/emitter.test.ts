@@ -11,7 +11,7 @@ import type { ImportedModule } from './ir-to-js.js';
 import type { SourceMapping } from './js-printer.js';
 import { jsonValueToJs } from './js-text.js';
 import { forEachChild, ParseFunctionLiteral, ParseSingleDefinition, PositionedExpression } from '../../syntax-tree.js';
-import { reportAtCaller, standaloneModule } from '../../test-util.js';
+import { getCheckErrors, reportAtCaller, standaloneModule } from '../../test-util.js';
 import * as runtime from '../../runtime/runtime.js';
 import { join, resolve } from 'path';
 import typescript from 'typescript';
@@ -1185,13 +1185,23 @@ f = (x: Integer) =>
 		1,
 	);`);
 	});
-	it('überzähliges nicht-triviales Argument wird trotzdem ausgewertet', () => {
+	it('ein Argument mit unbekanntem Namen entfällt', () => {
 		expectCallEmit(`h = (y: Integer) => y
 g = (a: Integer) => a
 f = (x: Integer) =>
 	g(a = x c = h(x))`, `
-	const _value$0 = h(x);
-	return g(x);`);
+	return g(x);`, [ErrorCode.unboundArgumentName]);
+	});
+	it('ein Argument ohne Namen steht hinter dem übersprungenen Parameter', () => {
+		expectCallEmit(`g = (a: Integer b: Or([] Integer) c: Integer d: Integer) => a
+f = (x: Integer) =>
+	g(x c = 3 4)`, `
+	return g(
+		x,
+		undefined,
+		3,
+		4,
+	);`);
 	});
 	// Der eigene Typ steht beim rekursiven Aufruf noch nicht fest (Any): Die Namen kommen vom Literal.
 	it('rekursiver Aufruf mit Namen wird positional', () => {
@@ -1217,27 +1227,17 @@ f = (x: Integer) =>
 	);`, [ErrorCode.callOfAny]);
 	});
 	it('Builtin wird direkt aufgerufen', () => {
-		expectCallEmit(`f = (x: Integer) =>
-	modulo(dividend = x divisor = 3)`, `
-	return modulo(
+		expectCallEmit(`f = (x: Float) =>
+	floatToInteger(value = x rounding = §up§)`, `
+	return floatToInteger(
 		x,
-		3,
+		\`up\`,
 	);`);
 	});
 	it('funktionswertiger Parameter wird direkt aufgerufen', () => {
 		expectCallEmit(`f = (g: (a: Integer) -> Integer) =>
 	g(a = 1)`, `
 	return g(1);`);
-	});
-	it('Funktion mit Typ-Kopf bekommt die Argumente in Parameterreihenfolge, sie liest sie nicht', () => {
-		expectCallEmit(`MyType = [a: Integer b: Integer]
-typeFunction = MyType => 1
-f = () =>
-	typeFunction(a = 1 b = 2)`, `
-	return typeFunction(
-		1,
-		2,
-	);`);
 	});
 	it('List-Spread in der Argumentliste ist ein JS-Spread', () => {
 		expectCallEmit(`g = (a: Integer b: Integer) => a
@@ -1628,7 +1628,7 @@ describe('Emitter Runtime-Namen', () => {
 function runEmitted(code: string, resultName?: string): unknown {
 	const parsed = parseCode(code, 'dummy.jul');
 	checkTypes(parsed, {});
-	expect(parsed.checked?.errors).to.deep.equal([]);
+	expect(getCheckErrors(parsed)).to.deep.equal([]);
 	const compiled = emitModule(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule).js;
 	const body = compiled + (resultName ? `\nreturn $$m0.${resultName};` : '\nreturn $$m0;');
 	const runtimeNames = Object.keys(runtime);
@@ -1638,7 +1638,7 @@ function runEmitted(code: string, resultName?: string): unknown {
 function emitChecked(code: string): string {
 	const parsed = parseCode(code, 'dummy.jul');
 	checkTypes(parsed, {});
-	expect(parsed.checked?.errors).to.deep.equal([]);
+	expect(getCheckErrors(parsed)).to.deep.equal([]);
 	return emitModule(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule).js;
 }
 
@@ -1646,16 +1646,22 @@ const expectEmitChecked = reportAtCaller((code: string, result: string) => {
 	expect(emitChecked(code)).to.equal(result);
 });
 
+describe('Emitter Verzweigung ohne Argument', () => {
+	it('die Argumentliste ist Empty', () => {
+		expect(runEmitted('r = () ?\n\tEmpty => 1', 'r')).to.equal(1);
+	});
+});
+
 describe('Emitter benannte Argumente mit Rest-Parameter', () => {
 	const f = 'f = (a: Integer ...args: Or([] List(Any))) => [a args]\n';
 	it('ohne seinen Namen ist der Rest Empty', () => {
 		expect(runEmitted(f + 'r = f(a = 1)', 'r')).to.deep.equal([1, undefined]);
 	});
-	it('über seinen Namen bekommt der Rest die Elemente', () => {
-		expect(runEmitted(f + 'r = f(a = 1 args = [2 3])', 'r')).to.deep.equal([1, [2, 3]]);
+	it('der Rest bekommt die übrigen Argumente', () => {
+		expect(runEmitted(f + 'r = f(a = 1 2 3)', 'r')).to.deep.equal([1, [2, 3]]);
 	});
-	it('ein Wert, der Empty sein kann, ergibt einen leeren Rest', () => {
-		const g = runEmitted(f + 'g = (values: Or([] List(Integer))) => f(a = 1 args = values)', 'g') as Function;
+	it('ein Spread, der Empty sein kann, ergibt einen leeren Rest', () => {
+		const g = runEmitted(f + 'g = (values: Or([] List(Integer))) => f(a = 1 ...values)', 'g') as Function;
 		expect(g(undefined)).to.deep.equal([1, undefined]);
 		expect(g([2])).to.deep.equal([1, [2]]);
 	});
@@ -1670,13 +1676,13 @@ r = [f() f(1)]`, 'r')).to.deep.equal(['leer', 'liste']);
 		expect(emitChecked('f = (...args: List(Integer)) => args')).to.not.contain('undefined');
 	});
 	it('ein Empfänger belegt den ersten Parameter', () => {
-		expect(runEmitted(f + 'r = 1.f(args = [2 3])', 'r')).to.deep.equal([1, [2, 3]]);
+		expect(runEmitted(f + 'r = 1.f(...[2 3])', 'r')).to.deep.equal([1, [2, 3]]);
 	});
 	it('rekursiver Aufruf', () => {
 		expect(runEmitted(`count = (n: Integer ...args: Or([] List(Integer))) :> Or([] List(Integer)) =>
 	n ?
 		[0] => args
-		() => count(n = subtract(n 1) args = [n])
+		() => count(n = subtract(n 1) n)
 r = count(2)`, 'r')).to.deep.equal([1]);
 	});
 });
@@ -1760,7 +1766,7 @@ describe('Emitter equal und not als Operator', () => {
 	});
 	it('ein weggelassenes Argument von equal ist undefined', () => {
 		expectEmitChecked(
-			'x = 1\nresult = x.equal()',
+			'x = 1\nresult = x.equal([])',
 			'const x = 1;\nconst result = x === undefined;\nvar $$m0 = { x, result };',
 		);
 	});
@@ -1818,7 +1824,7 @@ result = [equal(x y) equal(x [1 3]) not(equal(x y)) equal(0.5 0.5) equal([a = x]
 			.to.deep.equal([true, false, false, true, true]);
 	});
 	it('equal und not liefern weiterhin das richtige Ergebnis', () => {
-		expect(runEmitted('x = 1\ny = 2\nresult = [equal(x x) equal(x y) not(equal(x y)) x.equal().not() not(true)]', 'result'))
+		expect(runEmitted('x = 1\ny = 2\nresult = [equal(x x) equal(x y) not(equal(x y)) x.equal([]).not() not(true)]', 'result'))
 			.to.deep.equal([true, false, true, true, false]);
 	});
 });
@@ -2820,7 +2826,7 @@ describe('Emitter Modul im Bundle', () => {
 		};
 		const documents: ParsedDocuments = {};
 		loadFile(join(root, 'main.jul'), documents, createInMemoryHost(files, { platforms: ['node'] }));
-		expect(documents[join(root, 'main.jul')]!.checked!.errors).to.deep.equal([]);
+		expect(getCheckErrors(documents[join(root, 'main.jul')]!)).to.deep.equal([]);
 		const { compiled } = emitToJs(documents[join(root, 'main.jul')]!, files[join(root, 'main.jul')]!, documents, {
 			moduleJs: '$$m1',
 			getModuleJs: () => '$$require(2)',
@@ -2867,7 +2873,7 @@ const expectValidJs = reportAtCaller((code: string, fileName?: string) => {
 	const filePath = join(errorRoot, fileName ?? 'main.jul');
 	const documents: ParsedDocuments = {};
 	const parsed = loadFile(filePath, documents, createInMemoryHost({ [filePath]: code }), code);
-	const errors = [...parsed.syntax.errors, ...parsed.checked?.errors ?? []];
+	const errors = [...parsed.syntax.errors, ...getCheckErrors(parsed) ?? []];
 	const withoutErrors = errors.every(error => errorInfos[error.code].severity !== 'error');
 	expect(getEmittedJsProblem(parsed, code, documents, withoutErrors)).to.equal(undefined);
 });
@@ -3119,7 +3125,7 @@ interface CoverageEmit {
 function emitForCoverage(code: string, coverage: boolean): CoverageEmit {
 	const parsed = parseCode(code, 'dummy.jul');
 	checkTypes(parsed, {});
-	const errors = parsed.checked!.errors.filter(error => errorInfos[error.code].severity === 'error');
+	const errors = getCheckErrors(parsed).filter(error => errorInfos[error.code].severity === 'error');
 	expect(errors.map(error => error.message)).to.deep.equal([]);
 	const expressions = parsed.checked!.expressions!;
 	const { js, coverageIds } = emitModule(parsed.checkResult!, expressions, standaloneModule, { coverage });

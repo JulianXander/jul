@@ -12,9 +12,9 @@ test(
 		assert(
 			§Summe aller Werte§
 			testValues.aggregateRecursive(
-				0
+				init = 0
 				(acc val) => acc.add(val)
-				1
+				index = 1
 			).equal(6)
 		)
 )

@@ -42,9 +42,9 @@ type JulFunction = Function & { params: Params; };
 
 //#region internals
 
-export function _branch(args: Collection | undefined, ...branches: JulFunction[]) {
+export function _branch(args: readonly any[] | undefined, ...branches: JulFunction[]) {
 	for (const branch of branches) {
-		const assignedParams = tryAssignArgs(branch.params, undefined, args);
+		const assignedParams = tryAssignArgs(branch.params, args);
 		if (assignedParams) {
 			return branch(...assignedParams);
 		}
@@ -360,7 +360,7 @@ export function _isOfType(value: any, type: RuntimeType): boolean {
 			// die Parameter, ist das Prädikat nicht erfüllt.
 			if ('params' in type) {
 				const predicate = type as JulFunction;
-				const assignedParams = tryAssignArgs(predicate.params, undefined, [value]);
+				const assignedParams = tryAssignArgs(predicate.params, [value]);
 				if (assignedParams
 					&& predicate(...assignedParams) === true) {
 					return true;
@@ -1029,88 +1029,40 @@ function dictionaryTypeToString(dictionary: RuntimeDictionary, nameSeparator: st
 //#endregion Laufzeitwerte als Text
 
 /**
- * Was der Rest-Parameter bekommt: die übrigen Positionen oder, bei benannten Argumenten, den Wert unter
- * seinem Namen. Ein Empfänger, den kein einzelner Parameter aufnimmt, steht vorn und verdrängt wie bei
- * jedem ersten Parameter den Wert unter dem Namen.
- */
-function getRestValue(
-	restName: string,
-	hasLeadingArg: boolean,
-	leadingArg: any,
-	remainingArgs: Collection | undefined,
-): any {
-	if (Array.isArray(remainingArgs)) {
-		return hasLeadingArg
-			? [leadingArg, ...remainingArgs]
-			// Eine leere Liste gibt es in JUL nicht, ohne weitere Argumente ist der Rest Empty.
-			: remainingArgs.length
-				? remainingArgs
-				: undefined;
-	}
-	return hasLeadingArg
-		? [leadingArg]
-		: remainingArgs?.[restName];
-}
-
-/**
  * Mit type check. Liefert die zugewiesenen Werte, oder undefined, wenn die Argumente nicht passen.
  */
-function tryAssignArgs(
-	params: Params,
-	prefixArg: any,
-	args: Collection | undefined,
-): any[] | undefined {
+function tryAssignArgs(params: Params, args: readonly any[] | undefined): any[] | undefined {
 	const assignedValues: any[] = [];
 	const { type: paramsType, head, singleNames, rest } = params;
-	const hasPrefixArg = prefixArg !== undefined;
 	if (head !== undefined) {
 		return isHeadOfTypes(args, head)
 			? assignedValues
 			: undefined;
 	}
 	if (paramsType !== undefined) {
-		// TODO typecheck prefixArg with paramsType?
 		return _isOfType(args, paramsType)
 			? assignedValues
 			: undefined;
 	}
-	const isArray = Array.isArray(args);
-	let paramIndex = 0;
-	let argIndex = 0;
-	if (singleNames) {
-		for (; paramIndex < singleNames.length; paramIndex++) {
-			const param = singleNames[paramIndex]!;
-			const { name, source } = param;
-			const sourceWithFallback = source ?? name;
-			let arg;
-			if (hasPrefixArg && !paramIndex) {
-				arg = prefixArg;
-			}
-			else {
-				arg = isArray
-					? args[argIndex]
-					: args?.[sourceWithFallback];
-				argIndex++;
-			}
-			if (!isOfParamType(arg, param, assignedValues)) {
-				return undefined;
-			}
-			assignedValues.push(arg);
+	const singleCount = singleNames
+		? singleNames.length
+		: 0;
+	for (let index = 0; index < singleCount; index++) {
+		const arg = args?.[index];
+		if (!isOfParamType(arg, singleNames![index]!, assignedValues)) {
+			return undefined;
 		}
+		assignedValues.push(arg);
 	}
 	if (rest) {
-		const remainingArgs = getRestValue(rest.name, hasPrefixArg && !paramIndex, prefixArg, isArray ? args.slice(argIndex) : args);
-		if (remainingArgs === undefined) {
-			if (!isOfParamType(undefined, rest, assignedValues)) {
-				return undefined;
-			}
+		// Eine leere Liste gibt es in JUL nicht, ohne weitere Argumente ist der Rest Empty.
+		const remainingArgs = args && args.length > singleCount
+			? args.slice(singleCount)
+			: undefined;
+		if (!isOfParamType(remainingArgs, rest, assignedValues)) {
+			return undefined;
 		}
-		else {
-			// Unter dem Namen des Rests kann auch etwas anderes als eine Liste stehen.
-			if (!Array.isArray(remainingArgs)
-				|| !isOfParamType(remainingArgs, rest, assignedValues)) {
-				return undefined;
-			}
+		if (remainingArgs) {
 			assignedValues.push(...remainingArgs);
 		}
 	}
@@ -2669,14 +2621,10 @@ export const FiniteStream = /*#__PURE__*/ _createFunction(
 export const equal = /*#__PURE__*/ _createFunction(
 	isEqual,
 	{
-		singleNames: [
-			{
-				name: 'first',
-			},
-			{
-				name: 'second',
-			}
-		]
+		rest: {
+			name: 'values',
+			type: [Any, Any],
+		}
 	}
 );
 //#endregion Any
@@ -2723,16 +2671,10 @@ export const divideFloat = /*#__PURE__*/ _createFunction(
 		return _checkFloat(dividend / divisor);
 	},
 	{
-		singleNames: [
-			{
-				name: 'dividend',
-				type: Float,
-			},
-			{
-				name: 'divisor',
-				type: NonZeroFloat,
-			}
-		]
+		rest: {
+			name: 'operands',
+			type: [Float, NonZeroFloat],
+		}
 	}
 );
 export const greaterInteger = /*#__PURE__*/ _createFunction(
@@ -2740,16 +2682,10 @@ export const greaterInteger = /*#__PURE__*/ _createFunction(
 		return first > second;
 	},
 	{
-		singleNames: [
-			{
-				name: 'first',
-				type: Integer,
-			},
-			{
-				name: 'second',
-				type: Integer,
-			}
-		]
+		rest: {
+			name: 'values',
+			type: [Integer, Integer],
+		}
 	}
 );
 export const greaterFloat = /*#__PURE__*/ _createFunction(
@@ -2757,16 +2693,10 @@ export const greaterFloat = /*#__PURE__*/ _createFunction(
 		return first > second;
 	},
 	{
-		singleNames: [
-			{
-				name: 'first',
-				type: Float,
-			},
-			{
-				name: 'second',
-				type: Float,
-			}
-		]
+		rest: {
+			name: 'values',
+			type: [Float, Float],
+		}
 	}
 );
 export const maxInteger = /*#__PURE__*/ _createFunction(
@@ -2804,16 +2734,10 @@ export const modulo = /*#__PURE__*/ _createFunction(
 		return moduloInteger(dividend, divisor);
 	},
 	{
-		singleNames: [
-			{
-				name: 'dividend',
-				type: Integer,
-			},
-			{
-				name: 'divisor',
-				type: NonZeroInteger,
-			}
-		]
+		rest: {
+			name: 'operands',
+			type: [Integer, NonZeroInteger],
+		}
 	}
 );
 function gcdBigInt(a: bigint, b: bigint): bigint {
@@ -2936,16 +2860,10 @@ export const divide = /*#__PURE__*/ _createFunction(
 			dividendDenominator * divisorNumerator);
 	},
 	{
-		singleNames: [
-			{
-				name: 'dividend',
-				type: Rational,
-			},
-			{
-				name: 'divisor',
-				type: NonZeroRational,
-			}
-		]
+		rest: {
+			name: 'operands',
+			type: [Rational, NonZeroRational],
+		}
 	}
 );
 export const multiplyFloat = /*#__PURE__*/ _createFunction(
@@ -3050,16 +2968,10 @@ export const subtract =/*#__PURE__*/ _createFunction(
 			minuendDenominator * subtrahendDenominator);
 	},
 	{
-		singleNames: [
-			{
-				name: 'minuend',
-				type: Rational,
-			},
-			{
-				name: 'subtrahend',
-				type: Rational,
-			}
-		]
+		rest: {
+			name: 'operands',
+			type: [Rational, Rational],
+		}
 	}
 );
 export const subtractFloat = /*#__PURE__*/ _createFunction(
@@ -3067,16 +2979,10 @@ export const subtractFloat = /*#__PURE__*/ _createFunction(
 		return _checkFloat(minuend - subtrahend);
 	},
 	{
-		singleNames: [
-			{
-				name: 'minuend',
-				type: Float,
-			},
-			{
-				name: 'subtrahend',
-				type: Float,
-			}
-		]
+		rest: {
+			name: 'operands',
+			type: [Float, Float],
+		}
 	}
 );
 export const add = /*#__PURE__*/ _createFunction(
@@ -3142,16 +3048,10 @@ export const compareOrdinal = /*#__PURE__*/ _createFunction(
 				: 'equal';
 	},
 	{
-		singleNames: [
-			{
-				name: 'first',
-				type: _Text,
-			},
-			{
-				name: 'second',
-				type: _Text,
-			},
-		]
+		rest: {
+			name: 'texts',
+			type: [_Text, _Text],
+		}
 	}
 );
 export const toLowerCase = /*#__PURE__*/ _createFunction(
@@ -3748,16 +3648,10 @@ export const range = /*#__PURE__*/ _createFunction(
 		return values;
 	},
 	{
-		singleNames: [
-			{
-				name: 'start',
-				type: Integer
-			},
-			{
-				name: 'end',
-				type: Integer
-			},
-		]
+		rest: {
+			name: 'bounds',
+			type: [Integer, Integer],
+		}
 	}
 );
 export const findFirst =/*#__PURE__*/ _createFunction(

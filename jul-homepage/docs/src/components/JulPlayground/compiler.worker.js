@@ -29,7 +29,7 @@ const runtime = { js: runtimeCode, filePath: 'runtime.js' };
 const testRuntime = { js: testRuntimeCode, filePath: 'test-runtime.js' };
 
 /** Funktionen, die statt des Workspace nur Code und Dateipfad brauchen. */
-const featuresWithoutWorkspace = new Set(['formatting', 'codeActions']);
+const featuresWithoutWorkspace = new Set(['formatting']);
 
 /**
  * Je Playground der zuletzt geprüfte Stand. Die Sprachfeatures arbeiten darauf, solange sich der

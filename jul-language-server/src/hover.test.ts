@@ -44,6 +44,16 @@ b = ¦a`;
 		expect(hoverAt(code)).to.equal(typeMarkdown('1'));
 	});
 
+	it('der Name eines Arguments zeigt den Typ des Parameters', () => {
+		const code = `f = (a: Integer b: Text) => a
+f(1 ¦b = §x§)`;
+		expect(hoverAt(code)).to.equal(typeMarkdown('Text'));
+	});
+	// Ein Builtin hat kein Literal im Quelltext, seine Parameter kennt nur der Funktionstyp.
+	it('auch bei einem Builtin', () => {
+		expect(hoverAt('[1 2].slice(¦start = 1)')).to.equal(typeMarkdown('Integer'));
+	});
+
 	it('ein per Destructuring aus einer Liste gebundener Name zeigt seinen Typ', () => {
 		const code = `list = [1 2]
 (fi¦rst) = list`;

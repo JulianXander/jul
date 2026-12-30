@@ -1,6 +1,7 @@
 import { DefinitionExpression, forEachChild, getNodeSymbols, ParseBranching, ParseDestructuringField, ParseDictionaryField, ParseDictionaryTypeField, ParseExpression, ParseFieldBase, ParseFunctionCall, ParseFunctionLiteral, ParseFunctionTypeLiteral,ParseParameterField, ParseParameterFields, ParseValueExpression, PositionedExpression, Purity, SimpleExpression, SymbolDefinition, SymbolTable, TypedExpression, createSymbolTable, discardName } from "../syntax-tree.js";
 import { forEach, last } from "../util.js";
 import { CompilerError, ErrorCode, Positioned } from '../compiler-errors.js';
+import { bindArguments } from './argument-binding.js';
 
 export function createParseParameters(
 	singleFields: ParseParameterField[],
@@ -426,25 +427,21 @@ function setSymbolIds(symbols: SymbolTable, firstId: number): number {
 }
 
 /**
- * Die Argumente eines Aufrufs in der Reihenfolge der Parameter, positionell, mit Präfix-Argument
- * oder benannt. Fehlt eines, ist es undefined. Ein Spread zählt nicht als Argument.
+ * Die Argumente eines Aufrufs in der Reihenfolge der Parameter, siehe bindArguments. Fehlt eines, ist es undefined.
+ * Ein Spread zählt nicht als Argument.
  */
 export function getArgumentsByParameter(call: ParseFunctionCall, parameterNames: readonly string[]): (ParseValueExpression | undefined)[] {
-	const args = call.arguments;
-	if (args?.type === 'dictionary') {
-		return parameterNames.map(parameterName => args.fields.find(field =>
-			field.type === 'singleDictionaryField'
-			&& getCheckedEscapableName(field.name) === parameterName)?.value);
-	}
-	const values: (ParseValueExpression | undefined)[] = call.prefixArgument
-		? [call.prefixArgument]
-		: [];
-	if (args?.type === 'list') {
-		args.values.forEach(value => {
-			values.push(value.type === 'spread' ? undefined : value);
-		});
-	}
-	return parameterNames.map((_, index) => values[index]);
+	const { prefixArgument, arguments: args } = call;
+	const values = [
+		...prefixArgument ? [prefixArgument] : [],
+		...args ? bindArguments(args, { singleNames: parameterNames, restName: undefined }, prefixArgument ? 1 : 0) : [],
+	];
+	return parameterNames.map((_, index) => {
+		const value = values[index];
+		return value?.type === 'spread'
+			? undefined
+			: value;
+	});
 }
 
 /**
@@ -560,7 +557,7 @@ export function getJunction(call: ParseFunctionCall): Junction | undefined {
 	const functionExpression = call.functionExpression;
 	const args = call.arguments;
 	if (functionExpression?.type !== 'reference'
-		|| args?.type !== 'list') {
+		|| !args?.values.length) {
 		return undefined;
 	}
 	const name = functionExpression.name.name;
@@ -568,7 +565,7 @@ export function getJunction(call: ParseFunctionCall): Junction | undefined {
 		&& name !== 'or') {
 		return undefined;
 	}
-	if (args.values.some(value => value.type === 'spread')) {
+	if (args.values.some(value => value.type === 'spread' || value.type === 'namedArgument')) {
 		return undefined;
 	}
 	const values = args.values as ParseValueExpression[];

@@ -44,6 +44,7 @@ import { createChangeDebouncer } from './change-debouncer.js';
 import { findConfigDependents } from './config-dependents.js';
 import { emptyLiteralsNotification, EmptyLiteralsParams, findEmptyLiterals } from './empty-literals.js';
 import { getIgnoreCommentCodeActions } from './ignore-comment.js';
+import { getNameLiteralsCodeActions } from './name-literals.js';
 import {
 	createRenameWorkspaceEdit,
 	getDocumentHighlightLocations,
@@ -868,6 +869,7 @@ connection.onCodeAction((params: CodeActionParams): CodeAction[] => {
 	return [
 		...getSpaceIndentationCodeActions(documentUri, parsedFile, params),
 		...getAutoImportCodeActions(documentUri, parsedFile, params),
+		...getNameLiteralsCodeActions(documentUri, parsedFile, params.context.diagnostics),
 		...getIgnoreCommentCodeActions(documentUri, lines, params.context.diagnostics),
 	];
 });

@@ -1,7 +1,7 @@
 myFunction = (a b) => log(a b)
 
 # 1. Argumente direkt übergeben
-myFunction(1 2)
+myFunction(a = 1 b = 2)
 
 # 2. Argumente mit Parameternamen übergeben, in der Reihenfolge der Parameter
 myFunction(
@@ -23,17 +23,15 @@ MyType = [
 ]
 myFunction1 = (a: MyType) => log(§hi§)
 myFunction1([a = 1 b = 2])
-# nicht äquivalent
-typeFunction = MyType => log(§hi§)
+# äquivalent, der Typ als Kopf beschreibt die ganze Argumentliste
+typeFunction = [MyType] => log(§hi§)
 typeFunction([a = 1 b = 2])
-# stattdessen greift Type Parametered Function eine ebene tiefer
-typeFunction(a = 1 b = 2)
 
-# mit Primitiven Werten ist eine Type Parametered Function gar nicht mehr direkt aufrufbar
-primitiveTypeFunction = Integer => log(§hi§)
+# ebenso mit primitiven Werten
+primitiveTypeFunction = [Integer] => log(§hi§)
 primitiveTypeFunction(1)
 
-# stattdessen ist sie nur in branching sinnvoll einsetzbar
+# auch in branching einsetzbar
 _ = 5 ?
 	primitiveTypeFunction
 
@@ -45,9 +43,6 @@ restFunction(1 2)
 restFunction(...[1 2])
 # nicht äquivalent
 restFunction([1 2])
-
-# äquivalent, der Rest bekommt die Liste unter seinem Namen
-restFunction(restParameter = [1 2])
 
 # Rest Parameter getypt
 #TODO rest type nur List? Ein Dictionary nimmt er nicht auf.

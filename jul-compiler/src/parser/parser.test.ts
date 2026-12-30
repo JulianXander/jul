@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 
-import { BracketedExpression, DefinitionExpression, forEachChild, ParseFunctionCall, ParseDictionaryLiteral, ParseDictionaryTypeLiteral, ParseExpression, ParseBranching, ParseFunctionLiteral, ParseFunctionTypeLiteral, ParseListLiteral, ParseAccess, ParseParameterFields, ParseReference, ParseSingleDictionaryField, ParseSingleDefinition, ParseSingleDictionaryTypeField, ParsedFile, ParseValueExpression, PositionedExpression, SymbolDefinition } from '../syntax-tree.js';
+import { DefinitionExpression, forEachChild, ParseFunctionCall, ParseDictionaryLiteral, ParseDictionaryTypeLiteral, ParseExpression, ParseBranching, ParseFunctionLiteral, ParseFunctionTypeLiteral, ParseListLiteral, ParseAccess, ParseArgument, ParseArgumentList, ParseParameterFields, ParseReference, ParseSingleDictionaryField, ParseSingleDefinition, ParseSingleDictionaryTypeField, ParsedFile, ParseValueExpression, PositionedExpression, SymbolDefinition } from '../syntax-tree.js';
 import { CompilerError, ErrorCode } from '../compiler-errors.js';
 import { isCoreLibPath, parseCode } from './parser.js';
 import { coreLibPath, parseFile } from '../project/node-host.js';
@@ -1073,34 +1073,15 @@ function definedValue(expression: ParseExpression): ParseValueExpression {
  */
 interface TypeBranchingShape {
 	type: string;
-	args?: BracketedExpression;
+	args?: ParseArgumentList;
 	branches: ParseValueExpression[];
 }
 
-/**
- * Werte einer Argumentliste, egal ob der Parser sie schon als Kollektion aufgelöst hat.
- */
-function argumentValues(args: BracketedExpression | undefined): { type: string; }[] {
-	if (!args) {
-		return [];
-	}
-	switch (args.type) {
-		case 'empty':
-			return [];
-		case 'binding':
-		case 'data':
-			// Ein Positionsargument steht vor der Auflösung im Namen des Felds.
-			return args.fields.map(field => field.name);
-		case 'dictionary':
-		case 'dictionaryType':
-			return args.fields;
-		case 'list':
-		case 'object':
-			return args.values;
-	}
+function argumentValues(args: ParseArgumentList | undefined): readonly ParseArgument[] {
+	return args?.values ?? [];
 }
 
-function argumentCount(args: BracketedExpression | undefined): number {
+function argumentCount(args: ParseArgumentList | undefined): number {
 	return argumentValues(args).length;
 }
 
@@ -2121,8 +2102,9 @@ describe('Branching mit ? am Zeilenende', () => {
 	it('Spread in der Argumentliste', () => {
 		expectBranchingArguments('_ = (...xs) ?\n\t() => 1', '(...xs)');
 	});
-	it('benannte Argumente', () => {
-		expectBranchingArguments('_ = (a = 1 b = 2) ?\n\t() => 1', '(a = 1 b = 2)');
+	it('benannte Argumente sind ein Fehler', () => {
+		const { errors } = parseCode('_ = (a = 1 2) ?\n\t() => 1', 'dummy.jul').syntax;
+		expect(errors.map(error => [error.code, error.startRowIndex, error.startColumnIndex])).to.deep.equal([[ErrorCode.branchingArgumentName, 0, 5]]);
 	});
 	it('eine Aufrufkette ist ein Argument', () => {
 		expectBranchingArguments('_ = xs.filter(f).length() ?\n\t() => 1', '(xs.filter(f).length())');
@@ -2263,12 +2245,12 @@ describe('ungültige Parameterliste', () => {
 describe('Argumentliste aus Feldtypen', () => {
 	it('ist ein Fehler', () => {
 		expectErrorStarts('g = (f: Any) => f(a: Integer)', [
-			[ErrorCode.argumentIsFieldType, 0, 17],
+			[ErrorCode.argumentIsFieldType, 0, 18],
 		]);
 	});
 	it('auch hinter einem Präfix-Argument', () => {
 		expectErrorStarts('g = (f: Any) => 1.f(a: Integer)', [
-			[ErrorCode.argumentIsFieldType, 0, 19],
+			[ErrorCode.argumentIsFieldType, 0, 20],
 		]);
 	});
 	it('ein Record-Typ als Argument ist ein Wert', () => {
@@ -2566,7 +2548,7 @@ describe('Mehrzeilige Aufrufkette', () => {
 	it('Spread in der Folgezeile einer mehrzeiligen Liste bleibt ein Feld', () => {
 		expectChain('x = [\n\ta\n\t...b\n]', {
 			check: expression => {
-				expect(argumentCount(definedValue(expression) as BracketedExpression)).to.equal(2);
+				expect((definedValue(expression) as ParseListLiteral).values).to.have.lengthOf(2);
 			},
 		});
 	});

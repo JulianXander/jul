@@ -1,5 +1,5 @@
 # jul
-counter$ = interval$(1000f 10)
+counter$ = interval$(delayMs = 1000f count = 10)
 counter$.subscribe(
 	(value) =>
 		log(value)

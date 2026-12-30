@@ -23,7 +23,7 @@ import {
 } from '../syntax-tree.js';
 import { CompilerError, ErrorCode, errorInfos } from '../compiler-errors.js';
 import { getEmittedJsProblem } from '../../scripts/emitted-js/emitted-js-check.js';
-import { reportAtCaller } from '../test-util.js';
+import { getCheckErrors, reportAtCaller } from '../test-util.js';
 import { parseCode } from '../parser/parser.js';
 import { coreLibPath, parseFile } from '../project/node-host.js';
 import { checkTypes } from './checker.js';
@@ -35,7 +35,7 @@ import { asFunctionType, openWithBounds, toDisplayType, typeToString, upperBound
  * verwenden, die jemand definiert.
  */
 function expectUsableJs(parsed: ParsedFile, code: string): void {
-	const withoutErrors = parsed.checked!.errors.every(error => errorInfos[error.code].severity !== 'error');
+	const withoutErrors = getCheckErrors(parsed).every(error => errorInfos[error.code].severity !== 'error');
 	expect(getEmittedJsProblem(parsed, code, {}, withoutErrors)).to.equal(undefined);
 }
 
@@ -51,7 +51,7 @@ const expectCheck = reportAtCaller((code: string, { result, errors, filePath }: 
 	// mitgeprüft.
 	expect(parserResult.syntax.errors.filter(error => errorInfos[error.code].severity === 'error')).to.deep.equal([]);
 	checkTypes(parserResult, {});
-	expect(parserResult.checked?.errors).to.deep.equal(errors ?? []);
+	expect(getCheckErrors(parserResult)).to.deep.equal(errors ?? []);
 	expectUsableJs(parserResult, code);
 	if (result) {
 		expect(parserResult.checked?.expressions).to.deep.equal(result);
@@ -74,7 +74,7 @@ const expectLastTypeString = reportAtCaller((code: string, typeString: string, e
 const expectResolvedReturnType = reportAtCaller((code: string, typeString: string, errorCodes: ErrorCode[] = []) => {
 	const parserResult = parseCode(code, 'dummy.jul');
 	checkTypes(parserResult, {});
-	expect(parserResult.checked?.errors.map(error => error.code)).to.deep.equal(errorCodes);
+	expect(getCheckErrors(parserResult).map(error => error.code)).to.deep.equal(errorCodes);
 	const functionType = asFunctionType(getTypeInfo(parserResult.checkResult!, parserResult.checked?.expressions?.[0])?.type);
 	expect(!!functionType, 'die erste Definition ist keine Funktion').to.equal(true);
 	if (functionType) {
@@ -90,7 +90,7 @@ const expectErrorCodes = reportAtCaller((code: string, errorCodes: ErrorCode[], 
 	const parserResult = parseCode(code, filePath);
 	expect(parserResult.syntax.errors.filter(error => errorInfos[error.code].severity === 'error')).to.deep.equal([]);
 	checkTypes(parserResult, {});
-	expect(parserResult.checked?.errors.map(error => error.code)).to.deep.equal(errorCodes);
+	expect(getCheckErrors(parserResult).map(error => error.code)).to.deep.equal(errorCodes);
 	expectUsableJs(parserResult, code);
 });
 
@@ -101,7 +101,7 @@ const expectErrorCodes = reportAtCaller((code: string, errorCodes: ErrorCode[], 
 const expectParamsJulType = reportAtCaller((code: string, julType: string, branchIndex?: number) => {
 	const parserResult = parseCode(code, 'dummy.jul');
 	checkTypes(parserResult, {});
-	expect(parserResult.checked?.errors).to.deep.equal([]);
+	expect(getCheckErrors(parserResult)).to.deep.equal([]);
 	const definition = parserResult.checked?.expressions?.[0] as ParseSingleDefinition;
 	let literal: ParseExpression | undefined = definition.value;
 	if (branchIndex !== undefined) {
@@ -129,7 +129,7 @@ const expectLastTypeStringOfIncompleteCode = reportAtCaller((code: string, typeS
 
 function expectCheckedLastTypeString(parserResult: ReturnType<typeof parseCode>, typeString: string, errors: CompilerError[]): void {
 	checkTypes(parserResult, {});
-	expect(parserResult.checked?.errors).to.deep.equal(errors);
+	expect(getCheckErrors(parserResult)).to.deep.equal(errors);
 	const typeInfo = getTypeInfo(parserResult.checkResult!, parserResult.checked?.expressions?.at(-1));
 	expect(typeInfo, 'der letzte Ausdruck hat keinen typeInfo').to.not.equal(undefined);
 	expect(typeToString(typeInfo!.type, 0, 1)).to.equal(typeString);
@@ -718,7 +718,7 @@ f = (value: Or(Pair Other)) :> Text =>
 	it('early-exit-over-and-of-field-equal-keeps-empty-source', () => {
 		expectCheck(`Pair = [inner: Or([] Integer)]
 f = (links: Or([] Integer) pair: Or([] Pair)) :> Text =>
-	and(links.equal() pair/inner.equal()) ?
+	and(links.equal([]) pair/inner.equal([])) ?
 		[true] => §beide leer§
 	pair ?
 		[Empty] => §pair leer§
@@ -1663,7 +1663,7 @@ f = (a: Integer) =>
 					"code": ErrorCode.argumentTypeMismatch,
 					"endColumnIndex": 30,
 					"endRowIndex": 0,
-					"message": "Argument type mismatch.\nInvalid value for parameter 'divisor'\n  Can not assign Integer to Not(0).",
+					"message": "Argument type mismatch.\nInvalid value for parameter 'operands'\n  Can not assign Integer to Not(0).",
 					"startColumnIndex": 29,
 					"startRowIndex": 0,
 				},
@@ -2266,12 +2266,21 @@ g = () => f([1 2 3] (index: Not(GreaterInteger(3))) => [])`);
 			],
 		});
 	});
+	it('equal braucht zwei Werte', () => {
+		expectErrorCodes('r = 1.equal()', [ErrorCode.argumentTypeMismatch]);
+		expectErrorCodes('r = equal(1 2 3)', [ErrorCode.argumentTypeMismatch]);
+		expectErrorCodes('r = 1.equal([])', []);
+	});
+	it('equal, greaterInteger und compareOrdinal passen auf einen Parameter mit zwei Werten', () => {
+		expectErrorCodes('f = (compare: (a: Integer b: Integer) :> Boolean) => compare(1 2)\nr = [f(equal) f(greaterInteger)]', []);
+		expectErrorCodes('r = [§b§ §a§].sort(compareOrdinal)', []);
+	});
 	it('compareOrdinal-rejects-integer', () => {
 		expectCheck('x = compareOrdinal(§a§ 1)', {
 			errors: [
 				{
 					code: ErrorCode.argumentTypeMismatch,
-					message: 'Argument type mismatch.\nInvalid value for parameter \'second\'\n  Can not assign 1 to Text.',
+					message: 'Argument type mismatch.\nInvalid value for parameter \'texts\'\n  Can not assign 1 to Text.',
 					startRowIndex: 0,
 					startColumnIndex: 23,
 					endRowIndex: 0,
@@ -2565,7 +2574,7 @@ f = (value: Integer) :> Or([] GreaterInteger(1)) =>
 	//#region Verengung über not/and/or
 	it('branching-over-not-narrows-subject-in-true-branch', () => {
 		expectCheck(`f = (value: Or([] Integer)) :> Integer =>
-	value.equal().not() ?
+	value.equal([]).not() ?
 		[true] => value
 		[false] => 0`);
 	});
@@ -2577,7 +2586,7 @@ f = (value: Integer) :> Or([] GreaterInteger(1)) =>
 	});
 	it('branching-over-not-in-prefix-free-form', () => {
 		expectCheck(`f = (value: Or([] Integer)) :> Integer =>
-	not(value.equal()) ?
+	not(value.equal([])) ?
 		[true] => value
 		[false] => 0`);
 	});
@@ -2589,13 +2598,13 @@ f = (value: Integer) :> Or([] GreaterInteger(1)) =>
 	});
 	it('branching-over-definition-of-not-narrows-subject', () => {
 		expectCheck(`f = (value: Or([] Integer)) :> Integer =>
-	isSet = value.equal().not()
+	isSet = value.equal([]).not()
 	isSet ?
 		[true] => value
 		[false] => 0`);
 	});
 	it('branching-over-predicate-calling-not-narrows-subject', () => {
-		expectCheck(`isSet = (value: Or([] Integer)) => value.equal().not()
+		expectCheck(`isSet = (value: Or([] Integer)) => value.equal([]).not()
 f = (value: Or([] Integer)) :> Integer =>
 	isSet(value) ?
 		[true] => value
@@ -2603,17 +2612,17 @@ f = (value: Or([] Integer)) :> Integer =>
 	});
 	it('filter-narrows-through-not', () => {
 		expectCheck(`f = (values: List(Or([] Integer))) :> Or([] List(Integer)) =>
-	values.filter((value) => value.equal().not())`);
+	values.filter((value) => value.equal([]).not())`);
 	});
 	it('branching-over-and-narrows-all-subjects-in-true-branch', () => {
 		expectCheck(`f = (first: Or([] Integer) second: Or([] Integer)) :> Integer =>
-	and(first.equal().not() second.equal().not()) ?
+	and(first.equal([]).not() second.equal([]).not()) ?
 		[true] => first.add(second)
 		[false] => 0`);
 	});
 	it('branching-over-and-in-prefix-form-narrows-all-subjects', () => {
 		expectCheck(`f = (first: Or([] Integer) second: Or([] Integer)) :> Integer =>
-	first.equal().not().and(second.equal().not()) ?
+	first.equal([]).not().and(second.equal([]).not()) ?
 		[true] => first.add(second)
 		[false] => 0`);
 	});
@@ -2625,32 +2634,32 @@ f = (value: Or([] Integer)) :> Integer =>
 	});
 	it('branching-over-and-does-not-narrow-in-false-branch', () => {
 		expectResolvedReturnType(`f = (first: Or([] Integer) second: Or([] Integer)) =>
-	and(first.equal().not() second.equal().not()) ?
+	and(first.equal([]).not() second.equal([]).not()) ?
 		[true] => 0
 		[false] => first`, 'Or(Empty Integer)');
 	});
 	it('branching-over-and-with-spread-does-not-narrow', () => {
 		expectResolvedReturnType(`f = (value: Or([] Integer) conditions: List(Boolean)) =>
-	and(value.equal().not() ...conditions) ?
+	and(value.equal([]).not() ...conditions) ?
 		[true] => value
 		[false] => 0`, 'Or(Empty Integer)');
 	});
 	it('branching-over-or-narrows-all-subjects-in-false-branch', () => {
 		expectCheck(`f = (first: Or([] Integer) second: Or([] Integer)) :> Integer =>
-	or(first.equal() second.equal()) ?
+	or(first.equal([]) second.equal([])) ?
 		[true] => 0
 		[false] => first.add(second)`);
 	});
 	it('branching-over-or-does-not-narrow-in-true-branch', () => {
 		expectResolvedReturnType(`f = (first: Or([] Integer) second: Or([] Integer)) =>
-	or(first.equal() second.equal()) ?
+	or(first.equal([]) second.equal([])) ?
 		[true] => first
 		[false] => 0`, 'Or(Empty Integer)');
 	});
 	it('branching-over-and-of-field-paths-narrows-fields', () => {
 		expectCheck(`State = [card: Or([] Integer) zone: Or([] Integer)]
 f = (state: State) :> Integer =>
-	and(state/card.equal().not() state/zone.equal().not()) ?
+	and(state/card.equal([]).not() state/zone.equal([]).not()) ?
 		[true] => state/card.add(state/zone)
 		[false] => 0`);
 	});
@@ -3005,7 +3014,7 @@ a`, [ErrorCode.destructuringFieldTypeMismatch]);
 	const expectRest = reportAtCaller((f: string, typeString: string) => {
 		const parserResult = parseCode(`g = (s0: Integer ...rest: Or([] List(Integer))) => rest\ng2 = (s0: Integer s1: Integer ...rest: Or([] List(Integer))) => rest\nid = (a: Any) => a\nf = ${f}`, 'dummy.jul');
 		checkTypes(parserResult, {});
-		expect(parserResult.checked?.errors.map(error => error.code)).to.deep.equal([]);
+		expect(getCheckErrors(parserResult).map(error => error.code)).to.deep.equal([]);
 		const functionType = asFunctionType(getTypeInfo(parserResult.checkResult!, parserResult.checked?.expressions?.at(-1))?.type)!;
 		expect(typeToString(openWithBounds(functionType, functionType.ReturnType), 0, 1)).to.equal(typeString);
 	});
@@ -3014,8 +3023,8 @@ a`, [ErrorCode.destructuringFieldTypeMismatch]);
 		expectRest('(p: List(Integer)) => g(1 ...p)', 'List(Integer)');
 	});
 
-	it('ein Rest-Parameter bekommt seine Liste auch unter seinem Namen', () => {
-		expectRest('(p: List(Integer)) => g(s0 = 1 rest = p)', 'List(Integer)');
+	it('ein Rest-Parameter bekommt seine Liste auch neben einem Namen', () => {
+		expectRest('(p: List(Integer)) => g(s0 = 1 ...p)', 'List(Integer)');
 	});
 
 	it('ein Rest-Parameter ist Empty, wenn ein Spread nur ein Element hat', () => {
@@ -3131,8 +3140,8 @@ f = ${f}`, errorCodes);
 		expectRest('(p: Integer) => [§a§ ...range(1 p)].id()', 'List(Or(§a§ 1 GreaterInteger(1)))');
 	});
 
-	it('ein Rest-Parameter unter seinem Namen nimmt den einzelnen nichts weg', () => {
-		expectSpreadCall('(p: Integer) => r(a = 1 b = 2 rest = xs(p))', []);
+	it('ein Spread für den Rest-Parameter nimmt den benannten nichts weg', () => {
+		expectSpreadCall('(p: Integer) => r(a = 1 b = 2 ...xs(p))', []);
 	});
 
 	it('ein Argument mit falschem Typ vor einem Spread bleibt ein Fehler', () => {
@@ -3898,7 +3907,7 @@ complete(value$)`, {
 	it('map-over-unknown-source-may-be-empty', () => {
 		const parserResult = parseCode('f = (s: Any) :> Integer => s.map((value) => [value])', 'dummy.jul');
 		checkTypes(parserResult, {});
-		const errors = parserResult.checked!.errors;
+		const errors = getCheckErrors(parserResult);
 		expect(errors.map(error => error.code)).to.deep.equal([ErrorCode.typeNotProven, ErrorCode.returnTypeMismatch]);
 		expect(errors[1]!.message)
 			.to.equal('Return type mismatch.\nCan not assign Empty to Integer.\nCan not assign List([Any]) to Integer.');
@@ -3960,7 +3969,7 @@ complete(value$)`, {
 	it('map-dictionary-over-unknown-source-is-dictionary', () => {
 		const parserResult = parseCode('f = (s: Any) :> Integer => s.mapDictionary((value) => [value])', 'dummy.jul');
 		checkTypes(parserResult, {});
-		const errors = parserResult.checked!.errors;
+		const errors = getCheckErrors(parserResult);
 		expect(errors.map(error => error.code)).to.deep.equal([ErrorCode.typeNotProven, ErrorCode.returnTypeMismatch]);
 		expect(errors[1]!.message)
 			.to.equal('Return type mismatch.\nCan not assign Empty to Integer.\nCan not assign Dictionary([Any]) to Integer.');
@@ -6019,23 +6028,12 @@ _ = f(...values)`, {
 			],
 		});
 	});
-	// Gegenstück zu spread-argument-is-not-type-checked: eine reine Spread-Argumentliste
-	// kann laut ParseUnknownObjectLiteral auch ein Dictionary werden. case 'object' meldet
-	// denselben Typfehler wie derselbe Wert direkt geschrieben (f(a = §x§)), nicht nur case 'list'.
-	// Ein Dictionary-Spread in der Argumentliste ist zusätzlich nicht zulässig (spreadArgumentNotList).
+	// Welche Argumente es wären, steht nicht fest, geprüft wird dann nichts weiter.
 	it('dictionary-spread-argument-is-an-error', () => {
 		expectCheck(`namedArgs = [a = §x§]
 f = (a: Integer) => a
 _ = f(...namedArgs)`, {
 			errors: [
-				{
-					code: ErrorCode.argumentTypeMismatch,
-					message: 'Argument type mismatch.\nInvalid value for parameter \'a\'\n  Can not assign §x§ to Integer.',
-					startRowIndex: 2,
-					startColumnIndex: 4,
-					endRowIndex: 2,
-					endColumnIndex: 19,
-				},
 				{
 					code: ErrorCode.spreadArgumentNotList,
 					message: 'A spread in the argument list must be a list.',
@@ -6176,23 +6174,24 @@ _ = f(1 2 3)`);
 		expectCheck(`f = (a: Integer b: Integer) => a
 _ = f(1 2)`);
 	});
-	// Dasselbe für ein Dictionary-Literal als Argumentkollektion: b kommt nirgends an,
-	// weil die Parameterliste kein b hat. Gemeldet wird das ganze Feld, denn das ist
-	// die Einheit, die gelöscht wird.
-	it('call-surplus-named-argument-is-discarded', () => {
+	// Ein unbekannter Name ist dagegen ein Fehler: Er ist vertippt oder der Parameter heißt inzwischen anders.
+	it('call-with-unknown-argument-name', () => {
 		expectCheck(`f = (a: Integer) => a
 _ = f(a = 1 b = 2)`, {
 			errors: [
 				{
-					"code": ErrorCode.discardedValue,
+					"code": ErrorCode.unboundArgumentName,
 					"endColumnIndex": 17,
 					"endRowIndex": 1,
-					"message": "This value is discarded. There is no parameter named 'b'.",
+					"message": "There is no parameter named 'b'. The parameters are: a.",
 					"startColumnIndex": 12,
 					"startRowIndex": 1,
 				},
 			],
 		});
+	});
+	it('ein unbekannter Name statt eines Pflichtparameters ist nur eine Meldung', () => {
+		expectErrorCodes('f = (first: Integer) => first\n_ = f(frist = 1)', [ErrorCode.unboundArgumentName]);
 	});
 	// Eine Zuweisung verwirft nichts: der TypeGuard prüft, er formt nicht um. Ein Tupel und ein
 	// Record sind geschlossen, ein drittes Element passt deshalb nicht auf [Integer Integer] (siehe
@@ -6551,17 +6550,19 @@ _ = f(b = 2 a = 1)`, {
 	});
 	// Der doppelte Name ist der Fehler, die Reihenfolge stimmt.
 	it('ein doppelt benanntes Argument steht nicht zusätzlich in falscher Reihenfolge', () => {
-		expectLastTypeStringOfIncompleteCode(`f = (a: Integer b: Or([] Integer)) => a
-_ = f(a = 1 a = 2)`, '2', [
-			{
-				code: ErrorCode.alreadyDefined,
-				message: 'a is already defined',
-				startRowIndex: 1,
-				startColumnIndex: 12,
-				endRowIndex: 1,
-				endColumnIndex: 13,
-			},
-		]);
+		expectCheck(`f = (a: Integer b: Or([] Integer)) => a
+_ = f(a = 1 a = 2)`, {
+			errors: [
+				{
+					code: ErrorCode.unboundArgumentName,
+					message: "Parameter 'a' is already bound by an argument before.",
+					startRowIndex: 1,
+					startColumnIndex: 12,
+					endRowIndex: 1,
+					endColumnIndex: 17,
+				},
+			],
+		});
 	});
 	// Auslassen ist erlaubt, wo der Typ Empty zulässt, die Reihenfolge der übrigen bleibt.
 	it('named-arguments-with-omission-in-order', () => {
@@ -6583,14 +6584,14 @@ _ = f(c = 3 a = 1)`, {
 			],
 		});
 	});
-	// Ein Name ohne Parameter ist verworfen (discardedValue), geht aber nicht in die Reihenfolge ein.
+	// Ein Name ohne Parameter geht nicht in die Reihenfolge ein.
 	it('unknown-named-argument-does-not-count-for-order', () => {
 		expectCheck(`f = (a: Integer b: Integer) => a
 _ = f(b = 2 c = 3 a = 1)`, {
 			errors: [
 				{
-					code: ErrorCode.discardedValue,
-					message: "This value is discarded. There is no parameter named 'c'.",
+					code: ErrorCode.unboundArgumentName,
+					message: "There is no parameter named 'c'. The parameters are: a, b.",
 					startRowIndex: 1,
 					startColumnIndex: 12,
 					endRowIndex: 1,
@@ -6669,12 +6670,12 @@ _ = f(...values)`);
 	});
 	it('any-spread-argument-is-an-error', () => {
 		expectErrorCodes(`f = (a: Integer b: Integer) => a
-g = (x: Any) => f(...x)`, [ErrorCode.typeNotProven, ErrorCode.spreadArgumentNotList]);
+g = (x: Any) => f(...x)`, [ErrorCode.spreadArgumentNotList]);
 	});
 
 	it('ein Stream als Spread hinter einem Argument ist ein Fehler', () => {
 		expectErrorCodes(`f = (a: Any b: Any) => a
-g = (x: FiniteStream(Integer)) => f(1 ...x)`, [ErrorCode.typeNotProven, ErrorCode.spreadArgumentNotList]);
+g = (x: FiniteStream(Integer)) => f(1 ...x)`, [ErrorCode.spreadArgumentNotList]);
 	});
 
 	it('dictionary-spread-next-to-named-argument-is-an-error', () => {
@@ -6693,16 +6694,13 @@ _ = f(a = 1 ...rest)`, {
 			],
 		});
 	});
-	// Ein Prefix-Argument bindet schon Parameter — eine gleichnamige explizite
-	// Bindung sollte als discarded gemeldet werden, tut es aber nicht.
-	// Beispiel: 1.f(a = 2) bindet a = 1 positionell, a = 2 ist überzählig.
 	it('prefix-argument-overrides-same-named-argument', () => {
 		expectCheck(`f = (a: Integer) => a
 _ = 1.f(a = 2)`, {
 			errors: [
 				{
-					code: ErrorCode.discardedValue,
-					message: "This value is discarded. Parameter 'a' is already bound by the prefix argument.",
+					code: ErrorCode.unboundArgumentName,
+					message: "Parameter 'a' is already bound by the prefix argument.",
 					startRowIndex: 1,
 					startColumnIndex: 8,
 					endRowIndex: 1,
@@ -6711,7 +6709,7 @@ _ = 1.f(a = 2)`, {
 			],
 		});
 	});
-	// Ein Rest-Parameter sammelt nur Positionen. Neben Namen ist er Empty, wenn sein eigener fehlt.
+	// Ein Rest-Parameter sammelt nur Positionen. Bleibt keine übrig, ist er Empty.
 	it('named-arguments-leave-rest-parameter-empty', () => {
 		expectCheck(`f = (a: Integer ...args: Or([] List(Any))) => args
 r: [] = f(a = 1)`, { errors: [] });
@@ -6720,19 +6718,19 @@ r: [] = f(a = 1)`, { errors: [] });
 		expectCheck(`f = (a: Integer ...args: Or([] List(Any))) => args
 r: [] = f(1)`, { errors: [] });
 	});
-	it('rest-parameter-is-passed-by-its-name', () => {
+	it('rest-parameter-takes-remaining-arguments-next-to-names', () => {
 		expectCheck(`f = (a: Integer ...args: Or([] List(Any))) => args
-r: [2 3] = f(a = 1 args = [2 3])`, { errors: [] });
+r: [2 3] = f(a = 1 2 3)`, { errors: [] });
 	});
-	it('unknown-name-next-to-rest-parameter-is-discarded', () => {
+	it('unknown-name-next-to-rest-parameter', () => {
 		expectCheck(`f = (a: Integer ...args: Or([] List(Any))) => a
 _ = f(a = 1 b = 2)`, {
 			errors: [
 				{
-					"code": ErrorCode.discardedValue,
+					"code": ErrorCode.unboundArgumentName,
 					"endColumnIndex": 17,
 					"endRowIndex": 1,
-					"message": "This value is discarded. There is no parameter named 'b'.",
+					"message": "There is no parameter named 'b'. The parameters are: a.",
 					"startColumnIndex": 12,
 					"startRowIndex": 1,
 				},
@@ -6743,27 +6741,89 @@ _ = f(a = 1 b = 2)`, {
 		expectErrorCodes(`f = (a: Integer ...args: List(Any)) => a
 _ = f(a = 1)`, [ErrorCode.argumentTypeMismatch]);
 	});
-	it('named-rest-parameter-is-checked-against-its-type', () => {
-		expectErrorCodes(`f = (...args: Or([] List(Integer))) => args
-_ = f(args = [§a§])`, [ErrorCode.argumentTypeMismatch]);
+	it('rest-parameter-next-to-names-is-checked-against-its-type', () => {
+		expectErrorCodes(`f = (a: Integer ...args: Or([] List(Integer))) => args
+_ = f(a = 1 §a§)`, [ErrorCode.argumentTypeMismatch]);
 	});
-	// Ohne Typ nimmt der Rest jede Liste auf, einen einzelnen Wert auch über seinen Namen nicht.
-	it('untyped-named-rest-parameter-needs-a-list', () => {
-		expectErrorCodes(`f = (...args) => 1
-_ = f(args = 5)`, [ErrorCode.argumentTypeMismatch]);
-	});
-	it('named-rest-parameter-before-other-parameter-is-out-of-order', () => {
-		expectErrorCodes(`f = (a: Integer ...args: Or([] List(Any))) => a
-_ = f(args = [2] a = 1)`, [ErrorCode.argumentsOutOfOrder]);
+	// Der Rest nimmt die übrigen Positionen, sein Name hat im Aufruf keine Aufgabe.
+	it('rest-parameter-has-no-name-in-a-call', () => {
+		expectCheck(`f = (...args) => 1
+_ = f(args = [5])`, {
+			errors: [
+				{
+					code: ErrorCode.unboundArgumentName,
+					message: "'args' is a rest parameter and has no name in a call. Write the values one by one or '...list'.",
+					startRowIndex: 1,
+					startColumnIndex: 6,
+					endRowIndex: 1,
+					endColumnIndex: 16,
+				},
+			],
+		});
 	});
 	it('receiver-in-rest-parameter-next-to-its-name', () => {
 		expectErrorCodes(`f = (...args: Or([] List(Any))) => args
-r: [1] = 1.f(args = [2])`, [ErrorCode.discardedValue]);
+r: [1] = 1.f(args = [2])`, [ErrorCode.unboundArgumentName]);
 	});
-	it('receiver-before-named-rest-parameter', () => {
+	it('receiver-before-rest-parameter', () => {
 		expectCheck(`f = (a: Integer ...args: Or([] List(Any))) => args
-r: [2 3] = 1.f(args = [2 3])`, { errors: [] });
+r: [2 3] = 1.f(...[2 3])`, { errors: [] });
 	});
+	//#region Namen und Positionen gemischt
+	it('ein Argument ohne Namen gehört zum Parameter nach dem vorherigen', () => {
+		expectCheck(`f = (a: Integer b: Text c: Boolean) => [a b c]
+r: [1 §x§ true] = f(a = 1 §x§ true)
+s: [1 §x§ true] = f(1 b = §x§ true)
+t: [1 §x§ true] = f(1 §x§ c = true)
+u: [1 §x§ true] = 1.f(b = §x§ true)`);
+	});
+	it('ein Name überspringt Parameter, danach geht es mit dem nächsten weiter', () => {
+		expectCheck(`f = (a: Integer b: Or([] Text) c: Integer d: Integer) => [a b c d]
+r: [1 [] 3 4] = f(1 c = 3 4)`);
+	});
+	it('ein übersprungener Pflichtparameter ist ein Fehler', () => {
+		expectErrorCodes(`f = (a: Integer b: Text c: Integer) => a
+_ = f(1 c = 3)`, [ErrorCode.argumentTypeMismatch]);
+	});
+	it('ein Argument ohne Namen hinter einem Namen wird mit seinem Parameter geprüft', () => {
+		expectErrorCodes(`f = (a: Integer b: Text) => a
+_ = f(a = 1 2)`, [ErrorCode.argumentTypeMismatch]);
+	});
+	it('ein überzähliges Argument hinter einem Namen ist verworfen', () => {
+		expectErrorCodes(`f = (a: Integer b: Integer) => a
+_ = f(b = 1 a = 2 3)`, [ErrorCode.argumentsOutOfOrder, ErrorCode.discardedValue]);
+	});
+	it('ein Callback hinter einem Namen bekommt die Typen seiner Parameter', () => {
+		expectCheck('r = map(values = [1 2] (value) => value.add(1))');
+	});
+	it('ein Name hinter einem Spread bekannter Länge zählt dessen Elemente mit', () => {
+		expectCheck(`f = (a: Integer b: Integer c: Text) => [a b c]
+r: [1 2 §x§] = f(...[1 2] c = §x§)`);
+		expectErrorCodes(`f = (a: Integer b: Integer c: Text) => a
+_ = f(...[1 2] b = 3)`, [ErrorCode.unboundArgumentName]);
+	});
+	it('ein Name hinter einem Spread unbekannter Länge ist ein Fehler', () => {
+		expectErrorCodes(`f = (a: Integer b: Or([] Integer)) => a
+g = (values: List(Integer)) => f(...values b = 3)`, [ErrorCode.unboundArgumentName]);
+	});
+	it('ohne bekannte Parameternamen ist ein Name ein Fehler', () => {
+		expectErrorCodes('f = List(Integer) => 1\n_ = f(a = 1)', [ErrorCode.unboundArgumentName]);
+	});
+	//#endregion Namen und Positionen gemischt
+	//#region Dictionary-Typ als Kopf
+	it('ein Dictionary-Typ als Kopf ist kein Typ einer Argumentliste', () => {
+		expectErrorCodes('f = [a: Integer b: Integer] => 1', [ErrorCode.paramsTypeIsNotCollection]);
+	});
+	it('auch über einen Namen', () => {
+		expectErrorCodes('MyType = [a: Integer]\nf = MyType => 1', [ErrorCode.paramsTypeIsNotCollection]);
+	});
+	it('auch an einem Zweig', () => {
+		expectErrorCodes('f = (x: Any) =>\n\tx ?\n\t\t[a: Integer] => 1\n\t\t() => 2', [ErrorCode.paramsTypeIsNotCollection]);
+	});
+	it('eine Liste mit dem Dictionary-Typ darin ist gültig', () => {
+		expectCheck('f = [[a: Integer b: Integer]] => 1\n_ = f([a = 1 b = 2])');
+	});
+	//#endregion Dictionary-Typ als Kopf
 	// Bei einem Spread bekommt jeder Parameter das Element an seiner Stelle, nicht die Kollektion.
 	it('spread-of-list-gives-first-element', () => {
 		expectCheck(`g = (a: Any) => a
@@ -6801,14 +6861,11 @@ f = (xs: Or([Integer] [Text Text])) :> Or([] Text) => g(...xs)`, { errors: [] })
 		expectErrorCodes('R = [Integer Text]/1\nx: R = 1', []);
 	});
 	// Ein benannter Aufruf rechnet mit denselben Argumenten wie der positionale.
-	it('type-function-with-named-rest-parameter', () => {
-		expectErrorCodes('x: Or(ChoiceTypes = [Integer Text]) = 1.5f', [ErrorCode.definitionTypeMismatch]);
-	});
 	it('type-function-with-named-argument', () => {
 		expectErrorCodes('x: Not(T = Integer) = 1', [ErrorCode.definitionTypeMismatch]);
 	});
-	it('constant-call-with-named-rest-parameter-is-folded', () => {
-		expectCheck('r: 6 = add(args = [1 2 3])', { errors: [] });
+	it('constant-call-with-named-arguments-is-folded', () => {
+		expectCheck('r: 1 = floatToInteger(value = 1.5f rounding = §down§)', { errors: [] });
 	});
 	// Beim Destructuring hält keine Variable den ganzen Wert: _temp ist blocklokal, nur
 	// die gebundenen Namen kommen heraus. b ist danach unerreichbar.
@@ -7465,7 +7522,7 @@ y: 2 = f(1)`);
 	it('import-error-reported-once', () => {
 		const parsed = parseCode('(a) = import(§./datei.txt§)\nb = a', 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors.map(error => error.code)).to.deep.equal([ErrorCode.invalidImportExtension]);
+		expect(getCheckErrors(parsed).map(error => error.code)).to.deep.equal([ErrorCode.invalidImportExtension]);
 	});
 	//#region Mehrzeiliger Funktionskopf
 	// Eigene Tests, weil nur Code und Position der Meldungen geprüft werden, nicht ihr Wortlaut.
@@ -7476,7 +7533,7 @@ y: 2 = f(1)`);
 		const parsed = parseCode(code, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors?.map(error => ({
+		expect(getCheckErrors(parsed).map(error => ({
 			code: error.code,
 			startRowIndex: error.startRowIndex,
 			startColumnIndex: error.startColumnIndex,
@@ -7500,7 +7557,7 @@ y: 2 = f(1)`);
 	c = add(...a)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		const errors = parsed.checked!.errors!;
+		const errors = getCheckErrors(parsed);
 		expect(errors, 'Typfehler erwartet').to.have.lengthOf(1);
 		expect(errors[0]!.message).to.not.contain('not implemented');
 	});
@@ -7512,7 +7569,7 @@ y: 2 = f(1)`);
 		const parseErrors = parsed.syntax.errors;
 		expect(parseErrors, 'Parse-Fehler erwartet').to.have.lengthOf(1);
 		checkTypes(parsed, {});
-		expect(parsed.checked!.errors).to.deep.equal(parseErrors);
+		expect(getCheckErrors(parsed)).to.deep.equal(parseErrors);
 	});
 	// lastElement deklariert seinen Rückgabetyp über ElementAt(TypeOf(values) length(values)) und
 	// hat keinen Namens-Sonderfall im Checker. Die Präzision hängt damit an der Deklaration, nicht
@@ -7523,7 +7580,7 @@ f = (values: List(Integer)) :> Integer =>
 	le(values)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	it('last-element-via-alias-keeps-empty-for-possibly-empty-input', () => {
 		// Gegenprobe: kann die Eingabe empty sein, bleibt Empty im Ergebnis korrekt - sonst
@@ -7533,7 +7590,7 @@ f = (values: Or([] List(Integer))) :> Or([] Integer) =>
 	le(values)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	// Bug: kommt die List nicht als Parameter selbst, sondern über einen Feldzugriff
 	// (history/gameStates), bricht die Identitätserkennung weg. getLengthFromType kennt
@@ -7547,7 +7604,7 @@ f = (values: Or([] List(Integer))) :> Or([] Integer) =>
 	lastElement(history/gameStates)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	// Bug: Nach einer Verzweigung `[List(Any)]` ist values garantiert nicht leer, lastElement liefert
 	// trotzdem Or(Empty Integer). Direkt auf einem List(Integer)-Parameter (Test darüber) stimmt es.
@@ -7559,7 +7616,7 @@ a = (values: Or([] List(Integer))) :> Integer =>
 	0`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	it('last-element-in-fallback-branch-keeps-empty', () => {
 		// Gegenprobe: im Zweig, der die List ausschließt, ist values nur noch Empty. Die Auflösung
@@ -7570,7 +7627,7 @@ a = (values: Or([] List(Integer))) :> Integer =>
 	lastElement(values)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	// getElement(values length(values)) liefert bei garantiert nicht-leerer List präzise Integer,
 	// ohne dass es dafür einen Sonderfall im Checker braucht: length(List(T)) faltet zu
@@ -7581,7 +7638,7 @@ a = (values: Or([] List(Integer))) :> Integer =>
 	getElement(values length(values))`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	it('element-at-plus-length-keeps-empty-for-different-source', () => {
 		// Gegenprobe: die Länge einer ANDEREN Liste beweist nichts über die Position in dieser -
@@ -7590,7 +7647,7 @@ a = (values: Or([] List(Integer))) :> Integer =>
 	getElement(values length(other))`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	// Schärfere Gegenprobe: Der Rückgabetyp Integer ohne Empty muss scheitern. Die Quelle ist nur
 	// über den Typ gleich (List(Integer)), nicht dieselbe Liste: Ist other länger, liefert
@@ -7844,7 +7901,7 @@ f = (a: History) :> Integer =>
 	getElement(values length(values))`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([
+		expect(getCheckErrors(parsed)).to.deep.equal([
 			{
 				code: ErrorCode.argumentTypeMismatch,
 				message: 'Argument type mismatch.\nInvalid value for parameter \'index\'\n  Can not assign 0 to GreaterInteger(0).',
@@ -7867,7 +7924,7 @@ f = (values: List(Integer)) :> Integer =>
 	alias(values)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	// length deklariert seinen Rückgabetyp über LengthOf(TypeOf(values)) und hat keinen
 	// Namens-Sonderfall im Checker. Nur deshalb entsteht der lengthOf-Knoten auch hinter einem
@@ -7879,7 +7936,7 @@ f = (values: List(Integer)) :> Integer =>
 	getElement(values len(values))`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	// setElement deklariert nur :> List(Any) und bekommt seine Präzision ausschließlich aus dem
 	// Namens-Sonderfall setElementFromTypes. Hinter einem Alias trifft der nicht mehr, und
@@ -7891,7 +7948,7 @@ f = (values: List(Integer)) :> List(Integer) =>
 	se(values 1 §kaputt§)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		const messages = (parsed.checked?.errors ?? []).map(error => error.message).join('\n');
+		const messages = (getCheckErrors(parsed) ?? []).map(error => error.message).join('\n');
 		expect(messages).to.include('Can not assign §kaputt§ to Integer.',
 			'Ein Text an einer List(Integer)-Position muss auch hinter einem Alias auffallen');
 	});
@@ -7904,7 +7961,7 @@ f = (values: List(Integer)) :> List(Integer) =>
 x: [1 5] = se([1 §a§] 2 5)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	// Bug: setElement liefert innerhalb der eigenen Funktionsdefinition (also ohne konkreten
 	// Aufrufkontext) ein ungefaltetes WithElementAt(...) - Source und Index sind ja gerade erst
@@ -7925,7 +7982,7 @@ f = (row: List(Integer) index: PositiveInteger value: Integer) :> List(Integer) 
 	useRow(newRow)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	// Bug: dasselbe Muster wie bei withElementAt, diesmal bei Concat. Innerhalb der eigenen
 	// Funktionsdefinition ist chain noch der eigene, offene Parameter (parameterReference) -
@@ -7948,7 +8005,7 @@ f = (chain: Or([] List(Integer)) value: Integer) :> List(Integer) =>
 	useChain(newChain)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	// Dasselbe Muster wie bei Concat, diesmal bei MapElements. Solange cards der eigene, offene
 	// Parameter ist, bleibt der Knoten stehen. checkAssignability muss ihn deshalb auch auf der
@@ -7960,7 +8017,7 @@ f = (cards: List(Integer)) =>
 	g(cards.map((value: Integer index: Integer) => value))`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	// Bug: Innerhalb der Funktion ist state ein offener Parameter, state/boards.map(...) bleibt
 	// deshalb als MapElements(...) stehen. Der Positionszugriff first(state2) → state/boards/1
@@ -7978,7 +8035,7 @@ source: State = [boards = [[x = 1] [x = 2]]]
 _ = f(source)`;
 		const parsed = parseCode(code, 'dummy.test.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 		const type = getTypeInfo(parsed.checkResult!, parsed.checked?.expressions?.at(-1))?.type;
 		expect(type && typeToString(type, 0, 3)).to.equal('Board');
 	});
@@ -7989,7 +8046,7 @@ _ = f(source)`;
 		const code = `f = (g: () :> Integer) => g()`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 		const type = getTypeInfo(parsed.checkResult!, parsed.checked?.expressions?.at(-1))?.type;
 		expect(type && typeToString(toDisplayType(type), 0, 3)).to.equal('(g: () :> Integer) :> Integer');
 	});
@@ -8005,7 +8062,7 @@ x = y ?
 	() => (a) => a`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 
 		// Prüfe, dass der Rückgabetyp des Branchings kein 'or' Typ ist
 		const definition = parsed.checked?.expressions?.[1] as ParseSingleDefinition;
@@ -8024,7 +8081,7 @@ x = y ?
 	[2] => §zwei§`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 
 		const definition = parsed.checked?.expressions?.[1] as ParseSingleDefinition;
 		const type = getTypeInfo(parsed.checkResult!, definition.value)?.type;
@@ -8043,7 +8100,7 @@ x = y ?
 	() => §andere§`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 
 		const definition = parsed.checked?.expressions?.[1] as ParseSingleDefinition;
 		const type = getTypeInfo(parsed.checkResult!, definition.value)?.type;
@@ -8061,7 +8118,7 @@ x = y ?
 	[2] => §zwei§`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 
 		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
 		const valueType = getTypeInfo(parsed.checkResult!, definition.value)?.type;
@@ -8078,7 +8135,7 @@ x = y ?
 	(x: Text y: Text) => 2`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 
 		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
 		const valueType = getTypeInfo(parsed.checkResult!, definition.value)?.type;
@@ -8096,7 +8153,7 @@ x = y ?
 	[Text Text] => 4`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 
 		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
 		const valueType = getTypeInfo(parsed.checkResult!, definition.value)?.type;
@@ -8112,7 +8169,7 @@ x = y ?
 	[2] => §zwei§`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 
 		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
 		const valueType = getTypeInfo(parsed.checkResult!, definition.value)?.type;
@@ -8157,7 +8214,7 @@ x = y ?
 	x`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors.map(error => error.code)).to.deep.equal([ErrorCode.typeNotProven]);
+		expect(getCheckErrors(parsed).map(error => error.code)).to.deep.equal([ErrorCode.typeNotProven]);
 
 		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
 		const functionType = getTypeInfo(parsed.checkResult!, definition.value)?.type;
@@ -8177,7 +8234,7 @@ x = y ?
 	]`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 
 		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
 		const functionType = getTypeInfo(parsed.checkResult!, definition.value)?.type;
@@ -8209,7 +8266,7 @@ x = y ?
 	]`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 
 		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
 		const functionType = getTypeInfo(parsed.checkResult!, definition.value)?.type;
@@ -8333,7 +8390,7 @@ f = (x: Text) :> List(Or(TypeOf(x) Integer)) => [x ...values]`);
 		const parsed = parseCode(code, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 
 		const fnDef = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
 		const fnLiteral = fnDef.value as ParseFunctionLiteral;
@@ -8380,7 +8437,7 @@ c = 1.0`;
 
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		const error = parsed.checked?.errors?.[0];
+		const error = getCheckErrors(parsed)[0];
 
 		expect(error?.message).to.include('# and 15 more fields',
 			`Zieltyp sollte nach maxFieldsInTypeDump gekuerzt sein:\n${error?.message}`);
@@ -8398,7 +8455,7 @@ c = 1.0`;
 x: T = [a = 1]`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		const messages = parsed.checked?.errors.map(error => error.message);
+		const messages = getCheckErrors(parsed).map(error => error.message);
 		expect(messages).to.deep.equal([
 			'Definition type mismatch.\nCan not assign [a: 1] to T.\n  Missing fields: \'b\', \'c\'.',
 		]);
@@ -8428,7 +8485,7 @@ Outer = [inner: Inner]
 x: Outer = [inner = [a = §wrong§]]`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		const messages = parsed.checked?.errors.map(error => error.message);
+		const messages = getCheckErrors(parsed).map(error => error.message);
 		expect(messages).to.deep.equal([
 			[
 				'Definition type mismatch.',
@@ -8453,7 +8510,7 @@ x: Outer = [inner = [a = §wrong§]]`;
 x: Inner = [a = []]`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		const messages = parsed.checked?.errors.map(error => error.message);
+		const messages = getCheckErrors(parsed).map(error => error.message);
 		expect(messages).to.deep.equal([
 			[
 				'Definition type mismatch.',
@@ -8474,7 +8531,7 @@ x: Inner = [a = []]`;
 		const code = 'x: [Integer Integer Integer] = [1 §wrong§ 3]';
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([
+		expect(getCheckErrors(parsed)).to.deep.equal([
 			{
 				code: ErrorCode.definitionTypeMismatch,
 				message: 'Definition type mismatch.\nCan not assign §wrong§ to Integer.',
@@ -8493,7 +8550,7 @@ x: Inner = [a = []]`;
 _ = f(1 0)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([
+		expect(getCheckErrors(parsed)).to.deep.equal([
 			{
 				code: ErrorCode.argumentTypeMismatch,
 				message: 'Argument type mismatch.\nInvalid value for parameter \'b\'\n  Can not assign 0 to GreaterInteger(0).',
@@ -8512,7 +8569,7 @@ _ = f(1 0)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
-		const errors = parsed.checked?.errors ?? [];
+		const errors = getCheckErrors(parsed) ?? [];
 		expect(errors).to.have.length(1);
 		const error = errors[0]!;
 		const rows = code.split('\n');
@@ -8549,7 +8606,7 @@ f = (cards: List(Integer)) =>
 	g(cards.map((value: Integer index: Integer) => value))`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		const error = parsed.checked?.errors[0];
+		const error = getCheckErrors(parsed)[0];
 		expect(error?.code).to.equal(ErrorCode.argumentTypeMismatch);
 		expect([error?.startColumnIndex, error?.endColumnIndex]).to.deep.equal([3, 54]);
 	});
@@ -8567,7 +8624,7 @@ f = (cards: List(Integer)) =>
 ]`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		const error = parsed.checked?.errors?.[0];
+		const error = getCheckErrors(parsed)[0];
 
 		// Nach dem Fix: erste Zeile nach "Definition type mismatch." sollte mit
 		// "Invalid value for field" anfangen, nicht "Can not assign newGameState"
@@ -8589,7 +8646,7 @@ newGameState: GameState = [
 ]`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		const error = parsed.checked?.errors?.[0];
+		const error = getCheckErrors(parsed)[0];
 
 		expect(error?.message).not.to.include('newGameState to GameState',
 			`Definitionsname darf nicht als Typ auf der linken Seite erscheinen: ${error?.message}`);
@@ -8607,7 +8664,7 @@ newGameState: GameState = [
 	x`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		const error = parsed.checked?.errors?.[0];
+		const error = getCheckErrors(parsed)[0];
 		expect(error?.message).to.include('Can not assign List(Text) to List(Integer).',
 			`Element-Fehler sollte mit dem umschliessenden List-Typ-Paar eingeleitet werden: ${error?.message}`);
 	});
@@ -8626,7 +8683,7 @@ newGameState: GameState = [
 	x`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		const error = parsed.checked?.errors?.[0];
+		const error = getCheckErrors(parsed)[0];
 
 		expect(error?.message).to.include('Or(Empty List(Integer))',
 			`Der volle Or-Zieltyp sollte sichtbar bleiben: ${error?.message}`);
@@ -8643,7 +8700,7 @@ newGameState: GameState = [
 	]`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 
 		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
 		const functionType = getTypeInfo(parsed.checkResult!, definition.value)?.type;
@@ -8668,7 +8725,7 @@ f = (source: T) => [
 ]`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 
 		const definition = parsed.checked?.expressions?.[1] as ParseSingleDefinition;
 		const type = getTypeInfo(parsed.checkResult!, definition.value)?.type;
@@ -8708,7 +8765,7 @@ f = (source: T) => [
 TargetType = [...SourceType z: Boolean]`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 
 		const targetDef = parsed.checked?.expressions?.[1] as ParseSingleDefinition;
 		const targetType = getTypeInfo(parsed.checkResult!, targetDef.value)?.type;
@@ -8728,7 +8785,7 @@ Target = [
 		const parsed = parseCode(code, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 
 		const targetDef = parsed.checked?.expressions?.[1] as ParseSingleDefinition;
 		const targetType = getTypeInfo(parsed.checkResult!, targetDef.value)?.type;
@@ -8748,7 +8805,7 @@ Target = [
 		const parsed = parseCode(code, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 
 		const targetDef = parsed.checked?.expressions?.[1] as ParseSingleDefinition;
 		const targetType = getTypeInfo(parsed.checkResult!, targetDef.value)?.type;
@@ -8762,7 +8819,7 @@ Target = [
 		const parsed = parseCode(`${definitions}\nTarget = [a: ${fieldType}]`, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 
 		const expressions = parsed.checked?.expressions ?? [];
 		const targetDef = expressions[expressions.length - 1] as ParseSingleDefinition;
@@ -8792,7 +8849,7 @@ Target = [
 		const parsed = parseCode(code, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 
 		const treeDef = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
 		const treeType = getTypeInfo(parsed.checkResult!, treeDef.value)?.type;
@@ -8808,8 +8865,8 @@ Target = [
 		const parsed = parseCode(code, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.have.lengthOf(1);
-		expect(parsed.checked?.errors[0]?.message).to.equal(
+		expect(getCheckErrors(parsed)).to.have.lengthOf(1);
+		expect(getCheckErrors(parsed)[0]?.message).to.equal(
 			'Circular type definition \'Bad\'. A type can only refer to itself through a field, list, tuple, stream or function.');
 	});
 	it('Verzweigung über einen Typ, der sich ohne Datenebene selbst nennt', () => {
@@ -8836,7 +8893,7 @@ g = (t: Tree2) => f(t)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	// Dieselbe Zyklusfalle auf dem zweiten Vergleichspfad: createNormalizedUnionType dedupliziert
 	// über typeEquals, und das steigt bei zwei rekursiven Choices genauso im Kreis ab. Eigener
@@ -8855,7 +8912,7 @@ Both = Or(Tree Tree2)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	// Die Besuchsmenge deckt nur Zyklen ab; eine sehr tiefe, nicht zyklische Verschachtelung läuft
 	// an ihr vorbei und kippt irgendwann in den Stack Overflow (gemessen: ab rund 4000 Ebenen,
@@ -8877,7 +8934,7 @@ Both = Or(Tree Tree2)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors.map(error => error.code)).to.deep.equal([ErrorCode.typeNotProven]);
+		expect(getCheckErrors(parsed).map(error => error.code)).to.deep.equal([ErrorCode.typeNotProven]);
 	});
 	// Präfix-Argument eines Methodenaufrufs im Funktionsrumpf: `values` ist dort ein
 	// parameterReference, wird aber eager über upperBoundOf auf den deklarierten Typ
@@ -8939,8 +8996,8 @@ getEffect = (values: List(Any) trigger: PendingTrigger) =>
 		const parsed = parseCode(code, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.have.lengthOf(1);
-		expect(parsed.checked?.errors[0]?.message).to.equal(
+		expect(getCheckErrors(parsed)).to.have.lengthOf(1);
+		expect(getCheckErrors(parsed)[0]?.message).to.equal(
 			'Argument type mismatch.\nInvalid value for parameter \'index\'\n  Can not assign Integer to GreaterInteger(0).');
 	});
 	// Gegenstück zu 'core-lib parses without errors' für die Checker Stufe.
@@ -8950,7 +9007,7 @@ getEffect = (values: List(Any) trigger: PendingTrigger) =>
 	it('core-lib checks without errors', () => {
 		const parsed = parseFile(coreLibPath);
 		checkTypes(parsed, {});
-		expect(parsed.checked!.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 
 	function getNativeFieldsTypeOf(code: string): ReturnType<typeof getNativeFieldsType> {
@@ -9079,24 +9136,24 @@ outer = (tree: Tree) => () => [tree].map((value) => value)`)).to.equal('unknown'
 				expression.type === 'definition' && expression.name.name === 'imported')
 			?.value)?.type;
 		expect(asFunctionType(type)?.purity).to.equal('pure');
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	// In TypeScript ist das Verdecken erlaubt, und den Namen eines Parameters sieht JUL nur in der Signatur.
 	it('ein TypeScript-Parameter darf wie ein Name der core-lib heißen', () => {
 		const parsed = parseCode('export function fail(error: string): string { return error; }', 'imported.ts');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	it('eine TypeScript-Funktion darf wie ein Name der core-lib heißen', () => {
 		const parsed = parseCode('export function add(a: number, b: number): number { return a + b; }', 'imported.ts');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	// Der Dummy-Rumpf ruft selbst native(Any) auf und darf den Parameter nicht treffen.
 	it('ein TypeScript-Parameter namens native ändert den Rückgabetyp nicht', () => {
 		const parsed = parseCode('export function f(native: string) { return native; }', 'imported.ts');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
 		const type = getTypeInfo(parsed.checkResult!, definition.value)!.type;
 		expect(typeToString(type, 0, 3)).to.equal('(native: Text) ~> Any');
@@ -9106,13 +9163,13 @@ outer = (tree: Tree) => () => [tree].map((value) => value)`)).to.equal('unknown'
 	it('JUL5101: -> mit beweisbar unreinem Rumpf wird gemeldet', () => {
 		const parsed = parseCode('f = () -> Any => log()', 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.have.lengthOf(1);
-		expect(parsed.checked?.errors?.[0]?.code).to.equal(ErrorCode.purityMismatch);
+		expect(getCheckErrors(parsed)).to.have.lengthOf(1);
+		expect(getCheckErrors(parsed)[0]?.code).to.equal(ErrorCode.purityMismatch);
 	});
 	it('JUL5101: -> über einem unentscheidbaren Rumpf meldet nichts', () => {
 		const parsed = parseCode('outer = (cb: () :> Any) => () -> Any => cb()', 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	it('JUL5101: der Fehler steht an der Aufrufstelle, nicht an der ganzen Funktion', () => {
 		const code = `f = () -> Any =>
@@ -9120,7 +9177,7 @@ outer = (tree: Tree) => () => [tree].map((value) => value)`)).to.equal('unknown'
 	log()`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		const error = parsed.checked?.errors?.find(e => e.code === ErrorCode.purityMismatch);
+		const error = getCheckErrors(parsed).find(e => e.code === ErrorCode.purityMismatch);
 		expect(error).to.not.equal(undefined);
 		// Die Funktion selbst spannt Zeile 0-2 auf - steht der Fehler an "log()" (Zeile 2), nicht
 		// an der ganzen Funktion (die bei Zeile 0 begänne), ist die Position korrekt verengt.
@@ -9792,7 +9849,7 @@ describe('constant folding', () => {
 		const parsed = parseCode(code, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.deep.equal([]);
+		expect(getCheckErrors(parsed)).to.deep.equal([]);
 		const expressions = parsed.checked?.expressions ?? [];
 		const last = expressions[expressions.length - 1] as ParseSingleDefinition;
 		const type = getTypeInfo(parsed.checkResult!, last.value)?.type;
@@ -9805,7 +9862,7 @@ describe('constant folding', () => {
 	const expectLastTypeDespiteErrors = reportAtCaller((code: string, errorCode: ErrorCode, expectedType: string) => {
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors.map(error => error.code)).to.deep.equal([errorCode]);
+		expect(getCheckErrors(parsed).map(error => error.code)).to.deep.equal([errorCode]);
 		const last = parsed.checked!.expressions!.at(-1) as ParseSingleDefinition;
 		expect(typeToString(getTypeInfo(parsed.checkResult!, last.value)!.type, 0, 5)).to.equal(expectedType);
 	});
@@ -9856,10 +9913,10 @@ r = f(1)`, ErrorCode.argumentTypeMismatch, '2');
 	});
 	// Ein Dictionary ordnet nach den Parameternamen, in Parameterreihenfolge.
 	it('benannte Argumente werden gefaltet', () => {
-		expect(typeOfLastDefinition('r = subtract(minuend = 5 subtrahend = 3)')).to.equal('2');
+		expect(typeOfLastDefinition('r = floatToInteger(value = 2.5f rounding = §down§)')).to.equal('2');
 	});
-	it('benannte Argumente mit Prefixargument werden gefaltet', () => {
-		expect(typeOfLastDefinition('r = 5.subtract(subtrahend = 3)')).to.equal('2');
+	it('ein benanntes Argument hinter einem ohne Namen wird gefaltet', () => {
+		expect(typeOfLastDefinition('r = floatToInteger(2.5f rounding = §down§)')).to.equal('2');
 	});
 	it('benannte Argumente einer Nutzerfunktion werden gefaltet', () => {
 		expect(typeOfLastDefinition(`f = (a: Integer b: Integer) => subtract(a b)
@@ -9897,7 +9954,7 @@ R = TypeOf(f)/ReturnType`)).to.equal('TypeOf(Or(Text Empty))');
 		const parsed = parseCode('f = (e: Error) => e/nachricht', 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors.map(error => error.code)).to.deep.equal([ErrorCode.dereferenceFailed]);
+		expect(getCheckErrors(parsed).map(error => error.code)).to.deep.equal([ErrorCode.dereferenceFailed]);
 	});
 	it('slice faltet zu einem präzisen Tuple statt Or(Empty ...)', () => {
 		expect(typeOfLastDefinition('r = [1 2 3].slice(2)')).to.equal('[2 3]');
@@ -9989,7 +10046,7 @@ R = TypeOf(f)/ReturnType`)).to.equal('TypeOf(Or(Text Empty))');
 		const parsed = parseCode('r = floatToInteger(§abc§ §down§)', 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.have.lengthOf(1);
+		expect(getCheckErrors(parsed)).to.have.lengthOf(1);
 		const def = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
 		const type = getTypeInfo(parsed.checkResult!, def.value)?.type;
 		expect(type && upperBoundToString(type, 0, 5)).to.equal('Integer');
@@ -10095,8 +10152,8 @@ r = spin(0)`)).to.equal('Any');
 		const parsed = parseCode('factor = 99\nf = (factor: Integer) => factor.multiply(2)\nr = f(4)', 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors).to.have.lengthOf(1);
-		expect(parsed.checked?.errors?.[0]?.code).to.equal(ErrorCode.alreadyDefinedInUpperScope);
+		expect(getCheckErrors(parsed)).to.have.lengthOf(1);
+		expect(getCheckErrors(parsed)[0]?.code).to.equal(ErrorCode.alreadyDefinedInUpperScope);
 	});
 
 	// Aufrufe derselben Funktion werden beim Falten gemerkt. Der Schlüssel muss alle Argumente
@@ -10271,7 +10328,7 @@ describe('bedingte Typen', () => {
 		errors?: { code: ErrorCode; startRowIndex: number; startColumnIndex: number; }[];
 	} = {}) => {
 		const parsed = check(code);
-		expect(parsed.checked?.errors?.map(error => ({
+		expect(getCheckErrors(parsed).map(error => ({
 			code: error.code,
 			startRowIndex: error.startRowIndex,
 			startColumnIndex: error.startColumnIndex,
@@ -10426,8 +10483,7 @@ describe('bedingte Typen', () => {
 	// Bei m < 0 senkt jedes weitere Element die Summe, sie ist nach unten offen.
 	it('K29 add über Spread einer List mit negativer Grenze', () => expectConditional('h = (xs: List(And(Integer GreaterInteger(-3)))) => add(...xs)', { returnType: 'Integer' }));
 	// Benannte Argumente stehen für dieselben Operanden wie positionale.
-	it('K30 benannte Argumente', () => expectConditional('h = (x: Integer y: Integer) => subtract(minuend = x subtrahend = y)', { returnType: 'Integer' }));
-	it('K31 Empfänger und benanntes Argument', () => expectConditional('h = (x: Integer y: Integer) => x.subtract(subtrahend = y)', { returnType: 'Integer' }));
+	it('K30 range nennt beide Grenzen', () => expectConditional('h = (a: PositiveInteger) => range(a 9)', { returnType: 'Or(Empty List(Or(9 And(PositiveInteger LessInteger(9)))))' }));
 	it('K11 ohne Argumente', () => {
 		expectConditional('r = add()', {
 			errors: [{ code: ErrorCode.argumentTypeMismatch, startRowIndex: 0, startColumnIndex: 4 }],
@@ -10450,7 +10506,7 @@ describe('bedingte Typen', () => {
 
 	// Beim Tippen: Ein Typ-Branching ohne Zweige wirft nicht und meldet dasselbe wie ein Branching ohne Zweige.
 	it('E4 unvollständig', () => {
-		const errorCodes = (code: string) => check(code).checked?.errors?.map(error => error.code);
+		const errorCodes = (code: string) => getCheckErrors(check(code)).map(error => error.code);
 		expect(errorCodes('F = (a: Integer)\n\t->\n\t\ta :?'))
 			.to.deep.equal(errorCodes('F = (a: Integer)\n\t->\n\t\ta ?'));
 	});
@@ -10667,7 +10723,7 @@ describe('Typguard einer Definition', () => {
 	const getErrorCodes = (code: string): ErrorCode[] => {
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		return parsed.checked!.errors.map(error => error.code);
+		return getCheckErrors(parsed).map(error => error.code);
 	};
 	it('dynamischer Zugriff nutzt den Typguard', () => {
 		expect(getErrorCodes(`d: Dictionary(Integer) = [x = 1 y = 2]
@@ -10998,7 +11054,7 @@ describe('testProperty builtin', () => {
 	const expectErrors = reportAtCaller((code: string, expected: [ErrorCode, string, number, number][], filePath: string = 'dummy.test.jul') => {
 		const parsed = parseCode(code, filePath);
 		checkTypes(parsed, {});
-		expect(parsed.checked!.errors.map(error => [error.code, error.message, error.startRowIndex, error.startColumnIndex])).to.deep.equal(expected);
+		expect(getCheckErrors(parsed).map(error => [error.code, error.message, error.startRowIndex, error.startColumnIndex])).to.deep.equal(expected);
 	});
 	it('ein Callback mit erzeugbaren Parametern ist erlaubt', () => {
 		expectErrors('testProperty(§a§ (a: Integer b: Or([] List(Text))) => assert(§m§ equal(a b)))', []);
@@ -11021,7 +11077,7 @@ describe('testProperty builtin', () => {
 	it('0 Fälle sind nicht erlaubt', () => {
 		const parsed = parseCode('testProperty(§a§ (a: Integer) => assert(§m§ equal(a 1)) [cases = 0])', 'dummy.test.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked!.errors.map(error => error.code)).to.deep.equal([ErrorCode.argumentTypeMismatch]);
+		expect(getCheckErrors(parsed).map(error => error.code)).to.deep.equal([ErrorCode.argumentTypeMismatch]);
 	});
 	it('außerhalb einer Testdatei', () => {
 		expectErrors('testProperty(§a§ (a: Integer) => [])', [[ErrorCode.testOutsideTestFile, `'testProperty' is only allowed in *.test.jul files.`, 0, 0]], 'dummy.jul');
@@ -11088,14 +11144,14 @@ describe('Fehler bei unknown', () => {
 	const unknownMessages = (code: string, filePath = 'dummy.jul'): string[] => {
 		const parsed = parseCode(code, filePath);
 		checkTypes(parsed, {});
-		return parsed.checked!.errors
+		return getCheckErrors(parsed)
 			.filter(error => error.code === ErrorCode.typeNotProven)
 			.map(error => error.message);
 	};
 	const errorCodes = (code: string): ErrorCode[] => {
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		return parsed.checked!.errors.map(error => error.code);
+		return getCheckErrors(parsed).map(error => error.code);
 	};
 	// Bug: Gegen die Schranken aufgelöst passt y (Integer) auf TypeOf(x) (Integer), der Aufruf ging
 	// still durch. g(1 2 (a: 1) => a) übergibt dem Callback aber 2. Die Schranke von y passt nicht für
@@ -11103,7 +11159,7 @@ describe('Fehler bei unknown', () => {
 	it('argument-other-parameter-against-open-parameter-type-is-error', () => {
 		const parsed = parseCode(`g = (x: Integer y: Integer f: (a: TypeOf(x)) :> Any) => f(y)`, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked!.errors.map(error => error.code)).to.deep.equal([ErrorCode.argumentTypeMismatch]);
+		expect(getCheckErrors(parsed).map(error => error.code)).to.deep.equal([ErrorCode.argumentTypeMismatch]);
 	});
 	// Als Empfänger gilt dasselbe wie als Argument: x ist für jeden Aufrufer x.
 	it('receiver-parameter-against-its-own-type-is-no-error', () => {
@@ -11502,7 +11558,7 @@ g = (numbers: List(Integer)) :> Or([] List(Integer)) => tail(numbers)`)).to.deep
 	const callOfAnyPositions = (code: string): number[] => {
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		return parsed.checked!.errors
+		return getCheckErrors(parsed)
 			.filter(error => error.code === ErrorCode.callOfAny)
 			.map(error => error.startColumnIndex);
 	};
@@ -11905,7 +11961,7 @@ describe('Index innerhalb der Länge als Parametertyp', () => {
 		const parsed = parseCode(code, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
-		return parsed.checked!.errors;
+		return getCheckErrors(parsed);
 	};
 	const expectCodes = reportAtCaller((code: string, errorCodes: ErrorCode[]) => {
 		expect(checkCode(replace + code).map(error => error.code)).to.deep.equal(errorCodes);
@@ -12040,7 +12096,7 @@ describe('setElement verlangt einen Index in der Liste', () => {
 		const parsed = parseCode(code, 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
-		expect(parsed.checked!.errors.map(error => error.code)).to.deep.equal(errorCodes);
+		expect(getCheckErrors(parsed).map(error => error.code)).to.deep.equal(errorCodes);
 	});
 	it('ein Index hinter dem Ende eines Tupels ist ein Fehler', () => {
 		expectCodes('x = [1 2].setElement(3 5)', [ErrorCode.argumentTypeMismatch]);
@@ -12173,7 +12229,7 @@ describe('Element gegen Elementtyp', () => {
 	it('ein nicht beweisbarer Typ wird mit Namen gemeldet, nicht mit seiner Schranke', () => {
 		const parsed = parseCode('f = (xs: List(Integer)) :> TypeOf(xs/1) => lastElement(xs)', 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors.map(error => error.message)).to.deep.equal([
+		expect(getCheckErrors(parsed).map(error => error.message)).to.deep.equal([
 			'Return type can not be verified.\nCan not prove that TypeOf(xs)/LengthOf(TypeOf(xs)) is assignable to TypeOf(xs)/1.',
 		]);
 	});
@@ -12191,7 +12247,7 @@ describe('Identität eines Werts mit Typ-Platzhalter', () => {
 	const getErrorCodes = (code: string): ErrorCode[] => {
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		return parsed.checked!.errors.map(error => error.code);
+		return getCheckErrors(parsed).map(error => error.code);
 	};
 	it('zwei Ergebnisse haben nicht dieselbe Länge', () => {
 		expect(getErrorCodes(`f = (values: List(List(Integer))) =>
@@ -12381,7 +12437,7 @@ describe('Hinweis branchingFallback', () => {
 	const getFallbackHints = (code: string, enabled = true): CompilerError[] => {
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {}, { reportBranchingFallback: enabled });
-		return parsed.checked!.errors.filter(error => error.code === ErrorCode.branchingFallback);
+		return getCheckErrors(parsed).filter(error => error.code === ErrorCode.branchingFallback);
 	};
 	const expectFallbackMessages = reportAtCaller((code: string, messages: string[]) => {
 		expect(getFallbackHints(code).map(error => error.message)).to.deep.equal(messages);
@@ -12452,7 +12508,7 @@ f = (value: Integer) :> Integer =>
 	const getIgnoreCodes = (code: string, enabled: boolean): ErrorCode[] => {
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {}, { reportBranchingFallback: enabled });
-		return parsed.checked!.errors
+		return getCheckErrors(parsed)
 			.map(error => error.code)
 			.filter(errorCode => errorCode === ErrorCode.branchingFallback
 				|| errorCode === ErrorCode.unusedIgnoreComment
@@ -12566,7 +12622,7 @@ f = (values: List(Integer) index: PositiveInteger) =>
 		[values.length().add(1)] => 0
 		() => g(index)`, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked!.errors.map(error => error.code)).to.deep.equal([ErrorCode.typeNotProven]);
+		expect(getCheckErrors(parsed).map(error => error.code)).to.deep.equal([ErrorCode.typeNotProven]);
 	});
 	it('eine Länge plus Konstante macht das branching nicht vollständig', () => {
 		expectResolvedReturnType(`f = (values: List(Integer) index: PositiveInteger) =>
@@ -12584,7 +12640,7 @@ describe('Warnung ineffectiveNot', () => {
 	const getWarnings = (code: string): CompilerError[] => {
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		return parsed.checked!.errors.filter(error => error.code === ErrorCode.ineffectiveNot);
+		return getCheckErrors(parsed).filter(error => error.code === ErrorCode.ineffectiveNot);
 	};
 	// 0.5 ist eine Fraction, kein Float: das Not nimmt aus Float nichts heraus
 	it('Not einer Fraction neben Float', () => {
@@ -12630,7 +12686,7 @@ describe('Aufruf über einen Alias auf einen Funktionstyp', () => {
 	const getErrorCodes = (code: string): ErrorCode[] => {
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		return parsed.checked!.errors.map(error => error.code);
+		return getCheckErrors(parsed).map(error => error.code);
 	};
 	it('Parameter: der Aufruf hat den Rückgabetyp des Alias', () => {
 		expectErrorCodes(`Search = (nodeState: Integer) :> Integer
@@ -12688,7 +12744,7 @@ describe('Aufruf über einen Platzhalter', () => {
 	const getErrorCodes = (code: string): ErrorCode[] => {
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
-		return parsed.checked!.errors.map(error => error.code);
+		return getCheckErrors(parsed).map(error => error.code);
 	};
 	it('das Ergebnis passt auf den Rückgabetyp des Arguments', () => {
 		expect(getErrorCodes(`f = (read: (input: Any) :> Any) =>
@@ -13124,7 +13180,7 @@ describe('crash', () => {
 		[[]] => §keine Karte§
 		[Card] => card`, 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors.map(error => error.code)).to.deep.equal([ErrorCode.returnTypeMismatch]);
+		expect(getCheckErrors(parsed).map(error => error.code)).to.deep.equal([ErrorCode.returnTypeMismatch]);
 	});
 	// Der Aufruf ist rein und seine Argumente sind konstant, gefaltet wird er trotzdem nicht: Es gibt keinen Wert.
 	it('ein Aufruf mit konstanten Argumenten bleibt Never', () => {
@@ -13140,7 +13196,7 @@ x = f([])`, 'Integer');
 	it('die Meldung ist ein Text', () => {
 		const parsed = parseCode('x = () => crash(1)', 'dummy.jul');
 		checkTypes(parsed, {});
-		expect(parsed.checked?.errors.map(error => error.code)).to.deep.equal([ErrorCode.argumentTypeMismatch]);
+		expect(getCheckErrors(parsed).map(error => error.code)).to.deep.equal([ErrorCode.argumentTypeMismatch]);
 	});
 });
 

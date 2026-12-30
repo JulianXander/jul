@@ -12,7 +12,7 @@ import {
 	SymbolTable,
 	TypeInfo,
 } from 'jul-compiler/out/syntax-tree.js';
-import { findSymbolInScopesWithBuiltIns, getScopeSymbolTypeInfo, ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
+import { findSymbolInScopesWithBuiltIns, getParameterOfArgument, getScopeSymbolTypeInfo, ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
 import { getFieldSymbolsFromDictionaryType } from 'jul-compiler/out/checker/reference-index.js';
 import { getDeclaredResolvedType, getDeclaredType, getResolvedType } from './util.js';
 
@@ -25,10 +25,16 @@ import { getDeclaredResolvedType, getDeclaredType, getResolvedType } from './uti
  * Der Pfad in import(§...§).
  */
 export function isImportPath(expression: PositionedExpression | undefined): boolean {
-	return expression?.type === 'text'
-		&& expression.parent?.type === 'list'
-		&& !!expression.parent.parent
-		&& isImportFunctionCall(expression.parent.parent);
+	if (expression?.type !== 'text') {
+		return false;
+	}
+	const argument = expression.parent?.type === 'namedArgument'
+		? expression.parent
+		: expression;
+	const call = argument.parent?.type === 'arguments'
+		? argument.parent.parent
+		: undefined;
+	return !!call && isImportFunctionCall(call);
 }
 
 /**
@@ -219,6 +225,15 @@ export function getRawSymbolDefinition(
 					const foundSymbol = sourceType && getSymbolFromDictionaryType(sourceType, name);
 					return foundSymbol;
 				}
+				case 'namedArgument': {
+					const parameter = getParameterOfArgument(checkResult, parent);
+					return parameter && {
+						name: name,
+						isBuiltIn: false,
+						symbol: parameter.symbol,
+						filePath: parameter.filePath,
+					};
+				}
 				case 'singleDictionaryField':
 				case 'singleDictionaryTypeField': {
 					const declaredParentType = getDeclaredResolvedType(checkResult, parent.parent!);
@@ -234,6 +249,8 @@ export function getRawSymbolDefinition(
 				}
 			}
 		}
+		case 'arguments':
+		case 'namedArgument':
 		case 'binding':
 		case 'data':
 		case 'branching':

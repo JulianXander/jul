@@ -1,10 +1,10 @@
-import { getFileCheckResult, getCalledFunctionType, getTypeInfo } from 'jul-compiler/out/checker/check-result.js';
+import { CheckResult, getFileCheckResult, getCalledFunctionType, getTypeInfo } from 'jul-compiler/out/checker/check-result.js';
 import { MarkupContent } from 'vscode-languageserver-types';
 import { ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
 import { toDisplayType, typeToString } from 'jul-compiler/out/checker/type-algebra.js';
 import { ParseBranching, ParsedFile, PositionedExpression, TypeInfo } from 'jul-compiler/out/syntax-tree.js';
 import { findExpressionInParsedFile, getSymbolDefinition, getSymbolInfoTypeInfo } from './symbol-lookup.js';
-import { getDeclaredType } from './util.js';
+import { getDeclaredType, getResolvedType } from './util.js';
 
 export function getHover(
 	parsedFile: ParsedFile,
@@ -44,11 +44,28 @@ export function getHover(
 		return getTypeMarkdown(typeInfo, symbol.description);
 	}
 
-	const declaredType = getDeclaredType(checkResult, expression);
-	if (declaredType) {
-		return getTypeMarkdown(declaredType, undefined);
+	const typeInfo = getNamedParameterType(checkResult, expression) ?? getDeclaredType(checkResult, expression);
+	return typeInfo && getTypeMarkdown(typeInfo, undefined);
+}
+
+/**
+ * Der Typ des Parameters, den der Name eines Arguments meint. Die Funktion hat dazu kein Symbol, wenn sie kein
+ * Literal im Quelltext hat, das gilt für jedes Builtin.
+ */
+function getNamedParameterType(checkResult: CheckResult, expression: PositionedExpression): TypeInfo | undefined {
+	const argument = expression.parent;
+	const call = argument?.type === 'namedArgument' && argument.name === expression
+		? argument.parent?.parent
+		: undefined;
+	const functionType = call?.type === 'functionCall'
+		? getCalledFunctionType(checkResult, call)
+		: undefined;
+	const paramsType = functionType && getResolvedType({ type: functionType.ParamsType });
+	if (expression.type !== 'name' || paramsType?.julType !== 'parameters') {
+		return undefined;
 	}
-	return undefined;
+	const type = paramsType.singleNames.find(parameter => parameter.name === expression.name)?.type;
+	return type && { type: type };
 }
 
 //#region Branching als Anweisung

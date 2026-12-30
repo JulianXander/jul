@@ -3,7 +3,7 @@ read = (value: Integer) :> Integer =>
 	value
 Point = [x: Integer y: Integer]
 createPoint = (x: Integer y: Integer) :> Point => [x = x y = y]
-point = createPoint(read(1) 2)
+point = createPoint(read(1) y = 2)
 log(point point/x point.equal([y = 2 x = 1]) point.equal([y = 3 x = 1]))
 moved = [...point y = 5]
 log(moved [z = 0 ...point])
@@ -24,7 +24,7 @@ show([name = §B§ note = §n§])
 log(horizontal vertical)
 dictionary: Dictionary(Integer) = [b = read(1) a = 2]
 log(dictionary.toList() dictionary.getField(§a§) dictionary.getField(§z§) dictionary.hasField(§b§) dictionary.hasField(§z§))
-larger = dictionary.setField(§c§ 3).setField(§a§ 9)
+larger = dictionary.setField(§c§ value = 3).setField(§a§ value = 9)
 log(larger larger.toList() larger.removeField(§b§) dictionary.removeField(§a§).removeField(§b§))
 kindOf = (value: Or([] Integer Text List(Integer) Dictionary(Integer))) =>
 	value ?

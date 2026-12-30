@@ -5,6 +5,8 @@ import {
 	Index,
 	Name,
 	NumberLiteral,
+	ParseArgument,
+	ParseArgumentList,
 	ParseBranching,
 	ParseTypeBranching,
 	ParseDestructuringDefinition,
@@ -1709,7 +1711,7 @@ function simpleExpressionStartParser(
 
 type SimpleExpressionChainLink =
 	| NonNullable<ReturnType<typeof accessKeyParser>['parsed']>
-	| BracketedExpression
+	| ParseArgumentList
 	| NonNullable<ReturnType<typeof infixFunctionArgumentsParser>['parsed']>;
 
 function simpleExpressionBaseParser(
@@ -2285,7 +2287,7 @@ function infixFunctionArgumentsParser(
 	indent: number,
 ): ParserResult<{
 	type: 'infixFunctionArgs',
-	arguments?: BracketedExpression;
+	arguments?: ParseArgumentList;
 	infixFunctionReference?: ParseReference;
 	endRowIndex: number,
 	endColumnIndex: number,
@@ -2306,7 +2308,7 @@ function infixFunctionArgumentsParser(
 	if (functionReferenceResult.errors) {
 		errors.push(...functionReferenceResult.errors);
 	}
-	let args: BracketedExpression | undefined;
+	let args: ParseArgumentList | undefined;
 	if (functionReferenceResult.hasParsed) {
 		endRowIndex = functionReferenceResult.endRowIndex;
 		endColumnIndex = functionReferenceResult.endColumnIndex;
@@ -2364,25 +2366,15 @@ function functionArgumentsParser(
 	startRowIndex: number,
 	startColumnIndex: number,
 	indent: number,
-): ParserResult<BracketedExpression> {
+): ParserResult<ParseArgumentList> {
 	// Die Argumentliste eines Aufrufs ist eine Bindungsstelle und bleibt rund.
 	const result = roundBracketedBaseParser(rows, startRowIndex, startColumnIndex, indent);
 	const parsed = result.parsed;
 	if (!parsed) {
-		return result;
+		return { ...result, parsed: undefined };
 	}
 	const errors = result.errors ?? [];
-	const args = bracketedExpressionToValueExpression(parsed, errors, true);
-	if (args.type === 'dictionaryType') {
-		errors.push({
-			code: ErrorCode.argumentIsFieldType,
-			message: 'An argument is a value, not a type of a field. Write \'name = value\'.',
-			startRowIndex: args.startRowIndex,
-			startColumnIndex: args.startColumnIndex,
-			endRowIndex: args.endRowIndex,
-			endColumnIndex: args.endColumnIndex,
-		});
-	}
+	const args = bindingToArgumentList(parsed as ParseBindingExpression, errors);
 	return {
 		...result,
 		parsed: args,
@@ -2445,15 +2437,15 @@ function findBranchingToken(row: string | undefined, columnIndex: number): Branc
 
 /**
  * Die Argumente vor dem Token: Eine runde Klammer ist die Argumentliste wie beim Aufruf, damit
- * `...` und benannte Argumente gelten. Jeder andere Ausdruck ist genau ein Argument.
+ * `...` gilt. Jeder andere Ausdruck ist genau ein Argument.
  */
-function branchingArguments(expression: SimpleExpression, errors: CompilerError[]): BracketedExpression {
+function branchingArguments(expression: SimpleExpression, errors: CompilerError[]): ParseArgumentList {
 	if (expression.type === 'binding') {
-		return bracketedExpressionToValueExpression(expression, errors, true);
+		return bindingToArgumentList(expression, errors);
 	}
 	const value = baseValueExpressionToValueExpression(expression, errors);
 	return {
-		type: 'list',
+		type: 'arguments',
 		values: [value],
 		startRowIndex: value.startRowIndex,
 		startColumnIndex: value.startColumnIndex,
@@ -2567,7 +2559,7 @@ function branchesParser(
 	columnIndex: number,
 	indent: number,
 	kind: BranchingKind,
-	args: BracketedExpression,
+	args: ParseArgumentList,
 	startRowIndex: number,
 	startColumnIndex: number,
 	headErrors: CompilerError[],
@@ -2609,6 +2601,18 @@ function branchesParser(
 		endColumnIndex: result.endColumnIndex,
 	};
 	const errors = result.errors ?? [];
+	args.values.forEach(argument => {
+		if (argument.type === 'namedArgument') {
+			errors.push({
+				code: ErrorCode.branchingArgumentName,
+				message: 'An argument of a branching has no name, because each branch names its own parameters. Write only the value, or branch over a dictionary: \'[name = value] ?\'.',
+				startRowIndex: argument.startRowIndex,
+				startColumnIndex: argument.startColumnIndex,
+				endRowIndex: argument.endRowIndex,
+				endColumnIndex: argument.endColumnIndex,
+			});
+		}
+	});
 	if (!branches.length) {
 		errors.push({
 			code: ErrorCode.branchingHasNoBranches,
@@ -4373,18 +4377,13 @@ function baseValueExpressionToValueExpression(
 	return baseExpression;
 }
 
-/**
- * @param isFunctionArguments Argumentlisten sind rund geschrieben, ihr Inhalt ist aber
- * eine Kollektion und wird daher wie ein Datenliteral konvertiert.
- */
 function bracketedExpressionToValueExpression(
 	bracketedExpression: ParseBindingExpression | ParseDataExpression,
 	errors: CompilerError[],
-	isFunctionArguments: boolean = false,
 ): BracketedExpression {
 	// Datenliterale werden eckig geschrieben. Der Fehler wird gemeldet, die Konvertierung
 	// läuft trotzdem weiter, damit der Language Server einen brauchbaren Baum behält.
-	if (bracketedExpression.type === 'binding' && !isFunctionArguments) {
+	if (bracketedExpression.type === 'binding') {
 		errors.push({
 			code: ErrorCode.dataLiteralMustUseSquareBrackets,
 			message: 'data literal must use square brackets [ ]',
@@ -4639,6 +4638,69 @@ function bracketedExpressionToValueExpression(
 	return bracketedExpression;
 }
 
+/** Der Inhalt einer runden Klammer als Argumentliste. Jedes Feld ist genau ein Argument, auch ein fehlerhaftes. */
+function bindingToArgumentList(binding: ParseBindingExpression, errors: CompilerError[]): ParseArgumentList {
+	return {
+		type: 'arguments',
+		values: binding.fields.map(field => fieldToArgument(field, errors)),
+		startRowIndex: binding.startRowIndex,
+		startColumnIndex: binding.startColumnIndex,
+		endRowIndex: binding.endRowIndex,
+		endColumnIndex: binding.endColumnIndex,
+	};
+}
+
+function fieldToArgument(field: ParseFieldBase, errors: CompilerError[]): ParseArgument {
+	const { name, typeGuard, startRowIndex, startColumnIndex, endRowIndex, endColumnIndex } = field;
+	const position: Positioned = {
+		startRowIndex: startRowIndex,
+		startColumnIndex: startColumnIndex,
+		endRowIndex: endRowIndex,
+		endColumnIndex: endColumnIndex,
+	};
+	checkOptionalNotAllowed(field, errors);
+	if (typeGuard) {
+		errors.push({
+			code: ErrorCode.argumentIsFieldType,
+			message: 'An argument is a value, not a type of a field. Write \'name = value\'.',
+			...position,
+		});
+	}
+	if (field.spread) {
+		if (field.definition) {
+			errors.push({
+				code: ErrorCode.definitionNotAllowedForSpreadArgument,
+				message: 'A spread argument has no name. Write \'...list\'.',
+				...position,
+			});
+		}
+		return {
+			type: 'spread',
+			value: baseValueExpressionToValueExpression(name, errors),
+			...position,
+		};
+	}
+	if (!field.definition
+		&& !typeGuard) {
+		return baseValueExpressionToValueExpression(name, errors);
+	}
+	errors.push(...getEscapableNameErrors(name));
+	if (field.definition
+		&& !field.assignedValue) {
+		errors.push({
+			code: ErrorCode.assignedValueMissingForNamedArgument,
+			message: 'The value of the argument is missing. Write \'name = value\'.',
+			...position,
+		});
+	}
+	return {
+		type: 'namedArgument',
+		name: name.type === 'reference' ? name.name : name,
+		value: field.assignedValue,
+		...position,
+	};
+}
+
 function getEscapableNameErrors(baseName: ParseValueExpression): CompilerError[] {
 	const errors: CompilerError[] = [];
 	switch (baseName.type) {
@@ -4794,23 +4856,12 @@ export function getPathFromImport(
 	};
 }
 
-export function getPathExpression(importParams: BracketedExpression): ParseListValue | undefined {
-	switch (importParams.type) {
-		case 'dictionary':
-			return importParams.fields[0].value;
-		case 'binding':
-		case 'data':
-		case 'dictionaryType':
-		case 'empty':
-		case 'object':
-			return undefined;
-		case 'list':
-			return importParams.values[0];
-		default: {
-			const assertNever: never = importParams;
-			throw new Error(`Unexpected importParams.type: ${(assertNever as BracketedExpression).type}`);
-		}
-	}
+/** Der Pfad ist das erste Argument, mit oder ohne Namen. */
+export function getPathExpression(importParams: ParseArgumentList): ParseListValue | undefined {
+	const first = importParams.values[0];
+	return first?.type === 'namedArgument'
+		? first.value
+		: first;
 }
 
 export function isImportFunctionCall(expression: PositionedExpression): expression is ParseFunctionCall {

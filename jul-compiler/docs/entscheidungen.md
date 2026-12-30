@@ -10,6 +10,48 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Die Argumentliste ist immer eine Liste, Namen sind Beschriftung (30.12.2026)
+
+- **Angenommen** (umgesetzt, Zuordnung in `parser/argument-binding.ts`). Bisher machten Namen aus der Argumentliste ein Dictionary, und
+  entweder hatten alle Argumente einen Namen oder keines. Jetzt beschriftet ein Name ein Argument. Eines ohne Namen gehört zum nächsten
+  Parameter nach dem vorherigen Argument, ein Name darf Parameter überspringen, aber nicht zurückgehen. Nach der Zuordnung rechnen Checker,
+  `lowering/` und Laufzeit nur noch mit Positionen.
+- **Begründung:** Wegen eines `false` musste der ganze Aufruf Namen tragen, und jede Stelle, die Argumente las, kannte zwei Fälle.
+- **Unbekannter Name:** Fehler, das Argument hat keine Position. Überzählige Argumente ohne Namen bleiben eine Warnung (JUL2500).
+- **Rest-Parameter:** Er bekommt die übrigen Positionen auch neben Namen. Sein eigener Name ist im Aufruf ein Fehler, denn ein Name
+  beschriftet genau ein Argument.
+- **Verzweigung:** Namen sind dort ein Fehler. Ein Name braucht einen Parameter, auf den er zeigt, und jeder Zweig hat eigene. Wer nach
+  Feldern verzweigt, übergibt ein Dictionary.
+- **Verworfen: erst Positionen, dann Namen** (Python, früher C# und Kotlin). In 138 von 532 Aufrufen in yugioh, denen vor einem Literal der
+  Name fehlte, steht dahinter noch ein anderes Argument. Das bräuchte dann auch einen Namen. C# 7.2 und Kotlin 1.4 haben die Regel gelockert.
+- **Verworfen: nach einem übersprungenen Parameter keine Position mehr** (C#, Kotlin, Scala). Dort nötig, weil Namen in anderer Reihenfolge
+  stehen dürfen. In JUL ist die Reihenfolge fest, der nächste Parameter also eindeutig.
+- **Verworfen: die gemischte Liste als dritter Fall neben Liste und Dictionary.** Jede Stelle, die Argumente liest, müsste drei Fälle kennen.
+
+## Name vor `true`, `false`, `[]` und Zahlen (30.12.2026)
+
+- **Angenommen** als Warnung (JUL2509) mit Quick Fix. Eine Variable trägt meist einen Namen, der ihre Rolle verrät, ein nacktes Literal sagt
+  nur seinen Wert: `moveCardsToGrave(state [cardId] costReason false)`. In yugioh fehlten dafür rund 1000 Namen.
+- **Ausgenommen** sind Rest-Parameter, Funktionen ohne bekannte Namen, Funktionen mit nur einem Parameter und Parameter namens `_`. Der
+  Empfänger zählt wie ein Argument in der Klammer: `state.getLegalInputs(1)` erklärt die `1` nicht.
+- **Warnung statt Hinweis:** Die CLI zeigt Hinweise nur mit `--hints`, ein Agent sähe die Regel nie. Der Ausweg ist mechanisch, die Meldung
+  nennt ihn.
+- **`equal`, `greaterInteger`, `greaterFloat`, `compareOrdinal`, `range`, `subtract`, `subtractFloat`, `divide`, `divideFloat` und `modulo`
+  nehmen einen Rest-Parameter mit Tupeltyp** (`...values: [Any Any]`). Das heißt „hier zählen Positionen“. `Is` versteht dafür `values/1`.
+  `x.equal()` ist damit ein Fehler, es heißt `x.equal([])`.
+- **Verworfen: Namen immer.** Umbenennen eines Parameters ändert jeden Aufruf, `state = state` sagt nichts.
+- **Verworfen: Namen, wo das Argument nicht wie sein Parameter heißt.** Die strengere Prüfung, sie fände auch vertauschte Variablen. 76 % der
+  Aufrufe eigener Funktionen in yugioh bräuchten Namen statt 18 %, oft ohne Gewinn (`gameState = newGameState2`). In den 20 Aufrufen, in denen
+  ein Argument wie ein anderer Parameter heißt, war das jedes Mal gewollt. Ließe sich später ergänzen, was heute verlangt wird, verlangt sie auch.
+- **Verworfen: Namen, wo Argumente vom Typ her vertauschbar sind.** Symmetrische Funktionen bräuchten eine Ausnahme. Symmetrie aus dem Rumpf
+  abzuleiten ist im Allgemeinen nicht entscheidbar, sie zu markieren wäre neue Syntax, die niemand prüft.
+- **Verworfen: am primitiven Typ des Parameters festmachen.** Träfe 1135 statt 537 von 3177 Aufrufen, meist Textliterale, und `[]` fiele meist
+  durch, weil der Parameter eine Liste ist. Ob ein Aufruf einen Namen braucht, sähe man ihm nicht an.
+- **Verworfen: Aufrufe mit nur einem geschriebenen Argument oder Parameter namens `first` und `second` ausnehmen.** Das erste lässt gerade
+  die unklaren Aufrufe mit Empfänger durch, das zweite ist eine versteckte Regel über Bezeichner.
+- **Andere Sprachen:** Swift verlangt Namen, die Funktion schaltet sie je Parameter ab. Für Boolean-Literale warnen Kotlin (IDE), Scala
+  (Compiler) und Deno (Linter).
+
 ## Streams nativ: Kreise löst `complete` auf (30.12.2026)
 
 - **Angenommen** (umgesetzt, Abschnitt „Stream“ in `runtime.c`). Ein Stream und die von ihm abgeleiteten verweisen aufeinander, die
@@ -535,11 +577,8 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 
 - **Anlass:** Jeder Aufruf mit Namen scheiterte an einer Funktion mit Rest-Parameter, auch der eindeutige `f(a = 1)`
   gegen `(a: Integer ...args)`.
-- **Es gilt:** Neben Namen ist der Rest Empty wie jedes weggelassene Argument. Unter seinem eigenen Namen bekommt er die
-  ganze Liste: `f(a = 1 args = [2 3])` ist `f(1 2 3)`. Ein unbekannter Name wird verworfen und gewarnt (JUL2500), wie bei
-  einer Funktion ohne Rest-Parameter.
-- **Vorbild:** C# und Kotlin. Auch dort ist der Rest immer ein Array und lässt sich über seinen Namen übergeben. Ein
-  unbekannter Name ist dort ein Fehler, in JUL eine Warnung, weil überzählige Argumente zulässig sind.
+- **Es gilt** seit dem 30.12.2026, was unter „Die Argumentliste ist immer eine Liste“ steht: Der Rest bekommt auch neben
+  Namen die übrigen Positionen, sein eigener Name ist im Aufruf nicht erlaubt.
 - **Verworfen: der Rest wird bei Namen zum Dictionary** (`args = [b = 2]`). Er wäre je nach Aufruf eine Liste oder ein
   Dictionary, und jeder Rumpf müsste beides behandeln.
 - **Verworfen: ein zweiter Rest für Namen** (`**kwargs` in Python, ähnlich in Ruby und Julia). Neue Syntax ohne
@@ -1346,8 +1385,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Stattdessen:** Zunächst blieb `?(…)`. Noch am selben Tag ersetzt durch `x ?` mit `(a b) ?` nur
   für mehrere Argumente (Eintrag darüber): Dort trifft der Einwand nur die seltenen Fälle.
 - **Nebenbefund:** Benannte Argumente im Branching (`(a = 4 b = 6) ?`) nutzt in yugioh keines der rund
-  2100 Branchings. Sie bleiben erlaubt, weil die Argumentliste dieselbe Argumentkollektion bildet wie
-  bei `f(…)` und ein Verbot eine Sonderregel wäre.
+  2100 Branchings. Seit dem 30.12.2026 sind sie ein Fehler, siehe „Die Argumentliste ist immer eine Liste“.
 
 ## Gefaltete Werte emittieren
 

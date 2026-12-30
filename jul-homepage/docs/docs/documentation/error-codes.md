@@ -55,7 +55,7 @@ Wort ist eine Anweisung, `# ` mit Leerzeichen ein gewöhnlicher Kommentar.
 
 ```jul
 #ignore JUL2800 lebt so lange wie die App
-state = createStream(Integer 0)
+state = createStream(Integer initialValue = 0)
 ```
 
 Abgeschaltet werden Warnungen, die in dieser Zeile beginnen, auch wenn der Ausdruck über mehrere
@@ -802,11 +802,33 @@ Ein rundes Datenliteral wie `werte = (1 2 3)` ist deshalb ein Fehler.
 Eine Argumentliste enthält Werte. Mit `:` geschrieben nennt sie Typen von Feldern.
 
 ```jul
-log(value: Integer)    # Fehler
-log(value = 1)
+toLowerCase(text: Text)    # Fehler
+toLowerCase(text = §ABC§)
 ```
 
 Ein Record-Typ als Argument steht in eckigen Klammern: `f([value: Integer])`.
+
+### JUL2107 — Name vor einem Spread-Argument {#jul2107}
+
+`semantic` · `error` · `A spread argument has no name. Write '...list'.`
+
+Ein Name beschriftet genau ein Argument, ein Spread bringt beliebig viele mit.
+
+```jul
+f(...liste = [1 2])     # Fehler
+f(...liste)
+```
+
+### JUL2108 — Wert eines benannten Arguments fehlt {#jul2108}
+
+`semantic` · `error` · `The value of the argument is missing. Write 'name = value'.`
+
+Hinter dem `=` eines benannten Arguments steht sein Wert.
+
+```jul
+f(a = )                 # Fehler
+f(a = 1)
+```
 
 ---
 
@@ -977,7 +999,6 @@ Ein Argument steht im Quelltext und kommt nirgends an, weil die Parameterliste e
 ```jul
 f = (a: Integer) => a
 _ = f(1 2)                  # die 2 wird verworfen
-_ = f(a = 1 b = 2)          # b = 2 wird verworfen, es gibt keinen Parameter b
 ```
 
 Mehr Argumente zu übergeben ist zulässig, denn eine Parameterliste nennt Anforderungen und lässt
@@ -996,14 +1017,7 @@ g = (...alle: Or([] List(Integer))) => alle
 _ = g(1 2 3)                # keine Warnung
 ```
 
-Ein Rest-Parameter nimmt nur Positionen auf. Ein Name, zu dem es keinen Parameter gibt, wird auch
-neben ihm verworfen:
-
-```jul
-h = (a: Integer ...alle: Or([] List(Integer))) => a
-_ = h(a = 1 alle = [2 3])   # keine Warnung
-_ = h(a = 1 b = 2)          # b = 2 wird verworfen
-```
+Ein Argument mit einem Namen, zu dem es keinen Parameter gibt, ist ein Fehler ([JUL2503](#jul2503)).
 
 Eine Zuweisung verwirft nichts, dort gibt es die Warnung also nicht. Der TypeGuard prüft den
 Wert, er schneidet ihn nicht zurecht:
@@ -1025,7 +1039,7 @@ Beim Destructuring dagegen bleibt nur, was gebunden wird:
 
 `semantic` · `error` · `Named arguments must follow the parameter order (a, b). 'a' comes after 'b'.`
 
-Benannte Argumente stehen in der Reihenfolge der Parameter.
+Benannte Argumente stehen in der Reihenfolge der Parameter, auch neben Argumenten ohne Namen.
 
 ```jul
 f = (a: Integer b: Integer) => a
@@ -1057,6 +1071,53 @@ werte = [1 2]
 _ = f(...werte)             # ok
 namen = [a = 1 b = 2]
 _ = f(...namen)             # Fehler: namen ist ein Dictionary
+```
+
+### JUL2503 — Name ohne Parameter {#jul2503}
+
+`semantic` · `error` · `There is no parameter named 'c'. The parameters are: a, b.`
+
+Der Name eines Arguments ist der Name eines Parameters, der noch frei ist.
+
+```jul
+f = (a: Integer b: Integer) => a
+_ = f(a = 1 c = 2)          # Fehler: Es gibt keinen Parameter c
+_ = 1.f(a = 2)              # Fehler: Der Wert vor dem Punkt ist schon a
+_ = f(a = 1 a = 2)          # Fehler: a ist schon belegt
+```
+
+Der Name eines Rest-Parameters steht nicht im Aufruf, seine Werte stehen einzeln da oder als Spread:
+
+```jul
+g = (a: Integer ...rest: List(Integer)) => rest
+_ = g(a = 1 rest = [2 3])   # Fehler
+_ = g(a = 1 2 3)            # ok
+_ = g(a = 1 ...[2 3])       # ok
+```
+
+Hinter einem Spread, dessen Länge nicht feststeht, hat ein Argument keinen Namen. Dasselbe gilt, wenn die
+Parameternamen der Funktion nicht bekannt sind.
+
+```jul
+h = (werte: List(Integer)) => f(...werte b = 2)   # Fehler
+```
+
+### JUL2504 — Name in den Argumenten einer Verzweigung {#jul2504}
+
+`semantic` · `error` · `An argument of a branching has no name, because each branch names its own parameters. Write only the value, or branch over a dictionary: '[name = value] ?'.`
+
+Die Parameter einer Verzweigung nennt jeder Zweig selbst. Die Argumente vor dem `?` haben deshalb keinen
+Namen.
+
+```jul
+_ = (a = 4 b = 6) ?                                  # Fehler
+	(x: Integer y: Integer) => x.add(y)
+
+_ = (4 6) ?                                          # ok, zwei Argumente
+	(x: Integer y: Integer) => x.add(y)
+
+_ = [a = 4 b = 6] ?                                  # ok, ein Argument, ein Dictionary
+	[[a: Integer b: Integer]] => §zwei Zahlen§
 ```
 
 ### JUL2505 — `assert` nicht direkt aufgerufen {#jul2505}
@@ -1093,7 +1154,7 @@ Ausführung fehl. In `*.test.jul` ist das stattdessen [JUL5200](#jul5200).
 
 ```jul
 f = (a: Integer) =>
-	assert(§nie§ false)                 # Warnung
+	assert(§nie§ condition = false)     # Warnung
 	a
 ```
 
@@ -1127,6 +1188,30 @@ f = (a: Integer) =>
 	assert(§positiv§ isPositive(a))      # ok, ein Import berechnet nichts
 	a
 ```
+
+### JUL2509 — Literal ohne Namen {#jul2509}
+
+`semantic` · `warning` · `This literal does not say what it is for. Write 'mitRahmen = true'.`
+
+`true`, `false`, `[]` und Zahlen sagen im Aufruf nur ihren Wert. Davor steht der Name des Parameters.
+
+```jul
+zeichne = (text: Text breite: Integer mitRahmen: Boolean) => text
+zeichne(§hallo§ 20 true)                        # zwei Warnungen
+zeichne(§hallo§ breite = 20 mitRahmen = true)   # ok
+§hallo§.zeichne(breite = 20 mitRahmen = true)   # ok
+```
+
+Nicht gemeldet werden Texte, Listen, Dictionaries, Funktionen und Variablen, außerdem Argumente, zu denen es
+keinen Namen gibt, und Funktionen mit nur einem Parameter:
+
+```jul
+add(1 2)                # Rest-Parameter
+wert.equal(true)        # Rest-Parameter
+not(true)               # ein Parameter
+```
+
+Im Editor schreibt der Quick Fix „Name the literals“ die Namen eines Aufrufs auf einmal hin.
 
 ### JUL2600 — Schreibweise passt nicht zum Wert {#jul2600}
 
@@ -1275,8 +1360,8 @@ Liste oder einem Dictionary weitergegeben, läuft er für immer. Gemeldet wird a
 Ebene.
 
 ```jul
-seconds$ = interval$(1000f)             # Warnung
-clicks = createStream(Integer 0)
+seconds$ = interval$(delayMs = 1000f)   # Warnung
+clicks = createStream(Integer initialValue = 0)
 clicks/value$.complete()                # keine Warnung
 clock$ = (ms: Float) => interval$(ms)   # keine Warnung, der Aufrufer bekommt den Stream
 ```
@@ -1284,7 +1369,7 @@ clock$ = (ms: Float) => interval$(ms)   # keine Warnung, der Aufrufer bekommt de
 Ein `complete` in einem Callback zählt, auch wenn der Callback nie aufgerufen wird:
 
 ```jul
-seconds$ = interval$(1000f)
+seconds$ = interval$(delayMs = 1000f)
 stop = () => seconds$.complete()        # keine Warnung
 ```
 
@@ -1292,15 +1377,15 @@ Einen Stream als Argument zu übergeben beendet ihn nicht:
 
 ```jul
 show = (value$: Stream(Integer)) => []
-seconds$ = interval$(1000f)             # Warnung
+seconds$ = interval$(delayMs = 1000f)   # Warnung
 show(seconds$)
 ```
 
 `take$` und `takeUntil$` beenden nur den Stream, den sie liefern, nicht ihre Quelle:
 
 ```jul
-f = () => interval$(1000f).take$(1)     # Warnung am interval$
-g = () => interval$(1000f 1)            # keine Warnung, endet nach einem Intervall
+f = () => interval$(delayMs = 1000f).take$(count = 1) # Warnung am interval$
+g = () => interval$(delayMs = 1000f count = 1) # keine Warnung, endet nach einem Intervall
 ```
 
 Nicht gemeldet werden Streams, die von selbst enden (`completed$`, `delay$`, `interval$` mit
@@ -1912,13 +1997,16 @@ f = (a: isChecked) => a
 
 `type` · `error` · `Expected the params type to describe an argument collection.`
 
-Ein Params-Typ wird gegen die Argumentkollektion geprüft, und die ist eine List, ein Dictionary
-oder Empty. Beschreibt er etwas, das nie eine Kollektion sein kann, lässt sich die Funktion nicht
-aufrufen — und als Branch greift sie ebenfalls nie.
+Ein Params-Typ wird gegen die Argumentkollektion geprüft, und die ist eine List oder Empty. Beschreibt er
+etwas anderes, lässt sich die Funktion nicht aufrufen — und als Branch greift sie ebenfalls nie. Das gilt
+auch für einen Dictionary-Typ.
 
 ```jul
 f = Integer => 0     # nie aufrufbar: geprüft würde [1] gegen Integer
 f = [Integer] => 0   # gemeint war das
+
+g = [a: Integer] => 0      # nie aufrufbar
+g = [[a: Integer]] => 0    # ein Argument, ein Dictionary
 ```
 
 Gemeldet wird nur, wenn der Typ bewohnt ist. `Never` fällt nicht darunter, denn dort gibt es keinen
@@ -1991,7 +2079,7 @@ f = (g: Any) => g(1)                        # Fehler
 h = (g: (a: Integer) -> Integer) => g(1)    # ok
 ```
 
-Benannte Argumente an einen `Any`-Wert gehen der Reihe nach an die Funktion, die Namen entfallen:
+Benannte Argumente an einen `Any`-Wert gehen der Reihe nach an die Funktion, ihre Namen entfallen:
 
 ```jul
 f = (g: Any) => g(a = 1 b = 2)  # wie g(1 2)

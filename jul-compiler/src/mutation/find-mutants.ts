@@ -97,6 +97,7 @@ export function findMutants(parsed: ParsedFile, code: string): Mutant[] {
 		};
 		switch (expression.type) {
 			case 'definition':
+			case 'namedArgument':
 			case 'singleDictionaryField':
 				visitChild(expression.value);
 				return;

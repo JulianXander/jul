@@ -13,7 +13,7 @@ export function getDocumentSymbols(parsedFile: ParsedFile): DocumentSymbol[] | u
 	return expressions && getDocumentSymbolsFromExpressions(expressions);
 }
 
-function getDocumentSymbolsFromExpressions(expressions: PositionedExpression[]): DocumentSymbol[] {
+function getDocumentSymbolsFromExpressions(expressions: readonly PositionedExpression[]): DocumentSymbol[] {
 	return expressions.flatMap(expression =>
 		getDocumentSymbolsFromExpression(expression));
 }
@@ -89,8 +89,14 @@ function getDocumentSymbolsFromExpression(expression: PositionedExpression): Doc
 				...getDocumentSymbolsFromExpression(expression.params),
 				...getDocumentSymbolsFromExpression(expression.returnType),
 			];
+		case 'arguments':
 		case 'list':
 			return getDocumentSymbolsFromExpressions(expression.values);
+		// Der Name gehört zum Parameter, das Argument definiert nichts.
+		case 'namedArgument':
+			return expression.value
+				? getDocumentSymbolsFromExpression(expression.value)
+				: [];
 		case 'parameter':
 			return expression.name.name === discardName
 				? []

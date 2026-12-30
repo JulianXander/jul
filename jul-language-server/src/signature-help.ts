@@ -1,11 +1,11 @@
 import { getCalledFunctionType, getFileCheckResult, getTypeInfo } from 'jul-compiler/out/checker/check-result.js';
 import { ParameterInformation, SignatureHelp } from 'vscode-languageserver-types';
-import { findSymbolInScopesWithBuiltIns, getScopeSymbolTypeInfo } from 'jul-compiler/out/checker/checker.js';
+import { findSymbolInScopesWithBuiltIns, getCalledParameterNames, getScopeSymbolTypeInfo } from 'jul-compiler/out/checker/checker.js';
 import { toDisplayType, typeToString } from 'jul-compiler/out/checker/type-algebra.js';
 import { ParseFunctionCall, ParsedFile, SymbolDefinition, SymbolTable } from 'jul-compiler/out/syntax-tree.js';
 import { getTypeMarkdown } from './hover.js';
 import { findExpressionInParsedFile } from './symbol-lookup.js';
-import { getParameterIndex, getResolvedType } from './util.js';
+import { getArgumentPosition, getResolvedType } from './util.js';
 
 /**
  * Die Signaturhilfe für den Funktionsaufruf, in dem der Cursor steht. Keine Hilfe gibt es, wenn
@@ -54,7 +54,13 @@ export function getSignatureHelp(
 	}
 	const signatureType = getCalledFunctionType(checkResult, functionCall)
 		?? getScopeSymbolTypeInfo(checkResult, functionSymbol.symbol)?.type;
-	const parameterIndex = getParameterIndex(functionCall, rowIndex, columnIndex, parameterResults.length);
+	const parameterNames = getCalledParameterNames(checkResult, functionCall.functionExpression!);
+	const parameterCount = parameterNames
+		? parameterNames.singleNames.length + (parameterNames.restName === undefined ? 0 : 1)
+		: 0;
+	// Der Rest-Parameter nimmt alles, was hinter den übrigen steht.
+	const lastParameterIndex = Math.max(parameterCount - 1, 0);
+	const { position } = getArgumentPosition(checkResult, functionCall, rowIndex, columnIndex);
 	return {
 		signatures: [{
 			// Die Signatur, gegen die dieser Aufruf geprüft wurde, mit seinen Argumenten eingesetzt. Für die
@@ -65,7 +71,7 @@ export function getSignatureHelp(
 			documentation: functionSymbol.symbol.description,
 			parameters: parameterResults,
 		}],
-		activeParameter: parameterIndex,
+		activeParameter: Math.min(position ?? lastParameterIndex, lastParameterIndex),
 		activeSignature: 0,
 	};
 }

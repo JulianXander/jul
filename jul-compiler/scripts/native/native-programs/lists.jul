@@ -6,29 +6,29 @@ one = read(1)
 numbers = [one 2 3]
 log(numbers numbers.length() numbers/1 numbers.getElement(read(2)) numbers.getElement(read(9)))
 describeAll = (values: Or([] List(Integer))) =>
-	log(values.length() values.lastElement() values.slice(2) values.slice(read(2) 2) values.slice(read(5)))
+	log(values.length() values.lastElement() values.slice(start = 2) values.slice(read(2) end = 2) values.slice(read(5)))
 describeAll([])
 describeAll(numbers)
 doubled = numbers.map((value index) => value.multiply(2).add(index))
 log(doubled)
 log(numbers.filter((value) => value.greaterInteger(1)) numbers.filter((value) => value.greaterInteger(5)))
-log([...numbers 4 ...numbers.slice(2)] [...numbers ...numbers.filter((value) => value.greaterInteger(5))])
-log(numbers.setElement(1 7) numbers)
+log([...numbers 4 ...numbers.slice(start = 2)] [...numbers ...numbers.filter((value) => value.greaterInteger(5))])
+log(numbers.setElement(index = 1 value = 7) numbers)
 log(flatten([[one] [] [2 3]]) range(read(3) 5) range(read(3) 2))
-sum = numbers.aggregate(Integer 0 (accumulator value) => accumulator.add(value))
+sum = numbers.aggregate(Integer initialValue = 0 (accumulator value) => accumulator.add(value))
 log(sum)
 texts = numbers.map((value) => §Nummer §(value)§)
-log(texts combineTexts(texts §, §) combineTexts(texts) combineTexts([] §x§))
+log(texts combineTexts(texts §, §) combineTexts(texts) combineTexts(texts = [] §x§))
 nested = [numbers [§a§ [] true]]
 log(nested equal(nested [[1 2 3] [§a§ [] true]]) equal(nested [[1 2 3] [§b§ [] true]]) equal(numbers [1 2]))
 firstLarge = numbers.findFirst((value) => value.greaterInteger(1))
 log(firstLarge numbers.exists((value) => value.equal(3)) numbers.all((value) => value.equal(3)))
 countRest = (first: Integer ...others: Or([] List(Integer))) =>
 	log(first others)
-countRest(1)
-countRest(1 2 3)
+countRest(first = 1)
+countRest(first = 1 2 3)
 countRest(...numbers)
-countRest(0 ...numbers)
+countRest(first = 0 ...numbers)
 pair = (first: Integer second: Or([] Integer)) => log(first second)
 pair(...numbers)
 (a b) = numbers
@@ -37,7 +37,7 @@ countDown = (n: Integer collected: Or([] List(Text))) :> Or([] List(Text)) =>
 	n ?
 		[0] => collected
 		() => countDown(n.subtract(1) [...collected §§(n)§])
-log(countDown(4 []))
+log(countDown(n = 4 collected = []))
 # Der Callback verzweigt: Ein Zweig beendet den Durchlauf vor den anderen
 mixed = numbers.map(
 	(value) =>

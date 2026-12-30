@@ -25,7 +25,7 @@ Sein einziges Feld `message` steht nirgends im Quelltext:
 Dasselbe gilt für `getValue` am Stream (`valueFieldAccess.stream`, Typ aus
 `getStreamGetValueType`).
 
-Anlass: In yugioh ersetzt `x/message.equal()` die Hilfsfunktion `getErrorMessage`. Records sind
+Anlass: In yugioh ersetzt `x/message.equal([])` die Hilfsfunktion `getErrorMessage`. Records sind
 geschlossen, `/message` ist für jeden Nicht-Error ohne eigenes Feld `message` Empty. An dieser
 Stelle springt Go to Definition ins Leere.
 
@@ -63,7 +63,7 @@ native(
 
 ```jul
 subtract = native(
-	(minuend: Integer subtrahend: Integer) -> Integer
+	(...operands: [Integer Integer]) -> Integer
 	§js …§
 )
 Integer = native(Type §Integer§)

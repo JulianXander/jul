@@ -229,12 +229,15 @@ export type PositionedExpression =
 	| ParseDictionaryTypeField
 	| ParseExpression
 	| ParseFieldBase
+	| ParseArgumentList
+	| ParseNamedArgument
 	| ParseParameterField
 	| ParseParameterFields
 	;
 
 export type TypedExpression =
 	| ParseExpression
+	| ParseArgumentList
 	| ParseParameterFields
 	| ParseParameterField
 	;
@@ -438,8 +441,8 @@ export interface ParseDataExpression extends ParseExpressionBase {
 
 export interface ParseBranching extends ParseExpressionBase {
 	readonly type: 'branching';
-	/** Die Argumentkollektion, gegen die die branches geprüft werden - wie die arguments eines Aufrufs. */
-	readonly args?: BracketedExpression;
+	/** Die Argumente, gegen die die branches geprüft werden - wie die arguments eines Aufrufs, aber ohne Namen (JUL2504). */
+	readonly args?: ParseArgumentList;
 	/** Nicht auf Funktionen eingeengt: der checker meldet den Rest als branchIsNotFunction. */
 	readonly branches: ParseValueExpression[];
 }
@@ -450,8 +453,8 @@ export interface ParseBranching extends ParseExpressionBase {
  */
 export interface ParseTypeBranching extends ParseExpressionBase {
 	readonly type: 'typeBranching';
-	/** Die Operanden, als Kollektion wie die args von `?`. */
-	readonly args?: BracketedExpression;
+	/** Die Operanden, wie die args von `?`. */
+	readonly args?: ParseArgumentList;
 	/** Nicht auf Funktionen eingeengt: der checker meldet den Rest als branchIsNotFunction. */
 	readonly branches: ParseValueExpression[];
 }
@@ -528,8 +531,35 @@ export interface ParseFunctionCall extends ParseExpressionBase {
 	 */
 	readonly prefixArgument?: SimpleExpression;
 	readonly functionExpression?: SimpleExpression;
-	// TODO primitive value direkt als arguments?
-	readonly arguments?: BracketedExpression;
+	/** undefined, wenn die Argumentliste beim Tippen noch fehlt */
+	readonly arguments?: ParseArgumentList;
+}
+
+/**
+ * Die Argumente eines Aufrufs oder einer Verzweigung, immer eine Liste: Ein Name beschriftet ein Argument, er macht
+ * daraus kein Dictionary. Welcher Parameter welches Argument bekommt, sagt argument-binding.ts.
+ */
+export interface ParseArgumentList extends ParseExpressionBase {
+	readonly type: 'arguments';
+	readonly values: readonly ParseArgument[];
+}
+
+export type ParseArgument =
+	| ParseListValue
+	| ParseNamedArgument
+	;
+
+/** `name = value` in einer Argumentliste */
+export interface ParseNamedArgument extends PositionedExpressionBase {
+	readonly type: 'namedArgument';
+	/**
+	 * escapable
+	 */
+	readonly name: ParseValueExpression | Name;
+	/**
+	 * undefined bei unvollständiger Expression
+	 */
+	readonly value?: ParseValueExpression;
 }
 
 //#region FunctionLiteral
@@ -666,6 +696,10 @@ export function forEachChild<T>(
 	callback: (child: PositionedExpression) => T | undefined,
 ): T | undefined {
 	switch (expression.type) {
+		case 'arguments':
+		case 'list':
+		case 'object':
+			return forEachOf(expression.values, callback);
 		case 'binding':
 		case 'data':
 		case 'destructuringFields':
@@ -710,9 +744,6 @@ export function forEachChild<T>(
 		case 'functionTypeLiteral':
 			return visit(expression.params, callback)
 				?? visit(expression.returnType, callback);
-		case 'list':
-		case 'object':
-			return forEachOf(expression.values, callback);
 		case 'access':
 			return visit(expression.source, callback)
 				?? visit(expression.key, callback);
@@ -722,6 +753,7 @@ export function forEachChild<T>(
 		case 'parameters':
 			return forEachOf(expression.singleFields, callback)
 				?? visit(expression.rest, callback);
+		case 'namedArgument':
 		case 'singleDictionaryField':
 			return visit(expression.name, callback)
 				?? visit(expression.value, callback);
@@ -1887,7 +1919,7 @@ export interface PredicateFacts {
  * false, dass er nicht darin liegt. Wird nicht gegen die Implementierung geprüft.
  */
 export interface PredicateContract {
-	parameterIndex: number;
+	argumentIndex: number;
 	type: CompileTimeType;
 }
 
@@ -1933,7 +1965,7 @@ export function createCompileTimeFunctionType(
 		hash = Math.imul(hash ^ predicate.ifTrue.id ^ (predicate.excludedIfFalse?.id ?? 0) << 7, 0xc2b2ae35);
 	}
 	if (contract) {
-		hash = Math.imul(hash ^ contract.type.id ^ contract.parameterIndex << 7, 0xc2b2ae35);
+		hash = Math.imul(hash ^ contract.type.id ^ contract.argumentIndex << 7, 0xc2b2ae35);
 	}
 	if (extras?.literal) {
 		hash = Math.imul(hash ^ (extras.literal.id ?? 0), 0xc2b2ae35);
@@ -2001,7 +2033,7 @@ function isSameFunctionType(
 	return contract
 		? !!candidateContract
 		&& candidateContract.type === contract.type
-		&& candidateContract.parameterIndex === contract.parameterIndex
+		&& candidateContract.argumentIndex === contract.argumentIndex
 		: !candidateContract;
 }
 

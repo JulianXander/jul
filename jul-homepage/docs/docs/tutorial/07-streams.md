@@ -15,7 +15,7 @@ der Stream, `push` setzt einen neuen Wert. `subscribe` ruft eine Funktion mit de
 und danach mit jedem neuen, `getCurrentValue` liefert den aktuellen, `complete` beendet den Stream.
 
 ```jul live
-counter = createStream(Integer 0)
+counter = createStream(Integer initialValue = 0)
 counter/value$.subscribe((value) => log(§Wert:§ value))
 counter/push(1)
 counter/push(2)
@@ -27,7 +27,7 @@ Wer nur `value$` bekommt, kann den Stream lesen, aber nicht hineinschreiben. Mit
 bekommen beide Teile einen eigenen Namen:
 
 ```jul live
-(count$ = value$ push) = createStream(Integer 0)
+(count$ = value$ push) = createStream(Integer initialValue = 0)
 count$.subscribe((value) => log(value))
 push(1)
 count$.complete()
@@ -40,7 +40,7 @@ Ein Stream aus `createStream` läuft, bis `complete` auf ihm aufgerufen wird. St
 ([JUL2800](../documentation/error-codes.md#jul2800)).
 
 ```jul live
-clicks = createStream(Integer 0)
+clicks = createStream(Integer initialValue = 0)
 clicks/value$.subscribe((value) => log(value))
 ```
 
@@ -64,7 +64,7 @@ log(page/value$)
 Anzahl.
 
 ```jul live
-seconds$ = interval$(1000f 3)
+seconds$ = interval$(delayMs = 1000f count = 3)
 seconds$.subscribe((value) => log(§Sekunde§ value))
 log(§gestartet§)
 ```
@@ -76,8 +76,8 @@ wo `Stream(X)` verlangt wird, aber nicht umgekehrt. Wer einen FiniteStream bekom
 beenden. Ein Stream, auf dem im selben Rumpf `complete` steht, ist ebenfalls endlich.
 
 ```jul live
-ticks$: FiniteStream(Integer) = interval$(100f 3)
-answer = createStream(Integer 42)
+ticks$: FiniteStream(Integer) = interval$(delayMs = 100f count = 3)
+answer = createStream(Integer initialValue = 42)
 answer/value$.complete()
 answer$: FiniteStream(Integer) = answer/value$
 log(ticks$ answer$)
@@ -93,13 +93,13 @@ Lösche die `3`: `interval$` läuft dann endlos, und der Editor meldet einen Feh
 aktuellen Werte mehrerer Streams als Liste, bei jeder Änderung neu.
 
 ```jul live
-price = createStream(Integer 10)
+price = createStream(Integer initialValue = 10)
 doubled$ = price/value$.map$((value: Integer) => multiply(value 2))
 doubled$.subscribe((value) => log(§doppelt:§ value))
 price/push(20)
 price/value$.complete()
 
-a = createStream(Integer 1)
+a = createStream(Integer initialValue = 1)
 b = createStream(Text §x§)
 combine$(a/value$ b/value$).subscribe((value) => log(value))
 a/push(2)
@@ -113,5 +113,5 @@ b/value$.complete()
 Gib mit `map$` und `subscribe` jeden Wert von `numbers$` zum Quadrat aus: 0, 1, 4, 9.
 
 ```jul live
-numbers$ = interval$(500f 3)
+numbers$ = interval$(delayMs = 500f count = 3)
 ```

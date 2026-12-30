@@ -289,7 +289,7 @@ export function registerLanguageFeatures(monaco) {
 			if (!diagnostics.length) {
 				return { actions: [], dispose() { } };
 			}
-			const response = await requestFeature(model, 'codeActions', fileName => [model.getValue(), fileName, diagnostics]);
+			const response = await requestFeature(model, 'codeActions', fileName => [fileName, model.getValue(), diagnostics]);
 			return {
 				actions: (response?.result ?? []).map(action => ({
 					title: action.title,

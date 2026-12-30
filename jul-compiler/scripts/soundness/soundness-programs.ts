@@ -63,7 +63,6 @@ interface Variable {
 
 interface ParameterNames {
 	singleNames: string[];
-	restName: string | undefined;
 }
 
 /** Ein Prädikat, das vor `f` steht und darin als Typ, als Kopf und als Callback vorkommt */
@@ -186,7 +185,6 @@ function getBuiltinParameterNames(name: string): ParameterNames {
 	}
 	return {
 		singleNames: paramsType.singleNames.map(parameter => parameter.name),
-		restName: paramsType.rest?.name,
 	};
 }
 
@@ -379,10 +377,10 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 	//#region Aufrufe
 
 	/**
-	 * Ein Aufruf, meist positional, sonst mit Namen, auch hinter einem Empfänger. Was über die einzelnen Parameter
-	 * hinausgeht, sammelt der Rest. Unter seinem Namen steht es als Liste.
+	 * Ein Aufruf, meist positional, sonst mit Namen an einigen Argumenten, auch hinter einem Empfänger. Was über die
+	 * einzelnen Parameter hinausgeht, sammelt der Rest.
 	 */
-	function writeCall(functionName: string, { singleNames, restName }: ParameterNames, args: string[]): string {
+	function writeCall(functionName: string, { singleNames }: ParameterNames, args: string[]): string {
 		// Nur wo der Ausdruck ohne Klammern als Empfänger taugt
 		const hasReceiver = singleNames.length > 0
 			&& args.length > 0
@@ -393,20 +391,26 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 				? `${args[0]!}.${functionName}(${args.slice(1).join(' ')})`
 				: `${functionName}(${args.join(' ')})`;
 		}
-		const named = singleNames
-			.slice(0, args.length)
-			.map((name, index) => `${name} = ${args[index]!}`)
-			.slice(hasReceiver ? 1 : 0);
-		const restArgs = args.slice(singleNames.length);
-		if (restName !== undefined && restArgs.length) {
-			const isSingleSpread = restArgs.length === 1 && restArgs[0]!.startsWith('...');
-			named.push(`${restName} = ${isSingleSpread ? restArgs[0]!.slice(3) : `[${restArgs.join(' ')}]`}`);
+		const written: string[] = [];
+		let isNameRequired = false;
+		for (let index = hasReceiver ? 1 : 0; index < args.length; index++) {
+			const arg = args[index]!;
+			const name = singleNames[index];
+			if (name === undefined || arg.startsWith('...')) {
+				written.push(arg);
+				continue;
+			}
+			// Übersprungen ist ein Parameter Empty, wenn dahinter ein Name steht.
+			if (arg === '[]' && index + 1 < singleNames.length && args[index + 1]?.startsWith('...') === false && chance(0.5)) {
+				isNameRequired = true;
+				continue;
+			}
+			written.push(isNameRequired || chance(0.6)
+				? `${name} = ${arg}`
+				: arg);
+			isNameRequired = false;
 		}
-		// Ein unbekannter Name wird verworfen, der Aufruf rechnet ohne ihn.
-		if (chance(0.1)) {
-			named.push(`unknown = ${int(3)}`);
-		}
-		return `${hasReceiver ? `${args[0]!}.` : ''}${functionName}(${named.join(' ')})`;
+		return `${hasReceiver ? `${args[0]!}.` : ''}${functionName}(${written.join(' ')})`;
 	}
 
 	const call = (functionName: string, ...args: string[]): string =>
@@ -891,7 +895,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		return {
 			result: result,
 			lines: [`g = (${singlesCode}...${rest.code}: ${restType.code}) =>`, ...body.map(line => `\t${line}`)],
-			writeCall: createArgument => writeCall('g', { singleNames: singleNames, restName: rest.code }, [
+			writeCall: createArgument => writeCall('g', { singleNames: singleNames }, [
 				...singleTypes.map(type => createArgument(type.kind)),
 				...chance(0.3)
 					? [`...${createArgument(listOf(element.kind))}`]
@@ -914,7 +918,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 			result: element.kind,
 			lines: [`g = (${singleNames.map(name => `${name}: ${typeCode}`).join(' ')}) => ${selected}`],
 			writeCall: createArgument => chance(0.2)
-				? writeCall('g', { singleNames: singleNames, restName: undefined }, singleNames.map(() => createArgument(element.kind)))
+				? writeCall('g', { singleNames: singleNames }, singleNames.map(() => createArgument(element.kind)))
 				: `g(${[
 					...times(int(singleNames.length - 1), () => createArgument(element.kind)),
 					...times(1 + int(1), () => createSpread(createArgument)),
@@ -942,7 +946,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 			writeCall: createArgument => {
 				const single = () => createArgument(element.kind);
 				if (chance(0.7)) {
-					return writeCall('g', { singleNames: ['s0', 's1'], restName: undefined }, [single(), single()]);
+					return writeCall('g', { singleNames: ['s0', 's1'] }, [single(), single()]);
 				}
 				const spread = () => `...${createArgument(listOf(element.kind))}`;
 				const args = pick([
@@ -972,7 +976,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 				`\t\t[${headCode}] => true`,
 				'\t\t() => false',
 			],
-			writeCall: createArgument => writeCall('g', { singleNames: ['s0'], restName: undefined }, [
+			writeCall: createArgument => writeCall('g', { singleNames: ['s0'] }, [
 				createArgument(pick([leaf.kind, wrap(leaf.kind), wrap(wrap(leaf.kind))])),
 			]),
 		};
@@ -1021,7 +1025,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 			return {
 				result: type.kind,
 				lines: ['g = (T: Type s0: T) => s0'],
-				writeCall: createArgument => writeCall('g', { singleNames: ['T', 's0'], restName: undefined }, [type.code, createArgument(type.kind)]),
+				writeCall: createArgument => writeCall('g', { singleNames: ['T', 's0'] }, [type.code, createArgument(type.kind)]),
 			};
 		}
 		const limit = pick(['GreaterInteger(m)', 'LessInteger(m)', 'Not(GreaterInteger(m))', 'Or(m 1)']);
@@ -1039,7 +1043,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 				`\t\t${head} => ${pick(results)}`,
 				`\t\t() => ${pick(['s0', 's1', '0'])}`,
 			],
-			writeCall: createArgument => writeCall('g', { singleNames: ['s0', 's1'], restName: undefined }, [createArgument(integerKind), createArgument(integerKind)]),
+			writeCall: createArgument => writeCall('g', { singleNames: ['s0', 's1'] }, [createArgument(integerKind), createArgument(integerKind)]),
 		};
 	}
 

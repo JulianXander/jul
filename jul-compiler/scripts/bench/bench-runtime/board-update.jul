@@ -42,4 +42,4 @@ removeFromBoard = (board: Board removed: Or([] List(Integer))) :> Board =>
 # Ein Zug bewegt Karten bei beiden Spielern: je Board entfernen, Ergebnis ist die Zahl der Karten im Deck danach
 removeCards = (input: [boards: List(Board) removed: List(Integer)]) =>
 	newBoards = input/boards.map((board = value) => removeFromBoard(board input/removed))
-	newBoards.aggregate(Integer 0 (accumulator value) => add(accumulator value/mainDeck.length()))
+	newBoards.aggregate(Integer initialValue = 0 (accumulator value) => add(accumulator value/mainDeck.length()))

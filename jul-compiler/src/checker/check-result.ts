@@ -1,7 +1,8 @@
 import type { BranchCoverage } from './branch-coverage.js';
 import { CompilerError } from '../compiler-errors.js';
+import type { PositionedArgument } from '../parser/argument-binding.js';
 import { recordProvisionalRead } from './result-cache.js';
-import { CompileTimeAliasType, CompileTimeFunctionType, CompileTimeType, forEachChild, FunctionIdentity, getNodeSymbols, ParsedFile, ParseExpressionBase, ParseFunctionCall, PositionedExpression, PositionedExpressionBase, SymbolDefinition, SymbolTable, TypeInfo, type NoUpperBoundView } from '../syntax-tree.js';
+import { CompileTimeAliasType, CompileTimeFunctionType, CompileTimeType, forEachChild, FunctionIdentity, getNodeSymbols, ParseArgumentList, ParsedFile, ParseExpressionBase, ParseFunctionCall, PositionedExpression, PositionedExpressionBase, SymbolDefinition, SymbolTable, TypeInfo, type NoUpperBoundView } from '../syntax-tree.js';
 
 /**
  * Was ein Prüflauf über eine Datei herausfindet: Typen der Ausdrücke und Symbole, was an Aufrufen
@@ -27,7 +28,7 @@ export interface CheckResult {
 	 * Je Aufruf seine Signatur, bis zum ersten Lesen als Funktion, die sie bildet (getCalledFunctionType).
 	 */
 	readonly calledFunctionTypes: (CompileTimeFunctionType | (() => CompileTimeFunctionType) | undefined)[];
-	readonly calledParameterNames: (CalledParameterNames | undefined)[];
+	readonly positionedArguments: (readonly PositionedArgument[] | undefined)[];
 	/**
 	 * Je Symbol der aus dem Wert inferierte Typ. undefined, solange das Symbol nicht geprüft ist:
 	 * Eine Referenz darauf ist dann eine Selbst- oder Vorwärtsreferenz.
@@ -90,7 +91,7 @@ export function createCheckResult(file: ParsedFile): CheckResult {
 		typeInfos: createTable(nodeCount, undefined),
 		expectedTypes: createTable(nodeCount, undefined),
 		calledFunctionTypes: createTable(nodeCount, undefined),
-		calledParameterNames: createTable(nodeCount, undefined),
+		positionedArguments: createTable(nodeCount, undefined),
 		symbolTypeInfos: createTable(symbolCount, undefined),
 		declaredSignatures: createTable(symbolCount, undefined),
 		functionRefs: createTable(symbolCount, undefined),
@@ -237,25 +238,22 @@ export function setCalledFunctionType(result: CheckResult, call: ParseFunctionCa
 	result.calledFunctionTypes[getId(result, call)] = createFunctionType;
 }
 
-/** Die Namen, unter denen eine Parameterliste Argumente annimmt, in deklarierter Reihenfolge (source ?? name). */
-export interface CalledParameterNames {
-	/** Ohne den Rest-Parameter */
-	readonly singleNames: readonly string[];
-	/** Unter diesem Namen steht die ganze Liste, die der Rest-Parameter sonst aus Positionen sammelt. */
-	readonly restName: string | undefined;
-}
-
 /**
- * Wenn die Argumente ein Dictionary sind: die Parameternamen des aufgerufenen Funktionstyps. undefined
- * bei unbekannter Signatur. Der Emitter schreibt damit benannte Argumente als positionalen Aufruf: Die Reihenfolge
- * der Namen hat der Checker schon geprüft.
+ * Die Argumente an ihren Positionen, ohne Empfänger und ohne Namen, siehe argument-binding.ts. Das Ergebnis der
+ * Zuordnung durch den Checker, wer Argumente liest, rechnet danach nur mit Positionen.
  */
-export function getCalledParameterNames(result: CheckResult, call: ParseFunctionCall | undefined): CalledParameterNames | undefined {
-	return call && result.calledParameterNames[getId(result, call)];
+export function getPositionedArguments(result: CheckResult, args: ParseArgumentList | undefined): readonly PositionedArgument[] {
+	if (!args) {
+		return [];
+	}
+	return result.positionedArguments[getId(result, args)]
+		// Ohne Zuordnung stehen die Argumente der Reihe nach: Meist sind es Werte ohne Namen.
+		?? args.values.map(value => value.type === 'namedArgument' ? value.value : value);
 }
 
-export function setCalledParameterNames(result: CheckResult, call: ParseFunctionCall, names: CalledParameterNames | undefined): void {
-	result.calledParameterNames[getId(result, call)] = names;
+/** Nur nötig, wenn ein Argument einen Namen hat. */
+export function setPositionedArguments(result: CheckResult, args: ParseArgumentList, positionedArguments: readonly PositionedArgument[]): void {
+	result.positionedArguments[getId(result, args)] = positionedArguments;
 }
 
 //#endregion Ausdrücke

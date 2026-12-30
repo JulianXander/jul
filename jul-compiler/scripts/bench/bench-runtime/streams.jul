@@ -3,7 +3,7 @@
 
 # Vergleichsgröße ohne innere Streams: Die Quelle liefert, ein abgeleiteter Stream rechnet
 mapPushes = (values: List(Integer)) =>
-	source = createStream(Integer 0)
+	source = createStream(Integer initialValue = 0)
 	mapped$ = source/value$.map$((value) => add(value 1))
 	values.forEach((value) => source/push(value))
 	result = mapped$.getCurrentValue()
@@ -12,7 +12,7 @@ mapPushes = (values: List(Integer)) =>
 
 # Die Quelle liefert: Je Wert kommt ein innerer Stream dazu
 mergeOuterPushes = (values: List(Integer)) =>
-	source = createStream(Integer 0)
+	source = createStream(Integer initialValue = 0)
 	merged$ = source/value$.flatMergeMap$((value) => createStream(Integer add(value 1))/value$)
 	values.forEach((value) => source/push(value))
 	result = merged$.getCurrentValue()
@@ -21,8 +21,8 @@ mergeOuterPushes = (values: List(Integer)) =>
 
 # Ein innerer Stream liefert
 mergeInnerPushes = (values: List(Integer)) =>
-	source = createStream(Integer 0)
-	inner = createStream(Integer 0)
+	source = createStream(Integer initialValue = 0)
+	inner = createStream(Integer initialValue = 0)
 	merged$ = source/value$.flatMergeMap$((value) => inner/value$)
 	values.forEach((value) => inner/push(value))
 	result = merged$.getCurrentValue()
@@ -33,8 +33,8 @@ mergeInnerPushes = (values: List(Integer)) =>
 # Nach jedem Wert wird gelesen: Der Push auf other$ dazwischen macht das Ergebnis veraltet, das Lesen
 # fragt deshalb alle bisherigen inneren Streams ab
 mergeReads = (values: List(Integer)) =>
-	source = createStream(Integer 0)
-	other = createStream(Integer 0)
+	source = createStream(Integer initialValue = 0)
+	other = createStream(Integer initialValue = 0)
 	merged$ = source/value$.flatMergeMap$((value) => createStream(Integer add(value 1))/value$)
 	values.forEach(
 		(value) =>
@@ -50,7 +50,7 @@ mergeReads = (values: List(Integer)) =>
 
 # Wie mergeOuterPushes, aber nur der neueste innere Stream zählt
 switchOuterPushes = (values: List(Integer)) =>
-	source = createStream(Integer 0)
+	source = createStream(Integer initialValue = 0)
 	switched$ = source/value$.flatSwitchMap$((value) => createStream(Integer add(value 1))/value$)
 	values.forEach((value) => source/push(value))
 	result = switched$.getCurrentValue()

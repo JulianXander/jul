@@ -4,9 +4,9 @@ import { expect } from 'chai';
 
 import { CheckResult, getTypeInfo } from './checker/check-result.js';
 import type { ParsedDocuments } from './checker/checker.js';
-import { errorInfos, Positioned } from './compiler-errors.js';
+import { CompilerError, ErrorCode, errorInfos, Positioned } from './compiler-errors.js';
 import type { BundleEmitOptions } from './emitter/js/ir-to-js.js';
-import { forEachChild, ParseExpressionBase, PositionedExpression } from './syntax-tree.js';
+import { forEachChild, ParsedFile, ParseExpressionBase, PositionedExpression } from './syntax-tree.js';
 import { _createRandom } from './runtime/test-runtime.js';
 
 /**
@@ -47,6 +47,14 @@ export function reportAtCaller<A extends unknown[]>(helper: (...args: A) => void
 		}
 	};
 	return wrapped;
+}
+
+/**
+ * Die Meldungen des Checkers ohne JUL2509: Die Testprogramme übergeben Literale kurz und ohne Namen, viele prüfen gerade
+ * das. Was JUL2509 meldet, prüft unnamed-literals.test.ts.
+ */
+export function getCheckErrors(parsedFile: ParsedFile): CompilerError[] {
+	return parsedFile.checked!.errors.filter(({ code }) => code !== ErrorCode.unnamedLiteralArgument);
 }
 
 /** Liegt die Position außerhalb der Datei, sagt das Ergebnis, was daran nicht stimmt. */

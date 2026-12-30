@@ -243,6 +243,11 @@ describe('createNativeProgram', () => {
 		expect(c).not.to.contain('void value');
 		expect(c).to.match(/^static int64_t never_\d+\(void\);$/m);
 	});
+	it('Ein Aufruf mit einem Argument vom Typ Never findet nie statt, auch wenn ihm danach ein Pflichtargument fehlt', () => {
+		const define = (call: string) => `callee = (list: List(Integer) text: Text) => text\nf = (q: [a: List(Integer) class: And(GreaterInteger(-1) LessInteger(3))]) =>\n\tq/class ?\n\t\t[Or([] GreaterInteger(2))] => ${call}\n\t\t() => 1\nlog(f([a = [1] class = 1]))`;
+		expect(getC(define('q.mapDictionary()'))).not.to.contain('jul_map_dictionary');
+		expect(getC(define('q.callee()'))).not.to.match(/= callee_\d+\(/);
+	});
 	it('Eine Funktion, die ihre eigene Definition über einen Aufruf erreicht', () => {
 		expectUnsupported('wrap = (g: () :> Any) => g\nf = wrap(() => f())', ['2: \'f\' inside of its own definition']);
 	});
@@ -252,6 +257,8 @@ describe('createNativeProgram', () => {
 	it('Eine Funktion der core-lib als Wert, aber nicht mit beliebig vielen Argumenten', () => {
 		const definition = 'run = (f: Any) => equal(f [])\n';
 		expect(getC(`${definition}log(run(not))`)).to.match(/^JUL_FUNCTION_LITERAL\(not_\d+, not_\d+\);$/m);
+		// Ein Rest-Parameter mit fester Länge
+		expect(getC(`${definition}log(run(subtract))`)).to.match(/^JUL_FUNCTION_LITERAL\(subtract_\d+, subtract_\d+\);$/m);
 		expectUnsupported(`${definition}log(run(add))`, ['2: The core library value \'add\'']);
 	});
 	it('Der Wert einer Datendatei steht fertig im Programm, auch bei mehreren Importen einmal', () => {

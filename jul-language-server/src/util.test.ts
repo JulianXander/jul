@@ -2,37 +2,39 @@ import { expect } from 'chai';
 import { checkTypes, ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
 import { ReferenceIndex } from 'jul-compiler/out/checker/reference-index.js';
 import { parseCode } from 'jul-compiler/out/parser/parser.js';
-import { ParseFunctionCall } from 'jul-compiler/out/syntax-tree.js';
-import { getParameterIndex, getPrefixArgumentDeclaredType } from './util.js';
+import { ArgumentPosition, getArgumentPosition, getPrefixArgumentDeclaredType } from './util.js';
 
-/** parst code und liefert den zweiten Top-Level-Ausdruck als functionCall zurück */
-function getFunctionCall(code: string): ParseFunctionCall {
-	const path = 'parameter-index.test.jul';
-	const parsed = parseCode(code, path);
-	const documents: ParsedDocuments = { [path]: parsed };
-	checkTypes(parsed, documents, { referenceIndex: new ReferenceIndex() });
-	const functionCall = parsed.checked!.expressions![1];
-	if (functionCall?.type !== 'functionCall') {
-		throw new Error(`Erwartet functionCall, bekommen ${functionCall?.type}`);
+describe('getArgumentPosition', () => {
+	/** Für den Aufruf in der zweiten Zeile, `|` markiert die Cursorposition und wird entfernt */
+	function position(call: string): ArgumentPosition {
+		const path = 'argument-position.test.jul';
+		const code = `f = (a: Integer b: Or([] Integer) c: Integer) => a
+${call.replace('|', '')}
+`;
+		const parsed = parseCode(code, path);
+		checkTypes(parsed, { [path]: parsed }, { referenceIndex: new ReferenceIndex() });
+		const functionCall = parsed.checked!.expressions![1];
+		if (functionCall?.type !== 'functionCall') {
+			throw new Error(`Erwartet functionCall, bekommen ${functionCall?.type}`);
+		}
+		return getArgumentPosition(parsed.checkResult!, functionCall, 1, call.indexOf('|'));
 	}
-	return functionCall;
-}
 
-describe('getParameterIndex', () => {
-	const declaration = 'typeFunction = (a: Integer b: Integer): Integer => a\n';
-
-	it('zählt Argumente bei einer positionellen Argumentliste', () => {
-		const functionCall = getFunctionCall(`${declaration}typeFunction(1 2)\n`);
-		// Cursor auf dem zweiten Argument (Zeile 2, 1-basiert Zeile 1)
-		const parameterIndex = getParameterIndex(functionCall, 1, 16, 2);
-		expect(parameterIndex).to.equal(1);
+	it('zählt die Argumente davor', () => {
+		expect(position('f(1 2| 3)')).to.deep.equal({ position: 1, hasName: false });
+		expect(position('f(1 2 |)')).to.deep.equal({ position: 2, hasName: false });
 	});
-
-	it('zählt Argumente bei benannten Argumenten (dictionary)', () => {
-		const functionCall = getFunctionCall(`${declaration}typeFunction(a = 1 b = 2)\n`);
-		// Cursor auf dem zweiten Feld "b = 2"
-		const parameterIndex = getParameterIndex(functionCall, 1, 21, 2);
-		expect(parameterIndex).to.equal(1);
+	it('zählt den Empfänger mit', () => {
+		expect(position('1.f(|)')).to.deep.equal({ position: 1, hasName: false });
+	});
+	it('ein Name bestimmt die Position', () => {
+		expect(position('f(1 c = 3|)')).to.deep.equal({ position: 2, hasName: true });
+	});
+	it('zählt hinter einem Namen von dessen Parameter weiter', () => {
+		expect(position('f(b = 2 3|)')).to.deep.equal({ position: 2, hasName: false });
+	});
+	it('zählt die Elemente eines Spreads bekannter Länge', () => {
+		expect(position('f(...[1 2] |)')).to.deep.equal({ position: 2, hasName: false });
 	});
 });
 

@@ -15,7 +15,7 @@ fibonacciHelper = (
 		[0] => previous
 	fibonacciHelper(subtract(countdown 1) add(current previous) current)
 fibonacci = (x: Integer) =>
-	fibonacciHelper(x 1 0)
+	fibonacciHelper(x current = 1 previous = 0)
 
 # fibonacciHelper = (n fibMinus1) =>
 # 	n ?

@@ -23,6 +23,7 @@ import { getFoldingRanges } from './folding.js';
 import { getDocumentFormattingEdits } from './formatting.js';
 import { getHover } from './hover.js';
 import { getIgnoreCommentCodeActions } from './ignore-comment.js';
+import { getNameLiteralsCodeActions } from './name-literals.js';
 import {
 	getDocumentHighlightLocations,
 	getReferenceLocations,
@@ -176,6 +177,10 @@ export function formatting(code: string, filePath: string): TextEdit[] {
 /**
  * Quick Fixes für die Meldungen an der Stelle. Die Änderungen stehen unter dem Dateipfad.
  */
-export function codeActions(code: string, filePath: string, diagnostics: Diagnostic[]): CodeAction[] {
-	return getIgnoreCommentCodeActions(filePath, code.split('\n'), diagnostics);
+export function codeActions(workspace: Workspace, filePath: string, code: string, diagnostics: Diagnostic[]): CodeAction[] {
+	const parsedFile = workspace.documents[filePath];
+	return [
+		...parsedFile ? getNameLiteralsCodeActions(filePath, parsedFile, diagnostics) : [],
+		...getIgnoreCommentCodeActions(filePath, code.split('\n'), diagnostics),
+	];
 }

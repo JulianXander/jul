@@ -210,16 +210,6 @@
 	kopf trifft dann nur Empty. melden wie JUL-codes für typen, die nur der checker rechnet?
 -checkAssignabilityForParametersWithLeading meldet "not implemented yet" für argumente, die weder kollektion
 	noch offen sind. vermutlich unerreichbar, kein repro bekannt
--verzweigung über benannte argumente gegen einen rest ohne typ: (args = 5) ? (...args) => 1 gilt als
-	abgedeckt (branch-coverage.ts kennt bei Any im rest nur positionen), zur laufzeit passt der zweig nicht,
-	weil 5 keine liste ist, und es kommt Error
--branch verengung auch für benannte argumente
-	-getWrittenArguments liefert nur bei args.type === 'list', bei (a = someVar) ? ist es
-	 'dictionary' und es wird gar nicht verengt
-	-verifiziert: f = (someVar: Or(Text Integer)) => (v = someVar) ? (v: Integer) => g(someVar)
-	 meldet "Can not assign Text to Integer", obwohl v: Integer bereits geprüft hat
-	-sicher (keine falschen freigaben), aber (a = 4 b = 6) ? ist laut sprachregel
-	 (?, Argumentliste, Zielzustand) zu (4 6) ? gleichwertig
 -paramsTypeIsNotCollection erkennt and-typen nicht
 	-isDefinitelyNotCollectionType lässt 'and' bewusst durch, weil ein disjunkter schnitt zu
 	 Never normalisiert und dort nichts gemeldet werden darf

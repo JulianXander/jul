@@ -1,4 +1,4 @@
-source$ = interval$(2000)
+source$ = interval$(delayMs = 2000)
 source$.subscribe(
 	(x) =>
 		console.log(§source$§ x)

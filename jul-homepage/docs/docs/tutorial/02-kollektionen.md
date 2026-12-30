@@ -31,8 +31,8 @@ log(mixed)
 ```jul live
 numbers = [10 20 30]
 log(numbers/1)
-log(getElement(numbers 3))
-log(getElement(numbers 4))
+log(getElement(numbers index = 3))
+log(getElement(numbers index = 4))
 ```
 
 ## Punktschreibweise
@@ -44,7 +44,7 @@ Aufrufe hintereinander schreiben.
 numbers = [10 20 30]
 log(numbers.length())
 log(numbers.lastElement())
-log(range(1 5).slice(2 4))
+log(range(1 5).slice(start = 2 end = 4))
 log([[1 2] [3]].flatten())
 ```
 
@@ -61,7 +61,7 @@ eine andere ein, so wird auch angehängt.
 
 ```jul live
 numbers = [10 20 30]
-updated = numbers.setElement(2 25)
+updated = numbers.setElement(index = 2 value = 25)
 log(numbers)
 log(updated)
 log([...numbers 40])
@@ -82,7 +82,7 @@ person = [
 log(person/name)
 log(person.getField(§year§))
 log(person.getField(§city§))
-log(person.setField(§year§ 1816))
+log(person.setField(§year§ value = 1816))
 log(person.removeField(§year§))
 log(person.toList())
 ```
@@ -116,7 +116,7 @@ Kollektion leer würde, entsteht Empty. Die Funktionen für Kollektionen nehmen 
 
 ```jul live
 log([])
-log(getElement([1 2] 3))
+log(getElement([1 2] index = 3))
 log([a = 1].removeField(§a§))
 log(length([]))
 ```

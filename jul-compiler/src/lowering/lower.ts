@@ -1,7 +1,8 @@
 import { type BranchTest, getBranchDispatch } from '../checker/branch-dispatch.js';
-import { type CheckResult, getCalledParameterNames, getTypeInfo } from '../checker/check-result.js';
+import { type CheckResult, getPositionedArguments, getTypeInfo } from '../checker/check-result.js';
 import { getErasedType, resolveAlias, typesOverlap, upperBoundsFit } from '../checker/type-algebra.js';
 import { getAssertCallArguments, getCheckedEscapableName, getJunction, getTestCallArguments, julHasDefaultExport } from '../parser/parser-utils.js';
+import type { PositionedArgument } from '../parser/argument-binding.js';
 import { getPathFromImport, isImportFunction, isImportFunctionCall, isNamedFunction, isNativeDefinition } from '../parser/parser.js';
 import * as runtime from '../runtime/runtime.js';
 import {
@@ -19,7 +20,6 @@ import {
 	type CompileTimeType,
 	type ParseBranching,
 	type ParseDestructuringDefinition,
-	type ParseDictionaryLiteral,
 	type ParseExpression,
 	type ParseFunctionCall,
 	type ParseFunctionLiteral,
@@ -575,7 +575,7 @@ function getBranchingCompound(branching: ParseBranching, file: FileContext): Com
 	const unmatchedType = type && !upperBoundsFit(builtinError, getErasedType(type))
 		? builtinNever
 		: builtinError;
-	const argumentExpression = (branching.args as { values: ParseValueExpression[]; }).values[0]!;
+	const argumentExpression = branching.args!.values[0] as ParseValueExpression;
 	return {
 		isLoop: false,
 		inputs: [argumentExpression],
@@ -735,11 +735,13 @@ function getListLoop(call: ParseFunctionCall, file: FileContext, assertValues: A
 		? listFunctions[functionExpression.name.name]
 		: undefined;
 	if (!listFunction
-		|| args?.type !== 'list'
-		|| args.values.some(value => value.type === 'spread')) {
+		|| !args) {
 		return undefined;
 	}
-	const values = args.values as ParseValueExpression[];
+	const values = getPositionedArguments(file.checkResult, args);
+	if (!values.every((value): value is ParseValueExpression => !!value && value.type !== 'spread')) {
+		return undefined;
+	}
 	const [list, ...others] = prefixArgument
 		? [prefixArgument, ...values]
 		: values;
@@ -941,8 +943,20 @@ function lowerUnrecordedExpression(expression: ParseExpression, place: Place): I
 				: { kind: 'field', type: type, source: lowerExpression(expression.source, place), key: name };
 		}
 		case 'branching': {
-			const [args, ...branches] = lowerOperands([expression.args, ...expression.branches], place);
-			return { kind: 'match', type: type, arguments: args!, branches: branches };
+			const args = getPositionedArguments(file.checkResult, expression.args);
+			const values = lowerOperands([...args.map(getArgumentExpression), ...expression.branches], place);
+			return {
+				kind: 'match',
+				type: type,
+				arguments: args.length
+					? {
+						kind: 'list',
+						type: expression.args && getType(expression.args, file),
+						elements: toArgumentElements(args, values.slice(0, args.length)),
+					}
+					: emptyConstant,
+				branches: values.slice(args.length),
+			};
 		}
 		// Eine Klammer, deren Inhalt nichts Gültiges ergibt, der Parser hat sie gemeldet.
 		case 'binding':
@@ -976,6 +990,23 @@ function getListValueExpression(value: ParseListValue): ParseValueExpression {
 	return value.type === 'spread'
 		? value.value
 		: value;
+}
+
+function getArgumentExpression(argument: PositionedArgument): ParseValueExpression | undefined {
+	return argument && getListValueExpression(argument);
+}
+
+/** Ein ausgelassener Parameter ist Empty. */
+function toArgumentElements(args: readonly PositionedArgument[], loweredValues: readonly IrExpression[]): IrListElement[] {
+	return loweredValues.map((value, index) => {
+		const argument = args[index];
+		if (!argument) {
+			return emptyConstant;
+		}
+		return argument.type === 'spread'
+			? { kind: 'spread', value: value }
+			: value;
+	});
 }
 
 function toListElements(values: readonly ParseListValue[], loweredValues: readonly IrExpression[]): IrListElement[] {
@@ -1157,94 +1188,15 @@ function lowerJunction(call: ParseFunctionCall, type: CompileTimeType | undefine
 	return result;
 }
 
+/** Ein Argument ohne Parameter (JUL2503) fällt weg. */
 function lowerEvaluatedCall(call: ParseFunctionCall, functionExpression: ParseExpression, type: CompileTimeType | undefined, place: Place): IrExpression {
-	const { prefixArgument, arguments: args } = call;
-	if (args?.type === 'dictionary') {
-		return lowerNamedCall(call, functionExpression, args, type, place);
-	}
-	const values: ParseListValue[] = [
-		...prefixArgument ? [prefixArgument] : [],
-		...args?.type === 'list' || args?.type === 'object'
-			? args.values
-			// Keine Argumente, oder eine Klammer, die der Parser gemeldet hat (JUL2104, JUL2106)
-			: [],
-	];
-	const [callee, ...loweredValues] = lowerOperands([functionExpression, ...values.map(getListValueExpression)], place);
-	return { kind: 'call', type: type, callee: callee!, arguments: toListElements(values, loweredValues) };
-}
-
-/**
- * Benannte Argumente an ihre Position. Die Namen stehen in Parameterreihenfolge (JUL2501), ausgewertet wird also wie
- * geschrieben. Ein ausgelassener Parameter ist Empty.
- */
-function lowerNamedCall(
-	call: ParseFunctionCall,
-	functionExpression: ParseExpression,
-	args: ParseDictionaryLiteral,
-	type: CompileTimeType | undefined,
-	place: Place,
-): IrExpression {
 	const { prefixArgument } = call;
-	const prefix = prefixArgument
-		? [prefixArgument]
-		: [];
-	const createCall = (callee: IrExpression, callArguments: readonly IrListElement[]): IrExpression =>
-		({ kind: 'call', type: type, callee: callee, arguments: callArguments });
-	const parameterNames = getCalledParameterNames(place.file.checkResult, call);
-	const fields = args.fields.map(field => field.type === 'singleDictionaryField' && field.value
-		? { name: getCheckedEscapableName(field.name), value: field.value }
-		: undefined);
-	const operands = [functionExpression, ...prefix, ...fields.map(field => field?.value)];
-	if (!parameterNames
-		|| fields.some(field => field?.name === undefined)) {
-		// Ohne bekannte Parameter (JUL5011) oder mit ungültigem Feld (JUL2502) der Reihe nach
-		const [callee, ...values] = lowerOperands(operands, place);
-		return createCall(callee!, values);
-	}
-	const { singleNames, restName } = parameterNames;
-	const allNames = restName === undefined
-		? singleNames
-		: [...singleNames, restName];
-	/** Der Parameter je Operand, bei der Funktion selbst und ohne Parameter negativ */
-	const parameterIndexes = [
-		-1,
-		...prefix.map(() => 0),
-		...fields.map(field => {
-			const index = allNames.indexOf(field!.name!);
-			// Der Empfänger belegt schon den ersten Parameter.
-			return prefixArgument && !index
-				? -1
-				: index;
-		}),
+	const args: PositionedArgument[] = [
+		...prefixArgument ? [prefixArgument] : [],
+		...getPositionedArguments(place.file.checkResult, call.arguments),
 	];
-	const lowerValues = (valuePlace: Place): IrExpression => {
-		const values = lowerOperands(operands, valuePlace);
-		const lastDroppedIndex = values.findLastIndex((value, index) => index && parameterIndexes[index]! < 0 && !hasNoEffect(value));
-		const { statements } = valuePlace;
-		if (lastDroppedIndex >= 0 && !statements) {
-			const body: IrStatement[] = [];
-			const value = lowerValues({ ...valuePlace, statements: body });
-			return createImmediateCall([...body, { kind: 'return', position: valuePlace.position, value: value }], 'fn', type);
-		}
-		// Ein Argument ohne Parameter wird trotzdem ausgewertet, wie geschrieben nach denen davor.
-		for (let index = 0; statements && index <= lastDroppedIndex; index++) {
-			values[index] = evaluateNow(values[index]!, { ...valuePlace, statements: statements });
-		}
-		const slots: (IrListElement | undefined)[] = allNames.map(() => undefined);
-		values.forEach((value, index) => {
-			const parameterIndex = parameterIndexes[index]!;
-			if (parameterIndex >= 0) {
-				// Unter seinem Namen bekommt der Rest eine Liste, der Empfänger ist ein einzelnes Element.
-				slots[parameterIndex] = parameterIndex === singleNames.length && operands[index] !== prefixArgument
-					? { kind: 'spread', value: value }
-					: value;
-			}
-		});
-		return createCall(values[0]!, slots
-			.slice(0, slots.findLastIndex(slot => slot) + 1)
-			.map(slot => slot ?? emptyConstant));
-	};
-	return lowerValues(place);
+	const [callee, ...loweredValues] = lowerOperands([functionExpression, ...args.map(getArgumentExpression)], place);
+	return { kind: 'call', type: type, callee: callee!, arguments: toArgumentElements(args, loweredValues) };
 }
 
 //#endregion Aufrufe
@@ -1287,7 +1239,7 @@ function measureCall(call: ParseFunctionCall, value: IrExpression, file: FileCon
 		};
 	}
 	const { prefixArgument, arguments: args } = call;
-	const source = prefixArgument ?? (args?.type === 'list' ? args.values[0] : undefined);
+	const source = prefixArgument ?? getPositionedArguments(file.checkResult, args)[0];
 	const [first, ...others] = value.arguments;
 	return copyingBuiltinNames.has(name)
 		&& source && source.type !== 'spread'
@@ -1397,7 +1349,9 @@ function isNameEvaluatedIn(expression: PositionedExpression, name: string): bool
 /** Auch über benannte Argumente und Literale hinweg: f([a = () => 1]) */
 function getReceiverName(literal: ParseFunctionLiteral): string | undefined {
 	let current = literal.parent;
-	while (current?.type === 'list'
+	while (current?.type === 'arguments'
+		|| current?.type === 'namedArgument'
+		|| current?.type === 'list'
 		|| current?.type === 'dictionary'
 		|| current?.type === 'singleDictionaryField') {
 		current = current.parent;

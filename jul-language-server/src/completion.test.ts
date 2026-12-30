@@ -1,13 +1,13 @@
 import { expect } from 'chai';
 import { checkTypes, ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
-import { CheckResult, getCalledFunctionType, getSymbolTypeInfo } from 'jul-compiler/out/checker/check-result.js';
+import { CheckResult, getSymbolTypeInfo } from 'jul-compiler/out/checker/check-result.js';
 import { ReferenceIndex } from 'jul-compiler/out/checker/reference-index.js';
 import { parseCode } from 'jul-compiler/out/parser/parser.js';
-import { builtinInteger, builtinInvalid, ParsedFile, ParseFunctionCall, PositionedExpression } from 'jul-compiler/out/syntax-tree.js';
+import { builtinInteger, builtinInvalid, ParsedFile, ParseFunctionCall } from 'jul-compiler/out/syntax-tree.js';
 import { getDeclaredResolvedType, getResolvedType } from './util.js';
 import { findExpressionInParsedFile } from './symbol-lookup.js';
 import { builtInSymbols, coreLibCheckResult } from 'jul-compiler/out/checker/checker.js';
-import { getArgumentPositionKind, getCompletionSortText, getDictionaryFieldCompletionItemsFromType, getFieldReferenceCompletionItems, getDictionaryLiteralFieldCompletionItems, getFieldNamePositionKind, getExpectedArgumentType, getExpectedPositionKind, getFirstArgumentSymbolFilter, getCompletionItems, getValueBeforeCursor, getInfixCallInsertText, getInfixFunctionCall, getLambdaCompletionItem, getPositionKindForExpectedType, isTypeSymbol } from './completion.js';
+import { getArgumentPositionKind, getCompletionSortText, getDictionaryFieldCompletionItemsFromType, getFieldReferenceCompletionItems, getDictionaryLiteralFieldCompletionItems, getExpectedArgumentType, getExpectedPositionKind, getFirstArgumentSymbolFilter, getCompletionItems, getValueBeforeCursor, getInfixCallInsertText, getInfixFunctionCall, getLambdaCompletionItem, getPositionKindForExpectedType, isTypeSymbol } from './completion.js';
 
 function parse(code: string): ParsedFile {
 	const path = 'completion.test.jul';
@@ -270,10 +270,10 @@ xs: List(Integer) = [1]
 x = f(1 ...xs §a§)
 `;
 		const { checkResult, value: functionCall } = getDefinitionValue(code, 2);
-		if (functionCall.type !== 'functionCall' || functionCall.arguments?.type !== 'list') {
-			throw new Error('Erwartet functionCall mit list-Argumenten');
+		if (functionCall.type !== 'functionCall') {
+			throw new Error(`Erwartet functionCall, bekommen ${functionCall.type}`);
 		}
-		const text = functionCall.arguments.values[2]!;
+		const text = functionCall.arguments!.values[2]!;
 		expect(getDeclaredResolvedType(checkResult, text)).to.equal(undefined);
 	});
 
@@ -297,10 +297,10 @@ l: [Integer Text Float] = [1 ...xs §a§]
 x = values.map((v) => v)
 `;
 		const { checkResult, value: functionCall } = getDefinitionValue(code, 1);
-		if (functionCall.type !== 'functionCall' || functionCall.arguments?.type !== 'list') {
-			throw new Error('Erwartet functionCall mit list-Argumenten');
+		if (functionCall.type !== 'functionCall') {
+			throw new Error(`Erwartet functionCall, bekommen ${functionCall.type}`);
 		}
-		const callback = functionCall.arguments.values[0];
+		const callback = functionCall.arguments!.values[0];
 		if (callback?.type !== 'functionLiteral') {
 			throw new Error(`Erwartet functionLiteral, bekommen ${callback?.type}`);
 		}
@@ -323,19 +323,6 @@ x: MyType = []
 		}
 		const completionItems = getDictionaryLiteralFieldCompletionItems(parsed.checkResult!, definition.value);
 		expect(completionItems?.map(item => item.label)).to.include('f1');
-	});
-
-	it('schlägt bei einem Aufruf auch den Namen des Rest-Parameters vor', () => {
-		const parsed = parse(`f = (a: Integer ...args: Or([] List(Integer))) => a
-f(1)
-`);
-		const call = parsed.checked!.expressions![1];
-		if (call?.type !== 'functionCall') {
-			throw new Error('Erwartet functionCall');
-		}
-		const paramsType = getCalledFunctionType(parsed.checkResult!, call)!.ParamsType;
-		const completionItems = getDictionaryFieldCompletionItemsFromType(paramsType);
-		expect(completionItems?.map(item => item.label)).to.deep.equal(['a', 'args']);
 	});
 
 	// Bei List(X) verlangt jedes Element dasselbe, auch hinter einem Spread.
@@ -386,79 +373,6 @@ x: MyType = [
 		const field = definition.value.fields.at(-1);
 		const completionItems = getDictionaryLiteralFieldCompletionItems(parsed.checkResult!, field?.name);
 		expect(completionItems?.map(item => item.label)).to.deep.equal(['f2']);
-	});
-});
-
-describe('getFieldNamePositionKind', () => {
-	// Die zuletzt getippte reference im Aufruf in der letzten Zeile von code.
-	function lastArgumentReference(code: string): PositionedExpression {
-		const parsed = parse(code);
-		const functionCall = parsed.checked!.expressions!.at(-1);
-		if (functionCall?.type !== 'functionCall') {
-			throw new Error(`Erwartet functionCall, bekommen ${functionCall?.type}`);
-		}
-		const argumentsExpression = functionCall.arguments;
-		const lastArgument = argumentsExpression?.type === 'list'
-			? argumentsExpression.values.at(-1)
-			: argumentsExpression?.type === 'binding'
-				? argumentsExpression.fields.at(-1)?.name
-				: undefined;
-		if (lastArgument?.type !== 'reference') {
-			throw new Error(`Erwartet reference, bekommen ${lastArgument?.type}`);
-		}
-		return lastArgument;
-	}
-
-	// Realer Fall aus jul-examples/ui/tic-tac-toe: bei `subscribeEvent(res)` wurde `resetElement`
-	// nicht vorgeschlagen, sondern nur die Parameternamen. Als einziges Argument kann `res` aber
-	// ebenso gut der Anfang eines positionalen Arguments sein.
-	it('erlaubt beim einzigen Argument eines Aufrufs Feldname und Wert', () => {
-		const reference = lastArgumentReference(`f = (element: Integer event: Integer) => element
-resetElement = 5
-f(res)
-`);
-		expect(getFieldNamePositionKind(reference)).to.equal('mixed');
-	});
-
-	// Positionale und benannte Argumente lassen sich nicht mischen.
-	it('erlaubt nach einem positionalen Argument keinen Feldnamen', () => {
-		const reference = lastArgumentReference(`f = (element: Integer event: Integer) => element
-resetElement = 5
-f(1 res)
-`);
-		expect(getFieldNamePositionKind(reference)).to.equal('none');
-	});
-
-	it('erlaubt nach einem benannten Argument nur einen Feldnamen', () => {
-		const reference = lastArgumentReference(`f = (element: Integer event: Integer) => element
-f(element = 1 ev)
-`);
-		expect(getFieldNamePositionKind(reference)).to.equal('exclusive');
-	});
-
-	// Das Argument ist schon ein Dictionary-Literal, der Cursor steht in dessen Klammern.
-	it('erlaubt im Dictionary-Literal als einzigem Argument nur einen Feldnamen', () => {
-		const parsed = parse(`MyType = [f1: Integer]
-f = (value: MyType) => value
-f([])
-`);
-		const functionCall = parsed.checked!.expressions![2];
-		if (functionCall?.type !== 'functionCall' || functionCall.arguments?.type !== 'list') {
-			throw new Error('Erwartet functionCall mit list arguments');
-		}
-		expect(getFieldNamePositionKind(functionCall.arguments.values[0])).to.equal('exclusive');
-	});
-
-	// Der erwartete Typ ist ein Dictionary, eine List wäre dort ein Typfehler.
-	it('erlaubt in einem Literal mit erwartetem Dictionary-Typ nur einen Feldnamen', () => {
-		const parsed = parse(`MyType = [f1: Integer]
-x: MyType = [f]
-`);
-		const definition = parsed.checked!.expressions![1];
-		if (definition?.type !== 'definition' || definition.value?.type !== 'list') {
-			throw new Error('Erwartet definition mit list value');
-		}
-		expect(getFieldNamePositionKind(definition.value.values[0])).to.equal('exclusive');
 	});
 });
 
@@ -727,32 +641,61 @@ describe('getLambdaCompletionItem', () => {
 		expect(getLambdaItem('value = 1\nindex = 2\nx = [].map(|)\n')?.insertText).to.equal('(${1:value2} = value ${2:index2} = index) => $0');
 	});
 
+	it('bietet es hinter dem Namen eines Arguments an', () => {
+		expect(getLambdaItem('x = map(values = [1] transform = |)\n')?.insertText).to.equal('(value index) => $0');
+	});
+
 	it('bietet kein Lambda an, wenn keine Funktion erwartet wird', () => {
 		expect(getLambdaItem('f = (a: Integer) :> Integer => a\nx = f(|)\n')).to.equal(undefined);
 	});
 });
 
-// Realer Fall: in `[].map()` wurden `values` und `transform` als Feldnamen vorgeschlagen, obwohl
-// `values` schon das Präfixargument ist und die leere Argumentliste auch ein positionales
-// Argument (z.B. ein Lambda) erlaubt.
-describe('leere Argumentliste eines Infix-Aufrufs', () => {
-	function emptyArguments(code: string): { checkResult: CheckResult; args: PositionedExpression; } {
-		const parsed = parse(code);
-		const functionCall = parsed.checked!.expressions!.at(-1);
-		if (functionCall?.type !== 'functionCall' || functionCall.arguments?.type !== 'empty') {
-			throw new Error(`Erwartet functionCall mit empty Argumenten, bekommen ${functionCall?.type}`);
-		}
-		return { checkResult: parsed.checkResult!, args: functionCall.arguments };
+describe('Namen der Argumente', () => {
+	const f = 'f = (first: Integer second: Or([] Integer) ...others: Or([] List(Integer))) => first\n';
+	/** Die angebotenen Namen, `|` markiert die Cursorposition und wird entfernt */
+	function argumentNames(codeWithCursor: string): string[] {
+		const lines = codeWithCursor.split('\n');
+		const rowIndex = lines.findIndex(line => line.includes('|'));
+		const columnIndex = lines[rowIndex]!.indexOf('|');
+		const parsed = parse(codeWithCursor.replace('|', ''));
+		const { expression, scopes } = findExpressionInParsedFile(parsed, rowIndex, columnIndex);
+		return getCompletionItems(parsed.checkResult!, expression, scopes, rowIndex, columnIndex, false)
+			?.filter(item => item.insertText === item.label + ' = ')
+			.map(item => item.label) ?? [];
 	}
 
-	it('schlägt das Präfixargument nicht als Feldname vor', () => {
-		const { checkResult, args } = emptyArguments('[].map()\n');
-		const completionItems = getDictionaryLiteralFieldCompletionItems(checkResult, args);
-		expect(completionItems?.map(item => item.label)).to.deep.equal(['transform']);
+	it('in einer leeren Argumentliste alle, ohne den Rest-Parameter', () => {
+		expect(argumentNames(`${f}x = f(|)\n`)).to.deep.equal(['first', 'second']);
 	});
-
-	it('lässt neben Feldnamen auch positionale Argumente zu', () => {
-		expect(getFieldNamePositionKind(emptyArguments('[].map()\n').args)).to.equal('mixed');
+	// Realer Fall: in `[].map()` wurde `values` angeboten, das schon das Präfixargument ist.
+	it('der Empfänger belegt den ersten Parameter', () => {
+		expect(argumentNames('x = [].map(|)\n')).to.deep.equal(['transform']);
+	});
+	it('hinter einem Argument ohne Namen die übrigen', () => {
+		expect(argumentNames(`${f}x = f(1 |)\n`)).to.deep.equal(['second']);
+	});
+	it('beim Tippen', () => {
+		expect(argumentNames(`${f}x = f(1 sec|)\n`)).to.deep.equal(['second']);
+	});
+	it('hinter einem Namen nur die folgenden Parameter', () => {
+		expect(argumentNames(`${f}x = f(second = 1 |)\n`)).to.deep.equal([]);
+		expect(argumentNames(`${f}x = f(first = 1 |)\n`)).to.deep.equal(['second']);
+	});
+	it('nicht noch einmal ein Name, der weiter hinten steht', () => {
+		expect(argumentNames(`${f}x = f(| second = 1)\n`)).to.deep.equal(['first']);
+	});
+	it('hinter einem Spread unbekannter Länge keine', () => {
+		expect(argumentNames(`${f}g = (xs: List(Integer)) => f(...xs |)\n`)).to.deep.equal([]);
+	});
+	// Realer Fall (tic-tac-toe): bei `subscribeEvent(res)` fehlte `resetElement`.
+	it('daneben stehen Werte', () => {
+		const parsed = parse('f = (element: Integer event: Integer) => element\nresetElement = 5\nf(res)\n');
+		const { expression, scopes } = findExpressionInParsedFile(parsed, 2, 5);
+		const labels = getCompletionItems(parsed.checkResult!, expression, scopes, 2, 5, false)?.map(item => item.label);
+		expect(labels).to.include.members(['resetElement', 'element', 'event']);
+	});
+	it('in einem Dictionary als Argument nur dessen Felder', () => {
+		expect(argumentNames('MyType = [f1: Integer]\nf = (value: MyType) => value\nx = f([|])\n')).to.deep.equal(['f1']);
 	});
 });
 

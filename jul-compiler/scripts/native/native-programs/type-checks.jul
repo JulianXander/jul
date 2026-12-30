@@ -73,7 +73,7 @@ both = (first: Any second: Any) =>
 		(a: List(Integer) ...others: List(Integer)) => others.length()
 		[Text] => §Text vorn§
 		() => §sonst§
-log(both(1 2) both(§a§ §b§) both(§a§ []) both([1] 5) both([1] §x§) both(§a§ 1) both(true 1))
+log(both(first = 1 second = 2) both(§a§ §b§) both(§a§ second = []) both([1] second = 5) both([1] §x§) both(§a§ second = 1) both(first = true second = 1))
 
 # Passt kein Zweig, ist das Ergebnis ein Error.
 messageOf = (value: Any) =>
@@ -94,7 +94,7 @@ describe = (value: Any name: Text) =>
 			next = number.add(1)
 			[prefix next]
 		() => prefix
-log(describe([§a§ §b§] §n§) describe(4 §n§) describe(true §n§))
+log(describe([§a§ §b§] §n§) describe(value = 4 §n§) describe(value = true §n§))
 
 # Ein Spread und Namen: Erst zur Laufzeit steht fest, welches Argument wohin gehört.
 spread = (values: Or([] List(Any))) =>
@@ -111,7 +111,7 @@ whole = (first: Any second: Any) =>
 		List(Integer) => §Integer-Liste§
 		[Integer Text] => §Integer und Text§
 		() => §sonst§
-log(whole(1 2) whole([1 2] §x§) whole([1 2 3] §x§) whole(1 §x§))
+log(whole(first = 1 second = 2) whole([1 2] §x§) whole([1 2 3] §x§) whole(first = 1 §x§))
 
 Pair = [Any Any]
 collection = (args: Any) =>

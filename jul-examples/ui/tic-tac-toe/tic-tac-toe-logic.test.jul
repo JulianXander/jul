@@ -43,8 +43,8 @@ test(
 					[§x§ §x§ §x§]
 				]
 				§x§
-				1
-				3
+				rowIndex = 1
+				columnIndex = 3
 			))
 		)
 )
@@ -62,8 +62,8 @@ test(
 				currentPlayer = §x§
 				status = §running§
 			]
-			1
-			1
+			rowIndex = 1
+			columnIndex = 1
 		)
 		assert(§Spiel läuft weiter§ delta/status.equal(§running§))
 		assert(§o ist am Zug§ delta/currentPlayer.equal(§o§))
@@ -82,8 +82,8 @@ test(
 				currentPlayer = §x§
 				status = §running§
 			]
-			1
-			3
+			rowIndex = 1
+			columnIndex = 3
 		)
 		assert(§x hat gewonnen§ delta/status.equal(§win§))
 		assert(§Gewinner bleibt am Zug§ delta/currentPlayer.equal(§x§))
@@ -102,8 +102,8 @@ test(
 				currentPlayer = §x§
 				status = §running§
 			]
-			3
-			3
+			rowIndex = 3
+			columnIndex = 3
 		)
 		assert(§unentschieden§ delta/status.equal(§tie§))
 )
@@ -121,8 +121,8 @@ test(
 				currentPlayer = §x§
 				status = §running§
 			]
-			2
-			3
+			rowIndex = 2
+			columnIndex = 3
 		)
 		assert(§nur Zeile 2, Spalte 3§ delta/cellChanges.equal([[rowIndex = 2 columnIndex = 3 value = §x§ enabled = false]]))
 )
@@ -213,8 +213,8 @@ test(
 				currentPlayer = §x§
 				status = §running§
 			]
-			1
-			3
+			rowIndex = 1
+			columnIndex = 3
 		)
 		assert(
 			§Siegzug gesetzt, leere Zellen gesperrt§
