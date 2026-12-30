@@ -69,7 +69,7 @@ Jeder Schritt endet mit etwas, das läuft.
      Grenze aus einer Variable, Typparameter), und eine Funktion als Zweig gehen noch nicht.
    - Importe ganzer Dateien, `.jul`, `.json` und `.yaml` (erledigt). Die Kartendatei von yugioh (1,7 MB) baut samt Zig in 2 Sekunden.
    - `toJson` und `parseJson` (erledigt), mit denselben Fehlertexten wie in JS.
-   - Offen, mit `engine-bench` zu messen: ob große Dictionaries einen Index über ihre Schlüssel brauchen (gesucht wird linear) und ob sich ein nur
+   - Offen, gehört zu den Optimierungen (siehe Schritt 6): ob große Dictionaries einen Index über ihre Schlüssel brauchen (gesucht wird linear) und ob sich ein nur
      einmal benutzter Wert ändern statt kopieren lässt.
 6. **Spiellogik von yugioh ohne Oberfläche** (unter Windows erledigt, auf dem Gerät offen): `engine-bench` baut nativ und spielt dieselben
    Partien wie unter Node, alle zehn KIs entscheiden gleich, und das Programm gibt allen Speicher frei. Aus `native-util.ts` wurde
@@ -77,10 +77,17 @@ Jeder Schritt endet mit etwas, das läuft.
    - Zeiten vom 30.12.2026 (20 Partien, 10 Wiederholungen, je zwei Läufe, Windows x64), nativ gegen Node: Partien 1241 und 1280 gegen
      451 und 514 ms, Inputs anwenden 442 und 497 gegen 115 und 130 ms, legale Inputs 392 und 463 gegen 200 und 204 ms. Eine Partie der
      Lookahead-KI bis Schritt 60: 567 gegen 439 ms (ein Lauf).
-   - Als Nächstes: die Ursache suchen. Vermutet, aber nicht gemessen: die lineare Suche nach Schlüsseln und das Kopieren großer Records.
+   - Optimierungen kommen erst nach Schritt 9 und bekommen einen eigenen Plan (Entscheidung vom 30.12.2026). Bisher übersetzt das
+     Backend ohne eigene Optimierungen. Ein Profil über
+     20 Partien von `engine-bench` (30.12.2026, Rechner nebenher ausgelastet) nennt als Eigenzeit `jul_get_field` 20 %, `jul_set_builder_field`
+     13 %, die Speicherverwaltung von Windows 11 %, `jul_free_object` 6 %. In `jul_combine_fields` samt allem darunter liegen 25 %.
    - Dem Szenario-Treiber der Tests und damit `search-bench` fehlt nativ `splitText`.
    - *Auf dem Gerät zeigt sich, ob es schnell genug für die KI ist.*
-7. **C-Funktionen einbinden** (`native(Typ)` mit einer `.c`-Datei daneben, erledigt, offen ist das Binden von Bibliotheken wie SDL2) und darauf eine kleine Bibliothek für Bild, Ton und Tasten. Bilder und Tasten kommen in JUL als Streams an.
+7. **C-Funktionen einbinden** (`native(Typ)` mit einer `.c`-Datei daneben, erledigt, offen ist das Binden von Bibliotheken wie SDL2), Streams mit Ereignisschleife (erledigt) und darauf Bild, Ton und Tasten. Bilder und Tasten kommen in JUL als Streams an.
+   - SDL2 ist Sache des Projekts, nicht der Sprache: eine `.jul`-Datei mit `native(Typ)` und eine `.c`-Datei daneben, zuerst direkt beim
+     Tic-Tac-Toe. Eine eigene Bibliothek wird daraus erst, wenn yugioh dasselbe braucht.
+   - Der Compiler bekommt dafür nur Allgemeines: Das Projekt nennt die Bibliotheken, gegen die gebunden wird, und C-Code kann sich in der
+     Ereignisschleife anmelden.
 8. **Erstes Spiel:** Tic-Tac-Toe aus `jul-examples` mit eigener Oberfläche für 640×480.
 9. **Paket:** Der Build legt Startskript und Ordner fertig zum Kopieren ab, mit Protokoll in `log.txt`.
 
@@ -98,7 +105,7 @@ Der Ablauf überträgt sich eins zu eins (von Hand an einem Beispiel probiert, n
 
 | Frage | Tendenz | Fällig vor |
 |---|---|---|
-| Zyklen bei der Referenzzählung | entstehen nur über Streams. Erst messen, was in echten Programmen hängen bleibt | Schritt 5 |
+| Zyklen bei der Referenzzählung | entstehen nur über Streams, `complete` löst sie auf (umgesetzt). Ob bei echten Programmen zu viel hängen bleibt, zeigt erst das Spiel | Schritt 8 |
 | Regex nativ | erst, wenn ein Zielprogramm es braucht (S4 im Audit) | Schritt 6 |
 | Zeichnen direkt über SDL2 oder eine eigene Beschreibung der Oberfläche | direkt über SDL2. yugioh bekäme dann eine eigene Oberfläche fürs Gerät und teilt mit der im Browser Regeln, KI, Decks und Texte. Eine gemeinsame Beschreibung für HTML und SDL2 erst, wenn zwei Oberflächen zeigen, was sie gemeinsam haben. Eine Browser-Engine mitzuliefern ist für das Gerät zu schwer | Schritt 7 |
 

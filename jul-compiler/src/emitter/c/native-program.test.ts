@@ -59,6 +59,7 @@ describe('createNativeProgram', () => {
 			'\t\tJUL_OWNED(tagged) JulValue result_2 = f_1(jul_tag_integer(INT64_C(1)));',
 			'\t\tJulEmpty result_3 = jul_log(1, (JulValue[]){jul_tag_integer(jul_untag_integer(result_2))});',
 			'\t}',
+			'\tjul_run_events();',
 			'\t#ifdef JUL_CHECK_LEAKS',
 			'\tjul_check_leaks();',
 			'\t#endif',
@@ -74,6 +75,7 @@ describe('createNativeProgram', () => {
 		expectC('unused = (values: List(Integer)) => values', [
 			'int main(int argumentCount, char **arguments) {',
 			'\tjul_start(argumentCount, arguments);',
+			'\tjul_run_events();',
 			'\t#ifdef JUL_CHECK_LEAKS',
 			'\tjul_check_leaks();',
 			'\t#endif',
@@ -280,11 +282,12 @@ describe('createNativeProgram', () => {
 	});
 	it('Eine Funktion mit native steht als Deklaration vor ihrer .c-Datei', () => {
 		const c = getC('(next stop) = import(§./b.jul§)\nlog(next(1 1f))', {
-			'b.jul': 'next = native((a: Integer b: Float) ~> Text)\nstop = native(() ~> Never)\nstream = native((a: Stream(Integer)) ~> Text)',
+			'b.jul': 'next = native((a: Integer b: Float) ~> Text)\nstop = native(() ~> Never)\nlisten = native((a: Stream(Integer)) ~> Text)\nage = native((a: Date) ~> Text)',
 		});
-		expect(c.split('\n').slice(1, 4)).to.deep.equal([
+		expect(c.split('\n').slice(1, 5)).to.deep.equal([
 			'static JulText *next(JulValue parameter_1, double parameter_2);',
 			'static _Noreturn void stop(void);',
+			'static JulText *listen(JulStream *parameter_1);',
 			'#include "b.c"',
 		]);
 		expect(c).to.contain(' = next(jul_tag_integer(INT64_C(1)), ');

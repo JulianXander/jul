@@ -4294,6 +4294,15 @@ class StreamClass<T> {
 		[...this.listeners].forEach(listener => listener(value));
 	}
 	/**
+	 * Der neue Wert eines abgeleiteten Streams. Anders als bei push ist ein beendeter Stream kein Fehler: Ein anderer Listener der Quelle
+	 * kann ihn bei demselben Wert beendet haben, oder die Berechnung selbst.
+	 */
+	forward(value: T): void {
+		if (!this.completed) {
+			this.push(value, processId);
+		}
+	}
+	/**
 	 * Gibt einen unsubscribe callback zurück.
 	 * Wertet den listener beim subscriben sofort aus, wenn evaluateOnSubscribe = true.
 	 */
@@ -4494,8 +4503,8 @@ function _map$<TSource, TTarget>(
 			}
 			const currentMappedValue = mapFunction(currentSourceValue);
 			lastSourceValue = currentSourceValue;
-			mapped$.push(currentMappedValue, processId);
-			return currentMappedValue;
+			mapped$.forward(currentMappedValue);
+			return mapped$.lastValue as TTarget;
 		},
 	);
 	const unsubscribe = source$.subscribe(() => {
@@ -4524,8 +4533,8 @@ function _combine$<T>(
 				combined$.lastProcessId = processId;
 				return lastValues;
 			}
-			combined$.push(currentValues, processId);
-			return currentValues;
+			combined$.forward(currentValues);
+			return combined$.lastValue as T[] | undefined;
 		},
 	);
 	const unsubscribes = source$s.map(source$ =>
@@ -4557,14 +4566,16 @@ function _take$<T>(source$: StreamClass<T>, count: RuntimeInteger): StreamClass<
 	const mapped$ = _create$<T>(source$.lastValue!);
 	const unsubscribe = source$.subscribe(
 		(value) => {
-			mapped$.push(value, processId);
+			mapped$.forward(value);
 			counter++;
 			if (counter === count) {
-				unsubscribe();
 				mapped$.complete();
 			}
 		},
 		false);
+	mapped$.onCompleted(() => {
+		unsubscribe();
+	});
 	source$.onCompleted(() => {
 		mapped$.complete();
 	});
@@ -4587,7 +4598,7 @@ function _takeUntil$<T>(source$: StreamClass<T>, notifier$: StreamClass<any>): S
 	return mapped$;
 }
 
-/** Liefert die Werte aller inneren Streams, sein Wert ist der zuletzt gelieferte. */
+/** Liefert die Werte aller inneren Streams, sein Wert ist der zuletzt gelieferte. source$$ hat sonst niemand und endet mit. */
 function flatMerge$<T>(source$$: StreamClass<StreamClass<T>>): StreamClass<T> {
 	// Nur die laufenden: Ein beendeter liefert nichts mehr, er würde sonst bei jeder Abfrage mitgelesen und nie frei.
 	const activeInners = new Set<{ inner$: StreamClass<T>; unsubscribe: () => void; }>();
@@ -4607,11 +4618,16 @@ function flatMerge$<T>(source$$: StreamClass<StreamClass<T>>): StreamClass<T> {
 			flat$.complete();
 		}
 	};
-	const unsubscribeOuter = source$$.subscribe(inner$ => {
+	source$$.subscribe(inner$ => {
 		const unsubscribe = inner$.subscribe(value => {
-			flat$.push(value, processId);
+			flat$.forward(value);
 		});
 		if (inner$.completed) {
+			return;
+		}
+		if (flat$.completed) {
+			// Der erste Wert von inner$ hat ihn beendet.
+			unsubscribe();
 			return;
 		}
 		const activeInner = { inner$: inner$, unsubscribe: unsubscribe };
@@ -4622,7 +4638,7 @@ function flatMerge$<T>(source$$: StreamClass<StreamClass<T>>): StreamClass<T> {
 		});
 	});
 	flat$.onCompleted(() => {
-		unsubscribeOuter();
+		source$$.complete();
 		activeInners.forEach(({ unsubscribe }) => {
 			unsubscribe();
 		});
@@ -4632,8 +4648,9 @@ function flatMerge$<T>(source$$: StreamClass<StreamClass<T>>): StreamClass<T> {
 	return flat$;
 }
 
+/** Liefert die Werte des letzten inneren Streams. source$$ hat sonst niemand und endet mit. */
 function flatSwitch$<T>(source$$: StreamClass<StreamClass<T>>): StreamClass<T> {
-	let unsubscribeInner: () => void;
+	let unsubscribeInner: (() => void) | undefined;
 	const flat$: StreamClass<T> = createDerived$(
 		() => {
 			const lastValue = flat$.lastValue!;
@@ -4642,18 +4659,25 @@ function flatSwitch$<T>(source$$: StreamClass<StreamClass<T>>): StreamClass<T> {
 				flat$.lastProcessId = processId;
 				return lastValue;
 			}
-			flat$.push(currentValue, processId);
-			return currentValue;
+			flat$.forward(currentValue);
+			return flat$.lastValue as T;
 		},
 	);
-	const unsubscribeOuter = source$$.subscribe(source$ => {
+	source$$.subscribe(inner$ => {
 		unsubscribeInner?.();
-		unsubscribeInner = source$.subscribe(() => {
+		unsubscribeInner = undefined;
+		const unsubscribe = inner$.subscribe(() => {
 			flat$.getValue();
 		});
+		if (flat$.completed) {
+			// Der erste Wert von inner$ hat ihn beendet.
+			unsubscribe();
+			return;
+		}
+		unsubscribeInner = unsubscribe;
 	});
 	flat$.onCompleted(() => {
-		unsubscribeOuter();
+		source$$.complete();
 		unsubscribeInner?.();
 	});
 	// flat ist complete, wenn outerSource und die aktuelle innerSource complete sind

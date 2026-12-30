@@ -12,7 +12,7 @@ import { UnsupportedError } from './unsupported.js';
  */
 export type Representation = UntaggedRepresentation | 'tagged' | 'never';
 /** integer: ein Integer, der laut Typ in 64 Bit passt */
-export type UntaggedRepresentation = 'empty' | 'boolean' | 'integer' | 'float' | 'fraction' | 'text' | 'list' | 'dictionary' | 'function' | 'error';
+export type UntaggedRepresentation = 'empty' | 'boolean' | 'integer' | 'float' | 'fraction' | 'text' | 'list' | 'dictionary' | 'function' | 'stream' | 'error';
 
 const cTypes: { readonly [representation in Representation]: string; } = {
 	empty: 'JulEmpty',
@@ -24,6 +24,7 @@ const cTypes: { readonly [representation in Representation]: string; } = {
 	list: 'JulList *',
 	dictionary: 'JulDictionary *',
 	function: 'JulFunction *',
+	stream: 'JulStream *',
 	error: 'JulError *',
 	tagged: 'JulValue',
 	never: 'void',
@@ -102,6 +103,7 @@ const kindRepresentations: { readonly [kind in ValueKind]?: UntaggedRepresentati
 	list: 'list',
 	dictionary: 'dictionary',
 	function: 'function',
+	stream: 'stream',
 	error: 'error',
 	number: 'float',
 	largeInteger: 'integer',
@@ -135,6 +137,7 @@ export function isCounted(representation: Representation): boolean {
 		case 'list':
 		case 'dictionary':
 		case 'function':
+		case 'stream':
 		case 'error':
 		case 'tagged':
 			return true;
@@ -168,6 +171,7 @@ export const tags: { readonly [representation in UntaggedRepresentation]: string
 	list: 'JUL_TAG_LIST',
 	dictionary: 'JUL_TAG_DICTIONARY',
 	function: 'JUL_TAG_FUNCTION',
+	stream: 'JUL_TAG_STREAM',
 	error: 'JUL_TAG_ERROR',
 };
 

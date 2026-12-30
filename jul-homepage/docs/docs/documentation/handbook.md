@@ -710,6 +710,7 @@ static bool startsWith(JulText *text, JulText *prefix) {
 | `List(…)`, Tupel | `JulList *` |
 | `Dictionary(…)`, Record | `JulDictionary *` |
 | Funktion | `JulFunction *` |
+| `Stream(…)` | `JulStream *` |
 | `Error` | `JulError *` |
 | alles andere: `Integer`, `Any`, Unions wie `Or([] Text)` | `JulValue` |
 

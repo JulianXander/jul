@@ -2776,6 +2776,114 @@ describe('Ende abgeleiteter Streams', () => {
 		complete(source$);
 		expect(taken$.completed).to.equal(true);
 	});
+	it('ein vorzeitig beendetes take$ hört nicht mehr auf die Quelle', () => {
+		const { value$: source$, push } = createSource(1);
+		const taken$: any = take$(source$, 5);
+		complete(taken$);
+		push(2);
+		expect(source$.listeners).to.deep.equal([]);
+		expect(taken$.lastValue).to.equal(1);
+	});
+	it('take$ bekommt den Wert nicht mehr, bei dem ein anderer Listener es beendet', () => {
+		const { value$: source$, push } = createSource(1);
+		let taken$: any;
+		subscribe(source$, (value: any) => value === 2 && complete(taken$));
+		taken$ = take$(source$, 5);
+		push(2);
+		expect(taken$.lastValue).to.equal(1);
+	});
+	it('flatMergeMap$ bekommt den Wert nicht mehr, bei dem ein anderer Listener es beendet', () => {
+		const { value$: inner$, push } = createSource(1);
+		let flat$: any;
+		subscribe(inner$, (value: any) => value === 2 && complete(flat$));
+		flat$ = runtime.flatMergeMap$(createSource(1).value$, () => inner$);
+		push(2);
+		expect(flat$.lastValue).to.equal(1);
+	});
+	it('flatSwitchMap$ endet auch mit dem ersten Wert eines neuen inneren Streams', () => {
+		const { value$: outer$, push } = createSource(1);
+		const second$ = createSource('b').value$;
+		const flat$: any = runtime.flatSwitchMap$(outer$, (value: any) => (value === 1 ? createSource('a').value$ : second$) as any);
+		subscribe(flat$, (value: any) => value === 'b' && complete(flat$));
+		push(2);
+		expect(flat$.lastValue).to.equal('b');
+		expect(second$.listeners).to.deep.equal([]);
+	});
+	it('flatMergeMap$ endet auch mit dem ersten Wert eines neuen inneren Streams', () => {
+		const { value$: outer$, push } = createSource(1);
+		const second$ = createSource('b').value$;
+		const flat$: any = runtime.flatMergeMap$(outer$, (value: any) => (value === 1 ? createSource('a').value$ : second$) as any);
+		subscribe(flat$, (value: any) => value === 'b' && complete(flat$));
+		push(2);
+		expect(flat$.lastValue).to.equal('b');
+		expect(second$.listeners).to.deep.equal([]);
+	});
+	it('ein beendetes flatMergeMap$ und flatSwitchMap$ ruft transform$ nicht mehr auf', () => {
+		const { value$: source$, push } = createSource(1);
+		const transformed: unknown[] = [];
+		const transform = (value: any) => {
+			transformed.push(value);
+			return createSource(value).value$ as any;
+		};
+		complete(runtime.flatMergeMap$(source$, transform));
+		complete(runtime.flatSwitchMap$(source$, transform));
+		push(2);
+		expect(transformed).to.deep.equal([1, 1]);
+	});
+	it('map$ darf enden, während es seinen Wert berechnet', () => {
+		const { value$: source$, push } = createSource(1);
+		const mapped$: any = runtime.map$(source$, (value: any) => {
+			if (value === 2) {
+				complete(mapped$);
+			}
+			return value * 10;
+		});
+		push(2);
+		expect(mapped$.lastValue).to.equal(10);
+	});
+	it('Beendete Streams hängen an keiner Quelle mehr, und ihr Ende bricht nie ein Schreiben ab', () => {
+		expectForRandomValues(values => {
+			const sources = [createSource(0), createSource(1)];
+			const streams: any[] = sources.map(({ value$ }) => value$);
+			const derived: any[] = [];
+			const ownListeners = new Set<unknown>();
+			const pickStream = () => values.pick(streams);
+			const pickInner = () => {
+				const inners = [pickStream(), pickStream()];
+				return (value: any) => inners[value % 2];
+			};
+			const createDerived = () => values.pick([
+				() => runtime.map$(pickStream(), (value: any) => value % 2),
+				() => {
+					const combined$: any = combine$(pickStream(), pickStream());
+					derived.push(combined$);
+					return runtime.map$(combined$, ([first, second]: any) => first + second);
+				},
+				() => take$(pickStream(), 1 + values.int(2)),
+				() => takeUntil$(pickStream(), pickStream()),
+				() => runtime.flatMergeMap$(pickStream(), pickInner()),
+				() => runtime.flatSwitchMap$(pickStream(), pickInner()),
+			])();
+			for (let step = 0; step < 12; step++) {
+				if (values.int(2)) {
+					values.pick(sources).push(values.int(3));
+					continue;
+				}
+				const stream$: any = createDerived();
+				streams.push(stream$);
+				derived.push(stream$);
+				const ended$ = values.pick(derived);
+				const endValue = values.int(3);
+				const listener = (value: any) => value === endValue && complete(ended$);
+				ownListeners.add(listener);
+				subscribe(pickStream(), listener);
+			}
+			derived.forEach(stream$ => complete(stream$));
+			sources.forEach(({ push }, index) => push(10 + index));
+			return derived.every(({ listeners }) => !listeners.length)
+				&& sources.every(({ value$ }) => value$.listeners.every((listener: unknown) => ownListeners.has(listener)));
+		});
+	});
 	it('ein beendetes combine$ hört nicht mehr auf seine Quellen', () => {
 		const { value$: first$, push } = createSource(1);
 		const combined$: any = combine$(first$, createSource('a').value$);

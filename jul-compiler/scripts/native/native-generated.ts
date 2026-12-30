@@ -23,7 +23,7 @@ import { createProgramGenerator, programToCode } from '../soundness/soundness-pr
  * Was es nativ noch nicht gibt, wird übergangen.
  */
 
-interface ComparedProgram {
+export interface ComparedProgram {
 	readonly code: string;
 	readonly c: string;
 	readonly expected: string;
@@ -80,27 +80,36 @@ function runJs(js: string): string {
 	return lines.join('\n');
 }
 
-/** undefined, wenn sich das Programm nicht vergleichen lässt */
-function createComparedProgram(code: string): { isValid: boolean; program?: ComparedProgram; exception?: Error; } {
+interface ComparisonAttempt {
+	/** undefined, wenn sich das Programm nicht vergleichen lässt. Dann steht in errors oder exception, warum. */
+	readonly program?: ComparedProgram;
+	/** Hat der Checker etwas gemeldet? */
+	readonly isValid: boolean;
+	readonly errors: readonly string[];
+	readonly exception?: Error;
+}
+
+export function createComparedProgram(code: string): ComparisonAttempt {
 	const filePath = 'main.jul';
 	const documents: ParsedDocuments = {};
 	loadFile(filePath, documents, createInMemoryHost({ [filePath]: code }));
 	const parsed = documents[filePath]!;
-	if ([...parsed.syntax.errors, ...parsed.checked?.errors ?? []].some(({ code: errorCode }) => errorInfos[errorCode].severity === 'error')) {
-		return { isValid: false };
+	const codeErrors = [...parsed.syntax.errors, ...parsed.checked?.errors ?? []].filter(({ code: errorCode }) => errorInfos[errorCode].severity === 'error');
+	if (codeErrors.length) {
+		return { isValid: false, errors: codeErrors.map(({ message }) => message) };
 	}
 	let native: NativeProgramResult;
 	try {
 		native = createNativeProgram(filePath, documents);
 	}
 	catch (error) {
-		return { isValid: true, exception: error as Error };
+		return { isValid: true, errors: [], exception: error as Error };
 	}
 	if (native.type === 'errors') {
-		return { isValid: true };
+		return { isValid: true, errors: native.errors.map(({ message }) => message) };
 	}
 	const { js } = emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule);
-	return { isValid: true, program: { code: code, c: native.c, expected: runJs(js) } };
+	return { isValid: true, errors: [], program: { code: code, c: native.c, expected: runJs(js) } };
 }
 
 /** Alle Programme in einer C-Datei: Jedes bekommt eigene Namen, main wählt eines über seine Nummer. */
@@ -135,6 +144,20 @@ function isSameOutput(expected: string, actual: string): boolean {
 		|| (/'-?\d+':/.test(expected) && sort(expected) === sort(actual));
 }
 
+/** Baut die Programme, führt jedes aus und liefert die mit einer anderen Ausgabe als in JS. */
+export function comparePrograms(programs: readonly ComparedProgram[], folderPath: string): GeneratedDifference[] {
+	mkdirSync(folderPath, { recursive: true });
+	writeFileSync(join(folderPath, 'program.c'), combinePrograms(programs));
+	const programPath = resolve(compileC(folderPath, getOwnMachine(), { checkLeaks: true, isOptimized: false }));
+	return programs.flatMap(({ code, expected }, index): GeneratedDifference[] => {
+		const { stdout, stderr, status, signal } = spawnSync(programPath, [String(index)], { encoding: 'utf8', timeout: 20000 });
+		const actual = `${stdout}${stderr}${status ? '' : signal ?? ''}`.trimEnd();
+		return isSameOutput(expected.trimEnd(), actual)
+			? []
+			: [{ code: code, expected: expected, actual: actual }];
+	});
+}
+
 /** seconds: So lange entstehen Programme, Übersetzen und Ausführen kommen dazu. */
 export function compareGenerated(seed: number, seconds: number, folderPath: string): GeneratedComparison {
 	// Der Checker rechnete die Aufrufe sonst schon beim Übersetzen aus, und beide Ziele gäben nur noch das Ergebnis aus.
@@ -162,15 +185,6 @@ export function compareGenerated(seed: number, seconds: number, folderPath: stri
 			exceptions.push({ code: code, expected: 'ein Programm oder eine Meldung', actual: exception.stack ?? exception.message });
 		}
 	}
-	mkdirSync(folderPath, { recursive: true });
-	writeFileSync(join(folderPath, 'program.c'), combinePrograms(programs));
-	const programPath = resolve(compileC(folderPath, getOwnMachine(), { checkLeaks: true, isOptimized: false }));
-	const differences = programs.flatMap(({ code, expected }, index): GeneratedDifference[] => {
-		const { stdout, stderr, status, signal } = spawnSync(programPath, [String(index)], { encoding: 'utf8', timeout: 20000 });
-		const actual = `${stdout}${stderr}${status ? '' : signal ?? ''}`.trimEnd();
-		return isSameOutput(expected.trimEnd(), actual)
-			? []
-			: [{ code: code, expected: expected, actual: actual }];
-	});
+	const differences = comparePrograms(programs, folderPath);
 	return { validCount: validCount, comparedCount: programs.length, differences: [...exceptions, ...differences] };
 }

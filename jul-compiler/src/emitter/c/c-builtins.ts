@@ -8,6 +8,7 @@ interface BuiltinCall extends CValue {
 /** Das Argument, das nur dem Checker etwas sagt */
 export const typeArgumentIndexes: { readonly [name: string]: number | undefined; } = {
 	aggregate: 1,
+	createStream: 0,
 };
 
 /**
@@ -97,6 +98,26 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 	findField: listCall('find_field_where', 'tagged'),
 	findKey: listCall('find_key_where', 'tagged'),
 	//#endregion Dictionary
+	//#region Stream
+	complete: ([stream]) => ({ c: `jul_complete(${streamToC(stream)})`, representation: 'empty' }),
+	subscribe: ([stream, listener]) => ({ c: `jul_subscribe(${streamToC(stream)}, ${functionToC(listener)})`, representation: 'empty' }),
+	getCurrentValue: ([stream]) => ({ c: `jul_get_current_value(${streamToC(stream)})`, representation: 'tagged' }),
+	createStream: ([, initialValue]) => ({ c: `jul_create_stream(${ownTaggedToC(initialValue)})`, representation: 'dictionary' }),
+	completed$: ([value]) => ({ c: `jul_create_completed_stream(${ownTaggedToC(value)})`, representation: 'stream' }),
+	delay$: ([delay, value]) => ({ c: `jul_delay(${floatToC(delay)}, ${ownTaggedToC(value)})`, representation: 'stream' }),
+	interval$: ([delay, count]) => ({ c: `jul_interval(${floatToC(delay)}, ${taggedToC(count)})`, representation: 'stream' }),
+	map$: ([source, transform]) => ({ c: `jul_map_stream(${streamToC(source)}, ${functionToC(transform)})`, representation: 'stream' }),
+	flatMergeMap$: ([source, transform]) => ({ c: `jul_flat_merge(${streamToC(source)}, ${functionToC(transform)})`, representation: 'stream' }),
+	flatSwitchMap$: ([source, transform]) => ({ c: `jul_flat_switch(${streamToC(source)}, ${functionToC(transform)})`, representation: 'stream' }),
+	combine$: sources => ({
+		c: sources.length
+			? `jul_combine_streams(${sources.length}, (JulValue[]){${sources.map(taggedToC).join(', ')}})`
+			: 'jul_combine_streams(0, NULL)',
+		representation: 'stream',
+	}),
+	take$: ([source, count]) => ({ c: `jul_take_values(${streamToC(source)}, ${positionToC(count)})`, representation: 'stream' }),
+	takeUntil$: ([source, notifier]) => ({ c: `jul_take_until(${streamToC(source)}, ${streamToC(notifier)})`, representation: 'stream' }),
+	//#endregion Stream
 	//#region Ablauf
 	repeat: ([count, iteratee]) => ({ c: `jul_repeat(${positionToC(count)}, ${functionToC(iteratee)})`, representation: 'empty' }),
 	error: ([message]) => ({ c: `jul_create_error(${takeOwnership(message!, 'text')})`, representation: 'error' }),
@@ -154,6 +175,10 @@ function textToC(value: CValue | undefined): string {
 
 function functionToC(value: CValue | undefined): string {
 	return withRepresentation(value!, 'function');
+}
+
+function streamToC(value: CValue | undefined): string {
+	return withRepresentation(value!, 'stream');
 }
 
 /** Eine Kollektion oder Empty und eine Funktion, die für ihre Elemente läuft */

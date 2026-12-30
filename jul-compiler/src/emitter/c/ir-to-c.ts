@@ -1339,6 +1339,7 @@ function valueKindsTestToC(kinds: readonly ValueKind[], otherKinds: readonly Val
 			case 'list':
 			case 'dictionary':
 			case 'function':
+			case 'stream':
 			case 'error':
 				return hasRepresentation(value, kind);
 			default:
@@ -1463,15 +1464,15 @@ function typeTestToC(rawType: CompileTimeType, valueC: string, program: Program)
 		case 'date':
 		case 'blob':
 		case 'regex':
-		case 'stream':
 			return 'false';
 		case 'empty':
 		case 'boolean':
 		case 'text':
 		case 'error':
 		case 'fraction':
-		// Die Signatur einer Funktion kennt die Laufzeit nicht.
+		// Die Signatur einer Funktion und den Werttyp eines Streams kennt die Laufzeit nicht.
 		case 'function':
+		case 'stream':
 			return hasRepresentation(value, type.julType);
 		case 'integer':
 			return `jul_is_integer(${valueC})`;

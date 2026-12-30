@@ -10,6 +10,17 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Streams nativ: Kreise löst `complete` auf (30.12.2026)
+
+- **Angenommen** (umgesetzt, Abschnitt „Stream“ in `runtime.c`). Ein Stream und die von ihm abgeleiteten verweisen aufeinander, die
+  Referenzzählung gibt solche Kreise nie frei. `complete` löst sie auf, ein beendeter Stream behält nur seinen letzten Wert. Ein Stream,
+  den niemand beendet und an dem etwas hängt, lebt bis zum Ende des Programms.
+- **Verworfen: eine Suche nach Kreisen zur Laufzeit.** Sie kostete bei jedem Freigeben etwas, auch in Programmen ohne Streams, und
+  unterbräche das Spiel zu Zeiten, die niemand bestimmt. In JUL entstehen Kreise nur über Streams, und deren Ende steht schon im Programm.
+- **Verworfen: schwache Verweise von der Quelle zum abgeleiteten Stream.** `subscribe` auf einem abgeleiteten Stream, den sonst niemand
+  hält, bekäme dann keine Werte mehr, anders als in JS.
+- **Nach dem Programm läuft eine Ereignisschleife,** bis kein Timer mehr offen ist, wie in Node.
+
 ## Zahlen in Daten: Exponent bis 10000 (30.12.2026)
 
 - **Angenommen** (umgesetzt, `_createDecimal` in `runtime.ts`, `jul_read_json_number` in `runtime.c`). `parseJson` und der Import von JSON und

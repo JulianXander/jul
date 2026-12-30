@@ -126,6 +126,7 @@ export function createNativeProgram(
 		throw new Error('a part of the program is missing without an error');
 	}
 	const mainFunction = new Block();
+	main.add('jul_run_events();');
 	main.add('#ifdef JUL_CHECK_LEAKS');
 	program.countedGlobals.forEach(line => main.add(line));
 	main.add('jul_check_leaks();');

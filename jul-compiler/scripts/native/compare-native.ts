@@ -10,18 +10,20 @@ import { bundle } from '../../src/emitter/js/bundler.js';
 import { createFileSystemHost } from '../../src/project/node-host.js';
 import { loadFile } from '../../src/project/project-loader.js';
 import { compareFloats } from './native-floats.js';
-import { compareGenerated } from './native-generated.js';
+import { compareGenerated, type GeneratedDifference } from './native-generated.js';
 import { compareJson } from './native-json.js';
 import { compareNumbers } from './native-numbers.js';
+import { compareStreams } from './native-streams.js';
 
 /**
  * Baut jedes Programm aus scripts/native/native-programs für Node und für native und vergleicht, was sie ausgeben. Braucht Zig
  * (siehe native-build.ts) und den gebauten Compiler (npm run build), von dort kommt die JS-Runtime.
  * Das native Programm prüft dabei auch, ob es alles freigibt (JUL_CHECK_LEAKS).
  *
- * Danach dasselbe mit zufälligen Floats (native-floats.ts), zufälligen Integern und Brüchen (native-numbers.ts), zufälligem JSON (native-json.ts) und erzeugten Programmen (native-generated.ts), mit gleichem Seed dieselben.
+ * Danach dasselbe mit zufälligen Floats (native-floats.ts), zufälligen Integern und Brüchen (native-numbers.ts), zufälligem JSON (native-json.ts), zufälligen
+ * Streams (native-streams.ts) und erzeugten Programmen (native-generated.ts), mit gleichem Seed dieselben.
  *
- * Aufruf: npm run compare-native [-- --seed 42 --seconds 10]
+ * Aufruf: npm run compare-native [-- --seed 42 --seconds 10], mit -- --only streams nur dieses Programm
  */
 
 const compilerRoot = join(import.meta.dirname, '../..');
@@ -76,7 +78,11 @@ function findDifference(name: string): string | undefined {
 
 function run(program: string, args: string[]): string {
 	const { stdout, stderr, status, signal, error } = spawnSync(program, args, { encoding: 'utf8', timeout: 20000 });
-	return `${stdout}${stderr.includes('internal error') ? stderr : ''}Exit-Code ${status ?? signal ?? error?.message}`;
+	if (status === null) {
+		// Sonst wären zwei Programme gleich, die beide nicht enden.
+		throw new Error(`${program} endet nicht von selbst (${error?.message ?? signal}), bis dahin:\n${stdout}${stderr}`);
+	}
+	return `${stdout}${stderr.includes('internal error') ? stderr : ''}Exit-Code ${status}`;
 }
 
 function getNumber(name: string, defaultValue: number): number {
@@ -88,7 +94,11 @@ function getNumber(name: string, defaultValue: number): number {
 
 let differenceCount = 0;
 
-const names = globSync('*.jul', { cwd: programFolder }).map(file => file.slice(0, -'.jul'.length)).sort();
+const onlyIndex = process.argv.indexOf('--only');
+const onlyName = onlyIndex < 0 ? undefined : process.argv[onlyIndex + 1];
+const names = onlyName !== undefined
+	? [onlyName]
+	: globSync('*.jul', { cwd: programFolder }).map(file => file.slice(0, -'.jul'.length)).sort();
 for (const name of names) {
 	const difference = findDifference(name);
 	console.log(`${name}: ${difference === undefined ? 'gleich' : `verschieden\n${difference}`}`);
@@ -97,6 +107,9 @@ for (const name of names) {
 	}
 }
 console.log(`${names.length} Programme, ${differenceCount} verschieden`);
+if (onlyName !== undefined) {
+	process.exit(differenceCount ? 1 : 0);
+}
 
 const seed = getNumber('--seed', 42);
 const seconds = getNumber('--seconds', 10);
@@ -118,10 +131,15 @@ jsonDifferences.slice(0, 10).forEach(({ text, expected, actual }) => {
 	console.log(`parseJson(${JSON.stringify(text)}):\nJS ${expected}\nnative ${actual}`);
 });
 console.log(`Seed ${seed}: ${jsonCount} JSON-Texte, ${jsonDifferences.length} verschieden`);
-const { validCount, comparedCount, differences } = compareGenerated(seed, seconds, join(workFolder, 'generated'));
 const shownDifferenceCount = 5;
-differences.slice(0, shownDifferenceCount).forEach(({ code, expected, actual }) => {
+const showDifference = ({ code, expected, actual }: GeneratedDifference): void => {
 	console.log(`\n${code}\n\nJS:\n${expected}\nnative:\n${actual}`);
-});
+};
+const streamProgramCount = 300;
+const streamDifferences = compareStreams(seed, streamProgramCount, join(workFolder, 'random-streams'));
+streamDifferences.slice(0, shownDifferenceCount).forEach(showDifference);
+console.log(`Seed ${seed}: ${streamProgramCount} Programme mit Streams, ${streamDifferences.length} verschieden`);
+const { validCount, comparedCount, differences } = compareGenerated(seed, seconds, join(workFolder, 'generated'));
+differences.slice(0, shownDifferenceCount).forEach(showDifference);
 console.log(`Seed ${seed}: ${validCount} erzeugte Programme ohne Fehler, ${comparedCount} davon verglichen, ${differences.length} verschieden`);
-process.exitCode = differenceCount || floatDifferences.length || numberDifferences.length || jsonDifferences.length || differences.length ? 1 : 0;
+process.exitCode = differenceCount || floatDifferences.length || numberDifferences.length || jsonDifferences.length || streamDifferences.length || differences.length ? 1 : 0;

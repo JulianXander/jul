@@ -186,6 +186,8 @@
 	ob die js-texte der core-lib noch gebraucht werden, sonst entfernen, damit sie nicht veralten
 -fuzzer meldet "hang" bei dateien, die viel importieren (yugioh/src): jede eingabe prüft alle importe neu, das
 	dauert länger als die 1000 ms. dort --timeout 10000, besser die zeit der unveränderten datei abziehen
+-ein abgeleiteter stream, der vor seiner quelle endet, bleibt in deren liste onCompletedListeners stehen, bis die quelle
+	endet. bei einer langlebigen quelle mit vielen kurzlebigen ableitungen wächst der speicher (runtime.ts und runtime.c)
 -lebensdauer-analyse für streams umsetzen, schritte in docs/stream-lifetimes.md (Umsetzung)
 -httpRequest$: complete auf einen laufenden request bricht fetch ab, der catch-zweig pusht dann den
 	AbortError auf den schon beendeten stream, push wirft "Can not push to completed stream." als

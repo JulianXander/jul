@@ -41,7 +41,7 @@ Gate.
 | `npm run soundness` | Passt das Ergebnis fehlerfrei geprüfter Programme zu ihrem Typ? Dieselbe Prüfung wie in der Suite, mit Tausenden Programmen | nach einem Umbau an Checker, Emitter, Runtime oder core-lib, mit mehreren neuen Seeds |
 | `npm run mutate` | Merkt die Suite einen Fehler im Compiler? | nach neuen Tests oder einem Umbau mit `--changed`, sonst als Stichprobe |
 | `npm run compare-emitted -- --against <commit>` | Erzeugt der Compiler noch dasselbe JS wie zum Commit? Über `jul-examples`, die Fixtures von `bench-runtime`, yugioh und erzeugte Programme, Namen von Hilfsvariablen und Klammern zählen nicht | nach einem Umbau am Emitter, der das JS nicht ändern soll. Sonst, um die Änderungen anzusehen |
-| `npm run compare-native` | Gibt ein natives Programm dasselbe aus wie unter Node, gibt es allen Speicher frei und greift auf nichts Freigegebenes zu? Über die Programme in `scripts/native/native-programs`, die des Soundness-Generators, zufällige Floats als Text, exakte Rechnungen mit zufälligen großen Integern und Brüchen und zufälliges, auch kaputtes JSON. Braucht Zig | nach einer Änderung an `emitter/c/`, `lowering/` oder `runtime.c`, mit mehreren neuen Seeds |
+| `npm run compare-native` | Gibt ein natives Programm dasselbe aus wie unter Node, gibt es allen Speicher frei und greift auf nichts Freigegebenes zu? Über die Programme in `scripts/native/native-programs`, die des Soundness-Generators, zufällige Floats als Text, exakte Rechnungen mit zufälligen großen Integern und Brüchen zufälliges, auch kaputtes JSON und zufällige Programme mit Streams. In denen schreibt nichts in einen beendeten Stream, dort ist auch ein Abbruch auf beiden Seiten ein Fund. Braucht Zig | nach einer Änderung an `emitter/c/`, `lowering/` oder `runtime.c`, mit mehreren neuen Seeds |
 | `npm run bench` | Sind Parser, Checker und Emitter auf yugioh langsamer geworden? | vor und nach einem Umbau daran |
 | `npm run bench-runtime` | Ist der erzeugte Code langsamer geworden? | vor und nach einem Umbau an Emitter oder Runtime |
 | `npx tsx scripts/bench/bench-handwritten.ts` | Wie weit ist das erzeugte JS von handgeschriebenem entfernt? Ohne Protokoll, die Zahlen stehen in [sprachvergleich.md](sprachvergleich.md) | nach einem größeren Umbau an Emitter oder Runtime |
@@ -144,8 +144,8 @@ der Bereiche und nur bei gleicher Stichprobengröße.
 - **Typwechsel:** Der Prüfer der Zwischendarstellung verlangt, dass jeder Wechsel als `convert` dasteht. Ausgeführt werden sie nur im
   nativen Backend. Ohne `convert` bleiben Spread, Destructuring und
   Builtins, dort prüft er nichts.
-- **Native Programme:** Verglichen wird knapp die Hälfte der erzeugten Programme, die übrigen brauchen Dinge, die es
-  nativ noch nicht gibt, vor allem Streams, Regex und Typen als Werte. Ausgerechnete Aufrufe kommen dabei nicht vor, der Vergleich schaltet das ab. In der Suite steht nur, wie das C aussieht, übersetzt wird es dort nicht. Die Prüfung des Speichers gibt Plätze
+- **Native Programme:** Verglichen werden gut drei Viertel der erzeugten Programme, die übrigen brauchen Dinge, die es
+  nativ noch nicht gibt, vor allem Regex und Typen als Werte. Streams mit Timern prüft nur ein von Hand geschriebenes Programm. Ausgerechnete Aufrufe kommen dabei nicht vor, der Vergleich schaltet das ab. In der Suite steht nur, wie das C aussieht, übersetzt wird es dort nicht. Die Prüfung des Speichers gibt Plätze
   nicht wieder aus, das tun nur die von Hand geschriebenen Programme ohne diese Prüfung. Programme für Linux/arm64 entstehen,
   ausgeführt hat sie noch niemand.
 - **Lücken im Emitter werden zu `undefined`.** Trifft er einen Knoten, den der Checker hätte melden müssen, ist das JS
