@@ -3,7 +3,7 @@
 Plan, entschieden am 30.12.2026 nach der Probe unten. Es geht um die Tests von JUL-Projekten. Für den Compiler
 selbst gibt es `npm run mutate` schon ([testnetz.md](../testnetz.md)).
 
-**Stand:** Schritt 1 bis 6 sind umgesetzt.
+**Stand:** Schritt 1 bis 7 sind umgesetzt.
 
 ## Was es ist
 
@@ -154,3 +154,16 @@ Was daraus folgt:
   Testlauf dauerte dabei 21 s statt allein 9 s, mehr Prozesse helfen also nur begrenzt. Am meisten spart es, nur
   die Tests zu starten, die die Stelle erreichen.
 - **Kein Ersatz für Property-Tests:** Er findet keine Prüfung, die im Code fehlt, und keine falschen Daten.
+
+## Abnahme an yugioh (30.12.2026)
+
+500 Mutanten in getestetem Code, gleichmäßig über die Arten, 948 Tests, 7 Prozesse. Bemerkt wurden 356 (Checker 92, Test
+253, Testdatei lädt nicht 11), 144 überlebten.
+
+- **Die Auswahl der Tests stimmt:** Kein Überlebender wurde gegen alle Tests rot. Aussagekräftig sind davon 106, bei den
+  übrigen 38 waren schon alle Tests ausgewählt, weil der Code beim Laden läuft.
+- **Code, den kein Test ausführt**, wird zu Recht ausgelassen: Von 150 Mutanten dort machte keiner einen Test rot. 18
+  meldete der Checker, dass nur der Typ einer Funktion auf einen Test wirkt, kam nicht vor.
+- **Laufzeit:** 245 s, also 0,5 s je Mutant und 3,4 s je Mutant und Prozess, innerhalb der Schätzung von 2 bis 4 s. Der
+  Standardlauf mit 100 Mutanten dauert samt Laden und Testlauf 67 s.
+- **Grenze:** Es ist eine Stichprobe aus rund 6400 Mutanten in einem Projekt, seltene Fehler der Auswahl schließt sie nicht aus.
