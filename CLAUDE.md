@@ -19,7 +19,7 @@ Compiler-Änderungen wirken dort erst nach einem Build.
 ## Befehle
 
 Alle Build-Skripte liegen in `jul-compiler` (`build`, `build-all`, `build-all-and-deploy`),
-maßgeblich ist die `package.json`. Einmaliges Setup steht in `jul-compiler/README.md`.
+maßgeblich ist die `package.json`. Einmaliges Setup steht in `README.md`.
 
 ```bash
 cd jul-compiler

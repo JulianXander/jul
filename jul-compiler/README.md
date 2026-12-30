@@ -1,14 +1,4 @@
-## Setup
-Node installieren: https://nodejs.org  
-`npm i npm -g`  
-`npm i` (in den Projekten jul-compiler, jul-language-server, vscode-jul-language-service)  
-`npm i copyfiles -g`  
-`npm i rimraf -g`  
-`npm i @vscode/vsce -g`
-
-Damit vsce ausgeführt werden kann:  
-Admin PowerShell öffnen  
-`Set-ExecutionPolicy -ExecutionPolicy Unrestricted`
+Das einmalige Setup steht in der [README des Repos](../README.md#setup).
 
 ## Build
 `npm run build`  

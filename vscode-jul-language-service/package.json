@@ -124,7 +124,7 @@
 	"scripts": {
 		"build": "rimraf out && npx tsc",
 		"convert-grammar": "npx js-yaml syntaxes/jul.tmLanguage.yaml > syntaxes/jul.tmLanguage.json",
-		"package": "vsce package --skip-license --no-dependencies",
+		"package": "npx --yes @vscode/vsce@3.9.2 package --skip-license --no-dependencies",
 		"install-vsix": "code --install-extension vscode-jul-0.0.1.vsix",
 		"test-deploy": "npm run package && npm run install-vsix && npm run copy-modules",
 		"copy-modules": "run-script-os",
@@ -138,7 +138,9 @@
 	"devDependencies": {
 		"@types/node": "^24.13.3",
 		"@types/vscode": "1.91",
+		"copyfiles": "^2.4.1",
 		"js-yaml": "^5.4.1",
+		"rimraf": "^6.1.7",
 		"run-script-os": "^1.1.6",
 		"typescript": "^6.0.3"
 	}
