@@ -242,7 +242,7 @@ function parseJulCode(code: string): ParsedExpressions {
 		checkTopLevelStatements(expressions, rows, errors);
 	}
 	// check end of code reached
-	if (parserResult.endRowIndex !== rows.length) {
+	if (parserResult.endRowIndex !== rows.length - 1) {
 		errors.push({
 			code: ErrorCode.unparsedCode,
 			message: 'Failed to parse until end of code',
@@ -794,8 +794,7 @@ function multilineBlock<T>(
 		// check columnIndex at endindex
 		const endRow = rows[rowIndex];
 		if (endRow === undefined) {
-			// Ende des Codes
-			break;
+			throw new Error(`row[${rowIndex}] missing`);
 		}
 		if (result.endColumnIndex !== endRow.length) {
 			const restCharacter = endRow[result.endColumnIndex];
@@ -813,11 +812,12 @@ function multilineBlock<T>(
 			continue;
 		}
 	}
-	// Ende des Codes: der Anfang der Zeile hinter der letzten
+	// Ende des Codes
+	const lastRowIndex = rows.length - 1;
 	return {
 		hasParsed: true,
-		endRowIndex: rows.length,
-		endColumnIndex: 0,
+		endRowIndex: lastRowIndex,
+		endColumnIndex: rows[lastRowIndex]!.length,
 		parsed: parsed,
 		errors: errors,
 	};
@@ -3939,8 +3939,8 @@ function createBracketedInlineParser(kind: BracketKind): LineParser<(ParseFieldB
 		// Folgen, die Fehler des Versuchs gehen verloren.
 		while (fieldsEndRowIndex < rows.length) {
 			const row = rows[fieldsEndRowIndex]!;
-			// Zeilenende hinter einem Feld (nicht hinter einem Block, der endet am Anfang der
-			// Folgezeile): Geht es in einer tiefer eingerückten Zeile weiter, gehören deren Felder
+			// Zeilenende hinter einem Feld (nicht hinter einem Block, der auf einer Leerzeile
+			// endet): Geht es in einer tiefer eingerückten Zeile weiter, gehören deren Felder
 			// trotzdem dazu und werden als inlineFieldsSpanRows gemeldet.
 			if (fieldsEndColumnIndex > 0 && fieldsEndColumnIndex === row.length) {
 				const nextRowIndex = fieldsEndRowIndex + 1;
@@ -4043,8 +4043,8 @@ function createBracketedInlineParser(kind: BracketKind): LineParser<(ParseFieldB
 			const endColumnIndex = /^ *$/.test(endRow.substring(fieldsEndColumnIndex))
 				? endRow.length
 				: fieldsEndColumnIndex;
-			// Nach einem Block endet der Feldbereich am Anfang der Folgezeile (die es am Ende des Codes
-			// nicht gibt). Gemeldet wird am Ende der Zeile davor, dort fehlt die Klammer.
+			// Leerzeilen hinter einem Block gehören zu ihm, der Feldbereich endet dann auf der letzten
+			// davon. Gemeldet wird am Ende der Zeile davor, dort fehlt die Klammer.
 			const endsAtLineStart = endColumnIndex === 0 && fieldsEndRowIndex > 0;
 			const errorRowIndex = endsAtLineStart
 				? fieldsEndRowIndex - 1

@@ -153,7 +153,7 @@ export function findMutants(parsed: ParsedFile, code: string): Mutant[] {
  * beginnt in einer eigenen Zeile, und eine Klammer um ihn schließt erst in einer weiteren.
  */
 function getWholeRows(first: Positioned, last: Positioned, rows: readonly string[]): Positioned {
-	// Ein Rumpf kann am Anfang der Folgezeile enden, am Dateiende auch hinter der letzten Zeile.
+	// Leerzeilen hinter einem Rumpf gehören zu ihm, die letzte davon bleibt stehen.
 	const lastRowIndex = last.endColumnIndex === 0
 		? last.endRowIndex - 1
 		: last.endRowIndex;

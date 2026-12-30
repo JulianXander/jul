@@ -33,13 +33,13 @@ function collectExpressionRanges(
 ): void {
 	if (expression.type !== 'parameters' && !isDestructuringWithValueOnClosingRow(expression)) {
 		const startRow = expression.startRowIndex;
-		// Am Dateiende liegt die Endzeile hinter der letzten Zeile, ein leerer Rest gehört nicht zur Falte.
-		let endRow = Math.min(expression.endRowIndex, rows.length - 1);
+		let endRow = expression.endRowIndex;
 		// Die Zeile mit der schließenden Klammer trägt bei einem Destructuring den Wert (den
 		// Quellpfad eines imports) und bleibt sichtbar.
 		if (expression.type === 'destructuringFields' && expression.parent?.type === 'destructuring') {
 			endRow--;
 		}
+		// Leerzeilen am Ende gehören nicht zur Falte.
 		while (endRow > startRow && (rows[endRow] ?? '').trim() === '') {
 			endRow--;
 		}

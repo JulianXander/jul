@@ -1545,8 +1545,8 @@ f = (v: Or(isEvenA Empty)) :> Integer =>
 					message: 'Return type mismatch.\nCan not assign Error to Integer.',
 					startRowIndex: 3,
 					startColumnIndex: 1,
-					endRowIndex: 6,
-					endColumnIndex: 0,
+					endRowIndex: 5,
+					endColumnIndex: 14,
 					relatedInformation: {
 						message: 'Declared as Integer here.',
 						startRowIndex: 2,

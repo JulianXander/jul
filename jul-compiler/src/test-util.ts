@@ -52,18 +52,36 @@ export function reportAtCaller<A extends unknown[]>(helper: (...args: A) => void
 /** Liegt die Position außerhalb der Datei, sagt das Ergebnis, was daran nicht stimmt. */
 export function getPositionProblem(position: Positioned, rows: string[]): string | undefined {
 	const { startRowIndex, startColumnIndex, endRowIndex, endColumnIndex } = position;
-	// Ein Ende darf am Anfang der Zeile hinter der Datei stehen (Ende ist exklusiv, z.B. bei `() ?`)
-	const endsAfterFile = endRowIndex === rows.length && endColumnIndex === 0;
-	if (startRowIndex < 0 || startRowIndex >= rows.length || (endRowIndex >= rows.length && !endsAfterFile)) {
+	if (startRowIndex < 0 || startRowIndex >= rows.length || endRowIndex >= rows.length) {
 		return 'Zeile außerhalb der Datei';
 	}
 	if (startColumnIndex < 0 || startColumnIndex > rows[startRowIndex]!.length
-		|| (!endsAfterFile && endColumnIndex > rows[endRowIndex]!.length)) {
+		|| endColumnIndex > rows[endRowIndex]!.length) {
 		return 'Spalte außerhalb der Zeile';
 	}
 	if (startRowIndex > endRowIndex
 		|| (startRowIndex === endRowIndex && startColumnIndex > endColumnIndex)) {
 		return 'Ende vor Anfang';
+	}
+	return undefined;
+}
+
+/** Der erste Knoten mit einer Position außerhalb der Datei, und was daran nicht stimmt. */
+export function findNodePositionProblem(
+	expressions: readonly PositionedExpression[],
+	rows: string[],
+): { expression: PositionedExpression; problem: string; } | undefined {
+	const visit = (expression: PositionedExpression): { expression: PositionedExpression; problem: string; } | undefined => {
+		const problem = getPositionProblem(expression, rows);
+		return problem === undefined
+			? forEachChild(expression, visit)
+			: { expression: expression, problem: problem };
+	};
+	for (const expression of expressions) {
+		const found = visit(expression);
+		if (found) {
+			return found;
+		}
 	}
 	return undefined;
 }

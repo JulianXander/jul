@@ -115,7 +115,7 @@ describe('Mutanten finden', () => {
 			'f = (x: Integer y: Integer) =>\n\tx ?\n\t\t[1] => §a§\n\t§c§\n',
 		]);
 	});
-	it('ein Zweig, dessen Ende am Anfang der Folgezeile liegt', () => {
+	it('ein Zweig, der auf einer Leerzeile endet', () => {
 		// So endet ein Rumpf mit dem Rest hinter einem Wächter, wenn eine Leerzeile folgt. Sie bleibt.
 		expectMutated('branch', 'f = (x: Integer y: Integer) =>\n\tx ?\n\t\t[1] => §a§\n\t\t() =>\n\t\t\ty ?\n\t\t\t\t[2] => §b§\n\t\t\t§c§\n\nb = §d§\n', [
 			'f = (x: Integer y: Integer) =>\n\tx ?\n\t\t() =>\n\t\t\ty ?\n\t\t\t\t[2] => §b§\n\t\t\t§c§\n\nb = §d§\n',
@@ -123,7 +123,7 @@ describe('Mutanten finden', () => {
 			'f = (x: Integer y: Integer) =>\n\tx ?\n\t\t[1] => §a§\n\t\t() =>\n\t\t\t§c§\n\nb = §d§\n',
 		]);
 	});
-	it('ein Zweig, dessen Ende hinter der Datei liegt', () => {
+	it('ein Zweig mit Rumpf am Dateiende ohne Zeilenumbruch', () => {
 		expectMutated('branch', 'f = (x: Integer y: Integer) =>\n\tx ?\n\t\t[1] => §a§\n\t\t() =>\n\t\t\ty ?\n\t\t\t\t[2] => §b§\n\t\t\t§c§', [
 			'f = (x: Integer y: Integer) =>\n\tx ?\n\t\t() =>\n\t\t\ty ?\n\t\t\t\t[2] => §b§\n\t\t\t§c§',
 			'f = (x: Integer y: Integer) =>\n\tx ?\n\t\t[1] => §a§\n',

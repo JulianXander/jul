@@ -1,11 +1,21 @@
 import { expect } from 'chai';
 
-import { BracketedExpression, DefinitionExpression, forEachChild, ParseFunctionCall, ParseDictionaryLiteral, ParseDictionaryTypeLiteral, ParseExpression, ParseBranching, ParseFunctionLiteral, ParseFunctionTypeLiteral, ParseListLiteral, ParseAccess, ParseParameterFields, ParseReference, ParseSingleDictionaryField, ParseSingleDefinition, ParseSingleDictionaryTypeField, ParseValueExpression, PositionedExpression, SymbolDefinition } from '../syntax-tree.js';
+import { BracketedExpression, DefinitionExpression, forEachChild, ParseFunctionCall, ParseDictionaryLiteral, ParseDictionaryTypeLiteral, ParseExpression, ParseBranching, ParseFunctionLiteral, ParseFunctionTypeLiteral, ParseListLiteral, ParseAccess, ParseParameterFields, ParseReference, ParseSingleDictionaryField, ParseSingleDefinition, ParseSingleDictionaryTypeField, ParsedFile, ParseValueExpression, PositionedExpression, SymbolDefinition } from '../syntax-tree.js';
 import { CompilerError, ErrorCode } from '../compiler-errors.js';
 import { isCoreLibPath, parseCode } from './parser.js';
 import { coreLibPath, parseFile } from '../project/node-host.js';
-import { getPositionProblem, reportAtCaller } from '../test-util.js';
+import { findNodePositionProblem, getPositionProblem, reportAtCaller } from '../test-util.js';
 import { setFileSymbolIds, setParentsAndIds } from './parser-utils.js';
+
+/** Alle Fehler und Knoten liegen in der Datei. Der Checker übernimmt seine Positionen von den Knoten. */
+function checkPositionsInFile(code: string, { syntax }: ParsedFile): void {
+	const rows = code.split('\n');
+	syntax.errors.forEach(error => {
+		expect(getPositionProblem(error, rows), `Position von Fehler ${error.code}`).to.equal(undefined);
+	});
+	const found = findNodePositionProblem(syntax.expressions ?? [], rows);
+	expect(found?.problem, `Position von ${found?.expression.type}`).to.equal(undefined);
+}
 
 const expectParse = reportAtCaller((code: string, { result, errors, filePath }: {
 	result?: ParseExpression[];
@@ -23,6 +33,7 @@ const expectParse = reportAtCaller((code: string, { result, errors, filePath }: 
 		setFileSymbolIds(parserResult.syntax.symbols, setParentsAndIds(result).symbolCount);
 		expect(parserResult.syntax.expressions).to.deep.equal(result);
 	}
+	checkPositionsInFile(code, parserResult);
 });
 
 /**
@@ -608,8 +619,8 @@ describe('Parser', () => {
 					message: 'Branching has no branches.',
 					startRowIndex: 1,
 					startColumnIndex: 1,
-					endRowIndex: 2,
-					endColumnIndex: 0,
+					endRowIndex: 1,
+					endColumnIndex: 8,
 				},
 			],
 		});
@@ -2660,27 +2671,8 @@ describe('Mehrzeilige Aufrufkette', () => {
 
 //#region Positionen in der Datei
 
-/** Alle Fehler und Knoten liegen in der Datei. Der Checker übernimmt seine Positionen von den Knoten. */
 const expectPositionsInFile = reportAtCaller((code: string) => {
-	const rows = code.split('\n');
-	const { errors, expressions } = parseCode(code, 'dummy.jul').syntax;
-	const problems: string[] = [];
-	errors.forEach(error => {
-		const problem = getPositionProblem(error, rows);
-		if (problem) {
-			problems.push(`Fehler ${error.code}: ${problem}`);
-		}
-	});
-	const visit = (expression: PositionedExpression): undefined => {
-		const problem = getPositionProblem(expression, rows);
-		if (problem) {
-			problems.push(`${expression.type}: ${problem}`);
-		}
-		forEachChild(expression, visit);
-		return undefined;
-	};
-	expressions?.forEach(visit);
-	expect(problems).to.deep.equal([]);
+	checkPositionsInFile(code, parseCode(code, 'dummy.jul'));
 });
 
 describe('Positionen in der Datei', () => {
@@ -2689,6 +2681,12 @@ describe('Positionen in der Datei', () => {
 	});
 	it('offene Klammer hinter einem Text, danach nur Einrückung', () => {
 		expectPositionsInFile('(§§.k(\n\t');
+	});
+	it('Block am Dateiende, ohne Zeilenumbruch dahinter', () => {
+		expectPositionsInFile('f = (x) =>\n\tx');
+	});
+	it('Block am Dateiende, mit Zeilenumbruch dahinter', () => {
+		expectPositionsInFile('f = (x) =>\n\tx\n');
 	});
 	it('Branching ohne Zweig, danach nur Einrückung', () => {
 		expectPositionsInFile('d=v?\n\t\t');
