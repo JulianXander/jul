@@ -84,10 +84,8 @@ Jeder Schritt endet mit etwas, das läuft.
    - Dem Szenario-Treiber der Tests und damit `search-bench` fehlt nativ `splitText`.
    - *Auf dem Gerät zeigt sich, ob es schnell genug für die KI ist.*
 7. **C-Funktionen einbinden** (`native(Typ)` mit einer `.c`-Datei daneben, erledigt, offen ist das Binden von Bibliotheken wie SDL2), Streams mit Ereignisschleife (erledigt) und darauf Bild, Ton und Tasten. Bilder und Tasten kommen in JUL als Streams an.
-   - SDL2 ist Sache des Projekts, nicht der Sprache: eine `.jul`-Datei mit `native(Typ)` und eine `.c`-Datei daneben, zuerst direkt beim
-     Tic-Tac-Toe. Eine eigene Bibliothek wird daraus erst, wenn yugioh dasselbe braucht.
-   - Der Compiler bekommt dafür nur Allgemeines: Das Projekt nennt die Bibliotheken, gegen die gebunden wird, und C-Code kann sich in der
-     Ereignisschleife anmelden.
+   - SDL2 ist nicht Teil der Sprache, sondern steckt hinter einer eigenen kleinen Schnittstelle in der Bibliothek `jul-window`. Tic-Tac-Toe
+     und yugioh verwenden sie beide. Vorher kommt das Bibliothekssystem, Schritt 1 bis 3 in [bibliotheken.md](bibliotheken.md).
 8. **Erstes Spiel:** Tic-Tac-Toe aus `jul-examples` mit eigener Oberfläche für 640×480.
 9. **Paket:** Der Build legt Startskript und Ordner fertig zum Kopieren ab, mit Protokoll in `log.txt`.
 

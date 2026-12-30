@@ -165,7 +165,7 @@
 		-spätere stufen in docs/backlog/source-maps.md (stream-inspektor/time travel, mapping auf
 		 ausdrucksebene, werte in jul-schreibweise im debugger)
 ?was tun mit typeGuard bei destructuring import
-?shared code? libraries?
+-bibliotheken (plan: docs/wip/bibliotheken.md)
 ?branch verengung über feldpfade: was gilt für felder auf einem stream
 ?wertebereich von timeoutMs bei httpTextRequest$/httpBlobRequest$: heute Float, 0 und negative
 	werte lösen den abbruch sofort aus (setTimeout in httpRequest$, runtime.ts). ausschließen, etwa
