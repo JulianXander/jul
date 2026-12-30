@@ -33,7 +33,7 @@ repeat(
 | [jul-language-server](jul-language-server/README.md) | Language Server (LSP) |
 | [vscode-jul-language-service](vscode-jul-language-service/README.md) | VSCode-Extension |
 | [jul-examples](jul-examples/README.md) | Lauffähige Beispielprojekte |
-| [jul-libraries](jul-libraries) | Bibliotheken in JUL, `window` für Fenster und Tasten nativer Programme |
+| [jul-libraries](jul-libraries) | Bibliotheken in JUL, `window` für Bild und Tasten nativer Programme |
 | [jul-homepage](jul-homepage/docs/README.md) | Homepage mit Dokumentation und Playground |
 
 Jedes Projekt hat seine eigene `package.json`, npm-Befehle laufen immer im jeweiligen Ordner.

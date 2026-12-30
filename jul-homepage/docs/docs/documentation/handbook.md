@@ -798,7 +798,7 @@ nativeLibraries: [SDL2]
 ```
 Wo sie auf dem Rechner liegt, sagt die Umgebungsvariable `JUL_NATIVE_LIBRARIES`. Sie nennt einen Ordner mit diesem Aufbau:
 ```text
-SDL2/include/        Header, eingebunden mit #include <SDL2/SDL.h>, wenn sie in include/SDL2 liegen
+SDL2/include/        Header, eingebunden mit #include <SDL.h>
 SDL2/windows-x64/    libSDL2.dll.a und SDL2.dll
 SDL2/linux-arm64/    libSDL2.so
 ```

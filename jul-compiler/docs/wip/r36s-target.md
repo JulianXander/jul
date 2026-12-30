@@ -86,12 +86,15 @@ Jeder Schritt endet mit etwas, das läuft.
 7. **C-Funktionen einbinden** (`native(Typ)` mit einer `.c`-Datei daneben, erledigt, auch das Binden von Bibliotheken wie SDL2), Streams mit Ereignisschleife (erledigt) und darauf Bild, Ton und Tasten.
    - SDL2 ist nicht Teil der Sprache, sondern steckt hinter einer eigenen kleinen Schnittstelle in der Bibliothek `jul-libraries/window`. Tic-Tac-Toe
      und yugioh verwenden sie beide. Das Bibliothekssystem dafür steht ([bibliotheken.md](bibliotheken.md)).
-   - Bisher gibt es Fenster, Rechtecke und Tasten, geprüft unter Windows. Ein Bild ist eine Liste von Formen als gewöhnlicher Wert, die Funktion dafür
-     bleibt rein und testbar. Tasten kommen über einen Callback: Ein Stream hat immer einen aktuellen Wert, ist also ein Zustand, ein Tastendruck
-     dagegen ein Ereignis. Wer später zuhört oder ihn mit `combine$` verbindet, bekäme den letzten Druck noch einmal, auch mit Zeit oder Zähler im
-     Wert. Als Stream passen die gerade gehaltenen Tasten, sobald ein Spiel sie braucht.
-   - Offen: Text, Bilder, Ton. SDL2 allein kann keine Schrift und nur BMP, dafür gibt es SDL2_ttf und SDL2_image. Ob ArkOS sie mitbringt, zeigt das Gerät.
-   - Offen: `libSDL2.so` für Linux arm64 zum Binden. Der C-Code der Bibliothek lässt sich dafür übersetzen.
+   - Fenster, Rechtecke, Text, Bilder und Tasten gibt es, geprüft unter Windows. Text und Bilder kommen über SDL2_ttf und SDL2_image. Die Schrift
+     (DejaVu Sans) steckt im Programm, Bilddateien liest es ab dem Ordner, in dem es gestartet wird. Ein Bild ist eine Liste von Formen als gewöhnlicher Wert, die Funktion dafür
+     bleibt rein und testbar. Tasten kommen über einen Callback: Ein Stream ist ein Zustand, sein
+     aktueller Wert gilt weiter (wie bei einer HTTP-Antwort), ein Tastendruck ist gleich wieder vorbei. Ein Stream, der nach jedem Druck wieder
+     Empty bekommt, ginge auch. Es bleibt ein Fall: Öffnet ein Druck ein Menü, das sofort die Tasten abonniert, reagiert es auf denselben Druck.
+     Aus dem Callback lässt sich der Stream in JUL bauen, umgekehrt nicht ohne diesen Fall. Baut ihn yugioh ständig nach, kommt er in die
+     Bibliothek. Die gerade gehaltenen Tasten sind ein Zustand und passen als Stream, sobald ein Spiel sie braucht.
+   - Offen: Ton, mehrzeiliger Text (Kartentexte von yugioh). Ob ArkOS SDL2_ttf und SDL2_image mitbringt, zeigt das Gerät, sonst kommen sie ins Paket.
+   - Offen: `libSDL2.so`, `libSDL2_ttf.so` und `libSDL2_image.so` für Linux arm64 zum Binden. Der C-Code der Bibliothek lässt sich dafür übersetzen.
    - Offen: ein automatischer Test für `jul-libraries/window`, bisher nur eine Probe von Hand mit gelesenen Pixeln und erzeugten Tastendrücken.
 8. **Erstes Spiel:** Tic-Tac-Toe aus `jul-examples` mit eigener Oberfläche für 640×480.
 9. **Paket:** Der Build legt Startskript und Ordner fertig zum Kopieren ab, mit Protokoll in `log.txt`.

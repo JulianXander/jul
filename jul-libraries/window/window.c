@@ -1,7 +1,19 @@
 /* main gehört dem erzeugten Programm, SDL soll es nicht ersetzen. */
 #define SDL_MAIN_HANDLED
-#include <SDL2/SDL.h>
+#include <SDL.h>
+#include <SDL_image.h>
+#include <SDL_ttf.h>
 
+/* Im Programm selbst, damit auf dem Gerät keine Datei fehlen kann. */
+static const unsigned char window_font_file[] = {
+#embed "font/DejaVuSans.ttf"
+};
+
+JUL_TEXT_LITERAL(window_key_type, 4, "type");
+JUL_TEXT_LITERAL(window_key_path, 4, "path");
+JUL_TEXT_LITERAL(window_key_text, 4, "text");
+JUL_TEXT_LITERAL(window_key_align, 5, "align");
+JUL_TEXT_LITERAL(window_key_size, 4, "size");
 JUL_TEXT_LITERAL(window_key_x, 1, "x");
 JUL_TEXT_LITERAL(window_key_y, 1, "y");
 JUL_TEXT_LITERAL(window_key_width, 5, "width");
@@ -10,6 +22,11 @@ JUL_TEXT_LITERAL(window_key_color, 5, "color");
 JUL_TEXT_LITERAL(window_key_red, 3, "red");
 JUL_TEXT_LITERAL(window_key_green, 5, "green");
 JUL_TEXT_LITERAL(window_key_blue, 4, "blue");
+
+JUL_TEXT_LITERAL(window_text, 4, "text");
+JUL_TEXT_LITERAL(window_image, 5, "image");
+JUL_TEXT_LITERAL(window_center, 6, "center");
+JUL_TEXT_LITERAL(window_right, 5, "right");
 
 JUL_TEXT_LITERAL(window_button_up, 2, "up");
 JUL_TEXT_LITERAL(window_button_down, 4, "down");
@@ -45,6 +62,26 @@ static const WindowButton window_buttons[] = {
 	{ SDLK_F2, SDL_CONTROLLER_BUTTON_BACK, JUL_TEXT(window_button_select) },
 };
 
+/* Eine geöffnete Schriftgröße */
+typedef struct WindowFont {
+	struct WindowFont *next;
+	int size;
+	TTF_Font *font;
+} WindowFont;
+
+/* Eine geladene Bilddatei */
+typedef struct WindowImage {
+	struct WindowImage *next;
+	JulText *path;
+	/* NULL: ließ sich nicht laden */
+	SDL_Texture *texture;
+	/* Wann zuletzt gezeichnet, siehe drawCount */
+	int64_t lastUse;
+} WindowImage;
+
+/* Darüber fällt das am längsten nicht gezeichnete Bild weg, ein Handheld hat wenig Speicher. */
+#define WINDOW_MAX_IMAGES 128
+
 static struct {
 	/* NULL: kein Fenster offen */
 	SDL_Window *window;
@@ -53,6 +90,10 @@ static struct {
 	JulValue frame;
 	/* Das Fenster zeigt frame noch nicht. */
 	bool isOutdated;
+	WindowFont *fonts;
+	WindowImage *images;
+	int imageCount;
+	int64_t drawCount;
 } window_state;
 
 static _Noreturn void window_fail(const char *action) {
@@ -67,26 +108,139 @@ static int window_get_integer(JulValue record, const JulText *key) {
 	return (int)(value < -limit ? -limit : value > limit ? limit : value);
 }
 
+static SDL_Color window_get_color(JulValue shape) {
+	JulValue color = jul_get_field(shape, JUL_TEXT(window_key_color));
+	return (SDL_Color){
+		.r = (Uint8)window_get_integer(color, JUL_TEXT(window_key_red)),
+		.g = (Uint8)window_get_integer(color, JUL_TEXT(window_key_green)),
+		.b = (Uint8)window_get_integer(color, JUL_TEXT(window_key_blue)),
+		.a = SDL_ALPHA_OPAQUE,
+	};
+}
+
+static SDL_Rect window_get_area(JulValue shape) {
+	return (SDL_Rect){
+		.x = window_get_integer(shape, JUL_TEXT(window_key_x)),
+		.y = window_get_integer(shape, JUL_TEXT(window_key_y)),
+		.w = window_get_integer(shape, JUL_TEXT(window_key_width)),
+		.h = window_get_integer(shape, JUL_TEXT(window_key_height)),
+	};
+}
+
+static void window_draw_rectangle(JulValue shape) {
+	SDL_Color color = window_get_color(shape);
+	SDL_Rect area = window_get_area(shape);
+	SDL_SetRenderDrawColor(window_state.renderer, color.r, color.g, color.b, color.a);
+	SDL_RenderFillRect(window_state.renderer, &area);
+}
+
+static TTF_Font *window_get_font(int size) {
+	for (WindowFont *entry = window_state.fonts; entry; entry = entry->next) {
+		if (entry->size == size) {
+			return entry->font;
+		}
+	}
+	TTF_Font *font = TTF_OpenFontRW(SDL_RWFromConstMem(window_font_file, sizeof(window_font_file)), 1, size);
+	if (!font) {
+		window_fail("TTF_OpenFontRW");
+	}
+	WindowFont *entry = jul_allocate_bytes(sizeof(WindowFont));
+	*entry = (WindowFont){ .next = window_state.fonts, .size = size, .font = font };
+	window_state.fonts = entry;
+	return font;
+}
+
+static void window_draw_text(JulValue shape) {
+	const JulText *text = jul_untag_text(jul_get_field(shape, JUL_TEXT(window_key_text)));
+	int size = window_get_integer(shape, JUL_TEXT(window_key_size));
+	SDL_Surface *surface = TTF_RenderUTF8_Blended(window_get_font(size > 1000 ? 1000 : size), text->bytes, window_get_color(shape));
+	if (!surface) {
+		/* Text ohne Breite */
+		return;
+	}
+	const JulText *align = jul_untag_text(jul_get_field(shape, JUL_TEXT(window_key_align)));
+	int width = surface->w;
+	SDL_Rect area = {
+		.x = window_get_integer(shape, JUL_TEXT(window_key_x))
+			- (jul_texts_equal(align, JUL_TEXT(window_center)) ? width / 2
+				: jul_texts_equal(align, JUL_TEXT(window_right)) ? width
+				: 0),
+		.y = window_get_integer(shape, JUL_TEXT(window_key_y)),
+		.w = width,
+		.h = surface->h,
+	};
+	SDL_Texture *texture = SDL_CreateTextureFromSurface(window_state.renderer, surface);
+	SDL_FreeSurface(surface);
+	SDL_RenderCopy(window_state.renderer, texture, NULL, &area);
+	SDL_DestroyTexture(texture);
+}
+
+/* Nimmt ein Bild aus der Liste und gibt es frei. */
+static void window_remove_image(WindowImage **place) {
+	WindowImage *image = *place;
+	*place = image->next;
+	window_state.imageCount--;
+	SDL_DestroyTexture(image->texture);
+	jul_release_text(image->path);
+	free(image);
+}
+
+static SDL_Texture *window_get_image(JulText *path) {
+	WindowImage **oldest = NULL;
+	for (WindowImage **place = &window_state.images; *place; place = &(*place)->next) {
+		if (jul_texts_equal((*place)->path, path)) {
+			(*place)->lastUse = window_state.drawCount;
+			return (*place)->texture;
+		}
+		if (!oldest || (*place)->lastUse < (*oldest)->lastUse) {
+			oldest = place;
+		}
+	}
+	if (window_state.imageCount >= WINDOW_MAX_IMAGES) {
+		window_remove_image(oldest);
+	}
+	SDL_Texture *texture = IMG_LoadTexture(window_state.renderer, path->bytes);
+	if (!texture) {
+		fprintf(stderr, "window: %s\n", IMG_GetError());
+	}
+	WindowImage *image = jul_allocate_bytes(sizeof(WindowImage));
+	*image = (WindowImage){
+		.next = window_state.images,
+		.path = jul_retain_text(path),
+		.texture = texture,
+		.lastUse = window_state.drawCount,
+	};
+	window_state.images = image;
+	window_state.imageCount++;
+	return texture;
+}
+
+static void window_draw_image(JulValue shape) {
+	SDL_Texture *texture = window_get_image(jul_untag_text(jul_get_field(shape, JUL_TEXT(window_key_path))));
+	if (texture) {
+		SDL_Rect area = window_get_area(shape);
+		SDL_RenderCopy(window_state.renderer, texture, NULL, &area);
+	}
+}
+
 static void window_draw(void) {
 	window_state.isOutdated = false;
+	window_state.drawCount++;
 	SDL_Renderer *renderer = window_state.renderer;
 	SDL_SetRenderDrawColor(renderer, 0, 0, 0, SDL_ALPHA_OPAQUE);
 	SDL_RenderClear(renderer);
 	for (int64_t index = 1; index <= jul_length(window_state.frame); index++) {
 		JulValue shape = jul_get_element(window_state.frame, index);
-		JulValue color = jul_get_field(shape, JUL_TEXT(window_key_color));
-		SDL_SetRenderDrawColor(
-			renderer,
-			(Uint8)window_get_integer(color, JUL_TEXT(window_key_red)),
-			(Uint8)window_get_integer(color, JUL_TEXT(window_key_green)),
-			(Uint8)window_get_integer(color, JUL_TEXT(window_key_blue)),
-			SDL_ALPHA_OPAQUE);
-		SDL_RenderFillRect(renderer, &(SDL_Rect){
-			.x = window_get_integer(shape, JUL_TEXT(window_key_x)),
-			.y = window_get_integer(shape, JUL_TEXT(window_key_y)),
-			.w = window_get_integer(shape, JUL_TEXT(window_key_width)),
-			.h = window_get_integer(shape, JUL_TEXT(window_key_height)),
-		});
+		const JulText *type = jul_untag_text(jul_get_field(shape, JUL_TEXT(window_key_type)));
+		if (jul_texts_equal(type, JUL_TEXT(window_text))) {
+			window_draw_text(shape);
+		}
+		else if (jul_texts_equal(type, JUL_TEXT(window_image))) {
+			window_draw_image(shape);
+		}
+		else {
+			window_draw_rectangle(shape);
+		}
 	}
 	SDL_RenderPresent(renderer);
 }
@@ -158,6 +312,11 @@ static JulEmpty openWindow(JulText *title, JulValue width, JulValue height, JulF
 	if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER)) {
 		window_fail("SDL_Init");
 	}
+	if (TTF_Init()) {
+		window_fail("TTF_Init");
+	}
+	/* Beim Verkleinern glatt statt gepixelt */
+	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "linear");
 	int logicalWidth = (int)jul_clamp_integer(width);
 	int logicalHeight = (int)jul_clamp_integer(height);
 	SDL_Window *window = SDL_CreateWindow(title->bytes, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, logicalWidth, logicalHeight, SDL_WINDOW_RESIZABLE);
@@ -191,6 +350,17 @@ static JulEmpty closeWindow(void) {
 		return JUL_EMPTY;
 	}
 	jul_remove_event_source(window_wait);
+	while (window_state.images) {
+		window_remove_image(&window_state.images);
+	}
+	while (window_state.fonts) {
+		WindowFont *font = window_state.fonts;
+		window_state.fonts = font->next;
+		TTF_CloseFont(font->font);
+		free(font);
+	}
+	TTF_Quit();
+	IMG_Quit();
 	SDL_DestroyRenderer(window_state.renderer);
 	SDL_DestroyWindow(window_state.window);
 	window_state.window = NULL;

@@ -1,5 +1,5 @@
 # Ein Fenster mit Tasten für native Programme, auf einem Handheld der ganze Bildschirm.
-# Implementiert in window.c mit SDL2
+# Implementiert in window.c mit SDL2, SDL2_ttf und SDL2_image
 
 #region Bild
 ColorPart = And(GreaterInteger(-1) Not(GreaterInteger(255)))
@@ -15,8 +15,31 @@ Rectangle = [
 	color: Color
 ]
 
+# Eine Zeile in der Schriftart DejaVu Sans. x ist je nach align ihr linker Rand, ihre Mitte oder ihr rechter Rand, y ihr
+# oberer Rand und size die Schriftgröße.
+Label = [
+	type: §text§
+	text: Text
+	x: Integer
+	y: Integer
+	size: PositiveInteger
+	align: Or(§left§ §center§ §right§)
+	color: Color
+]
+
+# Eine Bilddatei (.png, .jpg, .bmp), auf width und height gestreckt. path ist relativ zu dem Ordner, in dem das Programm gestartet
+# wird. Lässt sie sich nicht laden, bleibt die Stelle leer, und das Programm meldet es einmal auf der Fehlerausgabe.
+Image = [
+	type: §image§
+	path: Text
+	x: Integer
+	y: Integer
+	width: PositiveInteger
+	height: PositiveInteger
+]
+
 # Von hinten nach vorne. Wo nichts liegt, ist das Fenster schwarz.
-Frame = Or([] List(Rectangle))
+Frame = Or([] List(Or(Rectangle Label Image)))
 #endregion Bild
 
 # So heißen sie auf dem Handheld. Tastatur: Pfeiltasten, a = Enter, b = Escape, x, y, l, r, start = F1, select = F2

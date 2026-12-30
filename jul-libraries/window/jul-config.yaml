@@ -1,2 +1,2 @@
 platforms: [native]
-nativeLibraries: [SDL2]
+nativeLibraries: [SDL2, SDL2_ttf, SDL2_image]
