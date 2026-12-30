@@ -154,8 +154,11 @@ const maxAliasDepth = 100;
  * heißt "nicht übersetzbar" (offener Platzhalter, Prädikat, Funktionstyp, ...). Zusammengesetzte
  * Typen entstehen über dieselben Runtime-Exporte wie im emittierten Code (Or, List, ...), damit
  * die Darstellung nicht von der Runtime abweichen kann.
+ *
+ * enclosing: die Typen ringsum, die gerade entstehen. Kommt einer davon wieder vor, enthält er sich selbst, und dort
+ * steht wie im emittierten Code sein _lazyType.
  */
-function typeToRuntimeType(rawType: CompileTimeType): unknown | undefined {
+function typeToRuntimeType(rawType: CompileTimeType, enclosing: ReadonlyMap<CompileTimeType, RuntimeTypeInProgress> = new Map()): unknown | undefined {
 	const type = dereferencePlainAlias(rawType);
 	if (!type || type.awaitsCallSite) {
 		return undefined;
@@ -164,10 +167,25 @@ function typeToRuntimeType(rawType: CompileTimeType): unknown | undefined {
 	if (builtin !== undefined) {
 		return builtin;
 	}
+	const known = enclosing.get(type);
+	if (known) {
+		return runtime._lazyType(rawType.julType === 'alias' ? rawType.name : '', () => known.runtimeType as runtime.RuntimeType);
+	}
+	const inProgress: RuntimeTypeInProgress = { runtimeType: undefined };
+	inProgress.runtimeType = structureToRuntimeType(type, new Map([...enclosing, [type, inProgress]]));
+	return inProgress.runtimeType;
+}
+
+/** runtimeType ist gesetzt, sobald der ganze Typ übersetzt ist. */
+interface RuntimeTypeInProgress {
+	runtimeType: unknown;
+}
+
+function structureToRuntimeType(type: ResolvedType, enclosing: ReadonlyMap<CompileTimeType, RuntimeTypeInProgress>): unknown | undefined {
 	const translateAll = (types: readonly CompileTimeType[]): unknown[] | undefined => {
 		const translated: unknown[] = [];
 		for (const element of types) {
-			const runtimeType = typeToRuntimeType(element);
+			const runtimeType = typeToRuntimeType(element, enclosing);
 			if (runtimeType === undefined) {
 				return undefined;
 			}
@@ -194,19 +212,19 @@ function typeToRuntimeType(rawType: CompileTimeType): unknown | undefined {
 			return choices && (runtime.And as (...types: unknown[]) => unknown)(...choices);
 		}
 		case 'not': {
-			const sourceType = typeToRuntimeType(type.SourceType);
+			const sourceType = typeToRuntimeType(type.SourceType, enclosing);
 			return sourceType === undefined
 				? undefined
 				: (runtime.Not as (type: unknown) => unknown)(sourceType);
 		}
 		case 'list': {
-			const elementType = typeToRuntimeType(type.ElementType);
+			const elementType = typeToRuntimeType(type.ElementType, enclosing);
 			return elementType === undefined
 				? undefined
 				: (runtime.List as (type: unknown) => unknown)(elementType);
 		}
 		case 'dictionary': {
-			const elementType = typeToRuntimeType(type.ElementType);
+			const elementType = typeToRuntimeType(type.ElementType, enclosing);
 			return elementType === undefined
 				? undefined
 				: (runtime.Dictionary as (type: unknown) => unknown)(elementType);

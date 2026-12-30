@@ -10,6 +10,16 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Verzweigungen nach dem vollen Typ in nativen Programmen (30.12.2026)
+
+- **Angenommen** (umgesetzt, `emitter/c/ir-to-c.ts`). Unterscheidet kein einfacher Test die Zweige (`Or(Integer Float)`, `Decimal`, `Any`),
+  prüft das Programm den Wert gegen den Typ im Kopf. Der Compiler schreibt dafür je Typ C-Code, für Listen, Tupel, Dictionaries und Records
+  je eine Funktion. Ein Typ, der sich selbst enthält, ruft seine eigene wieder auf.
+- **Verworfen: Typen als Werte zur Laufzeit, wie in JS.** Der Typ im Kopf steht fast immer beim Übersetzen fest, und nur für diese Stelle
+  bräuchte jeder Typ ein Objekt. Was erst zur Laufzeit feststeht (ein Prädikat, eine Grenze aus einer Variable, ein Typparameter), meldet der
+  Build.
+- **Eine Funktion als Zweig wird gemeldet:** Ihr Typ nennt nicht, was sie wirklich prüft, der Wert dahinter darf mehr annehmen.
+
 ## Property-Tests mit `testProperty` (30.12.2026)
 
 - **Angenommen** (umgesetzt, `runtime/test-runtime.ts`, `checker/generatable-type.ts`). Ein Test prüft eine Regel für viele Werte, `jul test`

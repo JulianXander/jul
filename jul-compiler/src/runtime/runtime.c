@@ -514,6 +514,10 @@ static bool jul_is_float(JulValue value) {
 		|| (value.tag == JUL_TAG_INTEGER && !jul_is_large_integer(value));
 }
 
+static bool jul_is_integer(JulValue value) {
+	return value.tag == JUL_TAG_INTEGER || value.tag == JUL_TAG_LARGE_INTEGER;
+}
+
 /* Ein Integer oder ein Float, kein Bruch */
 static bool jul_is_number(JulValue value) {
 	return value.tag == JUL_TAG_INTEGER || value.tag == JUL_TAG_FLOAT || value.tag == JUL_TAG_LARGE_INTEGER;
@@ -1278,14 +1282,28 @@ static int64_t jul_remove_factor(JulValue *value, int64_t factor) {
 	}
 }
 
+/* Ist denominator 2^twoCount * 5^fiveCount? Nur dann ist der gekürzte Bruch eine Dezimalzahl. */
+static bool jul_get_decimal_factors(JulValue denominator, int64_t *twoCount, int64_t *fiveCount) {
+	JUL_OWNED(tagged) JulValue rest = jul_retain_tagged(denominator);
+	*twoCount = jul_remove_factor(&rest, 2);
+	*fiveCount = jul_remove_factor(&rest, 5);
+	return rest.tag == JUL_TAG_INTEGER && rest.value.integer == 1;
+}
+
+static bool jul_is_decimal(JulValue value) {
+	int64_t twoCount;
+	int64_t fiveCount;
+	return value.tag == JUL_TAG_FRACTION
+		&& jul_get_decimal_factors(value.value.fraction->denominator, &twoCount, &fiveCount);
+}
+
 /* Als Literal: 0.5, wenn der Bruch eine Dezimalzahl ist, sonst 1/3 */
 static JulText *jul_fraction_to_text(const JulFraction *fraction) {
 	JulValue numerator = fraction->numerator;
 	JulValue denominator = fraction->denominator;
-	JUL_OWNED(tagged) JulValue rest = jul_retain_tagged(denominator);
-	int64_t twoCount = jul_remove_factor(&rest, 2);
-	int64_t fiveCount = jul_remove_factor(&rest, 5);
-	if (rest.tag != JUL_TAG_INTEGER || rest.value.integer != 1) {
+	int64_t twoCount;
+	int64_t fiveCount;
+	if (!jul_get_decimal_factors(denominator, &twoCount, &fiveCount)) {
 		JUL_OWNED(text) JulText *numeratorText = jul_integer_to_text(numerator);
 		JUL_OWNED(text) JulText *denominatorText = jul_integer_to_text(denominator);
 		JulText *text = jul_allocate_text(numeratorText->byteLength + 1 + denominatorText->byteLength);
@@ -1294,7 +1312,7 @@ static JulText *jul_fraction_to_text(const JulFraction *fraction) {
 		memcpy(&text->bytes[numeratorText->byteLength + 1], denominatorText->bytes, (size_t)denominatorText->byteLength);
 		return text;
 	}
-	/* Der Nenner ist 2^twoCount * 5^fiveCount. Was zur Zehnerpotenz fehlt, kommt in den Zähler. */
+	/* Was dem Nenner zur Zehnerpotenz fehlt, kommt in den Zähler. */
 	int64_t decimalPlaces = twoCount > fiveCount ? twoCount : fiveCount;
 	JulValue missingFactor = jul_tag_integer(twoCount > fiveCount ? 5 : 2);
 	JUL_OWNED(tagged) JulValue digits = jul_retain_tagged(numerator);
@@ -1813,6 +1831,16 @@ static JulValue jul_destructure(JulValue value, int64_t index, const JulText *ke
 	return value.tag == JUL_TAG_LIST
 		? jul_get_element(value, index)
 		: jul_get_field(value, key);
+}
+
+/*
+ * Die Argumente ab einer Stelle (1-basiert) als Liste, Empty ohne weitere. In einem Dictionary stehen sie unter dem Namen des
+ * Parameters. Das Ergebnis gehört dem Aufrufer.
+ */
+static JulValue jul_get_rest_argument(JulValue arguments, int64_t start, const JulText *key) {
+	return arguments.tag == JUL_TAG_LIST
+		? jul_get_range(arguments, start, INT64_MAX)
+		: jul_retain_tagged(jul_get_field(arguments, key));
 }
 
 /* Ein Dictionary im Aufbau */

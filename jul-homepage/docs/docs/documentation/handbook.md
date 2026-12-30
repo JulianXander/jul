@@ -757,7 +757,7 @@ Im Ausgabeordner liegt danach `program`, bei Windows `program.exe`, und daneben 
 Fehler, wird dieses Ziel nicht gebaut.
 
 Native Programme gibt es bisher nur für einen Teil der Sprache: Integer, Brüche, Float, Boolean, Text, Empty, Error, Listen,
-Dictionaries und Unions daraus, Funktionen, Verzweigungen und einen Teil der core-lib wie `add`, `map` und `log`. Alles andere meldet der Build
+Dictionaries und Unions daraus, Funktionen, Verzweigungen mit einem festen Typ als Kopf und einen Teil der core-lib wie `add`, `map` und `log`. Alles andere meldet der Build
 ([JUL3189](error-codes#jul3189)).
 
 Ins Bundle kommen alle importierten Dateien, auch `.ts` und `.js` samt den Dateien, die sie

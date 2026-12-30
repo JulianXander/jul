@@ -87,10 +87,25 @@ const variants = {
 	Test: { checkAssertions: true, coverage: true },
 } as const;
 
+interface EmittedFiles {
+	readonly modules: EmittedModules;
+	/** Dateien, bei denen schon das Laden wirft, mit der Meldung */
+	readonly crashes: ReadonlyMap<string, string>;
+}
+
 /** Lädt alle Dateien mit gemeinsamen Dokumenten und emittiert jedes Modul, auch die nur importierten. */
-function emitModules(compiler: Compiler, filePaths: string[], host: ReturnType<Compiler['nodeHost']['createFileSystemHost']>): EmittedModules {
+function emitModules(compiler: Compiler, filePaths: string[], host: ReturnType<Compiler['nodeHost']['createFileSystemHost']>): EmittedFiles {
 	const documents: Parameters<Compiler['loader']['loadFile']>[1] = {};
-	filePaths.forEach(filePath => compiler.loader.loadFile(filePath, documents, host));
+	const crashes = new Map<string, string>();
+	filePaths.forEach(filePath => {
+		try {
+			compiler.loader.loadFile(filePath, documents, host);
+		}
+		catch (error) {
+			crashes.set(filePath, (error as Error).message);
+			delete documents[filePath];
+		}
+	});
 	const modules: EmittedModules = new Map();
 	for (const [filePath, parsed] of Object.entries(documents)) {
 		const source = host.readSource(filePath);
@@ -132,7 +147,7 @@ function emitModules(compiler: Compiler, filePaths: string[], host: ReturnType<C
 			}
 		}
 	}
-	return modules;
+	return { modules: modules, crashes: crashes };
 }
 
 function emitOrThrown(emit: () => Emitted): Emitted {
@@ -166,13 +181,23 @@ interface Comparison {
 	moduleCount: number;
 	identicalCount: number;
 	equivalentCount: number;
+	/** Dateien, an denen nur der frühere Stand abstürzt: Dazu gibt es nichts zu vergleichen. */
+	oldCrashCount: number;
 	/** Text je Unterschied */
 	differences: string[];
 }
 
-function compareModules(oldModules: EmittedModules, newModules: EmittedModules): Comparison {
-	const keys = new Set([...oldModules.keys(), ...newModules.keys()]);
-	const result: Comparison = { moduleCount: keys.size, identicalCount: 0, equivalentCount: 0, differences: [] };
+function compareModules({ modules: oldModules, crashes: oldCrashes }: EmittedFiles, { modules: newModules, crashes: newCrashes }: EmittedFiles): Comparison {
+	const crashedPaths = [...oldCrashes.keys(), ...newCrashes.keys()];
+	const keys = new Set([...oldModules.keys(), ...newModules.keys()]
+		.filter(key => !crashedPaths.some(filePath => key.startsWith(`${filePath} (`))));
+	const result: Comparison = {
+		moduleCount: keys.size,
+		identicalCount: 0,
+		equivalentCount: 0,
+		oldCrashCount: [...oldCrashes.keys()].filter(filePath => !newCrashes.has(filePath)).length,
+		differences: [...newCrashes].map(([filePath, message]) => `${filePath}\n  Laden wirft jetzt${oldCrashes.has(filePath) ? ' wie vorher' : ''}: ${message}`),
+	};
 	for (const key of keys) {
 		const oldModule = oldModules.get(key);
 		const newModule = newModules.get(key);
@@ -260,8 +285,11 @@ async function main(): Promise<void> {
 	finally {
 		rmSync(workFolder, { recursive: true, force: true });
 	}
-	for (const [name, { moduleCount, identicalCount, equivalentCount, differences }] of comparisons) {
+	for (const [name, { moduleCount, identicalCount, equivalentCount, oldCrashCount, differences }] of comparisons) {
 		console.log(`${name}: ${moduleCount} Ausgaben, ${identicalCount} gleich, ${equivalentCount} gleich bis auf Namen und Klammern, ${differences.length} verschieden`);
+		if (oldCrashCount) {
+			console.log(`  ${oldCrashCount} Dateien ohne Vergleich, daran stürzt der frühere Stand ab`);
+		}
 	}
 	showDifferences(comparisons.flatMap(([, comparison]) => comparison.differences), Number(values.show));
 }

@@ -1,5 +1,5 @@
-import { typeToString } from '../checker/type-algebra.js';
-import type { CompileTimeType } from '../syntax-tree.js';
+import { getErasedType, typeToString, upperBoundsFit } from '../checker/type-algebra.js';
+import { builtinEmpty, type CompileTimeType, createBooleanLiteral, createFloatLiteral, createIntegerLiteral } from '../syntax-tree.js';
 import type { ConvertedIrModule, IrDestructuringField, IrExpression, IrForEach, IrFunction, IrListElement, IrRuntimeParameter, IrStatement, IrVariable } from './ir.js';
 import { getOperands, withoutConversions } from './ir-util.js';
 import {
@@ -333,6 +333,19 @@ function verifyLoopVariables({ list, element, index }: IrForEach, verifier: Veri
 	verifyType(index.type, positionType, `variable ${index.name}`, verifier);
 }
 
+function getConstantType(value: undefined | boolean | bigint | number): CompileTimeType {
+	switch (typeof value) {
+		case 'undefined':
+			return builtinEmpty;
+		case 'boolean':
+			return createBooleanLiteral(value);
+		case 'bigint':
+			return createIntegerLiteral(value);
+		case 'number':
+			return createFloatLiteral(value);
+	}
+}
+
 /** Ob ein Ausdruck den Typ hat, der aus seinen Teilen folgt, und ob diese den Typ haben, den er verlangt */
 function verifyTypes(expression: IrExpression, verifier: Verifier): void {
 	const { type } = expression;
@@ -344,6 +357,13 @@ function verifyTypes(expression: IrExpression, verifier: Verifier): void {
 			}
 		});
 	switch (expression.kind) {
+		case 'constant': {
+			const { value } = expression;
+			if (type && !upperBoundsFit(getConstantType(value), getErasedType(type))) {
+				verifier.problems.push(`constant ${value} is not of type ${typeToString(type, 0, 1)}`);
+			}
+			return;
+		}
 		case 'variable':
 			verifyOwnType(expression.variable.type);
 			return;

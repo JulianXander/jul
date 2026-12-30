@@ -126,6 +126,55 @@ describe('createNativeProgram', () => {
 		expectUnsupported('Point = [x: Integer]\nlog(Point)', ['2: The type \'Point\' as a value']);
 	});
 
+	it('Ein importierter Typ als Wert wird gemeldet', () => {
+		const result = translate('(Point) = import(§./b.jul§)\nlog(Point)', { 'b.jul': 'Point = [x: Integer]' });
+		expect(result.type === 'errors' && result.errors.map(({ message }) => message))
+			.to.deep.equal(['The type \'Point\' as a value is not supported for platform native yet.']);
+	});
+	it('Eine Liste mit einem Typ ist auch ein Typ, was daneben etwas bewirkt, läuft trotzdem', () => {
+		expect(getC('Pair = [§a§ Integer]\nlog(1)')).not.to.contain('Pair');
+		expectUnsupported('Pair = [§a§ Integer]\nlog(Pair)', ['2: The type \'Pair\' as a value']);
+		expectUnsupported('read = () :> Integer =>\n\tlog(1)\n\t1\npair = [Integer read()]', ['4: The core library value \'Integer\'']);
+	});
+
+	it('findFirst, das laut Checker immer trifft: Ohne Fund geht es nicht weiter', () => {
+		expect(getC('log(findFirst([§a§ §b§] (value) => true))')).to.contain('jul_unreachable();');
+	});
+	it('Ein Typ aus einem Aufruf, der etwas bewirkt, verschwindet nicht still', () => {
+		expectUnsupported('Create = () =>\n\tlog(1)\n\tInteger\nT = Create()\nlog(2)', ['4: A type as a value']);
+	});
+	it('Ein Kopf prüft den vollen Typ, je zusammengesetztem Typ mit einer Funktion', () => {
+		const c = getC('Tree = Or(Integer List(Tree))\nf = (a: Any) =>\n\ta ?\n\t\t[Tree] => 1\n\t\t() => 2\ng = (a: Any) =>\n\ta ?\n\t\t[Tree] => 3\n\t\t() => 4\nlog(f(1) g(1))');
+		const [name, ...others] = [...c.matchAll(/^static bool (is_of_type_\d+)\(JulValue value\);$/gm)].map(match => match[1]!);
+		expect(others).to.deep.equal([]);
+		// Zwei Verzweigungen und die Funktion selbst für ihre Elemente
+		expect(c.match(new RegExp(`jul_is_integer\\(.*\\) \\|\\| \\(${name}\\(`, 'g'))).to.have.length(3);
+	});
+	it('Ein Record-Kopf zählt die Felder, ein weiteres passt nicht', () => {
+		const c = getC('f = (a: Any) =>\n\ta ?\n\t\t[[x: GreaterInteger(3) y?: Text]] => 1\n\t\t() => 2\nlog(f(1))');
+		expect(c.match(/count\+\+;/g)).to.have.length(2);
+		expect(c).to.contain('return count == value.value.dictionary->shape->length;');
+		expect(c).to.match(/jul_is_integer\(\(\*field_\d+\)\) && jul_order_integers\(\(\*field_\d+\), jul_tag_integer\(INT64_C\(3\)\)\) > 0/);
+	});
+	it('Eine Verzweigung über mehrere Argumente legt nur eine Liste an, wenn ein Kopf sie braucht', () => {
+		const code = (head: string): string => `f = (a: Any b: Any) =>\n\t(a b) ?\n\t\t${head} => 1\n\t\t() => 2\nlog(f(1 2))`;
+		expect(getC(code('[Integer Text]'))).not.to.contain('jul_create_list');
+		expect(getC(code('List(Integer)'))).to.contain('jul_create_list');
+	});
+	it('Ein Kopf, der erst zur Laufzeit feststeht, wird gemeldet', () => {
+		const code = (head: string): string => `isBig = (value: Integer) => value.greaterInteger(4)\nread = (n: Integer) :> Integer =>\n\tlog(n)\n\tn\nlimit = read(4)\nf = (a: Any) =>\n\ta ?\n\t\t${head} => 1\n\t\t() => 2\nlog(f(1))`;
+		expectUnsupported(code('[isBig]'), ['7: A function as a type in a branch']);
+		expectUnsupported(code('[List(isBig)]'), ['7: A function as a type in a branch']);
+		expectUnsupported(code('[GreaterInteger(limit)]'), ['7: A branch with a bound that is only known at runtime']);
+		expectUnsupported(code('[Type]'), ['7: A branch with a type that is only known at runtime']);
+	});
+	it('Ein Kopf, der einen anderen Parameter nennt, wird gemeldet', () => {
+		expectUnsupported('f = (a: Any b: Any) =>\n\t(a b) ?\n\t\t(m: Integer n: GreaterInteger(m)) => 1\n\t\t() => 2\nlog(f(1 2))', ['2: A branch with a bound that is only known at runtime']);
+	});
+	it('Eine Funktion als Zweig wird gemeldet', () => {
+		expectUnsupported('g = (a: Integer) => 1\nf = (a: Any) =>\n\ta ?\n\t\tg\n\t\t() => 2\nlog(f(1))', ['3: A branch that is not a function literal']);
+	});
+
 	it('Eine Float-Rechnung prüft nur auf Überlauf, wenn ihr Typ Error zulässt', () => {
 		const getAddition = (type: string): string | undefined => /^\t*.* = (.* \+ .*);$/m.exec(getC(`f = (a: ${type}) => a.addFloat(a)\nlog(equal(f(0.5f) 1))`))?.[1];
 		expect(getAddition('Float')).to.match(/^jul_check_float\(a_\d+ \+ a_\d+\)$/);

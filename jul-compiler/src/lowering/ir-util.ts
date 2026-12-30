@@ -72,10 +72,13 @@ function getValue(element: IrExpression | { readonly kind: 'spread'; readonly va
 /**
  * Lässt sich nicht merken, wann und ob der Ausdruck ausgewertet wird? Werte und Bindungen ändern sich in JUL nicht, nur ein
  * Aufruf kann etwas bewirken, und was für Tests und Messungen dazukommt.
+ * isPureCall: Bei welchen Aufrufen feststeht, dass die Funktion nichts bewirkt
  */
-export function hasNoEffect(expression: IrExpression): boolean {
+export function hasNoEffect(expression: IrExpression, isPureCall: (call: Extract<IrExpression, { kind: 'call'; }>) => boolean = () => false): boolean {
 	switch (expression.kind) {
 		case 'call':
+			return isPureCall(expression)
+				&& getOperands(expression).every(operand => hasNoEffect(operand, isPureCall));
 		case 'match':
 		case 'registerTest':
 		case 'registerProperty':
@@ -88,6 +91,6 @@ export function hasNoEffect(expression: IrExpression): boolean {
 			// Läuft hier noch nicht.
 			return true;
 		default:
-			return getOperands(expression).every(hasNoEffect);
+			return getOperands(expression).every(operand => hasNoEffect(operand, isPureCall));
 	}
 }

@@ -897,6 +897,26 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		};
 	}
 
+	/** `g` mit einem Typ, der sich selbst enthält, als Parametertyp oder als Kopf eines branches */
+	function createRecursiveHelper(): Helper {
+		const leaf = createPlainType();
+		const [container, wrap] = pick<[string, (element: Kind) => Kind]>([['List', listOf], ['Dictionary', dictionaryOf]]);
+		const [parameterCode, headCode] = pick([['Any', 'Tree'], ['Tree', leaf.code], ['Tree', `${container}(Tree)`]]);
+		return {
+			result: booleanKind,
+			lines: [
+				`Tree = Or(${leaf.code} ${container}(Tree))`,
+				`g = (s0: ${parameterCode}) =>`,
+				'\ts0 ?',
+				`\t\t[${headCode}] => true`,
+				'\t\t() => false',
+			],
+			writeCall: createArgument => writeCall('g', { singleNames: ['s0'], restName: undefined }, [
+				createArgument(pick([leaf.kind, wrap(leaf.kind), wrap(wrap(leaf.kind))])),
+			]),
+		};
+	}
+
 	/** Neben jeder Bedingung in JUL dieselbe in JS, sie wählt die Werte des Typs aus. */
 	function createPredicate(): Predicate {
 		const limit = int(4) - 1;
@@ -947,6 +967,8 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		const [head, results] = pick<[string, string[]]>([
 			[`(m: Integer n: ${limit})`, ['m', 'n', 'n.subtract(m)']],
 			[`(m: Integer ...others: List(${limit}))`, ['m', 'others/1', 'others.length()']],
+			// Für den Rest bleibt nichts übrig.
+			['(m: Integer n: Integer ...others: Or([] List(Integer)))', ['m', 'n', 'add(m n 1)']],
 		]);
 		return {
 			result: integerKind,
@@ -970,7 +992,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 			? createPredicate()
 			: undefined;
 		helper = chance(0.3)
-			? pick([createRestHelper, createSelectingHelper, createDependentHelper, createPairHelper])()
+			? pick([createRestHelper, createSelectingHelper, createDependentHelper, createPairHelper, createRecursiveHelper])()
 			: undefined;
 		const parameters = times(1 + int(2), index => ({ code: parameterNames[index]!, type: createType(2) }));
 		const rest = chance(0.2)

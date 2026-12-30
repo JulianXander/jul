@@ -1,7 +1,9 @@
 import type { BranchTest, LiteralValue, ValueKind } from '../../checker/branch-dispatch.js';
-import type { IrExpression, IrField, IrFunction, IrListElement, IrSpread, IrStatement, IrVariable } from '../../lowering/ir.js';
-import { withoutConversions } from '../../lowering/ir-util.js';
-import { getResultType, getSingleParameterTypes } from '../../lowering/value-types.js';
+import { resolveAlias } from '../../checker/type-algebra.js';
+import type { IrExpression, IrField, IrFunction, IrListElement, IrRuntimeParameters, IrSpread, IrStatement, IrVariable } from '../../lowering/ir.js';
+import { hasNoEffect, withoutConversions } from '../../lowering/ir-util.js';
+import { getHeadTypes, getKnownCallee, getResultType, getSingleParameterTypes } from '../../lowering/value-types.js';
+import type { CompileTimeType } from '../../syntax-tree.js';
 import { builtins, integerOrderToC, typeArgumentIndexes } from './c-builtins.js';
 import { AlreadyReportedError, UnsupportedError } from './unsupported.js';
 import {
@@ -55,6 +57,8 @@ export class Program {
 	readonly topLevelFunctions = new Map<IrVariable, TopLevelFunction>();
 	/** Ein Import einer Funktion → ihre Definition in der anderen Datei */
 	readonly aliases = new Map<IrVariable, IrVariable>();
+	/** Variablen, deren Wert ein Typ ist. Im Programm gibt es sie nicht. */
+	readonly types = new Set<IrVariable>();
 	/** Definitionen, zu denen schon ein Fehler gemeldet ist */
 	readonly failedVariables = new Set<IrVariable>();
 	/** Funktionen, die schon einen Namen haben, deren Rumpf aber noch aussteht */
@@ -76,6 +80,8 @@ export class Program {
 	/** Die Namen der Funktionen auf oberster Ebene und der core-lib, die das Programm als Wert verwendet */
 	readonly #functionValues = new Map<IrVariable | string, string>();
 	readonly #functions = new Map<IrVariable, CFunction>();
+	/** Ein zusammengesetzter Typ → der Name der C-Funktion, die einen Wert gegen ihn prüft */
+	readonly #typeTests = new Map<CompileTimeType, string>();
 	#nameCount = 0;
 
 	/** JUL-Namen dürfen Zeichen enthalten, die C nicht kennt, und C-Schlüsselwörter sein. Die Nummer macht sie eindeutig. */
@@ -117,6 +123,34 @@ export class Program {
 			this.#functionValues.set(id, valueC);
 		}
 		return { c: `&${valueC}`, representation: 'function', owned: `&${valueC}` };
+	}
+
+	/**
+	 * Der Name der Funktion, die ihren Parameter value gegen type prüft. Der Name steht fest, bevor addBody läuft: Ein Typ, der sich
+	 * selbst enthält, ruft sie wieder auf.
+	 */
+	getTypeTest(type: CompileTimeType, addBody: (block: Block) => void): string {
+		const known = this.#typeTests.get(type);
+		if (known) {
+			return known;
+		}
+		const nameC = this.createName('is_of_type');
+		this.#typeTests.set(type, nameC);
+		const inner = new Block();
+		try {
+			addBody(inner);
+		}
+		catch (error) {
+			// Die nächste Stelle mit diesem Typ meldet ihn auch.
+			this.#typeTests.delete(type);
+			throw error;
+		}
+		const head = `static bool ${nameC}(JulValue value)`;
+		this.prototypes.push(`${head};`);
+		const block = new Block();
+		block.addBlock(`${head} `, inner);
+		this.functionBlocks.push(block);
+		return nameC;
 	}
 
 	/** Der Code eines Funktionswerts. Im Rumpf heißen seine Parameter self, count und arguments. */
@@ -366,14 +400,33 @@ function addAssignment({ c, representation }: CValue, value: CValue, block: Bloc
 		: `${c} = ${withRepresentation(value, representation)};`);
 }
 
+/** Ist der Wert ein Typ? Auch eine Liste, in der einer steht: [Integer Text] und [§a§ Integer] beschreiben ein Tupel. */
+function isTypeDefinition(value: IrExpression): boolean {
+	const original = withoutConversions(value);
+	return (isTypeOfTypes(original.type) && hasNoEffect(original, isPureCall))
+		|| (original.kind === 'list'
+			&& original.elements.some(element => element.kind !== 'spread' && isTypeDefinition(element))
+			// Was etwas bewirkt, muss trotzdem laufen.
+			&& original.elements.every(element => element.kind !== 'spread' && (isTypeDefinition(element) || hasNoEffect(element))));
+}
+
+/** Bewirkt die Funktion laut Typ nichts? */
+function isPureCall({ callee }: Extract<IrExpression, { kind: 'call'; }>): boolean {
+	const { type } = getKnownCallee(callee);
+	const calleeType = type && resolveAlias(type);
+	return calleeType?.julType === 'function'
+		&& calleeType.purity === 'pure';
+}
+
 /** Liefert dasselbe wie addStatements. */
 function addStatement(statement: IrStatement, body: Body, block: Block): boolean {
 	const { program, scope } = body;
 	switch (statement.kind) {
 		case 'define': {
 			const { variable, value } = statement;
-			if (isTypeOfTypes(variable.type)) {
+			if (isTypeDefinition(value)) {
 				// Einen Typ zu definieren hat keine Wirkung. Die meisten braucht nur der Checker.
+				program.types.add(variable);
 				return false;
 			}
 			if (value.kind === 'listBuilder') {
@@ -536,11 +589,12 @@ function expressionToC(expression: IrExpression, body: Body, block: Block): CVal
 			if (program.failedVariables.has(variable)) {
 				throw new AlreadyReportedError();
 			}
+			if (program.types.has(variable)) {
+				throw new UnsupportedError(`the type '${variable.name}' as a value`);
+			}
 			const value = body.scope.get(variable) ?? topLevelFunctionToC(variable, program);
 			if (!value) {
-				throw new UnsupportedError(isTypeOfTypes(variable.type)
-					? `the type '${variable.name}' as a value`
-					: `'${variable.name}' inside of its own definition`);
+				throw new UnsupportedError(`'${variable.name}' inside of its own definition`);
 			}
 			return value;
 		}
@@ -602,7 +656,7 @@ function expressionToC(expression: IrExpression, body: Body, block: Block): CVal
 		case 'regex':
 			throw new UnsupportedError('a regex');
 		case 'match':
-			throw new UnsupportedError('branching that checks the full type at runtime');
+			return matchToC(expression, body, block);
 		case 'list': {
 			const { elements } = expression;
 			if (!elements.length) {
@@ -870,6 +924,155 @@ function inlineCallToC(irFunction: IrFunction, result: Representation, args: rea
 	return toTemporary(target);
 }
 
+//#region Verzweigung nach dem vollen Typ
+
+/** Die Argumente einer Verzweigung, alle tagged */
+interface MatchArguments {
+	/** Alle zusammen, wie sie ein Kopf sieht, der die ganze Kollektion beschreibt */
+	readonly getCollection: () => string;
+	/** Stehen mindestens so viele Argumente der Reihe nach da? */
+	readonly hasPositions: (count: number) => string;
+	/** index ist 0-basiert. Ein weggelassenes Argument ist Empty. name: So heißt es in einem Dictionary. */
+	readonly getSingle: (index: number, name: string) => string;
+	/** Was ab start (0-basiert) übrig bleibt, als Liste oder Empty */
+	readonly getRest: (start: number, name: string, block: Block) => CValue;
+	/** Was die Meldung nennt, wenn kein Zweig passt */
+	readonly getUnmatched: () => string;
+}
+
+/** Der erste Zweig, dessen Kopf zu den Argumenten passt. Sein Rumpf steht wie bei inlineCallToC an Ort und Stelle. */
+function matchToC({ arguments: args, branches }: Extract<IrExpression, { kind: 'match'; }>, body: Body, block: Block): CValue {
+	const { program } = body;
+	const matchArguments = matchArgumentsToC(args, body, block);
+	const result = declareVariable('result', 'tagged', program, block);
+	const label = program.createName('end');
+	const isComplete = branches.some(branch => {
+		if (branch.kind !== 'function') {
+			throw new UnsupportedError('a branch that is not a function literal');
+		}
+		const { function: irFunction, type } = branch;
+		// Ein eigener Block: Der Rest entsteht schon für den Test und lebt nur, bis der Zweig entschieden ist.
+		const branchBlock = new Block();
+		const rest = irFunction.rest && matchArguments.getRest(irFunction.parameters.length, irFunction.rest.variable.name ?? '', branchBlock);
+		const testC = headTestToC(irFunction, type, matchArguments, rest, program);
+		if (testC === 'false') {
+			return false;
+		}
+		const inner = new Block();
+		const parameters = irFunction.parameters.map((parameter, index) => {
+			const value: CValue = { c: matchArguments.getSingle(index, getArgumentName(irFunction.runtimeParameters, index)), representation: 'tagged' };
+			return addVariable(parameter.name, value, getRepresentation(parameter.type), program, inner);
+		});
+		const restVariable = rest && addVariable(irFunction.rest!.variable.name, rest, getRepresentation(irFunction.rest!.variable.type), program, inner);
+		addFunctionBody(irFunction, parameters, restVariable, { kind: 'block', result: 'tagged', nameC: result.c, label: label }, body.scope, inner);
+		branchBlock.addBlock(testC === 'true' ? '' : `if (${testC}) `, inner);
+		block.addBlock('', branchBlock);
+		return testC === 'true';
+	});
+	if (!isComplete) {
+		const inner = new Block();
+		addAssignment(result, addResult({ c: `jul_no_branch_matched(${matchArguments.getUnmatched()})`, representation: 'error' }, program, inner), inner);
+		block.addBlock('', inner);
+	}
+	block.add(`${label}:;`);
+	return toTemporary(result);
+}
+
+function matchArgumentsToC(args: IrExpression, body: Body, block: Block): MatchArguments {
+	const { program } = body;
+	const addTagged = (value: CValue): string => {
+		const nameC = program.createName('argument');
+		addDeclaration(nameC, value, 'tagged', block);
+		return nameC;
+	};
+	if (args.kind !== 'list' || args.elements.some(({ kind }) => kind === 'spread')) {
+		// Erst zur Laufzeit steht fest, welche Argumente es gibt.
+		const all = addTagged(expressionToC(args, body, block));
+		return {
+			getCollection: () => all,
+			hasPositions: count => `${all}.tag == JUL_TAG_LIST && ${all}.value.list->length >= ${count}`,
+			getSingle: (index, name) => `jul_destructure(${all}, ${index + 1}, ${program.getTextC(name)})`,
+			getRest: (start, name, restBlock) =>
+				addResult({ c: `jul_get_rest_argument(${all}, ${start + 1}, ${program.getTextC(name)})`, representation: 'tagged' }, program, restBlock),
+			getUnmatched: () => all,
+		};
+	}
+	const values = args.elements
+		.map(element => expressionToC(element as IrExpression, body, block))
+		.map(value => ({ c: addTagged(value), representation: 'tagged' }) satisfies CValue);
+	// Eine Liste entsteht nur, wenn sie jemand braucht. Sie steht vor allen Zweigen, danach verwendet sie jeder.
+	let collection: string | undefined;
+	const start = block.lines.length;
+	const getCollection = (): string => {
+		if (collection === undefined) {
+			const listBlock = new Block();
+			collection = program.createName('arguments');
+			addDeclaration(collection, createListToC(values, program, listBlock), 'tagged', listBlock);
+			block.lines.splice(start, 0, ...listBlock.lines);
+		}
+		return collection;
+	};
+	return {
+		getCollection: getCollection,
+		hasPositions: count => String(values.length >= count),
+		getSingle: index => (values[index]?.c) ?? withRepresentation(emptyValue, 'tagged'),
+		getRest: (restStart, _name, restBlock) => convertTo(values.length > restStart
+			? createListToC(values.slice(restStart), program, restBlock)
+			: emptyValue, 'tagged'),
+		getUnmatched: () => values.length === 1
+			? values[0]!.c
+			: getCollection(),
+	};
+}
+
+/** Unter diesem Namen steht das Argument des Parameters in einem Dictionary. */
+function getArgumentName(runtimeParameters: IrRuntimeParameters | undefined, index: number): string {
+	const parameter = runtimeParameters?.kind === 'parameters'
+		? runtimeParameters.single[index]
+		: undefined;
+	return parameter?.source ?? parameter?.name ?? '';
+}
+
+/** Passt der Kopf eines Zweigs zu den Argumenten? Was er verlangt, steht im Typ der Funktion. */
+function headTestToC(
+	{ runtimeParameters }: IrFunction,
+	functionType: IrExpression['type'],
+	matchArguments: MatchArguments,
+	rest: CValue | undefined,
+	program: Program,
+): string {
+	const headTypes = functionType && getHeadTypes(functionType);
+	if (!headTypes || !runtimeParameters) {
+		throw new UnsupportedError('a branch without a known type');
+	}
+	if (headTypes.kind === 'collection') {
+		// Bei Any und ohne Argumente braucht niemand die Liste.
+		return headTypes.type.julType === 'any'
+			? 'true'
+			: typeTestToC(headTypes.type, matchArguments.getCollection(), program);
+	}
+	const { single } = headTypes;
+	if (runtimeParameters.kind !== 'parameters') {
+		return bothOf(
+			matchArguments.hasPositions(single.length),
+			allOf(single.map((type, index) => typeTestToC(type, matchArguments.getSingle(index, ''), program))));
+	}
+	// Ohne eigenen Typ nimmt ein Parameter alles, auch wenn der Checker ihn aus dem Argument genauer kennt.
+	return allOf([
+		...single.map((type, index) => runtimeParameters.single[index]?.type
+			? typeTestToC(type, matchArguments.getSingle(index, getArgumentName(runtimeParameters, index)), program)
+			: 'true'),
+		...rest
+			? [
+				anyOf([hasRepresentation(rest, 'empty'), hasRepresentation(rest, 'list')]),
+				runtimeParameters.rest?.type ? typeTestToC(headTypes.rest!, rest.c, program) : 'true',
+			]
+			: [],
+	]);
+}
+
+//#endregion Verzweigung nach dem vollen Typ
+
 //#region Funktionen als Wert
 
 /**
@@ -1006,28 +1209,27 @@ function testToC(test: BranchTest, value: CValue, program: Program): string {
 			if (!['tagged', 'integer', 'float'].includes(value.representation)) {
 				return 'false';
 			}
-			const operator = relation === 'greater' ? '>' : '<';
-			const boundValue = constantToC(bound as bigint | number, program);
-			const compareC = family === 'integer'
-				? integerOrderToC(value, operator, boundValue)
-				: `${withRepresentation(value, family)} ${operator} ${withRepresentation(boundValue, family)}`;
+			const compareC = boundTestToC(family, relation, bound as bigint | number, value, program);
 			return test.guarded
 				? bothOf(valueKindsTestToC(family === 'integer' ? numberKinds : ['number'], [], value), compareC)
 				: compareC;
 		}
-		case 'not': {
-			const testC = testToC(test.test, value, program);
-			return testC === 'false'
-				? 'true'
-				: testC === 'true'
-					? 'false'
-					: `!(${testC})`;
-		}
+		case 'not':
+			return not(testToC(test.test, value, program));
 		case 'field': {
 			const field: CValue = { c: `jul_get_field(${withRepresentation(value, 'tagged')}, ${program.getTextC(test.name)})`, representation: 'tagged' };
 			return anyOf(test.values.map(literal => literalTestToC(literal, field, program)));
 		}
 	}
+}
+
+/** Der Wert ist eine Zahl aus family. */
+function boundTestToC(family: 'integer' | 'float', relation: 'greater' | 'less', bound: bigint | number, value: CValue, program: Program): string {
+	const operator = relation === 'greater' ? '>' : '<';
+	const boundValue = constantToC(bound, program);
+	return family === 'integer'
+		? integerOrderToC(value, operator, boundValue)
+		: `${withRepresentation(value, family)} ${operator} ${withRepresentation(boundValue, family)}`;
 }
 
 /** otherKinds: Sonst ist der Wert von einer dieser Arten. */
@@ -1110,6 +1312,18 @@ function bothOf(first: string, second: string): string {
 				: [first, second].map(test => test.includes(' || ') ? `(${test})` : test).join(' && ');
 }
 
+function allOf(tests: readonly string[]): string {
+	return tests.reduce(bothOf, 'true');
+}
+
+function not(test: string): string {
+	return test === 'false'
+		? 'true'
+		: test === 'true'
+			? 'false'
+			: `!(${test})`;
+}
+
 function hasRepresentation(value: CValue, representation: UntaggedRepresentation): string {
 	return value.representation === 'tagged'
 		? `${value.c}.tag == ${tags[representation]}`
@@ -1134,6 +1348,125 @@ function scalarsEqualToC(representation: UntaggedRepresentation, firstC: string,
 }
 
 //#endregion Test eines Zweigs
+
+//#region Test gegen einen Typ
+
+/**
+ * Erfüllt ein beliebiger Wert (tagged) den Typ? Anders als bei testToC ist über ihn nichts bekannt. Entspricht _isOfType in runtime.ts,
+ * nur dass der Typ hier beim Übersetzen feststeht. valueC darf mehrmals dastehen.
+ */
+function typeTestToC(rawType: CompileTimeType, valueC: string, program: Program): string {
+	const type = resolveAlias(rawType);
+	const value: CValue = { c: valueC, representation: 'tagged' };
+	const callTest = (addBody: (block: Block) => void): string => `${program.getTypeTest(type, addBody)}(${valueC})`;
+	switch (type.julType) {
+		case 'any':
+			return 'true';
+		case 'never':
+		// Einen solchen Wert kann das Programm nicht erzeugen.
+		case 'date':
+		case 'blob':
+		case 'regex':
+		case 'stream':
+			return 'false';
+		case 'empty':
+		case 'boolean':
+		case 'text':
+		case 'error':
+		case 'fraction':
+		// Die Signatur einer Funktion kennt die Laufzeit nicht.
+		case 'function':
+			return hasRepresentation(value, type.julType);
+		case 'integer':
+			return `jul_is_integer(${valueC})`;
+		case 'float':
+			return `jul_is_float(${valueC})`;
+		case 'decimal':
+			return `jul_is_decimal(${valueC})`;
+		case 'booleanLiteral':
+		case 'integerLiteral':
+		case 'floatLiteral':
+		case 'textLiteral':
+			return literalTestToC(type.value, value, program);
+		case 'fractionLiteral':
+			return `jul_values_equal(${valueC}, ${withRepresentation(program.getFraction(type.numerator, type.denominator), 'tagged')})`;
+		case 'bound': {
+			const bound = resolveAlias(type.Value);
+			if (bound.julType !== 'integerLiteral' && bound.julType !== 'floatLiteral') {
+				throw new UnsupportedError('a branch with a bound that is only known at runtime');
+			}
+			return bothOf(
+				type.Family === 'integer' ? `jul_is_integer(${valueC})` : `jul_is_float(${valueC})`,
+				boundTestToC(type.Family, type.Relation, bound.value, value, program));
+		}
+		case 'or':
+			return anyOf(type.ChoiceTypes.map(choice => typeTestToC(choice, valueC, program)));
+		case 'and':
+			return allOf(type.ChoiceTypes.map(choice => typeTestToC(choice, valueC, program)));
+		case 'not':
+			return not(typeTestToC(type.SourceType, valueC, program));
+		case 'list':
+			return resolveAlias(type.ElementType).julType === 'any'
+				? hasRepresentation(value, 'list')
+				: callTest(block => {
+					addReturnUnless('value.tag == JUL_TAG_LIST', block);
+					addElementsTest(type.ElementType, 'value.value.list->length', 'value.value.list->elements', program, block);
+				});
+		case 'dictionary':
+			return resolveAlias(type.ElementType).julType === 'any'
+				? hasRepresentation(value, 'dictionary')
+				: callTest(block => {
+					addReturnUnless('value.tag == JUL_TAG_DICTIONARY', block);
+					addElementsTest(type.ElementType, 'value.value.dictionary->shape->length', 'value.value.dictionary->values', program, block);
+				});
+		case 'tuple':
+			return callTest(block => {
+				addReturnUnless(`value.tag == JUL_TAG_LIST && value.value.list->length == ${type.ElementTypes.length}`, block);
+				type.ElementTypes.forEach((elementType, index) =>
+					addReturnUnless(typeTestToC(elementType, `value.value.list->elements[${index}]`, program), block));
+				block.add('return true;');
+			});
+		case 'dictionaryLiteral':
+			return callTest(block => {
+				addReturnUnless('value.tag == JUL_TAG_DICTIONARY', block);
+				block.add('int64_t count = 0;');
+				Object.entries(type.Fields).forEach(([name, { type: fieldType, optional }]) => {
+					const fieldC = program.createName('field');
+					block.add(`const JulValue *${fieldC} = jul_find_field(value, ${program.getTextC(name)});`);
+					if (!optional) {
+						addReturnUnless(fieldC, block);
+					}
+					const inner = new Block();
+					addReturnUnless(typeTestToC(fieldType, `(*${fieldC})`, program), inner);
+					inner.add('count++;');
+					block.addBlock(optional ? `if (${fieldC}) ` : '', inner);
+				});
+				// Ein Record-Typ ist geschlossen: Ein weiteres Feld passt nicht.
+				block.add('return count == value.value.dictionary->shape->length;');
+			});
+		case 'predicate':
+			throw new UnsupportedError('a function as a type in a branch');
+		default:
+			throw new UnsupportedError('a branch with a type that is only known at runtime');
+	}
+}
+
+function addElementsTest(elementType: CompileTimeType, lengthC: string, elementsC: string, program: Program, block: Block): void {
+	const inner = new Block();
+	addReturnUnless(typeTestToC(elementType, `${elementsC}[index]`, program), inner);
+	block.addBlock(`for (int64_t index = 0; index < ${lengthC}; index++) `, inner);
+	block.add('return true;');
+}
+
+function addReturnUnless(testC: string, block: Block): void {
+	if (testC !== 'true') {
+		const inner = new Block();
+		inner.add('return false;');
+		block.addBlock(`if (${not(testC)}) `, inner);
+	}
+}
+
+//#endregion Test gegen einen Typ
 
 //#region Variablen in C
 

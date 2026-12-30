@@ -9,6 +9,7 @@ import '../../src/project/node-host.js';
 import * as runtime from '../../src/runtime/runtime.js';
 import { CompileTimeType, createCompileTimeTupleType, ParseExpressionBase } from '../../src/syntax-tree.js';
 import { standaloneModule } from '../../src/test-util.js';
+import { findLoweringProblems } from '../emitted-js/lowering-check.js';
 import { crashMessage, TypedValue } from './soundness-programs.js';
 
 /**
@@ -171,8 +172,8 @@ export function fitsType(value: unknown, rawType: CompileTimeType): boolean | un
 //#region Programm prüfen
 
 export interface SoundnessFinding {
-	/** wrongType: Das Ergebnis passt nicht zum Typ. Sonst der Schritt, der eine Exception geworfen hat. */
-	kind: 'wrongType' | 'checkThrows' | 'emitThrows' | 'runThrows';
+	/** wrongType: Das Ergebnis passt nicht zum Typ. incompleteIr: Ein Fund des Prüfers der Zwischendarstellung (verify-ir.ts). Sonst der Schritt, der eine Exception geworfen hat. */
+	kind: 'wrongType' | 'incompleteIr' | 'checkThrows' | 'emitThrows' | 'runThrows';
 	/** Meldung und oberste Stelle einer Exception, für das Gruppieren gleicher Ursachen */
 	cause: string;
 	detail: string;
@@ -254,6 +255,11 @@ export function checkSoundness(code: string, argumentSets: TypedValue[][]): Soun
 	}
 	let f: (...args: unknown[]) => unknown;
 	try {
+		// Für das native Ziel wäre ein Wert mit dem falschen Typ ein falscher Speicherzugriff.
+		const [problem] = findLoweringProblems(parsed, code);
+		if (problem !== undefined) {
+			return { state: 'found', finding: { kind: 'incompleteIr', cause: problem.replace(/\d+/g, 'N'), detail: problem } };
+		}
 		const { js } = emitModule(checkResult, expressions, standaloneModule);
 		f = new Function(...runtimeNames, `${js}\nreturn $$m0.f;`)(...runtimeValues);
 	}

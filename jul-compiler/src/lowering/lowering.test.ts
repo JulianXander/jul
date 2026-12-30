@@ -10,11 +10,14 @@ import '../project/node-host.js';
 import { createInMemoryHost, loadFile } from '../project/project-loader.js';
 import {
 	builtinAny,
+	builtinBoolean,
 	builtinEmpty,
+	builtinFloat,
 	builtinInteger,
 	builtinNever,
 	builtinText,
 	type CompileTimeType,
+	createBooleanLiteral,
 	createCompileTimeDictionaryLiteralType,
 	createCompileTimeFunctionType,
 	createCompileTimeListType,
@@ -2447,6 +2450,12 @@ describe('findIrProblems', () => {
 		const test = (value: IrExpression): IrStatement => evaluate({ kind: 'test', type: builtinInteger, test: { kind: 'always' }, value: value });
 		expectProblems([test(one)], []);
 		expectProblems([test({ kind: 'list', type: builtinInteger, elements: [] })], ['test of list']);
+	});
+	it('eine Konstante hat einen Typ, zu dem sie gehört', () => {
+		const constant = (value: undefined | boolean | bigint | number, type: CompileTimeType): IrStatement => evaluate({ kind: 'constant', type: type, value: value });
+		expectProblems([constant(undefined, builtinEmpty), constant(true, builtinBoolean), constant(1n, builtinInteger), constant(1.5, builtinFloat)], []);
+		expectProblems([constant(undefined, builtinInteger)], ['constant undefined is not of type Integer']);
+		expectProblems([constant(true, createBooleanLiteral(false))], ['constant true is not of type false']);
 	});
 	it('unbekanntes Builtin', () => {
 		expectProblems([evaluate(nope)], ['nope is not a builtin']);

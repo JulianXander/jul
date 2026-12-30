@@ -43,6 +43,9 @@ describe('insertConversions', () => {
 	it('Definition mit Typ', () => {
 		expectConversions('a: Integer = 1\nb = a', ['1 -> Integer']);
 	});
+	it('findFirst, das laut Checker immer trifft: Der Weg ohne Fund liefert trotzdem Empty', () => {
+		expectConversions('a = findFirst([§a§ §b§] (value) => true)', ['Empty -> §a§', 'Or(§a§ §b§) -> §a§', 'Empty -> §a§']);
+	});
 	it('ohne anderen Typ kein Wechsel', () => {
 		expectConversions('f = (a: Integer) :> Integer => a\ng = (b: Integer) => f(b)', []);
 	});

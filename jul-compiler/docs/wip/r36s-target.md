@@ -65,8 +65,9 @@ Jeder Schritt endet mit etwas, das läuft.
    - Float und Error (erledigt), mit `parseFloat`, `parseInteger` und `floatToInteger`.
    - Große Integer (erledigt): bis 64 Bit direkt im Wert, darüber als Objekt.
    - Brüche (erledigt).
-   - Als Nächstes Verzweigungen, die den vollen Typ zur Laufzeit prüfen: zwischen Integer und Float, `Decimal`.
-   - Ganze Importe (`.json`, `.yaml`): in yugioh die häufigste Lücke nach den Tests und `.ts`-Importen.
+   - Verzweigungen, die den vollen Typ prüfen, etwa zwischen Integer und Float (erledigt). Ein Kopf, der erst zur Laufzeit feststeht (Prädikat,
+     Grenze aus einer Variable, Typparameter), und eine Funktion als Zweig gehen noch nicht.
+   - Als Nächstes ganze Importe (`.json`, `.yaml`): in yugioh die häufigste Lücke nach den Tests und `.ts`-Importen.
    - Zu messen an `engine-bench`: ob große Dictionaries einen Index über ihre Schlüssel brauchen (gesucht wird linear) und ob sich ein nur
      einmal benutzter Wert ändern statt kopieren lässt.
 6. **Spiellogik von yugioh ohne Oberfläche:** `engine-bench` unter Windows und auf dem Gerät, gegen Node gemessen. Aus

@@ -1042,7 +1042,10 @@ function getRestValue(
 	if (Array.isArray(remainingArgs)) {
 		return hasLeadingArg
 			? [leadingArg, ...remainingArgs]
-			: remainingArgs;
+			// Eine leere Liste gibt es in JUL nicht, ohne weitere Argumente ist der Rest Empty.
+			: remainingArgs.length
+				? remainingArgs
+				: undefined;
 	}
 	return hasLeadingArg
 		? [leadingArg]

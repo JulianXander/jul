@@ -187,7 +187,14 @@ describe('_branch', () => {
 		const fallback = _createFunction(() => 'fallback', {});
 		expect(_branch({ a: 1, args: 2 }, restBranch, fallback)).to.equal('fallback');
 	});
-});
+	it('Bleibt für den Rest kein Argument übrig, prüft sein Typ Empty', () => {
+		const fallback = _createFunction(() => 'fallback', {});
+		const createRestBranch = (restType: runtime.RuntimeType) =>
+			_createFunction(() => 'matched', { singleNames: [{ name: 'a' }], rest: { name: 'args', getType: () => restType } });
+		expect(_branch([1], createRestBranch(Or(undefined, runtime.List(Integer))), fallback)).to.equal('matched');
+		expect(_branch([1], createRestBranch(undefined), fallback)).to.equal('matched');
+		expect(_branch([1], createRestBranch(runtime.List(Integer)), fallback)).to.equal('fallback');
+	});});
 
 describe('Prädikat als Typ', () => {
 	const fallback = _createFunction(() => 'fallback', {});
@@ -196,6 +203,7 @@ describe('Prädikat als Typ', () => {
 		{ singleNames: [{ name: 'x', type: type as any }] },
 	);
 	// Ein truthy Ergebnis wie 5 oder ein Error ist kein true.
+
 	it('matches only on true', () => {
 		const predicate = _createFunction(() => 5, { singleNames: [{ name: 'x' }] });
 		expect(_branch([1], branchWithType(predicate), fallback)).to.equal('fallback');

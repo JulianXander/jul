@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import type { ParsedDocuments } from '../../src/checker/checker.js';
 import { compileC, getOwnMachine } from '../../src/cli/native-build.js';
+import { errorInfos } from '../../src/compiler-errors.js';
 import { createNativeProgram } from '../../src/emitter/c/native-program.js';
 // Lädt die core-lib für den Checker
 import '../../src/project/node-host.js';
@@ -12,6 +13,11 @@ import { createInMemoryHost, loadFile } from '../../src/project/project-loader.j
 export function runNative(code: string, folderPath: string): string[] {
 	const documents: ParsedDocuments = {};
 	loadFile('main.jul', documents, createInMemoryHost({ 'main.jul': code }));
+	const { syntax, checked } = documents['main.jul']!;
+	const codeErrors = [...syntax.errors, ...checked?.errors ?? []].filter(({ code: errorCode }) => errorInfos[errorCode].severity === 'error');
+	if (codeErrors.length) {
+		throw new Error(codeErrors.map(({ message, startRowIndex }) => `${startRowIndex + 1}: ${message}`).join('\n'));
+	}
 	const native = createNativeProgram('main.jul', documents);
 	if (native.type === 'errors') {
 		throw new Error(native.errors.map(({ message }) => message).join('\n'));

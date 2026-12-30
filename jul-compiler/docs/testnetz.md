@@ -50,6 +50,7 @@ Gate.
 
 **Die Werkzeuge ergänzen sich.** Der Fuzzer verändert echten Code, meist zu fehlerhaftem, und prüft, ob der
 Compiler das übersteht. Der Soundness-Test erzeugt gültigen Code und prüft, ob die Antwort des Checkers stimmt.
+Dessen Zwischendarstellung prüft er mit (`verify-ir.ts`), auch dort, wo der Checker Aufrufe schon ausgerechnet hat.
 `properties` prüft einzelne Funktionen mit erzeugten Werten und Typen, auch mit solchen, die in Code kaum
 vorkommen. Alle drei ändern die Eingabe und prüfen den Compiler. Der Mutationstest ändert den Compiler und lässt
 die Tests, wie sie sind, er prüft die Tests.
@@ -143,8 +144,8 @@ der Bereiche und nur bei gleicher Stichprobengröße.
 - **Typwechsel:** Der Prüfer der Zwischendarstellung verlangt, dass jeder Wechsel als `convert` dasteht. Ausgeführt werden sie nur im
   nativen Backend. Ohne `convert` bleiben Spread, Destructuring und
   Builtins, dort prüft er nichts.
-- **Native Programme:** Verglichen werden etwa drei von vier erzeugten Programmen, die übrigen brauchen Dinge, die es
-  nativ noch nicht gibt. In der Suite steht nur, wie das C aussieht, übersetzt wird es dort nicht. Die Prüfung des Speichers gibt Plätze
+- **Native Programme:** Verglichen wird knapp die Hälfte der erzeugten Programme, die übrigen brauchen Dinge, die es
+  nativ noch nicht gibt, vor allem Streams, Regex und Typen als Werte. Ausgerechnete Aufrufe kommen dabei nicht vor, der Vergleich schaltet das ab. In der Suite steht nur, wie das C aussieht, übersetzt wird es dort nicht. Die Prüfung des Speichers gibt Plätze
   nicht wieder aus, das tun nur die von Hand geschriebenen Programme ohne diese Prüfung. Programme für Linux/arm64 entstehen,
   ausgeführt hat sie noch niemand.
 - **Lücken im Emitter werden zu `undefined`.** Trifft er einen Knoten, den der Checker hätte melden müssen, ist das JS

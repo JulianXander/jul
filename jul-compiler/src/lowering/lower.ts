@@ -792,7 +792,9 @@ function lowerListLoop(
 		? [emptyConstant, { kind: 'builtList', type: builderType && getBuiltListType(builderType), builder: target }]
 		: result === 'accumulator'
 			? [targetValue, targetValue]
-			: [{ kind: 'constant', type: type, value: result }, { kind: 'constant', type: type, value: result }];
+			: result === undefined
+				? [emptyConstant, emptyConstant]
+				: [createBoolean(result), createBoolean(result)];
 	pushConditionalExit(createEmptyTest(values, false), exit, emptyResult, place);
 	if (result === 'list') {
 		statements.push({ kind: 'define', position: position, variable: target, value: { kind: 'listBuilder', type: builderType } });

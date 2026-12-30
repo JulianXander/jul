@@ -113,6 +113,28 @@ export function getSingleParameterTypes(calleeType: CompileTimeType): UpperBound
 		: undefined;
 }
 
+/** Was der Kopf eines Zweigs verlangt, mit rohen Typen: Prüfen lässt sich nur, was der Kopf wirklich nennt, keine Schranke. */
+export type HeadTypes =
+	| { readonly kind: 'parameters'; readonly single: readonly CompileTimeType[]; readonly rest: CompileTimeType | undefined; }
+	/** Der Typ aller Argumente zusammen */
+	| { readonly kind: 'collection'; readonly type: ResolvedType; };
+
+/** undefined, wenn die Funktion erst zur Laufzeit feststeht */
+export function getHeadTypes(branchType: CompileTimeType): HeadTypes | undefined {
+	const type = resolveAlias(branchType);
+	if (!isFunctionType(type)) {
+		return undefined;
+	}
+	const params = resolveAlias(type.ParamsType);
+	return isParametersType(params)
+		? {
+			kind: 'parameters',
+			single: params.singleNames.map(parameter => parameter.type ?? builtinAny),
+			rest: params.rest && (params.rest.type ?? builtinAny),
+		}
+		: { kind: 'collection', type: params };
+}
+
 //#endregion Aufruf
 
 //#region Literale

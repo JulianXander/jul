@@ -32,6 +32,8 @@ export function createNativeProgram(
 	const errors: NativeProgramError[] = [];
 	const modules = new Map<string, ConvertedIrModule>();
 	const main = new Block();
+	/** Etwas fehlt im Programm, weil es auf einem gemeldeten Fehler beruht. */
+	let isIncomplete = false;
 	/** Meldet, was sich nicht übersetzen lässt, und macht weiter: So stehen alle Stellen in einem Durchgang da. */
 	const tryTranslate = (filePath: string, position: IrPosition, translate: () => void): boolean => {
 		try {
@@ -42,7 +44,10 @@ export function createNativeProgram(
 			if (error instanceof UnsupportedError) {
 				errors.push(createError(filePath, position, error.message));
 			}
-			else if (!(error instanceof AlreadyReportedError)) {
+			else if (error instanceof AlreadyReportedError) {
+				isIncomplete = true;
+			}
+			else {
 				throw error;
 			}
 			return false;
@@ -85,6 +90,9 @@ export function createNativeProgram(
 	}
 	if (errors.length) {
 		return { type: 'errors', errors: errors };
+	}
+	if (isIncomplete) {
+		throw new Error('a part of the program is missing without an error');
 	}
 	const mainFunction = new Block();
 	main.add('#ifdef JUL_CHECK_LEAKS');
@@ -147,6 +155,9 @@ function addDefinitionWithoutCode(
 	}
 	else if (importedVariable) {
 		program.variables.set(variable, importedVariable);
+	}
+	else if (program.types.has(imported)) {
+		program.types.add(variable);
 	}
 	else {
 		program.failedVariables.add(variable);

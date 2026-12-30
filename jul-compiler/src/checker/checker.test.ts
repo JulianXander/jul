@@ -9724,6 +9724,14 @@ R = TypeOf(f)/ReturnType`)).to.equal('TypeOf(Or(Text Empty))');
 	it('Parametertyp aus einer Typfunktion faltet', () => {
 		expect(typeOfLastDefinition('Pair = (T: Type) => [T T]\nIntPair = Pair(Integer)\nf = (p: IntPair) -> Boolean => true\nr = f([1 2])')).to.equal('true');
 	});
+	it('Parametertyp, der sich in einer Liste selbst enthält, faltet', () => {
+		expect(typeOfLastDefinition('Tree = Or(Integer List(Tree))\nf = (tree: Tree) -> Boolean => true\nr = f([1 [2 [3]]])')).to.equal('true');
+	});
+	it('ein Kopf, der sich selbst enthält, prüft beim Falten alle Ebenen des Werts', () => {
+		const definitions = 'Tree = Or(Integer Dictionary(Tree))\nisTree = (value: Any) =>\n\tvalue ?\n\t\t[Tree] => true\n\t\t() => false\n';
+		expect(typeOfLastDefinition(`${definitions}r = isTree([a = 1 b = [c = 2]])`)).to.equal('true');
+		expect(typeOfLastDefinition(`${definitions}r = isTree([a = 1 b = [c = §x§]])`)).to.equal('false');
+	});
 	//#endregion 5a Faltung greift
 
 	//#region 5b Faltung unterbleibt

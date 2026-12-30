@@ -1088,3 +1088,7 @@
 2026-12-30 13:32:51	20263724+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	2066.95	2139.57	2139.57	Unbenutztes entfernt, combine$, Prädikat-Untergrenze, Verengung über Error
 2026-12-30 13:32:51	20263724+	-	ADV-DEV-56627	yugioh	parse	10	130.85	155.70	155.70	Unbenutztes entfernt, combine$, Prädikat-Untergrenze, Verengung über Error
 2026-12-30 13:32:51	20263724+	-	ADV-DEV-56627	yugioh	emit	10	134.66	162.87	162.87	Unbenutztes entfernt, combine$, Prädikat-Untergrenze, Verengung über Error
+2026-12-30 14:06:42	bf4b273c+	-	ADV-DEV-56627	yugioh	parse+check	1	31481.60	31481.60	31481.60	Verzweigung nach vollem Typ nativ, rekursive Typen beim Falten, Rest im Kopf ohne Argumente
+2026-12-30 14:06:42	bf4b273c+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1943.36	2173.81	2173.81	Verzweigung nach vollem Typ nativ, rekursive Typen beim Falten, Rest im Kopf ohne Argumente
+2026-12-30 14:06:42	bf4b273c+	-	ADV-DEV-56627	yugioh	parse	10	124.49	129.51	129.51	Verzweigung nach vollem Typ nativ, rekursive Typen beim Falten, Rest im Kopf ohne Argumente
+2026-12-30 14:06:42	bf4b273c+	-	ADV-DEV-56627	yugioh	emit	10	121.79	140.43	140.43	Verzweigung nach vollem Typ nativ, rekursive Typen beim Falten, Rest im Kopf ohne Argumente

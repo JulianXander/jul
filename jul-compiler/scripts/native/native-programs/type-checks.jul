@@ -1,0 +1,122 @@
+# Verzweigungen, bei denen erst der volle Typ entscheidet
+numberKind = (value: Or(Integer Float)) =>
+	value ?
+		[Integer] => §Integer §(value)§
+		[Float] => §Float§
+log(numberKind(1) numberKind(1f) numberKind(1.5f) numberKind(-9007199254740993) numberKind(36893488147419103232))
+log(numberKind(9007199254740992f) numberKind(9007199254740992))
+
+floatFirst = (value: Or(Integer Float)) =>
+	value ?
+		[Float] => §Float§
+		[Integer] => §Integer §(value)§
+log(floatFirst(1) floatFirst(1f) floatFirst(9007199254740991) floatFirst(9007199254740992) floatFirst(-9007199254740992) floatFirst(36893488147419103232))
+
+fractionKind = (value: Rational) =>
+	value ?
+		[Decimal] => §Decimal §(value)§
+		[Fraction] => §Fraction§
+		(integer) => §ganz §(integer)§
+log(fractionKind(0.5) fractionKind(1/3) fractionKind(7) fractionKind(1/1000000000000000000000000000000) fractionKind(1/3000000000000000000000000000000) fractionKind(-7/20))
+
+anyKind = (value: Any) =>
+	value ?
+		[[]] => §Empty§
+		[1] => §eins§
+		[0.5] => §halb§
+		[0.25f] => §Viertel§
+		[2f] => §zwei§
+		[Boolean] => §Boolean§
+		[And(GreaterInteger(10) LessInteger(20))] => §zwischen 10 und 20§
+		[GreaterFloat(100f)] => §Float über 100§
+		[Integer] => §Integer§
+		[Float] => §Float§
+		[Rational] => §Bruch§
+		[Or(§a§ §b§)] => §a oder b§
+		[Text] => §Text§
+		[Error] => §Error§
+		[[Integer Text]] => §Paar§
+		[List(Integer)] => §Integer-Liste§
+		[List(Or(Integer List(Text)))] => §gemischte Liste§
+		[[x: Integer y?: Text]] => §Punkt§
+		[[z: Or([] Text)]] => §z§
+		[Dictionary(Integer)] => §Integer-Dictionary§
+		[Not(List(Any))] => §sonst§
+		() => §Liste§
+log(anyKind([]) anyKind(1) anyKind(1f) anyKind(0.5) anyKind(0.5f) anyKind(0.25f) anyKind(2) anyKind(true))
+log(anyKind(15) anyKind(20) anyKind(101) anyKind(100.5f) anyKind(36893488147419103232) anyKind(-3) anyKind(1/3))
+log(anyKind(§a§) anyKind(§c§) anyKind(error(§x§)))
+log(anyKind([1 §a§]) anyKind([1 2]) anyKind([1 [§a§]]) anyKind([1 [2]]) anyKind([1 §a§ 2]))
+log(anyKind([x = 1]) anyKind([x = 1 y = §a§]) anyKind([x = 1 y = 2]) anyKind([x = 1 y = []]) anyKind([y = §a§]))
+log(anyKind([z = []]) anyKind([z = §a§]) anyKind([z = 3]) anyKind([z = true]) anyKind([z = [] q = 1]))
+
+# Ein Typ, der sich selbst enthält
+Tree = Or(Integer List(Tree))
+isTree = (value: Any) =>
+	value ?
+		[Tree] => true
+		() => false
+log(isTree(1) isTree([1 [2 [3]]]) isTree([1 [2 [§a§]]]))
+
+Shape = Or([radius: Float] [width: Float height: Float])
+area = (shape: Shape) =>
+	shape ?
+		(circle: [radius: Float]) => multiplyFloat(circle/radius circle/radius 3f)
+		(box: [width: Float height: Float]) => multiplyFloat(box/width box/height)
+log(area([radius = 1.5f]) area([width = 2f height = 1.25f]))
+
+# Mehrere Argumente: Die Köpfe nennen Positionen, ein weggelassenes Argument ist Empty.
+both = (first: Any second: Any) =>
+	(first second) ?
+		[Integer Integer] => §zwei Integer§
+		(a: Text b: Or([] Text)) => §Text §(a)§
+		(a: List(Integer) ...others: List(Integer)) => others.length()
+		[Text] => §Text vorn§
+		() => §sonst§
+log(both(1 2) both(§a§ §b§) both(§a§ []) both([1] 5) both([1] §x§) both(§a§ 1) both(true 1))
+
+# Passt kein Zweig, ist das Ergebnis ein Error.
+messageOf = (value: Any) =>
+	value ?
+		(problem: Error) => problem/message
+		() => §kein Error§
+unmatched = (value: Any) =>
+	value ?
+		[Integer] => value
+log(messageOf(unmatched(1)) messageOf(unmatched(§x§)))
+
+# Der Zweig sieht die Variablen ringsum und gibt ein eigenes Ergebnis zurück.
+describe = (value: Any name: Text) =>
+	prefix = §Name §(name): §
+	value ?
+		(texts: List(Text)) => texts.map((text = value) => §Text §(prefix)§(text)§)
+		(number: Integer) =>
+			next = number.add(1)
+			[prefix next]
+		() => prefix
+log(describe([§a§ §b§] §n§) describe(4 §n§) describe(true §n§))
+
+# Ein Spread und Namen: Erst zur Laufzeit steht fest, welches Argument wohin gehört.
+spread = (values: Or([] List(Any))) =>
+	(...values) ?
+		[Integer Text] => §Integer und Text§
+		(first: Integer ...others: List(Integer)) => [first others]
+		(first: Text second: Empty ...others: Empty) => §nur §(first)§
+		() => §sonst§
+log(spread([1 §a§ 3]) spread([1 2 3]) spread([§a§]) spread([1]) spread([]) spread([§a§ 1]))
+
+whole = (first: Any second: Any) =>
+	(first second) ?
+		[Text Text Text] => §drei§
+		List(Integer) => §Integer-Liste§
+		[Integer Text] => §Integer und Text§
+		() => §sonst§
+log(whole(1 2) whole([1 2] §x§) whole([1 2 3] §x§) whole(1 §x§))
+
+Pair = [Any Any]
+collection = (args: Any) =>
+	args ?
+		[Pair] => §Paar§
+		[Not(Or(Text Integer))] => §weder noch§
+		() => §Text oder Integer§
+log(collection([1 2]) collection([1]) collection([]) collection(1) collection(§a§) collection(not))
