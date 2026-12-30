@@ -1,6 +1,6 @@
 import { execFileSync } from 'child_process';
 import { copyFileSync, writeFileSync } from 'fs';
-import { join } from 'path';
+import { join, resolve } from 'path';
 import type { ParsedDocuments } from '../checker/checker.js';
 import { createNativeProgram, type NativeProgramResult } from '../emitter/c/native-program.js';
 import { executingDirectory, tryCreateDirectory } from '../node-util.js';
@@ -36,7 +36,7 @@ export function buildNative(
 	machine: NativeMachine,
 	getAssertSource?: (filePath: string) => string,
 ): NativeBuildResult {
-	const program = createNativeProgram(entryFilePath, documents, getAssertSource);
+	const program = createNativeProgram(entryFilePath, documents, getAssertSource, filePath => resolve(filePath));
 	if (program.type === 'errors') {
 		return program;
 	}
@@ -67,6 +67,8 @@ export function compileC(
 		isOptimized ? '-O2' : '-O0',
 		// Ohne Symbole, sonst liegt unter Windows eine .pdb daneben.
 		'-s',
+		// Eine Funktion mit native, die in ihrer .c-Datei fehlt
+		'-Werror=undefined-internal',
 		...checkLeaks ? ['-DJUL_CHECK_LEAKS'] : [],
 		join(folderPath, sourceFileName),
 		'-o', programPath,
@@ -92,6 +94,6 @@ function runZig(args: string[]): void {
 		throw new Error(code === 'ENOENT'
 			? `Building for platform native needs Zig (https://ziglang.org), but '${zig}' was not found. Install it or set ${zigVariable} to its path.`
 			// Das erzeugte C muss immer gültig sein.
-			: `Internal error: the generated C code does not compile.\n${stderr}`);
+			: `The C code does not compile. If no .c file of the project is named below, this is an internal error.\n${stderr}`);
 	}
 }

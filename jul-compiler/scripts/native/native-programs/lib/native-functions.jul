@@ -1,0 +1,9 @@
+# Implementiert in native-functions.ts und native-functions.c
+nextState = native((state: Integer) -> Integer)
+half = native((value: Float) -> Float)
+startsWith = native((text: Text prefix: Text) -> Boolean)
+reverse = native((values: Or([] List(Any))) ~> Or([] List(Any)))
+split = native((text: Text) -> [first: Text rest: Or([] Text)])
+applyTwice = native((start: Integer change: (value: Integer) :> Integer) ~> Integer)
+square = native((value: Integer) -> Integer)
+printTwice = native((text: Text) ~> Empty)

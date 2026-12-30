@@ -170,9 +170,11 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Verworfen: das Ziel als Wert, `import` in Zweigen.** Die Signaturen der Zweige können auseinanderlaufen, und der Checker müsste Importe
   anderer Ziele übergehen. Für Unterschiede im Verhalten ohne fremden Code offen, bis ein realer Fall ihn verlangt.
 - **Verworfen: Betriebssystem und Prozessor im Dateinamen.** Solche Unterschiede liegen im C-Code, dort gibt es `#ifdef`.
-- **Eigener C-Code ohne erzeugte Header-Datei** (umzusetzen mit dem Backend). Der Compiler schreibt die Deklarationen aus den Signaturen in sein C und
-  bindet `random.c` per `#include` dahinter ein. Eine falsche Signatur ist dann ein Fehler des C-Compilers. Fest braucht es nur einen Header mit den
-  Typen der Laufzeit (`List`, `Text`).
+- **Eigener C-Code ohne erzeugte Header-Datei** (umgesetzt, `emitter/c/`). Der Compiler schreibt die Deklarationen aus den Signaturen in sein C und
+  bindet `random.c` per `#include` dahinter ein. Eine falsche Signatur ist dann ein Fehler des C-Compilers. Einen Header gibt es gar nicht, auch die
+  Laufzeit ist Teil derselben Übersetzung. Eigene Übersetzungseinheiten hätten je eine Kopie ihres Zustands, etwa der freien Speicherplätze.
+- **Was in C nicht geht, meldet erst, wer die Funktion verwendet** (beliebig viele Argumente, ein Stream in der Signatur). Dieselbe `.jul`-Datei
+  kann für JS mehr anbieten.
 
 ## Fremder Code je Ziel (29.12.2026)
 

@@ -72,9 +72,10 @@ Jeder Schritt endet mit etwas, das läuft.
      einmal benutzter Wert ändern statt kopieren lässt.
 6. **Spiellogik von yugioh ohne Oberfläche:** `engine-bench` unter Windows und auf dem Gerät, gegen Node gemessen. Aus
    `native-util.ts` ersetzen, was der Einstieg erreicht (`shuffleArray`, `nowMs`, `jsonLength`, Kommandozeile). Sonst fehlen dem Einstieg nur
-   noch `runJs` und `toJson`. Das Ersetzen braucht `native(Typ)` mit einer `.c`-Datei, der Teil von Schritt 7 kommt also davor. *Hier zeigt sich, ob das
+   noch `runJs` und `toJson`. Dafür gibt es `native(Typ)` mit einer `.c`-Datei: aus `native-util.ts`
+   wird `native-util.jul` mit einer Fassung in TypeScript und einer in C. *Hier zeigt sich, ob das
    Gerät schnell genug für die KI ist.*
-7. **C-Funktionen einbinden** (`native(Typ)` mit einer `.c`-Datei daneben, die Sprache kann es schon, es fehlt das Übersetzen) und darauf eine kleine Bibliothek für Bild, Ton und Tasten. Bilder und Tasten kommen in JUL als Streams an.
+7. **C-Funktionen einbinden** (`native(Typ)` mit einer `.c`-Datei daneben, erledigt, offen ist das Binden von Bibliotheken wie SDL2) und darauf eine kleine Bibliothek für Bild, Ton und Tasten. Bilder und Tasten kommen in JUL als Streams an.
 8. **Erstes Spiel:** Tic-Tac-Toe aus `jul-examples` mit eigener Oberfläche für 640×480.
 9. **Paket:** Der Build legt Startskript und Ordner fertig zum Kopieren ab, mit Protokoll in `log.txt`.
 

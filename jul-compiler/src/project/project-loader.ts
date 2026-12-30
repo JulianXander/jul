@@ -260,7 +260,7 @@ function getPosition({ startRowIndex, startColumnIndex, endRowIndex, endColumnIn
 	return { startRowIndex, startColumnIndex, endRowIndex, endColumnIndex };
 }
 
-/** Für native liegt die Implementierung in einer .c-Datei. Übersetzt wird sie noch nicht, nur vermisst. */
+/** Für native liegt die Implementierung in einer .c-Datei. Lesen muss sie nur der C-Compiler. */
 function getMissingNativeFileError(file: ParsedFile, host: ProjectHost): CompilerError | undefined {
 	const nativeDefinition = getNativeDefinition(file);
 	if (!nativeDefinition

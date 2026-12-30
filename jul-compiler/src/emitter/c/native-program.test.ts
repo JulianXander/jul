@@ -278,6 +278,29 @@ describe('createNativeProgram', () => {
 		const c = getC('_ = import(§./b.jul§)\nvalue = import(§./b.jul§)\nlog(value)', { 'b.jul': '[log(§x§) 1]' });
 		expect(c.match(/jul_log\(1, \(JulValue\[\]\)\{jul_tag_text/g)).to.have.length(1);
 	});
+	it('Eine Funktion mit native steht als Deklaration vor ihrer .c-Datei', () => {
+		const c = getC('(next stop) = import(§./b.jul§)\nlog(next(1 1f))', {
+			'b.jul': 'next = native((a: Integer b: Float) ~> Text)\nstop = native(() ~> Never)\nstream = native((a: Stream(Integer)) ~> Text)',
+		});
+		expect(c.split('\n').slice(1, 4)).to.deep.equal([
+			'static JulText *next(JulValue parameter_1, double parameter_2);',
+			'static _Noreturn void stop(void);',
+			'#include "b.c"',
+		]);
+		expect(c).to.contain(' = next(jul_tag_integer(INT64_C(1)), ');
+	});
+	it('Eine Funktion mit native, die es in C so nicht geben kann, wird gemeldet, wo das Programm sie verwendet', () => {
+		const getErrors = (code: string, files: { [filePath: string]: string; }): string[] => {
+			const result = translate(code, files);
+			return result.type === 'errors'
+				? result.errors.map(({ message }) => message.replace(' is not supported for platform native yet.', ''))
+				: [];
+		};
+		expect(getErrors('(f) = import(§./b.jul§)\nlog(f(1 2))', { 'b.jul': 'f = native((...values: List(Integer)) ~> Text)' }))
+			.to.deep.equal(['The function \'f\' implemented in C with any number of arguments']);
+		expect(getErrors('(f) = import(§./b.jul§)\n(g = f) = import(§./c.jul§)\nlog(f())\nlog(g())', { 'b.jul': 'f = native(() ~> Text)', 'c.jul': 'f = native(() ~> Text)' }))
+			.to.deep.equal(['A second function with the name \'f\' implemented in C']);
+	});
 	it('Ein Feld aus dem Wert einer Datei', () => {
 		const c = getC('(size) = import(§./b.jul§)\nlog(size)', { 'b.jul': '[size = add(1 2)]' });
 		expect(c).to.match(/size_\d+ = .*jul_get_field\(jul_tag_dictionary\(value_\d+\), /);

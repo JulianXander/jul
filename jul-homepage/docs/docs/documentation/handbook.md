@@ -679,10 +679,44 @@ Für `native` ist es `random.c`. Fehlt die Datei für ein Ziel, ist das ein Fehl
 
 Der Compiler prüft jede `.ts`-Datei gegen den Typ in `native`: Sie muss den Namen exportieren, die
 Signatur muss passen, und eine Funktion mit `->` braucht `@pure` ([JUL3188](error-codes#jul3188)). Bei
-einer `.js`-Datei ist der Rückgabewert `Any` und passt nur zu `Any`. Eine `.c`-Datei muss vorhanden sein,
-geprüft wird sie nicht.
+einer `.js`-Datei ist der Rückgabewert `Any` und passt nur zu `Any`. Bei einer `.c`-Datei prüft
+`jul check` nur, ob es sie gibt.
 
 `native` steht nur als Wert einer Definition auf oberster Ebene ([JUL3208](error-codes#jul3208)).
+
+#### Implementierung in C
+In der `.c`-Datei heißt die Funktion wie in Jul. Der Build schreibt ihre Deklaration davor, eine andere
+Signatur und eine fehlende Funktion meldet der C-Compiler:
+```
+# text.jul
+startsWith = native((text: Text prefix: Text) -> Boolean)
+```
+```c
+// text.c
+static bool startsWith(JulText *text, JulText *prefix) {
+	return text->byteLength >= prefix->byteLength
+		&& memcmp(text->bytes, prefix->bytes, (size_t)prefix->byteLength) == 0;
+}
+```
+
+| Jul | C |
+|---|---|
+| `Empty` | `JulEmpty` |
+| `Boolean` | `bool` |
+| `Integer`, der laut Typ in 64 Bit passt | `int64_t` |
+| `Float` | `double` |
+| `Fraction` | `JulFraction *` |
+| `Text` | `JulText *` (UTF-8, Länge in Bytes) |
+| `List(…)`, Tupel | `JulList *` |
+| `Dictionary(…)`, Record | `JulDictionary *` |
+| Funktion | `JulFunction *` |
+| `Error` | `JulError *` |
+| alles andere: `Integer`, `Any`, Unions wie `Or([] Text)` | `JulValue` |
+
+Die Typen und Hilfsfunktionen stehen in `runtime.c` im Ausgabeordner, die `.c`-Datei bindet sie nicht selbst ein.
+Argumente gehören dem Aufrufer. Das Ergebnis gehört der Funktion, die es bekommt: Wer ein Argument oder einen Teil davon
+zurückgibt, nimmt sich vorher mit `jul_retain_…` einen eigenen Verweis. Beliebig viele Argumente (`...values`) gibt es dort nicht.
+Alle `.c`-Dateien eines Projekts werden zusammen übersetzt, ein Name darf darin nur einmal vorkommen.
 
 Eine Datei mit `.node.ts` oder `.browser.ts` am Ende gehört nur zu diesem Ziel. `random.node.ts` darf also
 Module von Node importieren, auch wenn `browser` unter den Zielen steht.
@@ -765,7 +799,7 @@ Im Ausgabeordner liegt danach `program`, bei Windows `program.exe`, und daneben 
 Fehler, wird dieses Ziel nicht gebaut.
 
 Native Programme gibt es bisher nur für einen Teil der Sprache: Integer, Brüche, Float, Boolean, Text, Empty, Error, Listen,
-Dictionaries und Unions daraus, Funktionen, Importe von `.jul`, `.json` und `.yaml`, Verzweigungen mit einem festen Typ als Kopf und einen Teil der core-lib wie `add`, `map` und `log`. Alles andere meldet der Build
+Dictionaries und Unions daraus, Funktionen, Importe von `.jul`, `.json` und `.yaml`, Verzweigungen mit einem festen Typ als Kopf, [Funktionen in C](#implementierung-in-c) und einen Teil der core-lib wie `add`, `map` und `log`. Alles andere meldet der Build
 ([JUL3189](error-codes#jul3189)).
 
 Ins Bundle kommen alle importierten Dateien, auch `.ts` und `.js` samt den Dateien, die sie

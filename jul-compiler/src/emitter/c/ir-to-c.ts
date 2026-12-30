@@ -86,6 +86,10 @@ export class Program {
 	/** Die Namen der Funktionen auf oberster Ebene und der core-lib, die das Programm als Wert verwendet */
 	readonly #functionValues = new Map<IrVariable | string, string>();
 	readonly #functions = new Map<IrVariable, CFunction>();
+	/** Funktionen aus einer .c-Datei, deren Signatur es nativ noch nicht gibt. Gemeldet wird erst, wer sie verwendet. */
+	readonly #unsupportedFunctions = new Map<IrVariable, UnsupportedError>();
+	/** Die .c-Dateien des Projekts → die Deklarationen, die der Compiler davor schreibt. So prüft der C-Compiler jede Signatur. */
+	readonly foreignFiles = new Map<string, string[]>();
 	/** Ein zusammengesetzter Typ → der Name der C-Funktion, die einen Wert gegen ihn prüft */
 	readonly #typeTests = new Map<CompileTimeType, string>();
 	#nameCount = 0;
@@ -95,8 +99,38 @@ export class Program {
 		return `${(name ?? 'unnamed').replaceAll(/[^A-Za-z0-9]/g, '_')}_${++this.#nameCount}`;
 	}
 
+	/** variable = native(type): In der .c-Datei heißt die Funktion wie in JUL. */
+	addForeignFunction(variable: IrVariable, type: IrExpression['type'], filePath: string): void {
+		const prototypes = this.foreignFiles.get(filePath) ?? [];
+		this.foreignFiles.set(filePath, prototypes);
+		try {
+			const target = createForeignFunction(variable.name!, type);
+			if ([...this.#functions.values()].some(({ name }) => name === target.name)) {
+				// Alle .c-Dateien eines Projekts sind für den C-Compiler eine.
+				throw new UnsupportedError(`a second function with the name '${target.name}' implemented in C`);
+			}
+			prototypes.push(`${functionHeadToC(target, target.parameters.map((representation, index) => ({ c: `parameter_${index + 1}`, representation: representation })))};`);
+			this.#functions.set(variable, target);
+		}
+		catch (error) {
+			if (!(error instanceof UnsupportedError)) {
+				throw error;
+			}
+			this.#unsupportedFunctions.set(variable, error);
+		}
+	}
+
+	isFunction(usedVariable: IrVariable): boolean {
+		const variable = this.getDefinition(usedVariable);
+		return [this.topLevelFunctions, this.#functions, this.#unsupportedFunctions].some(functions => functions.has(variable));
+	}
+
 	getFunction(usedVariable: IrVariable): CFunction | undefined {
 		const variable = this.getDefinition(usedVariable);
+		const unsupported = this.#unsupportedFunctions.get(variable);
+		if (unsupported) {
+			throw unsupported;
+		}
 		const known = this.#functions.get(variable);
 		const source = this.topLevelFunctions.get(variable);
 		if (known || !source) {
@@ -319,14 +353,33 @@ export class Block {
 
 //#region Anweisungen
 
+/** parameters: samt Rest */
+function functionHeadToC({ name, result }: CFunction, parameters: readonly CValue[]): string {
+	const parametersC = withoutNever(parameters).map(({ c, representation }) => declarationToC(representation, c)).join(', ');
+	return `static ${result === 'never' ? '_Noreturn ' : ''}${declarationToC(result, name)}(${parametersC || 'void'})`;
+}
+
+/** Eine Funktion aus einer .c-Datei. Jeder JUL-Name ist auch in C einer, clang erlaubt das $ am Ende. */
+function createForeignFunction(name: string, type: IrExpression['type']): CFunction {
+	const parameterTypes = type && getSingleParameterTypes(type);
+	if (!parameterTypes) {
+		throw new UnsupportedError(`the function '${name}' implemented in C with any number of arguments`);
+	}
+	return {
+		name: name,
+		parameters: parameterTypes.map(getRepresentation),
+		rest: undefined,
+		result: getRepresentation(getResultType(type)),
+	};
+}
+
 /** Der Rumpf einer Funktion samt Kopf */
 export function functionToC({ source, target }: Program['pendingFunctions'][number], program: Program): Block {
 	const { function: irFunction } = source;
 	const parameters = irFunction.parameters.map((parameter, index): CValue =>
 		({ c: program.createName(parameter.name), representation: target.parameters[index]! }));
 	const rest = target.rest && { c: program.createName(irFunction.rest!.variable.name), representation: target.rest };
-	const head = `static ${target.result === 'never' ? '_Noreturn ' : ''}${declarationToC(target.result, target.name)}(${withoutNever([...parameters, ...rest ? [rest] : []])
-		.map(({ c, representation }) => declarationToC(representation, c)).join(', ') || 'void'})`;
+	const head = functionHeadToC(target, [...parameters, ...rest ? [rest] : []]);
 	program.prototypes.push(`${head};`);
 	const inner = new Block();
 	const variables = irFunction.isRepeated
@@ -721,7 +774,7 @@ function expressionToC(expression: IrExpression, body: Body, block: Block): CVal
 		case 'import':
 			throw new Error('an import is only the value of its own statement');
 		case 'native':
-			throw new UnsupportedError('a function implemented in C');
+			throw new Error('native is only the value of its own statement');
 		case 'registerTest':
 		case 'registerProperty':
 			throw new UnsupportedError('a test');

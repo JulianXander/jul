@@ -6,7 +6,7 @@ import type { IrExpression, IrPosition, IrStatement, IrVariable } from '../../lo
 import { lowerModule } from '../../lowering/lower.js';
 import { join } from '../../path-util.js';
 import { _Fraction, type JsonValue } from '../../runtime/runtime.js';
-import { Extension } from '../../util.js';
+import { changeExtension, Extension } from '../../util.js';
 import { dataToC } from './data-to-c.js';
 import { addTopLevelStatement, Block, functionToC, Program } from './ir-to-c.js';
 import { AlreadyReportedError, UnsupportedError } from './unsupported.js';
@@ -32,11 +32,15 @@ type ImportableFile =
 	| { readonly kind: 'value'; readonly variable: IrVariable; }
 	| { readonly kind: 'definitions'; readonly definitions: readonly IrVariable[]; };
 
-/** getAssertSource: der Quelltext einer Datei, wenn assert geprüft wird. Ohne fällt assert weg. */
+/**
+ * getAssertSource: der Quelltext einer Datei, wenn assert geprüft wird. Ohne fällt assert weg.
+ * getIncludePath: wie der C-Compiler eine .c-Datei des Projekts findet. Er sucht ab dem Ordner des erzeugten C.
+ */
 export function createNativeProgram(
 	entryFilePath: string,
 	documents: ParsedDocuments,
 	getAssertSource?: (filePath: string) => string,
+	getIncludePath: (filePath: string) => string = filePath => filePath,
 ): NativeProgramResult {
 	const program = new Program();
 	const errors: NativeProgramError[] = [];
@@ -133,6 +137,7 @@ export function createNativeProgram(
 		type: 'program',
 		c: [
 			'#include "runtime.c"',
+			...[...program.foreignFiles].flatMap(([filePath, prototypes]) => [...prototypes, `#include "${getIncludePath(filePath).replaceAll('\\', '/')}"`]),
 			...[...program.literals].map(([text, name]) => textLiteralToC(name, text)),
 			...[...program.largeIntegers].map(([value, name]) => largeIntegerLiteralToC(name, value)),
 			...[...program.fractions.values()].map(({ name, partsC }) => `JUL_FRACTION_LITERAL(${name}, ${partsC});`),
@@ -170,6 +175,10 @@ function resolveDefinition(
 	const { variable, value } = statement;
 	if (value.kind === 'function') {
 		program.topLevelFunctions.set(variable, { function: value.function, type: value.type, filePath: filePath });
+		return undefined;
+	}
+	if (value.kind === 'native') {
+		program.addForeignFunction(variable, value.type, changeExtension(filePath, '.c'));
 		return undefined;
 	}
 	if (value.kind !== 'import') {
@@ -221,7 +230,7 @@ function getField(value: JsonValue, key: string): JsonValue {
 function addAlias(variable: IrVariable, original: IrVariable, program: Program): void {
 	const originalValue = program.variables.get(original);
 	const originalFile = program.importedFiles.get(original);
-	if (program.topLevelFunctions.has(program.getDefinition(original))) {
+	if (program.isFunction(original)) {
 		program.aliases.set(variable, original);
 	}
 	else if (originalValue) {
