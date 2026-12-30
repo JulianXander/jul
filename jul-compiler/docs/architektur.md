@@ -101,7 +101,7 @@ Ordner der Phasen, in Reihenfolge:
 |---|---|
 | `runtime/` | `runtime.ts` (Laufzeit-Helper und Builtins), `test-runtime.ts`, `core-lib.jul` (Standardbibliothek in JUL), `runtime-shaking.ts` (schneidet die Runtime aufs Benutzte zu), `runtime.c` (Laufzeit nativer Programme). |
 | `testing/` | Bausteine für `jul test`, die auch im Browser laufen: Coverage, Stack-Positionen. |
-| `mutation/` | Sucht im geprüften Syntaxbaum die Stellen für den Mutationstest von JUL-Projekten und ändert den Quelltext. |
+| `mutation/` | Sucht im geprüften Syntaxbaum die Stellen für den Mutationstest von JUL-Projekten und ändert den Quelltext. Ermittelt aus den Zählern der Coverage, welche Tests eine Stelle erreichen. |
 | `formatter/` | Formatieren von Klammerlisten, genutzt vom Language Server. |
 | `cli/` | Befehle `jul`, `jul check`, `jul test`, `jul todo`: Config, Build, Testlauf, Konsolenausgabe. |
 
