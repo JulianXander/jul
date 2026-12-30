@@ -4,7 +4,7 @@ import { expect } from 'chai';
 import { join, resolve } from 'path';
 import { ParsedDocuments } from '../checker/checker.js';
 import { CompilerError, ErrorCode } from '../compiler-errors.js';
-import { createInMemoryHost, hasBuildBlockingError, loadFile, ProjectHost, recheckFile } from './project-loader.js';
+import { createInMemoryHost, hasBuildBlockingError, Library, loadFile, ProjectHost, recheckFile } from './project-loader.js';
 import { Platform } from '../util.js';
 import { ParsedFile } from '../syntax-tree.js';
 import { reportAtCaller } from '../test-util.js';
@@ -30,6 +30,7 @@ function createCountingHost(files: { [fileName: string]: string; }): { host: Pro
 			},
 			fileExists: inMemoryHost.fileExists,
 			platforms: inMemoryHost.platforms,
+			libraries: inMemoryHost.libraries,
 		},
 		readCounts: readCounts,
 	};
@@ -790,6 +791,67 @@ describe('project-loader', () => {
 		expect(errorCodes()).to.deep.equal([]);
 		expect(documents[path('main.jul')]).to.equal(main);
 		expect(main.syntax.errors).to.deep.equal([]);
+	});
+
+	describe('Bibliotheken', () => {
+		const windowLibrary: Library = { type: 'library', folder: path('window'), platforms: ['node', 'native'] };
+		function loadWithLibraries(
+			files: { [fileName: string]: string; },
+			libraries: { [name: string]: Library; },
+			platforms: Platform[],
+		): ParsedDocuments {
+			const documents: ParsedDocuments = {};
+			loadFile(path('main.jul'), documents, createInMemoryHost(
+				Object.fromEntries(Object.entries(files).map(([fileName, code]) => [path(fileName), code])),
+				{ platforms: platforms, libraries: () => new Map(Object.entries(libraries)) }));
+			return documents;
+		}
+		const expectLibraryErrors = reportAtCaller((
+			code: string,
+			libraries: { [name: string]: Library; },
+			platforms: Platform[],
+			errors: { code: ErrorCode; message: string; }[],
+		) => {
+			const documents = loadWithLibraries({ 'main.jul': code, 'window/size.jul': 'width = 640' }, libraries, platforms);
+			expect(Object.values(documents).flatMap(document => document.checked!.errors).map(error => ({ code: error.code, message: error.message })))
+				.to.deep.equal(errors);
+		});
+		it('Ein Import mit dem Namen einer Bibliothek kennt deren Typen', () => {
+			expectLibraryErrors('(width) = import(§window:size.jul§)\na: 640 = width', { window: windowLibrary }, ['node'], []);
+			expectLibraryErrors('(width) = import(§window:size.jul§)\na: 641 = width', { window: windowLibrary }, ['node'], [
+				{ code: ErrorCode.definitionTypeMismatch, message: 'Definition type mismatch.\nCan not assign 640 to 641.' },
+			]);
+		});
+		it('Beide Wege zur selben Datei liefern dieselbe Datei', () => {
+			const documents = loadWithLibraries({
+				'main.jul': '(width) = import(§window:size.jul§)\nsize = import(§./window/size.jul§)\na = [width size]',
+				'window/size.jul': 'width = 640',
+			}, { window: windowLibrary }, []);
+			expect(Object.keys(documents).sort()).to.deep.equal([path('main.jul'), path('window/size.jul')].sort());
+		});
+		it('Ohne Doppelpunkt ist es ein relativer Pfad', () => {
+			expectLibraryErrors('(width) = import(§window/size.jul§)\na: 640 = width', {}, ['node'], []);
+		});
+		it('Eine unbekannte Bibliothek', () => {
+			expectLibraryErrors('(width) = import(§sound:size.jul§)\na: Integer = width', { window: windowLibrary }, ['node'], [
+				{ code: ErrorCode.libraryNotFound, message: 'Unknown library \'sound\'. Add it to dependencies in the jul-config.yaml.' },
+			]);
+		});
+		it('Eine Bibliothek, die sich nicht verwenden lässt', () => {
+			expectLibraryErrors('(width) = import(§window:size.jul§)\na: Integer = width', { window: { type: 'invalid', message: 'File not found: x' } }, ['node'], [
+				{ code: ErrorCode.libraryNotFound, message: 'Library \'window\' can not be used. File not found: x' },
+			]);
+		});
+		it('Eine Datei, die es in der Bibliothek nicht gibt', () => {
+			expectLibraryErrors('(width) = import(§window:missing.jul§)\na: Integer = width', { window: windowLibrary }, ['node'], [
+				{ code: ErrorCode.fileNotFound, message: `File not found: ${path('window/missing.jul')}` },
+			]);
+		});
+		it('Eine Bibliothek, die es nicht für jedes Ziel gibt: Fehler am Import, die Typen bleiben', () => {
+			expectLibraryErrors('(width) = import(§window:size.jul§)\na: 640 = width', { window: windowLibrary }, ['browser', 'node'], [
+				{ code: ErrorCode.libraryNotAvailable, message: 'Library \'window\' is not available for platform browser' },
+			]);
+		});
 	});
 
 	// KeyOf: Ein importierter Name steht für die Definition in seiner Datei, sonst

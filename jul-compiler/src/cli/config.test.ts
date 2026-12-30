@@ -1,7 +1,18 @@
 import { expect } from 'chai';
-import { parseConfig } from './config.js';
+import { join } from 'path';
+import { Library } from '../project/project-loader.js';
+import { Platform } from '../util.js';
+import { createConfigHost, isLibraryConfiguration, parseConfig, TargetConfiguration } from './config.js';
 
 const nodeTarget = 'targets:\n  - platform: node\n    outputFolder: out';
+
+function parseTargets(configYaml: string): TargetConfiguration[] {
+	const config = parseConfig(configYaml);
+	if (isLibraryConfiguration(config)) {
+		throw new Error('Bibliothek statt Programm');
+	}
+	return config.targets;
+}
 
 describe('Config', () => {
 	it('config-minimal', () => {
@@ -31,7 +42,7 @@ describe('Config', () => {
 			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: node')).to.throw(`must have required property 'outputFolder'`);
 		});
 		it('config-target-cli-on-node', () => {
-			expect(parseConfig(`entryFilePath: main.jul\n${nodeTarget}\n    cli: true`).targets).to.deep.equal([
+			expect(parseTargets(`entryFilePath: main.jul\n${nodeTarget}\n    cli: true`)).to.deep.equal([
 				{ platform: 'node', outputFolder: 'out', cli: true },
 			]);
 		});
@@ -39,7 +50,7 @@ describe('Config', () => {
 			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: browser\n    outputFolder: out\n    cli: false')).to.throw('/targets/0/cli is not allowed here');
 		});
 		it('config-target-native', () => {
-			expect(parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: native\n    system: linux\n    processor: arm64\n    outputFolder: out').targets).to.deep.equal([
+			expect(parseTargets('entryFilePath: main.jul\ntargets:\n  - platform: native\n    system: linux\n    processor: arm64\n    outputFolder: out')).to.deep.equal([
 				{ platform: 'native', system: 'linux', processor: 'arm64', outputFolder: 'out' },
 			]);
 		});
@@ -53,7 +64,7 @@ describe('Config', () => {
 			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: native\n    system: linux\n    processor: x64\n    outputFolder: out\n    cli: true')).to.throw('/targets/0/cli is not allowed here');
 		});
 		it('config-two-targets', () => {
-			expect(parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: browser\n    outputFolder: out/main\n  - platform: node\n    outputFolder: out/cli\n    cli: true').targets).to.deep.equal([
+			expect(parseTargets('entryFilePath: main.jul\ntargets:\n  - platform: browser\n    outputFolder: out/main\n  - platform: node\n    outputFolder: out/cli\n    cli: true')).to.deep.equal([
 				{ platform: 'browser', outputFolder: 'out/main' },
 				{ platform: 'node', outputFolder: 'out/cli', cli: true },
 			]);
@@ -68,7 +79,112 @@ describe('Config', () => {
 			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: browser\n    outputFolder: out/cli\n  - platform: node\n    outputFolder: out')).to.throw('Output folders out/cli and out');
 		});
 		it('config-output-folders-with-common-prefix', () => {
-			expect(parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: browser\n    outputFolder: out\n  - platform: node\n    outputFolder: out2').targets).to.have.length(2);
+			expect(parseTargets('entryFilePath: main.jul\ntargets:\n  - platform: browser\n    outputFolder: out\n  - platform: node\n    outputFolder: out2')).to.have.length(2);
 		});
+	});
+
+	describe('Bibliotheken', () => {
+		it('config-library', () => {
+			expect(parseConfig('platforms: [native, node]')).to.deep.equal({ platforms: ['native', 'node'] });
+		});
+		it('config-library-without-platform-is-rejected', () => {
+			expect(() => parseConfig('platforms: []')).to.throw('/platforms must NOT have fewer than 1 items');
+		});
+		it('config-library-with-entry-is-rejected', () => {
+			expect(() => parseConfig('platforms: [node]\nentryFilePath: main.jul')).to.throw('/entryFilePath is not allowed here');
+		});
+		it('config-library-with-targets-is-rejected', () => {
+			expect(() => parseConfig(`platforms: [node]\n${nodeTarget}`)).to.throw('/targets is not allowed here');
+		});
+		it('config-dependencies', () => {
+			const dependencies = { window: { path: '../window' } };
+			expect(parseConfig(`entryFilePath: main.jul\n${nodeTarget}\ndependencies:\n  window:\n    path: ../window`).dependencies).to.deep.equal(dependencies);
+			expect(parseConfig('platforms: [node]\ndependencies:\n  window:\n    path: ../window').dependencies).to.deep.equal(dependencies);
+		});
+		it('config-dependency-without-path-is-rejected', () => {
+			expect(() => parseConfig('platforms: [node]\ndependencies:\n  window: {}')).to.throw(`/dependencies/window must have required property 'path'`);
+		});
+		it('config-dependency-name-with-slash-is-rejected', () => {
+			expect(() => parseConfig('platforms: [node]\ndependencies:\n  a/b:\n    path: ../window')).to.throw('/dependencies must match pattern');
+		});
+
+		//#region Config einer Datei
+		const program = `entryFilePath: main.jul\n${nodeTarget}`;
+		function createHost(configs: { [filePath: string]: string; }, projectConfigFilePath: string, platforms: Platform[] = ['node']) {
+			const contents = new Map(Object.entries(configs).map(([filePath, content]) => [join(filePath), content]));
+			return createConfigHost(join(projectConfigFilePath), platforms, filePath => contents.get(filePath));
+		}
+		function getLibrary(configs: { [filePath: string]: string; }): Library | undefined {
+			return createHost({
+				'game/jul-config.yaml': `${program}\ndependencies:\n  window:\n    path: ../window`,
+				...configs,
+			}, 'game/jul-config.yaml').libraries(join('game/src/main.jul')).get('window');
+		}
+		it('Der Ordner einer Bibliothek ist relativ zur Config und bleibt relativ', () => {
+			expect(getLibrary({ 'window/jul-config.yaml': 'platforms: [native]' })).to.deep.equal({
+				type: 'library',
+				folder: 'window',
+				platforms: ['native'],
+			});
+		});
+		it('Eine Bibliothek ohne jul-config.yaml', () => {
+			expect(getLibrary({})).to.deep.equal({ type: 'invalid', message: `File not found: ${join('window/jul-config.yaml')}` });
+		});
+		it('Eine jul-config.yaml über dem Ordner macht ihn nicht zur Bibliothek', () => {
+			expect(getLibrary({ 'jul-config.yaml': 'platforms: [native]' })).to.deep.equal({
+				type: 'invalid',
+				message: `File not found: ${join('window/jul-config.yaml')}`,
+			});
+		});
+		it('Eine Bibliothek mit ungültiger jul-config.yaml', () => {
+			const library = getLibrary({ 'window/jul-config.yaml': 'platforms: [deno]' });
+			expect(library).to.have.property('type', 'invalid');
+			expect(library).to.have.property('message').that.includes(`${join('window/jul-config.yaml')}: Configuration file does not match schema`);
+		});
+		it('Ein Programm ist keine Bibliothek', () => {
+			expect(getLibrary({ 'window/jul-config.yaml': program })).to.have.property('message').that.includes('configures a program');
+		});
+		it('Die Namen einer Bibliothek gelten nur in ihr', () => {
+			const { libraries } = createHost({
+				'game/jul-config.yaml': `${program}\ndependencies:\n  window:\n    path: ../window`,
+				'window/jul-config.yaml': 'platforms: [node]\ndependencies:\n  image:\n    path: ../image',
+				'image/jul-config.yaml': 'platforms: [node]',
+			}, 'game/jul-config.yaml');
+			expect([...libraries(join('game/main.jul')).keys()]).to.deep.equal(['window']);
+			expect([...libraries(join('window/src/window.jul')).keys()]).to.deep.equal(['image']);
+			expect([...libraries(join('image/image.jul')).keys()]).to.deep.equal([]);
+		});
+		it('Eine mit --config gewählte Datei gilt statt der jul-config.yaml daneben', () => {
+			const { libraries } = createHost({
+				'game/jul-config.yaml': program,
+				'game/debug.yaml': `${program}\ndependencies:\n  window:\n    path: ../window`,
+				'window/jul-config.yaml': 'platforms: [node]',
+			}, 'game/debug.yaml');
+			expect([...libraries(join('game/src/main.jul')).keys()]).to.deep.equal(['window']);
+		});
+		it('Aus einem Projektordner heraus geht die Suche auch bei relativen Pfaden nach oben', () => {
+			const { libraries } = createHost({
+				'jul-config.yaml': `${program}\ndependencies:\n  window:\n    path: ../window`,
+				'../window/jul-config.yaml': 'platforms: [node]\ndependencies:\n  image:\n    path: ../image',
+				'../image/jul-config.yaml': 'platforms: [node]',
+			}, 'jul-config.yaml');
+			expect(libraries(join('src/main.jul')).get('window')).to.have.property('folder', join('../window'));
+			expect(libraries(join('../window/src/a.jul')).get('image')).to.have.property('folder', join('../image'));
+			// Dort gibt es keine Config, die des Projekts liegt nicht darüber.
+			expect([...libraries(join('../other/a.jul')).keys()]).to.deep.equal([]);
+		});
+		it('Eine Datei der Bibliothek gilt nur für die Ziele, für die es sie gibt', () => {
+			const { platforms } = createHost({
+				'game/jul-config.yaml': program,
+				'window/jul-config.yaml': 'platforms: [native, node]',
+			}, 'game/jul-config.yaml', ['node', 'browser']);
+			expect(platforms(join('game/main.jul'))).to.deep.equal(['node', 'browser']);
+			expect(platforms(join('window/window.jul'))).to.deep.equal(['node']);
+		});
+		it('Läuft jul in der Bibliothek selbst, gelten alle Ziele des Laufs', () => {
+			const { platforms } = createHost({ 'window/jul-config.yaml': 'platforms: [native]' }, 'window/jul-config.yaml', ['native', 'node']);
+			expect(platforms(join('window/window.jul'))).to.deep.equal(['native', 'node']);
+		});
+		//#endregion Config einer Datei
 	});
 });

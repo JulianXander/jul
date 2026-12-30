@@ -2,6 +2,7 @@ import { CheckResult, getExpectedType, getTypeInfo } from 'jul-compiler/out/chec
 import { asParametersType, dereferenceIndexFromObject, dereferenceNameFromObject, getResolvedUpperBound, isFunctionType } from 'jul-compiler/out/checker/type-algebra.js';
 import { Positioned } from 'jul-compiler/out/compiler-errors.js';
 import { getCheckedEscapableName } from 'jul-compiler/out/parser/parser-utils.js';
+import { isAbsolute, relative } from 'jul-compiler/out/path-util.js';
 import {
 	CompileTimeType,
 	ParseFunctionCall,
@@ -28,6 +29,13 @@ export function positionedToRange(positioned: Positioned): Range {
 
 export function pathToUri(path: string): string {
 	return URI.file(path).toString();
+}
+
+/** Ob die Datei im Ordner oder darunter liegt. */
+export function isInFolder(folder: string, filePath: string): boolean {
+	const relativePath = relative(folder, filePath);
+	// Auf einem anderen Laufwerk bleibt der Pfad absolut.
+	return !/^\.\.([\\/]|$)/.test(relativePath) && !isAbsolute(relativePath);
 }
 
 /**

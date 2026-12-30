@@ -695,3 +695,15 @@
 2026-12-30 13:34:08	20263724+	jul-compiler 20263724+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.15	2.08	Unbenutztes entfernt, combine$, Prädikat-Untergrenze, Verengung über Error
 2026-12-30 13:34:08	20263724+	jul-compiler 20263724+	ADV-DEV-56627	yugioh	documentSymbol	3	10.13	11.63	11.63	Unbenutztes entfernt, combine$, Prädikat-Untergrenze, Verengung über Error
 2026-12-30 13:34:08	20263724+	jul-compiler 20263724+	ADV-DEV-56627	yugioh	semanticTokens	3	14.68	16.40	16.40	Unbenutztes entfernt, combine$, Prädikat-Untergrenze, Verengung über Error
+2026-12-30 16:37:31	c1a24266+	jul-compiler c1a24266+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	15.35	434.48	2799.88	Importe aus Bibliotheken über die jul-config.yaml
+2026-12-30 16:37:31	c1a24266+	jul-compiler c1a24266+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	454.84	498.00	498.00	Importe aus Bibliotheken über die jul-config.yaml
+2026-12-30 16:37:31	c1a24266+	jul-compiler c1a24266+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	416.90	467.58	467.58	Importe aus Bibliotheken über die jul-config.yaml
+2026-12-30 16:37:31	c1a24266+	jul-compiler c1a24266+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1214.40	1275.81	1275.81	Importe aus Bibliotheken über die jul-config.yaml
+2026-12-30 16:37:31	c1a24266+	jul-compiler c1a24266+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	453.11	774.75	774.75	Importe aus Bibliotheken über die jul-config.yaml
+2026-12-30 16:37:31	c1a24266+	jul-compiler c1a24266+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	853.85	910.21	910.21	Importe aus Bibliotheken über die jul-config.yaml
+2026-12-30 16:37:31	c1a24266+	jul-compiler c1a24266+	ADV-DEV-56627	yugioh	hover	600	0.10	0.27	3.94	Importe aus Bibliotheken über die jul-config.yaml
+2026-12-30 16:37:31	c1a24266+	jul-compiler c1a24266+	ADV-DEV-56627	yugioh	definition	600	0.08	0.14	0.29	Importe aus Bibliotheken über die jul-config.yaml
+2026-12-30 16:37:31	c1a24266+	jul-compiler c1a24266+	ADV-DEV-56627	yugioh	completion	600	2.32	3.62	8.18	Importe aus Bibliotheken über die jul-config.yaml
+2026-12-30 16:37:31	c1a24266+	jul-compiler c1a24266+	ADV-DEV-56627	yugioh	signatureHelp	600	0.07	0.21	2.02	Importe aus Bibliotheken über die jul-config.yaml
+2026-12-30 16:37:31	c1a24266+	jul-compiler c1a24266+	ADV-DEV-56627	yugioh	documentSymbol	3	8.69	9.33	9.33	Importe aus Bibliotheken über die jul-config.yaml
+2026-12-30 16:37:31	c1a24266+	jul-compiler c1a24266+	ADV-DEV-56627	yugioh	semanticTokens	3	13.57	14.55	14.55	Importe aus Bibliotheken über die jul-config.yaml

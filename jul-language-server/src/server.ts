@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from 'fs';
-import { basename, dirname, extname, join } from 'path';
+import { basename, extname, join } from 'path';
 import {
 	LanguageService,
 	getLanguageService as getHtmlLanguageService,
@@ -9,7 +9,6 @@ import {
 	CodeActionKind,
 	CodeActionParams,
 	CompletionItem,
-	CompletionItemKind,
 	Diagnostic,
 	DiagnosticSeverity,
 	DiagnosticTag,
@@ -31,7 +30,7 @@ import { URI } from 'vscode-uri';
 import { isCoreLibPath } from 'jul-compiler/out/parser/parser.js';
 // Prüft beim Laden die core-lib und setzt TypeScript, vor dem ersten loadFile.
 import { coreLibPath, runtimeSourcePaths } from 'jul-compiler/out/project/node-host.js';
-import { readPlatforms } from 'jul-compiler/out/cli/config.js';
+import { configFileName, readLibraries, readPlatforms } from 'jul-compiler/out/cli/config.js';
 import { isFile } from 'jul-compiler/out/node-util.js';
 import { loadFile, maxTypedFileSize, ProjectHost, recheckFile } from 'jul-compiler/out/project/project-loader.js';
 import { CompilerErrorSeverity, ErrorCode, errorInfos } from 'jul-compiler/out/compiler-errors.js';
@@ -42,6 +41,7 @@ import { ReferenceIndex } from 'jul-compiler/out/checker/reference-index.js';
 import { isDefined, isForeignExtension, isTestFilePath, isValidExtension } from 'jul-compiler/out/util.js';
 import { createImportEdit, findImportCandidates } from './auto-import.js';
 import { createChangeDebouncer } from './change-debouncer.js';
+import { findConfigDependents } from './config-dependents.js';
 import { emptyLiteralsNotification, EmptyLiteralsParams, findEmptyLiterals } from './empty-literals.js';
 import { getIgnoreCommentCodeActions } from './ignore-comment.js';
 import {
@@ -58,6 +58,7 @@ import { getImplementationLocations, RuntimeSource } from './implementation.js';
 import { getDocumentSymbols } from './document-symbols.js';
 import { getCompletionItems } from './completion.js';
 import { getHover } from './hover.js';
+import { FolderEntry, getImportPathCompletionItems } from './import-path-completion.js';
 import { getFoldingRanges } from './folding.js';
 import { getDocumentFormattingEdits, getOnTypeFormattingEdits } from './formatting.js';
 import { getSemanticTokens, semanticTokenLegend } from './semantic-tokens.js';
@@ -130,7 +131,8 @@ connection.onInitialize((params: InitializeParams) => {
 			// Tell the client that this server supports code completion.
 			completionProvider: {
 				resolveProvider: true,
-				triggerCharacters: ['.', '/'],
+				// : nur im Pfad eines Imports, siehe onCompletion.
+				triggerCharacters: ['.', '/', ':'],
 			},
 			definitionProvider: true,
 			implementationProvider: true,
@@ -200,11 +202,30 @@ function isIndexed(filePath: string): boolean {
  */
 connection.onInitialized(() => {
 	workspaceFolderPaths.forEach(folderPath => {
-		findIndexableFiles(folderPath).filter(isIndexed).forEach(filePath => {
-			parseDocumentByPath(filePath);
-		});
+		const filePaths = findIndexableFiles(folderPath);
+		filePaths.filter(isIndexed).forEach(parseDocumentByPath);
+		filePaths.filter(isConfigPath).forEach(filePath => indexLibraries(filePath));
 	});
 });
+
+function isConfigPath(filePath: string): boolean {
+	return basename(filePath) === configFileName;
+}
+
+/**
+ * Lädt die Bibliotheken, die eine jul-config.yaml nennt, samt deren eigenen. Sie können außerhalb des Workspace
+ * liegen, und der Quick Fix schlägt auch vor, was noch niemand importiert.
+ */
+function indexLibraries(configFilePath: string, indexedFolders: Set<string> = new Set()): void {
+	readLibraries(configFilePath).forEach(library => {
+		if (library.type !== 'library' || indexedFolders.has(library.folder)) {
+			return;
+		}
+		indexedFolders.add(library.folder);
+		findIndexableFiles(library.folder).filter(isIndexed).forEach(parseDocumentByPath);
+		indexLibraries(join(library.folder, configFileName), indexedFolders);
+	});
+}
 
 //#region diagnostics
 
@@ -407,6 +428,7 @@ const projectHost: ProjectHost = {
 	fileExists: isFile,
 	// Die jul-config.yaml der Datei entscheidet, der Server hält mehrere Projekte.
 	platforms: readPlatforms,
+	libraries: readLibraries,
 	// Hinweise zeigt nur der Editor, deshalb rechnet nur der Server sie aus.
 	reportBranchingFallback: true,
 	referenceIndex: referenceIndex,
@@ -436,19 +458,18 @@ function parseDocumentByPath(path: string): void {
 
 connection.onDidChangeWatchedFiles(changeParams => {
 	flushPendingChanges();
+	const allChangedFilePaths = changeParams.changes.map(fileChange => uriToPath(fileChange.uri));
+	const changedConfigPaths = allChangedFilePaths.filter(isConfigPath);
+	const configDependents = new Set(changedConfigPaths.flatMap(path => findConfigDependents(path, parsedDocuments)));
+	const openDocuments = new Map(documents.all().map(document => [uriToPath(document.uri), document]));
 	// Für eine im Editor geöffnete Datei gilt der Editor-Inhalt, auch ungespeichert. Lädt der Editor
 	// den neuen Plattenstand, meldet er das selbst per didChange. Sonst würde der Plattenstand den
 	// Editor-Inhalt in parsedDocuments ersetzen und beim nächsten Recheck dessen Fehler melden.
-	const changedFilePaths = changeParams.changes
-		.filter(fileChange => !documents.get(fileChange.uri))
-		.map(fileChange => uriToPath(fileChange.uri))
-		.filter(path => {
-			return !!parsedDocuments[path];
-		});
+	const changedFilePaths = [...new Set([...allChangedFilePaths, ...configDependents])]
+		.filter(path => !openDocuments.has(path) && !!parsedDocuments[path]);
 	// Eine neue Testdatei importiert niemand, ohne das Laden hier fehlte sie im Test Explorer, bis
 	// sie jemand öffnet.
-	changeParams.changes
-		.map(fileChange => uriToPath(fileChange.uri))
+	allChangedFilePaths
 		.filter(path => isTestFilePath(path) && !parsedDocuments[path])
 		.forEach(parseDocumentByPath);
 
@@ -493,6 +514,13 @@ connection.onDidChangeWatchedFiles(changeParams => {
 	changedFilePaths.forEach(path => staleDependents.delete(path));
 	transitivelyAffected.forEach(path => staleDependents.add(path));
 	recheckStaleDependents();
+	// Offene Dateien mit dem Inhalt des Editors, sie importieren jetzt womöglich andere Dateien.
+	openDocuments.forEach((document, path) => {
+		if (configDependents.has(path)) {
+			processDocumentChange(document);
+		}
+	});
+	changedConfigPaths.forEach(path => indexLibraries(path));
 	clearForeignDiagnostics();
 });
 
@@ -506,7 +534,6 @@ connection.onCompletion(completionParams => {
 	if (!parsedFile) {
 		return;
 	}
-	const folderPath = dirname(documentPath);
 	const position = completionParams.position;
 	const rowIndex = position.line;
 	const columnIndex = position.character;
@@ -519,6 +546,10 @@ connection.onCompletion(completionParams => {
 
 	// Get symbols from containing scopes
 	const { expression, scopes } = findExpressionInParsedFile(parsedFile, rowIndex, columnIndex);
+	// Sonst ginge die Liste bei jeder Typangabe auf.
+	if (completionParams.context?.triggerCharacter === ':' && !isImportPath(expression)) {
+		return;
+	}
 
 	//#region embbeded language
 	const embeddedLanguage = expression?.type === 'text' && expression.language;
@@ -543,64 +574,23 @@ connection.onCompletion(completionParams => {
 	}
 	//#endregion embbeded language
 
-	if (expression?.type === 'text') {
-		//#region import path
-		if (isImportPath(expression)) {
-			const rawImportedPath = expression.values[0]?.type === 'textToken'
-				? expression.values[0].value
-				: undefined;
-			let entryFolderPath = folderPath;
-			let entries;
-			if (rawImportedPath) {
-				const importedFullPath = join(folderPath, rawImportedPath);
-				// ein vollständig getippter Dateipfad ist der Normalfall, kein Fehler
-				if (statSync(importedFullPath, { throwIfNoEntry: false })?.isDirectory()) {
-					entryFolderPath = importedFullPath;
-					entries = readdirSync(entryFolderPath, { withFileTypes: true });
-				}
-			}
-			if (!entries) {
-				entryFolderPath = folderPath;
-				entries = readdirSync(entryFolderPath, { withFileTypes: true });
-			}
-			return entries.map(entry => {
-				const entryName = entry.name;
-				const isDirectory = entry.isDirectory();
-				// selbst import nicht vorschlagen
-				if (!isDirectory) {
-					const entryFilePath = join(entryFolderPath, entryName);
-					if (entryFilePath === documentPath) {
-						return undefined;
-					}
-				}
-				// nur Dateien mit importierbarer extension vorschlagen
-				// TODO nur Ordner, die importierbare Dateien enthalten vorschlagen
-				const extension = extname(entryName);
-				if (!isDirectory) {
-					if (!isValidExtension(extension)) {
-						return undefined;
-					}
-				}
-				const completionItem: CompletionItem = {
-					label: entryName,
-					insertText: (rawImportedPath
-						? ''
-						: './') + entryName,
-					kind: isDirectory
-						? CompletionItemKind.Folder
-						: CompletionItemKind.File,
-					detail: undefined,
-					documentation: undefined,
-				};
-				return completionItem;
-			}).filter(isDefined);
-		}
-		//#endregion import path
+	if (expression?.type === 'text' && isImportPath(expression)) {
+		const importPath = expression.values[0]?.type === 'textToken'
+			? expression.values[0].value
+			: '';
+		return getImportPathCompletionItems(importPath, documentPath, readLibraries(documentPath), readFolder);
 	}
 
 	return getCompletionItems(getFileCheckResult(parsedFile), expression, scopes, rowIndex, columnIndex, isCoreLibPath(documentPath));
 });
 
+
+/** Undefined, wenn es den Ordner nicht gibt. Ein vollständig getippter Dateipfad ist der Normalfall, kein Fehler. */
+function readFolder(folderPath: string): FolderEntry[] | undefined {
+	return statSync(folderPath, { throwIfNoEntry: false })?.isDirectory()
+		? readdirSync(folderPath, { withFileTypes: true }).map(entry => ({ name: entry.name, isFolder: entry.isDirectory() }))
+		: undefined;
+}
 
 // This handler resolves additional information for the item selected in
 // the completion list.
@@ -846,7 +836,7 @@ function getAutoImportCodeActions(
 			return [];
 		}
 		const name = expression.name.name;
-		const candidates = findImportCandidates(name, documentPath, parsedDocuments);
+		const candidates = findImportCandidates(name, documentPath, parsedDocuments, readLibraries(documentPath));
 		return candidates.map(candidate => {
 			const textEdit = createImportEdit(parsedFile, candidate, name, start.line);
 			if (!textEdit) {

@@ -1,6 +1,7 @@
 import { dirname, relative, sep } from 'path';
 import { TextEdit } from 'vscode-languageserver-types';
 import { ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
+import { Library } from 'jul-compiler/out/project/project-loader.js';
 import { getPathFromImport, isCoreLibPath, isImportFunctionCall } from 'jul-compiler/out/parser/parser.js';
 import { isExportedSymbol } from 'jul-compiler/out/parser/parser-utils.js';
 import {
@@ -9,17 +10,18 @@ import {
 	ParseSingleDefinition,
 } from 'jul-compiler/out/syntax-tree.js';
 import { Extension } from 'jul-compiler/out/util.js';
+import { isInFolder } from './util.js';
 
 export interface ImportCandidate {
 	/** absoluter Pfad der Datei, die das Symbol definiert */
 	filePath: string;
-	/** relativer Pfad, wie er im Quelltext stehen wird, z.B. ./card-effects.jul */
+	/** wie er im Quelltext stehen wird, z.B. ./card-effects.jul oder window:keys.jul */
 	importPath: string;
 }
 
 interface ExistingImport {
 	definition: ParseDestructuringDefinition | ParseSingleDefinition;
-	/** relativer Pfad, wie er im Quelltext steht */
+	/** wie er im Quelltext steht */
 	path: string;
 	fullPath: string;
 }
@@ -32,16 +34,25 @@ function compareText(a: string, b: string): number {
 			: 0;
 }
 
-function getImportPath(sourceFolder: string, filePath: string): string {
-	const relativePath = relative(sourceFolder, filePath).split(sep).join('/');
+function getImportPath(sourceFolder: string, filePath: string, libraries: ReadonlyMap<string, Library>): string {
+	for (const [name, library] of libraries) {
+		if (library.type === 'library' && isInFolder(library.folder, filePath)) {
+			return `${name}:${getRelativePath(library.folder, filePath)}`;
+		}
+	}
+	const relativePath = getRelativePath(sourceFolder, filePath);
 	// relative liefert für den Elternordner bereits ../, nur der gleiche Ordner braucht ./
 	return relativePath.startsWith('.')
 		? relativePath
 		: './' + relativePath;
 }
 
+function getRelativePath(folder: string, filePath: string): string {
+	return relative(folder, filePath).split(sep).join('/');
+}
+
 /**
- * Alle Dateien des Projekts, die name als Top-Level-Definition enthalten.
+ * Alle Dateien des Projekts und seiner Bibliotheken, die name als Top-Level-Definition enthalten.
  * Ein eigener Index lohnt nicht: der Name steht fest, pro Datei ist es ein Hash-Lookup,
  * und parsedDocuments ist nach dem Startup-Scan ohnehin vollständig.
  */
@@ -49,6 +60,8 @@ export function findImportCandidates(
 	name: string,
 	documentPath: string,
 	parsedDocuments: ParsedDocuments,
+	/** Die Bibliotheken, die documentPath importieren kann */
+	libraries: ReadonlyMap<string, Library>,
 ): ImportCandidate[] {
 	const sourceFolder = dirname(documentPath);
 	const candidates: ImportCandidate[] = [];
@@ -71,7 +84,7 @@ export function findImportCandidates(
 		}
 		candidates.push({
 			filePath: filePath,
-			importPath: getImportPath(sourceFolder, filePath),
+			importPath: getImportPath(sourceFolder, filePath, libraries),
 		});
 	}
 	return candidates.sort((a, b) => compareText(a.importPath, b.importPath));

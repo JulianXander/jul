@@ -1,9 +1,9 @@
 import { Ajv, ErrorObject } from 'ajv';
-import { existsSync } from 'fs';
 import { load } from 'js-yaml';
 import { dirname, join, resolve, sep } from 'path';
 import configSchema from './jul-config-schema.json' with { type: 'json' };
-import { readTextFile } from '../node-util.js';
+import { isFile, readTextFile } from '../node-util.js';
+import type { Library, ProjectHost } from '../project/project-loader.js';
 import type { JsPlatform, Platform } from '../util.js';
 
 export const configFileName = 'jul-config.yaml';
@@ -36,13 +36,42 @@ export interface NativeMachine {
 	processor: NativeProcessor;
 }
 
-export interface JulCompilerConfiguration {
+export type JulCompilerConfiguration = ProjectConfiguration | LibraryConfiguration;
+
+interface SharedConfiguration {
+	/**
+	 * Die verwendeten Bibliotheken, unter dem Namen, den ein Import nennt.
+	 */
+	dependencies?: { readonly [name: string]: DependencyConfiguration; };
+}
+
+export interface DependencyConfiguration {
+	/**
+	 * Der Ordner der Bibliothek, relativ zum Config-Ordner.
+	 */
+	path: string;
+}
+
+/** Ein Programm, das jul baut */
+export interface ProjectConfiguration extends SharedConfiguration {
 	entryFilePath: string;
 	targets: TargetConfiguration[];
 	/**
 	 * Default: false. Unter jul test immer an.
 	 */
 	checkAssertions?: boolean;
+}
+
+/** Quelltext für Projekte, den erst sie bauen */
+export interface LibraryConfiguration extends SharedConfiguration {
+	/**
+	 * Wofür es die Bibliothek gibt.
+	 */
+	platforms: Platform[];
+}
+
+export function isLibraryConfiguration(config: JulCompilerConfiguration): config is LibraryConfiguration {
+	return 'platforms' in config;
 }
 
 const validateConfig = new Ajv().compile(configSchema);
@@ -54,6 +83,9 @@ export function parseConfig(configYaml: string): JulCompilerConfiguration {
 	const config = load(configYaml) as JulCompilerConfiguration;
 	if (!validateConfig(config)) {
 		throw new Error(`Configuration file does not match schema: ${validateConfig.errors!.map(formatSchemaError).join(', ')}`);
+	}
+	if (isLibraryConfiguration(config)) {
+		return config;
 	}
 	const conflict = findOutputFolderConflict(config.targets.map(target => target.outputFolder));
 	if (conflict) {
@@ -106,18 +138,55 @@ function containsFolder(outer: string, inner: string): boolean {
 		|| inner.startsWith(outer.endsWith(sep) ? outer : outer + sep);
 }
 
+//#region Config einer Datei
+
+/** Eine jul-config.yaml, wie sie auf der Platte steht */
+interface ConfigFile {
+	filePath: string;
+	content:
+	| { type: 'config'; config: JulCompilerConfiguration; }
+	| { type: 'invalid'; message: string; };
+}
+
 /**
- * Die nächste jul-config.yaml im Ordner oder darüber.
+ * Zu einer Datei die jul-config.yaml, die für sie gilt, undefined ohne.
  */
-export function findConfigFilePath(startFolder: string): string | undefined {
+type ConfigLookup = (filePath: string) => ConfigFile | undefined;
+
+/** Undefined, wenn es die Datei nicht gibt. */
+export type ConfigReader = (configFilePath: string) => string | undefined;
+
+const readConfigText: ConfigReader = configFilePath => isFile(configFilePath)
+	? readTextFile(configFilePath)
+	: undefined;
+
+/** Undefined, wenn es die Datei nicht gibt. */
+function readConfigFile(configFilePath: string, readText: ConfigReader): ConfigFile | undefined {
+	const configYaml = readText(configFilePath);
+	if (configYaml === undefined) {
+		return undefined;
+	}
+	try {
+		return { filePath: configFilePath, content: { type: 'config', config: parseConfig(configYaml) } };
+	}
+	catch (error) {
+		return { filePath: configFilePath, content: { type: 'invalid', message: (error as Error).message } };
+	}
+}
+
+/**
+ * Das erste Ergebnis für folder oder einen Ordner darüber. Ein relativer Pfad bleibt relativ: Der Loader kennt eine
+ * Datei nur unter einem Pfad, und die Ordner der Bibliotheken entstehen aus dem Pfad der Config.
+ */
+function findUpward<T>(startFolder: string, find: (folder: string) => T | undefined): T | undefined {
 	let folder = startFolder;
 	while (true) {
-		const configFilePath = join(folder, configFileName);
-		if (existsSync(configFilePath)) {
-			return configFilePath;
+		const found = find(folder);
+		if (found !== undefined) {
+			return found;
 		}
-		const parentFolder = dirname(folder);
-		if (parentFolder === folder) {
+		const parentFolder = join(folder, '..');
+		if (resolve(parentFolder) === resolve(folder)) {
 			return undefined;
 		}
 		folder = parentFolder;
@@ -125,28 +194,115 @@ export function findConfigFilePath(startFolder: string): string | undefined {
 }
 
 /**
- * Die nächste jul-config.yaml über der Datei, undefined ohne Config oder bei einer ungültigen. Der
- * Language Server fragt je Checklauf und Datei, die Config wird deshalb jedes Mal neu gelesen,
- * damit eine Änderung sofort gilt.
+ * Die nächste jul-config.yaml über der Datei. Liest jedes Mal neu, damit im Language Server eine Änderung sofort gilt.
  */
-function readConfigOfFile(filePath: string): JulCompilerConfiguration | undefined {
-	const configFilePath = findConfigFilePath(dirname(filePath));
-	if (!configFilePath) {
-		return undefined;
-	}
-	try {
-		return parseConfig(readTextFile(configFilePath));
-	}
-	catch {
-		return undefined;
-	}
+const readNearestConfig: ConfigLookup = filePath =>
+	findUpward(dirname(filePath), folder => readConfigFile(join(folder, configFileName), readConfigText));
+
+/**
+ * Wie readNearestConfig, für einen einzelnen Lauf der CLI: Jede Config wird einmal gelesen, und im Ordner von
+ * projectConfigFilePath gilt diese Datei, auch wenn sie anders heißt (--config).
+ */
+function createConfigLookup(projectConfigFilePath: string | undefined, readText: ConfigReader): ConfigLookup {
+	const projectFolder = projectConfigFilePath === undefined
+		? undefined
+		: resolve(dirname(projectConfigFilePath));
+	/** null: keine Config in diesem Ordner */
+	const configsByFolder = new Map<string, ConfigFile | null>();
+	return filePath => findUpward(dirname(filePath), folder => {
+		const resolvedFolder = resolve(folder);
+		let config = configsByFolder.get(resolvedFolder);
+		if (config === undefined) {
+			const configFilePath = projectConfigFilePath !== undefined && resolvedFolder === projectFolder
+				? projectConfigFilePath
+				: join(folder, configFileName);
+			config = readConfigFile(configFilePath, readText) ?? null;
+			configsByFolder.set(resolvedFolder, config);
+		}
+		return config ?? undefined;
+	});
 }
 
 /**
- * Die Plattformen der Ziele der nächsten jul-config.yaml, je einmal. Ohne Config oder bei einer
- * ungültigen keine: Ohne Ziel wird nichts gebaut, also auch nichts aufgelöst.
+ * Die Bibliotheken, die eine Datei importieren kann. Ohne Config oder bei einer ungültigen keine.
+ */
+function getLibraries(filePath: string, lookup: ConfigLookup): ReadonlyMap<string, Library> {
+	const configFile = lookup(filePath);
+	if (configFile?.content.type !== 'config') {
+		return new Map();
+	}
+	const configFolder = dirname(configFile.filePath);
+	return new Map(Object.entries(configFile.content.config.dependencies ?? {})
+		.map(([name, { path }]) => [name, getLibrary(join(configFolder, path), lookup)]));
+}
+
+function getLibrary(folder: string, lookup: ConfigLookup): Library {
+	const configFilePath = join(folder, configFileName);
+	const configFile = lookup(configFilePath);
+	// Sonst gilt dort eine Config weiter oben, der Ordner selbst hat keine.
+	if (!configFile || resolve(configFile.filePath) !== resolve(configFilePath)) {
+		return { type: 'invalid', message: `File not found: ${configFilePath}` };
+	}
+	const { content } = configFile;
+	if (content.type === 'invalid') {
+		return { type: 'invalid', message: `${configFilePath}: ${content.message}` };
+	}
+	if (!isLibraryConfiguration(content.config)) {
+		return { type: 'invalid', message: `${configFilePath} configures a program. A library has platforms instead of entryFilePath and targets.` };
+	}
+	return { type: 'library', folder: folder, platforms: content.config.platforms };
+}
+
+/**
+ * Was der Loader aus der Konfiguration braucht, für einen Lauf der CLI. platforms sind die Ziele, für die gebaut,
+ * geprüft oder getestet wird. Eine Datei einer Bibliothek wird davon nur für die geprüft, für die es die Bibliothek gibt, die übrigen
+ * meldet schon ihr Import.
+ */
+export function createConfigHost(
+	/** Ohne Angabe gilt überall die nächste jul-config.yaml. */
+	projectConfigFilePath: string | undefined,
+	platforms: readonly Platform[],
+	/** Für Tests ohne Dateisystem */
+	readText: ConfigReader = readConfigText,
+): Pick<ProjectHost, 'platforms' | 'libraries'> {
+	const lookup = createConfigLookup(projectConfigFilePath, readText);
+	return {
+		platforms: filePath => {
+			const configFile = lookup(filePath);
+			// Läuft jul in der Bibliothek selbst, gelten alle Ziele: Unter jul test kommt node dazu, auch in einer
+			// Bibliothek nur für native.
+			if (!configFile
+				|| configFile.filePath === projectConfigFilePath
+				|| configFile.content.type !== 'config'
+				|| !isLibraryConfiguration(configFile.content.config)) {
+				return platforms;
+			}
+			const libraryPlatforms = configFile.content.config.platforms;
+			return platforms.filter(platform => libraryPlatforms.includes(platform));
+		},
+		libraries: filePath => getLibraries(filePath, lookup),
+	};
+}
+
+/**
+ * Die Plattformen der nächsten jul-config.yaml, je einmal: die der Ziele, bei einer Bibliothek die, für die es sie gibt. Ohne Config
+ * oder bei einer ungültigen keine: Ohne Ziel wird nichts gebaut, also auch nichts aufgelöst.
  */
 export function readPlatforms(filePath: string): Platform[] {
-	const targets = readConfigOfFile(filePath)?.targets ?? [];
-	return [...new Set(targets.map(target => target.platform))];
+	const content = readNearestConfig(filePath)?.content;
+	if (content?.type !== 'config') {
+		return [];
+	}
+	return isLibraryConfiguration(content.config)
+		? content.config.platforms
+		: [...new Set(content.config.targets.map(target => target.platform))];
 }
+
+/**
+ * Die Bibliotheken, die eine Datei nach der nächsten jul-config.yaml importieren kann.
+ */
+export function readLibraries(filePath: string): ReadonlyMap<string, Library> {
+	return getLibraries(filePath, readNearestConfig);
+}
+
+//#endregion Config einer Datei

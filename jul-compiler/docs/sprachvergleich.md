@@ -14,7 +14,7 @@ Entscheidung, die daran hängt, nachprüfen.
   Property-Tests und aussagekräftige Testmeldungen ohne Library.
 - **Laufzeit:** gleichauf mit JS im gleichen Stil, 1,5- bis 7-mal langsamer als auf Tempo geschriebenes JS.
 - **Schlechter:** Gleich gebaute Typen lassen sich nicht unterscheiden, es gibt
-  keine Beweise, nur ein Compile-Ziel, keine wiederverwendbaren Pakete und einen einzigen Nutzer.
+  keine Beweise, nur ein Compile-Ziel, Bibliotheken nur aus lokalen Ordnern und einen einzigen Nutzer.
 - **Der nächste Verwandte ist MoonBit,** nicht TypeScript: gleiches Ziel, optionale Beweise, drei Ziele, Version 1.0.
 - **Was JUL eigen ist,** ist die Mischung: Typen als Werte und bewiesene Bereiche ohne Solver, dazu Iteration ohne Zwang. Einzeln
   gibt es jedes davon auch anderswo.
@@ -77,7 +77,7 @@ endless = (n: Integer) :> Integer => endless(add(n 1))
 |---|---|---|---|---|---|---|---|
 | Ziele | JS, native in Vorbereitung | JS | Erlang, JS | nativ, Wasm | [JS, Wasm, nativ](https://pandaily.com/idea-moonbit-1-0-programming-language-ai-agents) | C#, Java, Go, Python, JS | nur x86-64 Linux |
 | Reife | in Entwicklung, häufige Umbauten | stabil, [7.0 nativ in Go](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/) | stabil seit 1.0 | stabil | 1.0 seit November 2026 | stabil | Forschungsvorschau |
-| Pakete | npm nur über TS/JS, eigene ungelöst | npm | eigene und Erlang | crates.io | eigene | wenige | keine |
+| Pakete | eigene als lokaler Ordner, ohne Versionen, npm nur über TS/JS | npm | eigene und Erlang | crates.io | eigene | wenige | keine |
 | Nutzer | einer | sehr viele | klein, aktiv | sehr viele | klein, wachsend | Forschung, einzelne Firmen | nicht geprüft |
 | Trainingsdaten für LLMs | fast keine | sehr viele | wenige | sehr viele | wenige | wenige | fast keine |
 

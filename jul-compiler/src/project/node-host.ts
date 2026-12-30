@@ -84,6 +84,8 @@ export function createFileSystemHost(
 		},
 		// Ohne platforms gibt es kein Ziel (Bench, Snapshot): Importe in .ts/.js werden nicht aufgelöst.
 		platforms: () => platforms ?? [],
+		// Die jul-config.yaml liest nur die CLI (cli/config.ts).
+		libraries: () => new Map(),
 		...checkOptions,
 	};
 }

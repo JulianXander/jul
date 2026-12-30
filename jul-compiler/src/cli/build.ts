@@ -5,9 +5,10 @@ import { ParsedDocuments } from '../checker/checker.js';
 import { ErrorCode, errorInfos } from '../compiler-errors.js';
 import { hasBuildBlockingError, loadFile, ProjectHost } from '../project/project-loader.js';
 import { createFileSystemHost } from '../project/node-host.js';
-import { changeExtension, JsPlatform, Platform } from '../util.js';
+import { changeExtension, isTestFilePath, JsPlatform, Platform } from '../util.js';
 import { executingDirectory, tryCreateDirectory } from '../node-util.js';
-import type { NativeMachine } from './config.js';
+import { createConfigHost, type NativeMachine } from './config.js';
+import { findJulFiles } from './source-files.js';
 import { buildNative } from './native-build.js';
 import { colorize, ConsoleColor, durationSuffix, formatBytes, formatErrors, formatSummary, LiveRenderer } from './console-output.js';
 
@@ -34,31 +35,93 @@ interface NativeBuildTarget {
 	machine: NativeMachine;
 }
 
-/**
- * Prüft das Projekt einmal und baut dann jedes Ziel in seinen Ausgabeordner.
- */
-export function compileProject(
-	entryFilePath: string,
-	targets: BuildTarget[],
-	checkOnly: boolean = false,
-	checkAssertions: boolean = false,
-	// Hinweise mit ausgeben (--hints), sonst sieht sie nur der Editor.
-	hints: boolean = false,
-): void {
-	const startTime = performance.now();
-	// Bei checkOnly entsteht kein Output, also auch nichts aufzuräumen.
-	const builtTargets = checkOnly
-		? []
-		: targets;
-	const renderer = new LiveRenderer();
-	renderer.start(entryFilePath);
-	//#region 1. cleanup out
-	builtTargets.forEach(target => {
-		rmSync(target.outputFolderPath, { recursive: true, force: true });
-	});
-	//#endregion 1. cleanup out
+/** Ein Ordner mit einer jul-config.yaml. Die Pfade sind relativ zum Arbeitsverzeichnis aufgelöst. */
+export type Project = Program | LibraryProject;
 
-	//#region 2. load
+interface ProjectBase {
+	configFilePath: string;
+	rootFolder: string;
+}
+
+export interface Program extends ProjectBase {
+	type: 'program';
+	entryFilePath: string;
+	targets: BuildTarget[];
+	checkAssertions: boolean;
+}
+
+/** Quelltext für andere Projekte, prüfen und testen lässt er sich auch allein. */
+export interface LibraryProject extends ProjectBase {
+	type: 'library';
+	targets: LibraryTarget[];
+}
+
+/** Eine Plattform, für die es die Bibliothek gibt. Gebaut wird dafür erst im Projekt, das sie verwendet. */
+export interface LibraryTarget {
+	platform: Platform;
+}
+
+/** Die Ordner, in denen jul baut. Dort liegt kein Quelltext. */
+export function getOutputFolderPaths(project: Project): string[] {
+	return project.type === 'program'
+		? project.targets.map(target => target.outputFolderPath)
+		: [];
+}
+
+/**
+ * Prüft ein Programm vom Einstieg aus, eine Bibliothek ganz, ohne *.test.jul.
+ */
+export function checkProject(
+	project: Project,
+	hints: boolean,
+): void {
+	const renderer = new LiveRenderer();
+	const { hasError, summary, startTime } = project.type === 'program'
+		? loadProject(project, [project.entryFilePath], hints, renderer)
+		: loadProject(
+			project,
+			findJulFiles(project.rootFolder, []).filter(filePath => !isTestFilePath(filePath)),
+			hints,
+			renderer);
+	if (hasError) {
+		finishFailedCompiling(renderer, summary, startTime);
+		return;
+	}
+	renderer.finish([`${colorize('check finished successfully', ConsoleColor.green)} ${summary} ${durationSuffix(startTime)}`]);
+}
+
+function finishFailedCompiling(renderer: LiveRenderer, summary: string, startTime: number): void {
+	renderer.finish([`${colorize('compiling failed', ConsoleColor.lightRed)} ${summary} ${durationSuffix(startTime)}`]);
+	process.exitCode = 1;
+}
+
+interface LoadedProject {
+	documents: ParsedDocuments;
+	host: ProjectHost;
+	hasError: boolean;
+	hasProjectError: boolean;
+	summary: string;
+	startTime: number;
+}
+
+/**
+ * Lädt und prüft die Dateien samt Abhängigkeiten und gibt die Fehler aus.
+ */
+function loadProject(
+	project: Project,
+	entryFilePaths: string[],
+	// Hinweise mit ausgeben (--hints), sonst sieht sie nur der Editor.
+	hints: boolean,
+	renderer: LiveRenderer,
+): LoadedProject {
+	const startTime = performance.now();
+	if (project.type === 'program') {
+		renderer.start(project.entryFilePath);
+	}
+	else {
+		renderer.start(String(entryFilePaths.length), 'library files');
+	}
+	//#region load
 	// Parst und checkt alle Dateien samt Abhängigkeiten, jede Endung - derselbe Weg wie im
 	// Language Server (project-loader.ts). Der Host cacht die gelesenen Texte, Fehlerausgabe und
 	// Emit bekommen sie von dort, ohne erneut zu lesen.
@@ -67,39 +130,50 @@ export function compileProject(
 	// "compiling" und "bundling" vorbehalten), sondern nur die Detailanzeige neben dem laufenden
 	// Schritt.
 	const host: ProjectHost = {
-		...createFileSystemHost({ reportBranchingFallback: hints, platforms: getPlatforms(targets) }),
+		...createFileSystemHost({ reportBranchingFallback: hints }),
+		...createConfigHost(project.configFilePath, getPlatforms(project.targets)),
 		onParsed: parsed => renderer.updateDetail(parsed.filePath),
 		// Der Checker blockiert den Event-Loop, der Frame-Timer kommt währenddessen nicht dran.
 		onProgress: () => renderer.tick(),
 	};
 	const documents: ParsedDocuments = {};
-	const entry = loadFile(entryFilePath, documents, host);
-	//#endregion 2. load
+	const notFoundPaths = entryFilePaths.filter(filePath => loadFile(filePath, documents, host) === 'notFound');
+	//#endregion load
+	const { hasError, summary } = reportErrors(documents, getNotFoundErrors(notFoundPaths), host, renderer, [], hints);
+	return {
+		documents: documents,
+		host: host,
+		hasError: hasError,
+		hasProjectError: notFoundPaths.length > 0,
+		summary: summary,
+		startTime: startTime,
+	};
+}
 
-	//#region 3. report errors
-	const projectErrors = getNotFoundErrors(entry === 'notFound' ? [entryFilePath] : []);
-	const { hasError, summary } = reportErrors(documents, projectErrors, host, renderer, [], hints);
+/**
+ * Prüft das Programm einmal und baut dann jedes Ziel in seinen Ausgabeordner.
+ */
+export function buildProgram(program: Program, hints: boolean): void {
+	const { entryFilePath, targets, checkAssertions } = program;
+	targets.forEach(target => {
+		rmSync(target.outputFolderPath, { recursive: true, force: true });
+	});
+	const renderer = new LiveRenderer();
+	const { documents, host, hasError, hasProjectError, summary, startTime } = loadProject(program, [entryFilePath], hints, renderer);
 	// Fehler im Code halten den Build nicht auf, das Ergebnis tut an der Fehlerstelle irgendetwas.
 	// Projektfehler schon: Ohne Einstieg gibt es nichts zu bauen. Ebenso Fehler mit blocksBuild
 	// (zyklischer Import, nicht auflösbarer Import in fremdem Code).
-	if (hasError
-		&& (checkOnly || projectErrors.length || hasBuildBlockingError(documents))) {
-		renderer.finish([`${colorize('compiling failed', ConsoleColor.lightRed)} ${summary} ${durationSuffix(startTime)}`]);
-		process.exitCode = 1;
+	if (hasProjectError || hasBuildBlockingError(documents)) {
+		finishFailedCompiling(renderer, summary, startTime);
 		return;
 	}
-	if (checkOnly) {
-		renderer.finish([`${colorize('check finished successfully', ConsoleColor.green)} ${summary} ${durationSuffix(startTime)}`]);
-		return;
-	}
-	//#endregion 3. report errors
 
-	//#region 4. build targets
+	//#region build targets
 	// Pfad und Größe je Bundle, damit ein unerwartet großes Bundle (z.B. ein versehentlich
 	// mitgebündelter Import) sofort auffällt.
 	const outputLines: string[] = [];
 	const runtime = readRuntimeSource(runtimeSourcePath);
-	for (const target of builtTargets) {
+	for (const target of targets) {
 		if (target.platform === 'native' && hasError) {
 			// Anders als in JS wird aus einem falschen Typ dort ein falscher Speicherzugriff.
 			outputLines.push(`${relative(process.cwd(), target.outputFolderPath)}  ${colorize('not built, platform native needs code without errors', ConsoleColor.lightRed)}`);
@@ -124,13 +198,13 @@ export function compileProject(
 			: colorize('build finished successfully', ConsoleColor.green)} ${summary} ${durationSuffix(startTime)}`,
 		...outputLines,
 	]);
-	//#endregion 4. build targets
+	//#endregion build targets
 }
 
 /**
  * Jede Plattform der Ziele einmal.
  */
-export function getPlatforms(targets: BuildTarget[]): Platform[] {
+export function getPlatforms(targets: readonly LibraryTarget[]): Platform[] {
 	return [...new Set(targets.map(target => target.platform))];
 }
 

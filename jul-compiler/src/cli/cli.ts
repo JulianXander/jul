@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import { dirname, join } from 'path';
-import { BuildTarget, compileProject } from './build.js';
+import { buildProgram, BuildTarget, checkProject, getOutputFolderPaths, Project } from './build.js';
 import { parseCaseCount, parseSeed, testProject } from './test-runner.js';
 import { listTodos } from './todo.js';
-import { JulCompilerConfiguration, parseConfig } from './config.js';
+import { isLibraryConfiguration, parseConfig } from './config.js';
 import { executingDirectory, readTextFile } from '../node-util.js';
 
 interface PackageJson {
@@ -13,11 +13,7 @@ interface PackageJson {
 /**
  * Liest und validiert die jul-config.yaml. Die Ordner sind bereits relativ zum Config-Ordner aufgelöst.
  */
-function loadConfig(configPathOption: string | undefined): {
-	rootFolder: string;
-	targets: BuildTarget[];
-	config: JulCompilerConfiguration;
-} {
+function loadProjectConfig(configPathOption: string | undefined): Project {
 	const configFilePath = configPathOption ?? 'jul-config.yaml';
 	let configYaml: string;
 	try {
@@ -31,15 +27,26 @@ function loadConfig(configPathOption: string | undefined): {
 	}
 	const config = parseConfig(configYaml);
 	const rootFolder = dirname(configFilePath);
+	if (isLibraryConfiguration(config)) {
+		return {
+			type: 'library',
+			configFilePath: configFilePath,
+			rootFolder: rootFolder,
+			targets: config.platforms.map(platform => ({ platform: platform })),
+		};
+	}
 	return {
+		type: 'program',
+		configFilePath: configFilePath,
 		rootFolder: rootFolder,
+		entryFilePath: join(rootFolder, config.entryFilePath),
 		targets: config.targets.map((target): BuildTarget => {
 			const outputFolderPath = join(rootFolder, target.outputFolder);
 			return target.platform === 'native'
 				? { platform: target.platform, outputFolderPath: outputFolderPath, machine: target }
 				: { platform: target.platform, outputFolderPath: outputFolderPath, cli: target.cli ?? false };
 		}),
-		config: config,
+		checkAssertions: config.checkAssertions ?? false,
 	};
 }
 
@@ -179,17 +186,16 @@ try {
 			: `${commandText} takes no options: ${unexpectedOptions.join(', ')}.`);
 	}
 	switch (command) {
-		case undefined:
-		// Nur parsen und checken, kein Emit/Bundle - siehe checkOnly in build.ts.
+		case undefined: {
+			const project = loadProjectConfig(optionValues['--config']?.[0]);
+			if (project.type === 'library') {
+				throw new Error(`${project.configFilePath} configures a library. There is nothing to build, the project that uses it builds it. Use jul check or jul test.`);
+			}
+			buildProgram(project, !!optionValues['--hints']);
+			break;
+		}
 		case 'check': {
-			const { rootFolder, targets, config } = loadConfig(optionValues['--config']?.[0]);
-			compileProject(
-				join(rootFolder, config.entryFilePath),
-				targets,
-				command === 'check',
-				config.checkAssertions ?? false,
-				!!optionValues['--hints'],
-			);
+			checkProject(loadProjectConfig(optionValues['--config']?.[0]), !!optionValues['--hints']);
 			break;
 		}
 		case 'test': {
@@ -197,8 +203,7 @@ try {
 			const seed = seedText === undefined ? undefined : parseSeed(seedText);
 			const caseCountText = optionValues['--cases']?.[0];
 			const caseCount = caseCountText === undefined ? undefined : parseCaseCount(caseCountText);
-			const { rootFolder, targets } = loadConfig(optionValues['--config']?.[0]);
-			await testProject(rootFolder, targets, {
+			await testProject(loadProjectConfig(optionValues['--config']?.[0]), {
 				files: optionValues['--file'],
 				names: optionValues['--name'],
 				reportPath: optionValues['--report']?.[0],
@@ -210,8 +215,8 @@ try {
 			break;
 		}
 		case 'todo': {
-			const { rootFolder, targets } = loadConfig(optionValues['--config']?.[0]);
-			listTodos(rootFolder, targets.map(target => target.outputFolderPath));
+			const project = loadProjectConfig(optionValues['--config']?.[0]);
+			listTodos(project.rootFolder, getOutputFolderPaths(project));
 			break;
 		}
 		case 'help': {

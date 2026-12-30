@@ -51,7 +51,7 @@ export interface ParsedFile {
 	imports?: JulImport[];
 	/**
 	 * Nur bei .jul, vom project-loader beim Laden gesetzt: der Pfad im Import → die Datei. Nur er löst Pfade
-	 * auf, alle anderen lesen das Ergebnis hier.
+	 * auf, alle anderen lesen das Ergebnis hier. Ohne Eintrag gibt es die Bibliothek nicht, das steht in importErrors.
 	 */
 	importedFilePaths?: ReadonlyMap<string, string>;
 	/**
@@ -60,13 +60,13 @@ export interface ParsedFile {
 	 */
 	foreignImports?: ForeignImport[];
 	/**
-	 * Nur bei .ts/.js, vom project-loader beim Laden gesetzt: Importe, die sich für eine Plattform
-	 * nicht auflösen oder nicht bündeln lassen.
+	 * Vom project-loader beim Laden gesetzt. Bei .jul: Importe aus einer Bibliothek, die es nicht oder nicht für jedes
+	 * Ziel gibt. Bei .ts/.js: Importe, die sich für eine Plattform nicht auflösen oder nicht bündeln lassen.
 	 */
-	foreignImportErrors?: CompilerError[];
+	importErrors?: CompilerError[];
 	/**
 	 * Wird vom project-loader gesetzt, bei jedem Laden und Recheck neu: Abhängigkeiten, die es nicht
-	 * gibt (fileNotFound), dazu foreignImportErrors. Kein Parse-Fehler, weil sich das ändert, ohne
+	 * gibt (fileNotFound), dazu importErrors. Kein Parse-Fehler, weil sich das ändert, ohne
 	 * dass die Datei sich ändert.
 	 */
 	loadErrors?: CompilerError[];

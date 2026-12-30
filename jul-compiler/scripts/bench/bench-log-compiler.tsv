@@ -1104,3 +1104,7 @@
 2026-12-30 16:20:04	0bcb08c3+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1816.93	1872.11	1872.11	Importpfade löst nur noch der Loader auf
 2026-12-30 16:20:04	0bcb08c3+	-	ADV-DEV-56627	yugioh	parse	10	121.76	135.60	135.60	Importpfade löst nur noch der Loader auf
 2026-12-30 16:20:04	0bcb08c3+	-	ADV-DEV-56627	yugioh	emit	10	115.26	124.87	124.87	Importpfade löst nur noch der Loader auf
+2026-12-30 16:36:42	c1a24266+	-	ADV-DEV-56627	yugioh	parse+check	1	35770.25	35770.25	35770.25	Importe aus Bibliotheken über die jul-config.yaml
+2026-12-30 16:36:42	c1a24266+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1956.47	2105.07	2105.07	Importe aus Bibliotheken über die jul-config.yaml
+2026-12-30 16:36:42	c1a24266+	-	ADV-DEV-56627	yugioh	parse	10	132.61	136.12	136.12	Importe aus Bibliotheken über die jul-config.yaml
+2026-12-30 16:36:42	c1a24266+	-	ADV-DEV-56627	yugioh	emit	10	122.82	131.76	131.76	Importe aus Bibliotheken über die jul-config.yaml

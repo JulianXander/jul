@@ -4372,16 +4372,18 @@ function getReturnTypeFromFunctionCall(
 						: builtinAny;
 				}
 				const importedPath = checkContext.importedFilePaths?.get(path);
+				// Der Loader hat den Import schon gemeldet. Ohne importedFilePaths lief er nicht (Tests).
+				const importFailed = importedPath === undefined
+					? !!checkContext.importedFilePaths
+					: !!checkContext.failedImports?.has(importedPath);
 				const importedDocument = importedPath === undefined
 					? undefined
 					: parsedDocuments[importedPath];
 				const declaredType = getImportTypeArgument(callArgsType);
 				if (!declaredType) {
-					// Der Loader hat den Import schon gemeldet, einen Typ gibt es nicht. In einem Zyklus kann
-					// die Datei trotzdem geprüft sein, dann gilt ihr Typ.
-					if (!importedDocument?.checked
-						&& importedPath !== undefined
-						&& checkContext.failedImports?.has(importedPath)) {
+					// In einem Zyklus kann die Datei trotzdem geprüft sein, dann gilt ihr Typ.
+					if (importFailed
+						&& !importedDocument?.checked) {
 						return builtinInvalid;
 					}
 					return importedDocument?.untyped

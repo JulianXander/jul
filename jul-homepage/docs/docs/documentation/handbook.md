@@ -547,6 +547,36 @@ Eine `.json`- oder `.yaml`-Datei hat genau einen Wert. Die Zahlen darin sind exa
 kein Float, und ein Integer hat beliebig viele Stellen. `null`, eine leere Liste und ein leeres Objekt sind Empty.
 YAML wird nach Version 1.2 gelesen, ein Datum ist dort ein Text.
 
+### Bibliotheken
+Eine Bibliothek ist ein Ordner mit Quelltext und einer eigenen `jul-config.yaml`. Statt `entryFilePath` und `targets`
+steht dort unter `platforms`, für welche Plattformen es sie gibt:
+```yaml
+platforms: [node, browser]
+```
+Ein Projekt nennt seine Bibliotheken unter `dependencies`, jede mit einem Namen und ihrem Ordner, relativ zur Config:
+```yaml
+entryFilePath: src/main.jul
+targets:
+  - platform: node
+    outputFolder: out
+dependencies:
+  cards:
+    path: ../card-library
+```
+Im Import steht der Name, dahinter nach einem Doppelpunkt der Pfad in der Bibliothek:
+```
+(shuffle Deck) = import(§cards:src/deck.jul§)
+```
+Importieren lässt sich jede Datei der Bibliothek, mit denselben Regeln wie bei eigenen Dateien. Der Compiler des Projekts prüft
+und übersetzt sie mit.
+
+Eine Bibliothek kann unter `dependencies` selbst Bibliotheken nennen. Ein Name gilt nur in dem Projekt oder der Bibliothek, in
+deren `jul-config.yaml` er steht. Ein unbekannter Name ist ein Fehler ([JUL3190](error-codes#jul3190)), ebenso ein Import aus einer
+Bibliothek, die es für ein Ziel des Projekts nicht gibt ([JUL3191](error-codes#jul3191)).
+
+Im Ordner der Bibliothek prüft `jul check` alle ihre `*.jul` außer den `*.test.jul`, und `jul test` führt ihre Tests aus. Gebaut wird sie nur
+im Projekt, `jul` endet dort mit einem Fehler.
+
 ### TypeScript und JavaScript
 Eine Funktion aus einer `.ts`-Datei hat in Jul den Typ ihrer Signatur. Der Compiler übernimmt die
 Signatur, prüft aber weder den Rumpf noch die Werte, die zur Laufzeit zurückkommen. Stimmt die

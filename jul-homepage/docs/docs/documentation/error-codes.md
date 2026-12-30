@@ -1711,6 +1711,28 @@ name = toLowerCase(§JUL§)    # Fehler beim Bauen für platform: native
 log(name)
 ```
 
+### JUL3190 — Bibliothek nicht gefunden {#jul3190}
+
+`semantic` · `error` · `Unknown library '…'. Add it to dependencies in the jul-config.yaml.` oder `Library '…' can not be used. …`
+
+Der Name vor dem Doppelpunkt im Import steht nicht unter `dependencies` in der `jul-config.yaml`, oder der Ordner dort ist
+keine [Bibliothek](handbook#bibliotheken): Er hat keine eigene `jul-config.yaml`, eine ungültige oder die eines Programms.
+
+```jul
+(shuffle) = import(§cards:deck.jul§)    # Fehler ohne cards unter dependencies
+```
+
+### JUL3191 — Bibliothek nicht für jedes Ziel {#jul3191}
+
+`semantic` · `error` · `Library '…' is not available for platform …`
+
+Unter `targets` in der `jul-config.yaml` steht eine Plattform, die `platforms` der [Bibliothek](handbook#bibliotheken) nicht nennt.
+Bei `jul test` gehört `node` immer zu den Zielen.
+
+```jul
+(shuffle) = import(§cards:deck.jul§)    # Fehler bei platform: browser, wenn cards nur platforms: [node] hat
+```
+
 ---
 
 ## Namen und Gültigkeitsbereiche

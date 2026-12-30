@@ -1,7 +1,7 @@
 # Bibliotheken
 
 Angelegt am 30.12.2026. **Stand:** Entschieden ist, dass JUL Bibliotheken bekommt und dass sie nicht mit dem Compiler ausgeliefert werden.
-Schritt 1 ist gebaut. Anlass ist der native Weg: Tic-Tac-Toe und yugioh brauchen auf dem R36S dasselbe
+Schritt 1 und 2 sind gebaut. Anlass ist der native Weg: Tic-Tac-Toe und yugioh brauchen auf dem R36S dasselbe
 für Bild, Ton und Tasten ([r36s-target.md](r36s-target.md), Schritt 7).
 
 ## Entschieden
@@ -93,14 +93,15 @@ C nicht möglich, dort gibt es jeden Namen einmal.
 - **Einen Importpfad löst nur noch eine Stelle auf** (erledigt, `importedFilePaths`). Vorher setzten ihn Parser, Referenzindex, JS-Emitter und nativer Emitter je selbst aus Ordner und Pfad
   zusammen. Ein Name braucht die Konfiguration, und die kennt der Parser nicht. Der Parser liefert, was dasteht, der Loader macht
   daraus die Datei, alle anderen lesen sein Ergebnis.
-- **Die Ziele kommen vom Projekt, das baut,** nicht von der `jul-config.yaml`, die einer Datei am nächsten liegt.
-- **Language Server:** Vervollständigung der Namen, Sprung in die Bibliothek, Auto-Import mit dem Namen statt mit einem Pfad.
-- `jul check` und `jul test` in der Bibliothek selbst funktionieren wie in einem Projekt, `jul` baut dort nichts.
+- **Die Ziele kommen vom Projekt, das baut,** nicht von der `jul-config.yaml`, die einer Datei am nächsten liegt (erledigt). In der Bibliothek
+  gelten davon nur die, für die es sie gibt, die übrigen meldet der Import. Der Editor prüft eine Bibliothek für alle ihre `platforms`.
+- **Language Server:** Vervollständigung der Namen, Sprung in die Bibliothek, Auto-Import mit dem Namen statt mit einem Pfad (erledigt).
+- `jul check` und `jul test` in der Bibliothek selbst funktionieren wie in einem Projekt, `jul` baut dort nichts (erledigt).
 
 ## Schritte
 
 1. Auflösung der Importpfade an eine Stelle ziehen, ohne Änderung am Verhalten (erledigt).
-2. `platforms` und `dependencies` mit `path`, Import über den Namen, Fehlermeldungen, Language Server, Handbuch.
+2. `platforms` und `dependencies` mit `path`, Import über den Namen, Fehlermeldungen, Language Server, Handbuch (erledigt).
 3. `nativeLibraries` und die Anmeldung in der Ereignisschleife. Danach geht es im Plan für den R36S mit `jul-window` weiter.
 4. Nur Erreichbares übersetzen, erst nativ, dann JS.
 5. `git` mit `commit`. Erst danach muss JUL für `jul-window` nicht mehr neben yugioh liegen.

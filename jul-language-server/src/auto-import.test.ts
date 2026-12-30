@@ -4,7 +4,7 @@ import { ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
 import { ReferenceIndex } from 'jul-compiler/out/checker/reference-index.js';
 import { errorInfos } from 'jul-compiler/out/compiler-errors.js';
 import { parseCode } from 'jul-compiler/out/parser/parser.js';
-import { createInMemoryHost, loadFile } from 'jul-compiler/out/project/project-loader.js';
+import { createInMemoryHost, Library, loadFile } from 'jul-compiler/out/project/project-loader.js';
 import { ParsedFile } from 'jul-compiler/out/syntax-tree.js';
 import { reportAtCaller } from 'jul-compiler/src/test-util.js';
 import { TextEdit } from 'vscode-languageserver-types';
@@ -211,7 +211,7 @@ describe('findImportCandidates', () => {
 			'zzz.jul': 'cardEffects = 2\n',
 			'aaa.jul': 'cardEffects = 1\n',
 		});
-		const candidates = findImportCandidates('cardEffects', mainPath, documents);
+		const candidates = findImportCandidates('cardEffects', mainPath, documents, new Map());
 		expect(candidates.map(candidate => candidate.importPath)).to.deep.equal([
 			'./aaa.jul',
 			'./zzz.jul',
@@ -220,7 +220,7 @@ describe('findImportCandidates', () => {
 
 	it('schlägt die eigene Datei nicht vor', () => {
 		const documents = parseAll({ 'main.jul': 'cardEffects = 1\n' });
-		expect(findImportCandidates('cardEffects', mainPath, documents)).to.deep.equal([]);
+		expect(findImportCandidates('cardEffects', mainPath, documents, new Map())).to.deep.equal([]);
 	});
 
 	it('schlägt json und yaml nicht vor', () => {
@@ -228,7 +228,7 @@ describe('findImportCandidates', () => {
 			'main.jul': 'x = cardEffects\n',
 			'data.json': '{"cardEffects": 1}',
 		});
-		expect(findImportCandidates('cardEffects', mainPath, documents)).to.deep.equal([]);
+		expect(findImportCandidates('cardEffects', mainPath, documents, new Map())).to.deep.equal([]);
 	});
 
 	it('schlägt nur die definierende Datei vor, nicht eine importierende', () => {
@@ -237,7 +237,7 @@ describe('findImportCandidates', () => {
 			'source.jul': 'cardEffects = 1\n',
 			'reexport.jul': '(cardEffects) = import(§./source.jul§)\n',
 		});
-		const candidates = findImportCandidates('cardEffects', mainPath, documents);
+		const candidates = findImportCandidates('cardEffects', mainPath, documents, new Map());
 		expect(candidates.map(candidate => candidate.importPath)).to.deep.equal([
 			'./source.jul',
 		]);
@@ -249,6 +249,24 @@ describe('findImportCandidates', () => {
 			'source.jul': 'cardEffects = 1\n',
 			'reexport.jul': '(effects = cardEffects) = import(§./source.jul§)\n',
 		});
-		expect(findImportCandidates('effects', mainPath, documents)).to.deep.equal([]);
+		expect(findImportCandidates('effects', mainPath, documents, new Map())).to.deep.equal([]);
+	});
+
+	it('schlägt eine Datei einer Bibliothek mit deren Namen vor', () => {
+		const documents = parseAll({
+			'main.jul': 'x = cardEffects\n',
+			'own.jul': 'cardEffects = 1\n',
+			'cards/src/effects.jul': 'cardEffects = 1\n',
+			'cards-old/effects.jul': 'cardEffects = 1\n',
+		});
+		const candidates = findImportCandidates('cardEffects', mainPath, documents, new Map<string, Library>([
+			['broken', { type: 'invalid', message: '' }],
+			['cards', { type: 'library', folder: join(folder, 'cards'), platforms: ['node'] }],
+		]));
+		expect(candidates.map(candidate => candidate.importPath)).to.deep.equal([
+			'./cards-old/effects.jul',
+			'./own.jul',
+			'cards:src/effects.jul',
+		]);
 	});
 });

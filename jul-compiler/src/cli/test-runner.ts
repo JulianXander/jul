@@ -7,7 +7,7 @@ import { collapseStack } from '../testing/stack-text.js';
 import { ParsedDocuments } from '../checker/checker.js';
 import { CompilerError, ErrorCode, errorInfos, Positioned } from '../compiler-errors.js';
 import { hasBuildBlockingError } from '../project/project-loader.js';
-import { BuildTarget, formatBundleErrors, getNotFoundErrors, ProjectError, reportErrors } from './build.js';
+import { formatBundleErrors, getNotFoundErrors, getOutputFolderPaths, Project, ProjectError, reportErrors } from './build.js';
 import { colorize, ConsoleColor, durationSuffix, LiveRenderer, pluralize } from './console-output.js';
 import { findTestFiles } from './source-files.js';
 import { bundleTests, errorCodesDecidedByRun, loadCoveredFiles, loadTestDocuments, readTestRuntimes, runTestBundle } from './test-bundle.js';
@@ -67,22 +67,22 @@ function parseWholeNumber(optionName: string, text: string, min: number, expecte
 }
 
 /**
- * Checkt alle *.test.jul unterhalb von rootFolder samt ihrer Importe, bündelt sie im Testmodus
+ * Checkt alle *.test.jul unterhalb des Projektordners samt ihrer Importe, bündelt sie im Testmodus
  * und führt die Tests im laufenden Prozess aus (test-bundle.ts). Hier stehen Auswahl der Testdateien,
  * Ausgabe, Report und Exit-Code.
  */
 export async function testProject(
-	rootFolder: string,
-	// Die Ausgabeordner bleiben bei der Suche nach Tests außen vor.
-	targets: BuildTarget[],
+	project: Project,
 	{ files, names, reportPath, coverage = false, seed, caseCount, hints = false }: TestProjectOptions = {},
 ): Promise<void> {
 	const startTime = performance.now();
+	const { rootFolder } = project;
 	const renderer = new LiveRenderer();
 	const writeReport = reportPath
 		? createTestReport(reportPath)
 		: () => { };
-	const outputFolderPaths = targets.map(target => target.outputFolderPath);
+	// Bleiben bei der Suche nach Tests außen vor.
+	const outputFolderPaths = getOutputFolderPaths(project);
 	const allTestFilePaths = findTestFiles(rootFolder, outputFolderPaths);
 	let testFilePaths = allTestFilePaths;
 	if (files) {
@@ -98,7 +98,8 @@ export async function testProject(
 
 	//#region load
 	renderer.startStep('compiling');
-	const testDocuments = loadTestDocuments(testFilePaths, targets, {
+	const testDocuments = loadTestDocuments(testFilePaths, project.targets, {
+		configFilePath: project.configFilePath,
 		hints: hints,
 		onParsed: parsed => renderer.updateDetail(parsed.filePath),
 		onProgress: () => renderer.tick(),

@@ -333,6 +333,15 @@ export enum ErrorCode {
 	 * Richtiger Code, den der Compiler für native noch nicht übersetzen kann. Meldet erst der Build für dieses Ziel.
 	 */
 	unsupportedOnNative = 3189,
+	/**
+	 * Der Import nennt eine Bibliothek, die nicht unter dependencies in der jul-config.yaml steht oder deren Ordner
+	 * keine Bibliothek ist.
+	 */
+	libraryNotFound = 3190,
+	/**
+	 * Es gibt die Bibliothek nicht für jedes Ziel des Projekts (platforms in ihrer jul-config.yaml).
+	 */
+	libraryNotAvailable = 3191,
 	//#endregion 3100 Import und Modulauflösung
 
 	//#region 3200 Namensauflösung und Scopes
@@ -591,6 +600,8 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.foreignCodeOnNative]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.implementationMismatch]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.unsupportedOnNative]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.libraryNotFound]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.libraryNotAvailable]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.alreadyDefined]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.notDefined]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.usedBeforeDefined]: { type: 'semantic', severity: 'error' },

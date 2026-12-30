@@ -372,7 +372,7 @@ export class LiveRenderer {
 	private animationFinished = false;
 	private frameHeight = 0;
 
-	start(entry: string, kind: 'entry file' | 'test files' = 'entry file'): void {
+	start(entry: string, kind: 'entry file' | 'library files' | 'test files' = 'entry file'): void {
 		this.entryLine = `${kind}: ${entry}`;
 		if (!this.isTty) {
 			console.log(`Compiler started with ${kind} ${entry} ...`);

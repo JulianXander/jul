@@ -4,10 +4,10 @@ import { getTestPlatforms, runTestBundle } from './test-bundle.js';
 
 describe('getTestPlatforms', () => {
 	it('node ist immer dabei', () => {
-		expect(getTestPlatforms([{ platform: 'browser', outputFolderPath: 'out', cli: false }])).to.deep.equal(['browser', 'node']);
+		expect(getTestPlatforms([{ platform: 'browser' }])).to.deep.equal(['browser', 'node']);
 	});
 	it('node nur einmal', () => {
-		expect(getTestPlatforms([{ platform: 'node', outputFolderPath: 'out', cli: false }])).to.deep.equal(['node']);
+		expect(getTestPlatforms([{ platform: 'node' }])).to.deep.equal(['node']);
 	});
 });
 

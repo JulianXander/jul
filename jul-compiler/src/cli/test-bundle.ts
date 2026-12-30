@@ -10,7 +10,8 @@ import { executingDirectory } from '../node-util.js';
 import { createFileSystemHost } from '../project/node-host.js';
 import { loadFile, ProjectHost } from '../project/project-loader.js';
 import { isTestFilePath, Platform } from '../util.js';
-import { BuildTarget, getPlatforms, readRuntimeSource, runtimeSourcePath } from './build.js';
+import { getPlatforms, LibraryTarget, readRuntimeSource, runtimeSourcePath } from './build.js';
+import { createConfigHost } from './config.js';
 import { findJulFiles } from './source-files.js';
 
 /*
@@ -41,16 +42,19 @@ export interface TestDocuments {
 export function loadTestDocuments(
 	testFilePaths: string[],
 	// Die Tests laufen unter Node, die Importe in .ts/.js werden aber für alle Ziele geprüft wie im Build.
-	targets: BuildTarget[],
-	{ hints, sources, ...callbacks }: {
+	targets: readonly LibraryTarget[],
+	{ configFilePath, hints, sources, ...callbacks }: {
+		/** Die Config des Projekts. Ohne Angabe gilt die nächste jul-config.yaml, eine anders benannte (--config) bleibt dann außen vor. */
+		configFilePath?: string;
 		hints: boolean;
 		/** Diese Texte statt der Dateien auf der Platte, soweit vorhanden */
 		sources?: ReadonlyMap<string, string>;
 	} & Pick<ProjectHost, 'onParsed' | 'onProgress'>,
 ): TestDocuments {
-	const fileSystemHost = createFileSystemHost({ reportBranchingFallback: hints, platforms: getTestPlatforms(targets) });
+	const fileSystemHost = createFileSystemHost({ reportBranchingFallback: hints });
 	const host: ProjectHost = {
 		...fileSystemHost,
+		...createConfigHost(configFilePath, getTestPlatforms(targets)),
 		readSource: filePath => {
 			const code = sources?.get(filePath);
 			return code === undefined
@@ -68,7 +72,7 @@ export function loadTestDocuments(
  * Die Ziele des Projekts und immer node, weil die Tests dort laufen: Auch ein Projekt nur für den Browser oder nur für
  * native braucht dafür die Implementierungen zu native.
  */
-export function getTestPlatforms(targets: BuildTarget[]): Platform[] {
+export function getTestPlatforms(targets: readonly LibraryTarget[]): Platform[] {
 	return [...new Set<Platform>([...getPlatforms(targets), 'node'])];
 }
 

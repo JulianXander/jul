@@ -90,7 +90,7 @@ Ordner der Phasen, in Reihenfolge:
 | Phase | Ordner | Zuständigkeit |
 |---|---|---|
 | 1 | `parser/` | Quelltext → Syntaxbaum. JUL zeilen- und einrückungsbasiert, dazu `.json`, `.yaml`, `.ts` und `.js` in denselben Baum. Aus `.json` und `.yaml` entsteht zuerst ein Wert (`ParsedFile.data`), den die Backends ohne Umweg über den Baum ausgeben. Anweisungen in Kommentaren (`#ignore`). |
-| 2 | `project/` | Laden eines Projekts: `loadFile`/`recheckFile`, Auflösen von Importen (`module-resolver.ts`), Neuprüfen der Importeure einer geänderten Datei (`stale-files.ts`, `replace-source.ts`), der `ProjectHost` als einziger Zugang zu Dateien. `node-host.ts` ist der Host fürs Dateisystem, `createInMemoryHost` der für Tests und Browser. |
+| 2 | `project/` | Laden eines Projekts: `loadFile`/`recheckFile`, Auflösen von Importen (`module-resolver.ts`), Neuprüfen der Importeure einer geänderten Datei (`stale-files.ts`, `replace-source.ts`), der `ProjectHost` als einziger Zugang zu Dateien und zu dem, was der Loader aus der `jul-config.yaml` braucht (Plattformen, Bibliotheken). `node-host.ts` ist der Host fürs Dateisystem, `createInMemoryHost` der für Tests und Browser. |
 | 3 | `checker/` | Typprüfung und alles, was dafür am Typ hängt: Typalgebra, Branch-Dispatch, Constant Folding, Stream-Lebensdauer, Regex-Analyse, Referenzindex für den Language Server. |
 | 4 | `lowering/` | Syntaxbaum + `CheckResult` → Zwischendarstellung (`ir.ts`), in der die Sprachlogik für jedes Backend schon entschieden ist, dazu der Durchgang, der jeden Typwechsel sichtbar macht (`insert-conversions.ts`), und der Prüfer (`verify-ir.ts`), der nur in Tests und Fuzzer läuft. |
 | 5, 6 | `emitter/` | Je Backend ein Unterordner. `js/`: Zwischendarstellung → JS (`ir-to-js.ts`), der Weg dorthin je Modul (`emitter.ts`, `emit-file.ts`), Bündeln samt Importen fremder Module (`bundler.ts`). `c/`: Zwischendarstellung → C (`ir-to-c.ts`), das ganze Programm (`native-program.ts`), Datendateien (`data-to-c.ts`), die Darstellung der Werte nach ihrem Typ (`value-representation.ts`). |
@@ -103,7 +103,7 @@ Ordner der Phasen, in Reihenfolge:
 | `testing/` | Bausteine für `jul test`, die auch im Browser laufen: Coverage, Stack-Positionen. |
 | `mutation/` | Sucht im geprüften Syntaxbaum die Stellen für den Mutationstest von JUL-Projekten und ändert den Quelltext. Ermittelt aus den Zählern der Coverage, welche Tests eine Stelle erreichen. |
 | `formatter/` | Formatieren von Klammerlisten, genutzt vom Language Server. |
-| `cli/` | Befehle `jul`, `jul check`, `jul test`, `jul todo`: Config, Build, Testlauf, Konsolenausgabe. |
+| `cli/` | Befehle `jul`, `jul check`, `jul test`, `jul todo`: Config samt den Bibliotheken darin (`config.ts`, auch vom Language Server gelesen), Build, Testlauf, Konsolenausgabe. |
 
 Im Wurzelordner liegen Querschnittliches (`syntax-tree.ts`, `compiler-errors.ts`, `util.ts`,
 `path-util.ts`, `typescript-module.ts`), die Einstiege `browser.ts` (Playground) und `node-util.ts`.

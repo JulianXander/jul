@@ -23,6 +23,20 @@ import { createModuleResolver, ModuleResolver } from './module-resolver.js';
  */
 export const maxTypedFileSize = 1000000;
 
+/**
+ * Eine Bibliothek, wie sie ein Projekt oder eine andere Bibliothek unter dependencies in der jul-config.yaml nennt.
+ */
+export type Library =
+	| {
+		type: 'library';
+		/** Pfade darin entstehen mit join, wie bei Importen ohne Bibliothek. */
+		folder: string;
+		/** Wofür es die Bibliothek gibt */
+		platforms: readonly Platform[];
+	}
+	/** Der Ordner fehlt oder ist keine Bibliothek. */
+	| { type: 'invalid'; message: string; };
+
 export type SourceReadResult =
 	| { type: 'code'; code: string; }
 	| { type: 'notFound'; }
@@ -48,6 +62,11 @@ export interface ProjectHost extends CheckOptions {
 	 * Dann wird nichts aufgelöst und nichts mitgeladen.
 	 */
 	platforms(filePath: string): readonly Platform[];
+	/**
+	 * Die Bibliotheken, die die Datei importieren kann, unter dem Namen im Import. Je Datei, weil die Namen nur im
+	 * eigenen Projekt bzw. in der eigenen Bibliothek gelten.
+	 */
+	libraries(filePath: string): ReadonlyMap<string, Library>;
 	/**
 	 * Fehlt sie, gilt maxTypedFileSize. Nur für Tests, damit sie keine Megabyte-Quellen brauchen.
 	 */
@@ -129,7 +148,7 @@ function loadFileRecursive(
 		parsed.untyped = true;
 	}
 	if (parsed.imports) {
-		resolveImports(parsed, parsed.imports);
+		resolveImports(parsed, parsed.imports, host);
 	}
 	// Vor onParsed, damit der Language Server die Abhängigkeiten fremder Dateien mitbekommt.
 	if (parsed.foreignImports) {
@@ -160,17 +179,65 @@ export function recheckFile(file: ParsedFile, documents: ParsedDocuments, host: 
 	checkTypes(file, documents, host);
 }
 
-/** Der einzige Ort, an dem aus dem Pfad eines Imports in einer .jul-Datei die Datei wird. */
-function resolveImports(file: ParsedFile, imports: readonly JulImport[]): void {
+/**
+ * Zerlegt window:keys.jul in den Namen der Bibliothek und den Pfad darin, undefined bei einem Pfad ohne Bibliothek.
+ */
+export function splitLibraryImport(importPath: string): { libraryName: string; path: string; } | undefined {
+	const match = /^([^:/\\]+):(.*)$/.exec(importPath);
+	return match
+		? { libraryName: match[1]!, path: match[2]! }
+		: undefined;
+}
+
+/**
+ * Der einzige Ort, an dem aus dem Pfad eines Imports in einer .jul-Datei die Datei wird. Setzt importedFilePaths,
+ * dependencies und importErrors.
+ */
+function resolveImports(file: ParsedFile, imports: readonly JulImport[], host: ProjectHost): void {
 	const folder = dirname(file.filePath);
-	const importedFilePaths = new Map(imports.map(({ path }) => [path, join(folder, path)]));
+	const importedFilePaths = new Map<string, string>();
+	const dependencies: ImportedDependency[] = [];
+	const errors: CompilerError[] = [];
+	imports.forEach(({ path, source }) => {
+		const libraryImport = splitLibraryImport(path);
+		if (!libraryImport) {
+			const fullPath = join(folder, path);
+			importedFilePaths.set(path, fullPath);
+			dependencies.push({ fullPath: fullPath, source: source });
+			return;
+		}
+		const { libraryName } = libraryImport;
+		const library = host.libraries(file.filePath).get(libraryName);
+		if (library?.type !== 'library') {
+			errors.push({
+				code: ErrorCode.libraryNotFound,
+				message: library
+					? `Library '${libraryName}' can not be used. ${library.message}`
+					: `Unknown library '${libraryName}'. Add it to dependencies in the jul-config.yaml.`,
+				...source,
+			});
+			return;
+		}
+		const missingPlatforms = host.platforms(file.filePath).filter(platform => !library.platforms.includes(platform));
+		if (missingPlatforms.length) {
+			errors.push({
+				code: ErrorCode.libraryNotAvailable,
+				message: `Library '${libraryName}' is not available for platform ${missingPlatforms.join(', ')}`,
+				...source,
+			});
+		}
+		const fullPath = join(library.folder, libraryImport.path);
+		importedFilePaths.set(path, fullPath);
+		dependencies.push({ fullPath: fullPath, source: source });
+	});
 	file.importedFilePaths = importedFilePaths;
-	file.dependencies = imports.map(({ path, source }) => ({ fullPath: importedFilePaths.get(path)!, source: source }));
+	file.dependencies = dependencies;
+	file.importErrors = errors;
 }
 
 /**
  * Löst die Importe einer .ts/.js-Datei für jede Plattform auf, auf der sie läuft, und setzt dependencies und
- * foreignImportErrors. Einmal je Parse, nicht bei jedem Recheck: Ein Import, der sich nicht
+ * importErrors. Einmal je Parse, nicht bei jedem Recheck: Ein Import, der sich nicht
  * auflösen lässt, hat keinen Pfad, unter dem der Language Server von einer neuen Datei erführe.
  */
 function resolveForeignImports(file: ParsedFile, host: ProjectHost, resolver: ModuleResolver): void {
@@ -232,7 +299,7 @@ function resolveForeignImports(file: ParsedFile, host: ProjectHost, resolver: Mo
 		});
 	});
 	file.dependencies = dependencies;
-	file.foreignImportErrors = errors;
+	file.importErrors = errors;
 }
 
 //#region Implementierungen zu native
@@ -300,7 +367,7 @@ function loadDependencies(
 	resolver: ModuleResolver,
 	loading: Set<string>,
 ): void {
-	const loadErrors: CompilerError[] = [...file.foreignImportErrors ?? []];
+	const loadErrors: CompilerError[] = [...file.importErrors ?? []];
 	const failedImports = new Set<string>();
 	loading.add(file.filePath);
 	file.dependencies?.forEach(dependency => {
@@ -394,13 +461,14 @@ function findImportPath(from: string, to: string, documents: ParsedDocuments): s
 /**
  * Für Tests: Dateien im Speicher. Die Schlüssel mit join bilden, wie resolveImports die
  * Importpfade auflöst - sonst passen sie unter Windows nicht zusammen.
- */
-/**
  * Ohne platforms gibt es kein Ziel: Importe in .ts/.js werden nicht aufgelöst.
  */
 export function createInMemoryHost(
 	files: { [filePath: string]: string; },
-	{ platforms, ...checkOptions }: CheckOptions & { platforms?: readonly Platform[]; } = {},
+	{ platforms, libraries, ...checkOptions }: CheckOptions & {
+		platforms?: readonly Platform[];
+		libraries?: ProjectHost['libraries'];
+	} = {},
 ): ProjectHost {
 	return {
 		readSource: filePath => {
@@ -411,6 +479,7 @@ export function createInMemoryHost(
 		},
 		fileExists: filePath => Object.hasOwn(files, filePath),
 		platforms: () => platforms ?? [],
+		libraries: libraries ?? (() => new Map()),
 		...checkOptions,
 	};
 }
