@@ -8850,6 +8850,26 @@ outer = (tree: Tree) => () => [tree].map((value) => value)`)).to.equal('unknown'
 		expect(asFunctionType(type)?.purity).to.equal('pure');
 		expect(parsed.checked?.errors).to.deep.equal([]);
 	});
+	// In TypeScript ist das Verdecken erlaubt, und den Namen eines Parameters sieht JUL nur in der Signatur.
+	it('ein TypeScript-Parameter darf wie ein Name der core-lib heißen', () => {
+		const parsed = parseCode('export function fail(error: string): string { return error; }', 'imported.ts');
+		checkTypes(parsed, {});
+		expect(parsed.checked?.errors).to.deep.equal([]);
+	});
+	it('eine TypeScript-Funktion darf wie ein Name der core-lib heißen', () => {
+		const parsed = parseCode('export function add(a: number, b: number): number { return a + b; }', 'imported.ts');
+		checkTypes(parsed, {});
+		expect(parsed.checked?.errors).to.deep.equal([]);
+	});
+	// Der Dummy-Rumpf ruft selbst native(Any) auf und darf den Parameter nicht treffen.
+	it('ein TypeScript-Parameter namens native ändert den Rückgabetyp nicht', () => {
+		const parsed = parseCode('export function f(native: string) { return native; }', 'imported.ts');
+		checkTypes(parsed, {});
+		expect(parsed.checked?.errors).to.deep.equal([]);
+		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
+		const type = getTypeInfo(parsed.checkResult!, definition.value)!.type;
+		expect(typeToString(type, 0, 3)).to.equal('(native: Text) ~> Any');
+	});
 	// Schritt 4 (docs/pure-inference-umsetzung.md): JUL5101, gemeldet nur gegen einen echten
 	// Widerspruch, nicht gegen einen bloß unentscheidbaren Rumpf.
 	it('JUL5101: -> mit beweisbar unreinem Rumpf wird gemeldet', () => {

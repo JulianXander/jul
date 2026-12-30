@@ -2929,7 +2929,7 @@ function inferType(
 				: typeInfo;
 			// _ bindet nichts: kein Symbol, keine Namensprüfung, nur der Wert gegen den TypeGuard.
 			if (name !== discardName) {
-				checkNameDefinedInUpperScope(expression, scopes, errors, name);
+				checkNameDefinedInUpperScope(expression, scopes, checkContext, name);
 				const currentScope = last(scopes);
 				const symbol = currentScope[name];
 				if (!symbol) {
@@ -2995,7 +2995,7 @@ function inferType(
 					&& !field.source) {
 					return;
 				}
-				checkNameDefinedInUpperScope(expression, scopes, errors, fieldName);
+				checkNameDefinedInUpperScope(expression, scopes, checkContext, fieldName);
 				const referenceName = field.source?.name ?? fieldName;
 				if (referenceIndex) {
 					const localSymbol = currentScope[fieldName];
@@ -3938,7 +3938,7 @@ function inferType(
 				checkTypeGuardIsType(checkContext.result, typeGuard, errors);
 			}
 			if (expression.name.name !== discardName) {
-				checkNameDefinedInUpperScope(expression, scopes, errors, expression.name.name);
+				checkNameDefinedInUpperScope(expression, scopes, checkContext, expression.name.name);
 			}
 			const typeGuardType = getTypeInfo(checkContext.result, typeGuard)?.type;
 			// Ein hingeschriebener TypeGuard gilt, auch wenn der Aufrufkontext etwas anderes
@@ -6538,18 +6538,22 @@ function checkNamingCase(
 
 //#endregion Schreibweise
 
+/**
+ * Nur für JUL: In TypeScript ist das Verdecken erlaubt.
+ */
 function checkNameDefinedInUpperScope(
 	expression: TypedExpression,
 	scopes: NonEmptyArray<SymbolTable>,
-	errors: CompilerError[],
+	checkContext: CheckContext,
 	name: string,
 ): void {
 	const alreadyDefined = scopes.some((scope, index) =>
 		// nur vorherige scopes prüfen
 		index < scopes.length - 1
 		&& scope[name] !== undefined);
-	if (alreadyDefined) {
-		errors.push({
+	if (alreadyDefined
+		&& !isTypeScriptFile(checkContext.filePath)) {
+		checkContext.file.errors.push({
 			code: ErrorCode.alreadyDefinedInUpperScope,
 			message: `'${name}' is already defined in upper scope`,
 			startRowIndex: expression.startRowIndex,

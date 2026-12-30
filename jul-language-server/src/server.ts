@@ -35,11 +35,11 @@ import { readPlatforms } from 'jul-compiler/out/cli/config.js';
 import { isFile } from 'jul-compiler/out/node-util.js';
 import { loadFile, maxTypedFileSize, ProjectHost, recheckFile } from 'jul-compiler/out/project/project-loader.js';
 import { CompilerErrorSeverity, ErrorCode, errorInfos } from 'jul-compiler/out/compiler-errors.js';
-import { ImportedDependency, ParsedFile } from 'jul-compiler/out/syntax-tree.js';
+import { ParsedFile } from 'jul-compiler/out/syntax-tree.js';
 import { ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
 import { getFileCheckResult } from 'jul-compiler/out/checker/check-result.js';
 import { ReferenceIndex } from 'jul-compiler/out/checker/reference-index.js';
-import { isDefined, isTestFilePath, isValidExtension, map } from 'jul-compiler/out/util.js';
+import { isDefined, isForeignExtension, isTestFilePath, isValidExtension, map } from 'jul-compiler/out/util.js';
 import { createImportEdit, findImportCandidates } from './auto-import.js';
 import { createChangeDebouncer } from './change-debouncer.js';
 import { emptyLiteralsNotification, EmptyLiteralsParams, findEmptyLiterals } from './empty-literals.js';
@@ -52,6 +52,7 @@ import {
 	getRenameRange,
 	getTargetsAt,
 } from './references.js';
+import { DependencyGraph } from './dependency-graph.js';
 import { DefinitionLocation, getDefinitionLocations } from './definition.js';
 import { getImplementationLocations, RuntimeSource } from './implementation.js';
 import { getDocumentSymbols } from './document-symbols.js';
@@ -88,45 +89,7 @@ const parsedDocuments: ParsedDocuments = {};
 // jul-compiler/docs/cross-file-reference-index.md. Lebt so lange wie der Serverprozess, wird pro
 // Datei bei jedem Recheck geleert und neu befüllt (siehe checkTypes-Aufrufe unten).
 const referenceIndex = new ReferenceIndex();
-// Reverse-Dependency-Map (wer importiert diese Datei, auch transitiv) für die Invalidierung - Typen
-// fließen über Definitionen weiter (b = d), ParsedFile.dependencies kennt nur die Vorwärtsrichtung.
-const dependents = new Map<string, Set<string>>();
-
-function registerDependencies(filePath: string, dependencies: ImportedDependency[] | undefined): void {
-	dependencies?.forEach(({ fullPath }) => {
-		let dependentSet = dependents.get(fullPath);
-		if (!dependentSet) {
-			dependentSet = new Set();
-			dependents.set(fullPath, dependentSet);
-		}
-		dependentSet.add(filePath);
-	});
-}
-
-function unregisterDependencies(filePath: string, dependencies: ImportedDependency[] | undefined): void {
-	dependencies?.forEach(({ fullPath }) => {
-		dependents.get(fullPath)?.delete(filePath);
-	});
-}
-
-/**
- * Alle Dateien, die filePath direkt oder transitiv importieren - müssen mit invalidiert
- * werden, wenn sich filePath ändert (Visited-Set schützt vor zyklischen Importen).
- */
-function getTransitiveDependents(filePath: string): Set<string> {
-	const result = new Set<string>();
-	const queue = [filePath];
-	while (queue.length) {
-		const current = queue.shift()!;
-		dependents.get(current)?.forEach(dependentPath => {
-			if (!result.has(dependentPath)) {
-				result.add(dependentPath);
-				queue.push(dependentPath);
-			}
-		});
-	}
-	return result;
-}
+const dependencyGraph = new DependencyGraph();
 
 let hasDiagnosticRelatedInformationCapability = false;
 /**
@@ -197,8 +160,8 @@ connection.onInitialize((params: InitializeParams) => {
 });
 
 /**
- * Alle Dateien mit importierbarer Extension unterhalb folder, rekursiv - node_modules/out
- * ausgenommen, analog zu findJulFiles in den Test-/Bench-Skripten.
+ * Alle Dateien mit importierbarer Extension unterhalb folder, rekursiv - node_modules, out und
+ * Ordner mit Punkt (.git, Arbeitskopien von Werkzeugen) ausgenommen.
  */
 function findIndexableFiles(folder: string): string[] {
 	let entries;
@@ -209,7 +172,7 @@ function findIndexableFiles(folder: string): string[] {
 	}
 	return entries.flatMap(entry => {
 		if (entry.isDirectory()) {
-			return entry.name === 'node_modules' || entry.name === 'out'
+			return entry.name === 'node_modules' || entry.name === 'out' || entry.name.startsWith('.')
 				? []
 				: findIndexableFiles(join(folder, entry.name));
 		}
@@ -220,19 +183,33 @@ function findIndexableFiles(folder: string): string[] {
 }
 
 /**
+ * Ob der Server die Datei lädt, auch ohne dass sie im Editor offen ist. Eine .ts/.js-Datei nur, wenn
+ * JUL sie importiert oder sie in einem JUL-Projekt liegt (jul-config.yaml), dort schlägt der Quick
+ * Fix ihre Exporte zum Import vor. Alle anderen haben mit JUL nichts zu tun.
+ */
+function isIndexed(filePath: string): boolean {
+	return !isForeignExtension(extname(filePath))
+		|| dependencyGraph.isImportedFromJul(filePath)
+		|| readPlatforms(filePath).length > 0;
+}
+
+/**
  * Parst+checkt den gesamten Workspace einmal beim Start. Ohne das kennt der ReferenceIndex nur
  * geöffnete Dateien plus deren Importe - Rename/Find-All-References würden Importeure übersehen,
  * die nie geöffnet wurden und auch nicht transitiv von einer geöffneten Datei importiert werden.
  */
 connection.onInitialized(() => {
 	workspaceFolderPaths.forEach(folderPath => {
-		findIndexableFiles(folderPath).forEach(filePath => {
+		findIndexableFiles(folderPath).filter(isIndexed).forEach(filePath => {
 			parseDocumentByPath(filePath);
 		});
 	});
 });
 
 //#region diagnostics
+
+/** .ts/.js-Dateien, für die der Editor gerade Fehler anzeigt, siehe clearForeignDiagnostics. */
+const foreignFilesWithDiagnostics = new Set<string>();
 
 /**
  * uri wird bewusst vom Aufrufer übergeben statt aus dem Dateipfad neu gebaut: URI.file(path)
@@ -241,7 +218,19 @@ connection.onInitialized(() => {
  * auseinanderlaufen lassen, unter denen der Client seine offenen Dokumente führt.
  */
 function sendDiagnosticsForFile(uri: string, parsed: ParsedFile, version?: number): void {
-	const { errors } = parsed.checked!;
+	const isForeign = isForeignExtension(parsed.extension);
+	// Fremder Code, den kein JUL-Code importiert, geht JUL nichts an.
+	const errors = isForeign && !dependencyGraph.isImportedFromJul(parsed.filePath)
+		? []
+		: parsed.checked!.errors;
+	if (isForeign) {
+		if (errors.length) {
+			foreignFilesWithDiagnostics.add(parsed.filePath);
+		}
+		else {
+			foreignFilesWithDiagnostics.delete(parsed.filePath);
+		}
+	}
 	const diagnostics: Diagnostic[] = errors.map(error => {
 		const diagnostic: Diagnostic = {
 			severity: diagnosticSeverities[errorInfos[error.code].severity],
@@ -274,6 +263,19 @@ function sendDiagnosticsForFile(uri: string, parsed: ParsedFile, version?: numbe
 }
 
 /**
+ * Fällt der letzte Import einer .ts/.js-Datei aus JUL weg, wird sie selbst nicht neu geprüft, ihre
+ * Fehler blieben stehen.
+ */
+function clearForeignDiagnostics(): void {
+	foreignFilesWithDiagnostics.forEach(path => {
+		if (!dependencyGraph.isImportedFromJul(path)) {
+			foreignFilesWithDiagnostics.delete(path);
+			connection.sendDiagnostics({ uri: pathToUri(path), diagnostics: [] });
+		}
+	});
+}
+
+/**
  * Dateien, die eine geänderte Datei importieren und noch mit dem alten Stand der Import-Typen
  * geprüft sind. Ihr Recheck kostet ein Vielfaches des Parsens der getippten Datei und würde beim
  * Tippen jede Anfrage blockieren, deshalb läuft er erst nach einer Pause oder wenn eine Anfrage
@@ -289,7 +291,7 @@ let staleDependentsTimer: NodeJS.Timeout | undefined;
  * der Referenz-Index können sich geändert haben, sie brauchen einen Recheck samt Diagnostics.
  */
 function markDependentsStale(filePath: string): void {
-	getTransitiveDependents(filePath).forEach(dependentPath => {
+	dependencyGraph.getTransitiveDependents(filePath).forEach(dependentPath => {
 		staleDependents.add(dependentPath);
 	});
 	restartStaleDependentsTimer();
@@ -360,6 +362,7 @@ function processDocumentChange(textDocument: TextDocument): void {
 	connection.sendNotification(emptyLiteralsNotification, emptyLiterals);
 	// Andere Dateien importieren evtl. diese - ihre Typen/Referenzen müssen neu berechnet werden.
 	markDependentsStale(path);
+	clearForeignDiagnostics();
 }
 
 /**
@@ -408,8 +411,8 @@ const projectHost: ProjectHost = {
 	reportBranchingFallback: true,
 	referenceIndex: referenceIndex,
 	onParsed: (parsed, previous) => {
-		unregisterDependencies(parsed.filePath, previous?.dependencies);
-		registerDependencies(parsed.filePath, parsed.dependencies);
+		dependencyGraph.unregister(parsed.filePath, previous?.dependencies);
+		dependencyGraph.register(parsed.filePath, parsed.dependencies);
 		if (isTestFilePath(parsed.filePath)) {
 			notifyTestsChanged(parsed.filePath, findTests(parsed));
 		}
@@ -453,18 +456,25 @@ connection.onDidChangeWatchedFiles(changeParams => {
 	// Neu-Parsen ermitteln - danach kennen wir die alten Import-Kanten nicht mehr.
 	const transitivelyAffected = new Set<string>();
 	changedFilePaths.forEach(path => {
-		getTransitiveDependents(path).forEach(dependentPath => transitivelyAffected.add(dependentPath));
+		dependencyGraph.getTransitiveDependents(path).forEach(dependentPath => transitivelyAffected.add(dependentPath));
 	});
 	changedFilePaths.forEach(path => transitivelyAffected.delete(path));
 
 	// clean invalidated data
 	changedFilePaths.forEach((path) => {
-		unregisterDependencies(path, parsedDocuments[path]?.dependencies);
+		dependencyGraph.unregister(path, parsedDocuments[path]?.dependencies);
 		delete parsedDocuments[path];
 	});
 	// recalculate data
+	// Erst alle laden, fremder Code zuletzt: Ob er noch gebraucht wird und Fehler meldet, hängt an
+	// seinen Importeuren, und die können selbst unter den geänderten Dateien sein.
+	changedFilePaths
+		.filter(path => !isForeignExtension(extname(path)))
+		.forEach(parseDocumentByPath);
+	changedFilePaths
+		.filter(path => isForeignExtension(extname(path)) && isIndexed(path))
+		.forEach(parseDocumentByPath);
 	changedFilePaths.forEach((path) => {
-		parseDocumentByPath(path);
 		const parsed = parsedDocuments[path];
 		// Sonst blieben die Diagnostics des alten Inhalts stehen, bis die Datei als Importeur einer
 		// anderen neu geprüft wird.
@@ -472,7 +482,8 @@ connection.onDidChangeWatchedFiles(changeParams => {
 			sendDiagnosticsForFile(pathToUri(path), parsed);
 			return;
 		}
-		// Gelöscht (oder zu groß): loadFile liefert keinen Stand, onParsed kommt nicht.
+		// Gelöscht, zu groß oder nicht mehr gebraucht (isIndexed): loadFile liefert keinen Stand, onParsed kommt nicht.
+		foreignFilesWithDiagnostics.delete(path);
 		connection.sendDiagnostics({ uri: pathToUri(path), diagnostics: [] });
 		if (isTestFilePath(path)) {
 			notifyTestsChanged(path, []);
@@ -482,6 +493,7 @@ connection.onDidChangeWatchedFiles(changeParams => {
 	changedFilePaths.forEach(path => staleDependents.delete(path));
 	transitivelyAffected.forEach(path => staleDependents.add(path));
 	recheckStaleDependents();
+	clearForeignDiagnostics();
 });
 
 //#region autocomplete

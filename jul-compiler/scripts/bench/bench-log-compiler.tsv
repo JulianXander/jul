@@ -1080,3 +1080,7 @@
 2026-12-29 22:01:32	e40bb414+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1866.04	1979.46	1979.46	And(x Not(0)) gegen Unions über die Schranke
 2026-12-29 22:01:32	e40bb414+	-	ADV-DEV-56627	yugioh	parse	10	132.04	145.22	145.22	And(x Not(0)) gegen Unions über die Schranke
 2026-12-29 22:01:32	e40bb414+	-	ADV-DEV-56627	yugioh	emit	10	131.25	139.21	139.21	And(x Not(0)) gegen Unions über die Schranke
+2026-12-30 09:29:55	08c2db4a+	-	ADV-DEV-56627	yugioh	parse+check	1	35340.26	35340.26	35340.26	JUL3203 nicht in TS
+2026-12-30 09:29:55	08c2db4a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	2049.03	2570.11	2570.11	JUL3203 nicht in TS
+2026-12-30 09:29:55	08c2db4a+	-	ADV-DEV-56627	yugioh	parse	10	132.60	155.44	155.44	JUL3203 nicht in TS
+2026-12-30 09:29:55	08c2db4a+	-	ADV-DEV-56627	yugioh	emit	10	138.13	208.57	208.57	JUL3203 nicht in TS

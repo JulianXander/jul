@@ -671,3 +671,15 @@
 2026-12-29 12:23:23	bd25b3c7+	jul-compiler bd25b3c7+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.17	0.53	JUL5012 Zugriff auf Any
 2026-12-29 12:23:23	bd25b3c7+	jul-compiler bd25b3c7+	ADV-DEV-56627	yugioh	documentSymbol	3	9.02	9.16	9.16	JUL5012 Zugriff auf Any
 2026-12-29 12:23:23	bd25b3c7+	jul-compiler bd25b3c7+	ADV-DEV-56627	yugioh	semanticTokens	3	13.66	13.80	13.80	JUL5012 Zugriff auf Any
+2026-12-30 09:28:45	08c2db4a+	jul-compiler 08c2db4a+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	54	12.51	398.55	3064.44	TS-Dateien ohne JUL-Bezug nicht laden
+2026-12-30 09:28:45	08c2db4a+	jul-compiler 08c2db4a+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	476.60	675.08	675.08	TS-Dateien ohne JUL-Bezug nicht laden
+2026-12-30 09:28:45	08c2db4a+	jul-compiler 08c2db4a+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	433.34	443.31	443.31	TS-Dateien ohne JUL-Bezug nicht laden
+2026-12-30 09:28:45	08c2db4a+	jul-compiler 08c2db4a+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1236.88	1263.23	1263.23	TS-Dateien ohne JUL-Bezug nicht laden
+2026-12-30 09:28:45	08c2db4a+	jul-compiler 08c2db4a+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	439.24	442.00	442.00	TS-Dateien ohne JUL-Bezug nicht laden
+2026-12-30 09:28:45	08c2db4a+	jul-compiler 08c2db4a+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	851.95	915.38	915.38	TS-Dateien ohne JUL-Bezug nicht laden
+2026-12-30 09:28:45	08c2db4a+	jul-compiler 08c2db4a+	ADV-DEV-56627	yugioh	hover	600	0.11	0.27	4.41	TS-Dateien ohne JUL-Bezug nicht laden
+2026-12-30 09:28:45	08c2db4a+	jul-compiler 08c2db4a+	ADV-DEV-56627	yugioh	definition	600	0.07	0.14	0.50	TS-Dateien ohne JUL-Bezug nicht laden
+2026-12-30 09:28:45	08c2db4a+	jul-compiler 08c2db4a+	ADV-DEV-56627	yugioh	completion	600	2.58	3.82	5.83	TS-Dateien ohne JUL-Bezug nicht laden
+2026-12-30 09:28:45	08c2db4a+	jul-compiler 08c2db4a+	ADV-DEV-56627	yugioh	signatureHelp	600	0.08	0.25	3.07	TS-Dateien ohne JUL-Bezug nicht laden
+2026-12-30 09:28:45	08c2db4a+	jul-compiler 08c2db4a+	ADV-DEV-56627	yugioh	documentSymbol	3	9.55	11.37	11.37	TS-Dateien ohne JUL-Bezug nicht laden
+2026-12-30 09:28:45	08c2db4a+	jul-compiler 08c2db4a+	ADV-DEV-56627	yugioh	semanticTokens	3	13.91	14.19	14.19	TS-Dateien ohne JUL-Bezug nicht laden
