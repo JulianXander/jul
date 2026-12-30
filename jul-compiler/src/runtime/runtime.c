@@ -147,12 +147,26 @@ typedef struct JulFraction {
 #define JUL_STATIC_INTEGER(integerValue) { .tag = JUL_TAG_INTEGER, .value.integer = integerValue }
 #define JUL_STATIC_LARGE_INTEGER(name) { .tag = JUL_TAG_LARGE_INTEGER, .value.largeInteger = JUL_LARGE_INTEGER(name) }
 
+/* Die übrigen Teile von Listen und Dictionaries, die schon beim Start da sind */
+#define JUL_STATIC_EMPTY { .tag = JUL_TAG_EMPTY }
+#define JUL_STATIC_BOOLEAN(booleanValue) { .tag = JUL_TAG_BOOLEAN, .value.boolean = booleanValue }
+#define JUL_STATIC_FRACTION(name) { .tag = JUL_TAG_FRACTION, .value.fraction = &(name) }
+#define JUL_STATIC_TEXT(name) { .tag = JUL_TAG_TEXT, .value.text = JUL_TEXT(name) }
+#define JUL_STATIC_LIST(name) { .tag = JUL_TAG_LIST, .value.list = JUL_LIST(name) }
+#define JUL_STATIC_DICTIONARY(name) { .tag = JUL_TAG_DICTIONARY, .value.dictionary = JUL_DICTIONARY(name) }
+
 /* Nie leer, das ist Empty. */
 typedef struct JulList {
 	JulObject object;
 	int64_t length;
 	JulValue elements[];
 } JulList;
+
+/* Eine Liste aus einer Datendatei */
+#define JUL_LIST_LITERAL(name, count, ...) \
+	static struct { JulObject object; int64_t length; JulValue elements[count]; } name = \
+		{ { { JUL_STATIC }, JUL_KIND_LIST, 0 }, count, { __VA_ARGS__ } }
+#define JUL_LIST(name) ((JulList *)&(name))
 
 /* Die Schlüssel eines Dictionary in der Reihenfolge ihrer Werte. Alle Records eines Literals teilen sich eine Form. */
 typedef struct JulShape {
@@ -171,6 +185,12 @@ typedef struct JulDictionary {
 	JulShape *shape;
 	JulValue values[];
 } JulDictionary;
+
+/* Ein Dictionary aus einer Datendatei */
+#define JUL_DICTIONARY_LITERAL(name, shapeName, count, ...) \
+	static struct { JulObject object; JulShape *shape; JulValue values[count]; } name = \
+		{ { { JUL_STATIC }, JUL_KIND_DICTIONARY, 0 }, JUL_SHAPE(shapeName), { __VA_ARGS__ } }
+#define JUL_DICTIONARY(name) ((JulDictionary *)&(name))
 
 /*
  * Der Code einer Funktion, die ein Wert ist. Wer sie aufruft, kennt nur ihren Typ, und der erlaubt ihr weniger Parameter: Deshalb

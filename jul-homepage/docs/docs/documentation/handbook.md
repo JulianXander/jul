@@ -536,8 +536,16 @@ benutzen, zum Beispiel `cards.getField(key)` mit einem Schlüssel, der erst zur 
 Eine Datei über 1 MB hat ohne Typ den Typ `Any`. Mit Typ prüft der Build sie trotzdem, der Editor
 lädt sie nicht und übernimmt den Typ ungeprüft.
 
-TODO value, definitions import
-TODO json, yaml
+Eine `.jul`-Datei ohne Definitionen auf oberster Ebene hat einen Wert, den ihres letzten Ausdrucks. Ein
+Import der ganzen Datei liefert ihn. Hat die Datei Definitionen, liefert er ein Dictionary daraus:
+```
+file = import(§./file.jul§)
+log(file/someText)
+```
+
+Eine `.json`- oder `.yaml`-Datei hat genau einen Wert. Die Zahlen darin sind exakt: `1.5` ist ein Bruch,
+kein Float, und ein Integer hat beliebig viele Stellen. `null`, eine leere Liste und ein leeres Objekt sind Empty.
+YAML wird nach Version 1.2 gelesen, ein Datum ist dort ein Text.
 
 ### TypeScript und JavaScript
 Eine Funktion aus einer `.ts`-Datei hat in Jul den Typ ihrer Signatur. Der Compiler übernimmt die
@@ -757,7 +765,7 @@ Im Ausgabeordner liegt danach `program`, bei Windows `program.exe`, und daneben 
 Fehler, wird dieses Ziel nicht gebaut.
 
 Native Programme gibt es bisher nur für einen Teil der Sprache: Integer, Brüche, Float, Boolean, Text, Empty, Error, Listen,
-Dictionaries und Unions daraus, Funktionen, Verzweigungen mit einem festen Typ als Kopf und einen Teil der core-lib wie `add`, `map` und `log`. Alles andere meldet der Build
+Dictionaries und Unions daraus, Funktionen, Importe von `.jul`, `.json` und `.yaml`, Verzweigungen mit einem festen Typ als Kopf und einen Teil der core-lib wie `add`, `map` und `log`. Alles andere meldet der Build
 ([JUL3189](error-codes#jul3189)).
 
 Ins Bundle kommen alle importierten Dateien, auch `.ts` und `.js` samt den Dateien, die sie

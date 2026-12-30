@@ -1,7 +1,7 @@
 # Plan: Kompilieren für den R36S (ArkOS)
 
 Angelegt am 29.12.2026. **Stand:** Schritt 3 bis auf die Bibliotheken je Ziel und Schritt 4 sind umgesetzt (`src/emitter/c/`, `runtime.c`). Schritt 1
-steht aus, er braucht das Gerät. Von Schritt 5 gibt es Texte, Listen, Dictionaries, Funktionen als Wert und Errors mit Referenzzählung, dazu Float.
+kommt zum Schluss (Entscheidung vom 30.12.2026), bis dahin läuft alles unter Windows. Von Schritt 5 gibt es Texte, Listen, Dictionaries, Funktionen als Wert und Errors mit Referenzzählung, dazu Float.
 
 **Ziel:** `jul` baut aus einem JUL-Projekt ein natives Programm, das auf dem R36S aus dem Menü „Ports“ startet, ein Bild
 zeigt und auf die Tasten reagiert.
@@ -36,7 +36,7 @@ Es gibt Nachbauten des Geräts und mehrere Fassungen von ArkOS. Maßgeblich ist 
 Unter Windows entsteht mit `zig cc -target aarch64-linux-gnu.2.28` ein Programm für aarch64, das nur glibc 2.17 verlangt. Zu prüfen in
 Schritt 1: ob es auf dem Gerät läuft. Eine niedrige Version ist Absicht: Ein Programm läuft mit jeder neueren glibc, nicht mit einer älteren.
 
-**Testen ohne Gerät:** Dasselbe C baut `zig cc` auch für Windows. WSL ist auf dem Entwicklungsrechner nicht installiert, für
+**Testen ohne Gerät:** Dasselbe C baut `zig cc` auch für Windows, `npm run compare-native` führt es dort aus. WSL ist auf dem Entwicklungsrechner nicht installiert, für
 Logik und Speicher reicht der Lauf unter Windows, für Bild und Tasten das Gerät.
 
 **Zig fest anbinden, ohne es mitzuliefern (offen, eigener Schritt):** Der Compiler legt die genaue Version fest, lädt sie beim ersten Build
@@ -67,11 +67,12 @@ Jeder Schritt endet mit etwas, das läuft.
    - Brüche (erledigt).
    - Verzweigungen, die den vollen Typ prüfen, etwa zwischen Integer und Float (erledigt). Ein Kopf, der erst zur Laufzeit feststeht (Prädikat,
      Grenze aus einer Variable, Typparameter), und eine Funktion als Zweig gehen noch nicht.
-   - Als Nächstes ganze Importe (`.json`, `.yaml`): in yugioh die häufigste Lücke nach den Tests und `.ts`-Importen.
+   - Importe ganzer Dateien, `.jul`, `.json` und `.yaml` (erledigt). Die Kartendatei von yugioh (1,7 MB) baut samt Zig in 2 Sekunden.
    - Zu messen an `engine-bench`: ob große Dictionaries einen Index über ihre Schlüssel brauchen (gesucht wird linear) und ob sich ein nur
      einmal benutzter Wert ändern statt kopieren lässt.
 6. **Spiellogik von yugioh ohne Oberfläche:** `engine-bench` unter Windows und auf dem Gerät, gegen Node gemessen. Aus
-   `native-util.ts` ersetzen, was der Einstieg erreicht (`shuffleArray`, `nowMs`, `jsonLength`, Kommandozeile). *Hier zeigt sich, ob das
+   `native-util.ts` ersetzen, was der Einstieg erreicht (`shuffleArray`, `nowMs`, `jsonLength`, Kommandozeile). Sonst fehlen dem Einstieg nur
+   noch `runJs` und `toJson`. Das Ersetzen braucht `native(Typ)` mit einer `.c`-Datei, der Teil von Schritt 7 kommt also davor. *Hier zeigt sich, ob das
    Gerät schnell genug für die KI ist.*
 7. **C-Funktionen einbinden** (`native(Typ)` mit einer `.c`-Datei daneben, die Sprache kann es schon, es fehlt das Übersetzen) und darauf eine kleine Bibliothek für Bild, Ton und Tasten. Bilder und Tasten kommen in JUL als Streams an.
 8. **Erstes Spiel:** Tic-Tac-Toe aus `jul-examples` mit eigener Oberfläche für 640×480.

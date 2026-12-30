@@ -1,0 +1,5 @@
+inner = import(§./numbers.json§ List(Integer))
+start = 5
+Card = [name: Text]
+label = (value: Integer) => §Nummer §(value)§
+double = (value: Integer) => multiply(value 2)

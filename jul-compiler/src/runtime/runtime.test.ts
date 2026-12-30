@@ -7,6 +7,7 @@ import { runInNewContext } from 'vm';
 import { checkTypes } from '../checker/checker.js';
 import { errorInfos } from '../compiler-errors.js';
 import { parseCode } from '../parser/parser.js';
+import { parseYaml } from '../parser/yaml-parser.js';
 // Lädt die core-lib für den Checker
 import '../project/node-host.js';
 import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../test-util.js';
@@ -1529,6 +1530,14 @@ describe('Eigenschaften', () => {
 			const value = values.json(3);
 			return _isOfType(value, runtime.JsonValue)
 				&& equal(parseJson(toJson(value as runtime.RuntimeType) as string), value);
+		});
+	});
+	it('YAML liest jedes JSON wie parseJson', () => {
+		expectForRandomValues(values => {
+			const json = toJson(values.json(3) as runtime.RuntimeType) as string;
+			const yaml = parseYaml(json);
+			return yaml.type === 'value'
+				&& equal(yaml.value as runtime.RuntimeType, runtime._parseJson(json) as runtime.RuntimeType);
 		});
 	});
 	it('_shortValueToString ist der gekürzte ganze Text', () => {

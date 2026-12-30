@@ -1092,3 +1092,7 @@
 2026-12-30 14:06:42	bf4b273c+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1943.36	2173.81	2173.81	Verzweigung nach vollem Typ nativ, rekursive Typen beim Falten, Rest im Kopf ohne Argumente
 2026-12-30 14:06:42	bf4b273c+	-	ADV-DEV-56627	yugioh	parse	10	124.49	129.51	129.51	Verzweigung nach vollem Typ nativ, rekursive Typen beim Falten, Rest im Kopf ohne Argumente
 2026-12-30 14:06:42	bf4b273c+	-	ADV-DEV-56627	yugioh	emit	10	121.79	140.43	140.43	Verzweigung nach vollem Typ nativ, rekursive Typen beim Falten, Rest im Kopf ohne Argumente
+2026-12-30 14:27:13	3d4aab4a+	-	ADV-DEV-56627	yugioh	parse+check	1	31727.11	31727.11	31727.11	Datendateien: ein geparster Wert für alle Backends, YAML exakt
+2026-12-30 14:27:13	3d4aab4a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1844.78	1976.85	1976.85	Datendateien: ein geparster Wert für alle Backends, YAML exakt
+2026-12-30 14:27:13	3d4aab4a+	-	ADV-DEV-56627	yugioh	parse	10	127.98	131.92	131.92	Datendateien: ein geparster Wert für alle Backends, YAML exakt
+2026-12-30 14:27:13	3d4aab4a+	-	ADV-DEV-56627	yugioh	emit	10	125.76	134.52	134.52	Datendateien: ein geparster Wert für alle Backends, YAML exakt

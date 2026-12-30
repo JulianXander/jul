@@ -62,9 +62,9 @@ import {
 	julHasDefaultExport,
 } from './parser-utils.js';
 import { basename, dirname, extname, join } from '../path-util.js';
-import { _parseJson, JsonValue, normalizeRational } from '../runtime/runtime.js';
+import { _parseJson, normalizeRational } from '../runtime/runtime.js';
 import { jsonValueToParsedExpressions } from './json-parser.js';
-import { load } from 'js-yaml';
+import { parseYaml } from './yaml-parser.js';
 
 /**
  * Ein Parser liest an (Zeile, Spalte) bei der Einrückungstiefe indent. Parser arbeiten auf Zeilen
@@ -115,8 +115,8 @@ export function isCoreLibPath(filePath: string): boolean {
 
 /**
  * untyped: Die Datei ist zu groß für einen Typ (siehe maxTypedFileSize). Eine Datendatei
- * (.json, .yaml) bekommt dann keinen Syntaxbaum: Niemand liest ihn, der Emitter arbeitet vom
- * geparsten Wert (ParsedFile.jsonValue).
+ * (.json, .yaml) bekommt dann keinen Syntaxbaum: Den liest nur der Checker, die Backends arbeiten vom
+ * geparsten Wert (ParsedFile.data).
  */
 export function parseCode(
 	code: string,
@@ -130,7 +130,7 @@ export function parseCode(
 	const sourceFolder = dirname(filePath);
 	let parsedExpressions: ParsedExpressions;
 	let dependencies: ImportedDependency[] | undefined;
-	let jsonValue: JsonValue | undefined;
+	let data: ParsedFile['data'];
 	let foreignImports: ForeignImport[] | undefined;
 	// JSON und yaml sind genau ein Wert.
 	let hasDefaultExport = true;
@@ -159,12 +159,10 @@ export function parseCode(
 				};
 				break;
 			}
-			if (untyped) {
-				jsonValue = parsedJson;
-				parsedExpressions = { errors: [] };
-				break;
-			}
-			parsedExpressions = jsonValueToParsedExpressions(parsedJson);
+			data = { value: parsedJson };
+			parsedExpressions = untyped
+				? { errors: [] }
+				: jsonValueToParsedExpressions(parsedJson);
 			break;
 		}
 		case Extension.jul: {
@@ -176,13 +174,15 @@ export function parseCode(
 			break;
 		}
 		case Extension.yaml: {
-			if (untyped) {
-				parsedExpressions = { errors: [] };
+			const parsedYaml = parseYaml(code);
+			if (parsedYaml.type === 'error') {
+				parsedExpressions = { errors: [parsedYaml.error] };
 				break;
 			}
-			// TODO bigints, Fractions
-			const parsedYaml = load(code);
-			parsedExpressions = jsonValueToParsedExpressions(parsedYaml as any);
+			data = { value: parsedYaml.value };
+			parsedExpressions = untyped
+				? { errors: [] }
+				: jsonValueToParsedExpressions(parsedYaml.value);
 			break;
 		}
 		default: {
@@ -214,7 +214,7 @@ export function parseCode(
 		hasDefaultExport: hasDefaultExport,
 		dependencies: dependencies,
 		foreignImports: foreignImports,
-		jsonValue: jsonValue,
+		data: data,
 	};
 }
 

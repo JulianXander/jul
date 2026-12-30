@@ -252,6 +252,36 @@ describe('createNativeProgram', () => {
 		expect(getC(`${definition}log(run(not))`)).to.match(/^JUL_FUNCTION_LITERAL\(not_\d+, not_\d+\);$/m);
 		expectUnsupported(`${definition}log(run(add))`, ['2: The core library value \'add\'']);
 	});
+	it('Der Wert einer Datendatei steht fertig im Programm, auch bei mehreren Importen einmal', () => {
+		const c = getC('(first) = import(§./b.jul§)\ndata = import(§./data.json§)\nlog(data first)', {
+			'b.jul': 'data = import(§./data.json§)\nfirst = data/list',
+			'data.json': '{"list": [1, "x"]}',
+		});
+		expect(c.match(/^JUL_LIST_LITERAL\(.*$/gm)).to.have.length(1);
+		expect(c.match(/^JUL_DICTIONARY_LITERAL\(.*$/gm)).to.have.length(1);
+		expect(c).not.to.contain('jul_create_');
+	});
+	it('Ein Feld aus einer Datendatei', () => {
+		const c = getC('(count) = import(§./data.yaml§)\nlog(count)', { 'data.yaml': 'count: 3\nother: [1]' });
+		expect(c).to.contain('jul_log(1, (JulValue[]){jul_tag_integer(INT64_C(3))})');
+		expect(c).not.to.contain('JUL_LIST_LITERAL');
+	});
+	it('datei/name ist die Definition selbst, das Dictionary aller Definitionen entsteht nur, wo es gebraucht wird', () => {
+		const files = { 'b.jul': 'Point = [x: Integer]\ndouble = (value: Integer) => add(value value)' };
+		const c = getC('lib = import(§./b.jul§)\nlog(lib/double(2))', files);
+		expect(c).to.match(/ = double_\d+\(/);
+		expect(c).not.to.contain('jul_get_field');
+		const result = translate('lib = import(§./b.jul§)\nlog(lib)', files);
+		expect(result.type === 'errors' && result.errors.map(({ message }) => message)).to.deep.equal(['The type \'Point\' as a value is not supported for platform native yet.']);
+	});
+	it('Eine Datei mit einem Wert läuft einmal, auch wenn niemand den Wert verwendet', () => {
+		const c = getC('_ = import(§./b.jul§)\nvalue = import(§./b.jul§)\nlog(value)', { 'b.jul': '[log(§x§) 1]' });
+		expect(c.match(/jul_log\(1, \(JulValue\[\]\)\{jul_tag_text/g)).to.have.length(1);
+	});
+	it('Ein Feld aus dem Wert einer Datei', () => {
+		const c = getC('(size) = import(§./b.jul§)\nlog(size)', { 'b.jul': '[size = add(1 2)]' });
+		expect(c).to.match(/size_\d+ = .*jul_get_field\(jul_tag_dictionary\(value_\d+\), /);
+	});
 	it('assert mit checkAssertions', () => {
 		const code = 'f = (a: Integer) => assert(§a§ equal(a 1))\nf(2)';
 		expectUnsupported(code, []);

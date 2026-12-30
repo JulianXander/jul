@@ -1,0 +1,38 @@
+# Dateien als Ganzes importiert: Daten, der Wert einer Datei und alle ihre Definitionen
+data = import(§./lib/data.json§)
+typedData = import(§./lib/data.yaml§ Dictionary(Any))
+yamlData = import(§./lib/data.yaml§)
+(name attack missing = nothing) = import(§./lib/data.yaml§)
+numbers = import(§./lib/numbers.json§ List(Integer))
+fileValue = import(§./lib/value.jul§)
+definitions = import(§./lib/definitions.jul§)
+constants = import(§./lib/constants.jul§)
+(title size) = import(§./lib/record.jul§)
+
+log(data)
+log(yamlData)
+log(typedData)
+log(name attack missing)
+log(data/text data/small data/large data/beyondSafe data/decimal)
+log(add(data/small 1) add(data/large 1) add(data/decimal data/largeDecimal))
+log(data/cards.map(
+	(card = value) =>
+		card/name
+))
+log(numbers.map(
+	(number = value) =>
+		add(number 1)
+))
+log(equal(numbers [1 2 3]))
+log([...numbers 4])
+log([...typedData ratio = 2])
+log(numbers)
+log(fileValue)
+log(definitions/start definitions/inner)
+log(definitions/label(3))
+log([1 2 3].map(definitions/double))
+log(constants)
+log(title size)
+useDefinitions = (value: Integer) =>
+	[value definitions/double(value) constants/second]
+log(useDefinitions(4))

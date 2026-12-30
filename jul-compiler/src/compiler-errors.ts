@@ -80,8 +80,9 @@ export enum ErrorCode {
 	unparsedCode = 1150,
 	expectedNestedKey = 1151,
 	expectedExpression = 1152,
-	// JSON-Subparser
+	// Datendateien
 	invalidJson = 1200,
+	invalidYaml = 1201,
 	//#endregion 1000 syntax
 
 	//#region 2000 semantic
@@ -518,6 +519,7 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.expectedNestedKey]: { type: 'syntax', severity: 'error' },
 	[ErrorCode.expectedExpression]: { type: 'syntax', severity: 'error' },
 	[ErrorCode.invalidJson]: { type: 'syntax', severity: 'error' },
+	[ErrorCode.invalidYaml]: { type: 'syntax', severity: 'error' },
 	[ErrorCode.spreadNotAllowedForDestructuring]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.typeGuardNotAllowedForDestructuring]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.assignedValueMissingForDestructuring]: { type: 'semantic', severity: 'error' },

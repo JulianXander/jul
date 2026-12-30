@@ -74,10 +74,10 @@ export interface ParsedFile {
 	 */
 	untyped?: boolean;
 	/**
-	 * Nur bei einer untypisierten .json: der geparste Wert statt eines Syntaxbaums. Der Emitter
-	 * erzeugt das JS direkt daraus (jsonValueToJs).
+	 * Der Wert einer .json oder .yaml, daraus schreiben die Backends ihren Code. Fehlt, wenn sich die Datei nicht lesen ließ:
+	 * undefined allein ist Empty.
 	 */
-	jsonValue?: JsonValue;
+	data?: { readonly value: JsonValue; };
 }
 
 /**

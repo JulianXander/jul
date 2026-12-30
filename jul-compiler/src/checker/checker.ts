@@ -4700,14 +4700,14 @@ function shortenImportTypeError(text: string): string {
 }
 
 /**
- * Typ einer Datei über maxTypedFileSize aus ihrem geparsten Wert. Nur JSON hat einen (jsonValue),
+ * Typ einer Datei über maxTypedFileSize aus ihrem geparsten Wert. Nur Datendateien haben einen,
  * sonst Any.
  */
 function getUntypedFileType(importedDocument: ParsedFile): CompileTimeType {
-	if (importedDocument.extension !== Extension.json) {
+	if (!importedDocument.data) {
 		return builtinAny;
 	}
-	return constantValueToType(importedDocument.jsonValue, false, Infinity)
+	return constantValueToType(importedDocument.data.value, false, Infinity)
 		?? builtinAny;
 }
 

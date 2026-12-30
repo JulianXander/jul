@@ -1,4 +1,3 @@
-import { load } from 'js-yaml';
 import { join } from '../../path-util.js';
 import { getFileCheckResult } from '../../checker/check-result.js';
 import { getExportedType, ParsedDocuments } from '../../checker/checker.js';
@@ -48,13 +47,12 @@ export function emitToJs(
 		case Extension.ts:
 			throw new Error(`emitToJs is only for JUL modules, not for ${sourceFilePath}`);
 		case Extension.json:
+		case Extension.yaml: {
+			// Ein Modul aus Daten: ohne Zuordnungen, die Runtime braucht es nur für Brüche.
+			const { js, runtimeNames } = jsonValueToJs(parsed.data?.value, bundle.moduleJs);
+			return { compiled: js, runtimeNames: runtimeNames, testRuntimeNames: [], coverageIds: [] };
+		}
 		case Extension.jul: {
-			if (parsed.untyped
-				&& extension === Extension.json) {
-				// Kein Syntaxbaum, das JS entsteht direkt aus dem geparsten Wert.
-				const { js, runtimeNames } = jsonValueToJs(parsed.jsonValue, bundle.moduleJs);
-				return dataModule(js, runtimeNames);
-			}
 			// checkResult trägt die typeInfo, die der Emitter für billigere Laufzeittests braucht. Ohne
 			// Check ein leeres Ergebnis: dann ohne Typen.
 			const expressions = (parsed.checked ?? parsed.syntax).expressions ?? [];
@@ -66,29 +64,17 @@ export function emitToJs(
 			);
 			return {
 				compiled: emitted.js,
-				mappings: extension === Extension.jul
-					? emitted.mappings
-					: undefined,
+				mappings: emitted.mappings,
 				runtimeNames: emitted.runtimeNames,
 				testRuntimeNames: emitted.testRuntimeNames,
 				coverageIds: emitted.coverageIds,
 			};
 		}
-		case Extension.yaml:
-			// TODO compile
-			return dataModule(`var ${bundle.moduleJs} = ${JSON.stringify(load(sourceCode))};`);
 		default: {
 			const assertNever: never = extension;
 			throw new Error(`Unexpected extension for emitToJs: ${assertNever}`);
 		}
 	}
-}
-
-/**
- * Ein Modul aus Daten: ohne Zuordnungen, die Runtime braucht es nur für Brüche.
- */
-function dataModule(js: string, runtimeNames: string[] = []): ReturnType<typeof emitToJs> {
-	return { compiled: js, runtimeNames: runtimeNames, testRuntimeNames: [], coverageIds: [] };
 }
 
 function getBundleEmitOptions(bundleOptions: BundleFileOptions, parsed: ParsedFile, documents: ParsedDocuments): BundleEmitOptions {

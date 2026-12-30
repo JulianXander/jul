@@ -249,6 +249,13 @@ describe('Bundler', () => {
 			}, 'node');
 			expect(runNodeBundle(js)).to.deep.equal({ a: { name: 'x' } });
 		});
+		it('YAML-Import mit null, leerer Liste und großer Zahl', () => {
+			const js = bundleJs({
+				'main.jul': 'a = import(§./data.yaml§)',
+				'data.yaml': 'a: null\nb: []\nc: 12345678901234567891',
+			}, 'node');
+			expect(runNodeBundle(js)).to.deep.equal({ a: { a: undefined, b: undefined, c: 12345678901234567891n } });
+		});
 	});
 	describe('Runtime', () => {
 		it('zugeschnitten vor den Modulen', () => {

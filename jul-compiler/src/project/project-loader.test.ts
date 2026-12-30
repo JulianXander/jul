@@ -192,6 +192,14 @@ describe('project-loader', () => {
 			expect(getErrorCodes(loadUntyped(files).main), 'über der Grenze').to.deep.equal(errorCodes);
 		});
 
+		it('YAML wird über der Grenze genauso geprüft', () => {
+			expectSameVerdict({ 'main.jul': 'data = import(§./data.yaml§ List(Integer))', 'data.yaml': '- 1\n- 2' }, []);
+			expectSameVerdict({ 'main.jul': 'data = import(§./data.yaml§ List(Text))', 'data.yaml': '- 1\n- 2' }, [ErrorCode.importTypeMismatch]);
+		});
+		it('Der Wert einer zu großen .jul-Datei ist unbekannt', () => {
+			const { main } = loadUntyped({ 'main.jul': 'data = import(§./data.jul§ List(Integer))', 'data.jul': '[1 2 3]' });
+			expect(getErrorCodes(main)).to.deep.equal([ErrorCode.importTypeMismatch]);
+		});
 		it('hat den angegebenen Typ', () => {
 			const files = {
 				'main.jul': 'data = import(§./data.json§ List(Integer))',

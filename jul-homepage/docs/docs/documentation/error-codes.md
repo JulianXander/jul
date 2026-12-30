@@ -30,7 +30,7 @@ Dazu einen **Schweregrad** — `error`, `warning` oder `hint`. Nur `error` brich
 | 1050–1099 | syntax | Erwartete Konstrukte |
 | 1100–1149 | syntax | Zeilen und Einrückung |
 | 1150–1199 | syntax | Nicht geparster Code |
-| 1200–1249 | syntax | Eingebettetes JSON |
+| 1200–1249 | syntax | JSON und YAML |
 | 2000–2099 | semantic | Destructuring |
 | 2100–2199 | semantic | Definitionen und Ausdrücke |
 | 2200–2299 | semantic | Dictionary-Felder |
@@ -691,6 +691,12 @@ x = 1
 `syntax` · `error` · Meldung des JSON-Parsers
 
 Eine importierte `.json`-Datei ließ sich nicht lesen. Der Text stammt direkt vom JSON-Parser; die Position zeigt auf den Dateianfang, nicht auf die Fehlerstelle innerhalb der JSON-Datei.
+
+### JUL1201 — Ungültiges YAML {#jul1201}
+
+`syntax` · `error` · Meldung des YAML-Parsers
+
+Eine importierte `.yaml`-Datei ließ sich nicht lesen. Ebenso, wenn sie etwas enthält, wofür es in JUL keinen Wert gibt: `.inf`, `.nan` oder einen Wert, der sich über einen Verweis (`*name`) selbst enthält.
 
 ---
 

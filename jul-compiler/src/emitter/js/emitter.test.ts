@@ -2628,7 +2628,7 @@ describe('Emitter Ausgänge: Rumpf, branching und Listenschleife verschachtelt o
 	});
 });
 
-describe('Emitter untypisiertes JSON', () => {
+describe('Emitter Daten', () => {
 	function evaluateModule(js: string): unknown {
 		return new Function('_Fraction', `${js}\nreturn $$m0;`)(runtime._Fraction);
 	}
@@ -2639,7 +2639,7 @@ describe('Emitter untypisiertes JSON', () => {
 		const fromTree = emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule).js;
 		const untyped = parseCode(json, 'data.json', true);
 		expect(untyped.syntax.expressions).to.equal(undefined);
-		const direct = jsonValueToJs(untyped.jsonValue, '$$m0').js;
+		const direct = jsonValueToJs(untyped.data!.value, '$$m0').js;
 		expect(evaluateModule(direct)).to.deep.equal(evaluateModule(fromTree));
 	});
 
@@ -2653,7 +2653,7 @@ describe('Emitter untypisiertes JSON', () => {
 		expectSameValue('[0.1, 1.50, 1e3, -2.5e-2]');
 	});
 	it('nur ein Bruch braucht die Runtime', () => {
-		const getRuntimeNames = (json: string) => jsonValueToJs(parseCode(json, 'data.json', true).jsonValue, '$$m0').runtimeNames;
+		const getRuntimeNames = (json: string) => jsonValueToJs(parseCode(json, 'data.json', true).data!.value, '$$m0').runtimeNames;
 		expect(getRuntimeNames('{"a": [0.1, 0.2]}')).to.deep.equal(['_Fraction']);
 		expect(getRuntimeNames('{"a": [1, "x"]}')).to.deep.equal([]);
 	});
@@ -2663,7 +2663,7 @@ describe('Emitter untypisiertes JSON', () => {
 	it('Text mit Platzhalter-Syntax bleibt Text', () => {
 		const text = '$' + '{x}';
 		const untyped = parseCode(JSON.stringify([text]), 'data.json', true);
-		expect(evaluateModule(jsonValueToJs(untyped.jsonValue, '$$m0').js)).to.deep.equal([text]);
+		expect(evaluateModule(jsonValueToJs(untyped.data!.value, '$$m0').js)).to.deep.equal([text]);
 	});
 	it('true, false, null', () => {
 		expectSameValue('[true, false, null]');

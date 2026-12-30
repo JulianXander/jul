@@ -82,7 +82,7 @@ function escapeStringForSingleQuoteJs(value: string): string {
 }
 
 /**
- * Das JS einer untypisierten .json-Datei, ohne Umweg über einen Syntaxbaum. Dieselben Werte wie
+ * Das JS einer .json- oder .yaml-Datei, ohne Umweg über einen Syntaxbaum. Dieselben Werte wie
  * der Baum aus jsonValueToParsedExpressions: Integer kanonisch, Brüche als _Fraction, Dictionaries als
  * Objekte, null und leere Kollektionen als undefined. Die Runtime-Namen entstehen beim Erzeugen, das
  * JS danach zu durchsuchen wäre bei großen Dateien teuer.

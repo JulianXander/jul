@@ -73,6 +73,12 @@ export class Program {
 	readonly fractions = new Map<string, { readonly name: string; readonly partsC: string; }>();
 	/** Die Schlüssel eines Dictionary-Literals → der Name ihrer Form */
 	readonly shapes = new Map<string, { readonly name: string; readonly keys: readonly string[]; }>();
+	/** Eine Liste oder ein Dictionary aus einer Datendatei → der Name in C */
+	readonly dataNames = new Map<object, string>();
+	/** Die Zeilen dazu, jedes Teil vor dem Ganzen */
+	readonly data: string[] = [];
+	/** Ein Import einer ganzen Datei → ihre Definitionen */
+	readonly importedFiles = new Map<IrVariable, readonly IrVariable[]>();
 	/** Listen im Aufbau: Sie sind noch kein Wert. */
 	readonly builders = new Map<IrVariable, string>();
 	/** Die Rümpfe der Funktionen, die als Wert entstehen */
@@ -188,19 +194,28 @@ export class Program {
 		return name;
 	}
 
+	/** Ein Integer als Teil eines Werts, der schon beim Start da ist */
+	getStaticInteger(value: bigint): string {
+		return fitsInto64Bits(value)
+			? `JUL_STATIC_INTEGER(${smallIntegerToC(value)})`
+			: `JUL_STATIC_LARGE_INTEGER(${this.getLargeInteger(value)})`;
+	}
+
 	/** Ein Bruch aus dem Quellcode */
 	getFraction(numerator: bigint, denominator: bigint): CValue {
+		const c = `&${this.getFractionName(numerator, denominator)}`;
+		return { c: c, representation: 'fraction', owned: c };
+	}
+
+	getFractionName(numerator: bigint, denominator: bigint): string {
 		const id = `${numerator}/${denominator}`;
 		const known = this.fractions.get(id);
 		const name = known?.name ?? this.createName('fraction');
 		if (!known) {
 			// Im C stehen große Integer vor den Brüchen.
-			const [numeratorC, denominatorC] = [numerator, denominator].map(value => fitsInto64Bits(value)
-				? `JUL_STATIC_INTEGER(${smallIntegerToC(value)})`
-				: `JUL_STATIC_LARGE_INTEGER(${this.getLargeInteger(value)})`);
-			this.fractions.set(id, { name: name, partsC: `${numeratorC}, ${denominatorC}` });
+			this.fractions.set(id, { name: name, partsC: `${this.getStaticInteger(numerator)}, ${this.getStaticInteger(denominator)}` });
 		}
-		return { c: `&${name}`, representation: 'fraction', owned: `&${name}` };
+		return name;
 	}
 
 	getTextC(text: string): string {
@@ -592,6 +607,14 @@ function expressionToC(expression: IrExpression, body: Body, block: Block): CVal
 			if (program.types.has(variable)) {
 				throw new UnsupportedError(`the type '${variable.name}' as a value`);
 			}
+			const definitions = program.importedFiles.get(variable);
+			if (definitions) {
+				return dictionaryToC(definitions.map(definition => ({
+					kind: 'singleField',
+					key: definition.name!,
+					value: { kind: 'variable', type: definition.type, variable: definition },
+				})), body, block);
+			}
 			const value = body.scope.get(variable) ?? topLevelFunctionToC(variable, program);
 			if (!value) {
 				throw new UnsupportedError(`'${variable.name}' inside of its own definition`);
@@ -679,11 +702,16 @@ function expressionToC(expression: IrExpression, body: Body, block: Block): CVal
 			}, expression.type);
 		case 'dictionary':
 			return dictionaryToC(expression.fields, body, block);
-		case 'field':
+		case 'field': {
+			const definition = getImportedDefinition(expression, program);
+			if (definition !== expression) {
+				return withType(expressionToC(definition, body, block), expression.type);
+			}
 			return withType({
 				c: `jul_get_field(${withRepresentation(expressionToC(expression.source, body, block), 'tagged')}, ${program.getTextC(expression.key)})`,
 				representation: 'tagged',
 			}, expression.type);
+		}
 		case 'listBuilder':
 			throw new Error('a list builder is only the value of its own variable');
 		case 'dictionaryType':
@@ -691,7 +719,7 @@ function expressionToC(expression: IrExpression, body: Body, block: Block): CVal
 		case 'lazyType':
 			throw new UnsupportedError('a type as a value');
 		case 'import':
-			throw new UnsupportedError(`the import of ${expression.path} as a whole`);
+			throw new Error('an import is only the value of its own statement');
 		case 'native':
 			throw new UnsupportedError('a function implemented in C');
 		case 'registerTest':
@@ -708,7 +736,7 @@ function expressionToC(expression: IrExpression, body: Body, block: Block): CVal
 	}
 }
 
-function constantToC(value: undefined | boolean | bigint | number, program: Program): CValue {
+export function constantToC(value: undefined | boolean | bigint | number, program: Program): CValue {
 	switch (typeof value) {
 		case 'undefined':
 			return emptyValue;
@@ -770,7 +798,7 @@ function textToC(parts: readonly (string | IrExpression)[], body: Body, block: B
 }
 
 /** Ein Text aus dem Quellcode zählt seine Verweise nicht, er gehört jedem. */
-function textLiteralToC(text: string, program: Program): CValue {
+export function textLiteralToC(text: string, program: Program): CValue {
 	const c = program.getTextC(text);
 	return { c: c, representation: 'text', owned: c };
 }
@@ -816,8 +844,23 @@ function dictionaryToC(fields: readonly (IrField | IrSpread)[], body: Body, bloc
 	return addResult({ c: c, representation: 'dictionary' }, program, block);
 }
 
-function callToC({ type, callee, arguments: args }: Extract<IrExpression, { kind: 'call'; }>, body: Body, block: Block): CValue {
+/** file/name meint die Definition selbst. Das Dictionary aller Definitionen entsteht nur, wo das Programm es als Ganzes braucht. */
+function getImportedDefinition(expression: IrExpression, program: Program): IrExpression {
+	if (expression.kind !== 'field') {
+		return expression;
+	}
+	const source = withoutConversions(expression.source);
+	const definition = source.kind === 'variable'
+		? program.importedFiles.get(source.variable)?.find(({ name }) => name === expression.key)
+		: undefined;
+	return definition
+		? { kind: 'variable', type: definition.type, variable: definition }
+		: expression;
+}
+
+function callToC({ type, callee: usedCallee, arguments: args }: Extract<IrExpression, { kind: 'call'; }>, body: Body, block: Block): CValue {
 	const { program, scope } = body;
+	const callee = getImportedDefinition(usedCallee, program);
 	if (callee.kind === 'function') {
 		return inlineCallToC(callee.function, getRepresentation(callee.type && getResultType(callee.type)), args, body, block);
 	}

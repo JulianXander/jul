@@ -1,0 +1,19 @@
+{
+	"text": "Grün \"zitiert\" \\ `x` ??=",
+	"yes": true,
+	"no": false,
+	"nothing": null,
+	"emptyList": [],
+	"emptyObject": {},
+	"small": -5,
+	"large": 12345678901234567891,
+	"beyondSafe": 9007199254740993,
+	"decimal": 0.25,
+	"largeDecimal": 0.12345678901234567891,
+	"cards": [
+		{ "name": "Shura", "attack": 1800, "tags": ["wind", "beast"] },
+		{ "name": "Bora", "attack": 1700, "tags": [] },
+		{ "name": "Gale", "attack": 1300, "tags": ["tuner"] }
+	],
+	"mixed": [1, "a", null, [2, [3]]]
+}

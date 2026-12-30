@@ -2,12 +2,15 @@ import { getFileCheckResult } from '../../checker/check-result.js';
 import type { ParsedDocuments } from '../../checker/checker.js';
 import { type CompilerError, ErrorCode } from '../../compiler-errors.js';
 import { insertConversions } from '../../lowering/insert-conversions.js';
-import type { ConvertedIrModule, IrPosition, IrStatement } from '../../lowering/ir.js';
+import type { IrExpression, IrPosition, IrStatement, IrVariable } from '../../lowering/ir.js';
 import { lowerModule } from '../../lowering/lower.js';
 import { join } from '../../path-util.js';
+import { _Fraction, type JsonValue } from '../../runtime/runtime.js';
 import { Extension } from '../../util.js';
+import { dataToC } from './data-to-c.js';
 import { addTopLevelStatement, Block, functionToC, Program } from './ir-to-c.js';
 import { AlreadyReportedError, UnsupportedError } from './unsupported.js';
+import { convertTo, getRepresentation } from './value-representation.js';
 
 /**
  * Ein ganzes JUL-Projekt als eine C-Datei. Sie bindet runtime.c ein, die neben ihr liegen muss. Nur für Projekte ohne Fehler:
@@ -22,6 +25,13 @@ export type NativeProgramResult =
 	| { type: 'program'; c: string; }
 	| { type: 'errors'; errors: NativeProgramError[]; };
 
+/** Was andere Dateien importieren können */
+type ImportableFile =
+	| { readonly kind: 'data'; readonly value: JsonValue; }
+	/** Eine .jul-Datei mit einem Wert */
+	| { readonly kind: 'value'; readonly variable: IrVariable; }
+	| { readonly kind: 'definitions'; readonly definitions: readonly IrVariable[]; };
+
 /** getAssertSource: der Quelltext einer Datei, wenn assert geprüft wird. Ohne fällt assert weg. */
 export function createNativeProgram(
 	entryFilePath: string,
@@ -30,7 +40,7 @@ export function createNativeProgram(
 ): NativeProgramResult {
 	const program = new Program();
 	const errors: NativeProgramError[] = [];
-	const modules = new Map<string, ConvertedIrModule>();
+	const files = new Map<string, ImportableFile>();
 	const main = new Block();
 	/** Etwas fehlt im Programm, weil es auf einem gemeldeten Fehler beruht. */
 	let isIncomplete = false;
@@ -55,27 +65,44 @@ export function createNativeProgram(
 	};
 	const addModule = (filePath: string): void => {
 		const parsed = documents[filePath];
-		if (modules.has(filePath) || parsed?.extension !== Extension.jul) {
+		if (!parsed || files.has(filePath)) {
+			return;
+		}
+		if (parsed.data) {
+			files.set(filePath, { kind: 'data', value: parsed.data.value });
+			return;
+		}
+		if (parsed.extension !== Extension.jul) {
 			return;
 		}
 		parsed.dependencies?.forEach(dependency => addModule(dependency.fullPath));
 		const module = insertConversions(lowerModule(getFileCheckResult(parsed), parsed.checked?.expressions ?? [], { assertSource: getAssertSource?.(filePath) }));
-		modules.set(filePath, module);
-		module.statements.forEach(statement => {
-			if (addDefinitionWithoutCode(statement, filePath, parsed.sourceFolder, modules, program)) {
-				return;
-			}
+		const addStatement = (statement: IrStatement): void => {
 			const block = new Block();
-			if (tryTranslate(filePath, statement.position, () => addTopLevelStatement(statement, program, block))) {
+			if (tryTranslate(filePath, statement.position, () => {
+				const remaining = resolveDefinition(statement, filePath, parsed.sourceFolder, files, program);
+				if (remaining) {
+					addTopLevelStatement(remaining, program, block);
+				}
+			})) {
 				block.lines.forEach(line => main.add(line));
 			}
 			else if (statement.kind === 'define') {
 				program.failedVariables.add(statement.variable);
 			}
-		});
-		const { value } = module;
-		if (value) {
-			tryTranslate(filePath, value.position, () => addTopLevelStatement({ kind: 'evaluate', position: value.position, value: value.expression }, program, main));
+		};
+		module.statements.forEach(addStatement);
+		const { value, exports } = module;
+		if (!value) {
+			files.set(filePath, { kind: 'definitions', definitions: exports });
+		}
+		else if (filePath === entryFilePath) {
+			addStatement({ kind: 'evaluate', position: value.position, value: value.expression });
+		}
+		else {
+			const variable: IrVariable = { name: 'value', isGenerated: true, type: value.expression.type };
+			addStatement({ kind: 'define', position: value.position, variable: variable, value: value.expression });
+			files.set(filePath, { kind: 'value', variable: variable });
 		}
 	};
 	addModule(entryFilePath);
@@ -111,6 +138,7 @@ export function createNativeProgram(
 			...[...program.fractions.values()].map(({ name, partsC }) => `JUL_FRACTION_LITERAL(${name}, ${partsC});`),
 			...[...program.shapes.values()].map(({ name, keys }) =>
 				`JUL_SHAPE_LITERAL(${name}, ${keys.length}, ${keys.map(key => program.getTextC(key)).join(', ')});`),
+			...program.data,
 			...program.globals,
 			...program.prototypes,
 			...[...program.functionBlocks, ...functions].flatMap(block => block.lines),
@@ -121,48 +149,93 @@ export function createNativeProgram(
 }
 
 /**
- * Eine Funktion oder ein Import auf oberster Ebene: Dort läuft nichts, der Name genügt. Der Import einer Definition ist in C
- * dieselbe Variable.
+ * Eine Funktion oder ein Import auf oberster Ebene: Dort läuft meist nichts, der Name genügt. Liefert, was trotzdem Code braucht,
+ * in dieser Anweisung steht kein Import mehr.
  */
-function addDefinitionWithoutCode(
+function resolveDefinition(
 	statement: IrStatement,
 	filePath: string,
 	sourceFolder: string,
-	modules: ReadonlyMap<string, ConvertedIrModule>,
+	files: ReadonlyMap<string, ImportableFile>,
 	program: Program,
-): boolean {
+): IrStatement | undefined {
+	if (statement.kind === 'evaluate') {
+		return statement.value.kind === 'import'
+			? undefined
+			: statement;
+	}
 	if (statement.kind !== 'define') {
-		return false;
+		return statement;
 	}
 	const { variable, value } = statement;
 	if (value.kind === 'function') {
 		program.topLevelFunctions.set(variable, { function: value.function, type: value.type, filePath: filePath });
-		return true;
+		return undefined;
 	}
 	if (value.kind !== 'import') {
-		return false;
+		return statement;
 	}
-	const imported = value.exportName === undefined
-		? undefined
-		: modules.get(join(sourceFolder, value.path))?.exports.find(({ name }) => name === value.exportName);
-	if (!imported) {
-		return false;
+	const file = files.get(join(sourceFolder, value.path));
+	if (!file) {
+		throw new UnsupportedError(`the import of ${value.path}`);
 	}
-	const importedFunction = program.topLevelFunctions.get(program.getDefinition(imported));
-	const importedVariable = program.variables.get(imported);
-	if (importedFunction) {
-		program.aliases.set(variable, imported);
+	const { exportName } = value;
+	switch (file.kind) {
+		case 'data': {
+			const value = exportName === undefined
+				? file.value
+				: getField(file.value, exportName);
+			program.variables.set(variable, convertTo(dataToC(value, program), getRepresentation(variable.type)));
+			return undefined;
+		}
+		case 'value':
+			if (exportName !== undefined) {
+				const source: IrExpression = { kind: 'variable', type: file.variable.type, variable: file.variable };
+				return { ...statement, value: { kind: 'field', type: value.type, source: source, key: exportName } };
+			}
+			addAlias(variable, file.variable, program);
+			return undefined;
+		case 'definitions': {
+			if (exportName === undefined) {
+				program.importedFiles.set(variable, file.definitions);
+				return undefined;
+			}
+			const definition = file.definitions.find(({ name }) => name === exportName);
+			if (!definition) {
+				throw new Error(`the definition ${exportName} is missing`);
+			}
+			addAlias(variable, definition, program);
+			return undefined;
+		}
 	}
-	else if (importedVariable) {
-		program.variables.set(variable, importedVariable);
+}
+
+/** Ein fehlendes Feld ist Empty. */
+function getField(value: JsonValue, key: string): JsonValue {
+	return typeof value === 'object' && !Array.isArray(value) && !(value instanceof _Fraction) && Object.hasOwn(value, key)
+		? value[key]
+		: undefined;
+}
+
+/** Der Import einer Definition ist in C dieselbe Variable. */
+function addAlias(variable: IrVariable, original: IrVariable, program: Program): void {
+	const originalValue = program.variables.get(original);
+	const originalFile = program.importedFiles.get(original);
+	if (program.topLevelFunctions.has(program.getDefinition(original))) {
+		program.aliases.set(variable, original);
 	}
-	else if (program.types.has(imported)) {
+	else if (originalValue) {
+		program.variables.set(variable, originalValue);
+	}
+	else if (originalFile) {
+		program.importedFiles.set(variable, originalFile);
+	}
+	else if (program.types.has(original)) {
 		program.types.add(variable);
 	}
 	else {
 		program.failedVariables.add(variable);
 	}
-	return true;
 }
 
 function createError(filePath: string, { startRowIndex, startColumnIndex }: IrPosition, message: string): NativeProgramError {

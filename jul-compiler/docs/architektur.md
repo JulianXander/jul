@@ -89,11 +89,11 @@ Ordner der Phasen, in Reihenfolge:
 
 | Phase | Ordner | Zuständigkeit |
 |---|---|---|
-| 1 | `parser/` | Quelltext → Syntaxbaum. JUL zeilen- und einrückungsbasiert, dazu `.json`, `.yaml`, `.ts` und `.js` in denselben Baum. Anweisungen in Kommentaren (`#ignore`). |
+| 1 | `parser/` | Quelltext → Syntaxbaum. JUL zeilen- und einrückungsbasiert, dazu `.json`, `.yaml`, `.ts` und `.js` in denselben Baum. Aus `.json` und `.yaml` entsteht zuerst ein Wert (`ParsedFile.data`), den die Backends ohne Umweg über den Baum ausgeben. Anweisungen in Kommentaren (`#ignore`). |
 | 2 | `project/` | Laden eines Projekts: `loadFile`/`recheckFile`, Auflösen von Importen (`module-resolver.ts`), der `ProjectHost` als einziger Zugang zu Dateien. `node-host.ts` ist der Host fürs Dateisystem, `createInMemoryHost` der für Tests und Browser. |
 | 3 | `checker/` | Typprüfung und alles, was dafür am Typ hängt: Typalgebra, Branch-Dispatch, Constant Folding, Stream-Lebensdauer, Regex-Analyse, Referenzindex für den Language Server. |
 | 4 | `lowering/` | Syntaxbaum + `CheckResult` → Zwischendarstellung (`ir.ts`), in der die Sprachlogik für jedes Backend schon entschieden ist, dazu der Durchgang, der jeden Typwechsel sichtbar macht (`insert-conversions.ts`), und der Prüfer (`verify-ir.ts`), der nur in Tests und Fuzzer läuft. |
-| 5, 6 | `emitter/` | Je Backend ein Unterordner. `js/`: Zwischendarstellung → JS (`ir-to-js.ts`), der Weg dorthin je Modul (`emitter.ts`, `emit-file.ts`), Bündeln samt Importen fremder Module (`bundler.ts`). `c/`: Zwischendarstellung → C (`ir-to-c.ts`), das ganze Programm (`native-program.ts`), die Darstellung der Werte nach ihrem Typ (`value-representation.ts`). |
+| 5, 6 | `emitter/` | Je Backend ein Unterordner. `js/`: Zwischendarstellung → JS (`ir-to-js.ts`), der Weg dorthin je Modul (`emitter.ts`, `emit-file.ts`), Bündeln samt Importen fremder Module (`bundler.ts`). `c/`: Zwischendarstellung → C (`ir-to-c.ts`), das ganze Programm (`native-program.ts`), Datendateien (`data-to-c.ts`), die Darstellung der Werte nach ihrem Typ (`value-representation.ts`). |
 
 Übrige Ordner:
 

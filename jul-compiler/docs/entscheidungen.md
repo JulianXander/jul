@@ -10,6 +10,18 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Datendateien: ein geparster Wert für alle Ziele (30.12.2026)
+
+- **Angenommen** (umgesetzt, `parser/yaml-parser.ts`, `emitter/js/js-text.ts`, `emitter/c/data-to-c.ts`). Der Parser liest JSON und YAML in
+  denselben Wert (`ParsedFile.data`), daraus schreibt jedes Backend seinen Code. Den Syntaxbaum einer Datendatei liest nur der Checker.
+  Vorher ging jedes Format einen eigenen Weg, und bei YAML passte der Wert nicht zum Typ: `null` und `[]` kamen in JS so an statt als
+  Empty, große Zahlen gerundet, eine Dezimalzahl brach den Compiler ab.
+- **YAML liest Zahlen wie JSON:** exakt, eine Dezimalzahl ist ein Bruch. Ein Schlüssel ist sein Text, `1.50` bleibt `1.50`.
+- **Nativ stehen Daten fertig im Programm. Verworfen: sie beim Start mit Aufrufen aufbauen.** Bei einer Datei von 1,7 MB wäre `main` eine Funktion
+  mit Zehntausenden Aufrufen. **Verworfen: das JSON zur Laufzeit lesen.** Der Wert steht beim Übersetzen fest.
+- **Der Import einer `.jul`-Datei mit Definitionen ist nativ kein Wert,** `datei/name` meint die Definition selbst. Das Dictionary entsteht
+  nur, wo das Programm es als Ganzes braucht. So darf die Datei auch Typen definieren, die es nativ nicht als Wert gibt.
+
 ## Verzweigungen nach dem vollen Typ in nativen Programmen (30.12.2026)
 
 - **Angenommen** (umgesetzt, `emitter/c/ir-to-c.ts`). Unterscheidet kein einfacher Test die Zweige (`Or(Integer Float)`, `Decimal`, `Any`),
