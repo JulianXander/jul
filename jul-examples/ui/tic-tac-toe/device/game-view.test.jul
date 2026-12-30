@@ -1,0 +1,54 @@
+(createFrame initialViewState pressButton) = import(§./game-view.jul§)
+
+test(
+	§Das Steuerkreuz wählt eine Zelle, am Rand geht es gegenüber weiter§
+	() =>
+		moved = initialViewState.pressButton(§up§).pressButton(§up§).pressButton(§right§)
+		assert(§von der Mitte zweimal hoch: unten§ moved/rowIndex.equal(3))
+		assert(§einmal rechts§ moved/columnIndex.equal(3))
+)
+
+test(
+	§a setzt nur in eine freie Zelle§
+	() =>
+		played = initialViewState.pressButton(§a§)
+		assert(§x in der Mitte§ played/game/gameBoard.equal([[§§ §§ §§] [§§ §x§ §§] [§§ §§ §§]]))
+		assert(§o ist am Zug§ played/game/currentPlayer.equal(§o§))
+		assert(§besetzt: nichts ändert sich§ played.pressButton(§a§).equal(played))
+)
+
+test(
+	§Nach dem Ende beginnt a ein neues Spiel§
+	() =>
+		won = [§a§ §left§ §a§ §up§ §a§ §right§ §a§ §right§ §down§ §down§ §a§].aggregate(
+			TypeOf(initialViewState)
+			initialViewState
+			(viewState button) => viewState.pressButton(button)
+		)
+		assert(§x hat die Diagonale§ won/game/status.equal(§win§))
+		assert(§neues Spiel§ won.pressButton(§a§).equal(initialViewState))
+)
+
+test(
+	§Das Bild zeigt den Status und jede Zelle§
+	() =>
+		frame = createFrame(initialViewState.pressButton(§a§))
+		assert(§Hintergrund, Status, 9 Zellen, Hinweis§ frame.length().equal(21))
+		assert(
+			§x in der Mitte§
+			frame.exists(
+				(shape) =>
+					shape/type.equal(§text§) ?
+						[true] => shape.equal([
+							type = §text§
+							text = §x§
+							x = 320
+							y = 197
+							size = 96
+							align = §center§
+							color = [red = 255 green = 150 blue = 90]
+						])
+						[false] => false
+			)
+		)
+)

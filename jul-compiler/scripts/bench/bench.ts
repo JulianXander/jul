@@ -7,6 +7,7 @@ import { ParsedDocuments } from '../../src/checker/checker.js';
 import { checkerStats, resetCheckerStats } from '../../src/checker/checker-stats.js';
 import { loadFile, ProjectHost } from '../../src/project/project-loader.js';
 import { createFileSystemHost } from '../../src/project/node-host.js';
+import { createConfigHost } from '../../src/cli/config.js';
 import { parseCode } from '../../src/parser/parser.js';
 import { emitToJs } from '../../src/emitter/js/emit-file.js';
 import {
@@ -89,16 +90,18 @@ function benchFolder(folder: string, save: boolean, note: string): void {
 	const julFiles = findJulFiles(folder);
 	const lineCount = julFiles.reduce((sum, filePath) =>
 		sum + readFileSync(filePath, { encoding: 'utf8' }).split('\n').length, 0);
+	const { libraries } = createConfigHost(undefined, []);
+	const createHost = (): ProjectHost => ({ ...createFileSystemHost(), libraries: libraries });
 	const sharedDurations = measureRuns(() => {
 		const documents = {};
-		const host = createFileSystemHost();
+		const host = createHost();
 		julFiles.forEach(filePath => tryLoadFile(filePath, documents, host));
 	});
 	const sources = julFiles.map(filePath => [filePath, readFileSync(filePath, { encoding: 'utf8' })] as const);
 	const parseDurations = measureRuns(() =>
 		sources.forEach(([filePath, code]) => parseCode(code, filePath)));
 	const checkedDocuments: ParsedDocuments = {};
-	const checkedHost = createFileSystemHost();
+	const checkedHost = createHost();
 	julFiles.forEach(filePath => tryLoadFile(filePath, checkedDocuments, checkedHost));
 	const emitDurations = measureRuns(() =>
 		sources.forEach(([filePath, code]) => {
@@ -109,7 +112,7 @@ function benchFolder(folder: string, save: boolean, note: string): void {
 		}));
 	resetCheckerStats();
 	const separateDuration = measureOnce(() =>
-		julFiles.forEach(filePath => tryLoadFile(filePath, {}, createFileSystemHost())));
+		julFiles.forEach(filePath => tryLoadFile(filePath, {}, createHost())));
 	const target = basename(folder);
 	const machine = getMachine();
 	const results: BenchResult[] = [

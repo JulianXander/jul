@@ -264,23 +264,32 @@ export interface ConfigHost extends Pick<ProjectHost, 'platforms' | 'libraries'>
 }
 
 /**
- * platforms sind die Ziele, für die gebaut,
- * geprüft oder getestet wird. Eine Datei einer Bibliothek wird davon nur für die geprüft, für die es die Bibliothek gibt, die übrigen
- * meldet schon ihr Import.
+ * Was der Loader und der native Build aus der Konfiguration brauchen, für einen Lauf der CLI.
  */
 export function createConfigHost(
 	/** Ohne Angabe gilt überall die nächste jul-config.yaml. */
 	projectConfigFilePath: string | undefined,
-	platforms: readonly Platform[],
+	/**
+	 * Die Ziele, für die gebaut, geprüft oder getestet wird. Eine Datei einer Bibliothek wird davon nur für die geprüft, für die es
+	 * die Bibliothek gibt, die übrigen meldet schon ihr Import.
+	 */
+	targetPlatforms: readonly Platform[],
+	/**
+	 * Wo der Code gleich läuft, auch ohne dass es ein Ziel ist: node unter jul test. Eine Bibliothek muss es dafür nicht geben,
+	 * ihre reinen Teile lassen sich dort trotzdem testen.
+	 */
+	testPlatform?: Platform,
 	/** Für Tests ohne Dateisystem */
 	readText: ConfigReader = readConfigText,
 ): ConfigHost {
 	const lookup = createConfigLookup(projectConfigFilePath, readText);
+	const platforms = testPlatform && !targetPlatforms.includes(testPlatform)
+		? [...targetPlatforms, testPlatform]
+		: targetPlatforms;
 	return {
 		platforms: filePath => {
 			const configFile = lookup(filePath);
-			// Läuft jul in der Bibliothek selbst, gelten alle Ziele: Unter jul test kommt node dazu, auch in einer
-			// Bibliothek nur für native.
+			// Läuft jul in der Bibliothek selbst, gelten alle.
 			if (!configFile
 				|| configFile.filePath === projectConfigFilePath
 				|| configFile.content.type !== 'config'
@@ -290,7 +299,12 @@ export function createConfigHost(
 			const libraryPlatforms = configFile.content.config.platforms;
 			return platforms.filter(platform => libraryPlatforms.includes(platform));
 		},
-		libraries: filePath => getLibraries(filePath, lookup),
+		libraries: filePath => {
+			const libraries = getLibraries(filePath, lookup);
+			return testPlatform
+				? new Map([...libraries].map(([name, library]) => [name, addPlatform(library, testPlatform)]))
+				: libraries;
+		},
 		nativeLibraries: filePath => {
 			const content = lookup(filePath)?.content;
 			return content?.type === 'config'
@@ -298,6 +312,12 @@ export function createConfigHost(
 				: [];
 		},
 	};
+}
+
+function addPlatform(library: Library, platform: Platform): Library {
+	return library.type === 'library' && !library.platforms.includes(platform)
+		? { ...library, platforms: [...library.platforms, platform] }
+		: library;
 }
 
 /**

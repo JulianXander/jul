@@ -7,6 +7,7 @@ import { parseArgs } from 'util';
 import { describeJsDifference, getJsDifference } from './js-difference.js';
 // Lädt die core-lib, aus der createProgramGenerator die Builtins kennt
 import '../../src/project/node-host.js';
+import { createConfigHost } from '../../src/cli/config.js';
 import { createProgramGenerator, programToCode } from '../soundness/soundness-programs.js';
 
 /**
@@ -274,7 +275,10 @@ async function main(): Promise<void> {
 			...folders.map((folder): [string, Comparison] => [
 				folder,
 				// Mit Plattform, sonst werden Importe in .ts und .js nicht aufgelöst.
-				compare(findJulFiles(folder), compiler => compiler.nodeHost.createFileSystemHost({ platforms: ['node'] })),
+				compare(findJulFiles(folder), compiler => ({
+					...compiler.nodeHost.createFileSystemHost({ platforms: ['node'] }),
+					libraries: createConfigHost(undefined, []).libraries,
+				})),
 			]),
 			[
 				programsName,

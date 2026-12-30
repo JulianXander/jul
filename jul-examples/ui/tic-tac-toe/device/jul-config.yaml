@@ -1,0 +1,9 @@
+entryFilePath: main.jul
+targets:
+  - platform: native
+    system: windows
+    processor: x64
+    outputFolder: out/windows-x64
+dependencies:
+  window:
+    path: ../../../../jul-libraries/window

@@ -38,6 +38,7 @@
 		"properties": "node --import=tsx --import=./test-setup.mjs scripts/properties.ts",
 		"soundness": "tsx scripts/soundness/soundness.ts",
 		"compare-native": "tsx scripts/native/compare-native.ts",
+		"check-window": "tsx scripts/native/check-window.ts",
 		"compare-emitted": "tsx scripts/emitted-js/compare-emitted.ts",
 		"check-runtime-purity": "node scripts/check-runtime-purity.mjs",
 		"check-ternary": "node scripts/check-ternary.mjs",

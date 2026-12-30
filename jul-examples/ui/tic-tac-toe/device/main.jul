@@ -1,0 +1,16 @@
+(closeWindow drawFrame openWindow) = import(§window:window.jul§)
+(createFrame initialViewState pressButton screenHeight screenWidth ViewState) = import(§./game-view.jul§)
+
+#ignore JUL2800
+viewStateSource = createStream(ViewState initialViewState)
+
+openWindow(
+	title = §Tic Tac Toe§
+	width = screenWidth
+	height = screenHeight
+	onButtonPress = (button) =>
+		button ?
+			[§select§] => closeWindow()
+			() => viewStateSource/push(pressButton(viewStateSource/value$.getCurrentValue() button))
+)
+viewStateSource/value$.subscribe((viewState) => drawFrame(createFrame(viewState)))

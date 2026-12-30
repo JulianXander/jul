@@ -8,6 +8,7 @@ import { checkerStats, resetCheckerStats } from './checker-stats.js';
 import { checkTypes } from './checker.js';
 import { getSymbolTypeInfo, setTypeInfo } from './check-result.js';
 import { upperBoundToString } from './type-algebra.js';
+import { createConfigHost } from '../cli/config.js';
 import { errorInfos } from '../compiler-errors.js';
 import { getEmittedJsProblem } from '../../scripts/emitted-js/emitted-js-check.js';
 import { createInMemoryHost, loadFile } from '../project/project-loader.js';
@@ -49,11 +50,14 @@ function findJulFiles(folder: string): string[] {
 	return files.sort();
 }
 
+/** Die Bibliotheken nennt die jul-config.yaml des jeweiligen Beispiels. */
+const { libraries } = createConfigHost(undefined, []);
+
 /**
  * Parst rekursiv inklusive Importe und checkt, auf demselben Weg wie CLI und Language Server.
  */
 function parseAndCheck(filePath: string, parsedDocuments: ParsedDocuments): ParsedFile {
-	const parsed = loadFile(filePath, parsedDocuments, createFileSystemHost());
+	const parsed = loadFile(filePath, parsedDocuments, { ...createFileSystemHost(), libraries: libraries });
 	if (typeof parsed === 'string') {
 		throw new Error(`${parsed}: ${filePath}`);
 	}

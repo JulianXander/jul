@@ -82,6 +82,9 @@ Programme allen Speicher freigeben. Nach jeder Änderung an `emitter/c/`, `lower
 Zig, `JUL_ZIG` nennt den Pfad, sonst gilt das `zig` aus dem PATH. Programme mit `jul-libraries/window` brauchen SDL2, `JUL_NATIVE_LIBRARIES` nennt
 den Ordner dafür (Aufbau in `cli/native-libraries.ts`).
 
+`npm run check-window` prüft `jul-libraries/window` ohne Bildschirm (Tasten, Bildpunkte, Speicher), nach jeder Änderung an der Bibliothek
+oder an der Ereignisschleife in `runtime.c` aufrufen. Es braucht Zig und SDL2 wie oben.
+
 ### Property-Tests mit neuen Seeds
 
 `npm run properties -- --seed 42 --seconds 20` in `jul-compiler` lässt die Property-Tests der Suite mit immer

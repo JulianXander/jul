@@ -1812,7 +1812,7 @@ keine [Bibliothek](handbook#bibliotheken): Er hat keine eigene `jul-config.yaml`
 `semantic` · `error` · `Library '…' is not available for platform …`
 
 Unter `targets` in der `jul-config.yaml` steht eine Plattform, die `platforms` der [Bibliothek](handbook#bibliotheken) nicht nennt.
-Bei `jul test` gehört `node` immer zu den Zielen.
+Bei `jul test` zählen nur die Ziele, nicht `node`, wo die Tests laufen.
 
 ```jul
 (shuffle) = import(§cards:deck.jul§)    # Fehler bei platform: browser, wenn cards nur platforms: [node] hat

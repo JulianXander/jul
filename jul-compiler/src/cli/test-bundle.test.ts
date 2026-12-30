@@ -1,15 +1,6 @@
 import { expect } from 'chai';
 
-import { getTestPlatforms, runTestBundle } from './test-bundle.js';
-
-describe('getTestPlatforms', () => {
-	it('node ist immer dabei', () => {
-		expect(getTestPlatforms([{ platform: 'browser' }])).to.deep.equal(['browser', 'node']);
-	});
-	it('node nur einmal', () => {
-		expect(getTestPlatforms([{ platform: 'node' }])).to.deep.equal(['node']);
-	});
-});
+import { runTestBundle } from './test-bundle.js';
 
 describe('runTestBundle', () => {
 	const sourceMap = { version: '3', sources: [], names: [], mappings: '', file: '' };

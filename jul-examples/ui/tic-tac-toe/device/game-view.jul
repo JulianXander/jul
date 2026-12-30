@@ -1,0 +1,153 @@
+# Bedienung und Bild als reine Funktionen, main.jul verbindet sie mit dem Fenster.
+(Button Color Frame) = import(§window:window.jul§)
+(
+	applyDelta
+	Cell
+	computeMoveDelta
+	GameState
+) = import(§../tic-tac-toe-logic.jul§)
+
+Index = Or(1 2 3)
+ViewState = [
+	game: GameState
+	# die ausgewählte Zelle
+	rowIndex: Index
+	columnIndex: Index
+]
+
+initialViewState: ViewState = [
+	game = [
+		gameBoard = [
+			[§§ §§ §§]
+			[§§ §§ §§]
+			[§§ §§ §§]
+		]
+		currentPlayer = §x§
+		status = §running§
+	]
+	rowIndex = 2
+	columnIndex = 2
+]
+
+#region Bedienung
+# Am Rand geht es auf der anderen Seite weiter.
+getPrevious = (index: Index) -> Index =>
+	index ?
+		[1] => 3
+		[2] => 1
+		[3] => 2
+
+getNext = (index: Index) -> Index =>
+	index ?
+		[1] => 2
+		[2] => 3
+		[3] => 1
+
+select = (viewState: ViewState rowIndex: Index columnIndex: Index) -> ViewState => [
+	game = viewState/game
+	rowIndex = rowIndex
+	columnIndex = columnIndex
+]
+
+# Setzt in die ausgewählte Zelle. Nach dem Ende beginnt ein neues Spiel.
+play = (viewState: ViewState) -> ViewState =>
+	game = viewState/game
+	rowIndex = viewState/rowIndex
+	columnIndex = viewState/columnIndex
+	isRunning = game/status.equal(§running§)
+	isFree = game/gameBoard.getElement(rowIndex).getElement(columnIndex).equal(§§)
+	isRunning ?
+		[false] => initialViewState
+		[true] =>
+			isFree ?
+				[false] => viewState
+				[true] => [
+					game = applyDelta(game computeMoveDelta(game rowIndex columnIndex))
+					rowIndex = rowIndex
+					columnIndex = columnIndex
+				]
+
+pressButton = (viewState: ViewState button: Button) -> ViewState =>
+	rowIndex = viewState/rowIndex
+	columnIndex = viewState/columnIndex
+	button ?
+		[§up§] => select(viewState getPrevious(rowIndex) columnIndex)
+		[§down§] => select(viewState getNext(rowIndex) columnIndex)
+		[§left§] => select(viewState rowIndex getPrevious(columnIndex))
+		[§right§] => select(viewState rowIndex getNext(columnIndex))
+		[§a§] => play(viewState)
+		[§start§] => initialViewState
+		() => viewState
+#endregion Bedienung
+
+#region Bild
+screenWidth = 640
+screenHeight = 480
+cellSize = 116
+cellDistance = 120
+boardX = 142
+boardY = 76
+
+background: Color = [red = 24 green = 26 blue = 38]
+cellColor: Color = [red = 52 green = 56 blue = 78]
+selectedColor: Color = [red = 96 green = 104 blue = 150]
+textColor: Color = [red = 235 green = 235 blue = 245]
+hintColor: Color = [red = 150 green = 154 blue = 175]
+xColor: Color = [red = 255 green = 150 blue = 90]
+oColor: Color = [red = 110 green = 200 blue = 255]
+
+getStatusText = (game: GameState) -> Text =>
+	game/status ?
+		[§win§] => §Spieler §(game/currentPlayer) hat gewonnen§
+		[§tie§] => §Unentschieden§
+		[§running§] => §Spieler §(game/currentPlayer) ist am Zug§
+
+createCellFrame = (cell: Cell rowIndex: Index columnIndex: Index isSelected: Boolean) -> Frame =>
+	x = add(boardX multiply(subtract(columnIndex 1) cellDistance))
+	y = add(boardY multiply(subtract(rowIndex 1) cellDistance))
+	[
+		[
+			type = §rectangle§
+			x = x
+			y = y
+			width = cellSize
+			height = cellSize
+			color = isSelected ?
+				[true] => selectedColor
+				[false] => cellColor
+		]
+		[
+			type = §text§
+			text = cell
+			x = add(x 58)
+			y = add(y 1)
+			size = 96
+			align = §center§
+			color = cell ?
+				[§o§] => oColor
+				() => xColor
+		]
+	]
+
+createFrame = (viewState: ViewState) -> Frame =>
+	game = viewState/game
+	cells = range(1 3).map(
+		(rowIndex) => range(1 3).map(
+			(columnIndex) => createCellFrame(
+				game/gameBoard.getElement(rowIndex).getElement(columnIndex)
+				rowIndex
+				columnIndex
+				isSelected = and(
+					rowIndex.equal(viewState/rowIndex)
+					columnIndex.equal(viewState/columnIndex)
+				)
+			)
+		).flatten()
+	).flatten()
+	[
+		[type = §rectangle§ x = 0 y = 0 width = screenWidth height = screenHeight color = background]
+		[type = §text§ text = getStatusText(game) x = 320 y = 22 size = 28 align = §center§ color = textColor]
+		...cells
+		[type = §text§ text = §a: setzen   start: neu   select: beenden§ x = 320 y = 446 size = 18 align = §center§ color = hintColor]
+	]
+#endregion Bild

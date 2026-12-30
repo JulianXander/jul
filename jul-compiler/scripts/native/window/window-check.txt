@@ -1,0 +1,45 @@
+Taste up
+Taste down
+Taste left
+Taste right
+Taste a
+Taste b
+Taste x
+Taste y
+Taste l
+Taste r
+Taste start
+Taste select
+Taste up
+Taste down
+Taste left
+Taste right
+Taste a
+Taste b
+Taste x
+Taste y
+Taste l
+Taste r
+Taste start
+Taste select
+Rechteck hinten 80
+Rechteck vorne links 255128000
+Rechteck vorne rechts 80
+Bild 200000 200000
+neben dem Bild 0 0
+fehlendes Bild 0
+nichts 0
+links true
+Mitte true
+rechts true
+neues Bild
+Rechteck hinten 80
+Rechteck vorne links 80
+Rechteck vorne rechts 255128000
+Bild 200000 200000
+neben dem Bild 0 0
+fehlendes Bild 0
+nichts 0
+geschlossen
+Fehlerausgabe: window: Couldn't open missing.png
+Exit-Code 0

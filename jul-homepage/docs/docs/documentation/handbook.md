@@ -605,6 +605,9 @@ Eine Bibliothek kann unter `dependencies` selbst Bibliotheken nennen. Ein Name g
 deren `jul-config.yaml` er steht. Ein unbekannter Name ist ein Fehler ([JUL3190](error-codes#jul3190)), ebenso ein Import aus einer
 Bibliothek, die es für ein Ziel des Projekts nicht gibt ([JUL3191](error-codes#jul3191)).
 
+`jul test` läuft auch mit einer Bibliothek, die es nicht für `node` gibt. Ihre Typen und reinen Funktionen lassen sich dort verwenden,
+eine Funktion mit [`native`](#eine-implementierung-je-ziel) ohne Fassung für `node` nicht: Ruft ein Test sie auf, schlägt er fehl.
+
 Im Ordner der Bibliothek prüft `jul check` alle ihre `*.jul` außer den `*.test.jul`, und `jul test` führt ihre Tests aus. Gebaut wird sie nur
 im Projekt, `jul` endet dort mit einem Fehler.
 
@@ -842,7 +845,7 @@ Anfang eines Kommentars, etwa `# TODO` oder `#todo`, sind eine Warnung
 ([JUL2903](error-codes#jul2903)).
 
 `jul todo` listet alle `#TODO` der `*.jul` unterhalb des Ordners der `jul-config.yaml`
-(ausgenommen `node_modules`, die Ausgabeordner der Ziele und Ordner, deren Name mit `.` beginnt), je mit
+(ausgenommen `node_modules`, die Ausgabeordner der Ziele, Ordner mit eigener `jul-config.yaml` und Ordner, deren Name mit `.` beginnt), je mit
 Position und Text. Im Terminal von VS Code lässt sich die Position anklicken:
 ```text
 src/main.jul:12:1  Fehlerbehandlung für leere Antworten
@@ -932,7 +935,7 @@ Datei eindeutig ([JUL2703](error-codes#jul2703)). `test` steht auf oberster Eben
 ([JUL2702](error-codes#jul2702)) und wird nur direkt aufgerufen ([JUL2704](error-codes#jul2704)).
 
 `jul test` checkt alle `*.test.jul` unterhalb des Ordners der `jul-config.yaml` samt ihrer
-Importe (ausgenommen `node_modules`, die Ausgabeordner der Ziele und Ordner, deren Name mit `.` beginnt), führt die Tests aus und endet mit Exit-Code 1, sobald einer fehlschlägt oder der Code einen Fehler
+Importe (ausgenommen `node_modules`, die Ausgabeordner der Ziele, Ordner mit eigener `jul-config.yaml` und Ordner, deren Name mit `.` beginnt), führt die Tests aus und endet mit Exit-Code 1, sobald einer fehlschlägt oder der Code einen Fehler
 hat. Fehler im Code halten den Lauf nicht auf, was der Code an einer fehlerhaften Stelle tut, ist
 nicht festgelegt. Ausnahme ist ein zyklischer Import ([JUL3180](error-codes#jul3180)). Dabei entsteht
 keine Datei. Für einen fehlgeschlagenen Test werden seine Stelle und die Meldung des `assert`
@@ -1076,7 +1079,7 @@ Jeder Arm einer Verzweigung ist ein eigenes Funktionsliteral, auch der Normalfal
 [Verzweigung als Anweisung](#verzweigung-als-anweisung). Gezählt wird bei jedem Aufruf, bei einer
 Funktion, die sich in Tail-Position selbst aufruft, einmal je Aufruf von außen, ihre Arme je
 Durchlauf. Gemessen werden alle `.jul`-Dateien unterhalb des Ordners der `jul-config.yaml` außer
-`*.test.jul` und `node_modules`, auch Dateien, die kein Test importiert. Ein Arm, der nie greifen kann
+`*.test.jul`, `node_modules` und Ordnern mit eigener `jul-config.yaml`, auch Dateien, die kein Test importiert. Ein Arm, der nie greifen kann
 ([JUL5152](error-codes#jul5152)), zählt nicht mit. Mit `--file` oder `--name` bezieht sich der Anteil
 weiter auf das ganze Projekt.
 

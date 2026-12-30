@@ -117,9 +117,9 @@ describe('Config', () => {
 
 		//#region Config einer Datei
 		const program = `entryFilePath: main.jul\n${nodeTarget}`;
-		function createHost(configs: { [filePath: string]: string; }, projectConfigFilePath: string, platforms: Platform[] = ['node']) {
+		function createHost(configs: { [filePath: string]: string; }, projectConfigFilePath: string, platforms: Platform[] = ['node'], testPlatform?: Platform) {
 			const contents = new Map(Object.entries(configs).map(([filePath, content]) => [join(filePath), content]));
-			return createConfigHost(join(projectConfigFilePath), platforms, filePath => contents.get(filePath));
+			return createConfigHost(join(projectConfigFilePath), platforms, testPlatform, filePath => contents.get(filePath));
 		}
 		function getLibrary(configs: { [filePath: string]: string; }): Library | undefined {
 			return createHost({
@@ -195,6 +195,22 @@ describe('Config', () => {
 			}, 'game/jul-config.yaml');
 			expect(nativeLibraries(join('window/src/window.c'))).to.deep.equal(['SDL2']);
 			expect(nativeLibraries(join('game/util.c'))).to.deep.equal([]);
+		});
+		it('Unter jul test kommt node zu den Zielen dazu', () => {
+			const { platforms } = createHost({ 'game/jul-config.yaml': program }, 'game/jul-config.yaml', ['browser'], 'node');
+			expect(platforms(join('game/main.jul'))).to.deep.equal(['browser', 'node']);
+		});
+		it('node steht auch unter jul test nur einmal da', () => {
+			const { platforms } = createHost({ 'game/jul-config.yaml': program }, 'game/jul-config.yaml', ['node'], 'node');
+			expect(platforms(join('game/main.jul'))).to.deep.equal(['node']);
+		});
+		it('Eine Bibliothek nur für native lässt sich unter jul test importieren, Implementierungen für node braucht sie nicht', () => {
+			const { libraries, platforms } = createHost({
+				'game/jul-config.yaml': `${program}\ndependencies:\n  window:\n    path: ../window`,
+				'window/jul-config.yaml': 'platforms: [native]',
+			}, 'game/jul-config.yaml', ['native'], 'node');
+			expect(libraries(join('game/main.jul')).get('window')).to.have.deep.property('platforms', ['native', 'node']);
+			expect(platforms(join('window/window.jul'))).to.deep.equal(['native']);
 		});
 		it('Läuft jul in der Bibliothek selbst, gelten alle Ziele des Laufs', () => {
 			const { platforms } = createHost({ 'window/jul-config.yaml': 'platforms: [native]' }, 'window/jul-config.yaml', ['native', 'node']);

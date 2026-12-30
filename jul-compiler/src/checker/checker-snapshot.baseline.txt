@@ -422,6 +422,53 @@ visibleInput: Invalid
   hint 3204 at 1:66 'inputValue$' is defined but never used.
 === ui/preserve-dom/main.jul ===
 addMessage: (message: Text) ~> Empty
+=== ui/tic-tac-toe/device/game-view.jul ===
+Button: TypeOf(Or(§up§ §down§ §left§ §right§ §a§ §b§ §x§ §y§ §l§ §r§ §start§ §select§))
+Cell: TypeOf(Or(§§ Player))
+Color: TypeOf([   red: ColorPart   green: ColorPart   blue: ColorPart ])
+Frame: TypeOf(Or(Empty List(Or(Rectangle Label Image))))
+GameState: TypeOf([   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   currentPlayer: Player   status: GameStatus ])
+Index: TypeOf(Or(1 2 3))
+ViewState: TypeOf([   game: GameState   rowIndex: Index   columnIndex: Index ])
+applyDelta: (   gameState: GameState   delta: GameStateChange ) -> GameState
+background: [   red: ColorPart   green: ColorPart   blue: ColorPart ]
+boardX: 142
+boardY: 76
+cellColor: [   red: ColorPart   green: ColorPart   blue: ColorPart ]
+cellDistance: 120
+cellSize: 116
+computeMoveDelta: (   gameState: GameState   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> GameStateChange
+createCellFrame: (   cell: Cell   rowIndex: Index   columnIndex: Index   isSelected: Boolean ) -> Frame
+createFrame: (viewState: ViewState) -> Frame
+getNext: (index: Index) -> Index
+getPrevious: (index: Index) -> Index
+getStatusText: (game: GameState) -> Text
+hintColor: [   red: ColorPart   green: ColorPart   blue: ColorPart ]
+initialViewState: [   game: GameState   rowIndex: Index   columnIndex: Index ]
+oColor: [   red: ColorPart   green: ColorPart   blue: ColorPart ]
+play: (viewState: ViewState) -> ViewState
+pressButton: (   viewState: ViewState   button: Button ) -> ViewState
+screenHeight: 480
+screenWidth: 640
+select: (   viewState: ViewState   rowIndex: Index   columnIndex: Index ) -> ViewState
+selectedColor: [   red: ColorPart   green: ColorPart   blue: ColorPart ]
+textColor: [   red: ColorPart   green: ColorPart   blue: ColorPart ]
+xColor: [   red: ColorPart   green: ColorPart   blue: ColorPart ]
+=== ui/tic-tac-toe/device/game-view.test.jul ===
+createFrame: (viewState: ViewState) -> Frame
+initialViewState: [   game: GameState   rowIndex: Index   columnIndex: Index ]
+pressButton: (   viewState: ViewState   button: Button ) -> ViewState
+=== ui/tic-tac-toe/device/main.jul ===
+ViewState: TypeOf([   game: GameState   rowIndex: Index   columnIndex: Index ])
+closeWindow: () ~> Empty
+createFrame: (viewState: ViewState) -> Frame
+drawFrame: (frame: Frame) ~> Empty
+initialViewState: [   game: GameState   rowIndex: Index   columnIndex: Index ]
+openWindow: (   title: Text   width: PositiveInteger   height: PositiveInteger   onButtonPress: (button: Button) ~> Any ) ~> Empty
+pressButton: (   viewState: ViewState   button: Button ) -> ViewState
+screenHeight: 480
+screenWidth: 640
+viewStateSource: [   value$: Stream(ViewState)   push: (value: ViewState) ~> Empty ]
 === ui/tic-tac-toe/tic-tac-toe-logic.jul ===
 Cell: TypeOf(Or(§§ Player))
 CellChange: TypeOf([   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3)   value?: Cell   enabled?: Boolean ])

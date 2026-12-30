@@ -1,0 +1,18 @@
+# Was der Nutzer sieht und tut, für das Programm selbst. Implementiert in probe.c
+
+# Rot, Grün und Blau hintereinander, je drei Stellen
+readPixel = native((x: Integer y: Integer) ~> Integer)
+
+# Die erste und die letzte Spalte in den Zeilen ab top, die nicht schwarz ist, 0 ohne eine solche
+findFirstColumn = native((top: Integer height: Integer) ~> Integer)
+findLastColumn = native((top: Integer height: Integer) ~> Integer)
+
+# Namen wie in SDL
+pressKey = native((name: Text) ~> Empty)
+pressControllerButton = native((name: Text) ~> Empty)
+
+# Wie das Schließen über den Rahmen des Fensters
+quit = native(() ~> Empty)
+
+# Ein grünes Bild
+saveImage = native((path: Text) ~> Empty)

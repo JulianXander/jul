@@ -1,0 +1,78 @@
+# Bedient jul-libraries/window selbst und schreibt, was ankommt und was zu sehen ist. Erwartet wird die Ausgabe in window-check.txt.
+(closeWindow drawFrame Frame openWindow) = import(§window:window.jul§)
+(findFirstColumn findLastColumn pressControllerButton pressKey quit readPixel saveImage) = import(§./probe.jul§)
+
+# Der Pfad des Bilds entsteht erst zur Laufzeit, sonst prüfte die Speicherprüfung ihn nicht.
+createFrame = (rectangleX: Integer) -> Frame => [
+	[type = §rectangle§ x = 0 y = 0 width = 640 height = 100 color = [red = 0 green = 0 blue = 80]]
+	[type = §rectangle§ x = rectangleX y = 20 width = 50 height = 60 color = [red = 255 green = 128 blue = 0]]
+	[type = §text§ text = §Hä○§ x = 100 y = 110 size = 32 align = §left§ color = [red = 255 green = 255 blue = 255]]
+	[type = §text§ text = §Hä○§ x = 320 y = 170 size = 32 align = §center§ color = [red = 255 green = 255 blue = 255]]
+	[type = §text§ text = §Hä○§ x = 540 y = 230 size = 32 align = §right§ color = [red = 255 green = 255 blue = 255]]
+	[type = §text§ text = §§ x = 0 y = 0 size = 32 align = §left§ color = [red = 0 green = 0 blue = 0]]
+	[type = §image§ path = §image-§(rectangleX).bmp§ x = 200 y = 300 width = 100 height = 100]
+	[type = §image§ path = §missing.png§ x = 400 y = 300 width = 100 height = 100]
+]
+
+showPixels = () =>
+	log(§Rechteck hinten§ readPixel(x = 5 y = 5))
+	log(§Rechteck vorne links§ readPixel(x = 15 y = 25))
+	log(§Rechteck vorne rechts§ readPixel(x = 115 y = 25))
+	log(§Bild§ readPixel(x = 201 y = 301) readPixel(x = 299 y = 399))
+	log(§neben dem Bild§ readPixel(x = 199 y = 299) readPixel(x = 300 y = 400))
+	log(§fehlendes Bild§ readPixel(x = 450 y = 350))
+	log(§nichts§ readPixel(x = 5 y = 470))
+
+isNear = (actual: Integer expected: Integer) =>
+	and(
+		greaterInteger(actual subtract(expected 8))
+		greaterInteger(add(expected 8) actual)
+	)
+
+# Je Zeile die erste und die letzte Spalte, in der Text steht. Die Ränder der Buchstaben hängen an der Fassung von SDL_ttf.
+showTexts = () =>
+	log(§links§ isNear(findFirstColumn(top = 110 height = 40) expected = 100))
+	log(§Mitte§ isNear(add(findFirstColumn(top = 170 height = 40) findLastColumn(top = 170 height = 40)) expected = 640))
+	log(§rechts§ isNear(findLastColumn(top = 230 height = 40) expected = 540))
+
+saveImage(§image-10.bmp§)
+saveImage(§image-110.bmp§)
+openWindow(
+	title = §Prüfung äöü§
+	width = 640
+	height = 480
+	onButtonPress = (button) => log(§Taste§ button)
+)
+drawFrame(createFrame(rectangleX = 10))
+[§Up§ §Down§ §Left§ §Right§ §Return§ §Escape§ §X§ §Y§ §L§ §R§ §F1§ §F2§ §Q§].forEach((key) => pressKey(key))
+[§dpup§ §dpdown§ §dpleft§ §dpright§ §a§ §b§ §x§ §y§ §leftshoulder§ §rightshoulder§ §start§ §back§ §guide§].forEach(
+	(name) => pressControllerButton(name)
+)
+delay$(delayMs = 200f value = 1).subscribe(
+	(value) =>
+		value ?
+			[1] =>
+				showPixels()
+				showTexts()
+				drawFrame(createFrame(rectangleX = 110))
+			() => []
+)
+delay$(delayMs = 400f value = 1).subscribe(
+	(value) =>
+		value ?
+			[1] =>
+				log(§neues Bild§)
+				showPixels()
+				quit()
+			() => []
+)
+delay$(delayMs = 600f value = 1).subscribe(
+	(value) =>
+		value ?
+			[1] =>
+				log(§geschlossen§)
+				# Ohne Fenster passiert nichts
+				drawFrame(createFrame(rectangleX = 10))
+				closeWindow()
+			() => []
+)

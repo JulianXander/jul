@@ -26,7 +26,12 @@ const zigSystems: { readonly [system in NativeSystem]: string; } = {
 };
 
 export type NativeBuildResult =
-	| { type: 'program'; filePath: string; }
+	| {
+		type: 'program';
+		filePath: string;
+		/** Für compileC, um dasselbe Programm mit anderen Optionen zu übersetzen */
+		libraryArguments: readonly string[];
+	}
 	| Extract<NativeProgramResult, { type: 'errors'; }>;
 
 /** Nur für ein Projekt ohne Fehler. */
@@ -51,7 +56,11 @@ export function buildNative(
 		process.env[nativeLibrariesVariable],
 		folderPath => existsSync(folderPath) ? readdirSync(folderPath) : undefined);
 	runtimeFilePaths.forEach(filePath => copyFileSync(filePath, join(outputFolderPath, basename(filePath))));
-	return { type: 'program', filePath: compileC(outputFolderPath, machine, { checkLeaks: false, isOptimized: true, libraryArguments: compilerArguments }) };
+	return {
+		type: 'program',
+		filePath: compileC(outputFolderPath, machine, { checkLeaks: false, isOptimized: true, libraryArguments: compilerArguments }),
+		libraryArguments: compilerArguments,
+	};
 }
 
 export interface CompileOptions {

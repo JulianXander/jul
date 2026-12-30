@@ -9,7 +9,7 @@ import { bundle, BundleResult, RuntimeSource, TestBundleExports } from '../emitt
 import { executingDirectory } from '../node-util.js';
 import { createFileSystemHost } from '../project/node-host.js';
 import { loadFile, ProjectHost } from '../project/project-loader.js';
-import { isTestFilePath, Platform } from '../util.js';
+import { isTestFilePath } from '../util.js';
 import { getPlatforms, LibraryTarget, readRuntimeSource, runtimeSourcePath } from './build.js';
 import { createConfigHost } from './config.js';
 import { findJulFiles } from './source-files.js';
@@ -54,7 +54,8 @@ export function loadTestDocuments(
 	const fileSystemHost = createFileSystemHost({ reportBranchingFallback: hints });
 	const host: ProjectHost = {
 		...fileSystemHost,
-		...createConfigHost(configFilePath, getTestPlatforms(targets)),
+		// Auch ein Projekt nur für den Browser oder nur für native braucht für node die Implementierungen zu native.
+		...createConfigHost(configFilePath, getPlatforms(targets), 'node'),
 		readSource: filePath => {
 			const code = sources?.get(filePath);
 			return code === undefined
@@ -66,14 +67,6 @@ export function loadTestDocuments(
 	const documents: ParsedDocuments = {};
 	const notFoundPaths = testFilePaths.filter(filePath => loadFile(filePath, documents, host) === 'notFound');
 	return { host: host, documents: documents, notFoundPaths: notFoundPaths };
-}
-
-/**
- * Die Ziele des Projekts und immer node, weil die Tests dort laufen: Auch ein Projekt nur für den Browser oder nur für
- * native braucht dafür die Implementierungen zu native.
- */
-export function getTestPlatforms(targets: readonly LibraryTarget[]): Platform[] {
-	return [...new Set<Platform>([...getPlatforms(targets), 'node'])];
 }
 
 /**
