@@ -40,7 +40,7 @@ interface CoveredTestBundle {
 export function measureTestReach(
 	testBundle: CoveredTestBundle,
 	report: (result: TestResult) => void,
-	options: Omit<TestRunOptions, 'names'>,
+	options: Pick<TestRunOptions, 'seed' | 'caseCount'>,
 ): TestReach {
 	// Die Module zählen in denselben Arrays weiter, auch nachdem das Register geleert ist.
 	const counters = testBundle._takeCoverageCounters();
@@ -100,4 +100,14 @@ export function getReachingTests(
 	return functionId === undefined || file.loadFunctionIds.has(functionId)
 		? tests
 		: file.testsByFunctionId.get(functionId) ?? [];
+}
+
+/** Für TestRunOptions.isSelected: genau diese Tests, auch in einem anderen Bundle derselben Testdateien. */
+export function createTestSelection(
+	tests: readonly Pick<ReachingTest, 'name' | 'location'>[],
+): (test: Pick<ReachingTest, 'name' | 'location'>) => boolean {
+	const getKey = ({ name, location }: Pick<ReachingTest, 'name' | 'location'>): string =>
+		JSON.stringify([name, location?.file, location?.row, location?.column]);
+	const keys = new Set(tests.map(getKey));
+	return test => keys.has(getKey(test));
 }

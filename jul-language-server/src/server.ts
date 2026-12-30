@@ -66,7 +66,7 @@ import {
 	recheckAllInDependencyOrder,
 	recheckInDependencyOrder,
 	recheckStaleDependencies,
-} from './stale-files.js';
+} from 'jul-compiler/out/project/stale-files.js';
 import { DiscoveredTest, findTests } from './test-discovery.js';
 import { findExpressionInParsedFile, isImportPath } from './symbol-lookup.js';
 import {
@@ -280,7 +280,7 @@ function clearForeignDiagnostics(): void {
  * geprüft sind. Ihr Recheck kostet ein Vielfaches des Parsens der getippten Datei und würde beim
  * Tippen jede Anfrage blockieren, deshalb läuft er erst nach einer Pause oder wenn eine Anfrage
  * die Datei braucht. Die Reihenfolge der Vormerkung ist beliebig, geprüft wird in
- * Abhängigkeitsreihenfolge (siehe stale-files.ts).
+ * Abhängigkeitsreihenfolge (siehe project/stale-files.ts im Compiler).
  */
 const staleDependents = new Set<string>();
 const staleDependentsDelayMs = 300;

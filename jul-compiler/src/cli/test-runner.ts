@@ -10,7 +10,7 @@ import { hasBuildBlockingError } from '../project/project-loader.js';
 import { BuildTarget, formatBundleErrors, getNotFoundErrors, ProjectError, reportErrors } from './build.js';
 import { colorize, ConsoleColor, durationSuffix, LiveRenderer, pluralize } from './console-output.js';
 import { findTestFiles } from './source-files.js';
-import { bundleTests, loadCoveredFiles, loadTestDocuments, runTestBundle } from './test-bundle.js';
+import { bundleTests, errorCodesDecidedByRun, loadCoveredFiles, loadTestDocuments, readTestRuntimes, runTestBundle } from './test-bundle.js';
 
 export interface TestProjectOptions {
 	/**
@@ -112,10 +112,10 @@ export async function testProject(
 	// fehlschlagender Test (JUL5200) bleibt ungemeldet: Der Lauf führt ihn als fehlgeschlagen, samt
 	// Argumentwerten, die statische Meldung wäre daneben doppelt.
 	const projectErrors = getNotFoundErrors(notFoundPaths);
-	const { hasError, errorCount, summary } = reportErrors(documents, projectErrors, host, renderer, [ErrorCode.testFails], hints);
+	const { hasError, errorCount, summary } = reportErrors(documents, projectErrors, host, renderer, errorCodesDecidedByRun, hints);
 	if (projectErrors.length
 		|| hasBuildBlockingError(documents)) {
-		writeReport({ type: 'compileFailed', errors: getCompileErrors(documents, projectErrors, [ErrorCode.testFails]) });
+		writeReport({ type: 'compileFailed', errors: getCompileErrors(documents, projectErrors, errorCodesDecidedByRun) });
 		renderer.finish([`${colorize('compiling failed', ConsoleColor.lightRed)} ${summary} ${durationSuffix(startTime)}`]);
 		process.exitCode = 1;
 		return;
@@ -134,7 +134,7 @@ export async function testProject(
 		? loadCoveredFiles(rootFolder, outputFolderPaths, testDocuments)
 		: [];
 	renderer.startStep('bundling');
-	const result = bundleTests(rootFolder, testFilePaths, coveredFilePaths, testDocuments);
+	const result = bundleTests(rootFolder, testFilePaths, coveredFilePaths, testDocuments, readTestRuntimes());
 	if (result.type === 'errors') {
 		renderer.finishStep('failed');
 		renderer.log(formatBundleErrors(result.errors, host));
@@ -180,7 +180,7 @@ export async function testProject(
 				renderer.log(formatTestResult(result));
 				writeReport(toReportResult(result));
 			},
-			{ names: names, seed: seed, caseCount: caseCount });
+			{ isSelected: names && (test => names.includes(test.name)), seed: seed, caseCount: caseCount });
 		return { ...counts, counters: testBundle._takeCoverageCounters() };
 	});
 	let coverageTotals: CoverageTotals | undefined;

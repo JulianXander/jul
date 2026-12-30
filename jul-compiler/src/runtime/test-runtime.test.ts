@@ -34,7 +34,7 @@ const expectFilteredRun = reportAtCaller((
 ) => {
 	register();
 	const results: TestResult[] = [];
-	const counts = _runTests(result => results.push(result), { names: filterNames });
+	const counts = _runTests(result => results.push(result), { isSelected: test => filterNames.includes(test.name) });
 	expect(results.map(result => result.name)).to.deep.equal(names);
 	expect(counts).to.deep.equal({ testCount: names.length, failedCount: 0, skippedCount: skippedCount });
 });
@@ -67,6 +67,15 @@ describe('_runTests', () => {
 			() => test('a', () => undefined, location),
 			[undefined],
 			0);
+	});
+	it('stopAfterFailure: der erste rote Test ist der letzte', () => {
+		test('a', () => undefined, location);
+		test('b', () => { throw new Error('kaputt'); }, location);
+		test('c', () => undefined, location);
+		const names: string[] = [];
+		const counts = _runTests(result => names.push(result.name), { stopAfterFailure: true });
+		expect(names).to.deep.equal(['a', 'b']);
+		expect(counts).to.deep.equal({ testCount: 2, failedCount: 1, skippedCount: 1 });
 	});
 	// Geprüft wird nur mit assert, der Rückgabewert zählt nicht.
 	it('ignores-return-value', () => {
@@ -217,7 +226,7 @@ describe('_runTests', () => {
 	// Das Register wird auch ohne Treffer geleert.
 	it('clears-skipped-tests', () => {
 		test('a', () => undefined, location);
-		_runTests(() => { }, { names: ['b'] });
+		_runTests(() => { }, { isSelected: test => test.name === 'b' });
 		expectTestRun(() => { }, [], 0);
 	});
 });

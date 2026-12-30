@@ -4,7 +4,8 @@ import { RawSourceMap } from 'source-map';
 import { pathToFileURL } from 'url';
 import { format } from 'util';
 import { ParsedDocuments } from '../checker/checker.js';
-import { bundle, BundleResult, TestBundleExports } from '../emitter/js/bundler.js';
+import { ErrorCode } from '../compiler-errors.js';
+import { bundle, BundleResult, RuntimeSource, TestBundleExports } from '../emitter/js/bundler.js';
 import { executingDirectory } from '../node-util.js';
 import { createFileSystemHost } from '../project/node-host.js';
 import { loadFile, ProjectHost } from '../project/project-loader.js';
@@ -16,6 +17,12 @@ import { findJulFiles } from './source-files.js';
  * Die Schritte eines Testlaufs ohne Ausgabe: Dateien laden, bündeln, das Bundle im laufenden Prozess ausführen.
  * Es entsteht keine Datei, das Bundle wird über einen Module-Hook aus dem Speicher geladen.
  */
+
+/**
+ * Fehler des Checkers, über die erst der Lauf entscheidet: Einen Test, dessen assert statisch scheitert, führt er als
+ * fehlgeschlagen, samt Argumentwerten. Steht das assert in einem Zweig, der nie läuft, besteht der Test.
+ */
+export const errorCodesDecidedByRun: ErrorCode[] = [ErrorCode.testFails];
 
 //#region load
 
@@ -78,6 +85,18 @@ export function loadCoveredFiles(
 
 const testRuntimeSourcePath = join(executingDirectory, 'runtime', 'test-runtime.js');
 
+export interface TestRuntimes {
+	runtime: RuntimeSource;
+	testRuntime: RuntimeSource;
+}
+
+export function readTestRuntimes(): TestRuntimes {
+	return {
+		runtime: readRuntimeSource(runtimeSourcePath),
+		testRuntime: readRuntimeSource(testRuntimeSourcePath),
+	};
+}
+
 /**
  * Bündelt die Testdateien im Testmodus (TestBundleOptions).
  */
@@ -85,7 +104,8 @@ export function bundleTests(
 	rootFolder: string,
 	testFilePaths: string[],
 	coveredFilePaths: string[],
-	{ documents, host }: TestDocuments,
+	{ documents, host }: Pick<TestDocuments, 'documents' | 'host'>,
+	{ runtime, testRuntime }: TestRuntimes,
 ): BundleResult {
 	return bundle({
 		entryFilePaths: testFilePaths,
@@ -95,10 +115,10 @@ export function bundleTests(
 		platform: 'node',
 		cli: false,
 		checkAssertions: true,
-		runtime: readRuntimeSource(runtimeSourcePath),
+		runtime: runtime,
 		shakeRuntime: true,
 		test: {
-			runtime: readRuntimeSource(testRuntimeSourcePath),
+			runtime: testRuntime,
 			coveredFilePaths: coveredFilePaths,
 		},
 		bundleFilePath: getTestBundlePath(rootFolder),

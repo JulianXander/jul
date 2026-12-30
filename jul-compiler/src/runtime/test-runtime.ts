@@ -181,8 +181,10 @@ export type TestResult = {
 export type ErrorLocator = (error: Error) => TestLocation | undefined;
 
 export interface TestRunOptions {
-	/** Nur die Tests, deren Name genau einer davon ist, die übrigen werden übersprungen. */
-	names?: string[];
+	/** Nur diese Tests, die übrigen werden übersprungen. */
+	isSelected?: (test: Pick<TestResult, 'name' | 'location'>) => boolean;
+	/** Nach dem ersten fehlgeschlagenen Test ist Schluss, die übrigen werden übersprungen. */
+	stopAfterFailure?: boolean;
 	getErrorLocation?: ErrorLocator;
 	/** Für testProperty: Ein anderer Seed ergibt andere Werte. */
 	seed?: number;
@@ -198,13 +200,15 @@ export function _runTests(
 	report: (result: TestResult) => void,
 	options: TestRunOptions = {},
 ): { testCount: number; failedCount: number; skippedCount: number; } {
-	const { names } = options;
+	const { isSelected, stopAfterFailure } = options;
 	const allTests = registeredTests.splice(0);
-	const tests = names === undefined
-		? allTests
-		: allTests.filter(candidate => names.includes(candidate.name));
+	const tests = isSelected
+		? allTests.filter(isSelected)
+		: allTests;
+	let testCount = 0;
 	let failedCount = 0;
 	for (const registered of tests) {
+		testCount++;
 		const startTime = performance.now();
 		const outcome = registered.run(options);
 		const durationMs = performance.now() - startTime;
@@ -217,11 +221,14 @@ export function _runTests(
 			...outcome,
 			durationMs: durationMs,
 		});
+		if (stopAfterFailure && failedCount) {
+			break;
+		}
 	}
 	return {
-		testCount: tests.length,
+		testCount: testCount,
 		failedCount: failedCount,
-		skippedCount: allTests.length - tests.length,
+		skippedCount: allTests.length - testCount,
 	};
 }
 
