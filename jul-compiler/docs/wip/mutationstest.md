@@ -3,7 +3,7 @@
 Plan, entschieden am 30.12.2026 nach der Probe unten. Es geht um die Tests von JUL-Projekten. Für den Compiler
 selbst gibt es `npm run mutate` schon ([testnetz.md](../testnetz.md)).
 
-**Stand:** Schritt 1 ist umgesetzt.
+**Stand:** Schritt 1 und 2 sind umgesetzt.
 
 ## Was es ist
 
