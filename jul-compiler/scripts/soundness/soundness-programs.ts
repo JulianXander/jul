@@ -383,14 +383,16 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 	 * hinausgeht, sammelt der Rest. Unter seinem Namen steht es als Liste.
 	 */
 	function writeCall(functionName: string, { singleNames, restName }: ParameterNames, args: string[]): string {
-		if (chance(0.7)) {
-			return `${functionName}(${args.join(' ')})`;
-		}
 		// Nur wo der Ausdruck ohne Klammern als Empfänger taugt
 		const hasReceiver = singleNames.length > 0
 			&& args.length > 0
 			&& /^[a-z[]/.test(args[0]!)
 			&& chance(0.3);
+		if (chance(0.7)) {
+			return hasReceiver
+				? `${args[0]!}.${functionName}(${args.slice(1).join(' ')})`
+				: `${functionName}(${args.join(' ')})`;
+		}
 		const named = singleNames
 			.slice(0, args.length)
 			.map((name, index) => `${name} = ${args[index]!}`)
@@ -920,7 +922,10 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		};
 	}
 
-	/** `g`, das mehrere seiner Parameter zurückgibt, als Paar oder je nach Zweig */
+	/**
+	 * `g`, das mehrere seiner Parameter zurückgibt, als Paar oder je nach Zweig. Beide sind Pflicht, auch ein Spread
+	 * muss sie sicher füllen.
+	 */
 	function createPairHelper(): Helper {
 		const element = createPlainType();
 		const typeCode = pick(['Any', element.code]);
@@ -934,7 +939,22 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		return {
 			result: result,
 			lines: [`g = (s0: ${typeCode} s1: ${typeCode}) =>`, ...body.map(line => `\t${line}`)],
-			writeCall: createArgument => writeCall('g', { singleNames: ['s0', 's1'], restName: undefined }, [createArgument(element.kind), createArgument(element.kind)]),
+			writeCall: createArgument => {
+				const single = () => createArgument(element.kind);
+				if (chance(0.7)) {
+					return writeCall('g', { singleNames: ['s0', 's1'], restName: undefined }, [single(), single()]);
+				}
+				const spread = () => `...${createArgument(listOf(element.kind))}`;
+				const args = pick([
+					() => [single(), single(), spread()],
+					() => [single(), spread()],
+					() => [spread(), single()],
+					() => [spread(), spread()],
+				])();
+				return !args[0]!.startsWith('...') && /^[a-z[]/.test(args[0]!) && chance(0.5)
+					? `${args[0]!}.g(${args.slice(1).join(' ')})`
+					: `g(${args.join(' ')})`;
+			},
 		};
 	}
 

@@ -1489,7 +1489,8 @@ export function dereferenceIndexFromObject(
 		case 'typeOf':
 			return dereferenceIndexFromObjectType(index, sourceObjectType.value, sourceObjectType);
 		case 'concat': {
-			// Ein Concat bleibt nur stehen, solange eine Quelle offen ist (siehe concatFromTypes).
+			// Ein Concat bleibt nur stehen, solange eine Quelle offen ist (siehe concatFromTypes), außer als
+			// Argumentliste (createArgumentsType), die niemand dereferenziert.
 			// Die Quellen werden abgezählt, solange ihre Länge feststeht; liegt die Position
 			// dahinter, hängt sie vom Argument ab, und der Zugriff wartet auf die aufgelösten
 			// Quellen, statt verloren zu gehen.
@@ -1992,16 +1993,48 @@ function dereferenceParameterFromArgumentType(
 		prefixArgumentType ? paramIndex - 1 : paramIndex);
 }
 
+/** So viele Elemente hat eine Kollektion mindestens. */
+function getMinimumElementCount(rawType: CompileTimeType): number {
+	const type = resolveAlias(rawType);
+	switch (type.julType) {
+		case 'tuple':
+			return type.ElementTypes.length;
+		case 'list':
+			return 1;
+		case 'or':
+			return Math.min(...type.ChoiceTypes.map(getMinimumElementCount));
+		case 'and':
+			return Math.max(...type.ChoiceTypes.map(getMinimumElementCount));
+		default:
+			return 0;
+	}
+}
+
+/**
+ * Die Argumentliste eines Aufrufs mit Spread. Wie jede Aneinanderreihung, nur bleiben ihre Quellen stehen, wenn
+ * die Länge unbekannt ist: In `f(1 2 ...xs)` füllen 1 und 2 sicher die ersten beiden Parameter, als
+ * `List(Or(1 2 X))` ginge das verloren.
+ */
+export function createArgumentsType(sourceTypes: CompileTimeType[]): CompileTimeType {
+	const folded = concatFromTypes(sourceTypes);
+	return getResolvedChoices(folded).some(choice => choice.julType === 'list')
+		? createCompileTimeConcatType(flattenConcatSources(sourceTypes))
+		: folded;
+}
+
 /**
  * Was von einer Argumentkollektion hinter den ersten count Positionen übrig bleibt, Empty, wenn nichts. Bei
  * unbekannter Länge ist nur die Art der Elemente bekannt. Any, wenn eine Quelle keine Positionen hat (der Spread
  * eines Dictionaries, gemeldet an der Aufrufstelle).
  */
 function getArgumentsBehind(rawArgsType: CompileTimeType, count: number): CompileTimeType {
-	if (!count) {
-		return rawArgsType;
-	}
 	const argsType = resolveAlias(rawArgsType);
+	if (!count) {
+		// Ab hier ist es ein Wert wie jeder andere, nur die Argumentliste behält ihre Quellen.
+		return argsType.julType === 'concat'
+			? concatFromTypes(argsType.Sources)
+			: rawArgsType;
+	}
 	switch (argsType.julType) {
 		case 'empty':
 		case 'never':
@@ -2027,12 +2060,17 @@ function getArgumentsBehind(rawArgsType: CompileTimeType, count: number): Compil
 				const length = firstSource.ElementTypes.length;
 				return length > count
 					? concatFromTypes([getArgumentsBehind(firstSource, count), ...others])
-					: getArgumentsBehind(concatFromTypes(others), count - length);
+					: getArgumentsBehind(createArgumentsType(others), count - length);
 			}
-			const collapsed = concatSequenceSourcesLinear(argsType.Sources.map(describe));
-			return collapsed
-				? getArgumentsBehind(collapsed, count)
-				: builtinAny;
+			const sources = argsType.Sources.map(describe);
+			const collapsed = concatSequenceSourcesLinear(sources);
+			if (!collapsed) {
+				return builtinAny;
+			}
+			const minimumLength = sources.reduce((sum, source) => sum + getMinimumElementCount(source), 0);
+			return minimumLength > count
+				? collapsed
+				: createNormalizedUnionType([builtinEmpty, collapsed]);
 		}
 		// Jeder Operand beschreibt dieselben Argumente, ihr Rest liegt also in jedem Ergebnis.
 		case 'and':
@@ -3528,12 +3566,25 @@ function concatSequenceSourcesLinear(sourceTypes: CompileTimeType[]): CompileTim
 }
 
 /**
+ * Eine Aneinanderreihung als Quelle durch ihre Quellen ersetzt: `[...[1 ...xs]]` ist `[1 ...xs]`. Als eine Quelle
+ * gelesen wäre sie eine Liste, und ihre festen Positionen gingen verloren.
+ */
+function flattenConcatSources(sourceTypes: CompileTimeType[]): CompileTimeType[] {
+	return sourceTypes.some(source => source.julType === 'concat')
+		? sourceTypes.flatMap(source => source.julType === 'concat'
+			? flattenConcatSources(source.Sources)
+			: [source])
+		: sourceTypes;
+}
+
+/**
  * Die Aneinanderreihung mehrerer Quellen. Sind alle Quellen Tupel, wird das Ergebnis ihr Tuple; hat
  * eine Quelle eine List, Union der Elementtypen als List; solange die Form einer Quelle offen ist,
  * aufschieben. Offene Elemente in einer Quelle fester Form (`[x]` mit einem Parameter x) bleiben
  * stehen, wie sie sind.
  */
-export function concatFromTypes(sourceTypes: CompileTimeType[]): CompileTimeType {
+export function concatFromTypes(rawSourceTypes: CompileTimeType[]): CompileTimeType {
+	const sourceTypes = flattenConcatSources(rawSourceTypes);
 	// Einen Wert der Quelle Never gibt es nicht, also auch keine Aneinanderreihung mit ihm.
 	if (sourceTypes.some(source => resolveConcatSource(source).julType === 'never')) {
 		return builtinNever;
@@ -10135,15 +10186,6 @@ function checkAssignabilityForParameters(
 	targetType: ParametersType,
 ): TypeAssignability {
 	const { receiverType, argsType } = splitReceiver(rawArgumentsType);
-	const resolvedArgsType = resolveAlias(argsType);
-	if (!receiverType
-		&& resolvedArgsType.julType === 'concat') {
-		// Eine andere Aneinanderreihung als [Empfänger] Rest: erst beschreiben, sonst unbekannt.
-		const described = describeOperationSource(resolvedArgsType);
-		return described.julType === 'concat'
-			? { assignable: 'unknown' }
-			: checkAssignabilityForParameters(described, targetType);
-	}
 	return checkAssignabilityForParametersWithLeading(receiverType, argsType, targetType);
 }
 
@@ -10169,60 +10211,10 @@ function checkAssignabilityForParametersWithLeading(
 			return checkAssignabilityForParametersWithCollectionArgs(leadingArgumentType, undefined, targetType);
 		case 'tuple':
 			return checkAssignabilityForParametersWithCollectionArgs(leadingArgumentType, argumentsType.ElementTypes, targetType);
-		case 'list': {
-			// Eine Liste als Argumentliste hat unbekannte Länge (entsteht durch einen Spread, dessen
-			// Quelle erst zur Laufzeit feststeht). Welche Position welchen Parameter trifft, steht
-			// damit nicht fest: jeder Einzelparameter muss den Elementtyp annehmen können. Belegt
-			// ist nur die erste Position - List(X) schließt das Leere aus -, jede weitere kann
-			// fehlen und muss deshalb zusätzlich Empty vertragen.
-			const elementType = argumentsType.ElementType;
-			const optionalElementType = createNormalizedUnionType([builtinEmpty, elementType]);
-			const singleNames = targetType.singleNames;
-			// Ein führendes Argument belegt die erste Parameterposition selbst; die Liste beginnt erst
-			// dahinter, die garantierte Position rückt also mit.
-			const guaranteedIndex = leadingArgumentType ? 1 : 0;
-			// Bewiesen nur, wenn jeder Parameter yes liefert.
-			let isProven = true;
-			for (let index = 0; index < singleNames.length; index++) {
-				const parameter = singleNames[index]!;
-				const parameterType = parameter.type;
-				if (!parameterType) {
-					continue;
-				}
-				const argumentType = leadingArgumentType && !index
-					? leadingArgumentType
-					: index === guaranteedIndex
-						? elementType
-						: optionalElementType;
-				const assignability = checkAssignabilityForParameter(parameter.name, parameterType, argumentType);
-				if (assignability.assignable === 'no') {
-					// TODO collect inner errors
-					return assignability;
-				}
-				isProven &&= assignability.assignable === 'yes';
-			}
-			const rest = targetType.rest;
-			const restType = rest?.type;
-			if (restType) {
-				// Übrig bleibt wieder eine Liste desselben Elementtyps - aber womöglich keine mehr,
-				// sobald Einzelparameter Positionen verbraucht haben. Ein führendes Argument, das kein
-				// Einzelparameter aufgenommen hat, landet ebenfalls im Rest und geht in den
-				// Elementtyp ein.
-				const restElementType = leadingArgumentType && !singleNames.length
-					? createNormalizedUnionType([leadingArgumentType, elementType])
-					: elementType;
-				const remainingType = singleNames.length
-					? createNormalizedUnionType([builtinEmpty, createCompileTimeListType(restElementType)])
-					: createCompileTimeListType(restElementType);
-				const assignability = checkAssignabilityForParameter(rest!.name, restType, remainingType);
-				if (assignability.assignable === 'no') {
-					// TODO collect inner errors
-					return assignability;
-				}
-				isProven &&= assignability.assignable === 'yes';
-			}
-			return { assignable: isProven ? 'yes' : 'unknown' };
-		}
+		// Die Länge ist unbekannt (entsteht durch einen Spread, dessen Quelle erst zur Laufzeit feststeht).
+		case 'concat':
+		case 'list':
+			return checkAssignabilityForParametersByPosition(leadingArgumentType, argumentsType, targetType);
 		case 'parameters': {
 			// Parameter gegen Parameter tritt nur beim Vergleich zweier Funktionstypen auf, und
 			// der ruft kontravariant auf: targetType ist die übergebene Funktion, argumentsType
@@ -10297,7 +10289,6 @@ function checkAssignabilityForParametersWithLeading(
 				return checkAssignabilityForParametersWithLeading(leadingArgumentType, described, targetType);
 			}
 			if (awaitsCallSite(argumentsType)
-				|| argumentsType.julType === 'concat'
 				|| argumentsType.julType === 'any') {
 				return { assignable: 'unknown' };
 			}
@@ -10307,6 +10298,50 @@ function checkAssignabilityForParametersWithLeading(
 			};
 		}
 	}
+}
+
+/**
+ * Eine Argumentkollektion unbekannter Länge gegen die Parameterliste: Je Parameter zählt, was an seiner
+ * Position stehen kann, mit Empty, wenn die Kollektion dort schon zu Ende sein kann. So füllen feste Argumente
+ * vor einem Spread und das erste Element einer Liste ihre Parameter sicher.
+ */
+function checkAssignabilityForParametersByPosition(
+	leadingArgumentType: CompileTimeType | undefined,
+	argumentsType: ResolvedType,
+	targetType: ParametersType,
+): TypeAssignability {
+	const { singleNames, rest } = targetType;
+	const leadingCount = leadingArgumentType ? 1 : 0;
+	// Bewiesen nur, wenn jeder Parameter yes liefert.
+	let isProven = true;
+	for (let index = 0; index < singleNames.length; index++) {
+		const { name, type } = singleNames[index]!;
+		if (!type) {
+			continue;
+		}
+		const argumentType = leadingArgumentType && !index
+			? leadingArgumentType
+			: getArgumentFromCollection(argumentsType, name, index - leadingCount) ?? builtinEmpty;
+		const assignability = checkAssignabilityForParameter(name, type, argumentType);
+		if (assignability.assignable === 'no') {
+			// TODO collect inner errors
+			return assignability;
+		}
+		isProven &&= assignability.assignable === 'yes';
+	}
+	if (rest?.type) {
+		// Ein führendes Argument, das kein einzelner Parameter aufnimmt, steht vorn im Rest.
+		const remainingType = leadingArgumentType && !singleNames.length
+			? concatFromTypes([createCompileTimeTupleType([leadingArgumentType]), argumentsType])
+			: getArgumentsBehind(argumentsType, singleNames.length - leadingCount);
+		const assignability = checkAssignabilityForParameter(rest.name, rest.type, remainingType);
+		if (assignability.assignable === 'no') {
+			// TODO collect inner errors
+			return assignability;
+		}
+		isProven &&= assignability.assignable === 'yes';
+	}
+	return { assignable: isProven ? 'yes' : 'unknown' };
 }
 
 /** Was ein Rest-Parameter ohne Typ aufnimmt */

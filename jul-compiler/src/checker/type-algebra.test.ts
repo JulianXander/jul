@@ -577,6 +577,13 @@ describe('Typalgebra', () => {
 		expect(checkAssignability(integerLiteral(5), greaterThanUnknownValue).assignable).to.equal('unknown');
 		expect(checkAssignability(greaterInteger(1), greaterThanUnknownValue).assignable).to.equal('unknown');
 	});
+	it('parameters-stay-unknown-when-only-the-rest-is-proven', () => {
+		const parameters = createParametersType(
+			[{ name: 'a', type: or([builtinEmpty, greaterThanUnknownValue]) }],
+			{ name: 'rest', type: or([builtinEmpty, createCompileTimeListType(builtinInteger)]) },
+		);
+		expect(checkAssignability(createCompileTimeListType(builtinInteger), parameters).assignable).to.equal('unknown');
+	});
 	it('bound-with-placeholder-value-is-unknown-for-integer', () => {
 		const greaterThanParameter = createCompileTimeBoundType('greater', 'integer', createParameterReference('a', 0));
 		expect(checkAssignability(builtinInteger, greaterThanParameter).assignable).to.equal('unknown');

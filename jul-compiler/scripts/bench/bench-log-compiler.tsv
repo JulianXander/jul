@@ -1116,3 +1116,11 @@
 2026-12-30 18:56:55	90f49bc0+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1540.00	1612.96	1612.96	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
 2026-12-30 18:56:55	90f49bc0+	-	ADV-DEV-56627	yugioh	parse	10	137.53	143.30	143.30	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
 2026-12-30 18:56:55	90f49bc0+	-	ADV-DEV-56627	yugioh	emit	10	132.67	144.02	144.02	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
+2026-12-30 19:22:35	d26c20a9+	-	ADV-DEV-56627	yugioh	parse+check	1	32385.48	32385.48	32385.48	Argumentliste mit Spread behält ihre Quellen, Prüfung je Position
+2026-12-30 19:22:35	d26c20a9+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1972.71	2125.96	2125.96	Argumentliste mit Spread behält ihre Quellen, Prüfung je Position
+2026-12-30 19:22:35	d26c20a9+	-	ADV-DEV-56627	yugioh	parse	10	131.47	141.77	141.77	Argumentliste mit Spread behält ihre Quellen, Prüfung je Position
+2026-12-30 19:22:35	d26c20a9+	-	ADV-DEV-56627	yugioh	emit	10	122.64	140.23	140.23	Argumentliste mit Spread behält ihre Quellen, Prüfung je Position
+2026-12-30 19:28:45	d26c20a9+	-	ADV-DEV-56627	yugioh	parse+check	1	32034.93	32034.93	32034.93	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
+2026-12-30 19:28:45	d26c20a9+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1941.48	2164.40	2164.40	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
+2026-12-30 19:28:45	d26c20a9+	-	ADV-DEV-56627	yugioh	parse	10	135.01	138.42	138.42	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
+2026-12-30 19:28:45	d26c20a9+	-	ADV-DEV-56627	yugioh	emit	10	125.44	136.33	136.33	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht

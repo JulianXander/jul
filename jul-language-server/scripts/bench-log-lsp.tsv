@@ -731,3 +731,27 @@
 2026-12-30 18:57:44	90f49bc0+	jul-compiler 90f49bc0+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.18	3.23	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
 2026-12-30 18:57:44	90f49bc0+	jul-compiler 90f49bc0+	ADV-DEV-56627	yugioh	documentSymbol	3	9.26	9.33	9.33	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
 2026-12-30 18:57:44	90f49bc0+	jul-compiler 90f49bc0+	ADV-DEV-56627	yugioh	semanticTokens	3	12.27	14.59	14.59	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
+2026-12-30 19:23:21	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	15.26	390.70	2812.47	Argumentliste mit Spread behält ihre Quellen, Prüfung je Position
+2026-12-30 19:23:21	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	430.49	455.17	455.17	Argumentliste mit Spread behält ihre Quellen, Prüfung je Position
+2026-12-30 19:23:21	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	375.85	393.05	393.05	Argumentliste mit Spread behält ihre Quellen, Prüfung je Position
+2026-12-30 19:23:21	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1094.50	1126.07	1126.07	Argumentliste mit Spread behält ihre Quellen, Prüfung je Position
+2026-12-30 19:23:21	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	487.00	564.46	564.46	Argumentliste mit Spread behält ihre Quellen, Prüfung je Position
+2026-12-30 19:23:21	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	831.52	839.13	839.13	Argumentliste mit Spread behält ihre Quellen, Prüfung je Position
+2026-12-30 19:23:21	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	hover	600	0.09	0.24	3.53	Argumentliste mit Spread behält ihre Quellen, Prüfung je Position
+2026-12-30 19:23:21	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	definition	600	0.07	0.11	0.28	Argumentliste mit Spread behält ihre Quellen, Prüfung je Position
+2026-12-30 19:23:21	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	completion	600	2.34	3.47	7.36	Argumentliste mit Spread behält ihre Quellen, Prüfung je Position
+2026-12-30 19:23:21	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.17	1.84	Argumentliste mit Spread behält ihre Quellen, Prüfung je Position
+2026-12-30 19:23:21	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	documentSymbol	3	9.14	9.66	9.66	Argumentliste mit Spread behält ihre Quellen, Prüfung je Position
+2026-12-30 19:23:21	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	semanticTokens	3	14.02	14.59	14.59	Argumentliste mit Spread behält ihre Quellen, Prüfung je Position
+2026-12-30 19:29:37	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	16.13	364.96	2767.28	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
+2026-12-30 19:29:37	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	439.66	450.19	450.19	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
+2026-12-30 19:29:37	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	386.77	405.55	405.55	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
+2026-12-30 19:29:37	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1102.27	1146.82	1146.82	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
+2026-12-30 19:29:37	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	412.89	623.18	623.18	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
+2026-12-30 19:29:37	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	821.67	907.77	907.77	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
+2026-12-30 19:29:37	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	hover	600	0.09	0.22	4.47	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
+2026-12-30 19:29:37	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	definition	600	0.07	0.12	0.41	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
+2026-12-30 19:29:37	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	completion	600	2.27	3.28	7.31	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
+2026-12-30 19:29:37	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.18	1.88	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
+2026-12-30 19:29:37	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	documentSymbol	3	9.48	10.09	10.09	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht
+2026-12-30 19:29:37	d26c20a9+	jul-compiler d26c20a9+	ADV-DEV-56627	yugioh	semanticTokens	3	12.14	13.92	13.92	Geschachtelte Aneinanderreihung verliert ihre Positionen nicht

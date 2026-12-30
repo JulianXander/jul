@@ -3003,10 +3003,10 @@ a`, [ErrorCode.destructuringFieldTypeMismatch]);
 
 	/** Der Typ von f, das g (ein einzelner Parameter) oder g2 (zwei) aufruft, beide liefern ihren Rest. */
 	const expectRest = reportAtCaller((f: string, typeString: string) => {
-		const parserResult = parseCode(`g = (s0: Integer ...rest: Or([] List(Integer))) => rest\ng2 = (s0: Integer s1: Integer ...rest: Or([] List(Integer))) => rest\nf = ${f}`, 'dummy.jul');
+		const parserResult = parseCode(`g = (s0: Integer ...rest: Or([] List(Integer))) => rest\ng2 = (s0: Integer s1: Integer ...rest: Or([] List(Integer))) => rest\nid = (a: Any) => a\nf = ${f}`, 'dummy.jul');
 		checkTypes(parserResult, {});
 		expect(parserResult.checked?.errors.map(error => error.code)).to.deep.equal([]);
-		const functionType = asFunctionType(getTypeInfo(parserResult.checkResult!, parserResult.checked?.expressions?.[2])?.type)!;
+		const functionType = asFunctionType(getTypeInfo(parserResult.checkResult!, parserResult.checked?.expressions?.at(-1))?.type)!;
 		expect(typeToString(openWithBounds(functionType, functionType.ReturnType), 0, 1)).to.equal(typeString);
 	});
 
@@ -3050,12 +3050,109 @@ a`, [ErrorCode.destructuringFieldTypeMismatch]);
 		expectRest('(p: [Integer]) => g(...p)', 'Empty');
 	});
 
-	it('ein Rest-Parameter kann hinter einem Spread unbekannter Länge jedes Element enthalten', () => {
-		expectRest('(p: List(3)) => g(...p 4)', 'Or(Empty List(Or(3 4)))');
+	it('ein Rest-Parameter ist nicht Empty, wenn hinter dem Spread einer Liste noch ein Argument steht', () => {
+		expectRest('(p: List(3)) => g(...p 4)', 'List(Or(3 4))');
 	});
 
 	it('ein Rest-Parameter bekommt den Rest einer verengten Liste', () => {
 		expectRest('(p: List(Integer)) =>\n\tp ?\n\t\t[[1]] => []\n\t\t() => g(...p)', 'Or(Empty List(Integer))');
+	});
+
+	/** Ruft in f eine der Funktionen davor mit einem Spread auf. */
+	const expectSpreadCall = reportAtCaller((f: string, errorCodes: ErrorCode[]) => {
+		expectErrorCodes(`h = (a: Integer b: Integer) => b
+q = (a: Integer b: Text) => b
+r = (a: Integer b: Integer ...rest: Or([] List(Integer))) => rest
+s = (a: Integer ...rest: List(Integer)) => rest
+u = (a b) => a
+s2 = (a: Integer b: Integer ...rest: List(Integer)) => rest
+xs = (n: Integer) :> List(Integer) => [n n]
+maybe = (n: Integer) :> Or([] List(Integer)) => [n]
+f = ${f}`, errorCodes);
+	});
+
+	it('zwei Argumente vor dem Spread eines Parameters füllen zwei Parameter', () => {
+		expectSpreadCall('(p: List(Integer)) => h(1 2 ...p)', []);
+	});
+
+	it('zwei Argumente vor dem Spread einer Liste füllen zwei Parameter', () => {
+		expectSpreadCall('(p: Integer) => h(1 2 ...xs(p))', []);
+	});
+
+	it('ein Argument vor dem Spread behält seinen Typ', () => {
+		expectSpreadCall('(p: Integer) => q(1 §a§ ...xs(p))', []);
+	});
+
+	it('das erste Element einer Liste gibt es auch hinter einem Argument', () => {
+		expectSpreadCall('(p: Integer) => h(1 ...xs(p))', []);
+	});
+
+	it('ein Argument hinter dem Spread einer Liste füllt den zweiten Parameter', () => {
+		expectSpreadCall('(p: Integer) => h(...xs(p) 1)', []);
+	});
+
+	it('zwei Listen haben zusammen mindestens zwei Elemente', () => {
+		expectSpreadCall('(p: Integer) => h(...xs(p) ...xs(p))', []);
+	});
+
+	it('ein Rest-Parameter ohne Empty bekommt das Argument hinter einer Liste', () => {
+		expectSpreadCall('(p: Integer) => s(...xs(p) 1)', []);
+	});
+
+	it('ein Rest-Parameter ohne Empty bekommt hinter zwei Argumenten die Liste', () => {
+		expectSpreadCall('(p: Integer) => s2(1 2 ...xs(p))', []);
+	});
+
+	it('hinter Empfänger und Argument bekommt der Rest die ganze Liste des Spreads', () => {
+		expectSpreadCall('(p: Integer) => 1.s2(2 ...xs(p))', []);
+	});
+
+	it('ein Literal mit Spread behält als Spread hinter einem Empfänger seine Positionen', () => {
+		expectSpreadCall('(p: List(Text)) => 1.h(...[2 ...p])', []);
+	});
+
+	it('ein Literal mit Spread behält als einziges Argument seine Positionen', () => {
+		expectSpreadCall('(p: List(Text)) => h(...[1 2 ...p])', []);
+	});
+
+	it('ein Parameter ohne Typ nimmt hinter einem Spread jedes Argument', () => {
+		expectSpreadCall('(p: Integer) => u(...xs(p) §a§)', []);
+	});
+
+	it('ein Spread mit unbekannten Elementen ist nicht bewiesen', () => {
+		expectSpreadCall('(p: List(Any)) => h(1 ...p)', [ErrorCode.typeNotProven]);
+	});
+
+	it('ein Spread mit unbekannten Elementen ist auch für den Rest-Parameter nicht bewiesen', () => {
+		expectSpreadCall('(p: List(Any)) => r(1 2 ...p)', [ErrorCode.typeNotProven]);
+	});
+
+	it('eine Liste mit Spread als Empfänger ist ein Wert wie jeder andere', () => {
+		expectRest('(p: Integer) => [§a§ ...range(1 p)].id()', 'List(Or(§a§ 1 GreaterInteger(1)))');
+	});
+
+	it('ein Rest-Parameter unter seinem Namen nimmt den einzelnen nichts weg', () => {
+		expectSpreadCall('(p: Integer) => r(a = 1 b = 2 rest = xs(p))', []);
+	});
+
+	it('ein Argument mit falschem Typ vor einem Spread bleibt ein Fehler', () => {
+		expectSpreadCall('(p: Integer) => q(1 2 ...xs(p))', [ErrorCode.argumentTypeMismatch]);
+	});
+
+	it('ein Element, das fehlen kann, bleibt für einen Pflichtparameter ein Fehler', () => {
+		expectSpreadCall('(p: Integer) => h(1 ...maybe(p))', [ErrorCode.argumentTypeMismatch]);
+	});
+
+	it('das zweite Element einer Liste bleibt für einen Pflichtparameter ein Fehler', () => {
+		expectSpreadCall('(p: Integer) => h(...xs(p))', [ErrorCode.argumentTypeMismatch]);
+	});
+
+	it('ein Spread mit falschem Elementtyp bleibt für den Rest ein Fehler', () => {
+		expectSpreadCall('(p: List(Text)) => r(1 2 ...p)', [ErrorCode.argumentTypeMismatch]);
+	});
+
+	it('ein Rest-Parameter ohne Empty verlangt ein Element hinter der Liste', () => {
+		expectSpreadCall('(p: Integer) => s(...xs(p))', [ErrorCode.argumentTypeMismatch]);
 	});
 
 	it('ein Empfänger ohne möglichen Wert ist auch vor benannten Argumenten kein Fehler', () => {

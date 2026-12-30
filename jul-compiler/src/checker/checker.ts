@@ -130,6 +130,7 @@ import {
 	subtractFromTypes,
 	floatResultFromTypes,
 	concatFromTypes,
+	createArgumentsType,
 	createConditionalType,
 	createNormalizedIntersectionType,
 	createNormalizedUnionType,
@@ -1075,7 +1076,7 @@ function toPositionalArguments(
 		? createCompileTimeTupleType(singleTypes.map(type => type ?? builtinEmpty))
 		: builtinEmpty;
 	return restType
-		? concatFromTypes([singleArgsType, restType])
+		? createArgumentsType([singleArgsType, restType])
 		: singleArgsType;
 }
 
@@ -2718,6 +2719,19 @@ function getSymbolName(symbol: SymbolDefinition): string {
 		: 'value';
 }
 
+/** Steht der Ausdruck als Argumentliste eines Aufrufs da? Sie ist kein Wert, nur die Parameter lesen sie. */
+function isCallArguments(expression: BracketedExpression): boolean {
+	return expression.parent?.type === 'functionCall'
+		&& expression.parent.arguments === expression;
+}
+
+/** Die Aneinanderreihung der Teile einer Klammer mit Spread */
+function concatParts(expression: BracketedExpression, partTypes: CompileTimeType[]): CompileTimeType {
+	return isCallArguments(expression)
+		? createArgumentsType(partTypes)
+		: concatFromTypes(partTypes);
+}
+
 // TODO flatten nested or/and
 // TODO distribute and>or nesting chain
 // TODO merge dictionaries bei and, spread
@@ -3812,7 +3826,7 @@ function inferType(
 			// ebenso, statt auf den deklarierten Parametertyp zurückzufallen.
 			return {
 				type: areSpreadsValid
-					? concatFromTypes(expression.values.map(element => element.type === 'spread'
+					? concatParts(expression, expression.values.map(element => element.type === 'spread'
 						? getTypeInfo(checkContext.result, element.value)!.type
 						: createCompileTimeTupleType([getTypeInfo(checkContext.result, element)!.type])))
 					: builtinInvalid,
@@ -3949,7 +3963,7 @@ function inferType(
 				.every(isValid => isValid);
 			return {
 				type: areSpreadsValid
-					? concatFromTypes(expression.values.map(element => getTypeInfo(checkContext.result, element.value)!.type))
+					? concatParts(expression, expression.values.map(element => getTypeInfo(checkContext.result, element.value)!.type))
 					: builtinInvalid,
 			};
 		}
