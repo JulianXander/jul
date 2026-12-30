@@ -37,7 +37,7 @@ npm run test-snapshot                # LSP-Antworten gegen scripts/snapshot.base
 `npm run build-all` im Compiler.
 
 CLI auf einem JUL-Projekt (`jul-examples/<name>`): `node ../../jul-compiler/out/cli/cli.js
-[check|test|todo]`. Gelesen wird die `jul-config.yaml` im aktuellen Ordner, nie die Quelldatei.
+[check|test|mutate|todo]`. Gelesen wird die `jul-config.yaml` im aktuellen Ordner, nie die Quelldatei.
 
 Die Homepage (`jul-homepage/docs`, `npm start` bzw. `npm run build`) bündelt Compiler und
 Language Server aus `jul-compiler/out` und `jul-language-server/out` für ihre Playgrounds

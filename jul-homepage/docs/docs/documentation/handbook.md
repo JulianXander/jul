@@ -1134,6 +1134,63 @@ testProperty(
 )
 ```
 
+#### Testlücken finden
+
+`jul mutate` baut kleine Fehler (Mutanten) in den Code ein und führt je Mutant die Tests aus, die seine Stelle erreichen.
+Bleiben sie grün, hat kein Test den Fehler bemerkt, und der Mutant steht in der Ausgabe:
+```jul
+getDiscount = (amount: Integer isMember: Boolean) :> Integer =>
+	isMember ?
+		[true] => 10
+	amount.greaterInteger(100) ?
+		[true] => 5
+	0
+```
+```jul
+(getDiscount) = import(§./discount.jul§)
+
+test(
+	§Mitglied§
+	() => assert(§10 Prozent§ getDiscount(50 true).equal(10))
+)
+test(
+	§großer Einkauf§
+	() => assert(§5 Prozent§ getDiscount(500 false).equal(5))
+)
+```
+```text
+survived discount.jul:4:24  100 -> 101
+    amount.greaterInteger(100) ?
+mutation test finished - 5 mutants, 4 noticed, 1 survived, 1 more in code no test runs (1.04s)
+```
+Hier fehlt ein Test für den Betrag 101. Nicht jeder überlebende Mutant ist eine Lücke, manche ändern das Verhalten nicht.
+
+| Mutation | Beispiel |
+| --- | --- |
+| ganze Zahl um 1 erhöhen | `100` wird `101` |
+| `true` und `false` tauschen | `[true] => true` wird `[true] => false` |
+| Funktion tauschen | `add` und `subtract`, `and` und `or`, `all` und `exists`, `findFirst` und `findLast` |
+| Zweig entfernen | `[true] => 10` fällt weg |
+
+Typen, Texte, `assert` und `*.test.jul` bleiben unverändert. Mutanten in Code, den kein Test ausführt, laufen nicht und
+werden nur gezählt. Als bemerkt gilt ein Mutant auch, wenn der Compiler einen Fehler meldet oder die Tests nicht mehr enden.
+Die Dateien selbst werden nicht geändert.
+
+Ohne Angabe laufen 100 Mutanten, gleichmäßig über die Mutationen verteilt:
+```shell
+jul mutate --count 300 --seed 7
+jul mutate --at src/rules --at src/discount.jul:4
+jul mutate --changed HEAD
+```
+- `--count` legt fest, wie viele Mutanten höchstens laufen.
+- `--seed`, eine Zahl oder `random`, wählt andere Mutanten aus. Derselbe Seed ergibt bei unverändertem Code dieselben.
+- `--at` beschränkt den Lauf auf einen Ordner, eine Datei oder eine Zeile und lässt sich wiederholen.
+- `--changed` beschränkt ihn auf Zeilen, die sich seit diesem Git-Commit geändert haben, samt neuer Dateien.
+
+Mit `--changed` und mit `--at` nur für Dateien laufen alle passenden Mutanten, außer `--count` begrenzt sie.
+
+Der Exit-Code ist 1, wenn der unveränderte Code Fehler hat oder ein Test fehlschlägt. Überlebende Mutanten ändern ihn nicht.
+
 ### Debuggen
 Der Build schreibt neben das Bundle seine Source Map `bundle.js.map`. Stacktraces und der Debugger
 zeigen damit auf die `.jul`-Datei statt auf das erzeugte JavaScript. Gemappt wird je Zeile: jeder

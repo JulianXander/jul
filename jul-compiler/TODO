@@ -32,6 +32,9 @@
 	-vorbedingungen: eine verzweigung im callback verwirft fälle still. ein mittel, das sie zählt und meldet, wenn kaum welche übrig bleiben, erst wenn es in echten tests fehlt
 	-parametertypen, die einen anderen parameter nennen (a: Integer b: GreaterInteger(a)), sind ein fehler (JUL2707)
 	-ein lauf meldet je test nur den ersten fund
+-jul mutate (docs/entscheidungen.md, Mutationstest für JUL-Projekte), offen:
+	-anzeige im echten terminal (logo, zähler) von hand ansehen, ausprobiert ist nur die umgeleitete ausgabe
+	-ordner ausschließen: in yugioh steckt ein drittel der überlebenden in der ki. bisher geht nur --at auf die übrigen ordner
 -monorepo (docs/entscheidungen.md, Monorepo), offen:
 	-lsp-snapshot hängt an den ignorierten out-ordnern in jul-examples (die completion für dateipfade listet sie), auf einem frischen klon ohne gebaute beispiele weicht er in einer zeile ab
 	-extension bündeln (client und server mit compiler je zu einer datei): das .vsix enthält heute keine abhängigkeiten (--no-dependencies, copy-modules) und taugt nicht für den marketplace. erst danach wären npm workspaces möglich

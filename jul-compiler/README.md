@@ -66,6 +66,15 @@ jul test --file fibonacci.test.jul --name "die 12. Zahl ist 144" --report report
 jul test --seed random --cases 5000
 ```
 
+`mutate` baut kleine Fehler in den Code ein, nur im Speicher, und listet die, die kein Test bemerkt. Ohne Optionen eine
+Stichprobe von 100, `--count` und `--seed` ändern sie. `--at` beschränkt den Lauf auf Ordner, Dateien oder Zeilen,
+`--changed` auf Zeilen, die sich seit einem Git-Commit geändert haben.
+
+```bash
+jul mutate --at fibonacci.jul
+jul mutate --changed HEAD
+```
+
 `todo` listet alle `#TODO`-Kommentare der `*.jul` unterhalb des Config-Ordners, je Zeile
 `pfad:zeile:spalte  text` wie in der Fehlerausgabe, im VS-Code-Terminal also anklickbar.
 

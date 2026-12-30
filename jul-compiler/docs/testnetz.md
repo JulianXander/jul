@@ -42,6 +42,7 @@ Gate.
 | `npm run mutate` | Merkt die Suite einen Fehler im Compiler? | nach neuen Tests oder einem Umbau mit `--changed`, sonst als Stichprobe |
 | `npm run compare-emitted -- --against <commit>` | Erzeugt der Compiler noch dasselbe JS wie zum Commit? Über `jul-examples`, die Fixtures von `bench-runtime`, yugioh und erzeugte Programme, Namen von Hilfsvariablen und Klammern zählen nicht | nach einem Umbau am Emitter, der das JS nicht ändern soll. Sonst, um die Änderungen anzusehen |
 | `npm run compare-native` | Gibt ein natives Programm dasselbe aus wie unter Node, gibt es allen Speicher frei und greift auf nichts Freigegebenes zu? Über die Programme in `scripts/native/native-programs`, die des Soundness-Generators, zufällige Floats als Text, exakte Rechnungen mit zufälligen großen Integern und Brüchen zufälliges, auch kaputtes JSON und zufällige Programme mit Streams. In denen schreibt nichts in einen beendeten Stream, dort ist auch ein Abbruch auf beiden Seiten ein Fund. Braucht Zig | nach einer Änderung an `emitter/c/`, `lowering/` oder `runtime.c`, mit mehreren neuen Seeds |
+| `jul mutate` in yugioh | Bemerken die Tests eines JUL-Projekts Fehler in dessen Code? Prüft nicht den Compiler, sondern übt nur Neuprüfung und Bündeln im Speicher mit | nach einem Umbau an `src/mutation/`, `replace-source.ts` oder `cli/mutat*` |
 | `npm run bench` | Sind Parser, Checker und Emitter auf yugioh langsamer geworden? | vor und nach einem Umbau daran |
 | `npm run bench-runtime` | Ist der erzeugte Code langsamer geworden? | vor und nach einem Umbau an Emitter oder Runtime |
 | `npx tsx scripts/bench/bench-handwritten.ts` | Wie weit ist das erzeugte JS von handgeschriebenem entfernt? Ohne Protokoll, die Zahlen stehen in [sprachvergleich.md](sprachvergleich.md) | nach einem größeren Umbau an Emitter oder Runtime |
@@ -109,6 +110,8 @@ Ein Mutant, den kein Test bemerkt, ist eine Frage und noch keine Lücke:
   abdeckt. Dann kommt der Code weg.
 - **Der Mutant ändert kein Verhalten:** ein abgeschalteter Cache, ein Schnellpfad mit demselben Ergebnis,
   eine Grenze, die nie erreicht wird. Er bleibt stehen.
+
+Für die Tests von JUL-Projekten gibt es `jul mutate`, die Überlebenden liest man genauso.
 
 Weil es die dritte Gruppe immer gibt, hat der Anteil bemerkter Mutanten kein Ziel. Er taugt zum Vergleich
 der Bereiche und nur bei gleicher Stichprobengröße.

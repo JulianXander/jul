@@ -51,6 +51,31 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   Build.
 - **Eine Funktion als Zweig wird gemeldet:** Ihr Typ nennt nicht, was sie wirklich prüft, der Wert dahinter darf mehr annehmen.
 
+## Mutationstest für JUL-Projekte: `jul mutate` (30.12.2026)
+
+- **Angenommen** (umgesetzt, `src/mutation/`, `cli/mutate.ts`). Der Befehl baut kleine Fehler in den Code eines Projekts ein und meldet
+  die, die kein Test bemerkt. Coverage zeigt nur, dass Code gelaufen ist, nicht, dass ein `assert` sein Ergebnis prüft.
+- **Probe an yugioh vorab:** Von 102 Mutanten überlebten 29, davon 7 echte Testlücken in den Spielregeln, 10 in der KI, 8 ohne Wirkung, 4
+  unklar. Der wertvollste Fund war ein zu lockerer Test: 285 Szenarien, die einen Fehler erwarten, nahmen jeden Fehler an.
+- **Eigener Befehl und Bericht, verworfen: Teil von `jul test`, Gate oder Zielquote.** Er ist zu langsam, und ein Teil der Mutanten ändert
+  kein Verhalten. Das entscheidet nur ein Blick in den Code.
+- **Mutationen:** ganze Zahl erhöhen, Builtin tauschen, `true`/`false` tauschen, Zweig entfernen. **Verworfen: Bedingung umdrehen**, zu grob,
+  16 von 17 wurden bemerkt. **Verworfen: Grenze verschieben** (`a > b` zu `a + 1 > b`), in den Regeln waren 5 von 6 Überlebenden ohne
+  Wirkung.
+- **Geändert wird nur der Text im Speicher,** danach werden die Datei und ihre Importeure neu geprüft. Verworfen: eine Kopie des Projekts mit
+  `jul check` und `jul test` je Mutant, das dauerte rund 11 s je Mutant.
+- **Verworfen: alle Mutanten in einem Build mit Umschalter zur Laufzeit.** Der Emitter lässt Prüfungen weg, die der Typ ausschließt, ein
+  Mutant kann den Typ aber ändern.
+- **Je Mutant laufen nur die Tests, die seine Funktion erreichen,** ermittelt aus den Zählern der Coverage. Ein Test, der die Funktion ohne
+  Mutation nicht erreicht, erreicht sie auch danach nicht, bis dahin läuft alles gleich. Für Code, der beim Laden läuft, laufen alle.
+  Geprüft an yugioh: 106 Überlebende, die nur gegen ausgewählte Tests liefen, und 150 Mutanten in Code ohne Test liefen gegen alle 948
+  Tests, keiner machte einen Test rot. Es ist eine Stichprobe aus rund 6400 Mutanten.
+- **Kindprozesse mit Zeitlimit:** Ein Mutant kann endlos laufen, und Node gibt geladene Module nie frei (rund 15 MB je Mutant). Ein Prozess
+  wird deshalb nach 50 Mutanten ersetzt. Als Standard läuft ein Prozess je 3 Kerne und je 4 GB Speicher: Auf 7 Prozessen brauchten 61 Mutanten
+  47 s, auf 6 und 8 fast gleich viel, 11 brachten nichts mehr.
+- **Laufzeit an yugioh:** 3,4 s je Mutant und Prozess, die Stichprobe von 100 dauert 67 s.
+- **Ausgabe nur im Terminal.** Eine Anzeige im Editor kommt erst, wenn sie jemand vermisst.
+
 ## Property-Tests mit `testProperty` (30.12.2026)
 
 - **Angenommen** (umgesetzt, `runtime/test-runtime.ts`, `checker/generatable-type.ts`). Ein Test prüft eine Regel für viele Werte, `jul test`
@@ -77,7 +102,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Erprobt in yugioh:** Der dortige Fuzzer mit eigenen Seeds und eigenem Startskript besteht jetzt aus `testProperty`-Aufrufen. Zwei absichtlich
   eingebaute Fehler fand er mit 40 Spielen je Test. Lange Listen entscheiden: Mit bis zu 400 Einträgen fanden 200 Spiele den
   häufigeren Fehler 101-mal, mit kurzen (im Mittel 10) 4-mal.
-- **Offen:** [jul-prove.md](backlog/jul-prove.md), [mutationstest.md](wip/mutationstest.md) und Kleineres in der `TODO`.
+- **Offen:** [jul-prove.md](backlog/jul-prove.md) und Kleineres in der `TODO`.
 
 ## Brüche in nativen Programmen, `rationalToFloat` rundet genau (29.12.2026)
 
