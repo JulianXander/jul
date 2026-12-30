@@ -84,4 +84,5 @@ function getFunctionSymbolFromFunctionCall(functionCall: ParseFunctionCall, scop
 			name: functionName,
 		};
 	}
+	return undefined;
 }

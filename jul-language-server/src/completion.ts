@@ -786,7 +786,7 @@ export function getCompletionItems(
 		if (destructuring?.type === 'destructuring') {
 			const destructuredValue = destructuring.value;
 			// schon definierte Felder ausschließen
-			const isNotDefinedYet = (symbol: SymbolDefinition, name: string) => {
+			const isNotDefinedYet = (_symbol: SymbolDefinition, name: string) => {
 				return !destructuring.fields.symbols[name];
 			};
 			switch (destructuredValue?.type) {

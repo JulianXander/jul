@@ -35,7 +35,6 @@ import {
 	ParseReference,
 	Purity,
 	SimpleExpression,
-	SymbolTable,
 	TextToken,
 	createSymbolTable,
 	discardName,
@@ -439,16 +438,15 @@ function checkEndOfCode(
 	if (startRowIndex >= rows.length) {
 		return endOfCodeFailure(rows, startRowIndex, startColumnIndex, ErrorCode.endOfCode, endOfCodeError(searched));
 	}
+	return undefined;
 }
 
 /**
  * parst 0 Zeichen
  */
 function startOfLineParser(
-	rows: string[],
 	startRowIndex: number,
 	startColumnIndex: number,
-	indent: number,
 ): ParserResult<undefined> {
 	if (startColumnIndex !== 0) {
 		return {
@@ -480,7 +478,6 @@ function endOfLineParser(
 	rows: string[],
 	startRowIndex: number,
 	startColumnIndex: number,
-	indent: number,
 ): ParserResult<undefined> {
 	const endOfCodeError = checkEndOfCode(rows, startRowIndex, startColumnIndex, 'endOfLine');
 	if (endOfCodeError) {
@@ -520,7 +517,6 @@ function newLineParser(
 	rows: string[],
 	startRowIndex: number,
 	startColumnIndex: number,
-	indent: number,
 ): ParserResult<undefined> {
 	if (startColumnIndex === rows[startRowIndex]?.length) {
 		return {
@@ -529,7 +525,7 @@ function newLineParser(
 			endColumnIndex: 0,
 		};
 	}
-	const result = endOfLineParser(rows, startRowIndex, startColumnIndex, indent);
+	const result = endOfLineParser(rows, startRowIndex, startColumnIndex);
 	if (!result.hasParsed) {
 		return result;
 	}
@@ -671,7 +667,7 @@ function indentParser(
 	indent: number,
 ): ParserResult<undefined> {
 	if (startColumnIndex !== 0) {
-		return startOfLineParser(rows, startRowIndex, startColumnIndex, indent);
+		return startOfLineParser(startRowIndex, startColumnIndex);
 	}
 	const totalIndentToken = getIndentToken(indent);
 	if (rows[startRowIndex]?.startsWith(totalIndentToken, startColumnIndex)) {
@@ -719,7 +715,7 @@ function multilineBlock<T>(
 	startColumnIndex: number,
 	indent: number,
 ): ParserResult<(T | string | undefined)[]> {
-	const startOfLineResult = startOfLineParser(rows, startRowIndex, startColumnIndex, indent);
+	const startOfLineResult = startOfLineParser(startRowIndex, startColumnIndex);
 	if (!startOfLineResult.hasParsed) {
 		return {
 			...startOfLineResult,
@@ -999,7 +995,6 @@ function nameParser(
 	rows: string[],
 	startRowIndex: number,
 	startColumnIndex: number,
-	indent: number,
 ): ParserResult<Name> {
 	const row = rows[startRowIndex];
 	if (row !== undefined) {
@@ -1030,9 +1025,8 @@ function referenceParser(
 	rows: string[],
 	startRowIndex: number,
 	startColumnIndex: number,
-	indent: number,
 ): ParserResult<ParseReference> {
-	const result = nameParser(rows, startRowIndex, startColumnIndex, indent);
+	const result = nameParser(rows, startRowIndex, startColumnIndex);
 	if (!result.parsed) {
 		return result as ParserResult<never>;
 	}
@@ -1065,7 +1059,7 @@ function accessKeyParser(
 	const character = rows[startRowIndex]?.[keyColumnIndex];
 	let result: ParserResult<Name | ParseTextLiteral | Index> | undefined;
 	if (character !== undefined && nameStartRegex.test(character)) {
-		result = nameParser(rows, startRowIndex, keyColumnIndex, indent);
+		result = nameParser(rows, startRowIndex, keyColumnIndex);
 	}
 	else if (character === '§') {
 		const textResult = inlineTextParser(rows, startRowIndex, keyColumnIndex, indent);
@@ -1074,7 +1068,7 @@ function accessKeyParser(
 		}
 	}
 	if (!result && character !== undefined && character >= '0' && character <= '9') {
-		result = indexParser(rows, startRowIndex, keyColumnIndex, indent);
+		result = indexParser(rows, startRowIndex, keyColumnIndex);
 	}
 	result ??= {
 		hasParsed: true,
@@ -1113,7 +1107,6 @@ function indexParser(
 	rows: string[],
 	startRowIndex: number,
 	startColumnIndex: number,
-	indent: number,
 ): ParserResult<Index> {
 	// Ein Index ist eine positive Ganzzahl ohne führende Nullen. Die 0 wird trotzdem geparst,
 	// weil sie getippt wird: nur wenn sie konsumiert ist, kann die Meldung auf ihr sitzen —
@@ -1559,7 +1552,6 @@ function valueExpressionBaseParser(
 					endRowIndex: endRowIndex,
 					endColumnIndex: endColumnIndex,
 				},
-				errors,
 			);
 			return {
 				hasParsed: true,
@@ -1697,7 +1689,7 @@ function simpleExpressionStartParser(
 			return squareBracketedBaseParser(rows, startRowIndex, startColumnIndex, indent);
 		}
 		if (character === '-' || (character >= '0' && character <= '9')) {
-			return numberParser(rows, startRowIndex, startColumnIndex, indent);
+			return numberParser(rows, startRowIndex, startColumnIndex);
 		}
 		if (character === '§') {
 			return textParser(rows, startRowIndex, startColumnIndex, indent);
@@ -1711,7 +1703,7 @@ function simpleExpressionStartParser(
 		}
 		if (nameStartRegex.test(character)
 			|| character === discardName) {
-			return referenceParser(rows, startRowIndex, startColumnIndex, indent);
+			return referenceParser(rows, startRowIndex, startColumnIndex);
 		}
 	}
 	return expectedOneOfResult(startRowIndex, startColumnIndex, 'Expected a bracket, number, text or reference.');
@@ -1907,7 +1899,6 @@ function numberParser(
 	rows: string[],
 	startRowIndex: number,
 	startColumnIndex: number,
-	indent: number,
 ): ParserResult<NumberLiteral> {
 	const row = rows[startRowIndex];
 	let match: RegExpExecArray | null = null;
@@ -2117,7 +2108,7 @@ function multilineTextHeadParser(
 		return tokenFailure(rows, startRowIndex, startColumnIndex, '§');
 	}
 	let errors: CompilerError[] | undefined;
-	const opened = newLineParser(rows, startRowIndex, startColumnIndex + 1, indent);
+	const opened = newLineParser(rows, startRowIndex, startColumnIndex + 1);
 	errors = mergeErrors(errors, opened.errors);
 	if (!opened.hasParsed) {
 		return { hasParsed: false, endRowIndex: opened.endRowIndex, endColumnIndex: opened.endColumnIndex, errors: errors };
@@ -2127,7 +2118,7 @@ function multilineTextHeadParser(
 	if (!linesResult.hasParsed) {
 		return { hasParsed: false, endRowIndex: linesResult.endRowIndex, endColumnIndex: linesResult.endColumnIndex, errors: errors };
 	}
-	const closed = newLineParser(rows, linesResult.endRowIndex, linesResult.endColumnIndex, indent);
+	const closed = newLineParser(rows, linesResult.endRowIndex, linesResult.endColumnIndex);
 	errors = mergeErrors(errors, closed.errors);
 	if (!closed.hasParsed) {
 		return { hasParsed: false, endRowIndex: closed.endRowIndex, endColumnIndex: closed.endColumnIndex, errors: errors };
@@ -2313,7 +2304,7 @@ function infixFunctionArgumentsParser(
 	const errors: CompilerError[] = [];
 	let endRowIndex = startRowIndex;
 	let endColumnIndex = startColumnIndex + 1;
-	const functionReferenceResult = referenceParser(rows, endRowIndex, endColumnIndex, indent);
+	const functionReferenceResult = referenceParser(rows, endRowIndex, endColumnIndex);
 	if (functionReferenceResult.errors) {
 		errors.push(...functionReferenceResult.errors);
 	}
@@ -2583,7 +2574,7 @@ function branchesParser(
 	startColumnIndex: number,
 	headErrors: CompilerError[],
 ): ParserResult<ParseBranching | ParseTypeBranching> {
-	const newLineResult = newLineParser(rows, rowIndex, columnIndex, indent);
+	const newLineResult = newLineParser(rows, rowIndex, columnIndex);
 	let sequenceErrors = mergeErrors(headErrors.length ? headErrors : undefined, newLineResult.errors);
 	if (!newLineResult.hasParsed) {
 		return {
@@ -3359,7 +3350,6 @@ function returnTypeInlineParser(
 				endRowIndex: innerResult.endRowIndex,
 				endColumnIndex: innerResult.endColumnIndex,
 			},
-			errors,
 		),
 		errors: errors,
 	};
@@ -3730,7 +3720,7 @@ function closingOnOwnLine(
 	indent: number,
 	closingCharacter: string,
 ): ParserResult<undefined> {
-	const newLineResult = newLineParser(rows, startRowIndex, startColumnIndex, indent);
+	const newLineResult = newLineParser(rows, startRowIndex, startColumnIndex);
 	let errors = newLineResult.errors;
 	if (!newLineResult.hasParsed) {
 		return { hasParsed: false, endRowIndex: newLineResult.endRowIndex, endColumnIndex: newLineResult.endColumnIndex, errors: errors };
@@ -3824,7 +3814,7 @@ function createBracketedMultilineParser(kind: BracketKind): LineParser<(ParseFie
 		if (!rows[startRowIndex]?.startsWith(openingCharacter, startColumnIndex)) {
 			return tokenFailure(rows, startRowIndex, startColumnIndex, openingCharacter);
 		}
-		const newLineResult = newLineParser(rows, startRowIndex, startColumnIndex + 1, indent);
+		const newLineResult = newLineParser(rows, startRowIndex, startColumnIndex + 1);
 		let fieldsErrors = newLineResult.errors;
 		if (!newLineResult.hasParsed) {
 			return { hasParsed: false, endRowIndex: newLineResult.endRowIndex, endColumnIndex: newLineResult.endColumnIndex, errors: fieldsErrors };

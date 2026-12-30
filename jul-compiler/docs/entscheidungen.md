@@ -1566,6 +1566,19 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Verworfen: eine Laufzeitfassung.** Sie müsste die Rechnung des Checkers ein zweites Mal pflegen, und für
   `MapElements` fehlen der Runtime die Rückgabetypen der Funktionen.
 
+## Unbenutztes und Durchfallen meldet TypeScript, kein ESLint
+
+- **30.12.2026, angenommen** (`tsconfig.json` der drei Projekte): `noUnusedLocals`, `noUnusedParameters`,
+  `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noImplicitOverride` sowie unerreichbarer Code und unbenutzte
+  Labels als Fehler. Ein Parameter, den eine Signatur verlangt, heißt `_name`. In Compiler und Language Server
+  meldet Unbenutztes nur der Typecheck, nicht der Build.
+- **Anlass:** `noFallthroughCasesInSwitch` fand einen Fehler in `parseJson`: Eine nicht geschlossene Liste fiel in
+  den Zweig für Objekte und meldete das falsche Zeichen. Die Tests prüften nur, dass ein Fehler kommt.
+- **Verworfen: ESLint** mit `typescript-eslint`. Ein Probelauf (15 s für den Compiler, 5 s für den Language Server)
+  lieferte vor allem Rauschen (947-mal `!`, Hunderte Meldungen zu `any`), und in den angesehenen Treffern keinen
+  Fehler, den TypeScript nicht auch meldet. Am ehesten lohnte `no-floating-promises` (4 Treffer in `server.ts`).
+- **Zurückgestellt: `exactOptionalPropertyTypes`** (152 Treffer), ein eigener Umbau.
+
 ## Ältere Entscheidungen
 
 Bisher in den Themendokumenten verstreut, hier nur mit Kurzbegründung und Verweis.

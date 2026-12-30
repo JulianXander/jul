@@ -951,6 +951,11 @@ describe('Text, Datum und Konsole', () => {
 const expectJsonError = reportAtCaller((json: string) => {
 	expect(runtime._parseJson(json)).to.be.instanceOf(Error);
 });
+const expectJsonErrorMessage = reportAtCaller((json: string, message: string) => {
+	const result = runtime._parseJson(json);
+	expect(result).to.be.instanceOf(Error);
+	expect((result as Error).message).to.equal(message);
+});
 
 describe('parseJson mit \\u-Escapes', () => {
 	it('ein Paar ergibt ein Zeichen', () => {
@@ -982,6 +987,24 @@ describe('parseJson bei ungültigem JSON', () => {
 		expectJsonError('{"a":x}');
 		expectJsonError('{"a":1 "b":2}');
 		expectJsonError('{"a');
+	});
+	it('ein fehlender Doppelpunkt meldet das Zeichen an seiner Stelle', () => {
+		expectJsonErrorMessage('{"a" 1}', 'Invalid JSON. Unexpected character 1 at position 5 while parsing colon.');
+	});
+	it('eine nicht geschlossene Liste meldet das Ende des Texts', () => {
+		expectJsonErrorMessage('[', 'Invalid JSON. Array not terminated.');
+		expectJsonErrorMessage('[1', 'Invalid JSON. Array not terminated.');
+		expectJsonErrorMessage('[1,', 'Invalid JSON. Array not terminated.');
+		expectJsonErrorMessage('[1 ', 'Invalid JSON. Array not terminated.');
+		expectJsonErrorMessage('{"a":[1', 'Invalid JSON. Array not terminated.');
+	});
+	it('ein nicht geschlossenes Objekt meldet das Ende des Texts', () => {
+		expectJsonErrorMessage('{', 'Invalid JSON. Object not terminated.');
+		expectJsonErrorMessage('{"a"', 'Invalid JSON. Object not terminated.');
+		expectJsonErrorMessage('{"a":1', 'Invalid JSON. Object not terminated.');
+		expectJsonErrorMessage('{"a":1,', 'Invalid JSON. Object not terminated.');
+		expectJsonErrorMessage('{"a":1 ', 'Invalid JSON. Object not terminated.');
+		expectJsonErrorMessage('[{"a":1', 'Invalid JSON. Object not terminated.');
 	});
 	it('in einem Text', () => {
 		expectJsonError('"a');

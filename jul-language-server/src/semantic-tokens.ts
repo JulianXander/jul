@@ -3,7 +3,6 @@ import { SemanticTokens } from 'vscode-languageserver-types';
 import { Positioned } from 'jul-compiler/out/compiler-errors.js';
 import {
 	CompileTimeFunctionType,
-	CompileTimeType,
 	forEachChild,
 	ParsedFile,
 	PositionedExpression,

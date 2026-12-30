@@ -2,7 +2,10 @@
 	"extends": "./tsconfig.build.json",
 	"compilerOptions": {
 		"types": ["node", "mocha"],
-		"noEmit": true
+		"noEmit": true,
+		/* Nur im Typecheck, beim Entwickeln soll Unbenutztes den Build nicht aufhalten. */
+		"noUnusedLocals": true,
+		"noUnusedParameters": true
 	},
 	"files": [],
 	"include": ["src/**/*.ts"]

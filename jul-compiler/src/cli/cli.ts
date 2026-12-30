@@ -197,7 +197,7 @@ try {
 			const seed = seedText === undefined ? undefined : parseSeed(seedText);
 			const caseCountText = optionValues['--cases']?.[0];
 			const caseCount = caseCountText === undefined ? undefined : parseCaseCount(caseCountText);
-			const { rootFolder, targets, config } = loadConfig(optionValues['--config']?.[0]);
+			const { rootFolder, targets } = loadConfig(optionValues['--config']?.[0]);
 			await testProject(rootFolder, targets, {
 				files: optionValues['--file'],
 				names: optionValues['--name'],

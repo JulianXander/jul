@@ -39,7 +39,7 @@ import { ParsedFile } from 'jul-compiler/out/syntax-tree.js';
 import { ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
 import { getFileCheckResult } from 'jul-compiler/out/checker/check-result.js';
 import { ReferenceIndex } from 'jul-compiler/out/checker/reference-index.js';
-import { isDefined, isForeignExtension, isTestFilePath, isValidExtension, map } from 'jul-compiler/out/util.js';
+import { isDefined, isForeignExtension, isTestFilePath, isValidExtension } from 'jul-compiler/out/util.js';
 import { createImportEdit, findImportCandidates } from './auto-import.js';
 import { createChangeDebouncer } from './change-debouncer.js';
 import { emptyLiteralsNotification, EmptyLiteralsParams, findEmptyLiterals } from './empty-literals.js';

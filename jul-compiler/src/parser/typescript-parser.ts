@@ -1,4 +1,4 @@
-import { ForeignImport, ImportKind, Name, ParseDictionaryTypeLiteral, ParseExpression, ParseFunctionCall, ParseAccess, ParseParameterField, ParseParameterFields, ParseReference, ParseSingleDictionaryTypeField, ParseValueExpression, ParsedExpressions, Purity, SymbolTable, createSymbolTable } from '../syntax-tree.js';
+import { ForeignImport, ImportKind, Name, ParseDictionaryTypeLiteral, ParseExpression, ParseFunctionCall, ParseAccess, ParseParameterField, ParseParameterFields, ParseReference, ParseSingleDictionaryTypeField, ParseValueExpression, ParsedExpressions, Purity, createSymbolTable } from '../syntax-tree.js';
 import { isDefined, NonEmptyArray } from '../util.js';
 import { CompilerError, ErrorCode, Positioned } from '../compiler-errors.js';
 import type { ArrowFunction, Identifier, BindingName, CallExpression, StringLiteralLike, FunctionDeclaration, FunctionTypeNode, IndexSignatureDeclaration, LiteralTypeNode, Node, NodeArray, NumericLiteral, ParameterDeclaration, ParenthesizedTypeNode, PropertySignature, SourceFile, StringLiteral, TypeLiteralNode, TypeNode, TypeOperatorNode, TypeReferenceNode, UnionTypeNode, VariableStatement, ArrayTypeNode, TypeParameterDeclaration, TypeAliasDeclaration, ClassDeclaration, InterfaceDeclaration, Statement, TypeElement } from 'typescript';
@@ -961,8 +961,7 @@ function tsFunctionTypeToJulType(
 		tsParametersToJulParameters(functionType.parameters, position, sourceFile, errors),
 		returnType,
 		'unknown',
-		position,
-		errors);
+		position);
 }
 
 /**

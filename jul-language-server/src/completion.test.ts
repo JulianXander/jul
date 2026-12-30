@@ -501,7 +501,6 @@ describe('getInfixCallInsertText', () => {
 	});
 
 	it('fügt hinter einem Wert auch den Punkt ein', () => {
-		const parsed = parse('[]\n');
 		const type = getResolvedType(getSymbolTypeInfo(coreLibCheckResult, builtInSymbols['map']));
 		expect(getInfixCallInsertText('map', type, 'afterValue')).to.equal('.map($0)');
 	});

@@ -1,5 +1,4 @@
 import { basename, extname, join } from '../path-util.js';
-import * as runtime from '../runtime/runtime.js';
 import { constantValueToType, FunctionLiteralToJs, getFoldingRuntimeExport, resetFoldBudget, setFunctionLiteralToJs, typeToConstantValue, tryBuildCallable } from './constant-folding.js';
 import {
 	FloatOperation,
@@ -44,7 +43,6 @@ import {
 	ParseParameterField,
 	ParseParameterFields,
 	ParseTextLiteral,
-	ParseSpreadValueExpression,
 	ParseValueExpression,
 	ParseBranching,
 	ParseReference,
@@ -694,6 +692,7 @@ function findSymbolInScopes(name: string, scopes: SymbolTable[]): {
 			};
 		}
 	}
+	return undefined;
 }
 
 function findParameterSymbol(
@@ -750,7 +749,7 @@ function getParameterProjections(functionType: CompileTimeFunctionType): Paramet
 			? type.Source
 			: type;
 		if (reference.julType === 'access') {
-			const projection = getParameterProjection(reference, functionType, binders);
+			const projection = getParameterProjection(reference, binders);
 			if (projection) {
 				projections.push({ ...projection, reference: type });
 				return;
@@ -769,7 +768,6 @@ function getParameterProjections(functionType: CompileTimeFunctionType): Paramet
 
 function getParameterProjection(
 	reference: CompileTimeAccessType,
-	functionType: CompileTimeFunctionType,
 	binders: number,
 ): ParameterProjection | undefined {
 	const path: ProjectionStep[] = [];
@@ -2717,7 +2715,7 @@ function inferType(
 		checkContext.onProgress?.();
 	}
 	const { scopes, narrowedTypes } = typeContext;
-	const { documents: parsedDocuments, folder, filePath, referenceIndex } = checkContext;
+	const { documents: parsedDocuments, filePath, referenceIndex } = checkContext;
 	const errors = checkContext.file.errors;
 	switch (expression.type) {
 		case 'binding':

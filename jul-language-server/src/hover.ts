@@ -52,6 +52,7 @@ export function getHover(
 	if (declaredType) {
 		return getTypeMarkdown(declaredType, undefined);
 	}
+	return undefined;
 }
 
 //#region Branching als Anweisung

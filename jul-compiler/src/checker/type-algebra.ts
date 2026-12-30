@@ -2773,7 +2773,7 @@ const operations: OperationTable = {
 		isSameShape: alwaysSameShape,
 	},
 	mapElements: {
-		evaluate: (type, [source, callback], context) => {
+		evaluate: (_type, [source, callback], context) => {
 			const mapped = mapElementsFromTypes(source!, callback!);
 			// Der Rückgabetyp des Callbacks kann noch Parameter der umgebenden Funktion nennen.
 			return mapped.julType !== 'mapElements' && awaitsCallSite(mapped)
@@ -2994,6 +2994,7 @@ export function getParameterUpperBound(parameterReference: ParameterReference): 
 				: singleNames[parameterReference.index]?.type;
 		}
 	}
+	return undefined;
 }
 
 //#endregion dereference

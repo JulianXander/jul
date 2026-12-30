@@ -335,6 +335,7 @@ export function getImportedSymbol(
 			}
 		}
 	}
+	return undefined;
 }
 
 // Löst Verweise auf importierte Symbole direkt bis zur tatsächlichen Deklaration auf, statt an der

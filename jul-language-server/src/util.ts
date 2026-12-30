@@ -1,5 +1,5 @@
 import { CheckResult, getExpectedType, getTypeInfo } from 'jul-compiler/out/checker/check-result.js';
-import { asParametersType, dereferenceIndexFromObject, dereferenceNameFromObject, getResolvedUpperBound, isFunctionType, resolveAlias } from 'jul-compiler/out/checker/type-algebra.js';
+import { asParametersType, dereferenceIndexFromObject, dereferenceNameFromObject, getResolvedUpperBound, isFunctionType } from 'jul-compiler/out/checker/type-algebra.js';
 import { Positioned } from 'jul-compiler/out/compiler-errors.js';
 import { getCheckedEscapableName } from 'jul-compiler/out/parser/parser-utils.js';
 import {

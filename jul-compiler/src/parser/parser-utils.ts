@@ -1,4 +1,4 @@
-import { ParseBindingExpression, DefinitionExpression, forEachChild, getNodeSymbols, ParseBranching, ParseDestructuringField, ParseDictionaryField, ParseDictionaryTypeField, ParseExpression, ParseFieldBase, ParseFunctionCall, ParseFunctionLiteral, ParseFunctionTypeLiteral,ParseParameterField, ParseParameterFields, ParseValueExpression, PositionedExpression, PositionedExpressionBase, Purity, SimpleExpression, SymbolDefinition, SymbolTable, TypedExpression, createSymbolTable, discardName } from "../syntax-tree.js";
+import { DefinitionExpression, forEachChild, getNodeSymbols, ParseBranching, ParseDestructuringField, ParseDictionaryField, ParseDictionaryTypeField, ParseExpression, ParseFieldBase, ParseFunctionCall, ParseFunctionLiteral, ParseFunctionTypeLiteral,ParseParameterField, ParseParameterFields, ParseValueExpression, PositionedExpression, Purity, SimpleExpression, SymbolDefinition, SymbolTable, TypedExpression, createSymbolTable, discardName } from "../syntax-tree.js";
 import { forEach, last } from "../util.js";
 import { CompilerError, ErrorCode, Positioned } from '../compiler-errors.js';
 
@@ -187,7 +187,6 @@ export function createParseFunctionTypeLiteral(
 	returnType: ParseValueExpression,
 	arrow: Purity,
 	position: Positioned,
-	errors: CompilerError[],
 ): ParseFunctionTypeLiteral {
 	const symbols = createSymbolTable();
 	if (params.type === 'parameters') {
@@ -521,6 +520,7 @@ export function getNameFromValue(expression: TypedExpression): string | undefine
 		&& expression.parent.value === expression) {
 		return expression.parent.name.name;
 	}
+	return undefined;
 }
 
 export function isInsideFunctionLiteral(expression: TypedExpression): boolean {

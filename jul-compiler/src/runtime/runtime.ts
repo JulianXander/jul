@@ -1820,6 +1820,9 @@ function parseJsonValue(json: string, startIndex: number): ParserResult<JsonValu
 			while (index < json.length) {
 				if (isSeparator) {
 					index = parseJsonWhiteSpace(json, index);
+					if (index === json.length) {
+						break;
+					}
 					const arrayCharacter = json[index];
 					switch (arrayCharacter) {
 						case ',':
@@ -1848,6 +1851,7 @@ function parseJsonValue(json: string, startIndex: number): ParserResult<JsonValu
 					index = elementResult.endIndex;
 				}
 			}
+			return new Error('Invalid JSON. Array not terminated.');
 		}
 		case '{': {
 			index++;
@@ -1862,6 +1866,9 @@ function parseJsonValue(json: string, startIndex: number): ParserResult<JsonValu
 			let isSeparator = false;
 			while (index < json.length) {
 				index = parseJsonWhiteSpace(json, index);
+				if (index === json.length) {
+					break;
+				}
 				const objectCharacter = json[index];
 				if (isSeparator) {
 					switch (objectCharacter) {
@@ -1887,9 +1894,12 @@ function parseJsonValue(json: string, startIndex: number): ParserResult<JsonValu
 						return keyResult;
 					}
 					const colonIndex = parseJsonWhiteSpace(json, keyResult.endIndex);
+					if (colonIndex === json.length) {
+						break;
+					}
 					const colonCharacter = json[colonIndex];
 					if (colonCharacter !== ':') {
-						return new Error(`Invalid JSON. Unexpected character ${objectCharacter} at position ${index} while parsing colon.`);
+						return new Error(`Invalid JSON. Unexpected character ${colonCharacter} at position ${colonIndex} while parsing colon.`);
 					}
 					const valueResult = parseJsonValue(json, colonIndex + 1);
 					if (valueResult instanceof Error) {
@@ -1904,6 +1914,7 @@ function parseJsonValue(json: string, startIndex: number): ParserResult<JsonValu
 					index = valueResult.endIndex;
 				}
 			}
+			return new Error('Invalid JSON. Object not terminated.');
 		}
 		default:
 			return new Error(`Invalid JSON. Unexpected character ${character} at position ${index}`);
@@ -2466,7 +2477,7 @@ export const IndexRange = /*#__PURE__*/ _createFunction(
 	}
 );
 export const MapElements = /*#__PURE__*/ _createFunction(
-	function MapElements(Source: RuntimeType, Callback: RuntimeType): RuntimeType {
+	function MapElements(_Source: RuntimeType, _Callback: RuntimeType): RuntimeType {
 		// Wie Concat nur für den Checker: der Rückgabetyp von map.
 		throw new Error('MapElements() is only for type-level computation and should never be called at runtime');
 	},
@@ -2484,7 +2495,7 @@ export const MapElements = /*#__PURE__*/ _createFunction(
 	}
 );
 export const Concat = /*#__PURE__*/ _createFunction(
-	function Concat(...sources: any[]): RuntimeType {
+	function Concat(..._sources: any[]): RuntimeType {
 		// Diese Funktion wird zur Laufzeit nie aufgerufen — Concat ist eine
 		// rein semantische Typ-Konstruktorfunktion für den Checker.
 		// Sie ist nur hier definiert, um eine gültige native-Definition zu haben.
@@ -2495,7 +2506,7 @@ export const Concat = /*#__PURE__*/ _createFunction(
 	}
 );
 export const Add = /*#__PURE__*/ _createFunction(
-	function Add(ArgsType: RuntimeType): RuntimeType {
+	function Add(_ArgsType: RuntimeType): RuntimeType {
 		// Wie Concat nur für den Checker: der Rückgabetyp von add.
 		throw new Error('Add() is only for type-level computation and should never be called at runtime');
 	},
@@ -2509,7 +2520,7 @@ export const Add = /*#__PURE__*/ _createFunction(
 	}
 );
 export const FloatResult = /*#__PURE__*/ _createFunction(
-	function FloatResult(operation: string, ...Operands: RuntimeType[]): RuntimeType {
+	function FloatResult(_operation: string, ..._Operands: RuntimeType[]): RuntimeType {
 		// Wie Add nur für den Checker: der Rückgabetyp der Rechnungen mit Float-Ergebnis.
 		throw new Error('FloatResult() is only for type-level computation and should never be called at runtime');
 	},
@@ -2524,7 +2535,7 @@ export const FloatResult = /*#__PURE__*/ _createFunction(
 	}
 );
 export const Subtract = /*#__PURE__*/ _createFunction(
-	function Subtract(MinuendType: RuntimeType, SubtrahendType: RuntimeType): RuntimeType {
+	function Subtract(_MinuendType: RuntimeType, _SubtrahendType: RuntimeType): RuntimeType {
 		// Wie Add nur für den Checker: der Rückgabetyp von subtract.
 		throw new Error('Subtract() is only for type-level computation and should never be called at runtime');
 	},
@@ -2542,7 +2553,7 @@ export const Subtract = /*#__PURE__*/ _createFunction(
 	}
 );
 export const Is = /*#__PURE__*/ _createFunction(
-	function Is(value: unknown, ValueType: RuntimeType): RuntimeType {
+	function Is(_value: unknown, _ValueType: RuntimeType): RuntimeType {
 		// Wie Add nur für den Checker: die Zusicherung im Rückgabetyp eines Builtins.
 		throw new Error('Is() is only for type-level computation and should never be called at runtime');
 	},
@@ -2596,7 +2607,7 @@ export const JsonValue: RuntimeType = /*#__PURE__*/ Or(
 );
 //#endregion JSON
 export const Stream = /*#__PURE__*/ _createFunction(
-	function Stream(ValueType: RuntimeType) {
+	function Stream(_ValueType: RuntimeType) {
 		return _StreamType;
 	},
 	{
@@ -2613,7 +2624,7 @@ export const Stream = /*#__PURE__*/ _createFunction(
  * Stream ist.
  */
 export const FiniteStream = /*#__PURE__*/ _createFunction(
-	function FiniteStream(ValueType: RuntimeType) {
+	function FiniteStream(_ValueType: RuntimeType) {
 		return _StreamType;
 	},
 	{
@@ -4460,7 +4471,7 @@ function _map$<TSource, TTarget>(
 			return currentMappedValue;
 		},
 	);
-	const unsubscribe = source$.subscribe(sourceValue => {
+	const unsubscribe = source$.subscribe(() => {
 		mapped$.getValue();
 	});
 	mapped$.onCompleted(() => {
@@ -4488,19 +4499,19 @@ function _combine$<T>(
 			return currentValues;
 		},
 	);
-	const unsubscribes = source$s.map((source$, index) => {
+	const unsubscribes = source$s.map(source$ => {
 		source$.onCompleted(() => {
 			// combined ist complete, wenn alle Sources complete sind.
 			if (source$s.every(source$ => source$.completed)) {
 				combined$.complete();
 			}
 		});
-		return source$.subscribe(value => {
+		return source$.subscribe(() => {
 			combined$.getValue();
 		});
 	});
 	combined$.onCompleted(() => {
-		unsubscribes.forEach((unsubscribe, index) => {
+		unsubscribes.forEach(unsubscribe => {
 			unsubscribe();
 		});
 	});
@@ -4609,7 +4620,7 @@ function flatSwitch$<T>(source$$: StreamClass<StreamClass<T>>): StreamClass<T> {
 	);
 	const unsubscribeOuter = source$$.subscribe(source$ => {
 		unsubscribeInner?.();
-		unsubscribeInner = source$.subscribe(value => {
+		unsubscribeInner = source$.subscribe(() => {
 			flat$.getValue();
 		});
 	});
@@ -4642,47 +4653,6 @@ function flatMap$<T, U>(
 		return flatSwitch$(mapped$);
 	}
 }
-
-// TODO testen
-function accumulate$<TSource, TAccumulated>(
-	source$: StreamClass<TSource>,
-	initialAccumulator: TAccumulated,
-	accumulate: (previousAccumulator: TAccumulated, value: TSource) => TAccumulated,
-): StreamClass<TAccumulated> {
-	const mapped$ = _map$(
-		source$,
-		value => {
-			const newAccumulator = accumulate(
-				mapped$.lastValue === null
-					? initialAccumulator
-					: mapped$.lastValue,
-				value);
-			return newAccumulator;
-		},
-	);
-	return mapped$;
-}
-
-function retry$<T>(
-	method$: () => StreamClass<T | Error>,
-	maxAttempts: number,
-	currentAttempt: number = 1,
-): StreamClass<T | Error> {
-	if (currentAttempt === maxAttempts) {
-		return method$();
-	}
-	const withRetry$$ = _map$(
-		method$(),
-		result => {
-			if (result instanceof Error) {
-				console.log('Error! Retrying... Attempt:', currentAttempt, 'process:', processId);
-				return retry$(method$, maxAttempts, currentAttempt + 1);
-			}
-			return _completed$<T | Error>(result);
-		},
-	);
-	return flatSwitch$(withRetry$$);
-};
 
 //#endregion transform
 //#endregion helper

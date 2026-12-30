@@ -309,7 +309,7 @@ describe('Bundler', () => {
 				.to.deep.equal([[path('a.test.jul'), 'kaputt'], [path('b.test.jul'), undefined]]);
 		});
 		it('gescheitertes fremdes Modul wirft bei jedem Zugriff', async () => {
-			const { testNames, loadFailures } = await importTestBundle({
+			const { loadFailures } = await importTestBundle({
 				'a.test.jul': '(x) = import(§./broken.ts§)\ntest(§a§ () => x)',
 				'b.test.jul': '(x) = import(§./broken.ts§)\ntest(§b§ () => x)',
 				'broken.ts': 'throw new Error(\'kaputt\');\nexport const x = 1;',

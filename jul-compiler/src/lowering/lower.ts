@@ -344,7 +344,7 @@ function createCounter({ id }: ParseFunctionLiteral, { counterIds }: FileContext
 }
 
 function lowerResult(expression: ParseExpression, place: StatementPlace, exit: Exit): void {
-	const { file, scope, statements } = place;
+	const { scope, statements } = place;
 	switch (expression.type) {
 		case 'definition': {
 			// Ein Fehler, wenn der Name nichts bindet (JUL3206)

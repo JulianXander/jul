@@ -11,6 +11,9 @@
   ],
   "compilerOptions": {
     "noEmit": false,
+    /* Unbenutztes meldet nur der Typecheck, beim Entwickeln soll es den Build nicht aufhalten. */
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
     "rootDir": "src",
     "types": ["node"]
   }
