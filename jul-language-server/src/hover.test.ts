@@ -23,7 +23,7 @@ function hoverAt(codeWithCursor: string): string | undefined {
 	if (typeof parsed === 'string') {
 		throw new Error(parsed);
 	}
-	return getHover(parsed, rowIndex, columnIndex, folder, documents)?.value;
+	return getHover(parsed, rowIndex, columnIndex, documents)?.value;
 }
 
 /** So rendert getTypeMarkdown einen Typ ohne Beschreibung. */

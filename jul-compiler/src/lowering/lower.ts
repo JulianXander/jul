@@ -282,7 +282,7 @@ function isImportStatement(expression: ParseExpression): expression is ImportSta
 }
 
 function lowerImport(statement: ImportStatement, { file, scope, position }: Place): IrStatement[] {
-	const { path } = getPathFromImport(statement.value, '');
+	const { path } = getPathFromImport(statement.value);
 	const moduleType = getType(statement.value, file);
 	const createImport = (type: CompileTimeType | undefined, exportName: string | undefined): IrExpression => path === undefined
 		? missing

@@ -55,7 +55,7 @@ export interface Workspace {
 
 export function hover(workspace: Workspace, filePath: string, rowIndex: number, columnIndex: number): MarkupContent | undefined {
 	const parsedFile = workspace.documents[filePath];
-	return parsedFile && getHover(parsedFile, rowIndex, columnIndex, dirname(filePath), workspace.documents);
+	return parsedFile && getHover(parsedFile, rowIndex, columnIndex, workspace.documents);
 }
 
 /**

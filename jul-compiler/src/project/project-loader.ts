@@ -2,8 +2,8 @@ import { CheckOptions, checkTypes, isCoreLibInitialized, ParsedDocuments } from 
 import { clearTypeCaches } from '../checker/type-algebra.js';
 import { CompilerError, ErrorCode, errorInfos, Positioned } from '../compiler-errors.js';
 import { isCoreLibPath, isNativeDefinition, parseCode } from '../parser/parser.js';
-import { dirname, extname, relative } from '../path-util.js';
-import { ImportedDependency, ParsedFile } from '../syntax-tree.js';
+import { dirname, extname, join, relative } from '../path-util.js';
+import { ImportedDependency, JulImport, ParsedFile } from '../syntax-tree.js';
 import { changeExtension, Extension, isForeignExtension, isJsPlatform, isValidExtension, JsPlatform, Platform, runsOnPlatform } from '../util.js';
 import { createModuleResolver, ModuleResolver } from './module-resolver.js';
 
@@ -128,6 +128,9 @@ function loadFileRecursive(
 	if (untyped) {
 		parsed.untyped = true;
 	}
+	if (parsed.imports) {
+		resolveImports(parsed, parsed.imports);
+	}
 	// Vor onParsed, damit der Language Server die Abhängigkeiten fremder Dateien mitbekommt.
 	if (parsed.foreignImports) {
 		resolveForeignImports(parsed, host, resolver);
@@ -155,6 +158,14 @@ export function recheckFile(file: ParsedFile, documents: ParsedDocuments, host: 
 	clearTypeCaches();
 	loadDependencies(file, documents, host, createModuleResolver(host), new Set());
 	checkTypes(file, documents, host);
+}
+
+/** Der einzige Ort, an dem aus dem Pfad eines Imports in einer .jul-Datei die Datei wird. */
+function resolveImports(file: ParsedFile, imports: readonly JulImport[]): void {
+	const folder = dirname(file.filePath);
+	const importedFilePaths = new Map(imports.map(({ path }) => [path, join(folder, path)]));
+	file.importedFilePaths = importedFilePaths;
+	file.dependencies = imports.map(({ path, source }) => ({ fullPath: importedFilePaths.get(path)!, source: source }));
 }
 
 /**
@@ -381,7 +392,7 @@ function findImportPath(from: string, to: string, documents: ParsedDocuments): s
 //#region Hosts
 
 /**
- * Für Tests: Dateien im Speicher. Die Schlüssel mit join bilden, wie getPathFromImport die
+ * Für Tests: Dateien im Speicher. Die Schlüssel mit join bilden, wie resolveImports die
  * Importpfade auflöst - sonst passen sie unter Windows nicht zusammen.
  */
 /**

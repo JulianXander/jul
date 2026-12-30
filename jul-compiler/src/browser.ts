@@ -21,7 +21,7 @@ export { isTestFilePath } from './util.js';
 
 /**
  * Dateipfad → Quelltext, mit / als Trenner (main.jul, lib/math.jul). Die Schlüssel mit join bilden,
- * wie getPathFromImport die Importpfade auflöst, sonst findet ein Import seine Datei nicht.
+ * wie der project-loader die Importpfade auflöst, sonst findet ein Import seine Datei nicht.
  */
 export type SourceFiles = { [filePath: string]: string; };
 

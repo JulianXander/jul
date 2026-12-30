@@ -3,7 +3,6 @@ import { ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
 import { ReferenceIndex } from 'jul-compiler/out/checker/reference-index.js';
 import { Positioned } from 'jul-compiler/out/compiler-errors.js';
 import { getPathFromImport } from 'jul-compiler/out/parser/parser.js';
-import { dirname } from 'jul-compiler/out/path-util.js';
 import { ParsedFile, ParseFunctionCall } from 'jul-compiler/out/syntax-tree.js';
 import { getFieldAccessTypeFields } from './references.js';
 import { findExpressionInParsedFile, getSymbolDefinition, isImportPath } from './symbol-lookup.js';
@@ -28,14 +27,16 @@ export function getDefinitionLocations(
 	referenceIndex: ReferenceIndex,
 ): DefinitionLocation[] {
 	const documentPath = parsedFile.filePath;
-	const folderPath = dirname(documentPath);
 	const { expression, scopes } = findExpressionInParsedFile(parsedFile, rowIndex, columnIndex);
 	if (!expression) {
 		return [];
 	}
 	if (isImportPath(expression)) {
-		const { fullPath } = getPathFromImport(expression.parent!.parent as ParseFunctionCall, folderPath);
-		if (!fullPath) {
+		const { path } = getPathFromImport(expression.parent!.parent as ParseFunctionCall);
+		const fullPath = path === undefined
+			? undefined
+			: parsedFile.importedFilePaths?.get(path);
+		if (fullPath === undefined) {
 			return [];
 		}
 		return [{
@@ -46,7 +47,7 @@ export function getDefinitionLocations(
 			endColumnIndex: 0,
 		}];
 	}
-	const foundSymbol = getSymbolDefinition(getFileCheckResult(parsedFile), expression, scopes, folderPath, parsedDocuments);
+	const foundSymbol = getSymbolDefinition(getFileCheckResult(parsedFile), expression, scopes, documentPath, parsedDocuments);
 	if (!foundSymbol) {
 		return [];
 	}

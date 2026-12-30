@@ -54,7 +54,8 @@ export async function runMutant(
 		// Bündelfehler betreffen fremden Code, den ein Mutant nicht ändert.
 		throw new Error(`Bundling failed: ${result.errors.map(error => error.message).join(', ')}`);
 	}
-	return runTestBundle(result, project.rootFolder, () => { }, (testBundle): MutantOutcome => {
+	// Ohne Source Map: Sie wäre größer als das Bundle, und die Stelle im Stacktrace braucht hier niemand.
+	return runTestBundle({ js: result.js }, project.rootFolder, () => { }, (testBundle): MutantOutcome => {
 		for (const [testFilePath, loadFailure] of testBundle.$$loadFailures) {
 			if (loadFailure) {
 				return { type: 'loadFailed', testFilePath: testFilePath, failure: testBundle._getLoadFailure(loadFailure).failure };

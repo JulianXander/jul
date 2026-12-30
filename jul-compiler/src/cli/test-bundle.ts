@@ -42,10 +42,21 @@ export function loadTestDocuments(
 	testFilePaths: string[],
 	// Die Tests laufen unter Node, die Importe in .ts/.js werden aber für alle Ziele geprüft wie im Build.
 	targets: BuildTarget[],
-	{ hints, ...callbacks }: { hints: boolean; } & Pick<ProjectHost, 'onParsed' | 'onProgress'>,
+	{ hints, sources, ...callbacks }: {
+		hints: boolean;
+		/** Diese Texte statt der Dateien auf der Platte, soweit vorhanden */
+		sources?: ReadonlyMap<string, string>;
+	} & Pick<ProjectHost, 'onParsed' | 'onProgress'>,
 ): TestDocuments {
+	const fileSystemHost = createFileSystemHost({ reportBranchingFallback: hints, platforms: getTestPlatforms(targets) });
 	const host: ProjectHost = {
-		...createFileSystemHost({ reportBranchingFallback: hints, platforms: getTestPlatforms(targets) }),
+		...fileSystemHost,
+		readSource: filePath => {
+			const code = sources?.get(filePath);
+			return code === undefined
+				? fileSystemHost.readSource(filePath)
+				: { type: 'code', code: code };
+		},
 		...callbacks,
 	};
 	const documents: ParsedDocuments = {};
@@ -151,7 +162,8 @@ let runCount = 0;
  * Was Tests und importierte Dateien währenddessen auf die Konsole schreiben, geht an log.
  */
 export async function runTestBundle<T>(
-	{ js, sourceMap }: { js: string; sourceMap: RawSourceMap; },
+	/** Ohne sourceMap zeigen Stacktraces ins Bundle. */
+	{ js, sourceMap }: { js: string; sourceMap?: RawSourceMap; },
 	rootFolder: string,
 	log: (text: string) => void,
 	// Synchron, nach run gelten Konsole und Stacktrace-Länge wieder wie zuvor.
@@ -160,7 +172,9 @@ export async function runTestBundle<T>(
 	runCount++;
 	const bundleUrl = `${pathToFileURL(getTestBundlePath(rootFolder)).href}?run=${runCount}`;
 	// Inline, der Testlauf schreibt nichts auf die Platte.
-	const bundleSource = appendSourceMapUrl(js, getInlineSourceMapUrl(sourceMap));
+	const bundleSource = sourceMap
+		? appendSourceMapUrl(js, getInlineSourceMapUrl(sourceMap))
+		: js;
 	const originalConsole = { log: console.log, info: console.info, warn: console.warn, error: console.error };
 	console.log = console.info = console.warn = console.error = (...args: unknown[]) => log(format(...args));
 	const hooks = registerHooks({

@@ -1,7 +1,7 @@
 # Bibliotheken
 
 Angelegt am 30.12.2026. **Stand:** Entschieden ist, dass JUL Bibliotheken bekommt und dass sie nicht mit dem Compiler ausgeliefert werden.
-Gebaut ist noch nichts. Anlass ist der native Weg: Tic-Tac-Toe und yugioh brauchen auf dem R36S dasselbe
+Schritt 1 ist gebaut. Anlass ist der native Weg: Tic-Tac-Toe und yugioh brauchen auf dem R36S dasselbe
 für Bild, Ton und Tasten ([r36s-target.md](r36s-target.md), Schritt 7).
 
 ## Entschieden
@@ -34,7 +34,7 @@ bekommt den Fehler an seinem Import, nicht irgendwo in der Bibliothek.
 
 ```yaml
 # jul-config.yaml des Projekts
-libraries:
+dependencies:
   window:
     path: ../JUL/jul-window
 ```
@@ -42,6 +42,8 @@ libraries:
 (keys$ drawImage) = import(§window:window.jul§)
 ```
 
+- `dependencies` heißt es in den meisten Sprachen. `libraries` ließe offen, ob das Projekt sie braucht oder bereitstellt, und klänge neben
+  `nativeLibraries` nach zwei Sorten derselben Sache.
 - Das Projekt vergibt den Namen. Zwei Bibliotheken mit gleichem Namen stören sich so nicht.
 - Der Doppelpunkt trennt Bibliothek und Pfad darin. `§window/window.jul§` ist schon heute ein relativer Pfad.
 
@@ -74,7 +76,7 @@ Geprüft wird alles, übersetzt nur, was vom Einstieg aus erreichbar ist. Das gi
 
 ### Bibliotheken, die Bibliotheken brauchen
 
-Eine Bibliothek nennt ihre eigenen unter `libraries`, die Namen gelten nur in ihr. Je Projekt gibt es von jeder Bibliothek eine Version. Verlangen zwei
+Eine Bibliothek nennt ihre eigenen unter `dependencies`, die Namen gelten nur in ihr. Je Projekt gibt es von jeder Bibliothek eine Version. Verlangen zwei
 verschiedene Commits derselben dritten, ist das ein Fehler, und das Projekt legt die Version fest. Mehrere Versionen nebeneinander (npm) wären in
 C nicht möglich, dort gibt es jeden Namen einmal.
 
@@ -88,8 +90,8 @@ C nicht möglich, dort gibt es jeden Namen einmal.
 
 ## Was sich im Compiler ändert
 
-- **Einen Importpfad löst nur noch eine Stelle auf.** Heute setzen ihn Parser, Referenzindex, JS-Emitter und nativer Emitter je selbst aus Ordner und Pfad
-  zusammen. Ein Name braucht die Konfiguration, und die kennt der Parser nicht. Der Parser liefert künftig, was dasteht, der Loader macht
+- **Einen Importpfad löst nur noch eine Stelle auf** (erledigt, `importedFilePaths`). Vorher setzten ihn Parser, Referenzindex, JS-Emitter und nativer Emitter je selbst aus Ordner und Pfad
+  zusammen. Ein Name braucht die Konfiguration, und die kennt der Parser nicht. Der Parser liefert, was dasteht, der Loader macht
   daraus die Datei, alle anderen lesen sein Ergebnis.
 - **Die Ziele kommen vom Projekt, das baut,** nicht von der `jul-config.yaml`, die einer Datei am nächsten liegt.
 - **Language Server:** Vervollständigung der Namen, Sprung in die Bibliothek, Auto-Import mit dem Namen statt mit einem Pfad.
@@ -97,8 +99,8 @@ C nicht möglich, dort gibt es jeden Namen einmal.
 
 ## Schritte
 
-1. Auflösung der Importpfade an eine Stelle ziehen, ohne Änderung am Verhalten.
-2. `platforms` und `libraries` mit `path`, Import über den Namen, Fehlermeldungen, Language Server, Handbuch.
+1. Auflösung der Importpfade an eine Stelle ziehen, ohne Änderung am Verhalten (erledigt).
+2. `platforms` und `dependencies` mit `path`, Import über den Namen, Fehlermeldungen, Language Server, Handbuch.
 3. `nativeLibraries` und die Anmeldung in der Ereignisschleife. Danach geht es im Plan für den R36S mit `jul-window` weiter.
 4. Nur Erreichbares übersetzen, erst nativ, dann JS.
 5. `git` mit `commit`. Erst danach muss JUL für `jul-window` nicht mehr neben yugioh liegen.

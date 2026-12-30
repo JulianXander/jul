@@ -89,7 +89,10 @@ function findTopLevelImports(parsedFile: ParsedFile): ExistingImport[] {
 			|| !isImportFunctionCall(value)) {
 			return;
 		}
-		const { path, fullPath } = getPathFromImport(value, parsedFile.sourceFolder);
+		const { path } = getPathFromImport(value);
+		const fullPath = path === undefined
+			? undefined
+			: parsedFile.importedFilePaths?.get(path);
 		if (path === undefined
 			|| fullPath === undefined) {
 			return;

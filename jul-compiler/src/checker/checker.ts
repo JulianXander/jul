@@ -1,4 +1,4 @@
-import { basename, extname, join } from '../path-util.js';
+import { basename, extname } from '../path-util.js';
 import { constantValueToType, FunctionLiteralToJs, getFoldingRuntimeExport, resetFoldBudget, setFunctionLiteralToJs, typeToConstantValue, tryBuildCallable } from './constant-folding.js';
 import {
 	FloatOperation,
@@ -463,7 +463,6 @@ export function initCoreLib(code: string, functionLiteralToJs: FunctionLiteralTo
 		implementations: [],
 		file: parsedCoreLib.checked,
 		result: checkResult,
-		folder: '',
 		filePath: '',
 		referenceIndex: undefined,
 		onProgress: undefined,
@@ -1139,7 +1138,7 @@ export function checkTypes(
 		documents: documents,
 		file: checked,
 		result: result,
-		folder: document.sourceFolder,
+		importedFilePaths: document.importedFilePaths,
 		filePath: document.filePath,
 		failedImports: document.failedImports,
 		implementations: document.dependencies?.filter(dependency => dependency.platforms) ?? [],
@@ -1354,11 +1353,9 @@ interface CheckContext {
 	/**
 	 * Leerstring, wenn builtin.
 	 */
-	readonly folder: string;
-	/**
-	 * Leerstring, wenn builtin.
-	 */
 	readonly filePath: string;
+	/** Siehe ParsedFile. */
+	readonly importedFilePaths?: ReadonlyMap<string, string>;
 	/** Siehe ParsedFile. */
 	readonly failedImports?: ReadonlySet<string>;
 	/** Die Dateien, die die Definitionen mit native implementieren, siehe ImportedDependency.platforms */
@@ -4344,7 +4341,7 @@ function getReturnTypeFromFunctionCall(
 	callArgsType: CompileTimeType,
 	checkContext: CheckContext,
 ): CompileTimeType {
-	const { documents: parsedDocuments, folder } = checkContext;
+	const { documents: parsedDocuments } = checkContext;
 	const errors = checkContext.file.errors;
 	// TODO statt functionname functionref value/inferred type prüfen?
 	if (functionExpression.type === 'reference') {
@@ -4366,21 +4363,24 @@ function getReturnTypeFromFunctionCall(
 				if (!isTopLevelImport(functionCall)) {
 					return builtinInvalid;
 				}
-				// Einen Fehler im Pfad hat der Parser schon gemeldet (getImportedPaths).
-				const { path, error } = getPathFromImport(functionCall, folder);
+				// Einen Fehler im Pfad hat der Parser schon gemeldet (getImports).
+				const { path, error } = getPathFromImport(functionCall);
 				if (!path) {
 					// Der Pfad ist nicht bestimmbar, der Fehler ist schon gemeldet.
 					return error
 						? builtinInvalid
 						: builtinAny;
 				}
-				const importedPath = join(folder, path);
-				const importedDocument = parsedDocuments[importedPath];
+				const importedPath = checkContext.importedFilePaths?.get(path);
+				const importedDocument = importedPath === undefined
+					? undefined
+					: parsedDocuments[importedPath];
 				const declaredType = getImportTypeArgument(callArgsType);
 				if (!declaredType) {
 					// Der Loader hat den Import schon gemeldet, einen Typ gibt es nicht. In einem Zyklus kann
 					// die Datei trotzdem geprüft sein, dann gilt ihr Typ.
 					if (!importedDocument?.checked
+						&& importedPath !== undefined
 						&& checkContext.failedImports?.has(importedPath)) {
 						return builtinInvalid;
 					}

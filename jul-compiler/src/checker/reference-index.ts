@@ -1,5 +1,4 @@
 import { getAliasSymbolType, getTypeInfo } from './check-result.js';
-import { dirname } from '../path-util.js';
 import { getPathFromImport, isImportFunctionCall } from '../parser/parser.js';
 import { isExportedSymbol } from '../parser/parser-utils.js';
 import { builtinAny, CompileTimeType, ParseDestructuringField, SymbolDefinition } from '../syntax-tree.js';
@@ -111,8 +110,11 @@ function followImportHop(
 		|| !isImportFunctionCall(destructuring.value)) {
 		return undefined;
 	}
-	const { fullPath, error } = getPathFromImport(destructuring.value, dirname(filePath));
-	if (error || !fullPath) {
+	const { path } = getPathFromImport(destructuring.value);
+	const fullPath = path === undefined
+		? undefined
+		: documents[filePath]?.importedFilePaths?.get(path);
+	if (fullPath === undefined) {
 		return undefined;
 	}
 	const importedDocument = documents[fullPath];

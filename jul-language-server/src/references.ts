@@ -8,7 +8,6 @@ import {
 	SymbolLocation,
 } from 'jul-compiler/out/checker/reference-index.js';
 import { Positioned } from 'jul-compiler/out/compiler-errors.js';
-import { dirname } from 'jul-compiler/out/path-util.js';
 import { forEachChild, ParsedFile, PositionedExpression, SymbolTable } from 'jul-compiler/out/syntax-tree.js';
 import { AnnotatedTextEdit, TextEdit, WorkspaceEdit } from 'vscode-languageserver-types';
 import { findExpressionInParsedFile, getRawSymbolDefinition, getSymbolDefinition } from './symbol-lookup.js';
@@ -67,7 +66,7 @@ function resolveCanonicalTarget(
 		// landet er beim Typfeld.
 		return resolveImportBinding(field, documentPath, parsedDocuments) ?? local;
 	}
-	const raw = getRawSymbolDefinition(checkResult, expression, scopes, dirname(documentPath), parsedDocuments);
+	const raw = getRawSymbolDefinition(checkResult, expression, scopes, documentPath, parsedDocuments);
 	if (!raw || raw.isBuiltIn) {
 		return undefined;
 	}
@@ -167,7 +166,7 @@ export function getRenameRange(
 	if (!expression) {
 		return undefined;
 	}
-	const foundSymbol = getSymbolDefinition(getFileCheckResult(parsedFile), expression, scopes, dirname(parsedFile.filePath), parsedDocuments);
+	const foundSymbol = getSymbolDefinition(getFileCheckResult(parsedFile), expression, scopes, parsedFile.filePath, parsedDocuments);
 	if (!foundSymbol || foundSymbol.isBuiltIn) {
 		return undefined;
 	}

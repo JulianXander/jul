@@ -3,7 +3,7 @@ import { join, relative } from 'path';
 
 /**
  * Relativ zum Arbeitsverzeichnis wie rootFolder selbst, damit die Pfade zu denen passen, die der
- * Loader für Importe bildet (join(sourceFolder, importedPath)). Ausgelassen werden node_modules,
+ * Loader für Importe bildet (join mit dem Ordner der Datei). Ausgelassen werden node_modules,
  * die Ausgabeordner aller Ziele und Ordner mit . am Anfang (.git, .vscode), dort liegen keine eigenen Quellen.
  * Ordner mit . am Anfang lässt globSync von selbst aus. Ausgelassene Ordner betritt globSync gar
  * nicht erst - bei node_modules oder .git ist das der Großteil der Laufzeit.

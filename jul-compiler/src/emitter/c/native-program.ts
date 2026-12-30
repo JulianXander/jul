@@ -4,8 +4,8 @@ import { type CompilerError, ErrorCode } from '../../compiler-errors.js';
 import { insertConversions } from '../../lowering/insert-conversions.js';
 import type { IrExpression, IrPosition, IrStatement, IrVariable } from '../../lowering/ir.js';
 import { lowerModule } from '../../lowering/lower.js';
-import { join } from '../../path-util.js';
 import { _Fraction, type JsonValue } from '../../runtime/runtime.js';
+import type { ParsedFile } from '../../syntax-tree.js';
 import { changeExtension, Extension } from '../../util.js';
 import { dataToC } from './data-to-c.js';
 import { addTopLevelStatement, Block, functionToC, Program } from './ir-to-c.js';
@@ -84,7 +84,7 @@ export function createNativeProgram(
 		const addStatement = (statement: IrStatement): void => {
 			const block = new Block();
 			if (tryTranslate(filePath, statement.position, () => {
-				const remaining = resolveDefinition(statement, filePath, parsed.sourceFolder, files, program);
+				const remaining = resolveDefinition(statement, parsed, files, program);
 				if (remaining) {
 					addTopLevelStatement(remaining, program, block);
 				}
@@ -160,8 +160,7 @@ export function createNativeProgram(
  */
 function resolveDefinition(
 	statement: IrStatement,
-	filePath: string,
-	sourceFolder: string,
+	{ filePath, importedFilePaths }: ParsedFile,
 	files: ReadonlyMap<string, ImportableFile>,
 	program: Program,
 ): IrStatement | undefined {
@@ -185,7 +184,10 @@ function resolveDefinition(
 	if (value.kind !== 'import') {
 		return statement;
 	}
-	const file = files.get(join(sourceFolder, value.path));
+	const importedFilePath = importedFilePaths?.get(value.path);
+	const file = importedFilePath === undefined
+		? undefined
+		: files.get(importedFilePath);
 	if (!file) {
 		throw new UnsupportedError(`the import of ${value.path}`);
 	}

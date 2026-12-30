@@ -31,7 +31,7 @@ import {
 	ParseValueExpression,
 	PositionedExpression,
 	ForeignImport,
-	ImportedDependency,
+	JulImport,
 	ParseReference,
 	Purity,
 	SimpleExpression,
@@ -61,7 +61,7 @@ import {
 	checkTopLevelStatements,
 	julHasDefaultExport,
 } from './parser-utils.js';
-import { basename, dirname, extname, join } from '../path-util.js';
+import { basename, extname } from '../path-util.js';
 import { _parseJson, normalizeRational } from '../runtime/runtime.js';
 import { jsonValueToParsedExpressions } from './json-parser.js';
 import { parseYaml } from './yaml-parser.js';
@@ -127,9 +127,8 @@ export function parseCode(
 	if (!isValidExtension(extension)) {
 		throw new Error(`Unexpected extension for parseCode: ${extension}`);
 	}
-	const sourceFolder = dirname(filePath);
 	let parsedExpressions: ParsedExpressions;
-	let dependencies: ImportedDependency[] | undefined;
+	let imports: JulImport[] | undefined;
 	let data: ParsedFile['data'];
 	let foreignImports: ForeignImport[] | undefined;
 	// JSON und yaml sind genau ein Wert.
@@ -167,9 +166,9 @@ export function parseCode(
 		}
 		case Extension.jul: {
 			parsedExpressions = parseJulCode(code);
-			const imported = getImportedPaths(parsedExpressions.expressions, sourceFolder, isTestFilePath(filePath));
+			const imported = getImports(parsedExpressions.expressions, isTestFilePath(filePath));
 			parsedExpressions.errors.push(...imported.errors);
-			dependencies = imported.dependencies;
+			imports = imported.imports;
 			hasDefaultExport = julHasDefaultExport(parsedExpressions.expressions);
 			break;
 		}
@@ -201,7 +200,6 @@ export function parseCode(
 	return {
 		filePath: filePath,
 		extension: extension,
-		sourceFolder: sourceFolder,
 		lineCount: parsedExpressions.lineCount ?? 0,
 		nodeCount: nodeCount,
 		symbolCount: fileSymbolCount,
@@ -212,7 +210,7 @@ export function parseCode(
 			ignoreComments: ignoreComments,
 		},
 		hasDefaultExport: hasDefaultExport,
-		dependencies: dependencies,
+		imports: imports,
 		foreignImports: foreignImports,
 		data: data,
 	};
@@ -4687,15 +4685,14 @@ function getEscapableNameErrors(baseName: ParseValueExpression): CompilerError[]
 
 //#region import
 
-function getImportedPaths(
+function getImports(
 	expressions: ParseExpression[] | undefined,
-	sourceFolder: string,
 	isTestFile: boolean,
 ): {
-	dependencies: ImportedDependency[];
+	imports: JulImport[];
 	errors: CompilerError[];
 } {
-	const dependencies: ImportedDependency[] = [];
+	const imports: JulImport[] = [];
 	const errors: CompilerError[] = [];
 	expressions?.forEach(expression => {
 		switch (expression.type) {
@@ -4703,13 +4700,13 @@ function getImportedPaths(
 			case 'destructuring':
 				const value = expression.value;
 				if (value && isImportFunctionCall(value)) {
-					const { fullPath, source, error } = getPathFromImport(value, sourceFolder);
+					const { path, source, error } = getPathFromImport(value);
 					if (error) {
 						errors.push(error);
 					}
-					if (fullPath && source) {
-						dependencies.push({ fullPath: fullPath, source: source });
-						if (!isTestFile && isTestFilePath(fullPath)) {
+					if (path !== undefined && source) {
+						imports.push({ path: path, source: source });
+						if (!isTestFile && isTestFilePath(path)) {
 							errors.push({
 								code: ErrorCode.testFileImportedOutsideTests,
 								message: 'A *.test.jul file can only be imported from another *.test.jul file.',
@@ -4725,27 +4722,19 @@ function getImportedPaths(
 		}
 	});
 	return {
-		dependencies: dependencies,
+		imports: imports,
 		errors: errors,
 	};
 }
 
 /**
- * Prüft die extension. Ob die Datei existiert, weiß erst der Loader (project-loader.ts) - er
- * meldet fileNotFound, der Parser bleibt frei von Dateizugriffen.
+ * Der Pfad, wie er im Import steht. Prüft die extension. Welche Datei gemeint ist und ob es sie gibt, weiß
+ * erst der Loader (ParsedFile.importedFilePaths, fileNotFound).
  */
 export function getPathFromImport(
 	importExpression: ParseFunctionCall,
-	/**
-	 * Pfad des Ordners, der die Quelldatei enthält
-	 */
-	sourceFolder: string,
 ): {
-	/**
-	 * Relative path
-	 */
 	path?: string;
-	fullPath?: string;
 	/**
 	 * Das Pfad-Textliteral, für Meldungen zur importierten Datei.
 	 */
@@ -4784,7 +4773,6 @@ export function getPathFromImport(
 		}
 		return {
 			path: importedPath,
-			fullPath: join(sourceFolder, importedPath),
 			source: {
 				startRowIndex: pathExpression.startRowIndex,
 				startColumnIndex: pathExpression.startColumnIndex,

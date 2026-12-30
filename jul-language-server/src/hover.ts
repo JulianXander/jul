@@ -10,10 +10,6 @@ export function getHover(
 	parsedFile: ParsedFile,
 	rowIndex: number,
 	columnIndex: number,
-	/**
-	 * Ordner der Datei, gegen ihn werden Importpfade aufgelöst.
-	 */
-	folderPath: string,
 	parsedDocuments: ParsedDocuments,
 ): MarkupContent | undefined {
 	const checkResult = getFileCheckResult(parsedFile);
@@ -28,7 +24,7 @@ export function getHover(
 		};
 	}
 
-	const foundSymbol = getSymbolDefinition(checkResult, expression, scopes, folderPath, parsedDocuments);
+	const foundSymbol = getSymbolDefinition(checkResult, expression, scopes, parsedFile.filePath, parsedDocuments);
 	if (foundSymbol) {
 		const symbol = foundSymbol.symbol;
 		// Die aufgerufene Funktion zeigt die Signatur, gegen die dieser Aufruf geprüft wurde.

@@ -1,4 +1,3 @@
-import { join } from '../../path-util.js';
 import { getFileCheckResult } from '../../checker/check-result.js';
 import { getExportedType, ParsedDocuments } from '../../checker/checker.js';
 import { ParsedFile } from '../../syntax-tree.js';
@@ -83,9 +82,11 @@ function getBundleEmitOptions(bundleOptions: BundleFileOptions, parsed: ParsedFi
 		// Der Loader hat jede importierte Datei vor dem Emit geladen, unter demselben Pfad. Fehlt
 		// eine, hat er sie nicht gefunden und JUL3120 gemeldet.
 		getImportedModule: importedPath => {
-			const filePath = join(parsed.sourceFolder, importedPath);
-			const document = documents[filePath];
-			const js = document && bundleOptions.getModuleJs(filePath);
+			const filePath = parsed.importedFilePaths?.get(importedPath);
+			const document = filePath === undefined
+				? undefined
+				: documents[filePath];
+			const js = document && bundleOptions.getModuleJs(document.filePath);
 			return js
 				? { js: js, foreign: isForeignExtension(document.extension), hasDefaultExport: !!document.hasDefaultExport }
 				: undefined;

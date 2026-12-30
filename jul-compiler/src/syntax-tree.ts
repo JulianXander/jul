@@ -6,7 +6,6 @@ import { Extension, JsPlatform, NonEmptyArray } from './util.js';
 export interface ParsedFile {
 	filePath: string;
 	extension: Extension;
-	sourceFolder: string;
 	/**
 	 * Der Baum aus dem Parser samt Symboltabellen und Parse-Fehlern. Nach dem Parsen unverändert:
 	 * Was der Checker herausfindet, steht in checkResult.
@@ -41,12 +40,20 @@ export interface ParsedFile {
 	 */
 	hasDefaultExport: boolean;
 	/**
-	 * Die Dateien, die mitgeladen werden. Bei .jul vom Parser aus den Pfaden der Importe, dazu vom
-	 * project-loader die Implementierungen zu native (platforms), bei .ts/.js
-	 * vom project-loader beim Laden aus foreignImports: nur lokale Dateien, für alle Plattformen der
-	 * Ziele zusammen. npm-Pakete werden aufgelöst, aber nicht geladen.
+	 * Die Dateien, die mitgeladen werden, vom project-loader beim Laden gesetzt. Bei .jul aus imports, dazu
+	 * die Implementierungen zu native (platforms), bei .ts/.js aus foreignImports: nur lokale Dateien, für
+	 * alle Plattformen der Ziele zusammen. npm-Pakete werden aufgelöst, aber nicht geladen.
 	 */
 	dependencies?: ImportedDependency[];
+	/**
+	 * Nur bei .jul: die Importe, so wie sie im Code stehen. Aufgelöst werden sie im project-loader.
+	 */
+	imports?: JulImport[];
+	/**
+	 * Nur bei .jul, vom project-loader beim Laden gesetzt: der Pfad im Import → die Datei. Nur er löst Pfade
+	 * auf, alle anderen lesen das Ergebnis hier.
+	 */
+	importedFilePaths?: ReadonlyMap<string, string>;
 	/**
 	 * Nur bei .ts/.js: die Importe (import, export from, require, import()), so wie sie im Code
 	 * stehen. Aufgelöst werden sie im project-loader, je Plattform.
@@ -92,6 +99,14 @@ export type ImportKind = 'import' | 'require';
 export interface ForeignImport {
 	specifier: string;
 	kind: ImportKind;
+	source: Positioned;
+}
+
+/** Ein Import in einer .jul-Datei */
+export interface JulImport {
+	/** Wie er im Code steht */
+	path: string;
+	/** Das Pfad-Textliteral */
 	source: Positioned;
 }
 

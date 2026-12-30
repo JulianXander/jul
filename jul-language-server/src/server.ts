@@ -752,8 +752,7 @@ connection.onHover((hoverParams) => {
 	if (!parsed) {
 		return;
 	}
-	const folderPath = dirname(uriToPath(documentUri));
-	const contents = getHover(parsed, hoverParams.position.line, hoverParams.position.character, folderPath, parsedDocuments);
+	const contents = getHover(parsed, hoverParams.position.line, hoverParams.position.character, parsedDocuments);
 	return contents && { contents: contents };
 });
 //#endregion hover

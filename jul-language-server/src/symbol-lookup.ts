@@ -1,5 +1,4 @@
 import { CheckResult, getSymbolTypeInfo, getTypeInfo } from 'jul-compiler/out/checker/check-result.js';
-import { dirname } from 'jul-compiler/out/path-util.js';
 import { getPathFromImport, isImportFunctionCall } from 'jul-compiler/out/parser/parser.js';
 import { isExportedSymbol } from 'jul-compiler/out/parser/parser-utils.js';
 import { Positioned } from 'jul-compiler/out/compiler-errors.js';
@@ -161,7 +160,8 @@ export function getRawSymbolDefinition(
 	checkResult: CheckResult,
 	expression: PositionedExpression,
 	scopes: SymbolTable[],
-	folderPath: string,
+	/** Die Datei, in der der Ausdruck steht */
+	filePath: string,
 	parsedDocuments: ParsedDocuments,
 ): SymbolInfo | undefined {
 	switch (expression.type) {
@@ -193,7 +193,7 @@ export function getRawSymbolDefinition(
 			const name = expression.name;
 			switch (parent?.type) {
 				case 'destructuringField': {
-					const importedSymbol = getImportedSymbol(parent, folderPath, parsedDocuments);
+					const importedSymbol = getImportedSymbol(parent, filePath, parsedDocuments);
 					if (importedSymbol) {
 						return importedSymbol.symbol && {
 							name: name,
@@ -276,17 +276,15 @@ export function getSymbolDefinition(
 	checkResult: CheckResult,
 	expression: PositionedExpression,
 	scopes: SymbolTable[],
-	folderPath: string,
+	/** Die Datei, in der der Ausdruck steht */
+	filePath: string,
 	parsedDocuments: ParsedDocuments,
 ): SymbolInfo | undefined {
-	const raw = getRawSymbolDefinition(checkResult, expression, scopes, folderPath, parsedDocuments);
+	const raw = getRawSymbolDefinition(checkResult, expression, scopes, filePath, parsedDocuments);
 	if (!raw) {
 		return undefined;
 	}
-	const rawFolderPath = raw.filePath
-		? dirname(raw.filePath)
-		: folderPath;
-	return resolveThroughImports(raw, rawFolderPath, parsedDocuments);
+	return resolveThroughImports(raw, raw.filePath || filePath, parsedDocuments);
 }
 
 export function getSymbolFromDictionaryType(
@@ -305,7 +303,8 @@ export function getSymbolFromDictionaryType(
 
 export function getImportedSymbol(
 	destructuringField: ParseDestructuringField,
-	folderPath: string,
+	/** Die Datei, in der der Ausdruck steht */
+	filePath: string,
 	parsedDocuments: ParsedDocuments,
 ): {
 	symbol: SymbolDefinition | undefined;
@@ -317,8 +316,11 @@ export function getImportedSymbol(
 			&& destructuring.value
 			&& isImportFunctionCall(destructuring.value)) {
 			// Einen Pfadfehler meldet schon der Parser.
-			const { fullPath } = getPathFromImport(destructuring.value, folderPath);
-			if (!fullPath) {
+			const { path } = getPathFromImport(destructuring.value);
+			const fullPath = path === undefined
+				? undefined
+				: parsedDocuments[filePath]?.importedFilePaths?.get(path);
+			if (fullPath === undefined) {
 				return;
 			}
 			const importedDocument = parsedDocuments[fullPath];
@@ -342,14 +344,15 @@ export function getImportedSymbol(
 // lokalen Import-Zeile stehen zu bleiben. Ein Hop genügt, exportiert werden nur Definitionen.
 export function resolveThroughImports(
 	symbolInfo: SymbolInfo,
-	folderPath: string,
+	/** Die Datei, in der der Ausdruck steht */
+	filePath: string,
 	parsedDocuments: ParsedDocuments,
 ): SymbolInfo {
 	const definition = symbolInfo.symbol.definition;
 	if (definition?.type !== 'destructuringField') {
 		return symbolInfo;
 	}
-	const imported = getImportedSymbol(definition, folderPath, parsedDocuments);
+	const imported = getImportedSymbol(definition, filePath, parsedDocuments);
 	if (!imported?.symbol) {
 		return symbolInfo;
 	}

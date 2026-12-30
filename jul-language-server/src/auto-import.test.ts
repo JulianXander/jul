@@ -1,9 +1,10 @@
 import { expect } from 'chai';
 import { join, resolve } from 'path';
-import { checkTypes, ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
+import { ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
 import { ReferenceIndex } from 'jul-compiler/out/checker/reference-index.js';
 import { errorInfos } from 'jul-compiler/out/compiler-errors.js';
 import { parseCode } from 'jul-compiler/out/parser/parser.js';
+import { createInMemoryHost, loadFile } from 'jul-compiler/out/project/project-loader.js';
 import { ParsedFile } from 'jul-compiler/out/syntax-tree.js';
 import { reportAtCaller } from 'jul-compiler/src/test-util.js';
 import { TextEdit } from 'vscode-languageserver-types';
@@ -13,10 +14,7 @@ const folder = resolve('/auto-import-test');
 const mainPath = join(folder, 'main.jul');
 
 function parse(code: string, path: string): ParsedFile {
-	const parsed = parseCode(code, path);
-	const documents: ParsedDocuments = { [path]: parsed };
-	checkTypes(parsed, documents, { referenceIndex: new ReferenceIndex() });
-	return parsed;
+	return loadFile(path, {}, createInMemoryHost({}, { referenceIndex: new ReferenceIndex() }), code);
 }
 
 function applyTextEdit(code: string, edit: TextEdit): string {
@@ -198,13 +196,11 @@ x = mid
 describe('findImportCandidates', () => {
 	function parseAll(files: { [fileName: string]: string; }): ParsedDocuments {
 		const documents: ParsedDocuments = {};
+		const host = createInMemoryHost(
+			Object.fromEntries(Object.entries(files).map(([fileName, code]) => [join(folder, fileName), code])),
+			{ referenceIndex: new ReferenceIndex() });
 		for (const fileName in files) {
-			const path = join(folder, fileName);
-			documents[path] = parseCode(files[fileName]!, path);
-		}
-		const referenceIndex = new ReferenceIndex();
-		for (const path in documents) {
-			checkTypes(documents[path]!, documents, { referenceIndex: referenceIndex });
+			loadFile(join(folder, fileName), documents, host);
 		}
 		return documents;
 	}

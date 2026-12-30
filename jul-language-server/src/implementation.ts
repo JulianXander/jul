@@ -2,7 +2,6 @@ import { getFileCheckResult } from 'jul-compiler/out/checker/check-result.js';
 import { ParsedDocuments } from 'jul-compiler/out/checker/checker.js';
 import { ReferenceIndex } from 'jul-compiler/out/checker/reference-index.js';
 import { isCoreLibPath, isNativeDefinition } from 'jul-compiler/out/parser/parser.js';
-import { dirname } from 'jul-compiler/out/path-util.js';
 import { ParsedFile } from 'jul-compiler/out/syntax-tree.js';
 import { escapeReservedJsVariableName } from 'jul-compiler/out/util.js';
 import { DefinitionLocation, getDefinitionLocations, toDefinitionLocation } from './definition.js';
@@ -76,7 +75,7 @@ function getBuiltInNameAt(
 ): string | undefined {
 	const { expression, scopes } = findExpressionInParsedFile(parsedFile, rowIndex, columnIndex);
 	const foundSymbol = expression
-		&& getSymbolDefinition(getFileCheckResult(parsedFile), expression, scopes, dirname(parsedFile.filePath), parsedDocuments);
+		&& getSymbolDefinition(getFileCheckResult(parsedFile), expression, scopes, parsedFile.filePath, parsedDocuments);
 	if (!foundSymbol
 		|| !foundSymbol.isBuiltIn && !isCoreLibPath(parsedFile.filePath)) {
 		return undefined;
