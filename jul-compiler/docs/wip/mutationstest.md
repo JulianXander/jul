@@ -3,7 +3,7 @@
 Plan, entschieden am 30.12.2026 nach der Probe unten. Es geht um die Tests von JUL-Projekten. Für den Compiler
 selbst gibt es `npm run mutate` schon ([testnetz.md](../testnetz.md)).
 
-**Stand:** Noch kein Schritt umgesetzt.
+**Stand:** Schritt 1 ist umgesetzt.
 
 ## Was es ist
 
@@ -24,7 +24,7 @@ locker sind.
 - **Bemerkt** ist ein Mutant durch einen neuen Fehler des Checkers (keine Warnung), einen roten Test, ein verletztes
   `assert` im Projektcode oder einen Timeout. Nach dem ersten roten Test ist Schluss.
 - **Mutiert wird** nur Code, den ein Test ausführt, nicht `*.test.jul`. Der Rest steht im Coverage-Bericht. Nicht
-  mutiert werden Typen, Texte und die Bedingung in einem `assert`.
+  mutiert werden Typen (auch in Definitionen wie `Level = Or(1 2 3)`), Texte und Aufrufe von `assert`.
 - **Gleicher Seed und gleicher Code ergeben dieselben Mutanten**, Standard ist wie bei `jul test` ein fester Seed.
 - **Ausgabe nur im Terminal**: Datei und Zeile (klickbar), die Zeile, die Änderung. Der Editor kommt nicht dazu,
   solange niemand ihn vermisst.
@@ -35,10 +35,10 @@ locker sind.
 
 | Art | Beispiel | Warum |
 | --- | --- | --- |
-| Zahl um 1 erhöhen | `level = 4` zu `5` | findet fehlende Grenzwerte |
+| ganze Zahl um 1 erhöhen | `level = 4` zu `5` | findet fehlende Grenzwerte |
 | Builtin tauschen | `and`/`or`, `add`/`subtract`, `exists`/`all`, `findFirst`/`findLast` | die meisten Überlebenden mit Wirkung |
 | `true`/`false` tauschen | Ergebnis eines Zweigs | |
-| Zweig entfernen | nur, wenn danach noch einer bleibt | fand die zu lockeren Szenarien |
+| Zweig entfernen | nur, wenn danach noch einer bleibt. Beim einzigen Zweig vor dem Rest eines Blocks fällt der ganze Wächter weg | fand die zu lockeren Szenarien |
 
 Nicht dabei: **Bedingung umdrehen** (16 von 17 bemerkt, zu grob) und **Grenze verschieben** (`a > b` zu
 `a + 1 > b`, in den Regeln waren 5 von 6 Überlebenden ohne Wirkung). Beide lassen sich nachrüsten.
