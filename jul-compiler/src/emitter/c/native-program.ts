@@ -22,7 +22,8 @@ export interface NativeProgramError extends CompilerError {
 }
 
 export type NativeProgramResult =
-	| { type: 'program'; c: string; }
+	/** foreignFilePaths: die .c-Dateien des Projekts, die c einbindet */
+	| { type: 'program'; c: string; foreignFilePaths: string[]; }
 	| { type: 'errors'; errors: NativeProgramError[]; };
 
 /** Was andere Dateien importieren können */
@@ -136,6 +137,7 @@ export function createNativeProgram(
 	mainFunction.addBlock('int main(int argumentCount, char **arguments) ', main);
 	return {
 		type: 'program',
+		foreignFilePaths: [...program.foreignFiles.keys()],
 		c: [
 			'#include "runtime.c"',
 			...[...program.foreignFiles].flatMap(([filePath, prototypes]) => [...prototypes, `#include "${getIncludePath(filePath).replaceAll('\\', '/')}"`]),

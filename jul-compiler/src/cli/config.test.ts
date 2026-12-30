@@ -108,6 +108,13 @@ describe('Config', () => {
 			expect(() => parseConfig('platforms: [node]\ndependencies:\n  a/b:\n    path: ../window')).to.throw('/dependencies must match pattern');
 		});
 
+		it('config-native-libraries', () => {
+			expect(parseConfig('platforms: [native]\nnativeLibraries: [SDL2]')).to.have.deep.property('nativeLibraries', ['SDL2']);
+		});
+		it('config-native-library-with-path-is-rejected', () => {
+			expect(() => parseConfig('platforms: [native]\nnativeLibraries: [../SDL2]')).to.throw('/nativeLibraries/0 must match pattern');
+		});
+
 		//#region Config einer Datei
 		const program = `entryFilePath: main.jul\n${nodeTarget}`;
 		function createHost(configs: { [filePath: string]: string; }, projectConfigFilePath: string, platforms: Platform[] = ['node']) {
@@ -180,6 +187,14 @@ describe('Config', () => {
 			}, 'game/jul-config.yaml', ['node', 'browser']);
 			expect(platforms(join('game/main.jul'))).to.deep.equal(['node', 'browser']);
 			expect(platforms(join('window/window.jul'))).to.deep.equal(['node']);
+		});
+		it('C-Bibliotheken gelten für die .c-Dateien neben der Config, die sie nennt', () => {
+			const { nativeLibraries } = createHost({
+				'game/jul-config.yaml': program,
+				'window/jul-config.yaml': 'platforms: [native]\nnativeLibraries: [SDL2]',
+			}, 'game/jul-config.yaml');
+			expect(nativeLibraries(join('window/src/window.c'))).to.deep.equal(['SDL2']);
+			expect(nativeLibraries(join('game/util.c'))).to.deep.equal([]);
 		});
 		it('Läuft jul in der Bibliothek selbst, gelten alle Ziele des Laufs', () => {
 			const { platforms } = createHost({ 'window/jul-config.yaml': 'platforms: [native]' }, 'window/jul-config.yaml', ['native', 'node']);

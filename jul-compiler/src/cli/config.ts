@@ -43,6 +43,10 @@ interface SharedConfiguration {
 	 * Die verwendeten Bibliotheken, unter dem Namen, den ein Import nennt.
 	 */
 	dependencies?: { readonly [name: string]: DependencyConfiguration; };
+	/**
+	 * C-Bibliotheken, die die .c-Dateien daneben brauchen, siehe native-libraries.ts.
+	 */
+	nativeLibraries?: string[];
 }
 
 export interface DependencyConfiguration {
@@ -253,8 +257,14 @@ function getLibrary(folder: string, lookup: ConfigLookup): Library {
 	return { type: 'library', folder: folder, platforms: content.config.platforms };
 }
 
+/** Was ein Lauf der CLI je Datei aus der Konfiguration braucht */
+export interface ConfigHost extends Pick<ProjectHost, 'platforms' | 'libraries'> {
+	/** Die C-Bibliotheken, die eine .c-Datei braucht */
+	nativeLibraries(filePath: string): readonly string[];
+}
+
 /**
- * Was der Loader aus der Konfiguration braucht, für einen Lauf der CLI. platforms sind die Ziele, für die gebaut,
+ * platforms sind die Ziele, für die gebaut,
  * geprüft oder getestet wird. Eine Datei einer Bibliothek wird davon nur für die geprüft, für die es die Bibliothek gibt, die übrigen
  * meldet schon ihr Import.
  */
@@ -264,7 +274,7 @@ export function createConfigHost(
 	platforms: readonly Platform[],
 	/** Für Tests ohne Dateisystem */
 	readText: ConfigReader = readConfigText,
-): Pick<ProjectHost, 'platforms' | 'libraries'> {
+): ConfigHost {
 	const lookup = createConfigLookup(projectConfigFilePath, readText);
 	return {
 		platforms: filePath => {
@@ -281,6 +291,12 @@ export function createConfigHost(
 			return platforms.filter(platform => libraryPlatforms.includes(platform));
 		},
 		libraries: filePath => getLibraries(filePath, lookup),
+		nativeLibraries: filePath => {
+			const content = lookup(filePath)?.content;
+			return content?.type === 'config'
+				? content.config.nativeLibraries ?? []
+				: [];
+		},
 	};
 }
 

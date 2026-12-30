@@ -3329,14 +3329,62 @@ static void jul_remove_timer(int64_t id) {
 	}
 }
 
+/*
+ * Etwas, das von selbst Ereignisse meldet, etwa ein Fenster. Die Funktion wartet höchstens so viele Millisekunden auf ein Ereignis
+ * (INFINITY: bis eines kommt, 0: gar nicht), verarbeitet alle, die da sind, und kehrt zurück. Gewartet wird in ihr, damit ein Ereignis
+ * sofort ankommt.
+ */
+typedef void (*JulEventSource)(double milliseconds);
+
+#define JUL_MAX_EVENT_SOURCES 8
+static JulEventSource jul_event_sources[JUL_MAX_EVENT_SOURCES];
+static int jul_event_source_count = 0;
+
+/* Das Programm läuft, bis die Quelle wieder abgemeldet ist. */
+static void jul_add_event_source(JulEventSource source) {
+	if (jul_event_source_count == JUL_MAX_EVENT_SOURCES) {
+		jul_abort_with("too many event sources");
+	}
+	jul_event_sources[jul_event_source_count++] = source;
+}
+
+static void jul_remove_event_source(JulEventSource source) {
+	for (int index = 0; index < jul_event_source_count; index++) {
+		if (jul_event_sources[index] == source) {
+			jul_event_sources[index] = jul_event_sources[--jul_event_source_count];
+			return;
+		}
+	}
+}
+
+/* Wartet, bis der nächste Timer fällig ist oder ein Ereignis kam. */
+static void jul_wait_for_events(double milliseconds) {
+	if (milliseconds > 0) {
+		/* Was bis hierher ausgegeben wurde, soll zu sehen sein. */
+		fflush(stdout);
+	}
+	if (!jul_event_source_count) {
+		if (milliseconds > 0) {
+			jul_wait(milliseconds);
+		}
+		return;
+	}
+	/* Warten kann nur eine. Bei mehreren kommen alle reihum dran, jede kurz. */
+	double share = jul_event_source_count > 1 ? fmin(milliseconds, 5) : milliseconds;
+	JulEventSource sources[JUL_MAX_EVENT_SOURCES];
+	int count = jul_event_source_count;
+	memcpy(sources, jul_event_sources, sizeof(sources));
+	for (int index = 0; index < count; index++) {
+		sources[index](share);
+	}
+}
+
 /* Läuft nach dem Programm, bis nichts mehr aussteht. */
 static void jul_run_events(void) {
-	while (jul_timers) {
-		double rest = jul_timers->dueTime - jul_get_time();
-		if (rest > 0) {
-			/* Was bis hierher ausgegeben wurde, soll zu sehen sein. */
-			fflush(stdout);
-			jul_wait(rest);
+	while (jul_timers || jul_event_source_count) {
+		/* Auch vor einem fälligen Timer, sonst käme bei lauter fälligen Timern kein Ereignis an. */
+		jul_wait_for_events(jul_timers ? fmax(jul_timers->dueTime - jul_get_time(), 0) : INFINITY);
+		if (!jul_timers || jul_timers->dueTime > jul_get_time()) {
 			continue;
 		}
 		int64_t id = jul_timers->id;

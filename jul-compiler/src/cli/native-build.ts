@@ -1,10 +1,11 @@
 import { execFileSync } from 'child_process';
-import { copyFileSync, writeFileSync } from 'fs';
-import { join, resolve } from 'path';
+import { copyFileSync, existsSync, readdirSync, writeFileSync } from 'fs';
+import { basename, join, resolve } from 'path';
 import type { ParsedDocuments } from '../checker/checker.js';
 import { createNativeProgram, type NativeProgramResult } from '../emitter/c/native-program.js';
 import { executingDirectory, tryCreateDirectory } from '../node-util.js';
 import type { NativeMachine, NativeProcessor, NativeSystem } from './config.js';
+import { findNativeLibraries, nativeLibrariesVariable } from './native-libraries.js';
 
 /** Baut ein natives Programm: C erzeugen, dann mit zig cc übersetzen. Zig übersetzt auf jedem Rechner für jedes Ziel. */
 
@@ -35,6 +36,8 @@ export function buildNative(
 	outputFolderPath: string,
 	machine: NativeMachine,
 	getAssertSource?: (filePath: string) => string,
+	/** Die C-Bibliotheken, die eine .c-Datei braucht */
+	getNativeLibraries: (filePath: string) => readonly string[] = () => [],
 ): NativeBuildResult {
 	const program = createNativeProgram(entryFilePath, documents, getAssertSource, filePath => resolve(filePath));
 	if (program.type === 'errors') {
@@ -42,7 +45,13 @@ export function buildNative(
 	}
 	tryCreateDirectory(outputFolderPath);
 	writeFileSync(join(outputFolderPath, sourceFileName), program.c);
-	return { type: 'program', filePath: compileC(outputFolderPath, machine) };
+	const { compilerArguments, runtimeFilePaths } = findNativeLibraries(
+		[...new Set(program.foreignFilePaths.flatMap(getNativeLibraries))],
+		machine,
+		process.env[nativeLibrariesVariable],
+		folderPath => existsSync(folderPath) ? readdirSync(folderPath) : undefined);
+	runtimeFilePaths.forEach(filePath => copyFileSync(filePath, join(outputFolderPath, basename(filePath))));
+	return { type: 'program', filePath: compileC(outputFolderPath, machine, { checkLeaks: false, isOptimized: true, libraryArguments: compilerArguments }) };
 }
 
 export interface CompileOptions {
@@ -50,13 +59,15 @@ export interface CompileOptions {
 	readonly checkLeaks: boolean;
 	/** false übersetzt schneller. */
 	readonly isOptimized: boolean;
+	/** Für C-Bibliotheken, siehe native-libraries.ts */
+	readonly libraryArguments?: readonly string[];
 }
 
 /** Übersetzt program.c im Ordner, runtime.c kommt dazu. Liefert den Pfad des Programms. */
 export function compileC(
 	folderPath: string,
 	{ system, processor }: NativeMachine,
-	{ checkLeaks, isOptimized }: CompileOptions = { checkLeaks: false, isOptimized: true },
+	{ checkLeaks, isOptimized, libraryArguments = [] }: CompileOptions = { checkLeaks: false, isOptimized: true },
 ): string {
 	const programPath = join(folderPath, system === 'windows' ? 'program.exe' : 'program');
 	copyFileSync(runtimeSourcePath, join(folderPath, 'runtime.c'));
@@ -71,6 +82,7 @@ export function compileC(
 		'-Werror=undefined-internal',
 		...checkLeaks ? ['-DJUL_CHECK_LEAKS'] : [],
 		join(folderPath, sourceFileName),
+		...libraryArguments,
 		'-o', programPath,
 	]);
 	return programPath;

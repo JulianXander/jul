@@ -779,7 +779,31 @@ Die Typen und Hilfsfunktionen stehen in `runtime.c` im Ausgabeordner, die `.c`-D
 Argumente gehören dem Aufrufer. Das Ergebnis gehört der Funktion, die es bekommt: Wer ein Argument oder einen Teil davon
 zurückgibt, nimmt sich vorher mit `jul_retain_…` einen eigenen Verweis. Beliebig viele Argumente (`...values`) gibt es dort nicht.
 `jul_create_stateful_function` erzeugt eine Funktion mit eigenem Zustand, `jul_get_program_argument` liefert ein Argument der Kommandozeile.
-Alle `.c`-Dateien eines Projekts werden zusammen übersetzt, ein Name darf darin nur einmal vorkommen.
+Alle `.c`-Dateien eines Projekts und seiner Bibliotheken werden zusammen übersetzt, ein Name darf darin nur einmal vorkommen.
+
+Meldet C-Code von selbst Ereignisse, etwa aus einem Fenster, meldet er mit `jul_add_event_source` eine Funktion an. Sie wird nach dem
+Hauptprogramm immer wieder aufgerufen, wartet höchstens die übergebenen Millisekunden auf ein Ereignis und verarbeitet es. Bis
+`jul_remove_event_source` läuft das Programm weiter:
+```c
+static void waitForDevice(double milliseconds) {
+	// warten, dann zum Beispiel einen Callback aus Jul aufrufen:
+	jul_release_tagged(jul_call(onEvent, 1, &event));
+}
+```
+
+Braucht eine `.c`-Datei eine fertige C-Bibliothek, steht deren Name in der `jul-config.yaml` daneben, im Projekt oder in der
+[Bibliothek](#bibliotheken):
+```yaml
+nativeLibraries: [SDL2]
+```
+Wo sie auf dem Rechner liegt, sagt die Umgebungsvariable `JUL_NATIVE_LIBRARIES`. Sie nennt einen Ordner mit diesem Aufbau:
+```text
+SDL2/include/        Header, eingebunden mit #include <SDL2/SDL.h>, wenn sie in include/SDL2 liegen
+SDL2/windows-x64/    libSDL2.dll.a und SDL2.dll
+SDL2/linux-arm64/    libSDL2.so
+```
+Der Ordner je Maschine heißt nach `system` und `processor` des Ziels. Gebunden werden die Dateien mit `.a`, `.lib` und `.so`, eine
+`.dll` kopiert der Build neben das Programm.
 
 Eine Datei mit `.node.ts` oder `.browser.ts` am Ende gehört nur zu diesem Ziel. `random.node.ts` darf also
 Module von Node importieren, auch wenn `browser` unter den Zielen steht.

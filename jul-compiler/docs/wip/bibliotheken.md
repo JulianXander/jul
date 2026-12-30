@@ -1,7 +1,7 @@
 # Bibliotheken
 
 Angelegt am 30.12.2026. **Stand:** Entschieden ist, dass JUL Bibliotheken bekommt und dass sie nicht mit dem Compiler ausgeliefert werden.
-Schritt 1 und 2 sind gebaut. Anlass ist der native Weg: Tic-Tac-Toe und yugioh brauchen auf dem R36S dasselbe
+Schritt 1 bis 3 sind gebaut. Anlass ist der native Weg: Tic-Tac-Toe und yugioh brauchen auf dem R36S dasselbe
 für Bild, Ton und Tasten ([r36s-target.md](r36s-target.md), Schritt 7).
 
 ## Entschieden
@@ -22,7 +22,7 @@ Ein Ordner mit Quelltext und einer `jul-config.yaml`. Übersetzt wird sie immer 
 Version von Compiler oder `runtime.c` passen muss. Passt der Quelltext nicht mehr, fällt das beim Bauen auf.
 
 ```yaml
-# jul-window/jul-config.yaml
+# jul-libraries/window/jul-config.yaml
 platforms: [native]
 nativeLibraries: [SDL2]
 ```
@@ -36,7 +36,7 @@ bekommt den Fehler an seinem Import, nicht irgendwo in der Bibliothek.
 # jul-config.yaml des Projekts
 dependencies:
   window:
-    path: ../JUL/jul-window
+    path: ../JUL/jul-libraries/window
 ```
 ```jul
 (keys$ drawImage) = import(§window:window.jul§)
@@ -71,7 +71,7 @@ Geprüft wird alles, übersetzt nur, was vom Einstieg aus erreichbar ist. Das gi
 ### Herkunft und Versionen
 
 1. `path`: ein lokaler Ordner.
-2. `git` mit `commit`, bei Bedarf mit `folder` (`jul-window` liegt im Monorepo): Quelltext aus einem Repo, immer mit festem Commit, keine Bereiche. Wie Go und Zig, ohne zentrale Stelle.
+2. `git` mit `commit`, bei Bedarf mit `folder` (`jul-libraries/window` liegt im Monorepo): Quelltext aus einem Repo, immer mit festem Commit, keine Bereiche. Wie Go und Zig, ohne zentrale Stelle.
 3. Eine Registry erst bei echtem Bedarf.
 
 ### Bibliotheken, die Bibliotheken brauchen
@@ -82,9 +82,11 @@ C nicht möglich, dort gibt es jeden Namen einmal.
 
 ### C in Bibliotheken
 
-- **`nativeLibraries`** sagt, was gebunden wird. Wo Header und Bibliothek auf dem Rechner liegen, weiß nur das Projekt oder der Rechner, der baut.
+- **`nativeLibraries`** sagt, was gebunden wird. Wo sie liegt, weiß nur der Rechner, der baut: `JUL_NATIVE_LIBRARIES` nennt einen Ordner,
+  darin je Bibliothek `include` und ein Ordner je Maschine (`cli/native-libraries.ts`). Von Hand eingerichtet, sie zu laden bleibt offen wie bei Zig.
 - **Zugesagte Schnittstelle:** Das Handbuch nennt, welche Typen und Funktionen aus `runtime.c` für `.c`-Dateien gedacht sind. Alles andere ist intern.
-- **Ereignisse:** C-Code meldet sich in der Ereignisschleife an, damit sie auch auf ihn wartet und nicht nur auf Timer.
+- **Ereignisse:** C-Code meldet sich in der Ereignisschleife an (`jul_add_event_source`), damit sie auch auf ihn wartet und nicht nur auf Timer.
+- **Ort:** Unsere Bibliotheken liegen im Monorepo unter `jul-libraries/`, weil sich Sprache, `runtime.c` und sie noch oft zusammen ändern.
 - **Namen:** Alle `.c`-Dateien werden zusammen übersetzt, auch die Hilfsfunktionen zweier Bibliotheken können zusammenstoßen. Der C-Compiler meldet
   das. Ob eine Regel für Präfixe reicht oder jede Bibliothek einzeln übersetzt wird, ist offen.
 
@@ -102,6 +104,6 @@ C nicht möglich, dort gibt es jeden Namen einmal.
 
 1. Auflösung der Importpfade an eine Stelle ziehen, ohne Änderung am Verhalten (erledigt).
 2. `platforms` und `dependencies` mit `path`, Import über den Namen, Fehlermeldungen, Language Server, Handbuch (erledigt).
-3. `nativeLibraries` und die Anmeldung in der Ereignisschleife. Danach geht es im Plan für den R36S mit `jul-window` weiter.
+3. `nativeLibraries` und die Anmeldung in der Ereignisschleife (erledigt). Danach geht es im Plan für den R36S mit `jul-libraries/window` weiter.
 4. Nur Erreichbares übersetzen, erst nativ, dann JS.
-5. `git` mit `commit`. Erst danach muss JUL für `jul-window` nicht mehr neben yugioh liegen.
+5. `git` mit `commit`. Erst danach muss JUL für `jul-libraries/window` nicht mehr neben yugioh liegen.

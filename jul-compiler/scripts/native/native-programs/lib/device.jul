@@ -1,0 +1,2 @@
+# Ein Gerät, das von selbst Ereignisse meldet, wie ein Fenster. Implementiert in device.ts und device.c
+startDevice = native((eventCount: PositiveInteger onEvent: (event: Integer) ~> Any) ~> Empty)

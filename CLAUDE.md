@@ -2,9 +2,9 @@
 
 ## Was ist das hier
 
-Monorepo mit fünf Projekten für die selbst entwickelte Programmiersprache **JUL**
-(`jul-compiler`, `jul-language-server`, `jul-examples`, `vscode-jul-language-service`,
-`jul-homepage`), ein Git-Repo für alle. Jedes Projekt hat seine eigene `package.json` und sein
+Monorepo mit sechs Projekten für die selbst entwickelte Programmiersprache **JUL**
+(`jul-compiler`, `jul-language-server`, `jul-examples`, `jul-libraries`, `vscode-jul-language-service`,
+`jul-homepage`), ein Git-Repo für alle. Jedes Projekt außer `jul-examples` und `jul-libraries` (Bibliotheken in JUL, je Ordner eine) hat seine eigene `package.json` und sein
 eigenes `node_modules`, es gibt keine Root-`package.json` und keine npm workspaces, npm-Befehle immer
 im Unterprojekt ausführen. Veröffentlicht wird je Projekt.
 
@@ -79,7 +79,8 @@ kommt als Test in die Suite (Regel „Bugfix per Test“ unter „Tests“).
 `npm run compare-native` in `jul-compiler` baut die Programme aus `scripts/native/native-programs` für Node und als natives Programm und
 vergleicht Ausgabe und Exit-Code, danach dasselbe mit erzeugten Programmen (`-- --seed 42 --seconds 10`). Es prüft auch, ob die
 Programme allen Speicher freigeben. Nach jeder Änderung an `emitter/c/`, `lowering/` oder `runtime.c` aufrufen, vorher `npm run build`. Es braucht
-Zig, `JUL_ZIG` nennt den Pfad, sonst gilt das `zig` aus dem PATH.
+Zig, `JUL_ZIG` nennt den Pfad, sonst gilt das `zig` aus dem PATH. Programme mit `jul-libraries/window` brauchen SDL2, `JUL_NATIVE_LIBRARIES` nennt
+den Ordner dafür (Aufbau in `cli/native-libraries.ts`).
 
 ### Property-Tests mit neuen Seeds
 

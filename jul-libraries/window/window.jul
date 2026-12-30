@@ -1,0 +1,52 @@
+# Ein Fenster mit Tasten für native Programme, auf einem Handheld der ganze Bildschirm.
+# Implementiert in window.c mit SDL2
+
+#region Bild
+ColorPart = And(GreaterInteger(-1) Not(GreaterInteger(255)))
+Color = [red: ColorPart green: ColorPart blue: ColorPart]
+
+# x und y sind die linke obere Ecke, gezählt ab der linken oberen Ecke des Fensters.
+Rectangle = [
+	type: §rectangle§
+	x: Integer
+	y: Integer
+	width: PositiveInteger
+	height: PositiveInteger
+	color: Color
+]
+
+# Von hinten nach vorne. Wo nichts liegt, ist das Fenster schwarz.
+Frame = Or([] List(Rectangle))
+#endregion Bild
+
+# So heißen sie auf dem Handheld. Tastatur: Pfeiltasten, a = Enter, b = Escape, x, y, l, r, start = F1, select = F2
+Button = Or(
+	§up§
+	§down§
+	§left§
+	§right§
+	§a§
+	§b§
+	§x§
+	§y§
+	§l§
+	§r§
+	§start§
+	§select§
+)
+
+# Öffnet das Fenster des Programms, es kann nur eines geben. Das Programm läuft, bis es geschlossen wird. width und height
+# sind die Einheiten, in denen gezeichnet wird. Ist das Fenster größer, wird das Bild gestreckt, das Seitenverhältnis bleibt.
+openWindow = native(
+	(
+		title: Text
+		width: PositiveInteger
+		height: PositiveInteger
+		onButtonPress: (button: Button) ~> Any
+	) ~> Empty
+)
+
+# Ersetzt das ganze Bild. Ohne offenes Fenster passiert nichts.
+drawFrame = native((frame: Frame) ~> Empty)
+
+closeWindow = native(() ~> Empty)

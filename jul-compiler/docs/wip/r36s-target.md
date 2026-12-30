@@ -83,9 +83,16 @@ Jeder Schritt endet mit etwas, das läuft.
      13 %, die Speicherverwaltung von Windows 11 %, `jul_free_object` 6 %. In `jul_combine_fields` samt allem darunter liegen 25 %.
    - Dem Szenario-Treiber der Tests und damit `search-bench` fehlt nativ `splitText`.
    - *Auf dem Gerät zeigt sich, ob es schnell genug für die KI ist.*
-7. **C-Funktionen einbinden** (`native(Typ)` mit einer `.c`-Datei daneben, erledigt, offen ist das Binden von Bibliotheken wie SDL2), Streams mit Ereignisschleife (erledigt) und darauf Bild, Ton und Tasten. Bilder und Tasten kommen in JUL als Streams an.
-   - SDL2 ist nicht Teil der Sprache, sondern steckt hinter einer eigenen kleinen Schnittstelle in der Bibliothek `jul-window`. Tic-Tac-Toe
-     und yugioh verwenden sie beide. Vorher kommt das Bibliothekssystem, Schritt 1 bis 3 in [bibliotheken.md](bibliotheken.md).
+7. **C-Funktionen einbinden** (`native(Typ)` mit einer `.c`-Datei daneben, erledigt, auch das Binden von Bibliotheken wie SDL2), Streams mit Ereignisschleife (erledigt) und darauf Bild, Ton und Tasten.
+   - SDL2 ist nicht Teil der Sprache, sondern steckt hinter einer eigenen kleinen Schnittstelle in der Bibliothek `jul-libraries/window`. Tic-Tac-Toe
+     und yugioh verwenden sie beide. Das Bibliothekssystem dafür steht ([bibliotheken.md](bibliotheken.md)).
+   - Bisher gibt es Fenster, Rechtecke und Tasten, geprüft unter Windows. Ein Bild ist eine Liste von Formen als gewöhnlicher Wert, die Funktion dafür
+     bleibt rein und testbar. Tasten kommen über einen Callback: Ein Stream hat immer einen aktuellen Wert, ist also ein Zustand, ein Tastendruck
+     dagegen ein Ereignis. Wer später zuhört oder ihn mit `combine$` verbindet, bekäme den letzten Druck noch einmal, auch mit Zeit oder Zähler im
+     Wert. Als Stream passen die gerade gehaltenen Tasten, sobald ein Spiel sie braucht.
+   - Offen: Text, Bilder, Ton. SDL2 allein kann keine Schrift und nur BMP, dafür gibt es SDL2_ttf und SDL2_image. Ob ArkOS sie mitbringt, zeigt das Gerät.
+   - Offen: `libSDL2.so` für Linux arm64 zum Binden. Der C-Code der Bibliothek lässt sich dafür übersetzen.
+   - Offen: ein automatischer Test für `jul-libraries/window`, bisher nur eine Probe von Hand mit gelesenen Pixeln und erzeugten Tastendrücken.
 8. **Erstes Spiel:** Tic-Tac-Toe aus `jul-examples` mit eigener Oberfläche für 640×480.
 9. **Paket:** Der Build legt Startskript und Ordner fertig zum Kopieren ab, mit Protokoll in `log.txt`.
 

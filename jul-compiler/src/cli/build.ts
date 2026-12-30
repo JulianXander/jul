@@ -7,7 +7,7 @@ import { hasBuildBlockingError, loadFile, ProjectHost } from '../project/project
 import { createFileSystemHost } from '../project/node-host.js';
 import { changeExtension, isTestFilePath, JsPlatform, Platform } from '../util.js';
 import { executingDirectory, tryCreateDirectory } from '../node-util.js';
-import { createConfigHost, type NativeMachine } from './config.js';
+import { type ConfigHost, createConfigHost, type NativeMachine } from './config.js';
 import { findJulFiles } from './source-files.js';
 import { buildNative } from './native-build.js';
 import { colorize, ConsoleColor, durationSuffix, formatBytes, formatErrors, formatSummary, LiveRenderer } from './console-output.js';
@@ -97,7 +97,7 @@ function finishFailedCompiling(renderer: LiveRenderer, summary: string, startTim
 
 interface LoadedProject {
 	documents: ParsedDocuments;
-	host: ProjectHost;
+	host: ProjectHost & ConfigHost;
 	hasError: boolean;
 	hasProjectError: boolean;
 	summary: string;
@@ -129,7 +129,7 @@ function loadProject(
 	// Einzelne Dateien sind kein eigener Checklisten-Schritt (das bleibt den großen Schritten wie
 	// "compiling" und "bundling" vorbehalten), sondern nur die Detailanzeige neben dem laufenden
 	// Schritt.
-	const host: ProjectHost = {
+	const host: ProjectHost & ConfigHost = {
 		...createFileSystemHost({ reportBranchingFallback: hints }),
 		...createConfigHost(project.configFilePath, getPlatforms(project.targets)),
 		onParsed: parsed => renderer.updateDetail(parsed.filePath),
@@ -256,14 +256,15 @@ function buildNativeTarget(
 	{ outputFolderPath, machine }: NativeBuildTarget,
 	entryFilePath: string,
 	documents: ParsedDocuments,
-	host: ProjectHost,
+	host: ProjectHost & ConfigHost,
 	checkAssertions: boolean,
 	renderer: LiveRenderer,
 ): string | undefined {
 	renderer.startStep(`building ${relative(process.cwd(), outputFolderPath)}`);
-	const result = buildNative(entryFilePath, documents, outputFolderPath, machine, checkAssertions
-		? filePath => readCode(host, filePath)
-		: undefined);
+	const getAssertSource = checkAssertions
+		? (filePath: string): string => readCode(host, filePath)
+		: undefined;
+	const result = buildNative(entryFilePath, documents, outputFolderPath, machine, getAssertSource, host.nativeLibraries);
 	if (result.type === 'errors') {
 		renderer.finishStep('failed');
 		renderer.log(formatBundleErrors(result.errors, host));
