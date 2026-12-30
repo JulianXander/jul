@@ -13,7 +13,7 @@ Das Beispiel behilft sich mit einem Subscriber, der in einen Stream aus `createS
 ```jul
 subscribe(
 	deltaSource/value$
-	(delta = value) => gameStateSource/push(applyDelta(gameStateSource/value$.getCurrentValue() delta))
+	(delta) => gameStateSource/push(applyDelta(gameStateSource/value$.getCurrentValue() delta))
 )
 ```
 

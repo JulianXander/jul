@@ -1,34 +1,34 @@
 # Streams: schreiben, ableiten, beenden, mit und ohne Timer
 (count$ = value$ setCount = push) = createStream(Integer initialValue = 1)
-count$.subscribe((count = value) => log(§count§ count))
-doubled$ = count$.map$((count = value) => multiply(count 2))
-doubled$.subscribe((doubled = value) => log(§doppelt§ doubled))
+count$.subscribe((count) => log(§count§ count))
+doubled$ = count$.map$((count) => multiply(count 2))
+doubled$.subscribe((doubled) => log(§doppelt§ doubled))
 setCount(2)
 setCount(2)
 setCount(3)
 log(getCurrentValue(count$) getCurrentValue(doubled$))
 
 # Beide Quellen ändern sich mit einem Schreiben, das Ergebnis ist trotzdem nur ein neuer Wert
-sum$ = combine$(count$ doubled$).map$((values = value) => add(values/1 values/2))
-sum$.subscribe((sum = value) => log(§summe§ sum))
+sum$ = combine$(count$ doubled$).map$((values) => add(values/1 values/2))
+sum$.subscribe((sum) => log(§summe§ sum))
 setCount(4)
 
 nextTwo$ = count$.take$(count = 2)
-nextTwo$.subscribe((next = value) => log(§take§ next))
+nextTwo$.subscribe((next) => log(§take§ next))
 setCount(5)
 setCount(6)
 setCount(7)
 
 (stop$ = value$ stop = push) = createStream(Boolean initialValue = false)
 until$ = count$.takeUntil$(stop$)
-until$.subscribe((next = value) => log(§until§ next))
+until$.subscribe((next) => log(§until§ next))
 setCount(8)
 stop(true)
 setCount(9)
 
 # Ein Listener, der wieder in einen Stream schreibt
 (log$ = value$ addLog = push) = createStream(Or([] List(Integer)) initialValue = [])
-count$.subscribe((count = value) => addLog([...getCurrentValue(log$) count]))
+count$.subscribe((count) => addLog([...getCurrentValue(log$) count]))
 setCount(10)
 log(getCurrentValue(log$))
 
@@ -39,10 +39,10 @@ pick = (choice: Integer) =>
 	choice ?
 		[1] => inner1$
 		() => inner2$
-switched$ = choice$.flatSwitchMap$((choice = value) => pick(choice))
-switched$.subscribe((text = value) => log(§switch§ text))
-merged$ = choice$.flatMergeMap$((choice = value) => pick(choice))
-merged$.subscribe((text = value) => log(§merge§ text))
+switched$ = choice$.flatSwitchMap$((choice) => pick(choice))
+switched$.subscribe((text) => log(§switch§ text))
+merged$ = choice$.flatMergeMap$((choice) => pick(choice))
+merged$.subscribe((text) => log(§merge§ text))
 setInner1(§a2§)
 choose(2)
 setInner1(§a3§)
@@ -53,27 +53,27 @@ setInner2(§b3§)
 complete(inner2$)
 
 done$ = completed$(§fertig§)
-done$.subscribe((text = value) => log(text))
+done$.subscribe((text) => log(text))
 log(getCurrentValue(done$))
 
-delay$(delayMs = 30f §später§).subscribe((text = value) => log(§delay§ text))
-interval$(delayMs = 100f count = 3).subscribe((tick = value) => log(§tick§ tick))
-interval$(delayMs = 5f count = 0).subscribe((tick = value) => log(§nie§ tick))
+delay$(delayMs = 30f §später§).subscribe((text) => log(§delay§ text))
+interval$(delayMs = 100f count = 3).subscribe((tick) => log(§tick§ tick))
+interval$(delayMs = 5f count = 0).subscribe((tick) => log(§nie§ tick))
 # Nur der abgeleitete Stream endet nach zwei Werten, die Quelle beendet erst complete
 source$ = interval$(delayMs = 70f)
 source$.take$(count = 2).subscribe(
-	(tick = value) =>
+	(tick) =>
 		log(§take§ tick)
 		tick ?
 			[2] => complete(source$)
 			() => []
 )
 canceled$ = delay$(delayMs = 10f §nie§)
-canceled$.subscribe((text = value) => log(§abgebrochen§ text))
+canceled$.subscribe((text) => log(§abgebrochen§ text))
 complete(canceled$)
 ticks$ = interval$(delayMs = 160f)
 ticks$.subscribe(
-	(tick = value) =>
+	(tick) =>
 		tick ?
 			[1] => complete(ticks$)
 			() => []

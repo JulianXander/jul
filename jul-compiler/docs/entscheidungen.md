@@ -10,6 +10,18 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Eine übergebene Funktion benennt ihre Parameter frei (30.12.2026)
+
+- **Angenommen** (umgesetzt, `checkParameterName` in `checker/type-algebra.ts`). Bisher musste jeder Parameter heißen wie in der erwarteten
+  Signatur. Jetzt ist nur noch ein Name ein Fehler, der dort zu einer anderen Position gehört: `map((index) => …)` bekommt den Wert, nicht die
+  Position. Ein Alias (`index = value`) sagt, dass es gewollt ist.
+- **Begründung:** Nach der Zuordnung zählen nur Positionen, für korrekten Code braucht man die Namen nicht. In yugioh trugen 547 von 1228
+  Callback-Parametern einen Alias, meist `gameCardId = value`, und `map(double)` ging nur, wenn der Parameter zufällig `value` hieß.
+- **Verworfen: Namen gar nicht prüfen** (TypeScript, C#, Java, Kotlin, Rust). Vertauschte und ausgelassene Parameter gleichen Typs fielen nicht
+  auf, der Typcheck sieht sie nicht.
+- **Verworfen: exakte Namen beibehalten.** Es fände auch `map((i) => …)` mit `i` als gemeintem Index und einen umbenannten Parameter in einem
+  Callback-Typ. Das wiegt die Aliasse nicht auf, bei Aufrufen fällt eine Variable ohne Namen auch nicht auf.
+
 ## Die Argumentliste ist immer eine Liste, Namen sind Beschriftung (30.12.2026)
 
 - **Angenommen** (umgesetzt, Zuordnung in `parser/argument-binding.ts`). Bisher machten Namen aus der Argumentliste ein Dictionary, und

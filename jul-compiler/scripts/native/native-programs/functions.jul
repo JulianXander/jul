@@ -74,7 +74,7 @@ log(callCollect(collect [one]) callCollect(collect [one 2 3]))
 
 # Funktionen in anderen Werten
 operations = [double addTwo (value: Integer) => value.subtract(1)]
-log(operations.map((operation = value) => operation(two)))
+log(operations.map((operation) => operation(two)))
 record = [run = double name = §double§]
 log(record/run(two) record/name)
 maybeCall = (operation: Or([] Operation)) :> Integer =>
@@ -98,19 +98,19 @@ adders = (n: Integer done: Or([] List(Operation))) :> Or([] List(Operation)) =>
 	n ?
 		[0] => done
 		() => adders(n.subtract(1) [...done (value) => value.multiply(10).add(n)])
-log(adders(two done = []).map((operation = value) => operation(one)))
+log(adders(two done = []).map((operation) => operation(one)))
 
 # Was sich in einer Schleife ändert, behält die Funktion so, wie es bei ihr war.
-fromElements = [one two 5].map((element = value index) => (value: Integer) => [value element index])
-log(fromElements.map((function = value) => function(0)))
+fromElements = [one two 5].map((element index) => (value: Integer) => [value element index])
+log(fromElements.map((function) => function(0)))
 fromAccumulator = [one two 5].aggregate(
 	List(Operation)
 	[double]
-	(accumulator element = value) =>
+	(accumulator element) =>
 		last = accumulator/1
 		[(value: Integer) => last(value).add(element) ...accumulator]
 )
-log(fromAccumulator.map((operation = value) => operation(one)))
+log(fromAccumulator.map((operation) => operation(one)))
 keepRest = (...values: Or([] List(Integer))) =>
 	() => values
 log(keepRest()() keepRest(one 2)())
@@ -173,8 +173,8 @@ items = [
 	[name = §e§ size = 3]
 	[name = §A§ size = 2]
 ]
-names = items.map((item = value) => item/name)
-log(items.sort(bySize).map((item = value) => item/name))
+names = items.map((item) => item/name)
+log(items.sort(bySize).map((item) => item/name))
 log(names.sort(compareOrdinal))
 log(names.sort((first second) => compareOrdinal(second first)))
 log(names)
@@ -193,9 +193,9 @@ sortAll = (texts: Or([] List(Text))) => texts.sort(compareOrdinal)
 log(sortAll([]) sortAll([§x§]) sortAll([§b§ §a§]))
 
 # Dictionaries
-log(items.slice(start = 1 end = 4).toDictionary((item = value) => item/name (item = value index) => [item/size index]))
-log(items.toDictionary((item = value) => §n§(item/size)§ (item = value) => item/name))
-toAll = (texts: Or([] List(Text)) getKey: (value: Text) :> Text) => texts.toDictionary(getKey (text = value) => text)
+log(items.slice(start = 1 end = 4).toDictionary((item) => item/name (item index) => [item/size index]))
+log(items.toDictionary((item) => §n§(item/size)§ (item) => item/name))
+toAll = (texts: Or([] List(Text)) getKey: (value: Text) :> Text) => texts.toDictionary(getKey (text) => text)
 log(toAll(texts = [] onlyValue) toAll([§x§ §y§ §x§] onlyValue))
 many = range(1 two.multiply(500)).toDictionary((value) => §key §(value.modulo(700))§ (value) => value)
 log(many.toList().length() many.getField(§key 5§) many.getField(§key 699§) many.getField(§key 0§))

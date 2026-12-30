@@ -61,7 +61,7 @@ double = (values: Or([] List(Integer)))
 		TypeOf(values) :?
 			[Empty] => Empty
 			() => List(Integer)
-	=> values.map((number = value) => multiply(number 2))
+	=> values.map((number) => multiply(number 2))
 numbers: List(Integer) = [1 2 3]
 maybe: Or([] List(Integer)) = []
 doubled = double(numbers)

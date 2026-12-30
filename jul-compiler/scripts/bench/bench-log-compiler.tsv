@@ -1136,3 +1136,11 @@
 2026-12-30 20:17:31	100baf5f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1639.56	1717.16	1717.16	Paar-Builtins mit Rest-Tupel, Warnung für Literale ohne Namen
 2026-12-30 20:17:31	100baf5f+	-	ADV-DEV-56627	yugioh	parse	10	132.69	141.34	141.34	Paar-Builtins mit Rest-Tupel, Warnung für Literale ohne Namen
 2026-12-30 20:17:31	100baf5f+	-	ADV-DEV-56627	yugioh	emit	10	132.01	137.92	137.92	Paar-Builtins mit Rest-Tupel, Warnung für Literale ohne Namen
+2026-12-30 20:36:59	4cc89940	-	ADV-DEV-56627	yugioh	parse+check	1	32194.80	32194.80	32194.80	vor freien Callback-Parameternamen
+2026-12-30 20:36:59	4cc89940	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1927.02	1971.64	1971.64	vor freien Callback-Parameternamen
+2026-12-30 20:36:59	4cc89940	-	ADV-DEV-56627	yugioh	parse	10	127.01	131.29	131.29	vor freien Callback-Parameternamen
+2026-12-30 20:36:59	4cc89940	-	ADV-DEV-56627	yugioh	emit	10	125.39	147.68	147.68	vor freien Callback-Parameternamen
+2026-12-30 20:43:25	4cc89940+	-	ADV-DEV-56627	yugioh	parse+check	1	32163.94	32163.94	32163.94	Callback-Parameternamen frei
+2026-12-30 20:43:25	4cc89940+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1888.02	2022.76	2022.76	Callback-Parameternamen frei
+2026-12-30 20:43:25	4cc89940+	-	ADV-DEV-56627	yugioh	parse	10	132.53	143.19	143.19	Callback-Parameternamen frei
+2026-12-30 20:43:25	4cc89940+	-	ADV-DEV-56627	yugioh	emit	10	125.22	132.09	132.09	Callback-Parameternamen frei

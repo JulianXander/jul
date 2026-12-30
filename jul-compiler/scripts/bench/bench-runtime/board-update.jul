@@ -16,7 +16,7 @@ elementExists = (values: Or([] List(Integer)) element: Integer) =>
 	values.exists((value) => equal(value element))
 
 removeFromZone = (values: Or([] List(Integer)) removed: Or([] List(Integer))) :> Or([] List(Integer)) =>
-	hasRemoved = removed.exists((element = value) => values.elementExists(element))
+	hasRemoved = removed.exists((element) => values.elementExists(element))
 	hasRemoved ?
 		[false] => values
 	values.filter((value) => not(removed.elementExists(value)))
@@ -41,5 +41,5 @@ removeFromBoard = (board: Board removed: Or([] List(Integer))) :> Board =>
 
 # Ein Zug bewegt Karten bei beiden Spielern: je Board entfernen, Ergebnis ist die Zahl der Karten im Deck danach
 removeCards = (input: [boards: List(Board) removed: List(Integer)]) =>
-	newBoards = input/boards.map((board = value) => removeFromBoard(board input/removed))
+	newBoards = input/boards.map((board) => removeFromBoard(board input/removed))
 	newBoards.aggregate(Integer initialValue = 0 (accumulator value) => add(accumulator value/mainDeck.length()))

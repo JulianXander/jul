@@ -16,7 +16,7 @@ delay$ = (delayMs: Float value: Any) =>
 	(result$ = value$ push) = createStream(Or([] TypeOf(value)) [])
 	tick$ = interval$(delayMs)
 	tick$.subscribe(
-		(tick = value) =>
+		(tick) =>
 			tick ?
 				[2f] =>
 					tick$.complete()

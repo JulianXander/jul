@@ -89,7 +89,7 @@ log(messageOf(unmatched(1)) messageOf(unmatched(§x§)))
 describe = (value: Any name: Text) =>
 	prefix = §Name §(name): §
 	value ?
-		(texts: List(Text)) => texts.map((text = value) => §Text §(prefix)§(text)§)
+		(texts: List(Text)) => texts.map((text) => §Text §(prefix)§(text)§)
 		(number: Integer) =>
 			next = number.add(1)
 			[prefix next]

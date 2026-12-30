@@ -16,11 +16,11 @@ log(name attack missing)
 log(data/text data/small data/large data/beyondSafe data/decimal)
 log(add(data/small 1) add(data/large 1) add(data/decimal data/largeDecimal))
 log(data/cards.map(
-	(card = value) =>
+	(card) =>
 		card/name
 ))
 log(numbers.map(
-	(number = value) =>
+	(number) =>
 		add(number 1)
 ))
 log(equal(numbers [1 2 3]))

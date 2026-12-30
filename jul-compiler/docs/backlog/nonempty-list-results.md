@@ -12,8 +12,8 @@ Zellen hat, und jeder Aufrufer verzweigt oder reicht das `Or([] ...)` weiter:
 ```jul
 cellsOf = (gameBoard: GameBoard) -> Or([] List(PositionedCell)) =>
 	cellsByRow = range(1 3).map(
-		(rowIndex = value) => range(1 3).map(
-			(columnIndex = value) => [...]
+		(rowIndex) => range(1 3).map(
+			(columnIndex) => [...]
 		)
 	)
 	cellsByRow.flatten()
@@ -43,7 +43,7 @@ Nicht-Leere der Eingabe.
 ## Umgehung im Beispiel
 
 Statt über `range(1 3)` lässt sich über das `GameBoard` selbst iterieren
-(`gameBoard.map((row = value rowIndex = index) => ...)`). Das Brett ist ein Tuple, `map` erhält
+(`gameBoard.map((row rowIndex) => ...)`). Das Brett ist ein Tuple, `map` erhält
 dessen Nicht-Leere. Es bliebe nur das feste `flatten`.
 
 ## Warum noch nicht

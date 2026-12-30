@@ -7469,22 +7469,41 @@ y: 2 = f(1)`);
 			],
 		});
 	});
-	// Kontravarianz bei Parametern: map erwartet (value: X, index: PositiveInteger) => Y.
-	// Wer eine Funktion mit anderslautenden Parameternamen schreibt, bricht den Contract.
-	// Die Fehlermeldung muss "Got 'i' but expected 'value'" sagen (an Position 1 wird
-	// 'value' erwartet, wir geben aber 'i') - nicht umgekehrt.
-	it('parameter-name-mismatch-reports-names-in-wrong-order', () => {
-		expectCheck(`x = map([1 2] (i: Integer value: Integer) => i)`, {
-			errors: [
-				{
-					code: ErrorCode.argumentTypeMismatch,
-					message: "Argument type mismatch.\nInvalid value for parameter 'transform'\n  Parameter name mismatch. Got 'i' but expected 'value'",
-					startRowIndex: 0,
-					startColumnIndex: 14,
-					endRowIndex: 0,
-					endColumnIndex: 46,
-				},
-			],
+	// Eine übergebene Funktion benennt ihre Parameter frei, nur die Positionen zählen. Gemeldet wird ein Name, der in der
+	// erwarteten Signatur zu einer anderen Position gehört: map erwartet (value index), beide können Integer sein.
+	describe('Parameternamen einer übergebenen Funktion', () => {
+		const expectMessages = reportAtCaller((code: string, messages: string[]) => {
+			const parsed = parseCode(code, 'dummy.jul');
+			checkTypes(parsed, {});
+			expect(getCheckErrors(parsed).map(error => error.message)).to.deep.equal(messages);
+		});
+
+		it('eigene Namen sind erlaubt', () => {
+			expectMessages('x = [1 2].map((card position) => [card position])', []);
+		});
+		it('auch bei einem benannten Funktionswert', () => {
+			expectMessages('double = (number: Integer) => multiply(number 2)\nx = [1 2].map(double)', []);
+		});
+		it('auch bei einem Builtin', () => {
+			expectMessages('x = [[1] [2 3]].map(length)', []);
+		});
+		it('auch an einer Definition mit Typ', () => {
+			expectMessages('f: (a: Integer) :> Integer = (b: Integer) => b', []);
+		});
+		it('der Name einer anderen Position ist ein Fehler', () => {
+			expectMessages('x = [1 2].map((index) => index)', ["Argument type mismatch.\nInvalid value for parameter 'transform'\n  Parameter 1 is named 'index', but 'index' is parameter 2 here. Write '(_ index)' to use it, or 'index = value' if you mean 'value'."]);
+		});
+		it('vertauschte Namen sind ein Fehler', () => {
+			expectMessages('x = map([1 2] (index: Integer value: Integer) => index)', ["Argument type mismatch.\nInvalid value for parameter 'transform'\n  Parameter 1 is named 'index', but 'index' is parameter 2 here. Write '(_ index)' to use it, or 'index = value' if you mean 'value'."]);
+		});
+		it('ein Name weiter hinten, der nach vorn gehört, ist ein Fehler', () => {
+			expectMessages('x = [1 2].map((card value) => value)', ["Argument type mismatch.\nInvalid value for parameter 'transform'\n  Parameter 2 is named 'value', but 'value' is parameter 1 here. Write '(value)' to use it, or 'value = index' if you mean 'index'."]);
+		});
+		it('ein Alias sagt, dass die Position gewollt ist', () => {
+			expectMessages('x = [1 2].map((index = value) => index)', []);
+		});
+		it('eine verworfene Position verschiebt nichts', () => {
+			expectMessages('x = [1 2].map((_ index) => index)', []);
 		});
 	});
 	// Ein Spread einer Liste unbekannter Länge macht die Argumentliste selbst zu einem
@@ -10251,8 +10270,6 @@ r = fizzBuzzMessage(12)`)).to.equal('§Fizz§');
 	//#region 5e HOF mit Nutzerfunktionen (typeToConstantValue.case 'function')
 
 	it('map mit Nutzer-Callback faltet', () => {
-		// map erwartet den Callback-Parameter namentlich als 'value' (Kontravarianz-Vertrag,
-		// siehe parameter-name-mismatch-reports-names-in-wrong-order oben).
 		expect(typeOfLastDefinition(`double = (value: Integer) => value.multiply(2)
 r = map([1 2 3] double)`)).to.equal('[2 4 6]');
 	});

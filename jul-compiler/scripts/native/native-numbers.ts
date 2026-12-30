@@ -130,7 +130,7 @@ export function compareNumbers(seed: number, count: number, folderPath: string):
 		'\t\tshowFloat(first)',
 		'\t\tshowFraction(first second)',
 		'\t)',
-		'showAll = (pairs: List([Text Text])) => pairs.forEach((pair = value) => show(parse(pair/1) parse(pair/2)))',
+		'showAll = (pairs: List([Text Text])) => pairs.forEach((pair) => show(parse(pair/1) parse(pair/2)))',
 		...Array.from({ length: Math.ceil(count / pairsPerList) }, (_, index) =>
 			`showAll([${pairs.slice(index * pairsPerList, (index + 1) * pairsPerList).map(([first, second]) => `[§${first}§ §${second}§]`).join(' ')}])`),
 	].join('\n');

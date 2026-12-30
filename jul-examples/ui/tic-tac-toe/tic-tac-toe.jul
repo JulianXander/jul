@@ -36,7 +36,7 @@ gameStateSource = createStream(GameState initialGameState)
 
 # state: wird nur aus den Deltas aufgebaut
 deltaSource/value$.subscribe(
-	(delta = value) =>
+	(delta) =>
 		gameStateSource/push(applyDelta(gameStateSource/value$.getCurrentValue() delta))
 )
 #endregion GameState
@@ -44,9 +44,9 @@ deltaSource/value$.subscribe(
 #region reactive ui updates
 # Zellen: reagieren nur auf die Deltas
 deltaSource/value$.subscribe(
-	(delta = value) =>
+	(delta) =>
 		delta/cellChanges.forEach(
-			(cellChange = value) =>
+			(cellChange) =>
 				cellElement = elementById(§§(cellChange/rowIndex)-§(cellChange/columnIndex)§)
 				_ = cellChange/value ?
 					(newValue: Text) => setText(cellElement newValue)
@@ -64,24 +64,24 @@ statusText = (gameState: GameState) =>
 		[§win§] => §Spieler §(gameState/currentPlayer) hat gewonnen§
 		[§tie§] => §Unentschieden§
 		[§running§] => §Aktueller Spieler: §(gameState/currentPlayer)§
-statusText$ = map$(gameStateSource/value$ (gameState = value) => statusText(gameState))
+statusText$ = map$(gameStateSource/value$ (gameState) => statusText(gameState))
 statusText$.subscribe(
-	(text = value) => statusElement.setText(text)
+	(text) => statusElement.setText(text)
 )
 
 # reset: nur aktiv, wenn es etwas zurückzusetzen gibt
 resetElement = elementById(§reset§)
-resetEnabled$ = map$(gameStateSource/value$ (gameState = value) => not(isBoardEmpty(gameState/gameBoard)))
+resetEnabled$ = map$(gameStateSource/value$ (gameState) => not(isBoardEmpty(gameState/gameBoard)))
 resetEnabled$.subscribe(
-	(enabled = value) => resetElement.setEnabled(enabled)
+	(enabled) => resetElement.setEnabled(enabled)
 )
 #endregion reactive ui updates
 
 #region register events
 # registriere cell clicks
 initialGameState/gameBoard.forEach(
-	(row = value rowIndex = index) => row.forEach(
-		(cellValue = value columnIndex = index) =>
+	(row rowIndex) => row.forEach(
+		(cellValue columnIndex) =>
 			subscribeEvent(
 				elementById(§§(rowIndex)-§(columnIndex)§)
 				§click§

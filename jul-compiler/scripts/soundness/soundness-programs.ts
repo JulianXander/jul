@@ -805,7 +805,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		const createValue = () => createExpression(variables, type.kind, 1);
 		const callbackName = `value${++callbackParameterCount}`;
 		const createResult = (result: Kind) =>
-			`(${callbackName} = value) => ${createExpression([...variables, { code: callbackName, kind: type.kind }], result, 1)}`;
+			`(${callbackName}${chance(0.3) ? ' = value' : ''}) => ${createExpression([...variables, { code: callbackName, kind: type.kind }], result, 1)}`;
 		const [derivation, derivedKind] = pick<() => [string, Kind]>([
 			() => [call('map$', source.code, createResult(target)), target],
 			() => [call(pick(['flatMergeMap$', 'flatSwitchMap$']), source.code, createResult(derived.kind)), target],

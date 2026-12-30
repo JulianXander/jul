@@ -159,15 +159,9 @@ mapped1$: FiniteStream(Integer)
 mapped2$: FiniteStream(Integer)
 source$: FiniteStream(Or(0 PositiveInteger))
   error 3201 at 4:3 'console' is not defined.
-  error 5050 at 3:2 Argument type mismatch. | Invalid value for parameter 'listener' |   Parameter name mismatch. Got 'x' but expected 'value'
-  error 5050 at 7:25 Argument type mismatch. | Invalid value for parameter 'transform$' |   Parameter name mismatch. Got 'count' but expected 'value'
   error 3201 at 8:27 'console' is not defined.
-  error 5050 at 8:20 Argument type mismatch. | Invalid value for parameter 'listener' |   Parameter name mismatch. Got 'x' but expected 'value'
-  error 5050 at 10:25 Argument type mismatch. | Invalid value for parameter 'transform$' |   Parameter name mismatch. Got 'count' but expected 'value'
   error 3201 at 11:27 'console' is not defined.
-  error 5050 at 11:20 Argument type mismatch. | Invalid value for parameter 'listener' |   Parameter name mismatch. Got 'x' but expected 'value'
   error 3201 at 14:28 'console' is not defined.
-  error 5050 at 14:21 Argument type mismatch. | Invalid value for parameter 'listener' |   Parameter name mismatch. Got 'x' but expected 'value'
   error 3201 at 15:11 'onCompleted' is not defined.
   error 3201 at 15:29 'console' is not defined.
 === text-example.jul ===

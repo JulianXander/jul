@@ -123,14 +123,14 @@ log(display(3) display(§drei§))
 ## Funktionen als Argumente
 
 `map` bildet jedes Element einer Liste mit einer Funktion ab, `filter` behält die Elemente, für die
-die Funktion `true` liefert. Beide rufen die Funktion mit dem Parameter `value` auf, der Parameter
-muss deshalb so heißen. `(number = value)` gibt ihm einen anderen Namen.
+die Funktion `true` liefert. Beide übergeben erst den Wert, dann seine Position. Wie die Parameter
+heißen, ist frei.
 
 ```jul live
 numbers = [1 2 3 4]
 log(numbers.map((value: Integer) => multiply(value 2)))
 log(numbers.filter((value: Integer) => value.greaterInteger(2)))
-log(numbers.map((number = value) => add(number 10)))
+log(numbers.map((number) => add(number 10)))
 ```
 
 :::tip

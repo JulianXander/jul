@@ -352,8 +352,8 @@ ${julCode}`,
 		it('weniger Parameter', () => expectImportErrors(listener, 'x = f(() => 1)', []));
 		// void am Callback: der Rückgabewert wird ignoriert
 		it('Rückgabewert bei void', () => expectImportErrors(listener, 'x = f((value: Text) => 1)', []));
-		// Die Parameternamen gehören zum Typ wie bei den Callbacks der core-lib.
-		it('anderer Parametername', () => expectImportErrors(listener, 'x = f((v) => v)', [ErrorCode.argumentTypeMismatch]));
+		// Wie bei den Callbacks der core-lib zählt nur die Position.
+		it('anderer Parametername', () => expectImportErrors(listener, 'x = f((v) => v)', []));
 		it('falscher Parametertyp', () => expectImportErrors(listener, 'x = f((value: Integer) => value)', [ErrorCode.argumentTypeMismatch]));
 		// Kontravarianz: der Callback bekommt jeden Text, darf also nicht weniger annehmen.
 		it('engerer Parametertyp', () => expectImportErrors(listener, 'x = f((value: Or(§ok§ §cancel§)) => value)', [ErrorCode.argumentTypeMismatch]));

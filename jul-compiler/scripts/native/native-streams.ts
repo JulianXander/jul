@@ -30,14 +30,14 @@ function createStreamProgram(random: () => number): string {
 		const operation = int(6);
 		switch (operation) {
 			case 0:
-				add(`${name} = ${source}.map$((number = value) => add(number 1))`);
+				add(`${name} = ${source}.map$((number) => add(number 1))`);
 				break;
 			case 1:
 				// Verschiedene Werte der Quelle ergeben hier oft denselben.
-				add(`${name} = ${source}.map$((number = value) => modulo(number 2))`);
+				add(`${name} = ${source}.map$((number) => modulo(number 2))`);
 				break;
 			case 2:
-				add(`${name} = combine$(${source} ${pick(streams)}).map$((numbers = value) => add(numbers/1 multiply(10 numbers/2)))`);
+				add(`${name} = combine$(${source} ${pick(streams)}).map$((numbers) => add(numbers/1 multiply(10 numbers/2)))`);
 				break;
 			case 3:
 				add(`${name} = ${source}.take$(${1 + int(2)})`);
@@ -64,7 +64,7 @@ function createStreamProgram(random: () => number): string {
 		if (derived.length && !int(2)) {
 			add(
 				`${stream}.subscribe(`,
-				'\t(number = value) =>',
+				'\t(number) =>',
 				'\t\tnumber ?',
 				`\t\t\t[${int(3)}] => complete(${pick(derived)})`,
 				`\t\t\t() => log(${label} number)`,
@@ -72,12 +72,12 @@ function createStreamProgram(random: () => number): string {
 			);
 			return;
 		}
-		add(`${stream}.subscribe((number = value) => log(${label} number))`);
+		add(`${stream}.subscribe((number) => log(${label} number))`);
 	};
 	/** Ein Schreiben löst ein weiteres aus. Die zweite Quelle bleibt dafür offen, und nur die erste schreibt: So endet es sicher. */
 	const isForwarding = sourceCount > 1 && !int(2);
 	if (isForwarding) {
-		add('source1$.subscribe((number = value) => push2(add(number 1)))');
+		add('source1$.subscribe((number) => push2(add(number 1)))');
 	}
 	const stepCount = 6 + int(18);
 	for (let step = 0; step < stepCount; step++) {

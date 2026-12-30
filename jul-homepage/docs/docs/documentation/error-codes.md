@@ -2122,6 +2122,15 @@ f = (n: Integer) => n
 _ = f(§Text§)
 ```
 
+Eine übergebene Funktion darf ihre Parameter beliebig nennen, aber nicht wie einen anderen Parameter der
+erwarteten Signatur:
+
+```jul
+_ = [1 2].map((index) => index)            # Fehler: index ist der zweite Parameter
+_ = [1 2].map((_ index) => index)          # ok, die Position
+_ = [1 2].map((index = value) => index)    # ok, der Wert
+```
+
 ### JUL5100 — Rückgabetyp passt nicht {#jul5100}
 
 `type` · `error`

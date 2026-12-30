@@ -10227,16 +10227,11 @@ function checkAssignabilityForParametersWithLeading(
 				const targetParameterName = targetParameter.name;
 				const targetParameterType = targetParameter.type;
 				const valueParameter = valueSingleNames[index];
-				// Eine Position ohne Namen (Kopf `[Integer] => …`) legt nur den Typ fest, ebenso ein
-				// verworfener Parameter `_`.
-				if (valueParameter
-					&& valueParameter.name !== targetParameterName
-					&& valueParameter.name !== unnamedParameterName
-					&& targetParameterName !== unnamedParameterName
-					&& targetParameterName !== discardName) {
+				const misplacedName = checkParameterName(targetParameterName, index, valueSingleNames);
+				if (misplacedName) {
 					return {
 						assignable: 'no',
-						error: new TypeError(`Parameter name mismatch. Got '${targetParameterName}' but expected '${valueParameter.name}'`)
+						error: misplacedName,
 					};
 				}
 				const valueParameterType: CompileTimeType = valueParameter?.type ?? valueRestItemType ?? builtinAny;
@@ -10290,6 +10285,32 @@ function checkAssignabilityForParametersWithLeading(
 			};
 		}
 	}
+}
+
+/**
+ * Eine Funktion benennt ihre Parameter frei, es zählt die Position. Gehört der Name in der erwarteten Signatur aber zu
+ * einer anderen Position, bekommt der Parameter einen anderen Wert, als er sagt: map((index) => …) liefert den Wert.
+ * Der Typcheck sieht das nicht, wenn beide Typen passen. Ein Alias (index = value) sagt, dass es gewollt ist.
+ */
+function checkParameterName(
+	name: string,
+	index: number,
+	expectedParameters: readonly Parameter[],
+): TypeError | undefined {
+	const expectedName = expectedParameters[index]?.name;
+	if (expectedName === undefined
+		|| expectedName === name
+		// Eine Position ohne Namen (Kopf `[Integer] => …`) legt nur den Typ fest, ein verworfener Parameter liest nichts.
+		|| name === unnamedParameterName
+		|| name === discardName) {
+		return undefined;
+	}
+	const expectedIndex = expectedParameters.findIndex(parameter => parameter.name === name);
+	if (expectedIndex === -1) {
+		return undefined;
+	}
+	const skipped = `${discardName} `.repeat(expectedIndex);
+	return new TypeError(`Parameter ${index + 1} is named '${name}', but '${name}' is parameter ${expectedIndex + 1} here. Write '(${skipped}${name})' to use it, or '${name} = ${expectedName}' if you mean '${expectedName}'.`);
 }
 
 /**

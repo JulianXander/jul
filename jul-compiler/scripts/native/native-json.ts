@@ -81,7 +81,7 @@ export function compareJson(seed: number, count: number, folderPath: string): Js
 		// Der Fehler nennt Zeichen des Texts, als JSON bleibt er in einer Zeile.
 		'\t\t[Error] => §Error §(toJson(parsed/message))§',
 		'\t\t() => toJson(parsed)',
-		'texts.forEach((text = value) => log(show(text)))',
+		'texts.forEach((text) => log(show(text)))',
 	].join('\n');
 	const lines = runNative(code, folderPath, { 'texts.json': JSON.stringify(texts) });
 	return texts.flatMap((text, index): JsonDifference[] => {

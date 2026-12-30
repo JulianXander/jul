@@ -269,7 +269,7 @@ getIsBlank = (texts: Or([] List(Text)))
 		TypeOf(texts) :?
 			[Empty] => Empty
 			() => List(Boolean)
-	=> texts.map((text = value) => text.equal(§§))
+	=> texts.map((text) => text.equal(§§))
 ```
 Mit `texts: List(Text)` liefert der Aufruf `List(Boolean)`, mit `Or([] List(Text))` den Typ
 `Or([] List(Boolean))`.
@@ -353,6 +353,23 @@ Die erste Zeile enthält dann nur, was vor dem ersten `.` steht (JUL1116).
 ```
 test1 = (arg1: Text) =>
 	log(arg1)
+```
+#### Funktionen übergeben
+Eine übergebene Funktion benennt ihre Parameter frei, es zählt die Position. `map` übergibt den Wert
+(`value`) und seine Position (`index`), überzählige Argumente fallen weg:
+```
+texts = [§a§ §bc§]
+
+_ = texts.map((text) => text.toLowerCase())
+_ = texts.map((text position) => [position text])
+_ = texts.map(toLowerCase)
+_ = texts.map((_ index) => index)
+```
+Ein Name, der in der erwarteten Signatur zu einer anderen Position gehört, ist ein Fehler (JUL5050).
+Ein Alias sagt, dass die Position gewollt ist:
+```
+_ = texts.map((index) => index)            # Fehler: index ist der zweite Parameter
+_ = texts.map((index = value) => index)    # ok, index ist der Wert
 ```
 
 ### Verzweigung (branching)
