@@ -1,13 +1,13 @@
 import { getFileCheckResult, getTypeInfo } from '../../src/checker/check-result.js';
 import { checkTypes, ParsedDocuments } from '../../src/checker/checker.js';
-import { dereferenceArgumentTypesNested, resolveAlias, typeToString } from '../../src/checker/type-algebra.js';
+import { dereferenceArgumentTypesNested, openWithBounds, resolveAlias, typeToString } from '../../src/checker/type-algebra.js';
 import { errorInfos } from '../../src/compiler-errors.js';
 import { emitModule } from '../../src/emitter/js/emitter.js';
 import { parseCode } from '../../src/parser/parser.js';
 // Lädt die core-lib für den Checker
 import '../../src/project/node-host.js';
 import * as runtime from '../../src/runtime/runtime.js';
-import { CompileTimeType, createCompileTimeTupleType, ParseExpressionBase } from '../../src/syntax-tree.js';
+import { CompileTimeType, createCompileTimeTupleType, forEachChildType, ParseExpressionBase } from '../../src/syntax-tree.js';
 import { standaloneModule } from '../../src/test-util.js';
 import { findLoweringProblems } from '../emitted-js/lowering-check.js';
 import { crashMessage, TypedValue } from './soundness-programs.js';
@@ -169,11 +169,34 @@ export function fitsType(value: unknown, rawType: CompileTimeType): boolean | un
 
 //#endregion Wert gegen Typ
 
+/**
+ * Steht im Typ irgendwo Any oder Invalid? Auf Any passt jeder Wert, der Vergleich mit dem Ergebnis sagt dort nichts
+ * aus. Funktionen und Prädikate zählen nicht: Ein Parameter ohne Typ ist Any, ohne dass der Checker etwas verliert.
+ */
+function isVague(rawType: CompileTimeType): boolean {
+	const type = resolveAlias(rawType);
+	switch (type.julType) {
+		case 'any':
+		case 'invalid':
+			return true;
+		case 'function':
+		case 'predicate':
+			return false;
+		default: {
+			let result = false;
+			forEachChildType(type, child => {
+				result ||= isVague(child);
+			});
+			return result;
+		}
+	}
+}
+
 //#region Programm prüfen
 
 export interface SoundnessFinding {
-	/** wrongType: Das Ergebnis passt nicht zum Typ. incompleteIr: Ein Fund des Prüfers der Zwischendarstellung (verify-ir.ts). Sonst der Schritt, der eine Exception geworfen hat. */
-	kind: 'wrongType' | 'incompleteIr' | 'checkThrows' | 'emitThrows' | 'runThrows';
+	/** wrongType: Das Ergebnis passt nicht zum Typ. vagueType: Der Rückgabetyp enthält Any oder Invalid, obwohl im Programm kein Any steht. incompleteIr: Ein Fund des Prüfers der Zwischendarstellung (verify-ir.ts). Sonst der Schritt, der eine Exception geworfen hat. */
+	kind: 'wrongType' | 'vagueType' | 'incompleteIr' | 'checkThrows' | 'emitThrows' | 'runThrows';
 	/** Meldung und oberste Stelle einer Exception, für das Gruppieren gleicher Ursachen */
 	cause: string;
 	detail: string;
@@ -299,6 +322,18 @@ export function checkSoundness(code: string, argumentSets: TypedValue[][]): Soun
 		if (answer === undefined) {
 			undecided++;
 		}
+	}
+	const returnType = openWithBounds(functionType, functionType.ReturnType);
+	if (!/\bAny\b/.test(code)
+		&& isVague(returnType)) {
+		return {
+			state: 'found',
+			finding: {
+				kind: 'vagueType',
+				cause: '',
+				detail: `Rückgabetyp: ${typeToString(returnType, 0, 0)}`,
+			},
+		};
 	}
 	return { state: 'sound', calls: calls, undecided: undecided };
 }

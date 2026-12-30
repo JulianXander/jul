@@ -1108,3 +1108,7 @@
 2026-12-30 16:36:42	c1a24266+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1956.47	2105.07	2105.07	Importe aus Bibliotheken über die jul-config.yaml
 2026-12-30 16:36:42	c1a24266+	-	ADV-DEV-56627	yugioh	parse	10	132.61	136.12	136.12	Importe aus Bibliotheken über die jul-config.yaml
 2026-12-30 16:36:42	c1a24266+	-	ADV-DEV-56627	yugioh	emit	10	122.82	131.76	131.76	Importe aus Bibliotheken über die jul-config.yaml
+2026-12-30 18:37:22	acd8b80c+	-	ADV-DEV-56627	yugioh	parse+check	1	33373.16	33373.16	33373.16	Zugriff auf verengte Quellen wird geprüft, Never als Argument
+2026-12-30 18:37:22	acd8b80c+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1914.45	1991.59	1991.59	Zugriff auf verengte Quellen wird geprüft, Never als Argument
+2026-12-30 18:37:22	acd8b80c+	-	ADV-DEV-56627	yugioh	parse	10	130.14	164.94	164.94	Zugriff auf verengte Quellen wird geprüft, Never als Argument
+2026-12-30 18:37:22	acd8b80c+	-	ADV-DEV-56627	yugioh	emit	10	121.13	132.41	132.41	Zugriff auf verengte Quellen wird geprüft, Never als Argument

@@ -69,6 +69,7 @@
 -ElementAt, LengthOf und WithElementAt zur laufzeit (runtime.ts): eine vereinigung als quelle und ein IndexRange als index ergeben Any bzw. Integer, der checker rechnet genauer. ein zweigkopf mit so einem typ prüft dort also zu wenig
 -text aus typescript kann ein halbes utf-16-zeichen enthalten (einzelnes surrogat), an der grenze prüft das niemand. toWellFormed() je text oder nur in einer entwicklungsprüfung
 -soundness-test (docs/testnetz.md), offen:
+	-falsche fehler finden: ein angenommenes programm gleichwertig umformen (zwischenvariable, benannte statt positionale argumente, empfänger statt erstem argument), es muss angenommen bleiben
 	-generator um importe erweitern, um streams mit timern (delay$, interval$) und subscribe, und um eigene generische funktionen, die einen parameter in einem zusammengesetzten parametertyp nennen (List(T))
 -formatter:
 	-roundtrip-test: umbrechen, signal entfernen, zusammenziehen ergibt den ausgangstext

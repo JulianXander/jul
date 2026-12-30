@@ -2993,6 +2993,58 @@ a`, [ErrorCode.destructuringFieldTypeMismatch]);
 		[§first§] => findFirst
 	search(values (value) => value.length().equal(1))`, [ErrorCode.argumentTypeMismatch]);
 	});
+	it('setElement ohne möglichen Wert für ein Argument hat keinen Wert', () => {
+		expectResolvedReturnType('f = (p: Text) =>\n\tp ?\n\t\t[Integer] => setElement([1 2] p 2)\n\t\t() => 1', '1', [ErrorCode.unreachableBranch]);
+	});
+
+	it('setElement an einem Empfänger ohne möglichen Index hat keinen Wert', () => {
+		expectResolvedReturnType('f = (p: Text) =>\n\tp ?\n\t\t[Integer] => [1 2].setElement(p 2)\n\t\t() => 1', '1', [ErrorCode.unreachableBranch]);
+	});
+
+	it('ein Spread ohne möglichen Wert ist kein Fehler', () => {
+		expectErrorCodes('g = (a: Integer b: Integer) => a\nf = (p: Text) =>\n\tp ?\n\t\t[Integer] => g(1 ...[p])\n\t\t() => 1', [ErrorCode.unreachableBranch]);
+	});
+
+	it('ein Index auf einer Zahl ist auch nach einem Zweig mit Literal ein Fehler', () => {
+		expectErrorCodes('f = (p: Integer) =>\n\tp ?\n\t\t[1] => 1\n\t\t() => p/2', [ErrorCode.dereferenceFailed]);
+	});
+
+	it('ein Index auf einer Zahl ist auch nach einem unerreichbaren Zweig ein Fehler', () => {
+		expectErrorCodes('f = (p: Integer) =>\n\tp ?\n\t\t[Text] => 1\n\t\t() => p/2', [ErrorCode.unreachableBranch, ErrorCode.dereferenceFailed]);
+	});
+
+	it('ein Feld eines Felds ist auch nach einem unerreichbaren Zweig ein Fehler', () => {
+		expectErrorCodes('f = (p: [a: Integer]) =>\n\tp ?\n\t\t[Text] => 1\n\t\t() => p/a/b', [ErrorCode.unreachableBranch, ErrorCode.dereferenceFailed]);
+	});
+
+	it('ein Feld einer Zahl mit Grenze ist ein Fehler', () => {
+		expectErrorCodes('f = (p: GreaterInteger(3)) => p/a', [ErrorCode.dereferenceFailed]);
+	});
+
+	it('ein Feld einer Union aus Record und Zahl mit Grenze ist ein Fehler', () => {
+		expectErrorCodes('f = (p: Or([a: Integer] GreaterInteger(3))) => p/a', [ErrorCode.dereferenceFailed]);
+	});
+
+	it('ein Feld eines Datums ist ein Fehler', () => {
+		expectErrorCodes('f = (p: Date) => p/a', [ErrorCode.dereferenceFailed]);
+	});
+
+	it('ein Feld einer Zahl ist auch nach einem Zweig mit Literal ein Fehler', () => {
+		expectErrorCodes('f = (p: Integer) =>\n\tp ?\n\t\t[1] => 1\n\t\t() => p/a', [ErrorCode.dereferenceFailed]);
+	});
+
+	it('ein Index auf einer Union mit Zahl ist auch nach einem Zweig mit Literal ein Fehler', () => {
+		expectErrorCodes('f = (p: Or(List(Integer) Integer)) =>\n\tp ?\n\t\t[1] => 1\n\t\t() => p/2', [ErrorCode.dereferenceFailed]);
+	});
+
+	it('ein Index hinter dem Ende eines Tupels ist auch nach einem Zweig mit Tupel ein Fehler', () => {
+		expectErrorCodes('f = (p: [Integer Integer]) =>\n\tp ?\n\t\t[[1 1]] => 1\n\t\t() => p/3', [ErrorCode.dereferenceFailed]);
+	});
+
+	it('ein Feld einer Liste ist auch nach einem Zweig mit Tupel ein Fehler', () => {
+		expectErrorCodes('f = (p: List(Integer)) =>\n\tp ?\n\t\t[[1]] => 1\n\t\t() => p/a', [ErrorCode.dereferenceFailed]);
+	});
+
 	it('setElement mit offenem Index auf einem Tupel kann jede Position treffen', () => {
 		expectResolvedReturnType('f = (index: And(PositiveInteger Not(GreaterInteger(2)))) => [1 2].setElement(index §x§)', '[Or(1 §x§) Or(2 §x§)]');
 	});
@@ -6444,6 +6496,11 @@ _ = f(...values)`);
 	it('any-spread-argument-is-an-error', () => {
 		expectErrorCodes(`f = (a: Integer b: Integer) => a
 g = (x: Any) => f(...x)`, [ErrorCode.typeNotProven, ErrorCode.spreadArgumentNotList]);
+	});
+
+	it('ein Stream als Spread hinter einem Argument ist ein Fehler', () => {
+		expectErrorCodes(`f = (a: Any b: Any) => a
+g = (x: FiniteStream(Integer)) => f(1 ...x)`, [ErrorCode.typeNotProven, ErrorCode.spreadArgumentNotList]);
 	});
 
 	it('dictionary-spread-next-to-named-argument-is-an-error', () => {

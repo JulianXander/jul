@@ -16,7 +16,7 @@ Language Servers zusammen, `typecheck` und `check-runtime-purity` laufen getrenn
 | Property-Tests | Verstöße gegen eine Regel, die für alle Werte gilt (Typalgebra-Gesetze, JSON hin und zurück, Rechnen), an 500 erzeugten Fällen je Eigenschaft mit festem Seed | in der Suite |
 | Differenztest | ein `branching`, das der Emitter vereinfacht und das anders entscheidet als `_branch` | in der Suite |
 | Auswertungsreihenfolge | Aufrufe, die in anderer Reihenfolge laufen als geschrieben oder obwohl ihr Zweig nicht gewählt ist, an 100 erzeugten Programmen auf beiden Wegen des Emitters (`evaluation-order.test.ts`) | in der Suite |
-| Soundness-Test | ein fehlerfrei geprüftes Programm, dessen Ergebnis nicht zu seinem Typ passt oder das wirft, an 150 erzeugten Programmen | in der Suite |
+| Soundness-Test | ein fehlerfrei geprüftes Programm, dessen Ergebnis nicht zu seinem Typ passt, dessen Rückgabetyp `Any` oder `Invalid` enthält, obwohl im Programm kein `Any` steht, oder das wirft, an 150 erzeugten Programmen | in der Suite |
 | Cache-Prüfung | ein vorläufiges Ergebnis der Typalgebra, das trotzdem gemerkt wurde: Nach jedem Test wird jedes gemerkte neu berechnet (`JUL_VERIFY_RESULT_CACHES` in `test-setup.mjs`). Längenterme vergleicht sie nicht | in der Suite |
 | Checker-Snapshot | geänderte Typen und Meldungen auf `jul-examples` | in der Suite |
 | Zähler-Gate | mehr Rechenschritte im Checker, unabhängig von der Uhr | in der Suite |
@@ -38,7 +38,7 @@ Gate.
 |---|---|---|
 | `npm run fuzz` | Werfen oder hängen Parser, Checker und Emitter bei kaputtem Code, liegen Positionen in der Datei, ist das erzeugte JS gültig und in fehlerfreiem Code ohne undefinierte Namen, ist die Zwischendarstellung dort vollständig und hat jeder Wert den Typ, den seine Stelle verlangt? | nach einem Umbau an Parser, Checker oder Emitter, mit mehreren Seeds |
 | `npm run properties` | Halten die Eigenschaften der Property-Tests auch für andere Werte? Dieselben Tests wie in der Suite, mit immer neuen Seeds | nach einem Umbau an Typalgebra oder Runtime und nach einer neuen Eigenschaft, mit mehreren neuen Seeds |
-| `npm run soundness` | Passt das Ergebnis fehlerfrei geprüfter Programme zu ihrem Typ? Dieselbe Prüfung wie in der Suite, mit Tausenden Programmen | nach einem Umbau an Checker, Emitter, Runtime oder core-lib, mit mehreren neuen Seeds |
+| `npm run soundness` | Passt das Ergebnis fehlerfrei geprüfter Programme zu ihrem Typ, und geht er unterwegs nicht zu `Any` verloren? Dieselbe Prüfung wie in der Suite, mit Tausenden Programmen | nach einem Umbau an Checker, Emitter, Runtime oder core-lib, mit mehreren neuen Seeds |
 | `npm run mutate` | Merkt die Suite einen Fehler im Compiler? | nach neuen Tests oder einem Umbau mit `--changed`, sonst als Stichprobe |
 | `npm run compare-emitted -- --against <commit>` | Erzeugt der Compiler noch dasselbe JS wie zum Commit? Über `jul-examples`, die Fixtures von `bench-runtime`, yugioh und erzeugte Programme, Namen von Hilfsvariablen und Klammern zählen nicht | nach einem Umbau am Emitter, der das JS nicht ändern soll. Sonst, um die Änderungen anzusehen |
 | `npm run compare-native` | Gibt ein natives Programm dasselbe aus wie unter Node, gibt es allen Speicher frei und greift auf nichts Freigegebenes zu? Über die Programme in `scripts/native/native-programs`, die des Soundness-Generators, zufällige Floats als Text, exakte Rechnungen mit zufälligen großen Integern und Brüchen zufälliges, auch kaputtes JSON und zufällige Programme mit Streams. In denen schreibt nichts in einen beendeten Stream, dort ist auch ein Abbruch auf beiden Seiten ein Fund. Braucht Zig | nach einer Änderung an `emitter/c/`, `lowering/` oder `runtime.c`, mit mehreren neuen Seeds |
@@ -141,6 +141,8 @@ der Bereiche und nur bei gleicher Stichprobengröße.
   der Wert geprüft, den er am Ende hat. Bei Funktionen und Streams als Ergebnis, bei Prädikaten zwischen ihren Schranken und bei
   offenen Längen entscheidet der Wert allein nicht über den Typ, solche Aufrufe zählt das Skript als „nicht
   entscheidbar“.
+- **Falsche Fehler:** Lehnt der Checker richtigen Code ab, findet das kein Generator. Der Soundness-Test verwirft
+  abgelehnte Programme, knapp die Hälfte, ohne zu wissen, ob die Meldung stimmt.
 - **Erzeugtes JS wird nur im Soundness-Test und in Einzelfällen ausgeführt.** Sonst wird nur geprüft, ob es gültig ist
   und jeder Name definiert (`scripts/emitted-js/emitted-js-check.ts`). Greift ein Name vor seiner Definition zu oder rechnet das JS
   etwas Falsches, fällt das in einem Programmteil, den kein Generator schreibt, nicht auf.

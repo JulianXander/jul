@@ -915,6 +915,9 @@ export function hasKnownLength(type: CompileTimeType): boolean {
 			return true;
 		case 'or':
 			return resolved.ChoiceTypes.every(hasKnownLength);
+		// Ein Wert des Schnitts liegt in jedem Operanden, eine bekannte Länge genügt.
+		case 'and':
+			return resolved.ChoiceTypes.some(hasKnownLength);
 		default:
 			return false;
 	}
@@ -928,19 +931,56 @@ export function hasKnownLength(type: CompileTimeType): boolean {
 export function canHaveFields(rawType: CompileTimeType): boolean {
 	const type = resolveAlias(rawType);
 	switch (type.julType) {
+		case 'blob':
 		case 'boolean':
 		case 'booleanLiteral':
+		case 'bound':
+		case 'date':
 		case 'float':
 		case 'floatLiteral':
 		case 'integer':
 		case 'integerLiteral':
+		case 'keyOf':
+		case 'lengthOf':
 		case 'list':
 		case 'text':
 		case 'regex':
 		case 'textLiteral':
 		case 'tuple':
 			return false;
-		default:
+		// Ein Wert des Schnitts liegt in jedem Operanden, einer ohne Felder genügt.
+		case 'and':
+			return type.ChoiceTypes.every(canHaveFields);
+		// Ohne default, damit eine neue Typart hier eine Antwort bekommt.
+		case 'access':
+		case 'add':
+		case 'any':
+		case 'concat':
+		case 'conditional':
+		case 'decimal':
+		case 'dictionary':
+		case 'dictionaryLiteral':
+		case 'empty':
+		case 'error':
+		case 'floatResult':
+		case 'fraction':
+		case 'fractionLiteral':
+		case 'function':
+		case 'indexRange':
+		case 'invalid':
+		case 'mapElements':
+		case 'never':
+		case 'not':
+		case 'or':
+		case 'parameterReference':
+		case 'parameters':
+		case 'predicate':
+		case 'stream':
+		case 'subtract':
+		case 'type':
+		case 'typeOf':
+		case 'valueAsType':
+		case 'withElementAt':
 			return true;
 	}
 }
@@ -3557,8 +3597,9 @@ function resolveConcatSource(source: CompileTimeType): ResolvedType {
 }
 
 /**
- * Ist die Form einer Quelle noch offen? Fest ist sie bei einem Tupel, einer Liste, Empty und einem
- * Dictionary, auch mit offenen Elementen, und bei einer Union oder einem Schnitt daraus.
+ * Ist die Form einer Quelle noch offen? Fest ist sie bei jeder Kollektion, auch mit offenen Elementen,
+ * und bei einer Union oder einem Schnitt daraus. describeCollectionByAccesses liefert nur feste Formen,
+ * sonst beschriebe ein Aufrufer das Ergebnis endlos weiter.
  */
 function hasOpenShape(source: CompileTimeType): boolean {
 	if (!awaitsCallSite(source)) {
@@ -3566,17 +3607,11 @@ function hasOpenShape(source: CompileTimeType): boolean {
 	}
 	const resolved = resolveConcatSource(source);
 	switch (resolved.julType) {
-		case 'tuple':
-		case 'list':
-		case 'empty':
-		case 'dictionary':
-		case 'dictionaryLiteral':
-			return false;
 		case 'or':
 		case 'and':
 			return resolved.ChoiceTypes.some(hasOpenShape);
 		default:
-			return true;
+			return !hasCollectionParts(resolved);
 	}
 }
 
@@ -4433,6 +4468,11 @@ export function withElementAtFromTypes(
 	if (awaitsCallSite(sourceType)
 		|| awaitsCallSite(indexType)) {
 		return createCompileTimeWithElementAtType(sourceType, indexType, valueType);
+	}
+	// Ohne möglichen Wert für die Quelle oder den Index gibt es kein Ergebnis.
+	if (sourceType.julType === 'never'
+		|| indexType.julType === 'never') {
+		return builtinNever;
 	}
 	if (isUnionType(indexType)) {
 		const indexChoices = indexType.ChoiceTypes.map(indexChoice =>
@@ -7576,6 +7616,8 @@ function isBoundSpreadableAsList(bound: CompileTimeType): boolean {
 		case 'tuple':
 		case 'list':
 		case 'empty':
+		// Never hat keinen Wert, der keine Liste wäre.
+		case 'never':
 			return true;
 		case 'or':
 			return type.ChoiceTypes.every(isBoundSpreadableAsList);
@@ -7721,14 +7763,37 @@ function canHaveIndexes(rawType: CompileTimeType): boolean {
 		case 'text':
 		case 'textLiteral':
 			return false;
-		// Der Zugriff ist nur sicher, wenn ihn jeder Choice erlaubt.
+		// Der Zugriff ist nur sicher, wenn ihn jeder Choice erlaubt. Ein Wert eines Schnitts liegt in jedem
+		// Operanden, dort genügt einer ohne Positionen.
 		case 'or':
+		case 'and':
 			return type.ChoiceTypes.every(canHaveIndexes);
 		// Ein Typ als Wert: Positionen hat ein Tupeltyp, ein Listentyp nur seinen ElementType.
 		case 'typeOf':
 			return resolveAlias(type.value).julType !== 'list'
 				&& canHaveIndexes(type.value);
-		default:
+		// Ohne default, damit eine neue Typart hier eine Antwort bekommt.
+		case 'access':
+		case 'add':
+		case 'any':
+		case 'concat':
+		case 'conditional':
+		case 'empty':
+		case 'floatResult':
+		case 'indexRange':
+		case 'invalid':
+		case 'list':
+		case 'mapElements':
+		case 'never':
+		case 'not':
+		case 'parameterReference':
+		case 'parameters':
+		case 'predicate':
+		case 'subtract':
+		case 'tuple':
+		case 'type':
+		case 'valueAsType':
+		case 'withElementAt':
 			return true;
 	}
 }
@@ -8301,8 +8366,26 @@ type CollectionPartKey =
 	| 'ElementType'
 	| 'ValueType';
 
-/** Die Teile einer Kollektion, undefined für alles andere. Empty hat keine Teile. */
-function getCollectionParts(type: CompileTimeType): Map<CollectionPartKey, CompileTimeType> | undefined {
+/** Eine Kollektion, deren Teile feststehen. Empty hat keine Teile. */
+type CollectionWithParts = Extract<CompileTimeType, {
+	julType: 'dictionary' | 'dictionaryLiteral' | 'empty' | 'list' | 'stream' | 'tuple';
+}>;
+
+function hasCollectionParts(type: CompileTimeType): type is CollectionWithParts {
+	switch (type.julType) {
+		case 'dictionary':
+		case 'dictionaryLiteral':
+		case 'empty':
+		case 'list':
+		case 'stream':
+		case 'tuple':
+			return true;
+		default:
+			return false;
+	}
+}
+
+function getCollectionParts(type: CollectionWithParts): Map<CollectionPartKey, CompileTimeType> {
 	switch (type.julType) {
 		case 'dictionaryLiteral':
 			return new Map(Object.entries(type.FieldTypes).map(([name, fieldType]) =>
@@ -8317,8 +8400,6 @@ function getCollectionParts(type: CompileTimeType): Map<CollectionPartKey, Compi
 			return new Map([['ValueType', type.ValueType]]);
 		case 'empty':
 			return new Map();
-		default:
-			return undefined;
 	}
 }
 
@@ -8331,14 +8412,13 @@ function getDifferingPartKeys(choices: CompileTimeType[]): ReadonlySet<Collectio
 	const choiceParts: Map<CollectionPartKey, CompileTimeType>[] = [];
 	let hasEmpty = false;
 	for (const choice of choices) {
-		const parts = getCollectionParts(choice);
-		if (!parts) {
+		if (!hasCollectionParts(choice)) {
 			return 'all';
 		}
 		if (choice.julType === 'empty') {
 			hasEmpty = true;
 		} else {
-			choiceParts.push(parts);
+			choiceParts.push(getCollectionParts(choice));
 		}
 	}
 	const differing = new Set<CollectionPartKey>();
@@ -8364,6 +8444,9 @@ function describeCollectionChoiceByAccesses(
 	bound: CompileTimeType,
 	differingKeys: ReadonlySet<CollectionPartKey> | 'all',
 ): CompileTimeType {
+	if (!hasCollectionParts(bound)) {
+		return bound;
+	}
 	const describePart = (
 		key: CollectionPartKey,
 		partType: CompileTimeType,
@@ -8394,7 +8477,7 @@ function describeCollectionChoiceByAccesses(
 			return createCompileTimeDictionaryType(describePart('ElementType', bound.ElementType, typeProperty('ElementType')));
 		case 'stream':
 			return createCompileTimeStreamType(describePart('ValueType', bound.ValueType, typeProperty('ValueType')), bound.finite);
-		default:
+		case 'empty':
 			return bound;
 	}
 }

@@ -707,3 +707,15 @@
 2026-12-30 16:37:31	c1a24266+	jul-compiler c1a24266+	ADV-DEV-56627	yugioh	signatureHelp	600	0.07	0.21	2.02	Importe aus Bibliotheken über die jul-config.yaml
 2026-12-30 16:37:31	c1a24266+	jul-compiler c1a24266+	ADV-DEV-56627	yugioh	documentSymbol	3	8.69	9.33	9.33	Importe aus Bibliotheken über die jul-config.yaml
 2026-12-30 16:37:31	c1a24266+	jul-compiler c1a24266+	ADV-DEV-56627	yugioh	semanticTokens	3	13.57	14.55	14.55	Importe aus Bibliotheken über die jul-config.yaml
+2026-12-30 18:38:12	acd8b80c+	jul-compiler acd8b80c+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	16.58	428.11	2631.71	Zugriff auf verengte Quellen wird geprüft, Never als Argument
+2026-12-30 18:38:12	acd8b80c+	jul-compiler acd8b80c+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	449.38	479.68	479.68	Zugriff auf verengte Quellen wird geprüft, Never als Argument
+2026-12-30 18:38:12	acd8b80c+	jul-compiler acd8b80c+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	386.37	423.19	423.19	Zugriff auf verengte Quellen wird geprüft, Never als Argument
+2026-12-30 18:38:12	acd8b80c+	jul-compiler acd8b80c+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1098.84	1196.54	1196.54	Zugriff auf verengte Quellen wird geprüft, Never als Argument
+2026-12-30 18:38:12	acd8b80c+	jul-compiler acd8b80c+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	561.49	701.47	701.47	Zugriff auf verengte Quellen wird geprüft, Never als Argument
+2026-12-30 18:38:12	acd8b80c+	jul-compiler acd8b80c+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	841.52	858.55	858.55	Zugriff auf verengte Quellen wird geprüft, Never als Argument
+2026-12-30 18:38:12	acd8b80c+	jul-compiler acd8b80c+	ADV-DEV-56627	yugioh	hover	600	0.10	0.28	3.90	Zugriff auf verengte Quellen wird geprüft, Never als Argument
+2026-12-30 18:38:12	acd8b80c+	jul-compiler acd8b80c+	ADV-DEV-56627	yugioh	definition	600	0.08	0.12	0.36	Zugriff auf verengte Quellen wird geprüft, Never als Argument
+2026-12-30 18:38:12	acd8b80c+	jul-compiler acd8b80c+	ADV-DEV-56627	yugioh	completion	600	2.52	3.47	6.41	Zugriff auf verengte Quellen wird geprüft, Never als Argument
+2026-12-30 18:38:12	acd8b80c+	jul-compiler acd8b80c+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.17	3.46	Zugriff auf verengte Quellen wird geprüft, Never als Argument
+2026-12-30 18:38:12	acd8b80c+	jul-compiler acd8b80c+	ADV-DEV-56627	yugioh	documentSymbol	3	9.51	9.84	9.84	Zugriff auf verengte Quellen wird geprüft, Never als Argument
+2026-12-30 18:38:12	acd8b80c+	jul-compiler acd8b80c+	ADV-DEV-56627	yugioh	semanticTokens	3	12.87	15.10	15.10	Zugriff auf verengte Quellen wird geprüft, Never als Argument

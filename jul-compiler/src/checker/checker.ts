@@ -1030,6 +1030,9 @@ export function joinReceiver(
 			return createCompileTimeTupleType([receiverType]);
 		case 'tuple':
 			return createCompileTimeTupleType([receiverType, ...argsType.ElementTypes]);
+		// Ohne möglichen Wert für ein Argument gibt es auch mit Empfänger keine Argumentkollektion.
+		case 'never':
+			return argsType;
 		default:
 			return createCompileTimeConcatType([createCompileTimeTupleType([receiverType]), rawArgsType]);
 	}
@@ -1571,6 +1574,17 @@ function reportAccessOfAny(message: string, position: Positioned, errors: Compil
 	});
 }
 
+/** Der Eintrag für genau diesen Pfad, ohne den Umweg über einen Eintrag für seine Quelle. */
+function getExactlyNarrowedType(
+	narrowedTypes: NarrowedTypes | undefined,
+	symbol: SymbolDefinition,
+	keys: (string | number)[],
+): CompileTimeType | undefined {
+	return narrowedTypes?.get(symbol)?.find(path =>
+		path.keys.length === keys.length
+		&& path.keys.every((key, index) => key === keys[index]))?.getType();
+}
+
 /**
  * Der verengte Typ für diesen Pfad, falls einer bekannt ist.
  * Trifft kein Eintrag genau, wird vom längsten passenden Präfix aus dereferenziert - so wirkt ein
@@ -1601,10 +1615,9 @@ function getNarrowedType(
 	let type = longestMatch.getType();
 	let lookupType = type;
 	for (const key of keys.slice(longestMatch.keys.length)) {
-		// Dieselben Funktionen wie die reguläre Prüfung des Zugriffs (case 'access'): sie
-		// liefern undefined für ein fehlendes Feld. dereferenceNestedKeyFromObject liefert dafür Empty
-		// bzw. Or(Empty X), und das ginge hier still als verengter Typ durch, ohne dass der Fehler
-		// gemeldet wird. Ohne Treffer entscheidet die reguläre Prüfung.
+		// Dieselben Funktionen wie die Prüfung des Zugriffs (case 'access'): sie liefern undefined für ein
+		// fehlendes Feld, der Aufrufer nimmt dann den Typ des Ausdrucks. dereferenceNestedKeyFromObject
+		// liefert dafür Empty bzw. Or(Empty X), und das ginge hier still als verengter Typ durch.
 		const dereferenced = dereferenceKeyFromRawSource(key, type, lookupType);
 		if (!dereferenced) {
 			return undefined;
@@ -3816,7 +3829,9 @@ function inferType(
 			}
 			if (narrowedTypes) {
 				const path = getAccessPath(expression, scopes);
-				const narrowedType = path && getNarrowedType(narrowedTypes, path.symbol, path.keys);
+				// Ein Eintrag für die Quelle steckt schon in ihrem Typ. Der Zugriff darauf wird unten wie jeder
+				// andere geprüft, sonst bliebe ein fehlendes Feld ohne Meldung.
+				const narrowedType = path && getExactlyNarrowedType(narrowedTypes, path.symbol, path.keys);
 				if (narrowedType) {
 					return { type: narrowedType };
 				}

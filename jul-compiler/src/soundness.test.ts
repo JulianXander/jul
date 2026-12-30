@@ -47,6 +47,15 @@ describe('Soundness', () => {
 			// Der Wert passt schon nicht zum Typ des Arguments, f reicht ihn nur weiter.
 			expectState('f = (p: Integer) => p', 'found', [[{ value: 'x', type: one.type }]]);
 		});
+		it('findet Any im Rückgabetyp, wenn im Programm keines steht', () => {
+			expectState('f = (p) => [p]', 'found', [[one]]);
+		});
+		it('ein geschriebenes Any ist kein Fund', () => {
+			expectState('f = (p: Any) => [p]', 'sound', [[one]]);
+		});
+		it('Any am Parameter einer zurückgegebenen Funktion ist kein Fund', () => {
+			expectState('f = (p: Integer) => [(x) => p]', 'sound', [[one]]);
+		});
 		it('findet eine Exception zur Laufzeit', () => {
 			expectState('f = (p: Integer) => crash(§anders§)', 'found', [[one]]);
 		});
