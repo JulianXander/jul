@@ -103,7 +103,7 @@ Ordner der Phasen, in Reihenfolge:
 | `testing/` | Bausteine für `jul test`, die auch im Browser laufen: Coverage, Stack-Positionen. |
 | `mutation/` | Sucht im geprüften Syntaxbaum die Stellen für den Mutationstest von JUL-Projekten und ändert den Quelltext. Ermittelt aus den Zählern der Coverage, welche Tests eine Stelle erreichen. |
 | `formatter/` | Formatieren von Klammerlisten, genutzt vom Language Server. |
-| `cli/` | Befehle `jul`, `jul check`, `jul test`, `jul todo`: Config samt den Bibliotheken darin (`config.ts`, auch vom Language Server gelesen), Build, Testlauf, Konsolenausgabe. |
+| `cli/` | Befehle `jul`, `jul check`, `jul test`, `jul mutate`, `jul todo`: Config samt den Bibliotheken darin (`config.ts`, auch vom Language Server gelesen), Build, Testlauf, Konsolenausgabe. |
 
 Im Wurzelordner liegen Querschnittliches (`syntax-tree.ts`, `compiler-errors.ts`, `util.ts`,
 `path-util.ts`, `typescript-module.ts`), die Einstiege `browser.ts` (Playground) und `node-util.ts`.

@@ -33,8 +33,8 @@ async function handleRequest(request: WorkerRequest): Promise<WorkerResponse> {
 	}
 }
 
-function loadProject({ rootFolder, testFilePaths, propertyOptions, targets, sources }: MutationProjectSource): MutationProject {
-	const { documents, host } = loadTestDocuments(testFilePaths, targets, { hints: false, sources: sources });
+function loadProject({ rootFolder, testFilePaths, propertyOptions, configFilePath, targets, sources }: MutationProjectSource): MutationProject {
+	const { documents, host } = loadTestDocuments(testFilePaths, targets, { configFilePath: configFilePath, hints: false, sources: sources });
 	return {
 		rootFolder: rootFolder,
 		testFilePaths: testFilePaths,

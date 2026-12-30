@@ -58,6 +58,11 @@ export function parseCaseCount(text: string): number {
 	return parseWholeNumber('--cases', text, 1, 'a positive whole number');
 }
 
+/** Der Wert von --count */
+export function parseMutantCount(text: string): number {
+	return parseWholeNumber('--count', text, 1, 'a positive whole number');
+}
+
 function parseWholeNumber(optionName: string, text: string, min: number, expected: string): number {
 	const value = Number(text);
 	if (!/^\d+$/.test(text) || !Number.isSafeInteger(value) || value < min) {
@@ -130,11 +135,11 @@ export async function testProject(
 	//#endregion report errors
 
 	//#region bundle
+	renderer.startStep('bundling');
 	// Erst nach der Fehlerausgabe, die bleibt dieselbe wie ohne Coverage.
 	const coveredFilePaths = coverage
 		? loadCoveredFiles(rootFolder, outputFolderPaths, testDocuments)
 		: [];
-	renderer.startStep('bundling');
 	const result = bundleTests(rootFolder, testFilePaths, coveredFilePaths, testDocuments, readTestRuntimes());
 	if (result.type === 'errors') {
 		renderer.finishStep('failed');
@@ -316,7 +321,7 @@ function isStackShown(failure: TestFailure): failure is TestFailure & { stack: s
  * Wie die CLI einen Fehlschlag zeigt und protokolliert: die Stelle relativ zum Arbeitsverzeichnis, der Stacktrace
  * ohne Wiederholungen.
  */
-function toCliFailure({ failureLocation, stack, ...failure }: TestFailure): TestFailure {
+export function toCliFailure({ failureLocation, stack, ...failure }: TestFailure): TestFailure {
 	return {
 		...failure,
 		...failureLocation && { failureLocation: toCwdRelativeLocation(failureLocation) },

@@ -262,4 +262,26 @@ describe('LiveRenderer', () => {
 			process.stdout.write = originalWrite;
 		}
 	});
+
+	it('ein Detail ohne laufenden Schritt gibt nichts aus', () => {
+		const lines: string[] = [];
+		const originalIsTty = process.stdout.isTTY;
+		const originalLog = console.log;
+		(process.stdout as any).isTTY = false;
+		console.log = (line: string) => {
+			lines.push(line);
+		};
+		try {
+			const renderer = new LiveRenderer();
+			renderer.startStep('compiling');
+			renderer.updateDetail('a.jul');
+			renderer.finishStep('done');
+			renderer.updateDetail('b.jul');
+		}
+		finally {
+			(process.stdout as any).isTTY = originalIsTty;
+			console.log = originalLog;
+		}
+		expect(lines).to.deep.equal(['compiling ...', 'compiling a.jul ...']);
+	});
 });

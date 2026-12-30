@@ -355,9 +355,7 @@ export class LiveRenderer {
 	private readonly isTty = !!process.stdout.isTTY;
 	private entryLine = '';
 	private readonly doneSteps: string[] = [];
-	private currentStepLabel: string | undefined;
-	private currentDetail: string | undefined;
-	private currentStepStartTime = 0;
+	private currentStep: { label: string; detail?: string; startTime: number; } | undefined;
 	// getColorDepth gibt es nur an echten TTY-Streams, nicht an einem nachträglich als TTY
 	// markierten Stream (z.B. im Test) - dann bleibt es bei den 16 Grundfarben.
 	private readonly colorDepth = this.isTty ? process.stdout.getColorDepth?.() ?? 4 : 1;
@@ -385,9 +383,7 @@ export class LiveRenderer {
 	}
 
 	startStep(label: string): void {
-		this.currentStepLabel = label;
-		this.currentDetail = undefined;
-		this.currentStepStartTime = performance.now();
+		this.currentStep = { label: label, startTime: performance.now() };
 		if (!this.isTty) {
 			console.log(`${label} ...`);
 			return;
@@ -397,15 +393,25 @@ export class LiveRenderer {
 
 	/**
 	 * Aktualisiert die Detailanzeige neben dem laufenden Schritt (z.B. die aktuell kompilierte
-	 * Datei), ohne einen eigenen Checklisten-Eintrag zu erzeugen.
+	 * Datei), ohne einen eigenen Checklisten-Eintrag zu erzeugen. Ohne laufenden Schritt ohne Wirkung.
 	 */
 	updateDetail(detail: string): void {
-		this.currentDetail = detail;
+		if (!this.currentStep) {
+			return;
+		}
+		this.currentStep.detail = detail;
 		if (!this.isTty) {
-			console.log(`${this.currentStepLabel} ${detail} ...`);
+			console.log(`${this.currentStep.label} ${detail} ...`);
 			return;
 		}
 		this.render();
+	}
+
+	/** Wie updateDetail für einen Zähler: Ohne Terminal gäbe er nur für jeden Stand eine Zeile aus. */
+	updateProgress(progress: string): void {
+		if (this.isTty) {
+			this.updateDetail(progress);
+		}
 	}
 
 	/**
@@ -421,15 +427,13 @@ export class LiveRenderer {
 	}
 
 	finishStep(status: 'done' | 'failed'): void {
-		const label = this.currentStepLabel;
-		const duration = durationSuffix(this.currentStepStartTime);
-		this.currentStepLabel = undefined;
-		this.currentDetail = undefined;
-		if (!this.isTty || !label) {
+		const step = this.currentStep;
+		this.currentStep = undefined;
+		if (!this.isTty || !step) {
 			return;
 		}
 		const icon = status === 'done' ? colorize('✓', ConsoleColor.green) : colorize('✗', ConsoleColor.lightRed);
-		this.doneSteps.push(`${icon} ${label} ${duration}`);
+		this.doneSteps.push(`${icon} ${step.label} ${durationSuffix(step.startTime)}`);
 		this.render();
 	}
 
@@ -490,11 +494,11 @@ export class LiveRenderer {
 		this.lastFrameTime = now;
 		const elapsedMs = this.animationMs;
 		const checklist = [this.entryLine, ...this.doneSteps];
-		if (this.currentStepLabel) {
+		if (this.currentStep) {
 			const spinnerIndex = Math.floor(elapsedMs / spinnerFrameMs);
 			const spinnerChar = spinnerCharacters[spinnerIndex % spinnerCharacters.length];
-			const detailSuffix = this.currentDetail ? ` (${this.currentDetail})` : '';
-			checklist.push(`${spinnerChar} ${this.currentStepLabel}${detailSuffix} ...`);
+			const detailSuffix = this.currentStep.detail ? ` (${this.currentStep.detail})` : '';
+			checklist.push(`${spinnerChar} ${this.currentStep.label}${detailSuffix} ...`);
 		}
 		const rowCount = Math.max(logoLines.length, checklist.length);
 		const lines: string[] = [];

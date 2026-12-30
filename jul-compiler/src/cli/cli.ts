@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { dirname, join } from 'path';
 import { buildProgram, BuildTarget, checkProject, getOutputFolderPaths, Project } from './build.js';
-import { parseCaseCount, parseSeed, testProject } from './test-runner.js';
+import { mutateProject } from './mutate.js';
+import { parseCaseCount, parseMutantCount, parseSeed, testProject } from './test-runner.js';
 import { listTodos } from './todo.js';
 import { isLibraryConfiguration, parseConfig } from './config.js';
 import { executingDirectory, readTextFile } from '../node-util.js';
@@ -82,7 +83,20 @@ try {
 		},
 		'--seed': {
 			value: '<number|random>',
-			description: 'Generate other values for testProperty. The same number gives the same values, random picks a new one and prints it. Default: 1.',
+			description: 'Generate other values for testProperty. The same number gives the same values, random picks a new one and prints it. For mutate: pick other mutants. Default: 1.',
+		},
+		'--count': {
+			value: '<number>',
+			description: 'Run at most this many mutants. Default: 100, all of them for --changed and for --at with files.',
+		},
+		'--at': {
+			value: '<path[:row]>',
+			description: 'Mutate only this folder, file or row. Repeatable.',
+			repeatable: true,
+		},
+		'--changed': {
+			value: '<commit>',
+			description: 'Mutate only rows that changed since this git commit, e.g. HEAD.',
 		},
 		'--cases': {
 			value: '<number>',
@@ -103,6 +117,10 @@ try {
 		test: {
 			description: 'Check and run all *.test.jul files below the config folder, without writing output.',
 			options: ['--config', '--file', '--name', '--report', '--coverage', '--seed', '--cases', '--hints'],
+		},
+		mutate: {
+			description: 'Put small errors (mutants) into the code, in memory only, and list those that no test notices.',
+			options: ['--config', '--at', '--changed', '--count', '--seed'],
 		},
 		todo: {
 			description: 'List all #TODO comments in the *.jul files below the config folder, with clickable positions.',
@@ -211,6 +229,17 @@ try {
 				seed: seed,
 				caseCount: caseCount,
 				hints: !!optionValues['--hints'],
+			});
+			break;
+		}
+		case 'mutate': {
+			const seedText = optionValues['--seed']?.[0];
+			const countText = optionValues['--count']?.[0];
+			await mutateProject(loadProjectConfig(optionValues['--config']?.[0]), {
+				seed: seedText === undefined ? undefined : parseSeed(seedText),
+				count: countText === undefined ? undefined : parseMutantCount(countText),
+				at: optionValues['--at'],
+				changed: optionValues['--changed']?.[0],
 			});
 			break;
 		}

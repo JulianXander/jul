@@ -2,7 +2,7 @@ import { ChildProcess, fork } from 'child_process';
 import { join } from 'path';
 
 import { executingDirectory } from '../node-util.js';
-import { BuildTarget } from './build.js';
+import { LibraryTarget } from './build.js';
 import { MutantJob, MutationWorker } from './mutation-pool.js';
 import { MutantOutcome, MutationProject } from './run-mutant.js';
 
@@ -10,7 +10,8 @@ import { MutantOutcome, MutationProject } from './run-mutant.js';
 
 /** Woraus ein Arbeitsprozess das Projekt lädt. */
 export interface MutationProjectSource extends Pick<MutationProject, 'rootFolder' | 'testFilePaths' | 'propertyOptions'> {
-	targets: BuildTarget[];
+	configFilePath: string;
+	targets: readonly LibraryTarget[];
 	/** Je Datei ihr Text im Hauptprozess: Wer während des Laufs speichert, verschiebt sonst die Stellen der Mutanten. */
 	sources: Map<string, string>;
 }

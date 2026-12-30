@@ -115,7 +115,7 @@ der Bereiche und nur bei gleicher Stichprobengröße.
 
 ## Bekannte Lücken
 
-- **`cli/`:** `cli.ts`, `build.ts`, `native-build.ts` und `mutation-process.ts` haben keine Tests, sie lesen und schreiben Dateien oder starten Prozesse. Belegt sind sie
+- **`cli/`:** `cli.ts`, `build.ts`, `native-build.ts`, `mutation-process.ts` und der Ablauf in `mutate.ts` haben keine Tests, sie lesen und schreiben Dateien oder starten Prozesse. Belegt sind sie
   nur durch die Aufrufe auf `jul-examples` und yugioh.
 - **`server.ts`:** nur der Snapshot, siehe oben.
 - **`testProperty`:** Ob der Checker nur erzeugbare Typen zulässt, vergleicht `generatable-type.test.ts` mit dem Generator, ob erzeugte
