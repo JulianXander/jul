@@ -7,3 +7,9 @@ split = native((text: Text) -> [first: Text rest: Or([] Text)])
 applyTwice = native((start: Integer change: (value: Integer) :> Integer) ~> Integer)
 square = native((value: Integer) -> Integer)
 printTwice = native((text: Text) ~> Empty)
+createCounter = native(
+	(start: Integer)
+		~>
+			() ~> Integer
+)
+getArgument = native((index: Integer) ~> Or([] Text))

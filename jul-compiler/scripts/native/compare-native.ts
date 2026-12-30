@@ -11,6 +11,7 @@ import { createFileSystemHost } from '../../src/project/node-host.js';
 import { loadFile } from '../../src/project/project-loader.js';
 import { compareFloats } from './native-floats.js';
 import { compareGenerated } from './native-generated.js';
+import { compareJson } from './native-json.js';
 import { compareNumbers } from './native-numbers.js';
 
 /**
@@ -18,7 +19,7 @@ import { compareNumbers } from './native-numbers.js';
  * (siehe native-build.ts) und den gebauten Compiler (npm run build), von dort kommt die JS-Runtime.
  * Das native Programm prüft dabei auch, ob es alles freigibt (JUL_CHECK_LEAKS).
  *
- * Danach dasselbe mit zufälligen Floats (native-floats.ts), zufälligen Integern und Brüchen (native-numbers.ts) und erzeugten Programmen (native-generated.ts), mit gleichem Seed dieselben.
+ * Danach dasselbe mit zufälligen Floats (native-floats.ts), zufälligen Integern und Brüchen (native-numbers.ts), zufälligem JSON (native-json.ts) und erzeugten Programmen (native-generated.ts), mit gleichem Seed dieselben.
  *
  * Aufruf: npm run compare-native [-- --seed 42 --seconds 10]
  */
@@ -111,10 +112,16 @@ numberDifferences.slice(0, 10).forEach(({ first, second, expected, actual }) => 
 	console.log(`${first} und ${second}:\nJS ${expected}\nnative ${actual}`);
 });
 console.log(`Seed ${seed}: ${pairCount} Paare exakter Zahlen, ${numberDifferences.length} verschieden`);
+const jsonCount = 5000;
+const jsonDifferences = compareJson(seed, jsonCount, join(workFolder, 'json'));
+jsonDifferences.slice(0, 10).forEach(({ text, expected, actual }) => {
+	console.log(`parseJson(${JSON.stringify(text)}):\nJS ${expected}\nnative ${actual}`);
+});
+console.log(`Seed ${seed}: ${jsonCount} JSON-Texte, ${jsonDifferences.length} verschieden`);
 const { validCount, comparedCount, differences } = compareGenerated(seed, seconds, join(workFolder, 'generated'));
 const shownDifferenceCount = 5;
 differences.slice(0, shownDifferenceCount).forEach(({ code, expected, actual }) => {
 	console.log(`\n${code}\n\nJS:\n${expected}\nnative:\n${actual}`);
 });
 console.log(`Seed ${seed}: ${validCount} erzeugte Programme ohne Fehler, ${comparedCount} davon verglichen, ${differences.length} verschieden`);
-process.exitCode = differenceCount || floatDifferences.length || numberDifferences.length || differences.length ? 1 : 0;
+process.exitCode = differenceCount || floatDifferences.length || numberDifferences.length || jsonDifferences.length || differences.length ? 1 : 0;

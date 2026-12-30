@@ -9,10 +9,13 @@ import { createNativeProgram } from '../../src/emitter/c/native-program.js';
 import '../../src/project/node-host.js';
 import { createInMemoryHost, loadFile } from '../../src/project/project-loader.js';
 
-/** Baut code als natives Programm und liefert die Zeilen seiner Ausgabe. Wirft, wenn es abbricht oder nicht alles freigibt. */
-export function runNative(code: string, folderPath: string): string[] {
+/**
+ * Baut code als natives Programm und liefert die Zeilen seiner Ausgabe. Wirft, wenn es abbricht oder nicht alles freigibt.
+ * importedFiles: Pfad → Inhalt der Dateien, die code importiert
+ */
+export function runNative(code: string, folderPath: string, importedFiles: { readonly [filePath: string]: string; } = {}): string[] {
 	const documents: ParsedDocuments = {};
-	loadFile('main.jul', documents, createInMemoryHost({ 'main.jul': code }));
+	loadFile('main.jul', documents, createInMemoryHost({ ...importedFiles, 'main.jul': code }));
 	const { syntax, checked } = documents['main.jul']!;
 	const codeErrors = [...syntax.errors, ...checked?.errors ?? []].filter(({ code: errorCode }) => errorInfos[errorCode].severity === 'error');
 	if (codeErrors.length) {

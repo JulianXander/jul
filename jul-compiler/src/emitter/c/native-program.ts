@@ -131,8 +131,8 @@ export function createNativeProgram(
 	main.add('jul_check_leaks();');
 	main.add('#endif');
 	main.add('return jul_end();');
-	main.lines.unshift('jul_start();');
-	mainFunction.addBlock('int main(void) ', main);
+	main.lines.unshift('jul_start(argumentCount, arguments);');
+	mainFunction.addBlock('int main(int argumentCount, char **arguments) ', main);
 	return {
 		type: 'program',
 		c: [

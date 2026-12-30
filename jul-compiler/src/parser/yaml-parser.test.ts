@@ -61,6 +61,9 @@ describe('YAML Parser', () => {
 	it('Unendlich gibt es nicht', () => {
 		expectInvalid('a: .inf', 'Invalid YAML. The number .inf has no value in JUL', 0, 0);
 	});
+	it('Ein zu großer Exponent ist ein Fehler', () => {
+		expectInvalid('a: 1e999999999999', 'Invalid YAML. The exponent of the number 1e999999999999 is out of range', 0, 0);
+	});
 	it('Ein Wert, der sich selbst enthält, ist ein Fehler', () => {
 		expectInvalid('&a [*a]', 'Invalid YAML. A value contains itself', 0, 0);
 	});

@@ -109,13 +109,12 @@ function combinePrograms(programs: readonly ComparedProgram[]): string {
 		'#include "runtime.c"',
 		...programs.map(({ c }, index) => c
 			.replace('#include "runtime.c"', '')
-			.replace('int main(void)', `static int main_program_${index}(void)`)
+			.replace('int main(', `static int main_program_${index}(`)
 			// Nur vom Compiler vergebene Namen enden so.
 			.replaceAll(/\b(?!INT64|main_program)([A-Za-z]\w*_\d+)\b/g, `$1_p${index}`)),
-		'int main(int count, char **arguments) {',
-		'\t(void)count;',
+		'int main(int argumentCount, char **arguments) {',
 		'\tswitch (atoi(arguments[1])) {',
-		...programs.map((_, index) => `\t\tcase ${index}: return main_program_${index}();`),
+		...programs.map((_, index) => `\t\tcase ${index}: return main_program_${index}(argumentCount, arguments);`),
 		'\t}',
 		'\treturn 2;',
 		'}',

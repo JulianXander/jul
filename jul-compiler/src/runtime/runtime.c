@@ -44,6 +44,7 @@ typedef enum JulKind {
 	JUL_KIND_SHAPE,
 	JUL_KIND_DICTIONARY,
 	JUL_KIND_FUNCTION,
+	JUL_KIND_STATEFUL_FUNCTION,
 	JUL_KIND_ERROR
 } JulKind;
 
@@ -205,6 +206,19 @@ typedef struct JulFunction {
 	/* Kopien der Variablen von außen, die sie verwendet */
 	JulValue captures[];
 } JulFunction;
+
+/*
+ * Eine Funktion aus einer .c-Datei mit eigenem Zustand, den JUL nicht kennt. Beginnt wie JulFunction und wird überall als solche
+ * verwendet.
+ */
+typedef struct JulStatefulFunction {
+	JulObject object;
+	JulCode code;
+	int64_t captureCount;
+	void *state;
+	/* Läuft, wenn niemand mehr auf die Funktion verweist. */
+	void (*freeState)(void *state);
+} JulStatefulFunction;
 
 typedef struct JulError {
 	JulObject object;
@@ -389,6 +403,11 @@ static __attribute__((noinline)) void jul_free_object(JulObject *object) {
 			case JUL_KIND_FUNCTION: {
 				JulFunction *function = (JulFunction *)current;
 				jul_release_parts(function->captures, function->captureCount, &toFree);
+				break;
+			}
+			case JUL_KIND_STATEFUL_FUNCTION: {
+				JulStatefulFunction *function = (JulStatefulFunction *)current;
+				function->freeState(function->state);
 				break;
 			}
 			case JUL_KIND_ERROR:
@@ -1608,27 +1627,17 @@ static JulValue jul_parse_float(const JulText *text) {
 		: jul_tag_error(jul_create_error(JUL_TEXT(jul_invalid_number)));
 }
 
-/* Ein optionales Minus, dann nur Ziffern */
-static JulValue jul_parse_integer(const JulText *text) {
-	bool isNegative = text->byteLength > 0 && text->bytes[0] == '-';
-	int64_t start = isNegative ? 1 : 0;
-	bool isValid = text->byteLength > start;
-	for (int64_t index = start; index < text->byteLength && isValid; index++) {
-		isValid = text->bytes[index] >= '0' && text->bytes[index] <= '9';
-	}
-	if (!isValid) {
-		return jul_tag_error(jul_create_error(JUL_TEXT(jul_invalid_integer)));
-	}
-	int64_t digitCount = text->byteLength - start;
+/* Der Integer aus mindestens einer Dezimalziffer */
+static JulValue jul_read_digits(bool isNegative, const char *digits, int64_t digitCount) {
 	/* Je 9 Dezimalziffern höchstens eine Stelle zur Basis 2^32 */
 	JulLargeInteger *result = jul_allocate_large_integer(isNegative, digitCount / JUL_CHUNK_DIGITS + 1);
 	int64_t length = 0;
 	/* Der erste Teil ist kürzer, wenn die Länge nicht aufgeht. */
-	int64_t chunkEnd = start + (digitCount - 1) % JUL_CHUNK_DIGITS + 1;
-	for (int64_t index = start; index < text->byteLength; chunkEnd += JUL_CHUNK_DIGITS) {
+	int64_t chunkEnd = (digitCount - 1) % JUL_CHUNK_DIGITS + 1;
+	for (int64_t index = 0; index < digitCount; chunkEnd += JUL_CHUNK_DIGITS) {
 		uint64_t carry = 0;
 		for (; index < chunkEnd; index++) {
-			carry = carry * 10 + (uint64_t)(text->bytes[index] - '0');
+			carry = carry * 10 + (uint64_t)(digits[index] - '0');
 		}
 		for (int64_t position = 0; position < length; position++) {
 			carry += (uint64_t)result->digits[position] * JUL_CHUNK_BASE;
@@ -1641,6 +1650,20 @@ static JulValue jul_parse_integer(const JulText *text) {
 	}
 	result->length = length;
 	return jul_finish_integer(result);
+}
+
+/* Ein optionales Minus, dann nur Ziffern */
+static JulValue jul_parse_integer(const JulText *text) {
+	bool isNegative = text->byteLength > 0 && text->bytes[0] == '-';
+	int64_t start = isNegative ? 1 : 0;
+	bool isValid = text->byteLength > start;
+	for (int64_t index = start; index < text->byteLength && isValid; index++) {
+		isValid = text->bytes[index] >= '0' && text->bytes[index] <= '9';
+	}
+	if (!isValid) {
+		return jul_tag_error(jul_create_error(JUL_TEXT(jul_invalid_integer)));
+	}
+	return jul_read_digits(isNegative, &text->bytes[start], text->byteLength - start);
 }
 
 /* --- Liste --- */
@@ -2081,6 +2104,20 @@ static JulFunction *jul_create_function(JulCode code, int64_t captureCount, cons
 	return function;
 }
 
+/* Für .c-Dateien: code findet state über jul_get_state(self). */
+static JulFunction *jul_create_stateful_function(JulCode code, void *state, void (*freeState)(void *state)) {
+	JulStatefulFunction *function = jul_allocate(JUL_KIND_STATEFUL_FUNCTION, sizeof(JulStatefulFunction));
+	function->code = code;
+	function->captureCount = 0;
+	function->state = state;
+	function->freeState = freeState;
+	return (JulFunction *)function;
+}
+
+static void *jul_get_state(const JulFunction *self) {
+	return ((const JulStatefulFunction *)self)->state;
+}
+
 static JulValue jul_call(JulFunction *function, int64_t count, const JulValue *arguments) {
 	return function->code(function, count, arguments);
 }
@@ -2461,6 +2498,17 @@ static void jul_add_text(JulTextBuilder *builder, const JulText *text) {
 	jul_add_bytes(builder, text->bytes, text->byteLength);
 }
 
+/* Der Aufbau ist danach leer. */
+static JulText *jul_finish_text(JulTextBuilder *builder) {
+	JulText *text = jul_allocate_text(builder->length);
+	if (builder->length > 0) {
+		memcpy(text->bytes, builder->bytes, (size_t)builder->length);
+	}
+	free(builder->bytes);
+	*builder = (JulTextBuilder){ 0 };
+	return text;
+}
+
 static bool jul_contains(const JulText *text, char character) {
 	return memchr(text->bytes, character, (size_t)text->byteLength) != NULL;
 }
@@ -2603,15 +2651,559 @@ static JulError *jul_no_branch_matched(JulValue value) {
 	JulTextBuilder builder = { 0 };
 	jul_add_value(&builder, value, false);
 	jul_add_characters(&builder, " did not match any branch");
-	JulText *message = jul_allocate_text(builder.length);
-	memcpy(message->bytes, builder.bytes, (size_t)builder.length);
+	return jul_create_error(jul_finish_text(&builder));
+}
+
+/* --- JSON --- */
+
+static void jul_add_json_text(JulTextBuilder *builder, const JulText *text) {
+	jul_add_characters(builder, "\"");
+	int64_t chunkStart = 0;
+	for (int64_t index = 0; index < text->byteLength; index++) {
+		unsigned char byte = (unsigned char)text->bytes[index];
+		if (byte >= 0x20 && byte != '"' && byte != '\\') {
+			continue;
+		}
+		jul_add_bytes(builder, &text->bytes[chunkStart], index - chunkStart);
+		chunkStart = index + 1;
+		switch (byte) {
+			case '\b': jul_add_characters(builder, "\\b"); break;
+			case '\t': jul_add_characters(builder, "\\t"); break;
+			case '\n': jul_add_characters(builder, "\\n"); break;
+			case '\f': jul_add_characters(builder, "\\f"); break;
+			case '\r': jul_add_characters(builder, "\\r"); break;
+			case '"': jul_add_characters(builder, "\\\""); break;
+			case '\\': jul_add_characters(builder, "\\\\"); break;
+			default: {
+				char buffer[8];
+				snprintf(buffer, sizeof(buffer), "\\u%04x", byte);
+				jul_add_characters(builder, buffer);
+			}
+		}
+	}
+	jul_add_bytes(builder, &text->bytes[chunkStart], text->byteLength - chunkStart);
+	jul_add_characters(builder, "\"");
+}
+
+static void jul_add_json(JulTextBuilder *builder, JulValue value) {
+	switch (value.tag) {
+		case JUL_TAG_EMPTY:
+			jul_add_characters(builder, "null");
+			return;
+		case JUL_TAG_BOOLEAN:
+			jul_add_characters(builder, value.value.boolean ? "true" : "false");
+			return;
+		case JUL_TAG_INTEGER: {
+			char buffer[JUL_NUMBER_TEXT_SIZE];
+			int64_t length;
+			const char *bytes = jul_get_bytes(value, buffer, &length);
+			jul_add_bytes(builder, bytes, length);
+			return;
+		}
+		case JUL_TAG_LARGE_INTEGER:
+		case JUL_TAG_FRACTION: {
+			JUL_OWNED(text) JulText *text = jul_long_number_to_text(value);
+			jul_add_text(builder, text);
+			return;
+		}
+		case JUL_TAG_TEXT:
+			jul_add_json_text(builder, value.value.text);
+			return;
+		case JUL_TAG_LIST:
+			for (int64_t index = 0; index < value.value.list->length; index++) {
+				jul_add_characters(builder, index ? "," : "[");
+				jul_add_json(builder, value.value.list->elements[index]);
+			}
+			jul_add_characters(builder, "]");
+			return;
+		case JUL_TAG_DICTIONARY: {
+			const JulDictionary *dictionary = value.value.dictionary;
+			JulKeyPosition *fields = jul_sort_fields(dictionary);
+			for (int64_t index = 0; index < dictionary->shape->length; index++) {
+				jul_add_characters(builder, index ? "," : "{");
+				jul_add_json_text(builder, fields[index].key);
+				jul_add_characters(builder, ":");
+				jul_add_json(builder, dictionary->values[fields[index].index]);
+			}
+			free(fields);
+			jul_add_characters(builder, "}");
+			return;
+		}
+		case JUL_TAG_FLOAT:
+		case JUL_TAG_FUNCTION:
+		case JUL_TAG_ERROR:
+			/* Kein JsonValue */
+			break;
+	}
+	jul_unreachable();
+}
+
+static JulText *jul_to_json(JulValue value) {
+	JulTextBuilder builder = { 0 };
+	jul_add_json(&builder, value);
+	return jul_finish_text(&builder);
+}
+
+/* Der Text, der gelesen wird, und die Stelle darin */
+typedef struct JulJsonReader {
+	const JulText *json;
+	int64_t position;
+} JulJsonReader;
+
+static bool jul_is_json_end(const JulJsonReader *reader) {
+	return reader->position >= reader->json->byteLength;
+}
+
+/* 0 am Ende. Ein Nullzeichen im Text ist überall ungültig, wer es als Zeichen melden will, prüft vorher das Ende. */
+static char jul_peek_json(const JulJsonReader *reader) {
+	return jul_is_json_end(reader) ? 0 : reader->json->bytes[reader->position];
+}
+
+static void jul_skip_json_space(JulJsonReader *reader) {
+	while (!jul_is_json_end(reader) && strchr(" \n\r\t", jul_peek_json(reader)) && jul_peek_json(reader)) {
+		reader->position++;
+	}
+}
+
+static JulValue jul_finish_json_error(JulTextBuilder *builder) {
+	return jul_tag_error(jul_create_error(jul_finish_text(builder)));
+}
+
+static JulValue jul_json_error(const char *problem) {
+	JulTextBuilder builder = { 0 };
+	jul_add_characters(&builder, "Invalid JSON. ");
+	jul_add_characters(&builder, problem);
+	jul_add_characters(&builder, ".");
+	return jul_finish_json_error(&builder);
+}
+
+/* Hängt die Stelle an. Sie zählt Zeichen, keine Bytes. */
+static JulValue jul_locate_json_error(JulTextBuilder *builder, const JulJsonReader *reader, int64_t position, const char *context) {
+	int64_t characterCount = 0;
+	for (int64_t index = 0; index < position; index++) {
+		characterCount += ((unsigned char)reader->json->bytes[index] & 0xC0) != 0x80;
+	}
+	char buffer[JUL_NUMBER_TEXT_SIZE];
+	snprintf(buffer, sizeof(buffer), " at position %" PRId64, characterCount);
+	jul_add_characters(builder, buffer);
+	jul_add_characters(builder, context);
+	jul_add_characters(builder, ".");
+	return jul_finish_json_error(builder);
+}
+
+static JulValue jul_json_error_at(const JulJsonReader *reader, int64_t position, const char *problem) {
+	JulTextBuilder builder = { 0 };
+	jul_add_characters(&builder, "Invalid JSON. ");
+	jul_add_characters(&builder, problem);
+	return jul_locate_json_error(&builder, reader, position, "");
+}
+
+/* Nennt nach problem das Zeichen, auf dem reader steht. */
+static JulValue jul_json_character_error(const JulJsonReader *reader, const char *problem, int64_t position, const char *context) {
+	const JulText *json = reader->json;
+	int64_t end = reader->position + 1;
+	while (end < json->byteLength && ((unsigned char)json->bytes[end] & 0xC0) == 0x80) {
+		end++;
+	}
+	JulTextBuilder builder = { 0 };
+	jul_add_characters(&builder, "Invalid JSON. ");
+	jul_add_characters(&builder, problem);
+	jul_add_bytes(&builder, &json->bytes[reader->position], end - reader->position);
+	return jul_locate_json_error(&builder, reader, position, context);
+}
+
+static JulValue jul_unexpected_json(const JulJsonReader *reader, const char *context) {
+	return jul_json_character_error(reader, "Unexpected character ", reader->position, context);
+}
+
+static JulValue jul_read_json_token(JulJsonReader *reader, const char *token, JulValue value) {
+	int64_t length = (int64_t)strlen(token);
+	int64_t start = reader->position;
+	if (length > reader->json->byteLength - start || memcmp(&reader->json->bytes[start], token, (size_t)length) != 0) {
+		char problem[40];
+		snprintf(problem, sizeof(problem), "Failed to parse value %s", token);
+		return jul_json_error_at(reader, start, problem);
+	}
+	reader->position += length;
+	return value;
+}
+
+/* Die Ziffern ab der aktuellen Stelle, geliefert wird ihre Anzahl. */
+static int64_t jul_skip_json_digits(JulJsonReader *reader) {
+	int64_t start = reader->position;
+	while (jul_peek_json(reader) >= '0' && jul_peek_json(reader) <= '9') {
+		reader->position++;
+	}
+	return reader->position - start;
+}
+
+/* So weit reicht der Exponent, wie in runtime.ts. */
+#define JUL_MAX_DECIMAL_EXPONENT 10000
+
+/* Der Exponent hinter der Zahl, 0 ohne einen. Hinter dem E muss eine Ziffer stehen, sonst gehört es nicht zur Zahl. */
+static int64_t jul_read_json_exponent(JulJsonReader *reader) {
+	int64_t start = reader->position;
+	if (jul_peek_json(reader) != 'e' && jul_peek_json(reader) != 'E') {
+		return 0;
+	}
+	reader->position++;
+	bool isNegative = jul_peek_json(reader) == '-';
+	if (isNegative || jul_peek_json(reader) == '+') {
+		reader->position++;
+	}
+	int64_t digitStart = reader->position;
+	if (jul_skip_json_digits(reader) == 0) {
+		reader->position = start;
+		return 0;
+	}
+	int64_t exponent = 0;
+	for (int64_t index = digitStart; index < reader->position && exponent <= JUL_MAX_DECIMAL_EXPONENT; index++) {
+		exponent = exponent * 10 + (reader->json->bytes[index] - '0');
+	}
+	return isNegative ? -exponent : exponent;
+}
+
+static JulValue jul_read_json_number(JulJsonReader *reader) {
+	const char *bytes = reader->json->bytes;
+	int64_t start = reader->position;
+	bool isNegative = jul_peek_json(reader) == '-';
+	reader->position += isNegative;
+	int64_t integerStart = reader->position;
+	int64_t integerLength = 1;
+	if (jul_peek_json(reader) == '0') {
+		/* Hinter einer führenden 0 folgt keine weitere Ziffer. */
+		reader->position++;
+	}
+	else {
+		integerLength = jul_skip_json_digits(reader);
+	}
+	if (integerLength == 0) {
+		return jul_json_error_at(reader, start, "Failed to parse number");
+	}
+	int64_t fractionStart = reader->position + 1;
+	int64_t fractionLength = 0;
+	if (jul_peek_json(reader) == '.') {
+		reader->position++;
+		fractionLength = jul_skip_json_digits(reader);
+		if (fractionLength == 0) {
+			/* Der Punkt gehört nicht zur Zahl. */
+			reader->position--;
+		}
+	}
+	int64_t exponent = jul_read_json_exponent(reader);
+	if (exponent > JUL_MAX_DECIMAL_EXPONENT || exponent < -JUL_MAX_DECIMAL_EXPONENT) {
+		return jul_json_error_at(reader, start, "Exponent out of range");
+	}
+	exponent -= fractionLength;
+	int64_t zeroCount = exponent < 0 ? -exponent : exponent;
+	/* Zähler und Nenner als Ziffern: Eine Zehnerpotenz ist eine 1 mit Nullen, ein Produkt mit ihr hängt Nullen an. */
+	int64_t numeratorLength = integerLength + fractionLength + (exponent > 0 ? zeroCount : 0);
+	int64_t capacity = numeratorLength > zeroCount + 1 ? numeratorLength : zeroCount + 1;
+	char *digits = jul_allocate_bytes((size_t)capacity);
+	memset(digits, '0', (size_t)capacity);
+	memcpy(digits, &bytes[integerStart], (size_t)integerLength);
+	if (fractionLength) {
+		memcpy(&digits[integerLength], &bytes[fractionStart], (size_t)fractionLength);
+	}
+	JUL_OWNED(tagged) JulValue numerator = jul_read_digits(isNegative, digits, numeratorLength);
+	if (exponent >= 0) {
+		free(digits);
+		return jul_take_tagged(&numerator);
+	}
+	memset(digits, '0', (size_t)capacity);
+	digits[0] = '1';
+	JUL_OWNED(tagged) JulValue denominator = jul_read_digits(false, digits, zeroCount + 1);
+	free(digits);
+	return jul_create_rational(numerator, denominator);
+}
+
+/* Vier Hexadezimalziffern ab start. -1: Es sind weniger, count sagt wie viele. */
+static int jul_read_hex(const JulText *json, int64_t start, int *count) {
+	int unit = 0;
+	for (*count = 0; *count < 4; (*count)++) {
+		int64_t index = start + *count;
+		char byte = index < json->byteLength ? json->bytes[index] : 0;
+		int digit = byte >= '0' && byte <= '9' ? byte - '0'
+			: byte >= 'a' && byte <= 'f' ? byte - 'a' + 10
+			: byte >= 'A' && byte <= 'F' ? byte - 'A' + 10
+			: -1;
+		if (digit < 0) {
+			return -1;
+		}
+		unit = unit * 16 + digit;
+	}
+	return unit;
+}
+
+static void jul_add_code_point(JulTextBuilder *builder, int codePoint) {
+	char bytes[4];
+	int length = codePoint < 0x80 ? 1 : codePoint < 0x800 ? 2 : codePoint < 0x10000 ? 3 : 4;
+	for (int index = length - 1; index > 0; index--) {
+		bytes[index] = (char)(0x80 | (codePoint & 0x3F));
+		codePoint >>= 6;
+	}
+	static const int leads[] = { 0, 0x00, 0xC0, 0xE0, 0xF0 };
+	bytes[0] = (char)(leads[length] | codePoint);
+	jul_add_bytes(builder, bytes, length);
+}
+
+/* Ein Zeichen hinter \u, reader steht auf der ersten Ziffer. Liefert Empty oder den Fehler. */
+static JulValue jul_read_json_unicode(JulJsonReader *reader, JulTextBuilder *builder) {
+	const JulText *json = reader->json;
+	int64_t start = reader->position;
+	int count;
+	int unit = jul_read_hex(json, start, &count);
+	if (unit < 0) {
+		return start + count == json->byteLength
+			? jul_json_error("String not terminated")
+			: jul_json_error_at(reader, start, "Invalid hex code");
+	}
+	reader->position += 4;
+	if (unit >= 0xD800 && unit <= 0xDFFF) {
+		/* Ein Zeichen jenseits von U+FFFF steht als Paar da, einzeln ist keine Hälfte ein Zeichen. */
+		int64_t next = reader->position;
+		bool hasNext = next + 2 <= json->byteLength && json->bytes[next] == '\\' && json->bytes[next + 1] == 'u';
+		int lowUnit = hasNext && unit < 0xDC00 ? jul_read_hex(json, next + 2, &count) : -1;
+		if (lowUnit < 0xDC00 || lowUnit > 0xDFFF) {
+			return jul_json_error_at(reader, start, "Half of a surrogate pair");
+		}
+		reader->position += 6;
+		unit = 0x10000 + ((unit - 0xD800) << 10) + (lowUnit - 0xDC00);
+	}
+	jul_add_code_point(builder, unit);
+	return jul_tag_empty(JUL_EMPTY);
+}
+
+/* Ein Escape, reader steht auf dem Zeichen hinter dem Backslash. Liefert Empty oder den Fehler. */
+static JulValue jul_read_json_escape(JulJsonReader *reader, JulTextBuilder *builder) {
+	if (jul_is_json_end(reader)) {
+		return jul_json_error("String not terminated");
+	}
+	const char *character;
+	switch (jul_peek_json(reader)) {
+		case '"': character = "\""; break;
+		case '\\': character = "\\"; break;
+		case '/': character = "/"; break;
+		case 'b': character = "\b"; break;
+		case 'f': character = "\f"; break;
+		case 'n': character = "\n"; break;
+		case 'r': character = "\r"; break;
+		case 't': character = "\t"; break;
+		case 'u':
+			reader->position++;
+			return jul_read_json_unicode(reader, builder);
+		default:
+			return jul_json_character_error(reader, "Invalid escape sequence \\", reader->position - 1, "");
+	}
+	reader->position++;
+	jul_add_characters(builder, character);
+	return jul_tag_empty(JUL_EMPTY);
+}
+
+/* reader steht hinter dem ersten Anführungszeichen. */
+static JulValue jul_read_json_text(JulJsonReader *reader) {
+	const char *bytes = reader->json->bytes;
+	JulTextBuilder builder = { 0 };
+	int64_t chunkStart = reader->position;
+	while (!jul_is_json_end(reader)) {
+		unsigned char byte = (unsigned char)jul_peek_json(reader);
+		if (byte >= 0x20 && byte != '"' && byte != '\\') {
+			reader->position++;
+			continue;
+		}
+		if (byte < 0x20) {
+			free(builder.bytes);
+			char problem[48];
+			snprintf(problem, sizeof(problem), "Unescaped control character U+%04x", byte);
+			return jul_json_error_at(reader, reader->position, problem);
+		}
+		jul_add_bytes(&builder, &bytes[chunkStart], reader->position - chunkStart);
+		reader->position++;
+		if (byte == '"') {
+			return jul_tag_text(jul_finish_text(&builder));
+		}
+		JulValue error = jul_read_json_escape(reader, &builder);
+		if (error.tag == JUL_TAG_ERROR) {
+			free(builder.bytes);
+			return error;
+		}
+		chunkStart = reader->position;
+	}
 	free(builder.bytes);
-	return jul_create_error(message);
+	return jul_json_error("String not terminated");
+}
+
+static JulValue jul_read_json(JulJsonReader *reader);
+
+/* reader steht hinter der öffnenden Klammer. */
+static JulValue jul_read_json_list(JulJsonReader *reader) {
+	JUL_OWNED(builder) JulListBuilder builder = { 0 };
+	jul_skip_json_space(reader);
+	if (jul_peek_json(reader) == ']') {
+		reader->position++;
+		return jul_tag_empty(JUL_EMPTY);
+	}
+	while (!jul_is_json_end(reader)) {
+		JulValue element = jul_read_json(reader);
+		if (element.tag == JUL_TAG_ERROR) {
+			return element;
+		}
+		jul_append(&builder, element);
+		jul_skip_json_space(reader);
+		if (jul_is_json_end(reader)) {
+			break;
+		}
+		char separator = jul_peek_json(reader);
+		if (separator != ',' && separator != ']') {
+			return jul_unexpected_json(reader, " while parsing array");
+		}
+		reader->position++;
+		if (separator == ']') {
+			return jul_finish_list(&builder);
+		}
+	}
+	return jul_json_error("Array not terminated");
+}
+
+/* Hängt Schlüssel und Wert an. Liefert Empty oder den Fehler. */
+static JulValue jul_read_json_field(JulJsonReader *reader, JulListBuilder *keysAndValues) {
+	if (jul_peek_json(reader) != '"') {
+		return jul_unexpected_json(reader, " while parsing object key");
+	}
+	reader->position++;
+	JulValue key = jul_read_json_text(reader);
+	if (key.tag == JUL_TAG_ERROR) {
+		return key;
+	}
+	jul_append(keysAndValues, key);
+	jul_skip_json_space(reader);
+	if (jul_is_json_end(reader)) {
+		return jul_json_error("Object not terminated");
+	}
+	if (jul_peek_json(reader) != ':') {
+		return jul_unexpected_json(reader, " while parsing colon");
+	}
+	reader->position++;
+	JulValue value = jul_read_json(reader);
+	if (value.tag == JUL_TAG_ERROR) {
+		return value;
+	}
+	jul_append(keysAndValues, value);
+	return jul_tag_empty(JUL_EMPTY);
+}
+
+/* reader steht hinter der öffnenden Klammer. */
+static JulValue jul_read_json_dictionary(JulJsonReader *reader) {
+	/* Abwechselnd Schlüssel und Werte, die Anzahl steht erst am Ende fest. */
+	JUL_OWNED(builder) JulListBuilder keysAndValues = { 0 };
+	jul_skip_json_space(reader);
+	if (jul_peek_json(reader) == '}') {
+		reader->position++;
+		return jul_tag_empty(JUL_EMPTY);
+	}
+	while (!jul_is_json_end(reader)) {
+		JulValue error = jul_read_json_field(reader, &keysAndValues);
+		if (error.tag == JUL_TAG_ERROR) {
+			return error;
+		}
+		jul_skip_json_space(reader);
+		if (jul_is_json_end(reader)) {
+			break;
+		}
+		char separator = jul_peek_json(reader);
+		if (separator != ',' && separator != '}') {
+			return jul_unexpected_json(reader, " while parsing object");
+		}
+		reader->position++;
+		if (separator == '}') {
+			const JulList *parts = keysAndValues.list;
+			JulDictionaryBuilder dictionary = jul_start_dictionary(parts->length / 2);
+			for (int64_t index = 0; index < parts->length; index += 2) {
+				jul_set_builder_field(&dictionary, parts->elements[index].value.text, jul_retain_tagged(parts->elements[index + 1]));
+			}
+			return jul_tag_dictionary(jul_finish_dictionary(&dictionary));
+		}
+		jul_skip_json_space(reader);
+	}
+	return jul_json_error("Object not terminated");
+}
+
+static JulValue jul_read_json(JulJsonReader *reader) {
+	jul_skip_json_space(reader);
+	if (jul_is_json_end(reader)) {
+		return jul_json_error("Unexpected end");
+	}
+	char character = jul_peek_json(reader);
+	switch (character) {
+		case 'n':
+			return jul_read_json_token(reader, "null", jul_tag_empty(JUL_EMPTY));
+		case 't':
+			return jul_read_json_token(reader, "true", jul_tag_boolean(true));
+		case 'f':
+			return jul_read_json_token(reader, "false", jul_tag_boolean(false));
+		case '"':
+			reader->position++;
+			return jul_read_json_text(reader);
+		case '[':
+			reader->position++;
+			return jul_read_json_list(reader);
+		case '{':
+			reader->position++;
+			return jul_read_json_dictionary(reader);
+		default:
+			return character == '-' || (character >= '0' && character <= '9')
+				? jul_read_json_number(reader)
+				: jul_unexpected_json(reader, "");
+	}
+}
+
+/* Liest genau einen Wert, mit denselben Fehlertexten wie in JavaScript. */
+static JulValue jul_parse_json(const JulText *json) {
+	JulJsonReader reader = { json, 0 };
+	JulValue value = jul_read_json(&reader);
+	if (value.tag == JUL_TAG_ERROR) {
+		return value;
+	}
+	jul_skip_json_space(&reader);
+	if (jul_is_json_end(&reader)) {
+		return value;
+	}
+	jul_release_tagged(value);
+	return jul_json_character_error(&reader, "Unexpected extra character ", reader.position, " after parsed value");
 }
 
 /* --- Programm --- */
 
-static void jul_start(void) {
+static int jul_argument_count;
+static char **jul_arguments;
+
+/* Für .c-Dateien: ein Argument der Kommandozeile, 1 ist das erste hinter dem Programm. Ohne ein solches ist das Ergebnis Empty. */
+static JulValue jul_get_program_argument(int64_t index) {
+	if (index < 1 || index >= jul_argument_count) {
+		return jul_tag_empty(JUL_EMPTY);
+	}
+	const char *argument = jul_arguments[index];
+#ifdef _WIN32
+	/* Windows liefert sie in der Codepage des Systems. */
+	int wideLength = MultiByteToWideChar(CP_ACP, 0, argument, -1, NULL, 0);
+	wchar_t *wide = jul_allocate_bytes((size_t)wideLength * sizeof(wchar_t));
+	MultiByteToWideChar(CP_ACP, 0, argument, -1, wide, wideLength);
+	/* Die Länge zählt das Nullzeichen am Ende mit. */
+	int byteLength = WideCharToMultiByte(CP_UTF8, 0, wide, wideLength, NULL, 0, NULL, NULL) - 1;
+	JulText *text = jul_allocate_text(byteLength);
+	WideCharToMultiByte(CP_UTF8, 0, wide, wideLength - 1, text->bytes, byteLength, NULL, NULL);
+	free(wide);
+#else
+	int64_t byteLength = (int64_t)strlen(argument);
+	JulText *text = jul_allocate_text(byteLength);
+	memcpy(text->bytes, argument, (size_t)byteLength);
+#endif
+	return jul_tag_text(text);
+}
+
+static void jul_start(int argumentCount, char **arguments) {
+	jul_argument_count = argumentCount;
+	jul_arguments = arguments;
 #ifdef _WIN32
 	/* Sonst schreibt Windows \r\n und zeigt UTF-8 falsch an. */
 	_setmode(_fileno(stdout), _O_BINARY);

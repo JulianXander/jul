@@ -35,3 +35,12 @@ export function printTwice(text: string): void {
 	console.log(text);
 	console.log(text);
 }
+
+export function createCounter(start: bigint): () => bigint {
+	let count = start;
+	return () => count++;
+}
+
+export function getArgument(index: bigint): string | undefined {
+	return process.argv[Number(index) + 1];
+}

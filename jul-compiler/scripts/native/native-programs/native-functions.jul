@@ -1,5 +1,5 @@
 # Funktionen, die je Ziel in TypeScript und in C geschrieben sind
-(applyTwice half nextState printTwice reverse split square startsWith) = import(§./lib/native-functions.jul§)
+(applyTwice createCounter getArgument half nextState printTwice reverse split square startsWith) = import(§./lib/native-functions.jul§)
 functions = import(§./lib/native-functions.jul§)
 
 # Erst zur Laufzeit bekannt, sonst rechnet der Checker das Ergebnis aus
@@ -21,3 +21,11 @@ log(applyTwice(pick(2) (value) => add(value 1)))
 log([1 2].map((number = value) => functions/nextState(number)))
 log([1 2 3].map(square))
 printTwice(§hallo§)
+
+# Eine Funktion mit eigenem Zustand
+counter = createCounter(9007199254740991)
+log(counter())
+log(counter())
+other = createCounter(1)
+log(other() counter())
+log(getArgument(1))

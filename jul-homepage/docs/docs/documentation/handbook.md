@@ -716,6 +716,7 @@ static bool startsWith(JulText *text, JulText *prefix) {
 Die Typen und Hilfsfunktionen stehen in `runtime.c` im Ausgabeordner, die `.c`-Datei bindet sie nicht selbst ein.
 Argumente gehören dem Aufrufer. Das Ergebnis gehört der Funktion, die es bekommt: Wer ein Argument oder einen Teil davon
 zurückgibt, nimmt sich vorher mit `jul_retain_…` einen eigenen Verweis. Beliebig viele Argumente (`...values`) gibt es dort nicht.
+`jul_create_stateful_function` erzeugt eine Funktion mit eigenem Zustand, `jul_get_program_argument` liefert ein Argument der Kommandozeile.
 Alle `.c`-Dateien eines Projekts werden zusammen übersetzt, ein Name darf darin nur einmal vorkommen.
 
 Eine Datei mit `.node.ts` oder `.browser.ts` am Ende gehört nur zu diesem Ziel. `random.node.ts` darf also
@@ -1331,7 +1332,8 @@ Escapes und Interpolation gelten wie in jedem Text. Ein Text mit `regex` ist kei
 
 #### JSON
 `parseJson` liest einen Text, `toJson` schreibt einen Wert. Eine JSON-Zahl mit Nachkommastellen wird
-exakt gelesen, als `Decimal`, und als Zahl geschrieben. `parseJson(toJson(x))` ist wieder `x`.
+exakt gelesen, als `Decimal`, und als Zahl geschrieben. `parseJson(toJson(x))` ist wieder `x`. Ein Exponent über 10000 oder
+unter -10000 ist ein `Error`.
 ```
 _ = parseJson(§[0.5,1]§)    # [0.5 1]
 _ = toJson([a = 0.5])        # §{"a":0.5}§

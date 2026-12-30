@@ -53,8 +53,8 @@ describe('createNativeProgram', () => {
 			'\t}',
 			'\tjul_unreachable();',
 			'}',
-			'int main(void) {',
-			'\tjul_start();',
+			'int main(int argumentCount, char **arguments) {',
+			'\tjul_start(argumentCount, arguments);',
 			'\t{',
 			'\t\tJUL_OWNED(tagged) JulValue result_2 = f_1(jul_tag_integer(INT64_C(1)));',
 			'\t\tJulEmpty result_3 = jul_log(1, (JulValue[]){jul_tag_integer(jul_untag_integer(result_2))});',
@@ -72,8 +72,8 @@ describe('createNativeProgram', () => {
 	});
 	it('Eine Funktion, die niemand aufruft, kommt nicht ins Programm und stört nicht', () => {
 		expectC('unused = (values: List(Integer)) => values', [
-			'int main(void) {',
-			'\tjul_start();',
+			'int main(int argumentCount, char **arguments) {',
+			'\tjul_start(argumentCount, arguments);',
 			'\t#ifdef JUL_CHECK_LEAKS',
 			'\tjul_check_leaks();',
 			'\t#endif',

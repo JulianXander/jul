@@ -1,7 +1,7 @@
 import { CORE_SCHEMA, defineMappingTag, defineScalarTag, load, mapTag, NOT_RESOLVED, YAMLException } from 'js-yaml';
 
 import { type CompilerError, ErrorCode } from '../compiler-errors.js';
-import { _toCanonicalInteger, type JsonValue, normalizeRational } from '../runtime/runtime.js';
+import { _createDecimal, _toCanonicalInteger, type JsonValue } from '../runtime/runtime.js';
 
 /**
  * Liest YAML 1.2 (Core Schema) mit denselben Werten wie _parseJson: Zahlen sind exakt, eine Dezimalzahl ist ein Bruch, null und leere
@@ -70,11 +70,11 @@ const decimalTag = defineScalarTag('tag:yaml.org,2002:float', {
 		if (sign === undefined) {
 			return NOT_RESOLVED;
 		}
-		const digits = parseInteger(`${sign}${integer}${fraction}`);
-		const decimalExponent = Number(exponent) - fraction.length;
-		return new YamlNumber(source, decimalExponent < 0
-			? normalizeRational(digits, 10n ** BigInt(-decimalExponent))
-			: _toCanonicalInteger(digits * 10n ** BigInt(decimalExponent)));
+		const value = _createDecimal(sign === '-', integer, fraction, exponent);
+		if (value === undefined) {
+			throw new UnsupportedYamlError(`The exponent of the number ${source} is out of range`);
+		}
+		return new YamlNumber(source, value);
 	},
 	identify: () => false,
 });

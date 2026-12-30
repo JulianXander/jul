@@ -1753,9 +1753,42 @@ export function _parseJson(json: string): JsonValue | Error {
 	}
 	const endIndex = parseJsonWhiteSpace(json, result.endIndex);
 	if (endIndex < json.length) {
-		return new Error(`Invalid JSON. Unexpected extra charcter ${json[endIndex]} after parsed value at position ${endIndex}`);
+		return createJsonError(json, endIndex, `Unexpected extra character ${getJsonCharacter(json, endIndex)}`, ' after parsed value');
 	}
 	return result.parsed;
+}
+
+/** Eine Position zählt Zeichen, keine UTF-16-Einheiten, damit der Text des Fehlers für jedes Ziel gleich ist. */
+function createJsonError(json: string, index: number, problem: string, context = ''): Error {
+	const position = Array.from(json.substring(0, index)).length;
+	return new Error(`Invalid JSON. ${problem} at position ${position}${context}.`);
+}
+
+function createJsonCharacterError(json: string, index: number, context?: string): Error {
+	return createJsonError(json, index, `Unexpected character ${getJsonCharacter(json, index)}`, context);
+}
+
+function getJsonCharacter(json: string, index: number): string {
+	return String.fromCodePoint(json.codePointAt(index)!);
+}
+
+/** So weit reicht der Exponent einer Dezimalzahl in Daten, in beide Richtungen. Ohne Grenze füllt eine kurze Zahl den ganzen Speicher. */
+const maxDecimalExponent = 10_000;
+
+/** Der exakte Wert von integer.fraction * 10^exponent. undefined: Der Exponent ist zu groß. */
+export function _createDecimal(isNegative: boolean, integer: string, fraction: string, exponent: string): RuntimeRational | undefined {
+	const writtenExponent = Number(exponent);
+	if (Math.abs(writtenExponent) > maxDecimalExponent) {
+		return undefined;
+	}
+	const magnitude = BigInt(integer + fraction);
+	const digits = isNegative
+		? -magnitude
+		: magnitude;
+	const decimalExponent = writtenExponent - fraction.length;
+	return decimalExponent < 0
+		? normalizeRational(digits, 10n ** BigInt(-decimalExponent))
+		: _toCanonicalInteger(digits * 10n ** BigInt(decimalExponent));
 }
 
 function parseJsonValue(json: string, startIndex: number): ParserResult<JsonValue> {
@@ -1786,22 +1819,13 @@ function parseJsonValue(json: string, startIndex: number): ParserResult<JsonValu
 				: index;
 			const match = numberRegex.exec(json);
 			if (!match) {
-				return new Error(`Invalid JSON. Failed to parse number at position ${index}`);
+				return createJsonError(json, index, 'Failed to parse number');
 			}
-			const integerString = (isNegative ? '-' : '') + match.groups!.integer!;
-			const fractionString = match.groups!.fraction;
-			const numerator = BigInt(integerString + (fractionString ?? ''));
-			const exponentString = match.groups!.exponent;
-			const fractionExponent = fractionString
-				? BigInt('-' + fractionString.length)
-				: 0n;
-			const exponent = exponentString
-				? BigInt(exponentString)
-				: 0n;
-			const combinedExponent = fractionExponent + exponent;
-			const numberValue: RuntimeRational = combinedExponent < 0
-				? normalizeRational(numerator, 10n ** (-1n * combinedExponent))
-				: _toCanonicalInteger(numerator * 10n ** combinedExponent);
+			const { integer, fraction = '', exponent = '0' } = match.groups!;
+			const numberValue = _createDecimal(isNegative, integer!, fraction, exponent);
+			if (numberValue === undefined) {
+				return createJsonError(json, index, 'Exponent out of range');
+			}
 			return {
 				parsed: numberValue,
 				endIndex: numberRegex.lastIndex,
@@ -1838,7 +1862,7 @@ function parseJsonValue(json: string, startIndex: number): ParserResult<JsonValu
 								endIndex: index + 1,
 							};
 						default:
-							return new Error(`Invalid JSON. Unexpected character ${arrayCharacter} at position ${index} while parsing array.`);
+							return createJsonCharacterError(json, index, ' while parsing array');
 					}
 				}
 				else {
@@ -1885,12 +1909,12 @@ function parseJsonValue(json: string, startIndex: number): ParserResult<JsonValu
 								endIndex: index + 1,
 							};
 						default:
-							return new Error(`Invalid JSON. Unexpected character ${objectCharacter} at position ${index} while parsing object.`);
+							return createJsonCharacterError(json, index, ' while parsing object');
 					}
 				}
 				else {
 					if (objectCharacter !== '"') {
-						return new Error(`Invalid JSON. Unexpected character ${objectCharacter} at position ${index} while parsing object key.`);
+						return createJsonCharacterError(json, index, ' while parsing object key');
 					}
 					const keyResult = parseJsonString(json, index + 1);
 					if (keyResult instanceof Error) {
@@ -1900,9 +1924,8 @@ function parseJsonValue(json: string, startIndex: number): ParserResult<JsonValu
 					if (colonIndex === json.length) {
 						break;
 					}
-					const colonCharacter = json[colonIndex];
-					if (colonCharacter !== ':') {
-						return new Error(`Invalid JSON. Unexpected character ${colonCharacter} at position ${colonIndex} while parsing colon.`);
+					if (json[colonIndex] !== ':') {
+						return createJsonCharacterError(json, colonIndex, ' while parsing colon');
 					}
 					const valueResult = parseJsonValue(json, colonIndex + 1);
 					if (valueResult instanceof Error) {
@@ -1920,7 +1943,9 @@ function parseJsonValue(json: string, startIndex: number): ParserResult<JsonValu
 			return new Error('Invalid JSON. Object not terminated.');
 		}
 		default:
-			return new Error(`Invalid JSON. Unexpected character ${character} at position ${index}`);
+			return character === undefined
+				? new Error('Invalid JSON. Unexpected end.')
+				: createJsonCharacterError(json, index);
 	}
 }
 
@@ -1934,7 +1959,7 @@ function parseJsonWhiteSpace(json: string, startIndex: number): number {
 function parseJsonToken(json: string, startIndex: number, token: string, value: any): ParserResult<any> {
 	const endIndex = startIndex + token.length;
 	if (json.substring(startIndex, endIndex) !== token) {
-		return new Error(`Inavlid JSON. Failed to parse value ${token} at position ${startIndex}`);
+		return createJsonError(json, startIndex, `Failed to parse value ${token}`);
 	}
 	return {
 		parsed: value,
@@ -1988,13 +2013,12 @@ function parseJsonString(json: string, startIndex: number): ParserResult<string>
 						break;
 					case 'u':
 						index++;
+						const hexCharacters = /^[0-9a-fA-F]*/.exec(json.substring(index, index + 4))![0];
 						const hexEndIndex = index + 4;
-						if (hexEndIndex >= json.length) {
-							return new Error('Invalid JSON. String not terminated.');
-						}
-						const hexCharacters = json.substring(index, hexEndIndex);
-						if (!/[0-9a-fA-F]{4}/.test(hexCharacters)) {
-							return new Error(`Invalid JSON. Invalid hex code at position ${index}.`);
+						if (hexCharacters.length < 4) {
+							return index + hexCharacters.length === json.length
+								? new Error('Invalid JSON. String not terminated.')
+								: createJsonError(json, index, 'Invalid hex code');
 						}
 						const unit = parseInt(hexCharacters, 16);
 						index = hexEndIndex - 1;
@@ -2005,25 +2029,25 @@ function parseJsonString(json: string, startIndex: number): ParserResult<string>
 								? parseInt(lowHalf[1]!, 16)
 								: 0;
 							if (!isLowSurrogate(lowUnit)) {
-								return new Error(`Invalid JSON. Half of a surrogate pair at position ${hexEndIndex - 4}.`);
+								return createJsonError(json, hexEndIndex - 4, 'Half of a surrogate pair');
 							}
 							stringValue += String.fromCharCode(unit, lowUnit);
 							index += 6;
 							break;
 						}
 						if (isLowSurrogate(unit)) {
-							return new Error(`Invalid JSON. Half of a surrogate pair at position ${hexEndIndex - 4}.`);
+							return createJsonError(json, hexEndIndex - 4, 'Half of a surrogate pair');
 						}
 						stringValue += String.fromCharCode(unit);
 						break;
 					default:
-						return new Error(`Invalid JSON. Invalid escape sequence \\${escapedCharacter} at position ${index - 1}.`);
+						return createJsonError(json, index - 1, `Invalid escape sequence \\${getJsonCharacter(json, index)}`);
 				}
 				chunkStartIndex = index + 1;
 				break;
 			default:
 				if (stringCharacter! < ' ') {
-					return new Error(`Invalid JSON. Unescaped control character U+${stringCharacter!.charCodeAt(0).toString(16).padStart(4, '0')} at position ${index}.`);
+					return createJsonError(json, index, `Unescaped control character U+${stringCharacter!.charCodeAt(0).toString(16).padStart(4, '0')}`);
 				}
 				break;
 		}

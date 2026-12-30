@@ -49,6 +49,8 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 	compareOrdinal: ([first, second]) => ({ c: `jul_compare_ordinal(${textToC(first)}, ${textToC(second)})`, representation: 'text' }),
 	parseFloat: ([text]) => ({ c: `jul_parse_float(${textToC(text)})`, representation: 'tagged' }),
 	parseInteger: ([text]) => ({ c: `jul_parse_integer(${textToC(text)})`, representation: 'tagged' }),
+	parseJson: ([json]) => ({ c: `jul_parse_json(${textToC(json)})`, representation: 'tagged' }),
+	toJson: ([value]) => ({ c: `jul_to_json(${taggedToC(value)})`, representation: 'text' }),
 	combineTexts: ([texts, separator]) => ({ c: `jul_combine_texts(${taggedToC(texts)}, ${taggedToC(separator)})`, representation: 'text' }),
 	//#endregion Text
 	//#region List

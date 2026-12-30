@@ -1096,3 +1096,7 @@
 2026-12-30 14:27:13	3d4aab4a+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1844.78	1976.85	1976.85	Datendateien: ein geparster Wert für alle Backends, YAML exakt
 2026-12-30 14:27:13	3d4aab4a+	-	ADV-DEV-56627	yugioh	parse	10	127.98	131.92	131.92	Datendateien: ein geparster Wert für alle Backends, YAML exakt
 2026-12-30 14:27:13	3d4aab4a+	-	ADV-DEV-56627	yugioh	emit	10	125.76	134.52	134.52	Datendateien: ein geparster Wert für alle Backends, YAML exakt
+2026-12-30 15:06:31	a824898f+	-	ADV-DEV-56627	yugioh	parse+check	1	37416.86	37416.86	37416.86	parseJson: Grenze für Exponenten, Fehlerpositionen in Zeichen
+2026-12-30 15:06:31	a824898f+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	2067.72	2205.42	2205.42	parseJson: Grenze für Exponenten, Fehlerpositionen in Zeichen
+2026-12-30 15:06:31	a824898f+	-	ADV-DEV-56627	yugioh	parse	10	132.49	139.31	139.31	parseJson: Grenze für Exponenten, Fehlerpositionen in Zeichen
+2026-12-30 15:06:31	a824898f+	-	ADV-DEV-56627	yugioh	emit	10	141.04	173.63	173.63	parseJson: Grenze für Exponenten, Fehlerpositionen in Zeichen

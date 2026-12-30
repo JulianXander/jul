@@ -10,6 +10,14 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Zahlen in Daten: Exponent bis 10000 (30.12.2026)
+
+- **Angenommen** (umgesetzt, `_createDecimal` in `runtime.ts`, `jul_read_json_number` in `runtime.c`). `parseJson` und der Import von JSON und
+  YAML lesen Zahlen exakt. `1e999999999` sind elf Zeichen und eine Milliarde Ziffern, ein Text von außen konnte das Programm so beenden.
+  Ein Exponent über 10000 oder unter -10000 ist deshalb ein `Error`. Float reicht nur bis 308, echte Daten liegen weit darunter.
+  Ausgeschriebene Ziffern sind nicht begrenzt, sonst wäre `parseJson(toJson(x))` nicht immer `x`.
+- **Fehlertexte von `parseJson` zählen Zeichen,** keine UTF-16-Einheiten. So sind sie für jedes Ziel gleich.
+
 ## Datendateien: ein geparster Wert für alle Ziele (30.12.2026)
 
 - **Angenommen** (umgesetzt, `parser/yaml-parser.ts`, `emitter/js/js-text.ts`, `emitter/c/data-to-c.ts`). Der Parser liest JSON und YAML in

@@ -50,3 +50,27 @@ static JulEmpty printTwice(JulText *text) {
 	jul_log(1, &value);
 	return jul_log(1, &value);
 }
+
+static JulValue runCounter(JulFunction *self, int64_t count, const JulValue *arguments) {
+	(void)count;
+	(void)arguments;
+	JulValue *current = jul_get_state(self);
+	JulValue result = jul_retain_tagged(*current);
+	jul_assign_tagged(current, jul_add(result, jul_tag_integer(1)));
+	return result;
+}
+
+static void freeCounter(void *state) {
+	jul_release_tagged(*(JulValue *)state);
+	free(state);
+}
+
+static JulFunction *createCounter(JulValue start) {
+	JulValue *state = jul_allocate_bytes(sizeof(JulValue));
+	*state = jul_retain_tagged(start);
+	return jul_create_stateful_function(runCounter, state, freeCounter);
+}
+
+static JulValue getArgument(JulValue index) {
+	return jul_get_program_argument(jul_clamp_integer(index));
+}

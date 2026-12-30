@@ -1023,6 +1023,31 @@ describe('parseJson bei ungültigem JSON', () => {
 		expectJsonError('"\\q"');
 		expectJsonError('"\n"');
 	});
+	it('ein unbekanntes Escape meldet seinen Backslash', () => {
+		expectJsonErrorMessage('"a\\q"', 'Invalid JSON. Invalid escape sequence \\q at position 2.');
+	});
+	it('das Ende des Texts anstelle eines Werts', () => {
+		expectJsonErrorMessage('', 'Invalid JSON. Unexpected end.');
+		expectJsonErrorMessage('[1, ', 'Invalid JSON. Unexpected end.');
+		expectJsonErrorMessage('{"a":', 'Invalid JSON. Unexpected end.');
+	});
+	it('eine Position zählt Zeichen, auch jenseits von U+FFFF', () => {
+		expectJsonErrorMessage('"😀" 😀', 'Invalid JSON. Unexpected extra character 😀 at position 4 after parsed value.');
+		expectJsonErrorMessage('["😀" 1]', 'Invalid JSON. Unexpected character 1 at position 5 while parsing array.');
+	});
+	it('ein zu großer Exponent', () => {
+		expectJsonErrorMessage('1e999999999999', 'Invalid JSON. Exponent out of range at position 0.');
+		expectJsonErrorMessage('[0e-10001]', 'Invalid JSON. Exponent out of range at position 1.');
+	});
+	it('_createDecimal rechnet exakt', () => {
+		expect(runtime._createDecimal(true, '1', '50', '1')).to.equal(-15);
+		expect(runtime._createDecimal(false, '1', '5', '0')).to.deep.equal(fraction(3, 2));
+		expect(runtime._createDecimal(false, '1', '', '10001')).to.equal(undefined);
+	});
+	it('der größte Exponent wird gelesen', () => {
+		expect(parseJson('1e10000')).to.equal(10n ** 10000n);
+		expect(toJson(parseJson('10e-00010000') as any)).to.equal(`0.${'0'.repeat(9998)}1`);
+	});
 	it('jedes Escape wird gelesen', () => {
 		expect(parseJson('"\\"\\\\\\/\\b\\f\\n\\r\\t\\u00e4"')).to.equal('"\\/\b\f\n\r\tä');
 	});

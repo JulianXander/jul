@@ -1,0 +1,28 @@
+# JSON lesen und schreiben
+card = [name = §Blauäugiger "Drache"§ attack = 3000 tags = [§a§ §b§] owner = [] isNew = true]
+log(toJson(card))
+log(toJson([1 9007199254740993 -5 1/2 -1/40 0.125]))
+log(toJson(§Zeile\§))
+log(toJson([]))
+log(toJson([b = [d = 1 c = 2] a = [[] false]]))
+
+readAttack = (json: Text) =>
+	parsed = parseJson(json)
+	parsed ?
+		[Error] => parsed/message
+		[Dictionary(JsonValue)] =>
+			attack = parsed/attack
+			attack ?
+				[Integer] => add(attack 1)
+				() => §kein Angriffswert§
+		() => §kein Objekt§
+log(readAttack(toJson(card)))
+log(readAttack(§{"attack":0.5}§))
+log(readAttack(§[1,2.50,1e3,12e-1]§))
+log(readAttack(§{"attack":1§))
+log(readAttack(§{"attack":1}x§))
+log(readAttack(§§))
+
+log(parseJson(§[1,2.50,1e3,12e-1,null,true]§))
+log(parseJson(§{"b":{"c":[]},"a":"x","b":2}§))
+log(equal(parseJson(toJson(card)) card))
