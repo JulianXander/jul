@@ -70,6 +70,34 @@ geändert hat. Dafür findet er in unverändertem Code nichts Neues mehr, das ü
 - **Eine grüne Suite reicht nicht.** Eine Änderung an der Meldung für fehlende Felder ließ alle Tests grün und erzeugte in
   yugioh zwölf falsche Fehler: Nachgeschlagen wurde auf dem rohen Typ, entschieden am aufgelösten.
 
+## Fehlerprotokoll
+
+[bug-log.tsv](bug-log.tsv) hat eine Zeile je behobenem Fehler, mit Tabs getrennt. Es soll zeigen, was Fehler findet und
+was sie hätte finden müssen. Eingetragen werden Fehler, die schon committet waren, keine aus der laufenden Arbeit. Die
+Zeile kommt in den Commit mit dem Fix.
+
+- **commit:** `-` heißt: derselbe Commit wie die Zeile (`git blame`). Nur Nachträge nennen einen Hash.
+- **bereich:** `parser`, `checker`, `emitter` (auch `lowering/`), `runtime`, `cli` (auch `project/`), `language-server`,
+  `extension`, `werkzeuge`
+- **fund:** was den Fehler gefunden hat. `typecheck`, `suite`, `properties`, `soundness`, `fuzzer`, `mutation`, `gate` (ein
+  anderes Gate oder dessen Einführung), `vergleich` (`compare-emitted`, `compare-native`, LSP-Snapshot), `review` (gezieltes Durchsehen, auch
+  ein Audit), `projekt` (`jul-examples`, yugioh), `nutzer`, `zufall` (beim Bauen von etwas anderem). `unbekannt` gibt es
+  nur bei Nachträgen.
+- **auswirkung:** `fehlt-meldung` (falscher Code geht durch), `falscher-fehler` (richtiger Code wird abgelehnt),
+  `falscher-typ`, `falsche-meldung` (Fehler zu Recht, Text falsch), `falsches-ergebnis`, `ungueltiges-js`, `absturz`, `hang`,
+  `langsam`, `position`, `bedienung`
+- **fehler, ursache, luecke, massnahme:** kurzer Text, `-` wenn nichts zu sagen ist. `luecke` sagt, warum das Testnetz den
+  Fehler nicht früher fand, `massnahme`, was die Klasse künftig abfängt.
+
+**Auswerten**, etwa alle 25 neuen Zeilen:
+
+- **Viele Funde durch `zufall`, `nutzer` oder `projekt` in einem Bereich:** Dort fehlt ein Generator oder eine Prüfung.
+- **Dieselbe Ursache mehrfach:** Kandidat für einen TS-Typ oder eine eigene Regel wie `check-ternary`.
+- **Ein Werkzeug findet lange nichts:** Sein Generator ist womöglich ausgeschöpft.
+
+Die Zahl der Fehler je Bereich allein sagt wenig: Wo viel geändert und viel gesucht wird, findet sich auch viel. Die Zeilen
+bis 30.12.2026 sind aus Commits nachgetragen und nicht vollständig.
+
 ## Überlebende Mutanten lesen
 
 Ein Mutant, den kein Test bemerkt, ist eine Frage und noch keine Lücke:

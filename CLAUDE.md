@@ -259,6 +259,9 @@ sind, steht in `jul-compiler/docs/testnetz.md`.
   machen (TS-Typ, Datenmodell, Modulgrenze), automatisch finden (Generator, Property-Test, Fuzzer, Gate),
   sonst die Lücke in `docs/testnetz.md` eintragen. Gegenprobe: Die neue Prüfung findet den Fehler am
   ungefixten Stand. Ist die Maßnahme größer als der Fix, kommt sie in die TODO und in den Bericht.
+- **Fehlerprotokoll:** Jeder behobene Fehler, der schon committet war, bekommt im Commit mit dem Fix eine Zeile in
+  `jul-compiler/docs/bug-log.tsv`, auch wenn ein Werkzeug ihn fand. Spalten und erlaubte Werte stehen in
+  `docs/testnetz.md` unter „Fehlerprotokoll“.
 - **Gates:** In der Suite laufen zwei deterministische Gates, der Checker-Snapshot und das Zähler-Gate
   (`checker-snapshot.test.ts`). Eine neu geschriebene Baseline ist anzusehen, nicht blind zu übernehmen.
   Benches, Fuzzer, Mutationstest und `properties` sind kein Gate.
@@ -297,7 +300,7 @@ nach `jul-compiler/TODO`, dann wird er gelöscht. Was er über einzelne Dateien 
 steht im Code und veraltet als Doku still. Als eigenes Dokument in `jul-compiler/docs/` bleibt nur,
 was der Code an keiner einzelnen Stelle zeigt: eine Invariante oder ein Konzept, auf das sich viele
 Stellen verlassen (wie `integer-darstellung.md` oder `testnetz.md`). Direkt in `jul-compiler/docs/` liegen damit nur
-`design-principles.md`, `naming.md`, `entscheidungen.md`, `architektur.md`, `sprachvergleich.md` und solche Dokumente.
+`design-principles.md`, `naming.md`, `entscheidungen.md`, `architektur.md`, `sprachvergleich.md`, `bug-log.tsv` und solche Dokumente.
 
 `jul-compiler/docs/architektur.md` beschreibt den Aufbau des Compilers auf der Ebene von Ordnern,
 Pipeline, Datenstrukturen und Modulgrenzen, ohne einzelne Funktionen. Wer davon etwas ändert (Ordner

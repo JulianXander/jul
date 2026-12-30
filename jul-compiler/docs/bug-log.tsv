@@ -1,0 +1,84 @@
+datum	commit	bereich	fund	auswirkung	fehler	ursache	luecke	massnahme
+2026-12-27	344b7a08	checker	unbekannt	falscher-fehler	x.f() gegen (a: TypeOf(x)) meldet einen Fehler	Empfänger eines Aufrufs nicht roh gelesen	-	-
+2026-12-27	344b7a08	checker	unbekannt	fehlt-meldung	t$.push(v) mit dem Werttyp eines anderen Streams geht still durch	Empfänger eines Aufrufs nicht roh gelesen	-	-
+2026-12-27	4362d8a9	checker	properties	falscher-typ	Sammelzeile: mehrere Fehler in And, Or, Records und Float	-	Gesetze der Typalgebra waren nicht geprüft	Gesetze der Typalgebra als Property-Tests
+2026-12-27	a0a79725	checker	unbekannt	falscher-fehler	[Integer]-Zweig über einem Float gilt als unerreichbar	Integer und Float galten als disjunkt	-	-
+2026-12-27	a0a79725	runtime	unbekannt	falsches-ergebnis	_isInteger nimmt eine number über dem sicheren Bereich an	-	-	-
+2026-12-27	a0a79725	checker	unbekannt	falscher-typ	Record mit einem Pflichtfeld vom Typ Never ist nicht Never	-	-	-
+2026-12-27	a0a79725	checker	fuzzer	absturz	Endlosrekursion der Reinheitsprüfung bei rekursiven Records	-	-	-
+2026-12-27	a0a79725	parser	fuzzer	position	Fehler und Knoten am Dateiende liegen außerhalb der Datei	-	-	-
+2026-12-27	2d54b00d	checker	unbekannt	fehlt-meldung	TypeOf(p)/1 lässt jeden Wert zu	wurde still zu Invalid	-	-
+2026-12-27	a14c8d07	checker	unbekannt	falscher-fehler	JUL5050 bei zwei gleich gebauten, sehr tief verschachtelten Typen	Tiefenbremse lieferte „passt nicht“ statt „nicht entschieden“	-	-
+2026-12-27	09e3574a	checker	unbekannt	fehlt-meldung	falscher Längenbeweis zwischen zwei Ergebnissen	Identität am Typ-Platzhalter statt am Wert	-	-
+2026-12-27	09e3574a	checker	unbekannt	falscher-fehler	JUL5050 bei mapDictionary auf dem Ergebnis eines Parameters	Identität am Typ-Platzhalter statt am Wert	-	-
+2026-12-27	245ade65	checker	projekt	falscher-fehler	JUL5010 in jul-examples/dynamic-form beim Aufruf über einen Platzhalter	Rückgabetyp des Arguments ging verloren	-	-
+2026-12-27	bf1e5ecc	checker	mutation	falsches-ergebnis	Constant Folding verwechselt Aufrufe mit verschiedenen Funktionen, Typen oder Brüchen	-	kein Test für die Stelle	Beispieltest
+2026-12-27	bf1e5ecc	checker	mutation	falscher-typ	slice auf einem Tupel mit offener Grenze liefert dessen Elemente statt einer Liste	-	kein Test für die Stelle	Beispieltest
+2026-12-27	bf1e5ecc	runtime	mutation	falsches-ergebnis	flatMergeMap$ verliert Werte der älteren inneren Streams	-	kein Test für die Stelle	Beispieltest
+2026-12-27	9cd908aa	checker	unbekannt	falscher-typ	optionales Feld wird beim Spread eines Parameters zum Pflichtfeld	-	-	-
+2026-12-27	9cd908aa	werkzeuge	unbekannt	bedienung	bench-runtime läuft nicht mehr	-	Fixtures liefen nur im Bench	Fixtures laufen in der Suite (30bb29b3)
+2026-12-27	0a5d2c3a	runtime	unbekannt	langsam	flatMergeMap$ hält beendete innere Streams fest und fragt sie weiter ab	-	-	Fixture streams.jul im Runtime-Bench
+2026-12-27	30bb29b3	checker	mutation	falsche-meldung	ein doppelt benanntes Argument meldet zusätzlich eine falsche Reihenfolge	-	kein Test für die Stelle	Beispieltest
+2026-12-27	75557bd8	emitter	unbekannt	fehlt-meldung	jul test prüft assume still nicht, wenn der Zieltyp einen Wert eines Parameters nennt	-	-	-
+2026-12-28	884307c4	runtime	soundness	falsches-ergebnis	slice zählt vom Ende statt am Rand zu klemmen	-	-	-
+2026-12-28	884307c4	checker	soundness	fehlt-meldung	Spread, der nicht zur Kollektion passt, ist still Any	-	-	JUL5005
+2026-12-28	884307c4	runtime	soundness	falsches-ergebnis	splitText auf leerem Text liefert nicht ['']	-	-	-
+2026-12-28	884307c4	runtime	soundness	falsches-ergebnis	setField verliert leere Felder	-	-	-
+2026-12-28	884307c4	checker	soundness	fehlt-meldung	Tupel verschiedener Länge passen zueinander	-	-	-
+2026-12-28	884307c4	checker	soundness	falscher-typ	KeyOf falsch bei Unions, optionalen Feldern und möglichem Empty	-	-	-
+2026-12-28	884307c4	checker	soundness	falscher-typ	Mindestlänge über 0, obwohl die Liste leer sein kann	-	-	-
+2026-12-28	884307c4	checker	soundness	fehlt-meldung	ganzzahliger Float gilt als bewiesener Index	-	-	-
+2026-12-28	884307c4	checker	soundness	falsches-ergebnis	Constant Folding faltet Records mit optionalen Feldern	-	-	-
+2026-12-28	884307c4	checker	soundness	falsches-ergebnis	Constant Folding faltet equal auf gleichen Objekten	-	-	-
+2026-12-28	becc2450	checker	properties	falscher-typ	Not(Not(X)), Not(Any) und Not(Never) werden nicht vereinfacht	-	fester Seed in der Suite	npm run properties mit neuen Seeds
+2026-12-28	becc2450	checker	properties	falscher-typ	ein Bereich mit genau einer ganzen Zahl ist nicht diese Zahl	-	fester Seed in der Suite	npm run properties mit neuen Seeds
+2026-12-28	becc2450	checker	properties	falscher-typ	Or(A Not(B)) ist nicht Any, wenn B in A liegt	-	fester Seed in der Suite	npm run properties mit neuen Seeds
+2026-12-28	becc2450	checker	properties	falscher-typ	And aus zwei Unions hängt von der Reihenfolge ab	-	fester Seed in der Suite	npm run properties mit neuen Seeds
+2026-12-28	becc2450	checker	properties	falscher-typ	Parameter gegen ein Not nur über seine Schranke geprüft	-	fester Seed in der Suite	npm run properties mit neuen Seeds
+2026-12-28	becc2450	checker	properties	falscher-typ	offene Kollektion ohne möglichen Wert liegt nicht in jedem Typ	-	fester Seed in der Suite	npm run properties mit neuen Seeds
+2026-12-28	becc2450	runtime	properties	hang	toJson hängt auf dem Ergebnis von divide mit Nenner 0, beim Constant Folding auch der Checker	-	-	-
+2026-12-28	2b9c0c9b	checker	unbekannt	falscher-fehler	ein And passt nicht zu Not(B), wenn erst alle Teile zusammen B ausschließen	-	-	-
+2026-12-28	ed21bdb4	checker	review	falscher-typ	Feld eines Dictionary(X) hat den Typ X, obwohl es fehlen kann	-	-	-
+2026-12-28	ed21bdb4	checker	review	falscher-typ	GreaterInteger(n) bei n mit mehreren möglichen Werten falsch genähert	-	-	-
+2026-12-28	ed21bdb4	checker	review	falscher-typ	Spread von Never ergibt nicht Never	-	-	-
+2026-12-28	d5134a34	checker	unbekannt	falscher-typ	Verzweigung über Any ohne Auffangzweig: der Error fehlt im Typ	Any galt als abgedeckt	-	JUL5158
+2026-12-28	bb946ad6	emitter	unbekannt	falsches-ergebnis	Rest ohne übrige Argumente ist ein leeres Array statt Empty	-	Generator ohne Rest-Parameter	Soundness-Generator erzeugt Rest-Parameter (2ed0e769)
+2026-12-28	bb946ad6	checker	unbekannt	falscher-typ	Typfunktion mit benannten Argumenten ergibt Any	-	Generator ohne benannte Argumente	Soundness-Generator erzeugt benannte Argumente (2ed0e769)
+2026-12-28	4ca8fe76	checker	unbekannt	falscher-typ	Spread im Aufruf gibt Parametern nicht das Element an ihrer Stelle	-	-	-
+2026-12-28	5a6becbb	checker	fuzzer	absturz	Stapelüberlauf bei einem Parameter mit sich selbst als Typ	Schranke verweist auf sich selbst	-	JUL3202
+2026-12-28	f8771362	emitter	zufall	absturz	(T: Type x: T) => x wirft beim Laden „T is not defined“	Parametertyp außerhalb des Gültigkeitsbereichs emittiert	Generator schreibt keine generischen Parametertypen	Namensprüfung des erzeugten JS (f0ad47ff)
+2026-12-28	f0ad47ff	emitter	gate	ungueltiges-js	Destructuring als Ergebnis eines Rumpfs erzeugt return let a	Checker gab still Any	erzeugtes JS wurde nicht geprüft	JUL3207, Prüfung des erzeugten JS in Suite und Fuzzer
+2026-12-28	f0ad47ff	emitter	gate	falsches-ergebnis	import im Rumpf einer Funktion wird im JS zu undefined	Checker meldete den Fall nicht	erzeugtes JS wurde nicht geprüft	der Checker meldet den Fall
+2026-12-28	11d3bf5f	checker	review	falscher-typ	Or und And hängen bei unbekannten Teilen von der Reihenfolge ab	-	-	-
+2026-12-28	c5c23aa3	checker	review	falscher-fehler	xs/1 passt nicht auf TypeOf(xs)/ElementType	-	-	-
+2026-12-28	c98b8842	checker	review	langsam	ab Typ-Id 2^26 schalten sich Caches ab	Ids wachsen im Language Server ohne Ende	-	Grenze entfällt
+2026-12-28	199673f0	checker	review	langsam	Duplikate einer Union werden paarweise gesucht	quadratisch	kein Zähler	Zähler typeComparisons im Zähler-Gate
+2026-12-28	08e7da01	runtime	unbekannt	falsches-ergebnis	1n aus JavaScript gilt als Integer	-	-	-
+2026-12-28	ab9b3ee7	runtime	gate	absturz	Regex als Typ ist im JS nicht definiert	-	Runtime-Funktionen ohne Test	Gate Runtime-Abdeckung
+2026-12-28	ab9b3ee7	runtime	gate	falsches-ergebnis	Date als Typ trifft den Konstruktor aus JS	-	Runtime-Funktionen ohne Test	Gate Runtime-Abdeckung
+2026-12-28	ab9b3ee7	runtime	gate	falsches-ergebnis	Date, Regex, Blob und Stream gelten als Dictionary	-	Runtime-Funktionen ohne Test	Gate Runtime-Abdeckung
+2026-12-28	ab9b3ee7	runtime	gate	falsches-ergebnis	getField liefert geerbte JS-Eigenschaften	-	Runtime-Funktionen ohne Test	Gate Runtime-Abdeckung
+2026-12-28	ab9b3ee7	runtime	gate	falsches-ergebnis	__proto__ ist kein gewöhnlicher Schlüssel	-	Runtime-Funktionen ohne Test	Gate Runtime-Abdeckung
+2026-12-28	ab9b3ee7	runtime	gate	falsches-ergebnis	ElementAt, LengthOf und WithElementAt erkennen Tupel, Empty und rekursive Typen nicht	-	Runtime-Funktionen ohne Test	Gate Runtime-Abdeckung
+2026-12-28	ab9b3ee7	runtime	gate	absturz	null gegen Type wirft	-	Runtime-Funktionen ohne Test	Gate Runtime-Abdeckung
+2026-12-28	ab9b3ee7	runtime	gate	bedienung	Parameternamen von toList und combine$ weichen von der core-lib ab	-	Namen wurden nicht verglichen	Gate Runtime-Abdeckung
+2026-12-28	c8db964b	checker	properties	falscher-typ	Or mit einem Float-Bereich hängt von der Reihenfolge ab	-	-	-
+2026-12-29	01f08f83	runtime	unbekannt	falsches-ergebnis	equal hält verschiedene Objekte fremder Klassen (Map, URL) für gleich	Folge von ab44e173	-	-
+2026-12-29	a7bfa896	checker	review	falscher-typ	vorläufige Ergebnisse der Typalgebra werden gemerkt	Vermerk von Hand an über 20 Stellen	kein Test vergleicht Cache und Neuberechnung	result-cache.ts, Cache-Prüfung in der Suite
+2026-12-29	a7bfa896	checker	unbekannt	falscher-typ	unentscheidbarer Kopf ohne Auffangzweig: der Error fehlt im Typ	Unentscheidbares galt als abgedeckt	-	-
+2026-12-29	c377d895	werkzeuge	fuzzer	falsche-meldung	Fuzzer meldet einen Hang, den es nicht gibt	Startzeit des Workers zählte zum Timeout	-	-
+2026-12-29	8c84788c	emitter	fuzzer	ungueltiges-js	true und false als Name einer Definition	-	-	-
+2026-12-29	bd25b3c7	emitter	unbekannt	falsches-ergebnis	_ = mit Funktionsliteral oder Import bindet einen Namen	-	-	-
+2026-12-29	0a8557e8	emitter	unbekannt	falsches-ergebnis	${ im Text wird im JS ausgewertet	Escaping fehlt	Generator ohne Sonderzeichen in Texten	Soundness-Generator, Property-Test für Texte als JS-Literal
+2026-12-29	0a8557e8	emitter	unbekannt	ungueltiges-js	reservierte JS-Namen als Feld	-	Generator ohne reservierte Namen als Feld	Soundness-Generator
+2026-12-29	0a8557e8	emitter	unbekannt	absturz	Destructuring von Empty	-	Generator ohne Destructuring	Soundness-Generator
+2026-12-29	0a8557e8	parser	unbekannt	falsche-meldung	Funktion ohne Rumpf neben einer Warnung	-	-	-
+2026-12-29	bf6c230f	emitter	unbekannt	falsches-ergebnis	die Liste von aggregate läuft nach dem Startwert	-	Reihenfolge wurde nicht geprüft	Property-Test für die Auswertungsreihenfolge
+2026-12-29	2f25c478	werkzeuge	unbekannt	bedienung	Migrationswerkzeuge lassen ohne --keep bzw. --shadow das erste Ziel weg	-	-	-
+2026-12-29	e40bb414	runtime	unbekannt	falsches-ergebnis	rationalToFloat bei großem Zähler oder Nenner ungenau	-	-	-
+2026-12-29	e5ea8447	checker	unbekannt	falscher-fehler	divide nach dem Zweig [0] bei einem Parameter mit einer Union als Typ	-	-	-
+2026-12-29	a9bac84b	extension	zufall	bedienung	Test Explorer findet die CLI unter Windows nicht mehr	CLI in einen anderen Ordner verschoben	Extension hat keine Tests	Pfad kommt aus bin in der package.json
+2026-12-30	08c2db4a	parser	unbekannt	position	Block am Dateiende endet hinter der letzten Zeile	-	nur Positionen von Fehlern geprüft	Tests und Fuzzer prüfen die Positionen aller Knoten
+2026-12-30	df22b18e	language-server	unbekannt	falscher-fehler	JUL3203 in TypeScript-Dateien	-	-	-
+2026-12-30	20263724	runtime	typecheck	falsche-meldung	parseJson nennt bei einer nicht geschlossenen Liste das falsche Zeichen	case fällt in den nächsten durch	Test prüfte nur, dass ein Fehler kommt	noFallthroughCasesInSwitch
+2026-12-30	20263724	runtime	review	falsche-meldung	parseJson nennt bei fehlendem Doppelpunkt das Zeichen des Schlüssels	falsche Variable in der Meldung	Test prüfte nur, dass ein Fehler kommt	Beispieltest mit Meldung
