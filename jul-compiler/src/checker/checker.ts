@@ -1024,17 +1024,20 @@ export function joinReceiver(
 	if (!receiverType) {
 		return rawArgsType;
 	}
+	const receiverTuple = createCompileTimeTupleType([receiverType]);
 	const argsType = resolveAlias(rawArgsType);
+	// Ohne möglichen Wert für den Empfänger oder ein Argument gibt es keine Argumentkollektion.
+	if (receiverTuple.julType === 'never'
+		|| argsType.julType === 'never') {
+		return builtinNever;
+	}
 	switch (argsType.julType) {
 		case 'empty':
-			return createCompileTimeTupleType([receiverType]);
+			return receiverTuple;
 		case 'tuple':
 			return createCompileTimeTupleType([receiverType, ...argsType.ElementTypes]);
-		// Ohne möglichen Wert für ein Argument gibt es auch mit Empfänger keine Argumentkollektion.
-		case 'never':
-			return argsType;
 		default:
-			return createCompileTimeConcatType([createCompileTimeTupleType([receiverType]), rawArgsType]);
+			return createCompileTimeConcatType([receiverTuple, rawArgsType]);
 	}
 }
 

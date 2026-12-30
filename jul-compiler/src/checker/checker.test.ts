@@ -3001,6 +3001,67 @@ a`, [ErrorCode.destructuringFieldTypeMismatch]);
 		expectResolvedReturnType('f = (p: Text) =>\n\tp ?\n\t\t[Integer] => [1 2].setElement(p 2)\n\t\t() => 1', '1', [ErrorCode.unreachableBranch]);
 	});
 
+	/** Der Typ von f, das g (ein einzelner Parameter) oder g2 (zwei) aufruft, beide liefern ihren Rest. */
+	const expectRest = reportAtCaller((f: string, typeString: string) => {
+		const parserResult = parseCode(`g = (s0: Integer ...rest: Or([] List(Integer))) => rest\ng2 = (s0: Integer s1: Integer ...rest: Or([] List(Integer))) => rest\nf = ${f}`, 'dummy.jul');
+		checkTypes(parserResult, {});
+		expect(parserResult.checked?.errors.map(error => error.code)).to.deep.equal([]);
+		const functionType = asFunctionType(getTypeInfo(parserResult.checkResult!, parserResult.checked?.expressions?.[2])?.type)!;
+		expect(typeToString(openWithBounds(functionType, functionType.ReturnType), 0, 1)).to.equal(typeString);
+	});
+
+	it('ein Rest-Parameter bekommt hinter einem Argument die ganze Liste eines Spreads', () => {
+		expectRest('(p: List(Integer)) => g(1 ...p)', 'List(Integer)');
+	});
+
+	it('ein Rest-Parameter bekommt seine Liste auch unter seinem Namen', () => {
+		expectRest('(p: List(Integer)) => g(s0 = 1 rest = p)', 'List(Integer)');
+	});
+
+	it('ein Rest-Parameter ist Empty, wenn ein Spread nur ein Element hat', () => {
+		expectRest('(p: List(Integer)) => g(...p)', 'Or(Empty List(Integer))');
+	});
+
+	it('ein Rest-Parameter bekommt die Positionen eines Tupels hinter den einzelnen Parametern', () => {
+		expectRest('(p: [Integer 2 3]) => g(...p)', '[2 3]');
+	});
+
+	it('ein Rest-Parameter bekommt je Tupel einer Union dessen Rest', () => {
+		expectRest('(p: Or([1 2] [1 3 4])) => g(...p)', 'Or([2] [3 4])');
+	});
+
+	it('ein Rest-Parameter bekommt hinter einem Empfänger die ganze Liste eines Spreads', () => {
+		expectRest('(p: List(Integer)) => 1.g(...p)', 'List(Integer)');
+	});
+
+	it('ein Rest-Parameter behält die überzähligen Argumente vor einem Spread', () => {
+		expectRest('(p: List(3)) => g(1 2 ...p)', 'List(Or(2 3))');
+	});
+
+	it('ein Rest-Parameter beginnt hinter Empfänger und Argument mit dem Spread', () => {
+		expectRest('(p: List(3)) => 1.g2(2 ...p)', 'List(3)');
+	});
+
+	it('ein Rest-Parameter beginnt im Spread, wenn davor Argumente fehlen', () => {
+		expectRest('(p: List(3)) => g2(1 ...p)', 'Or(Empty List(3))');
+	});
+
+	it('ein Rest-Parameter ist Empty, wenn der Spread genau die einzelnen Parameter füllt', () => {
+		expectRest('(p: [Integer]) => g(...p)', 'Empty');
+	});
+
+	it('ein Rest-Parameter kann hinter einem Spread unbekannter Länge jedes Element enthalten', () => {
+		expectRest('(p: List(3)) => g(...p 4)', 'Or(Empty List(Or(3 4)))');
+	});
+
+	it('ein Rest-Parameter bekommt den Rest einer verengten Liste', () => {
+		expectRest('(p: List(Integer)) =>\n\tp ?\n\t\t[[1]] => []\n\t\t() => g(...p)', 'Or(Empty List(Integer))');
+	});
+
+	it('ein Empfänger ohne möglichen Wert ist auch vor benannten Argumenten kein Fehler', () => {
+		expectErrorCodes('g = (a: Integer b: Integer) => a\nf = (p: Text) =>\n\tp ?\n\t\t[Integer] => p.g(b = 1)\n\t\t() => 1', [ErrorCode.unreachableBranch]);
+	});
+
 	it('ein Spread ohne möglichen Wert ist kein Fehler', () => {
 		expectErrorCodes('g = (a: Integer b: Integer) => a\nf = (p: Text) =>\n\tp ?\n\t\t[Integer] => g(1 ...[p])\n\t\t() => 1', [ErrorCode.unreachableBranch]);
 	});
@@ -3023,6 +3084,22 @@ a`, [ErrorCode.destructuringFieldTypeMismatch]);
 
 	it('ein Feld einer Union aus Record und Zahl mit Grenze ist ein Fehler', () => {
 		expectErrorCodes('f = (p: Or([a: Integer] GreaterInteger(3))) => p/a', [ErrorCode.dereferenceFailed]);
+	});
+
+	it('ein Index auf einem Prädikat über Zahlen ist auch hinter Empty ein Fehler', () => {
+		expectErrorCodes('isGood = (value: Integer) => value.equal(1)\nf = (p: Or([] isGood)) => p/2', [ErrorCode.dereferenceFailed]);
+	});
+
+	it('ein Feld eines Prädikats über Zahlen ist auch hinter Empty ein Fehler', () => {
+		expectErrorCodes('isGood = (value: Integer) => value.equal(1)\nf = (p: Or([] isGood)) => p/a', [ErrorCode.dereferenceFailed]);
+	});
+
+	it('ein Index hinter dem Ende eines Prädikats über Tupel ist ein Fehler', () => {
+		expectErrorCodes('isGood = (value: [Integer]) => value.equal([1])\nf = (p: isGood) => p/2', [ErrorCode.dereferenceFailed]);
+	});
+
+	it('ein fehlendes Feld eines Prädikats über Records ist ein Fehler', () => {
+		expectErrorCodes('isGood = (value: [a: Integer]) => value.equal([a = 1])\nf = (p: isGood) => p/b', [ErrorCode.dereferenceFailed]);
 	});
 
 	it('ein Feld eines Datums ist ein Fehler', () => {

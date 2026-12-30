@@ -7,10 +7,11 @@ import { parseCode } from '../../src/parser/parser.js';
 // Lädt die core-lib für den Checker
 import '../../src/project/node-host.js';
 import * as runtime from '../../src/runtime/runtime.js';
-import { CompileTimeType, createCompileTimeTupleType, forEachChildType, ParseExpressionBase } from '../../src/syntax-tree.js';
+import { CompileTimeFunctionType, CompileTimeType, createCompileTimeTupleType, forEachChildType, ParsedFile, ParseExpressionBase } from '../../src/syntax-tree.js';
 import { standaloneModule } from '../../src/test-util.js';
 import { findLoweringProblems } from '../emitted-js/lowering-check.js';
 import { crashMessage, TypedValue } from './soundness-programs.js';
+import { createVariants, ProgramVariant } from './soundness-variants.js';
 
 /**
  * Die Prüfung des Soundness-Tests: Ein Programm ohne Fehlermeldung ausführen und das Ergebnis gegen den
@@ -195,8 +196,8 @@ function isVague(rawType: CompileTimeType): boolean {
 //#region Programm prüfen
 
 export interface SoundnessFinding {
-	/** wrongType: Das Ergebnis passt nicht zum Typ. vagueType: Der Rückgabetyp enthält Any oder Invalid, obwohl im Programm kein Any steht. incompleteIr: Ein Fund des Prüfers der Zwischendarstellung (verify-ir.ts). Sonst der Schritt, der eine Exception geworfen hat. */
-	kind: 'wrongType' | 'vagueType' | 'incompleteIr' | 'checkThrows' | 'emitThrows' | 'runThrows';
+	/** wrongType: Das Ergebnis passt nicht zum Typ. vagueType: Der Rückgabetyp enthält Any oder Invalid, obwohl im Programm kein Any steht. rejectedVariant: Der Checker lehnt eine gleichwertige Umformung ab (soundness-variants.ts). differentVariant: Sie liefert etwas anderes. incompleteIr: Ein Fund des Prüfers der Zwischendarstellung (verify-ir.ts). Sonst der Schritt, der eine Exception geworfen hat. */
+	kind: 'wrongType' | 'vagueType' | 'rejectedVariant' | 'differentVariant' | 'incompleteIr' | 'checkThrows' | 'emitThrows' | 'runThrows';
 	/** Meldung und oberste Stelle einer Exception, für das Gruppieren gleicher Ursachen */
 	cause: string;
 	detail: string;
@@ -210,7 +211,9 @@ export type SoundnessResult =
 	| { state: 'sound'; calls: number; undecided: number; }
 	;
 
-function createExceptionFinding(kind: SoundnessFinding['kind'], error: unknown, call?: string): SoundnessResult {
+type SoundnessFound = Extract<SoundnessResult, { state: 'found'; }>;
+
+function createExceptionFinding(kind: SoundnessFinding['kind'], error: unknown, call?: string): SoundnessFound {
 	const [message = '', frame = ''] = (error instanceof Error && error.stack || String(error)).split('\n');
 	return {
 		state: 'found',
@@ -252,12 +255,15 @@ export function valueToText(value: unknown): string {
 const runtimeNames = Object.keys(runtime);
 const runtimeValues = Object.values(runtime);
 
-/**
- * Prüft code, führt die zuletzt definierte Funktion `f` mit jedem Satz Argumente aus und vergleicht. Verglichen
- * wird mit dem Rückgabetyp, in den die Typen genau dieser Argumente eingesetzt sind, das ist die schärfste
- * Aussage, die der Typ über den Aufruf macht.
- */
-export function checkSoundness(code: string, argumentSets: TypedValue[][]): SoundnessResult {
+interface CompiledProgram {
+	state: 'compiled';
+	parsed: ParsedFile;
+	functionType: CompileTimeFunctionType;
+	f: (...args: unknown[]) => unknown;
+}
+
+/** Prüft code und macht die zuletzt definierte Funktion `f` aufrufbar. */
+function compileProgram(code: string): CompiledProgram | SoundnessFound | { state: 'rejected'; errors: string[]; } {
 	const parsed = parseCode(code, 'soundness.jul');
 	const documents: ParsedDocuments = { [parsed.filePath]: parsed };
 	try {
@@ -266,9 +272,10 @@ export function checkSoundness(code: string, argumentSets: TypedValue[][]): Soun
 	catch (error) {
 		return createExceptionFinding('checkThrows', error);
 	}
-	const errors = [...parsed.syntax.errors, ...parsed.checked?.errors ?? []];
-	if (errors.some(error => errorInfos[error.code].severity === 'error')) {
-		return { state: 'rejected' };
+	const errors = [...parsed.syntax.errors, ...parsed.checked?.errors ?? []]
+		.filter(error => errorInfos[error.code].severity === 'error');
+	if (errors.length) {
+		return { state: 'rejected', errors: errors.map(error => `JUL${error.code} ${error.message}`) };
 	}
 	const expressions = parsed.syntax.expressions!;
 	const checkResult = getFileCheckResult(parsed);
@@ -276,7 +283,6 @@ export function checkSoundness(code: string, argumentSets: TypedValue[][]): Soun
 	if (functionType?.julType !== 'function') {
 		throw new Error('Die letzte Definition ist keine Funktion.');
 	}
-	let f: (...args: unknown[]) => unknown;
 	try {
 		// Für das native Ziel wäre ein Wert mit dem falschen Typ ein falscher Speicherzugriff.
 		const [problem] = findLoweringProblems(parsed, code);
@@ -284,11 +290,28 @@ export function checkSoundness(code: string, argumentSets: TypedValue[][]): Soun
 			return { state: 'found', finding: { kind: 'incompleteIr', cause: problem.replace(/\d+/g, 'N'), detail: problem } };
 		}
 		const { js } = emitModule(checkResult, expressions, standaloneModule);
-		f = new Function(...runtimeNames, `${js}\nreturn $$m0.f;`)(...runtimeValues);
+		const f = new Function(...runtimeNames, `${js}\nreturn $$m0.f;`)(...runtimeValues);
+		return { state: 'compiled', parsed: parsed, functionType: functionType, f: f };
 	}
 	catch (error) {
 		return createExceptionFinding('emitThrows', error);
 	}
+}
+
+/**
+ * Prüft code, führt die zuletzt definierte Funktion `f` mit jedem Satz Argumente aus und vergleicht. Verglichen
+ * wird mit dem Rückgabetyp, in den die Typen genau dieser Argumente eingesetzt sind, das ist die schärfste
+ * Aussage, die der Typ über den Aufruf macht.
+ */
+export function checkSoundness(code: string, argumentSets: TypedValue[][]): SoundnessResult {
+	const program = compileProgram(code);
+	if (program.state === 'rejected') {
+		return { state: 'rejected' };
+	}
+	if (program.state === 'found') {
+		return program;
+	}
+	const { functionType, f } = program;
 	let calls = 0;
 	let undecided = 0;
 	for (const typedArguments of argumentSets) {
@@ -336,6 +359,68 @@ export function checkSoundness(code: string, argumentSets: TypedValue[][]): Soun
 		};
 	}
 	return { state: 'sound', calls: calls, undecided: undecided };
+}
+
+/** Was `f` je Satz Argumente liefert. Ein Wert, der eine Funktion enthält, lässt sich nicht vergleichen (undefined). */
+function getOutcomes(f: (...args: unknown[]) => unknown, argumentSets: TypedValue[][]): (string | undefined)[] {
+	return argumentSets.map(typedArguments => {
+		try {
+			const result = f(...typedArguments.map(argument => argument.value));
+			return containsFunction(result)
+				? undefined
+				: valueToText(result);
+		}
+		catch (error) {
+			return `Abbruch: ${(error as Error).message}`;
+		}
+	});
+}
+
+function containsFunction(value: unknown): boolean {
+	return typeof value === 'function'
+		|| (typeof value === 'object' && value !== null && Object.values(value).some(containsFunction));
+}
+
+/**
+ * Prüft, ob die gleichwertigen Umformungen eines angenommenen Programms ebenfalls angenommen werden und dasselbe
+ * liefern. select wählt aus, welche: Alle zu prüfen dauert ein Vielfaches des Programms selbst.
+ */
+export function checkVariants(
+	code: string,
+	argumentSets: TypedValue[][],
+	select: (variants: ProgramVariant[]) => ProgramVariant[] = variants => variants,
+): SoundnessFinding | undefined {
+	const program = compileProgram(code);
+	if (program.state !== 'compiled') {
+		return undefined;
+	}
+	const variants = select(createVariants(program.parsed, code));
+	const outcomes = variants.length
+		? getOutcomes(program.f, argumentSets)
+		: [];
+	for (const variant of variants) {
+		const compiled = compileProgram(variant.code);
+		if (compiled.state === 'found') {
+			return { ...compiled.finding, detail: `${variant.code}\n${compiled.finding.detail}` };
+		}
+		if (compiled.state === 'rejected') {
+			return {
+				kind: 'rejectedVariant',
+				cause: `${variant.kind} ${compiled.errors[0]!.split(' ')[0]!}`,
+				detail: `${variant.code}\n${compiled.errors.join('\n')}`,
+			};
+		}
+		const variantOutcomes = getOutcomes(compiled.f, argumentSets);
+		const index = outcomes.findIndex((outcome, outcomeIndex) => outcome !== variantOutcomes[outcomeIndex]);
+		if (index >= 0) {
+			return {
+				kind: 'differentVariant',
+				cause: variant.kind,
+				detail: `${variant.code}\nf(${argumentSets[index]!.map(argument => valueToText(argument.value)).join(' ')}) = ${outcomes[index]} statt ${variantOutcomes[index]}`,
+			};
+		}
+	}
+	return undefined;
 }
 
 //#endregion Programm prüfen

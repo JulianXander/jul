@@ -1,8 +1,11 @@
 import { expect } from 'chai';
 
-import { checkSoundness, fitsType, SoundnessResult } from '../scripts/soundness/soundness-check.js';
+import { checkSoundness, checkVariants, fitsType, SoundnessResult } from '../scripts/soundness/soundness-check.js';
 import { crashMessage, createProgramGenerator, programToCode, TypedValue } from '../scripts/soundness/soundness-programs.js';
+import { createVariants, ProgramVariant } from '../scripts/soundness/soundness-variants.js';
+import { checkTypes } from './checker/checker.js';
 import { createNormalizedUnionType } from './checker/type-algebra.js';
+import { parseCode } from './parser/parser.js';
 import {
 	builtinEmpty,
 	builtinInteger,
@@ -30,6 +33,57 @@ describe('Soundness', () => {
 		}
 		// Lehnt der Checker fast alles ab, prüft der Test nichts mehr.
 		expect(states.sound).to.be.greaterThan(50);
+	});
+
+	it('gleichwertige Umformungen erzeugter Programme werden angenommen und liefern dasselbe', () => {
+		const createProgram = createProgramGenerator(2);
+		let checkedCount = 0;
+		for (let index = 0; index < 100; index++) {
+			const program = createProgram();
+			const code = programToCode(program);
+			const finding = checkVariants(code, program.argumentSets, variants => {
+				// Eine je Programm, alle Stellen und Arten kommen über die Programme hinweg dran.
+				const selected = variants.length
+					? [variants[index % variants.length]!]
+					: [];
+				checkedCount += selected.length;
+				return selected;
+			});
+			if (finding) {
+				expect.fail(`${code}\n${finding.kind}: ${finding.detail}`);
+			}
+		}
+		// Lehnt der Checker fast alles ab, prüft der Test nichts mehr.
+		expect(checkedCount).to.be.greaterThan(25);
+	});
+
+	describe('createVariants', () => {
+		const expectVariants = reportAtCaller((code: string, kind: ProgramVariant['kind'], expected: string[]) => {
+			const parsed = parseCode(code, 'dummy.jul');
+			checkTypes(parsed, { [parsed.filePath]: parsed });
+			expect(createVariants(parsed, code).filter(variant => variant.kind === kind).map(variant => variant.code)).to.deep.equal(expected);
+		});
+		it('stellt das erste Argument als Empfänger voran', () => {
+			expectVariants('f = (p: Integer) => add(p 1)', 'receiver', ['f = (p: Integer) => p.add(1)']);
+		});
+		it('macht den Empfänger zum ersten Argument', () => {
+			expectVariants('f = (p: Text) => p.combineTexts(§a§)', 'noReceiver', ['f = (p: Text) => combineTexts(p §a§)']);
+		});
+		it('benennt die Argumente', () => {
+			expectVariants('g = (a: Any b: Any) => a\nf = (p: Integer) => g(p 1)', 'names', ['g = (a: Any b: Any) => a\nf = (p: Integer) => g(a = p b = 1)']);
+		});
+		it('benennt hinter einem Empfänger nur die übrigen', () => {
+			expectVariants('g = (a: Any b: Any) => a\nf = (p: Integer) => p.g(1)', 'names', ['g = (a: Any b: Any) => a\nf = (p: Integer) => p.g(b = 1)']);
+		});
+		it('vertauscht die Fälle einer Union', () => {
+			expectVariants('f = (p: Or([] Integer)) => p', 'order', ['f = (p: Or(Integer [])) => p']);
+		});
+		it('berechnet einen Teilausdruck vor der Zeile', () => {
+			expectVariants('f = (p: Integer) =>\n\td = [length([p])]\n\td', 'variable', ['f = (p: Integer) =>\n\textracted = length([p])\n\td = [extracted]\n\td']);
+		});
+		it('lässt Teilausdrücke eines Zweigs stehen', () => {
+			expectVariants('f = (p: Integer) =>\n\tp ?\n\t\t[1] => [length([p])]\n\t\t() => 1', 'variable', []);
+		});
 	});
 
 	describe('checkSoundness', () => {

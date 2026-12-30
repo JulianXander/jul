@@ -1,9 +1,11 @@
-import { checkSoundness, SoundnessFinding } from './soundness-check.js';
+import { createRandom } from '../../src/test-util.js';
+import { checkSoundness, checkVariants, SoundnessFinding } from './soundness-check.js';
 import { createProgramGenerator, GeneratedProgram, programToCode } from './soundness-programs.js';
 
 /**
  * Sucht Programme, die der Checker ohne Fehler annimmt und die trotzdem ein Ergebnis liefern, das nicht zu ihrem
- * Typ passt, oder die beim Ausgeben oder Ausführen werfen. Kein Test-Gate: In der Suite läuft dieselbe Prüfung
+ * Typ passt, oder die beim Ausgeben oder Ausführen werfen. Dazu gleichwertige Umformungen solcher Programme, die er
+ * ablehnt oder die etwas anderes liefern. Kein Test-Gate: In der Suite läuft dieselbe Prüfung
  * mit festem Seed (src/soundness.test.ts).
  * Aufruf: npm run soundness [-- --seed 42 --seconds 20]
  * Gleicher Seed, gleiche Programme. Je Ursache wird das kleinste gefundene Programm ausgegeben, Exit-Code 1 bei
@@ -76,6 +78,23 @@ function* getSmallerPrograms(program: GeneratedProgram): Generator<GeneratedProg
 	}
 }
 
+const variantFindingKinds: readonly SoundnessFinding['kind'][] = ['rejectedVariant', 'differentVariant'];
+
+/** Sucht nur die Umformungen ab, wenn der Fund aus einer stammt. Die Ursache bleibt dabei dieselbe. */
+function findProblem({ argumentSets, ...program }: GeneratedProgram, previous: SoundnessFinding): SoundnessFinding | undefined {
+	const code = programToCode({ argumentSets, ...program });
+	if (variantFindingKinds.includes(previous.kind)) {
+		const finding = checkVariants(code, argumentSets, variants => variants.filter(variant => variant.kind === previous.cause.split(' ')[0]));
+		return finding?.cause === previous.cause
+			? finding
+			: undefined;
+	}
+	const result = checkSoundness(code, argumentSets);
+	return result.state === 'found'
+		? result.finding
+		: undefined;
+}
+
 /**
  * Verkleinert das Programm, solange ein Fund gleicher Art bleibt. Die Ursache kann dabei wechseln, auch das ist
  * dann ein Fund.
@@ -85,9 +104,9 @@ function shrink(program: GeneratedProgram, finding: SoundnessFinding): Found {
 	for (let isSmaller = true; isSmaller;) {
 		isSmaller = false;
 		for (const candidate of getSmallerPrograms(best.program)) {
-			const result = checkSoundness(programToCode(candidate), candidate.argumentSets);
-			if (result.state === 'found' && result.finding.kind === finding.kind) {
-				best = { program: candidate, finding: result.finding };
+			const smaller = findProblem(candidate, finding);
+			if (smaller?.kind === finding.kind) {
+				best = { program: candidate, finding: smaller };
 				isSmaller = true;
 				break;
 			}
@@ -113,12 +132,16 @@ const seed = getNumber('--seed', Date.now() % 1000000);
 const seconds = getNumber('--seconds', 20);
 console.log(`Seed ${seed}, ${seconds} s`);
 const createProgram = createProgramGenerator(seed);
+const random = createRandom(seed);
+/** So viele Umformungen je Programm, zufällig gewählt */
+const variantCount = 2;
 const groups = new Map<string, { count: number; smallest: Found; }>();
 const start = performance.now();
 let programs = 0;
 let accepted = 0;
 let calls = 0;
 let undecided = 0;
+let variantsChecked = 0;
 while (performance.now() - start < seconds * 1000) {
 	const program = createProgram();
 	programs++;
@@ -127,12 +150,25 @@ while (performance.now() - start < seconds * 1000) {
 		continue;
 	}
 	accepted++;
+	let finding: SoundnessFinding | undefined;
 	if (result.state === 'sound') {
 		calls += result.calls;
 		undecided += result.undecided;
-		continue;
+		finding = checkVariants(programToCode(program), program.argumentSets, variants => {
+			const selected = Array.from(
+				{ length: Math.min(variantCount, variants.length) },
+				() => variants[Math.floor(random() * variants.length)]!);
+			variantsChecked += selected.length;
+			return selected;
+		});
+		if (!finding) {
+			continue;
+		}
 	}
-	const found = shrink(program, result.finding);
+	else {
+		finding = result.finding;
+	}
+	const found = shrink(program, finding);
 	const signature = getSignature(found);
 	const group = groups.get(signature);
 	groups.set(signature, {
@@ -147,7 +183,7 @@ while (performance.now() - start < seconds * 1000) {
 	.forEach(({ count, smallest: { program, finding } }) => {
 		console.log(`\n${count}x ${finding.kind}\n${programToCode(program)}\n${finding.detail.replace(/^/gm, '  ')}`);
 	});
-console.log(`\n${programs} Programme, davon ${accepted} ohne Fehlermeldung, ${calls} Aufrufe geprüft, ${undecided} nicht entscheidbar`);
+console.log(`\n${programs} Programme, davon ${accepted} ohne Fehlermeldung, ${calls} Aufrufe geprüft, ${undecided} nicht entscheidbar, ${variantsChecked} Umformungen`);
 console.log(`${groups.size} Ursachen gefunden`);
 process.exitCode = groups.size
 	? 1

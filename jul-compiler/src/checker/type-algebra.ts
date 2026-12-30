@@ -830,6 +830,9 @@ export function hasKnownFields(rawType: CompileTimeType): boolean {
 		// Eigenschaft würde ein Feldzugriff auf den Wert, und die Definitionsstelle meldete nichts.
 		case 'typeOf':
 			return hasKnownTypeProperties(type.value);
+		// Ein Wert, der das Prädikat erfüllt, liegt in dessen Obermenge.
+		case 'predicate':
+			return hasKnownFields(type.UpperBound);
 		default:
 			return false;
 	}
@@ -918,6 +921,9 @@ export function hasKnownLength(type: CompileTimeType): boolean {
 		// Ein Wert des Schnitts liegt in jedem Operanden, eine bekannte Länge genügt.
 		case 'and':
 			return resolved.ChoiceTypes.some(hasKnownLength);
+		// Ein Wert, der das Prädikat erfüllt, liegt in dessen Obermenge.
+		case 'predicate':
+			return hasKnownLength(resolved.UpperBound);
 		default:
 			return false;
 	}
@@ -951,6 +957,9 @@ export function canHaveFields(rawType: CompileTimeType): boolean {
 		// Ein Wert des Schnitts liegt in jedem Operanden, einer ohne Felder genügt.
 		case 'and':
 			return type.ChoiceTypes.every(canHaveFields);
+		// Ein Wert, der das Prädikat erfüllt, liegt in dessen Obermenge.
+		case 'predicate':
+			return canHaveFields(type.UpperBound);
 		// Ohne default, damit eine neue Typart hier eine Antwort bekommt.
 		case 'access':
 		case 'add':
@@ -974,7 +983,6 @@ export function canHaveFields(rawType: CompileTimeType): boolean {
 		case 'or':
 		case 'parameterReference':
 		case 'parameters':
-		case 'predicate':
 		case 'stream':
 		case 'subtract':
 		case 'type':
@@ -1964,16 +1972,14 @@ function dereferenceParameterFromArgumentType(
 		}
 		const allArgTypes = getAllArgTypes(rawCallArgsType);
 		if (allArgTypes === undefined) {
-			// Ist der Rest der einzige Parameter, sammelt er die ganze Argumentkollektion, auch
-			// wenn sie keine Tuple ist (f(...ys) mit ys: List(Integer)).
-			if (paramIndex === 0
-				&& !prefixArgumentType) {
-				return rawArgsType;
+			// Ohne feste Positionen (Spread) bleibt für den Rest, was hinter den einzelnen Parametern
+			// übrig ist. Der Empfänger belegt den ersten, ohne einzelne Parameter steht er vorn im Rest.
+			if (!prefixArgumentType) {
+				return getArgumentsBehind(rawArgsType, paramIndex);
 			}
-			// Ohne bekannte Positionen (Spread) lässt sich nicht bestimmen, was der
-			// Rest-Parameter hinter den einzelnen sammelt: unbekannt. Ein Fall, in dem das etwas
-			// Sichtbares verdeckt, ist nicht gefunden (die Proben melden vorher einen anderen Fehler).
-			return builtinAny;
+			return paramIndex === 0
+				? concatFromTypes([createCompileTimeTupleType([prefixArgumentType]), rawArgsType])
+				: getArgumentsBehind(rawArgsType, paramIndex - 1);
 		}
 		return getRestArgumentType(parameterReference.name, undefined, allArgTypes.slice(paramIndex));
 	}
@@ -1984,6 +1990,58 @@ function dereferenceParameterFromArgumentType(
 		argsType,
 		parameterReference.name,
 		prefixArgumentType ? paramIndex - 1 : paramIndex);
+}
+
+/**
+ * Was von einer Argumentkollektion hinter den ersten count Positionen übrig bleibt, Empty, wenn nichts. Bei
+ * unbekannter Länge ist nur die Art der Elemente bekannt. Any, wenn eine Quelle keine Positionen hat (der Spread
+ * eines Dictionaries, gemeldet an der Aufrufstelle).
+ */
+function getArgumentsBehind(rawArgsType: CompileTimeType, count: number): CompileTimeType {
+	if (!count) {
+		return rawArgsType;
+	}
+	const argsType = resolveAlias(rawArgsType);
+	switch (argsType.julType) {
+		case 'empty':
+		case 'never':
+			return argsType;
+		case 'tuple':
+			return argsType.ElementTypes.length > count
+				? createCompileTimeTupleType(argsType.ElementTypes.slice(count))
+				: builtinEmpty;
+		case 'list':
+			return createNormalizedUnionType([builtinEmpty, createCompileTimeListType(argsType.ElementType)]);
+		case 'or':
+			return createNormalizedUnionType(argsType.ChoiceTypes.map(choice => getArgumentsBehind(choice, count)));
+		case 'concat': {
+			const describe = (source: CompileTimeType) => hasOpenShape(source)
+				? describeCollectionByAccesses(source)
+				: resolveConcatSource(source);
+			const [first, ...others] = argsType.Sources;
+			const firstSource = resolveAlias(describe(first!));
+			if (!others.length) {
+				return getArgumentsBehind(firstSource, count);
+			}
+			if (firstSource.julType === 'tuple') {
+				const length = firstSource.ElementTypes.length;
+				return length > count
+					? concatFromTypes([getArgumentsBehind(firstSource, count), ...others])
+					: getArgumentsBehind(concatFromTypes(others), count - length);
+			}
+			const collapsed = concatSequenceSourcesLinear(argsType.Sources.map(describe));
+			return collapsed
+				? getArgumentsBehind(collapsed, count)
+				: builtinAny;
+		}
+		// Jeder Operand beschreibt dieselben Argumente, ihr Rest liegt also in jedem Ergebnis.
+		case 'and':
+			return createNormalizedIntersectionType(argsType.ChoiceTypes.map(operand => getArgumentsBehind(operand, count)));
+		default:
+			return hasOpenShape(argsType)
+				? getArgumentsBehind(describeCollectionByAccesses(argsType), count)
+				: builtinAny;
+	}
 }
 
 /**
@@ -7621,6 +7679,9 @@ function isBoundSpreadableAsList(bound: CompileTimeType): boolean {
 			return true;
 		case 'or':
 			return type.ChoiceTypes.every(isBoundSpreadableAsList);
+		// Ein Wert des Schnitts liegt in jedem Operanden, eine Liste genügt.
+		case 'and':
+			return type.ChoiceTypes.some(isBoundSpreadableAsList);
 		default:
 			return false;
 	}
@@ -7772,6 +7833,9 @@ function canHaveIndexes(rawType: CompileTimeType): boolean {
 		case 'typeOf':
 			return resolveAlias(type.value).julType !== 'list'
 				&& canHaveIndexes(type.value);
+		// Ein Wert, der das Prädikat erfüllt, liegt in dessen Obermenge.
+		case 'predicate':
+			return canHaveIndexes(type.UpperBound);
 		// Ohne default, damit eine neue Typart hier eine Antwort bekommt.
 		case 'access':
 		case 'add':
@@ -7788,7 +7852,6 @@ function canHaveIndexes(rawType: CompileTimeType): boolean {
 		case 'not':
 		case 'parameterReference':
 		case 'parameters':
-		case 'predicate':
 		case 'subtract':
 		case 'tuple':
 		case 'type':

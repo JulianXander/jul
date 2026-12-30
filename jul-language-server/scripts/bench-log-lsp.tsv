@@ -719,3 +719,15 @@
 2026-12-30 18:38:12	acd8b80c+	jul-compiler acd8b80c+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.17	3.46	Zugriff auf verengte Quellen wird geprüft, Never als Argument
 2026-12-30 18:38:12	acd8b80c+	jul-compiler acd8b80c+	ADV-DEV-56627	yugioh	documentSymbol	3	9.51	9.84	9.84	Zugriff auf verengte Quellen wird geprüft, Never als Argument
 2026-12-30 18:38:12	acd8b80c+	jul-compiler acd8b80c+	ADV-DEV-56627	yugioh	semanticTokens	3	12.87	15.10	15.10	Zugriff auf verengte Quellen wird geprüft, Never als Argument
+2026-12-30 18:57:44	90f49bc0+	jul-compiler 90f49bc0+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	15.04	393.07	2705.11	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
+2026-12-30 18:57:44	90f49bc0+	jul-compiler 90f49bc0+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	423.05	464.54	464.54	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
+2026-12-30 18:57:44	90f49bc0+	jul-compiler 90f49bc0+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	389.28	410.41	410.41	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
+2026-12-30 18:57:44	90f49bc0+	jul-compiler 90f49bc0+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1152.57	1198.29	1198.29	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
+2026-12-30 18:57:44	90f49bc0+	jul-compiler 90f49bc0+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	425.29	430.85	430.85	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
+2026-12-30 18:57:44	90f49bc0+	jul-compiler 90f49bc0+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	900.58	907.47	907.47	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
+2026-12-30 18:57:44	90f49bc0+	jul-compiler 90f49bc0+	ADV-DEV-56627	yugioh	hover	600	0.10	0.26	3.45	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
+2026-12-30 18:57:44	90f49bc0+	jul-compiler 90f49bc0+	ADV-DEV-56627	yugioh	definition	600	0.07	0.13	0.41	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
+2026-12-30 18:57:44	90f49bc0+	jul-compiler 90f49bc0+	ADV-DEV-56627	yugioh	completion	600	2.39	3.58	6.21	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
+2026-12-30 18:57:44	90f49bc0+	jul-compiler 90f49bc0+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.18	3.23	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
+2026-12-30 18:57:44	90f49bc0+	jul-compiler 90f49bc0+	ADV-DEV-56627	yugioh	documentSymbol	3	9.26	9.33	9.33	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
+2026-12-30 18:57:44	90f49bc0+	jul-compiler 90f49bc0+	ADV-DEV-56627	yugioh	semanticTokens	3	12.27	14.59	14.59	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft

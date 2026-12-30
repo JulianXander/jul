@@ -103,6 +103,7 @@ const textKind: Kind = { name: 'text' };
 const booleanKind: Kind = { name: 'boolean' };
 const errorKind: Kind = { name: 'error' };
 const regexKind: Kind = { name: 'regex' };
+const emptyKind: Kind = { name: 'empty' };
 const scalarKinds = [integerKind, integerKind, integerKind, floatKind, floatKind, rationalKind, rationalKind, textKind, textKind, booleanKind, booleanKind, errorKind];
 /** Die letzten beiden haben in JS-Literalen eine eigene Bedeutung. */
 const sampleTexts = ['', 'a', 'b', 'c', 'A', '12', '-3', 'x1', '1.5', '${1}', '\\\'`'];
@@ -260,7 +261,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 			() => ({ code: 'Text', kind: textKind, createValue: () => textValue(pick(sampleTexts)) }),
 			() => ({ code: 'Or(§a§ §b§)', kind: textKind, createValue: () => textValue(pick(['a', 'b'])) }),
 			() => ({ code: 'Boolean', kind: booleanKind, createValue: () => booleanValue(chance(0.5)) }),
-			() => ({ code: '[]', kind: { name: 'empty' }, createValue: () => emptyValue }),
+			() => ({ code: '[]', kind: emptyKind, createValue: () => emptyValue }),
 			() => ({ code: 'Error', kind: errorKind, createValue: () => errorValue(pick(sampleTexts)) }),
 			() => chance(0.5)
 				? { code: 'Regex', kind: regexKind, createValue: () => regexValue(pick(samplePatterns)) }
@@ -268,7 +269,25 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		])();
 	}
 
+	/** Derselbe Typ, der auch Empty sein darf, das Idiom für einen Wert, der fehlen kann */
+	function createOptionalType(type: GeneratedType): GeneratedType {
+		const emptyType: GeneratedType = { code: '[]', kind: emptyKind, createValue: () => emptyValue };
+		const choices = [emptyType, type];
+		return {
+			code: `Or(${choices.map(choice => choice.code).join(' ')})`,
+			kind: { name: 'or', choices: choices },
+			createValue: () => pick(choices).createValue(),
+		};
+	}
+
 	function createType(depth: number): GeneratedType {
+		if (chance(0.12)) {
+			return createOptionalType(createRequiredType(depth));
+		}
+		return createRequiredType(depth);
+	}
+
+	function createRequiredType(depth: number): GeneratedType {
 		if (!depth || chance(0.4)) {
 			return createScalarType();
 		}
@@ -294,7 +313,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 			},
 			() => {
 				const fields = fieldNames.slice(0, 1 + int(2)).map((name, index) =>
-					({ name: name, type: createInner(), isOptional: index > 0 && chance(0.25) }));
+					({ name: name, type: createInner(), isOptional: index > 0 && chance(0.4) }));
 				return {
 					code: `[${fields.map(field => `${field.name}${field.isOptional ? '?' : ''}: ${field.type.code}`).join(' ')}]`,
 					kind: { name: 'record', fields: Object.fromEntries(fields.map(field => [field.name, field.type.kind])) },
@@ -343,14 +362,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		if (chance(0.2)) {
 			return { ...listType, createElements: () => createElements(1) };
 		}
-		const emptyType: GeneratedType = { code: '[]', kind: { name: 'empty' }, createValue: () => emptyValue };
-		const choices = [emptyType, listType];
-		return {
-			code: `Or(${choices.map(choice => choice.code).join(' ')})`,
-			kind: { name: 'or', choices: choices },
-			createValue: () => pick(choices).createValue(),
-			createElements: () => createElements(0),
-		};
+		return { ...createOptionalType(listType), createElements: () => createElements(0) };
 	}
 
 	function createPlainType(): GeneratedType {
@@ -396,7 +408,8 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 	}
 
 	const call = (functionName: string, ...args: string[]): string =>
-		writeCall(functionName, getBuiltinParameterNames(functionName), args);
+		// Ein weggelassenes Argument ist Empty.
+		writeCall(functionName, getBuiltinParameterNames(functionName), chance(0.03) ? args.slice(0, -1) : args);
 
 	//#endregion Aufrufe
 
@@ -438,11 +451,29 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		return { code: code, kind: kind };
 	}
 
+	/** Passt ein Ausdruck der einen Art meist an eine Stelle für die andere? */
+	function fitsKind(source: Kind, target: Kind): boolean {
+		switch (source.name) {
+			case 'or':
+				// Angenommen wird es, wo die Stelle jeden Fall zulässt. Bei einer Liste ist das für Empty die Regel.
+				return target.name === 'or'
+					|| (chance(target.name === 'list' ? 0.9 : 0.25) && source.choices.some(choice => fitsKind(choice.kind, target)));
+			// Auch mit Feldern, die fehlen können
+			case 'record':
+				return target.name === 'record'
+					|| target.name === 'dictionary';
+			case 'integer':
+				return target.name === 'integer'
+					|| target.name === 'rational';
+			default:
+				return source.name === target.name;
+		}
+	}
+
 	function findReference(variables: Variable[], kind: Kind): string | undefined {
 		for (let attempt = 0; variables.length && attempt < 8; attempt++) {
 			const path = createPath(pick(variables));
-			if (path.kind.name === kind.name
-				|| (kind.name === 'rational' && path.kind.name === 'integer')) {
+			if (fitsKind(path.kind, kind)) {
 				return path.code;
 			}
 		}
@@ -485,6 +516,10 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 	}
 
 	function createExpression(variables: Variable[], kind: Kind, depth: number): string {
+		// An jeder Stelle kann auch Empty stehen, wie zur Laufzeit für ein fehlendes Argument.
+		if (chance(0.02)) {
+			return '[]';
+		}
 		if (depth <= 0 || chance(0.25)) {
 			return (chance(0.85) ? findReference(variables, kind) : undefined) ?? createLiteral(kind);
 		}
@@ -633,6 +668,8 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 						() => call('removeField', inner(kind), text()),
 						() => call('mapDictionary', dictionary(), overFields(source, element)),
 						() => `[...${inner(kind)} class = ${inner(element)}]`,
+						() => `[...${inner(kind)} ...${inner(kind)}]`,
+						() => `[a = ${inner(element)} ...${inner(kind)}]`,
 						() => call('toDictionary', list(), overElements(source, textKind), overElements(source, element)),
 					];
 				case 'error':
@@ -714,7 +751,11 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 			: createType(1);
 		const isNegated = chance(0.2);
 		const narrow = (kind: Kind | undefined): Variable[] => kind
-			? [...variables.filter(variable => variable.code !== path.code), { code: path.code, kind: kind }]
+			// Oft allein, damit der Zweig sie auch liest. Passt der Kopf nicht zum Wert, ist sie dort Never.
+			? [
+				...chance(0.4) ? [] : variables.filter(variable => variable.code !== path.code),
+				{ code: path.code, kind: kind },
+			]
 			: variables;
 		return [
 			`${prefix}${path.code} ?`,

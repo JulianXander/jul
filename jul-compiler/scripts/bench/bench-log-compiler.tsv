@@ -1112,3 +1112,7 @@
 2026-12-30 18:37:22	acd8b80c+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1914.45	1991.59	1991.59	Zugriff auf verengte Quellen wird geprüft, Never als Argument
 2026-12-30 18:37:22	acd8b80c+	-	ADV-DEV-56627	yugioh	parse	10	130.14	164.94	164.94	Zugriff auf verengte Quellen wird geprüft, Never als Argument
 2026-12-30 18:37:22	acd8b80c+	-	ADV-DEV-56627	yugioh	emit	10	121.13	132.41	132.41	Zugriff auf verengte Quellen wird geprüft, Never als Argument
+2026-12-30 18:56:55	90f49bc0+	-	ADV-DEV-56627	yugioh	parse+check	1	33986.17	33986.17	33986.17	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
+2026-12-30 18:56:55	90f49bc0+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1540.00	1612.96	1612.96	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
+2026-12-30 18:56:55	90f49bc0+	-	ADV-DEV-56627	yugioh	parse	10	137.53	143.30	143.30	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
+2026-12-30 18:56:55	90f49bc0+	-	ADV-DEV-56627	yugioh	emit	10	132.67	144.02	144.02	Rest-Parameter hinter einem Spread mit genauem Typ, Zugriff auf Prädikate wird geprüft
