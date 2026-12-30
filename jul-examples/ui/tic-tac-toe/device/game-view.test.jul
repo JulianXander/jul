@@ -1,4 +1,4 @@
-(createFrame initialViewState pressButton) = import(§./game-view.jul§)
+(click createFrame initialViewState pressButton) = import(§./game-view.jul§)
 
 test(
 	§Das Steuerkreuz wählt eine Zelle, am Rand geht es gegenüber weiter§
@@ -15,6 +15,19 @@ test(
 		assert(§x in der Mitte§ played/game/gameBoard.equal([[§§ §§ §§] [§§ §x§ §§] [§§ §§ §§]]))
 		assert(§o ist am Zug§ played/game/currentPlayer.equal(§o§))
 		assert(§besetzt: nichts ändert sich§ played.pressButton(§a§).equal(played))
+)
+
+test(
+	§Ein Klick setzt in die Zelle an dieser Stelle§
+	() =>
+		played = click(initialViewState x = 498 y = 76)
+		assert(§neben dem Feld§ played.equal(initialViewState))
+		assert(§auf der Linie zwischen den Zellen§ click(initialViewState x = 259 y = 76).equal(initialViewState))
+		firstPlayed = click(initialViewState x = 142 y = 76)
+		assert(§linke obere Ecke der ersten Zelle§ firstPlayed/game/gameBoard.equal([[§x§ §§ §§] [§§ §§ §§] [§§ §§ §§]]))
+		lastPlayed = click(firstPlayed x = 497 y = 431)
+		assert(§rechte untere Ecke der letzten Zelle§ lastPlayed/game/gameBoard.equal([[§x§ §§ §§] [§§ §§ §§] [§§ §§ §o§]]))
+		assert(§die geklickte Zelle ist ausgewählt§ lastPlayed/rowIndex.equal(3))
 )
 
 test(

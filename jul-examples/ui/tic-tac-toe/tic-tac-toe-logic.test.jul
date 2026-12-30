@@ -1,10 +1,13 @@
 (
 	allEqual
 	applyDelta
+	canPlay
 	checkWinner
 	computeMoveDelta
 	computeResetDelta
+	getStatusText
 	hasFreeCell
+	initialGameState
 	isBoardEmpty
 ) = import(§./tic-tac-toe-logic.jul§)
 
@@ -16,6 +19,30 @@ test(
 test(
 	§allEqual-negative§
 	() => assert(§ein anderer dazwischen§ not(allEqual([§x§ §o§ §x§] §x§)))
+)
+
+test(
+	§canPlay§
+	() =>
+		played = applyDelta(initialGameState computeMoveDelta(initialGameState rowIndex = 1 columnIndex = 1))
+		assert(§leere Zelle§ canPlay(played rowIndex = 1 columnIndex = 2))
+		assert(§besetzte Zelle§ not(canPlay(played rowIndex = 1 columnIndex = 1)))
+		won = [
+			gameBoard = [
+				[§x§ §x§ §x§]
+				[§o§ §o§ §§]
+				[§§ §§ §§]
+			]
+			currentPlayer = §x§
+			status = §win§
+		]
+		assert(§nach dem Ende§ not(canPlay(won rowIndex = 3 columnIndex = 3)))
+)
+
+test(
+	§getStatusText§
+	() =>
+		assert(§laufendes Spiel§ getStatusText(initialGameState).equal(§Spieler x ist am Zug§))
 )
 
 test(

@@ -1,5 +1,5 @@
 (closeWindow drawFrame openWindow) = import(§window:window.jul§)
-(createFrame initialViewState pressButton screenHeight screenWidth ViewState) = import(§./game-view.jul§)
+(click createFrame initialViewState pressButton screenHeight screenWidth ViewState) = import(§./game-view.jul§)
 
 #ignore JUL2800
 viewStateSource = createStream(ViewState initialViewState)
@@ -12,5 +12,6 @@ openWindow(
 		button ?
 			[§select§] => closeWindow()
 			() => viewStateSource/push(pressButton(viewStateSource/value$.getCurrentValue() button))
+	onClick = (x y) => viewStateSource/push(click(viewStateSource/value$.getCurrentValue() x y))
 )
 viewStateSource/value$.subscribe((viewState) => drawFrame(createFrame(viewState)))

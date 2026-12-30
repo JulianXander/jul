@@ -46,6 +46,11 @@
 							"x64",
 							"arm64"
 						]
+					},
+					"console": {
+						"description": "Only for platform native with system windows. Whether Windows opens a console window for the program. Without it, log and error messages are only visible when the output is redirected.",
+						"type": "boolean",
+						"default": true
 					}
 				},
 				"required": [
@@ -89,6 +94,26 @@
 							"properties": {
 								"system": false,
 								"processor": false
+							}
+						}
+					},
+					{
+						"if": {
+							"properties": {
+								"platform": {
+									"const": "native"
+								},
+								"system": {
+									"const": "windows"
+								}
+							},
+							"required": [
+								"system"
+							]
+						},
+						"else": {
+							"properties": {
+								"console": false
 							}
 						}
 					}

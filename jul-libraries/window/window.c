@@ -87,6 +87,11 @@ static struct {
 	SDL_Window *window;
 	SDL_Renderer *renderer;
 	JulFunction *onButtonPress;
+	/* Funktion oder Empty */
+	JulValue onClick;
+	/* Die Einheiten, in denen gezeichnet wird */
+	int width;
+	int height;
 	JulValue frame;
 	/* Das Fenster zeigt frame noch nicht. */
 	bool isOutdated;
@@ -252,6 +257,16 @@ static void window_press(const WindowButton *button) {
 	jul_release_tagged(jul_call(onButtonPress, 1, &name));
 }
 
+static void window_click(int x, int y) {
+	if (window_state.onClick.tag == JUL_TAG_EMPTY || x < 0 || y < 0 || x >= window_state.width || y >= window_state.height) {
+		return;
+	}
+	/* Der Aufruf kann das Fenster schließen. */
+	JUL_OWNED(function) JulFunction *onClick = jul_retain_function(jul_untag_function(window_state.onClick));
+	JulValue position[] = { jul_tag_integer(x), jul_tag_integer(y) };
+	jul_release_tagged(jul_call(onClick, 2, position));
+}
+
 static JulEmpty closeWindow(void);
 
 static void window_handle(const SDL_Event *event) {
@@ -270,6 +285,12 @@ static void window_handle(const SDL_Event *event) {
 					window_press(&window_buttons[index]);
 					return;
 				}
+			}
+			return;
+		case SDL_MOUSEBUTTONDOWN:
+			/* SDL hat die Stelle schon in die Einheiten des Bilds umgerechnet. */
+			if (event->button.button == SDL_BUTTON_LEFT) {
+				window_click(event->button.x, event->button.y);
 			}
 			return;
 		case SDL_CONTROLLERDEVICEADDED:
@@ -304,7 +325,7 @@ static void window_wait(double milliseconds) {
 	}
 }
 
-static JulEmpty openWindow(JulText *title, JulValue width, JulValue height, JulFunction *onButtonPress) {
+static JulEmpty openWindow(JulText *title, JulValue width, JulValue height, JulFunction *onButtonPress, JulValue onClick) {
 	if (window_state.window) {
 		jul_abort_with("There is already an open window.");
 	}
@@ -330,7 +351,10 @@ static JulEmpty openWindow(JulText *title, JulValue width, JulValue height, JulF
 	SDL_RenderSetLogicalSize(renderer, logicalWidth, logicalHeight);
 	window_state.window = window;
 	window_state.renderer = renderer;
+	window_state.width = logicalWidth;
+	window_state.height = logicalHeight;
 	window_state.onButtonPress = jul_retain_function(onButtonPress);
+	window_state.onClick = jul_retain_tagged(onClick);
 	window_state.frame = jul_tag_empty(JUL_EMPTY);
 	window_state.isOutdated = true;
 	jul_add_event_source(window_wait);
@@ -367,6 +391,7 @@ static JulEmpty closeWindow(void) {
 	window_state.renderer = NULL;
 	SDL_Quit();
 	jul_release_function(jul_take_function(&window_state.onButtonPress));
+	jul_release_tagged(jul_take_tagged(&window_state.onClick));
 	jul_release_tagged(jul_take_tagged(&window_state.frame));
 	return JUL_EMPTY;
 }

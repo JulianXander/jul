@@ -10,6 +10,8 @@
 	computeResetDelta
 	GameStateChange
 	GameState
+	getStatusText
+	initialGameState
 	isBoardEmpty
 ) = import(§./tic-tac-toe-logic.jul§)
 
@@ -22,15 +24,6 @@ initialDelta: GameStateChange = [
 #ignore JUL2800
 deltaSource = createStream(GameStateChange initialDelta)
 
-initialGameState: GameState = [
-	gameBoard = [
-		[§§ §§ §§]
-		[§§ §§ §§]
-		[§§ §§ §§]
-	]
-	currentPlayer = §x§
-	status = §running§
-]
 #ignore JUL2800
 gameStateSource = createStream(GameState initialGameState)
 
@@ -59,12 +52,7 @@ deltaSource/value$.subscribe(
 
 # status: wird aus dem State abgeleitet, ein gleichbleibender Text wird nicht neu geschrieben
 statusElement = elementById(§status§)
-statusText = (gameState: GameState) =>
-	gameState/status ?
-		[§win§] => §Spieler §(gameState/currentPlayer) hat gewonnen§
-		[§tie§] => §Unentschieden§
-		[§running§] => §Aktueller Spieler: §(gameState/currentPlayer)§
-statusText$ = map$(gameStateSource/value$ (gameState) => statusText(gameState))
+statusText$ = map$(gameStateSource/value$ (gameState) => getStatusText(gameState))
 statusText$.subscribe(
 	(text) => statusElement.setText(text)
 )

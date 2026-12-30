@@ -44,7 +44,7 @@ function loadProjectConfig(configPathOption: string | undefined): Project {
 		targets: config.targets.map((target): BuildTarget => {
 			const outputFolderPath = join(rootFolder, target.outputFolder);
 			return target.platform === 'native'
-				? { platform: target.platform, outputFolderPath: outputFolderPath, machine: target }
+				? { platform: target.platform, outputFolderPath: outputFolderPath, machine: target, hasConsole: target.console ?? true }
 				: { platform: target.platform, outputFolderPath: outputFolderPath, cli: target.cli ?? false };
 		}),
 		checkAssertions: config.checkAssertions ?? false,

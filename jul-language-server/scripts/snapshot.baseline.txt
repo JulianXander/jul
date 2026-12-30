@@ -4021,472 +4021,514 @@ symbols
     keine
   applyDelta kind=8 4:2
     keine
-  Cell kind=8 5:2
+  canPlay kind=8 5:2
     keine
-  computeMoveDelta kind=8 6:2
+  Cell kind=8 6:2
     keine
-  GameState kind=8 7:2
+  computeMoveDelta kind=8 7:2
     keine
-  Index kind=14 10:1
+  GameState kind=8 8:2
     keine
-  ViewState kind=14 11:1
-    game kind=8 12:2
+  getStatusText kind=8 9:2
+    keine
+  initialGameState kind=8 10:2
+    keine
+  Index kind=14 13:1
+    keine
+  ViewState kind=14 14:1
+    game kind=8 15:2
       keine
-    rowIndex kind=8 14:2
+    rowIndex kind=8 17:2
       keine
-    columnIndex kind=8 15:2
+    columnIndex kind=8 18:2
       keine
-  initialViewState kind=14 18:1
-    game kind=8 19:2
-      gameBoard kind=8 20:3
+  initialViewState kind=14 21:1
+    game kind=8 22:2
+      keine
+    rowIndex kind=8 23:2
+      keine
+    columnIndex kind=8 24:2
+      keine
+  cellSize kind=14 29:1
+    keine
+  cellDistance kind=14 30:1
+    keine
+  boardX kind=14 31:1
+    keine
+  boardY kind=14 32:1
+    keine
+  getCellStart kind=12 34:1
+    boardStart kind=13 34:17
+      keine
+    index kind=13 34:37
+      keine
+  findCellIndex kind=12 38:1
+    position kind=13 38:18
+      keine
+    boardStart kind=13 38:36
+      keine
+    value kind=13 40:4
+      keine
+    start kind=14 41:4
+      keine
+  getPrevious kind=12 51:1
+    index kind=13 51:16
+      keine
+  getNext kind=12 57:1
+    index kind=13 57:12
+      keine
+  select kind=12 63:1
+    viewState kind=13 63:11
+      keine
+    rowIndex kind=13 63:32
+      keine
+    columnIndex kind=13 63:48
+      keine
+    game kind=8 64:2
+      keine
+    rowIndex kind=8 65:2
+      keine
+    columnIndex kind=8 66:2
+      keine
+  play kind=12 70:1
+    viewState kind=13 70:9
+      keine
+    game kind=14 71:2
+      keine
+    rowIndex kind=14 72:2
+      keine
+    columnIndex kind=14 73:2
+      keine
+    game kind=8 80:6
+      keine
+    rowIndex kind=8 81:6
+      keine
+    columnIndex kind=8 82:6
+      keine
+  pressButton kind=12 85:1
+    viewState kind=13 85:16
+      keine
+    button kind=13 85:37
+      keine
+    rowIndex kind=14 86:2
+      keine
+    columnIndex kind=14 87:2
+      keine
+  click kind=12 98:1
+    viewState kind=13 98:10
+      keine
+    x kind=13 98:31
+      keine
+    y kind=13 98:42
+      keine
+    rowIndex kind=14 99:2
+      keine
+    columnIndex kind=14 100:2
+      keine
+  screenWidth kind=14 109:1
+    keine
+  screenHeight kind=14 110:1
+    keine
+  background kind=14 112:1
+    red kind=8 112:22
+      keine
+    green kind=8 112:31
+      keine
+    blue kind=8 112:42
+      keine
+  cellColor kind=14 113:1
+    red kind=8 113:21
+      keine
+    green kind=8 113:30
+      keine
+    blue kind=8 113:41
+      keine
+  selectedColor kind=14 114:1
+    red kind=8 114:25
+      keine
+    green kind=8 114:34
+      keine
+    blue kind=8 114:46
+      keine
+  textColor kind=14 115:1
+    red kind=8 115:21
+      keine
+    green kind=8 115:31
+      keine
+    blue kind=8 115:43
+      keine
+  hintColor kind=14 116:1
+    red kind=8 116:21
+      keine
+    green kind=8 116:31
+      keine
+    blue kind=8 116:43
+      keine
+  xColor kind=14 117:1
+    red kind=8 117:18
+      keine
+    green kind=8 117:28
+      keine
+    blue kind=8 117:40
+      keine
+  oColor kind=14 118:1
+    red kind=8 118:18
+      keine
+    green kind=8 118:28
+      keine
+    blue kind=8 118:40
+      keine
+  createCellFrame kind=12 120:1
+    cell kind=13 120:20
+      keine
+    rowIndex kind=13 120:31
+      keine
+    columnIndex kind=13 120:47
+      keine
+    isSelected kind=13 120:66
+      keine
+    x kind=14 121:2
+      keine
+    y kind=14 122:2
+      keine
+    type kind=8 125:4
+      keine
+    x kind=8 126:4
+      keine
+    y kind=8 127:4
+      keine
+    width kind=8 128:4
+      keine
+    height kind=8 129:4
+      keine
+    color kind=8 130:4
+      keine
+    type kind=8 135:4
+      keine
+    text kind=8 136:4
+      keine
+    x kind=8 137:4
+      keine
+    y kind=8 138:4
+      keine
+    size kind=8 139:4
+      keine
+    align kind=8 140:4
+      keine
+    color kind=8 141:4
+      keine
+  createFrame kind=12 147:1
+    viewState kind=13 147:16
+      keine
+    game kind=14 148:2
+      keine
+    cells kind=14 149:2
+      rowIndex kind=13 150:4
         keine
-      currentPlayer kind=8 25:3
+      columnIndex kind=13 151:5
         keine
-      status kind=8 26:3
-        keine
-    rowIndex kind=8 28:2
+    type kind=8 163:4
       keine
-    columnIndex kind=8 29:2
+    x kind=8 163:23
       keine
-  getPrevious kind=12 34:1
-    index kind=13 34:16
+    y kind=8 163:29
       keine
-  getNext kind=12 40:1
-    index kind=13 40:12
+    width kind=8 163:35
       keine
-  select kind=12 46:1
-    viewState kind=13 46:11
+    height kind=8 163:55
       keine
-    rowIndex kind=13 46:32
+    color kind=8 163:77
       keine
-    columnIndex kind=13 46:48
+    type kind=8 164:4
       keine
-    game kind=8 47:2
+    text kind=8 164:18
       keine
-    rowIndex kind=8 48:2
+    x kind=8 164:45
       keine
-    columnIndex kind=8 49:2
+    y kind=8 164:53
       keine
-  play kind=12 53:1
-    viewState kind=13 53:9
+    size kind=8 164:60
       keine
-    game kind=14 54:2
+    align kind=8 164:70
       keine
-    rowIndex kind=14 55:2
+    color kind=8 164:87
       keine
-    columnIndex kind=14 56:2
+    type kind=8 166:4
       keine
-    isRunning kind=14 57:2
+    text kind=8 166:18
       keine
-    isFree kind=14 58:2
+    x kind=8 166:68
       keine
-    game kind=8 65:6
+    y kind=8 166:76
       keine
-    rowIndex kind=8 66:6
+    size kind=8 166:84
       keine
-    columnIndex kind=8 67:6
+    align kind=8 166:94
       keine
-  pressButton kind=12 70:1
-    viewState kind=13 70:16
-      keine
-    button kind=13 70:37
-      keine
-    rowIndex kind=14 71:2
-      keine
-    columnIndex kind=14 72:2
-      keine
-  screenWidth kind=14 84:1
-    keine
-  screenHeight kind=14 85:1
-    keine
-  cellSize kind=14 86:1
-    keine
-  cellDistance kind=14 87:1
-    keine
-  boardX kind=14 88:1
-    keine
-  boardY kind=14 89:1
-    keine
-  background kind=14 91:1
-    red kind=8 91:22
-      keine
-    green kind=8 91:31
-      keine
-    blue kind=8 91:42
-      keine
-  cellColor kind=14 92:1
-    red kind=8 92:21
-      keine
-    green kind=8 92:30
-      keine
-    blue kind=8 92:41
-      keine
-  selectedColor kind=14 93:1
-    red kind=8 93:25
-      keine
-    green kind=8 93:34
-      keine
-    blue kind=8 93:46
-      keine
-  textColor kind=14 94:1
-    red kind=8 94:21
-      keine
-    green kind=8 94:31
-      keine
-    blue kind=8 94:43
-      keine
-  hintColor kind=14 95:1
-    red kind=8 95:21
-      keine
-    green kind=8 95:31
-      keine
-    blue kind=8 95:43
-      keine
-  xColor kind=14 96:1
-    red kind=8 96:18
-      keine
-    green kind=8 96:28
-      keine
-    blue kind=8 96:40
-      keine
-  oColor kind=14 97:1
-    red kind=8 97:18
-      keine
-    green kind=8 97:28
-      keine
-    blue kind=8 97:40
-      keine
-  getStatusText kind=12 99:1
-    game kind=13 99:18
-      keine
-  createCellFrame kind=12 105:1
-    cell kind=13 105:20
-      keine
-    rowIndex kind=13 105:31
-      keine
-    columnIndex kind=13 105:47
-      keine
-    isSelected kind=13 105:66
-      keine
-    x kind=14 106:2
-      keine
-    y kind=14 107:2
-      keine
-    type kind=8 110:4
-      keine
-    x kind=8 111:4
-      keine
-    y kind=8 112:4
-      keine
-    width kind=8 113:4
-      keine
-    height kind=8 114:4
-      keine
-    color kind=8 115:4
-      keine
-    type kind=8 120:4
-      keine
-    text kind=8 121:4
-      keine
-    x kind=8 122:4
-      keine
-    y kind=8 123:4
-      keine
-    size kind=8 124:4
-      keine
-    align kind=8 125:4
-      keine
-    color kind=8 126:4
-      keine
-  createFrame kind=12 132:1
-    viewState kind=13 132:16
-      keine
-    game kind=14 133:2
-      keine
-    cells kind=14 134:2
-      rowIndex kind=13 135:4
-        keine
-      columnIndex kind=13 136:5
-        keine
-    type kind=8 148:4
-      keine
-    x kind=8 148:23
-      keine
-    y kind=8 148:29
-      keine
-    width kind=8 148:35
-      keine
-    height kind=8 148:55
-      keine
-    color kind=8 148:77
-      keine
-    type kind=8 149:4
-      keine
-    text kind=8 149:18
-      keine
-    x kind=8 149:45
-      keine
-    y kind=8 149:53
-      keine
-    size kind=8 149:60
-      keine
-    align kind=8 149:70
-      keine
-    color kind=8 149:87
-      keine
-    type kind=8 151:4
-      keine
-    text kind=8 151:18
-      keine
-    x kind=8 151:68
-      keine
-    y kind=8 151:76
-      keine
-    size kind=8 151:84
-      keine
-    align kind=8 151:94
-      keine
-    color kind=8 151:111
+    color kind=8 166:111
       keine
 semanticTokens
   2: 2+6 type(declaration) 9+5 type(declaration) 15+5 type(declaration)
   4: 2+10 function(declaration)
-  5: 2+4 type(declaration)
-  6: 2+16 function(declaration)
-  7: 2+9 type(declaration)
-  10: 1+5 type(declaration) 9+2 typeConstructor(defaultLibrary)
-  11: 1+9 type(declaration)
-  12: 2+4 property(declaration,readonly) 8+9 type
-  14: 2+8 property(declaration,readonly) 12+5 type
-  15: 2+11 property(declaration,readonly) 15+5 type
-  18: 1+16 variable(declaration,readonly) 19+9 type
-  19: 2+4 property(declaration,readonly)
-  20: 3+9 property(declaration,readonly)
-  25: 3+13 property(declaration,readonly)
-  26: 3+6 property(declaration,readonly)
-  28: 2+8 property(declaration,readonly)
-  29: 2+11 property(declaration,readonly)
-  34: 1+11 function(declaration) 16+5 parameter(declaration,readonly) 23+5 type 33+5 type
-  35: 2+5 parameter(readonly)
-  40: 1+7 function(declaration) 12+5 parameter(declaration,readonly) 19+5 type 29+5 type
-  41: 2+5 parameter(readonly)
-  46: 1+6 function(declaration) 11+9 parameter(declaration,readonly) 22+9 type 32+8 parameter(declaration,readonly) 42+5 type 48+11 parameter(declaration,readonly) 61+5 type 71+9 type
-  47: 2+4 property(declaration,readonly) 9+9 parameter(readonly) 19+4 property(readonly)
-  48: 2+8 property(declaration,readonly) 13+8 parameter(readonly)
-  49: 2+11 property(declaration,readonly) 16+11 parameter(readonly)
-  53: 1+4 function(declaration) 9+9 parameter(declaration,readonly) 20+9 type 34+9 type
-  54: 2+4 variable(declaration,readonly) 9+9 parameter(readonly) 19+4 property(readonly)
-  55: 2+8 variable(declaration,readonly) 13+9 parameter(readonly) 23+8 property(readonly)
-  56: 2+11 variable(declaration,readonly) 16+9 parameter(readonly) 26+11 property(readonly)
-  57: 2+9 variable(declaration,readonly) 14+4 variable(readonly) 19+6 property(readonly) 26+5 function(defaultLibrary)
-  58: 2+6 variable(declaration,readonly) 11+4 variable(readonly) 16+9 property(readonly) 26+10 function(defaultLibrary) 37+8 variable(readonly) 47+10 function(defaultLibrary) 58+11 variable(readonly) 71+5 function(defaultLibrary)
-  59: 2+9 variable(readonly)
-  60: 14+16 variable(readonly)
-  62: 4+6 variable(readonly)
-  63: 16+9 parameter(readonly)
-  65: 6+4 property(declaration,readonly) 13+10 function 24+4 variable(readonly) 29+16 function 46+4 variable(readonly) 51+8 variable(readonly) 60+11 variable(readonly)
-  66: 6+8 property(declaration,readonly) 17+8 variable(readonly)
-  67: 6+11 property(declaration,readonly) 20+11 variable(readonly)
-  70: 1+11 function(declaration) 16+9 parameter(declaration,readonly) 27+9 type 37+6 parameter(declaration,readonly) 45+6 type 56+9 type
-  71: 2+8 variable(declaration,readonly) 13+9 parameter(readonly) 23+8 property(readonly)
-  72: 2+11 variable(declaration,readonly) 16+9 parameter(readonly) 26+11 property(readonly)
-  73: 2+6 parameter(readonly)
-  74: 13+6 function 20+9 parameter(readonly) 30+11 function 42+8 variable(readonly) 52+11 variable(readonly)
-  75: 15+6 function 22+9 parameter(readonly) 32+7 function 40+8 variable(readonly) 50+11 variable(readonly)
-  76: 15+6 function 22+9 parameter(readonly) 32+8 variable(readonly) 41+11 function 53+11 variable(readonly)
-  77: 16+6 function 23+9 parameter(readonly) 33+8 variable(readonly) 42+7 function 50+11 variable(readonly)
-  78: 12+4 function 17+9 parameter(readonly)
-  79: 16+16 variable(readonly)
-  80: 9+9 parameter(readonly)
-  84: 1+11 variable(declaration,readonly)
-  85: 1+12 variable(declaration,readonly)
-  86: 1+8 variable(declaration,readonly)
-  87: 1+12 variable(declaration,readonly)
-  88: 1+6 variable(declaration,readonly)
-  89: 1+6 variable(declaration,readonly)
-  91: 1+10 variable(declaration,readonly) 13+5 type 22+3 property(declaration,readonly) 31+5 property(declaration,readonly) 42+4 property(declaration,readonly)
-  92: 1+9 variable(declaration,readonly) 12+5 type 21+3 property(declaration,readonly) 30+5 property(declaration,readonly) 41+4 property(declaration,readonly)
-  93: 1+13 variable(declaration,readonly) 16+5 type 25+3 property(declaration,readonly) 34+5 property(declaration,readonly) 46+4 property(declaration,readonly)
-  94: 1+9 variable(declaration,readonly) 12+5 type 21+3 property(declaration,readonly) 31+5 property(declaration,readonly) 43+4 property(declaration,readonly)
-  95: 1+9 variable(declaration,readonly) 12+5 type 21+3 property(declaration,readonly) 31+5 property(declaration,readonly) 43+4 property(declaration,readonly)
-  96: 1+6 variable(declaration,readonly) 9+5 type 18+3 property(declaration,readonly) 28+5 property(declaration,readonly) 40+4 property(declaration,readonly)
-  97: 1+6 variable(declaration,readonly) 9+5 type 18+3 property(declaration,readonly) 28+5 property(declaration,readonly) 40+4 property(declaration,readonly)
-  99: 1+13 function(declaration) 18+4 parameter(declaration,readonly) 24+9 type 38+4 type(defaultLibrary)
-  100: 2+4 parameter(readonly) 7+6 property(readonly)
-  101: 25+4 parameter(readonly) 30+13 property(readonly)
-  103: 29+4 parameter(readonly) 34+13 property(readonly)
-  105: 1+15 function(declaration) 20+4 parameter(declaration,readonly) 26+4 type 31+8 parameter(declaration,readonly) 41+5 type 47+11 parameter(declaration,readonly) 60+5 type 66+10 parameter(declaration,readonly) 78+7 type(defaultLibrary) 90+5 type
-  106: 2+1 variable(declaration,readonly) 6+3 function(defaultLibrary) 10+6 variable(readonly) 17+8 function(defaultLibrary) 26+8 function(defaultLibrary) 35+11 parameter(readonly) 50+12 variable(readonly)
-  107: 2+1 variable(declaration,readonly) 6+3 function(defaultLibrary) 10+6 variable(readonly) 17+8 function(defaultLibrary) 26+8 function(defaultLibrary) 35+8 parameter(readonly) 47+12 variable(readonly)
-  110: 4+4 property(declaration,readonly)
-  111: 4+1 property(declaration,readonly) 8+1 variable(readonly)
-  112: 4+1 property(declaration,readonly) 8+1 variable(readonly)
-  113: 4+5 property(declaration,readonly) 12+8 variable(readonly)
-  114: 4+6 property(declaration,readonly) 13+8 variable(readonly)
-  115: 4+5 property(declaration,readonly) 12+10 parameter(readonly)
-  116: 15+13 variable(readonly)
-  117: 16+9 variable(readonly)
-  120: 4+4 property(declaration,readonly)
-  121: 4+4 property(declaration,readonly) 11+4 parameter(readonly)
-  122: 4+1 property(declaration,readonly) 8+3 function(defaultLibrary) 12+1 variable(readonly)
-  123: 4+1 property(declaration,readonly) 8+3 function(defaultLibrary) 12+1 variable(readonly)
-  124: 4+4 property(declaration,readonly)
-  125: 4+5 property(declaration,readonly)
-  126: 4+5 property(declaration,readonly) 12+4 parameter(readonly)
-  127: 14+6 variable(readonly)
-  128: 11+6 variable(readonly)
-  132: 1+11 function(declaration) 16+9 parameter(declaration,readonly) 27+9 type 41+5 type
-  133: 2+4 variable(declaration,readonly) 9+9 parameter(readonly) 19+4 property(readonly)
-  134: 2+5 variable(declaration,readonly) 10+5 function(defaultLibrary) 21+3 function(defaultLibrary)
-  135: 4+8 parameter(declaration,readonly) 17+5 function(defaultLibrary) 28+3 function(defaultLibrary)
-  136: 5+11 parameter(declaration,readonly) 21+15 function
-  137: 5+4 variable(readonly) 10+9 property(readonly) 20+10 function(defaultLibrary) 31+8 parameter(readonly) 41+10 function(defaultLibrary) 52+11 parameter(readonly)
-  138: 5+8 parameter(readonly)
-  139: 5+11 parameter(readonly)
-  140: 5+10 parameter(readonly) 18+3 function(defaultLibrary)
-  141: 6+8 parameter(readonly) 15+5 function(defaultLibrary) 21+9 parameter(readonly) 31+8 property(readonly)
-  142: 6+11 parameter(readonly) 18+5 function(defaultLibrary) 24+9 parameter(readonly) 34+11 property(readonly)
-  145: 5+7 function(defaultLibrary)
-  146: 4+7 function(defaultLibrary)
-  148: 4+4 property(declaration,readonly) 23+1 property(declaration,readonly) 29+1 property(declaration,readonly) 35+5 property(declaration,readonly) 43+11 variable(readonly) 55+6 property(declaration,readonly) 64+12 variable(readonly) 77+5 property(declaration,readonly) 85+10 variable(readonly)
-  149: 4+4 property(declaration,readonly) 18+4 property(declaration,readonly) 25+13 function 39+4 variable(readonly) 45+1 property(declaration,readonly) 53+1 property(declaration,readonly) 60+4 property(declaration,readonly) 70+5 property(declaration,readonly) 87+5 property(declaration,readonly) 95+9 variable(readonly)
-  150: 6+5 variable(readonly)
-  151: 4+4 property(declaration,readonly) 18+4 property(declaration,readonly) 68+1 property(declaration,readonly) 76+1 property(declaration,readonly) 84+4 property(declaration,readonly) 94+5 property(declaration,readonly) 111+5 property(declaration,readonly) 119+9 variable(readonly)
+  5: 2+7 function(declaration)
+  6: 2+4 type(declaration)
+  7: 2+16 function(declaration)
+  8: 2+9 type(declaration)
+  9: 2+13 function(declaration)
+  10: 2+16 variable(declaration,readonly)
+  13: 1+5 type(declaration) 9+2 typeConstructor(defaultLibrary)
+  14: 1+9 type(declaration)
+  15: 2+4 property(declaration,readonly) 8+9 type
+  17: 2+8 property(declaration,readonly) 12+5 type
+  18: 2+11 property(declaration,readonly) 15+5 type
+  21: 1+16 variable(declaration,readonly) 19+9 type
+  22: 2+4 property(declaration,readonly) 9+16 variable(readonly)
+  23: 2+8 property(declaration,readonly)
+  24: 2+11 property(declaration,readonly)
+  29: 1+8 variable(declaration,readonly)
+  30: 1+12 variable(declaration,readonly)
+  31: 1+6 variable(declaration,readonly)
+  32: 1+6 variable(declaration,readonly)
+  34: 1+12 function(declaration) 17+10 parameter(declaration,readonly) 29+7 type(defaultLibrary) 37+5 parameter(declaration,readonly) 44+5 type 54+7 type(defaultLibrary)
+  35: 2+3 function(defaultLibrary) 6+10 parameter(readonly) 17+8 function(defaultLibrary) 26+8 function(defaultLibrary) 35+5 parameter(readonly) 44+12 variable(readonly)
+  38: 1+13 function(declaration) 18+8 parameter(declaration,readonly) 28+7 type(defaultLibrary) 36+10 parameter(declaration,readonly) 48+7 type(defaultLibrary) 60+2 typeConstructor(defaultLibrary) 66+5 type
+  39: 2+5 function(defaultLibrary) 13+9 function(defaultLibrary)
+  40: 4+5 parameter(declaration,readonly)
+  41: 4+5 variable(declaration,readonly) 12+12 function 25+10 parameter(readonly) 36+5 parameter(readonly)
+  42: 4+3 function(defaultLibrary)
+  43: 5+14 function(defaultLibrary) 20+3 function(defaultLibrary) 24+8 parameter(readonly) 36+5 variable(readonly)
+  44: 5+14 function(defaultLibrary) 20+3 function(defaultLibrary) 24+5 variable(readonly) 30+8 variable(readonly) 40+8 parameter(readonly)
+  51: 1+11 function(declaration) 16+5 parameter(declaration,readonly) 23+5 type 33+5 type
+  52: 2+5 parameter(readonly)
+  57: 1+7 function(declaration) 12+5 parameter(declaration,readonly) 19+5 type 29+5 type
+  58: 2+5 parameter(readonly)
+  63: 1+6 function(declaration) 11+9 parameter(declaration,readonly) 22+9 type 32+8 parameter(declaration,readonly) 42+5 type 48+11 parameter(declaration,readonly) 61+5 type 71+9 type
+  64: 2+4 property(declaration,readonly) 9+9 parameter(readonly) 19+4 property(readonly)
+  65: 2+8 property(declaration,readonly) 13+8 parameter(readonly)
+  66: 2+11 property(declaration,readonly) 16+11 parameter(readonly)
+  70: 1+4 function(declaration) 9+9 parameter(declaration,readonly) 20+9 type 34+9 type
+  71: 2+4 variable(declaration,readonly) 9+9 parameter(readonly) 19+4 property(readonly)
+  72: 2+8 variable(declaration,readonly) 13+9 parameter(readonly) 23+8 property(readonly)
+  73: 2+11 variable(declaration,readonly) 16+9 parameter(readonly) 26+11 property(readonly)
+  74: 2+4 variable(readonly) 7+6 property(readonly) 14+5 function(defaultLibrary)
+  75: 14+16 variable(readonly)
+  77: 4+7 function 12+4 variable(readonly) 17+8 variable(readonly) 26+11 variable(readonly)
+  78: 16+9 parameter(readonly)
+  80: 6+4 property(declaration,readonly) 13+10 function 24+4 variable(readonly) 29+16 function 46+4 variable(readonly) 51+8 variable(readonly) 60+11 variable(readonly)
+  81: 6+8 property(declaration,readonly) 17+8 variable(readonly)
+  82: 6+11 property(declaration,readonly) 20+11 variable(readonly)
+  85: 1+11 function(declaration) 16+9 parameter(declaration,readonly) 27+9 type 37+6 parameter(declaration,readonly) 45+6 type 56+9 type
+  86: 2+8 variable(declaration,readonly) 13+9 parameter(readonly) 23+8 property(readonly)
+  87: 2+11 variable(declaration,readonly) 16+9 parameter(readonly) 26+11 property(readonly)
+  88: 2+6 parameter(readonly)
+  89: 13+6 function 20+9 parameter(readonly) 30+11 function 42+8 variable(readonly) 52+11 variable(readonly)
+  90: 15+6 function 22+9 parameter(readonly) 32+7 function 40+8 variable(readonly) 50+11 variable(readonly)
+  91: 15+6 function 22+9 parameter(readonly) 32+8 variable(readonly) 41+11 function 53+11 variable(readonly)
+  92: 16+6 function 23+9 parameter(readonly) 33+8 variable(readonly) 42+7 function 50+11 variable(readonly)
+  93: 12+4 function 17+9 parameter(readonly)
+  94: 16+16 variable(readonly)
+  95: 9+9 parameter(readonly)
+  98: 1+5 function(declaration) 10+9 parameter(declaration,readonly) 21+9 type 31+1 parameter(declaration,readonly) 34+7 type(defaultLibrary) 42+1 parameter(declaration,readonly) 45+7 type(defaultLibrary) 57+9 type
+  99: 2+8 variable(declaration,readonly) 13+13 function 27+1 parameter(readonly) 29+6 variable(readonly)
+  100: 2+11 variable(declaration,readonly) 16+13 function 30+1 parameter(readonly) 32+6 variable(readonly)
+  101: 2+8 variable(readonly)
+  102: 11+9 parameter(readonly)
+  103: 4+5 type 14+11 variable(readonly)
+  104: 12+9 parameter(readonly)
+  105: 5+5 type 15+4 function 20+6 function 27+9 parameter(readonly) 37+8 variable(readonly) 46+11 variable(readonly)
+  109: 1+11 variable(declaration,readonly)
+  110: 1+12 variable(declaration,readonly)
+  112: 1+10 variable(declaration,readonly) 13+5 type 22+3 property(declaration,readonly) 31+5 property(declaration,readonly) 42+4 property(declaration,readonly)
+  113: 1+9 variable(declaration,readonly) 12+5 type 21+3 property(declaration,readonly) 30+5 property(declaration,readonly) 41+4 property(declaration,readonly)
+  114: 1+13 variable(declaration,readonly) 16+5 type 25+3 property(declaration,readonly) 34+5 property(declaration,readonly) 46+4 property(declaration,readonly)
+  115: 1+9 variable(declaration,readonly) 12+5 type 21+3 property(declaration,readonly) 31+5 property(declaration,readonly) 43+4 property(declaration,readonly)
+  116: 1+9 variable(declaration,readonly) 12+5 type 21+3 property(declaration,readonly) 31+5 property(declaration,readonly) 43+4 property(declaration,readonly)
+  117: 1+6 variable(declaration,readonly) 9+5 type 18+3 property(declaration,readonly) 28+5 property(declaration,readonly) 40+4 property(declaration,readonly)
+  118: 1+6 variable(declaration,readonly) 9+5 type 18+3 property(declaration,readonly) 28+5 property(declaration,readonly) 40+4 property(declaration,readonly)
+  120: 1+15 function(declaration) 20+4 parameter(declaration,readonly) 26+4 type 31+8 parameter(declaration,readonly) 41+5 type 47+11 parameter(declaration,readonly) 60+5 type 66+10 parameter(declaration,readonly) 78+7 type(defaultLibrary) 90+5 type
+  121: 2+1 variable(declaration,readonly) 6+12 function 19+6 variable(readonly) 26+11 parameter(readonly)
+  122: 2+1 variable(declaration,readonly) 6+12 function 19+6 variable(readonly) 26+8 parameter(readonly)
+  125: 4+4 property(declaration,readonly)
+  126: 4+1 property(declaration,readonly) 8+1 variable(readonly)
+  127: 4+1 property(declaration,readonly) 8+1 variable(readonly)
+  128: 4+5 property(declaration,readonly) 12+8 variable(readonly)
+  129: 4+6 property(declaration,readonly) 13+8 variable(readonly)
+  130: 4+5 property(declaration,readonly) 12+10 parameter(readonly)
+  131: 15+13 variable(readonly)
+  132: 16+9 variable(readonly)
+  135: 4+4 property(declaration,readonly)
+  136: 4+4 property(declaration,readonly) 11+4 parameter(readonly)
+  137: 4+1 property(declaration,readonly) 8+3 function(defaultLibrary) 12+1 variable(readonly)
+  138: 4+1 property(declaration,readonly) 8+3 function(defaultLibrary) 12+1 variable(readonly)
+  139: 4+4 property(declaration,readonly)
+  140: 4+5 property(declaration,readonly)
+  141: 4+5 property(declaration,readonly) 12+4 parameter(readonly)
+  142: 14+6 variable(readonly)
+  143: 11+6 variable(readonly)
+  147: 1+11 function(declaration) 16+9 parameter(declaration,readonly) 27+9 type 41+5 type
+  148: 2+4 variable(declaration,readonly) 9+9 parameter(readonly) 19+4 property(readonly)
+  149: 2+5 variable(declaration,readonly) 10+5 function(defaultLibrary) 21+3 function(defaultLibrary)
+  150: 4+8 parameter(declaration,readonly) 17+5 function(defaultLibrary) 28+3 function(defaultLibrary)
+  151: 5+11 parameter(declaration,readonly) 21+15 function
+  152: 5+4 variable(readonly) 10+9 property(readonly) 20+10 function(defaultLibrary) 31+8 parameter(readonly) 41+10 function(defaultLibrary) 52+11 parameter(readonly)
+  153: 5+8 parameter(readonly)
+  154: 5+11 parameter(readonly)
+  155: 5+10 parameter(readonly) 18+3 function(defaultLibrary)
+  156: 6+8 parameter(readonly) 15+5 function(defaultLibrary) 21+9 parameter(readonly) 31+8 property(readonly)
+  157: 6+11 parameter(readonly) 18+5 function(defaultLibrary) 24+9 parameter(readonly) 34+11 property(readonly)
+  160: 5+7 function(defaultLibrary)
+  161: 4+7 function(defaultLibrary)
+  163: 4+4 property(declaration,readonly) 23+1 property(declaration,readonly) 29+1 property(declaration,readonly) 35+5 property(declaration,readonly) 43+11 variable(readonly) 55+6 property(declaration,readonly) 64+12 variable(readonly) 77+5 property(declaration,readonly) 85+10 variable(readonly)
+  164: 4+4 property(declaration,readonly) 18+4 property(declaration,readonly) 25+13 function 39+4 variable(readonly) 45+1 property(declaration,readonly) 53+1 property(declaration,readonly) 60+4 property(declaration,readonly) 70+5 property(declaration,readonly) 87+5 property(declaration,readonly) 95+9 variable(readonly)
+  165: 6+5 variable(readonly)
+  166: 4+4 property(declaration,readonly) 18+4 property(declaration,readonly) 68+1 property(declaration,readonly) 76+1 property(declaration,readonly) 84+4 property(declaration,readonly) 94+5 property(declaration,readonly) 111+5 property(declaration,readonly) 119+9 variable(readonly)
   2:26 hover: ```jul ( path: Text ValueType: Type ) ~> [ ColorPart: TypeOf(And(GreaterInteger(-1) LessInteger(256)...
   2:26 definition: jul-core-lib:/core-lib.jul:862:1
-  2:26 completion: n=171 Button,Color,Frame
+  2:26 completion: n=176 Button,Color,Frame
   2:26 signatureHelp: ( path: Text ValueType: Type ) ~> [ ColorPart: TypeOf(And(GreaterInteger(-1) LessInteger(256))) Colo... param=0
-  8:20 hover: ```jul Text ```
-  8:20 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:1:1
-  8:20 completion: n=7 device,dom.ts,jul-config.yaml
-  8:20 signatureHelp: kein
-  16:1 hover: ```jul TypeOf([ game: GameState rowIndex: Index columnIndex: Index ]) ```
-  16:1 definition: kein
-  16:1 completion: n=171 Button,Color,Frame
-  16:1 signatureHelp: kein
-  23:7 hover: ```jul Or(§§ Player) ```
-  23:7 definition: kein
-  23:7 completion: n=3 ,x,o
+  8:6 hover: ```jul TypeOf([ gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] currentPlayer: Playe...
+  8:6 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:10:1
+  8:6 completion: n=13 Player,GameBoard,GameStatus
+  8:6 signatureHelp: kein
+  15:9 hover: ```jul TypeOf([ gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] currentPlayer: Playe...
+  15:9 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:10:1
+  15:9 completion: n=176 Button,Color,Frame
+  15:9 signatureHelp: kein
+  23:7 hover: ```jul Or(1 2 3) ``` die ausgewählte Zelle
+  23:7 definition: ui/tic-tac-toe/device/game-view.jul:17:2
+  23:7 completion: n=176 Button,Color,Frame
   23:7 signatureHelp: kein
-  29:9 hover: ```jul Or(1 2 3) ```
-  29:9 definition: ui/tic-tac-toe/device/game-view.jul:15:2
-  29:9 completion: n=171 Button,Color,Frame
-  29:9 signatureHelp: kein
-  38:6 hover: kein
-  38:6 definition: kein
-  38:6 completion: n=40 List,And,Or
-  38:6 signatureHelp: kein
-  46:43 hover: ```jul TypeOf(Or(1 2 3)) ```
-  46:43 definition: ui/tic-tac-toe/device/game-view.jul:10:1
-  46:43 completion: n=174 Button,Color,Frame
-  46:43 signatureHelp: kein
-  54:12 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
-  54:12 definition: ui/tic-tac-toe/device/game-view.jul:53:9
-  54:12 completion: n=177 Button,Color,Frame
-  54:12 signatureHelp: kein
-  60:15 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
-  60:15 definition: ui/tic-tac-toe/device/game-view.jul:18:1
-  60:15 completion: n=177 Button,Color,Frame
-  60:15 signatureHelp: kein
-  66:13 hover: ```jul Or(1 2 3) ``` die ausgewählte Zelle
-  66:13 definition: ui/tic-tac-toe/device/game-view.jul:14:2
-  66:13 completion: n=177 Button,Color,Frame
-  66:13 signatureHelp: kein
-  73:5 hover: ```jul Or(§up§ §down§ §left§ §right§ §a§ §b§ §x§ §y§ §l§ §r§ §start§ §select§) ```
-  73:5 definition: ui/tic-tac-toe/device/game-view.jul:70:37
-  73:5 completion: n=175 Button,Color,Frame
-  73:5 signatureHelp: kein
-  79:16 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
-  79:16 definition: ui/tic-tac-toe/device/game-view.jul:18:1
-  79:16 completion: n=175 Button,Color,Frame
-  79:16 signatureHelp: kein
-  88:7 hover: ```jul 142 ```
-  88:7 definition: ui/tic-tac-toe/device/game-view.jul:88:1
-  88:7 completion: n=171 Button,Color,Frame
-  88:7 signatureHelp: kein
-  95:27 hover: ```jul And(GreaterInteger(-1) LessInteger(256)) ```
-  95:27 definition: kein
-  95:27 completion: n=171 Button,Color,Frame
-  95:27 signatureHelp: kein
-  102:15 hover: ```jul Text ```
-  102:15 definition: kein
-  102:15 completion: n=172 Button,Color,Frame
-  102:15 signatureHelp: kein
-  109:2 hover: ```jul Or(Empty List(Or(Rectangle Label Image))) ```
-  109:2 definition: kein
-  109:2 completion: n=0 
-  109:2 signatureHelp: kein
-  115:12 hover: ```jul Boolean ```
-  115:12 definition: ui/tic-tac-toe/device/game-view.jul:105:66
-  115:12 completion: n=177 Button,Color,Frame
-  115:12 signatureHelp: kein
-  121:8 hover: ```jul Text ```
-  121:8 definition: ../jul-libraries/window/window.jul:22:2
-  121:8 completion: n=177 Button,Color,Frame
-  121:8 signatureHelp: kein
-  127:10 hover: kein
-  127:10 definition: kein
-  127:10 completion: n=41 List,And,Or
-  127:10 signatureHelp: kein
-  134:13 hover: ```jul (...bounds: [Integer Integer]) -> Or(Empty List(Or(1 3 2))) ``` Die ganzen Zahlen von der ers...
-  134:13 definition: jul-core-lib:/core-lib.jul:463:1
-  134:13 completion: n=174 Button,Color,Frame
-  134:13 signatureHelp: (...bounds: [Integer Integer]) -> Or(Empty List(Or(1 3 2))) param=0
-  140:11 hover: ```jul Boolean ```
-  140:11 definition: ui/tic-tac-toe/device/game-view.jul:105:66
-  140:11 completion: n=176 Button,Color,Frame
-  140:11 signatureHelp: kein
-  146:7 hover: ```jul (values: Or(Empty List(Or(Empty List(Any))))) -> Or(Empty List(Or(Rectangle Label Image))) ``...
-  146:7 definition: jul-core-lib:/core-lib.jul:435:1
-  146:7 completion: n=41 List,And,Or
-  146:7 signatureHelp: (values: Or(Empty List(Or(Empty List(Any))))) -> Or(Empty List(Or(Rectangle Label Image))) param=0
-  152:2 hover: ```jul Or(Empty List(Or(Rectangle Label Image))) ```
-  152:2 definition: kein
-  152:2 completion: n=0 
-  152:2 signatureHelp: kein
+  32:6 hover: ```jul 76 ```
+  32:6 definition: ui/tic-tac-toe/device/game-view.jul:32:1
+  32:6 completion: n=176 Button,Color,Frame
+  32:6 signatureHelp: kein
+  41:21 hover: ```jul ( boardStart: Integer index: Index ) -> Integer ```
+  41:21 definition: ui/tic-tac-toe/device/game-view.jul:34:1
+  41:21 completion: n=180 Button,Color,Frame
+  41:21 signatureHelp: ( boardStart: Integer index: Index ) -> Integer param=0
+  51:21 hover: ```jul Or(1 2 3) ```
+  51:21 definition: ui/tic-tac-toe/device/game-view.jul:51:16
+  51:21 completion: n=177 Button,Color,Frame
+  51:21 signatureHelp: kein
+  58:5 hover: ```jul Or(1 2 3) ```
+  58:5 definition: ui/tic-tac-toe/device/game-view.jul:57:12
+  58:5 completion: n=177 Button,Color,Frame
+  58:5 signatureHelp: kein
+  65:11 hover: kein
+  65:11 definition: kein
+  65:11 completion: n=179 Button,Color,Frame
+  65:11 signatureHelp: kein
+  73:19 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
+  73:19 definition: ui/tic-tac-toe/device/game-view.jul:70:9
+  73:19 completion: n=180 Button,Color,Frame
+  73:19 signatureHelp: kein
+  79:8 hover: ```jul true ```
+  79:8 definition: jul-core-lib:/core-lib.jul:1:1
+  79:8 completion: n=180 Button,Color,Frame
+  79:8 signatureHelp: kein
+  86:16 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
+  86:16 definition: ui/tic-tac-toe/device/game-view.jul:85:16
+  86:16 completion: n=180 Button,Color,Frame
+  86:16 signatureHelp: kein
+  92:32 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
+  92:32 definition: ui/tic-tac-toe/device/game-view.jul:85:16
+  92:32 completion: n=183 Button,Color,Frame
+  92:32 signatureHelp: kein
+  100:20 hover: ```jul ( position: Integer boardStart: Integer ) -> Or(Empty Index) ``` Die Zeile oder Spalte an die...
+  100:20 definition: ui/tic-tac-toe/device/game-view.jul:38:1
+  100:20 completion: n=181 Button,Color,Frame
+  100:20 signatureHelp: ( position: Integer boardStart: Integer ) -> Or(Empty Index) param=0
+  109:9 hover: ```jul 640 ```
+  109:9 definition: ui/tic-tac-toe/device/game-view.jul:109:1
+  109:9 completion: n=176 Button,Color,Frame
+  109:9 signatureHelp: kein
+  116:27 hover: ```jul And(GreaterInteger(-1) LessInteger(256)) ```
+  116:27 definition: kein
+  116:27 completion: n=176 Button,Color,Frame
+  116:27 signatureHelp: kein
+  123:2 hover: ```jul Or(Empty List(Or(Rectangle Label Image))) ```
+  123:2 definition: kein
+  123:2 completion: n=0 
+  123:2 signatureHelp: kein
+  129:11 hover: kein
+  129:11 definition: kein
+  129:11 completion: n=182 Button,Color,Frame
+  129:11 signatureHelp: kein
+  135:9 hover: kein
+  135:9 definition: kein
+  135:9 completion: n=182 Button,Color,Frame
+  135:9 signatureHelp: kein
+  141:9 hover: ```jul [ red: ColorPart green: ColorPart blue: ColorPart ] ```
+  141:9 definition: ../jul-libraries/window/window.jul:15:2
+  141:9 completion: n=182 Button,Color,Frame
+  141:9 signatureHelp: kein
+  148:12 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
+  148:12 definition: ui/tic-tac-toe/device/game-view.jul:147:16
+  148:12 completion: n=179 Button,Color,Frame
+  148:12 signatureHelp: kein
+  154:8 hover: ```jul Or(1 2 3) ```
+  154:8 definition: ui/tic-tac-toe/device/game-view.jul:151:5
+  154:8 completion: n=182 Button,Color,Frame
+  154:8 signatureHelp: kein
+  160:7 hover: ```jul (values: Or(Empty List(Or(Empty List(Any))))) -> Or(Empty List(Or(Rectangle Label Image))) ``...
+  160:7 definition: jul-core-lib:/core-lib.jul:435:1
+  160:7 completion: n=41 List,And,Or
+  160:7 signatureHelp: (values: Or(Empty List(Or(Empty List(Any))))) -> Or(Empty List(Or(Rectangle Label Image))) param=0
+  166:65 hover: ```jul Text ```
+  166:65 definition: kein
+  166:65 completion: n=179 Button,Color,Frame
+  166:65 signatureHelp: kein
 
 === ui/tic-tac-toe/device/game-view.test.jul
 symbols
-  createFrame kind=8 1:2
+  click kind=8 1:2
     keine
-  initialViewState kind=8 1:14
+  createFrame kind=8 1:8
     keine
-  pressButton kind=8 1:31
+  initialViewState kind=8 1:20
+    keine
+  pressButton kind=8 1:37
     keine
   moved kind=14 6:3
     keine
   played kind=14 14:3
     keine
-  won kind=14 23:3
-    viewState kind=13 26:5
+  played kind=14 23:3
+    keine
+  firstPlayed kind=14 26:3
+    keine
+  lastPlayed kind=14 28:3
+    keine
+  won kind=14 36:3
+    viewState kind=13 39:5
       keine
-    button kind=13 26:15
+    button kind=13 39:15
       keine
-  frame kind=14 35:3
+  frame kind=14 48:3
     keine
-  shape kind=13 40:6
+  shape kind=13 53:6
     keine
-  type kind=8 43:8
+  type kind=8 56:8
     keine
-  text kind=8 44:8
+  text kind=8 57:8
     keine
-  x kind=8 45:8
+  x kind=8 58:8
     keine
-  y kind=8 46:8
+  y kind=8 59:8
     keine
-  size kind=8 47:8
+  size kind=8 60:8
     keine
-  align kind=8 48:8
+  align kind=8 61:8
     keine
-  color kind=8 49:8
-    red kind=8 49:17
+  color kind=8 62:8
+    red kind=8 62:17
       keine
-    green kind=8 49:27
+    green kind=8 62:27
       keine
-    blue kind=8 49:39
+    blue kind=8 62:39
       keine
 semanticTokens
-  1: 2+11 function(declaration) 14+16 variable(declaration,readonly) 31+11 function(declaration)
+  1: 2+5 function(declaration) 8+11 function(declaration) 20+16 variable(declaration,readonly) 37+11 function(declaration)
   6: 3+5 variable(declaration,readonly) 11+16 variable(readonly) 28+11 function 46+11 function 64+11 function
   7: 46+5 variable(readonly) 52+8 property(readonly) 61+5 function(defaultLibrary)
   8: 26+5 variable(readonly) 32+11 property(readonly) 44+5 function(defaultLibrary)
@@ -4494,125 +4536,117 @@ semanticTokens
   15: 27+6 variable(readonly) 34+4 property(readonly) 39+9 property(readonly) 49+5 function(defaultLibrary)
   16: 25+6 variable(readonly) 32+4 property(readonly) 37+13 property(readonly) 51+5 function(defaultLibrary)
   17: 40+6 variable(readonly) 47+11 function 64+5 function(defaultLibrary) 70+6 variable(readonly)
-  23: 3+3 variable(declaration,readonly) 73+9 function(defaultLibrary)
-  24: 4+6 typeConstructor(defaultLibrary) 11+16 variable(readonly)
-  25: 4+16 variable(readonly)
-  26: 5+9 parameter(declaration,readonly) 15+6 parameter(declaration,readonly) 26+9 parameter(readonly) 36+11 function 48+6 parameter(readonly)
-  28: 32+3 variable(readonly) 36+4 property(readonly) 41+6 property(readonly) 48+5 function(defaultLibrary)
-  29: 24+3 variable(readonly) 28+11 function 45+5 function(defaultLibrary) 51+16 variable(readonly)
-  35: 3+5 variable(declaration,readonly) 11+11 function 23+16 variable(readonly) 40+11 function
-  36: 51+5 variable(readonly) 57+6 function(defaultLibrary) 66+5 function(defaultLibrary)
-  39: 4+5 variable(readonly) 10+6 function(defaultLibrary)
-  40: 6+5 parameter(declaration,readonly)
-  41: 6+5 parameter(readonly) 12+4 property(readonly) 17+5 function(defaultLibrary)
-  42: 17+5 parameter(readonly) 23+5 function(defaultLibrary)
-  43: 8+4 property(declaration,readonly)
-  44: 8+4 property(declaration,readonly)
-  45: 8+1 property(declaration,readonly)
-  46: 8+1 property(declaration,readonly)
-  47: 8+4 property(declaration,readonly)
-  48: 8+5 property(declaration,readonly)
-  49: 8+5 property(declaration,readonly) 17+3 property(declaration,readonly) 27+5 property(declaration,readonly) 39+4 property(declaration,readonly)
-  1:36 hover: ```jul ( viewState: ViewState button: Button ) -> ViewState ```
-  1:36 definition: ui/tic-tac-toe/device/game-view.jul:70:1
-  1:36 completion: n=21 Index,ViewState,getPrevious
-  1:36 signatureHelp: kein
-  4:35 hover: ```jul Text ```
-  4:35 definition: kein
-  4:35 completion: n=143 createFrame,initialViewState,pressButton
-  4:35 signatureHelp: kein
-  6:42 hover: ```jul Or(§up§ §down§ §left§ §right§ §a§ §b§ §x§ §y§ §l§ §r§ §start§ §select§) ```
-  6:42 definition: kein
-  6:42 completion: n=12 up,down,left
-  6:42 signatureHelp: kein
+  23: 3+6 variable(declaration,readonly) 12+5 function 18+16 variable(readonly) 35+1 parameter(readonly) 43+1 parameter(readonly)
+  24: 27+6 variable(readonly) 34+5 function(defaultLibrary) 40+16 variable(readonly)
+  25: 46+5 function 52+16 variable(readonly) 69+1 parameter(readonly) 77+1 parameter(readonly) 85+5 function(defaultLibrary) 91+16 variable(readonly)
+  26: 3+11 variable(declaration,readonly) 17+5 function 23+16 variable(readonly) 40+1 parameter(readonly) 48+1 parameter(readonly)
+  27: 46+11 variable(readonly) 58+4 property(readonly) 63+9 property(readonly) 73+5 function(defaultLibrary)
+  28: 3+10 variable(declaration,readonly) 16+5 function 22+11 variable(readonly) 34+1 parameter(readonly) 42+1 parameter(readonly)
+  29: 49+10 variable(readonly) 60+4 property(readonly) 65+9 property(readonly) 75+5 function(defaultLibrary)
+  30: 47+10 variable(readonly) 58+8 property(readonly) 67+5 function(defaultLibrary)
+  36: 3+3 variable(declaration,readonly) 73+9 function(defaultLibrary)
+  37: 4+6 typeConstructor(defaultLibrary) 11+16 variable(readonly)
+  38: 4+16 variable(readonly)
+  39: 5+9 parameter(declaration,readonly) 15+6 parameter(declaration,readonly) 26+9 parameter(readonly) 36+11 function 48+6 parameter(readonly)
+  41: 32+3 variable(readonly) 36+4 property(readonly) 41+6 property(readonly) 48+5 function(defaultLibrary)
+  42: 24+3 variable(readonly) 28+11 function 45+5 function(defaultLibrary) 51+16 variable(readonly)
+  48: 3+5 variable(declaration,readonly) 11+11 function 23+16 variable(readonly) 40+11 function
+  49: 51+5 variable(readonly) 57+6 function(defaultLibrary) 66+5 function(defaultLibrary)
+  52: 4+5 variable(readonly) 10+6 function(defaultLibrary)
+  53: 6+5 parameter(declaration,readonly)
+  54: 6+5 parameter(readonly) 12+4 property(readonly) 17+5 function(defaultLibrary)
+  55: 17+5 parameter(readonly) 23+5 function(defaultLibrary)
+  56: 8+4 property(declaration,readonly)
+  57: 8+4 property(declaration,readonly)
+  58: 8+1 property(declaration,readonly)
+  59: 8+1 property(declaration,readonly)
+  60: 8+4 property(declaration,readonly)
+  61: 8+5 property(declaration,readonly)
+  62: 8+5 property(declaration,readonly) 17+3 property(declaration,readonly) 27+5 property(declaration,readonly) 39+4 property(declaration,readonly)
+  1:39 hover: ```jul ( viewState: ViewState button: Button ) -> ViewState ```
+  1:39 definition: ui/tic-tac-toe/device/game-view.jul:85:1
+  1:39 completion: n=22 Index,ViewState,cellSize
+  1:39 signatureHelp: kein
+  5:4 hover: ```jul () ```
+  5:4 definition: kein
+  5:4 completion: n=0 
+  5:4 signatureHelp: kein
   8:27 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
   8:27 definition: ui/tic-tac-toe/device/game-view.test.jul:6:3
-  8:27 completion: n=144 createFrame,initialViewState,pressButton
+  8:27 completion: n=145 click,createFrame,initialViewState
   8:27 signatureHelp: kein
-  11:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  11:3 definition: jul-core-lib:/core-lib.jul:897:1
-  11:3 completion: n=143 createFrame,initialViewState,pressButton
-  11:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
-  13:4 hover: ```jul () ```
-  13:4 definition: kein
-  13:4 completion: n=0 
-  13:4 signatureHelp: kein
+  12:18 hover: ```jul Text ```
+  12:18 definition: kein
+  12:18 completion: n=144 click,createFrame,initialViewState
+  12:18 signatureHelp: kein
   15:46 hover: ```jul [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] ```
   15:46 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:11:2
-  15:46 completion: n=144 createFrame,initialViewState,pressButton
+  15:46 completion: n=145 click,createFrame,initialViewState
   15:46 signatureHelp: kein
-  17:39 hover: ```jul Text ```
-  17:39 definition: kein
-  17:39 completion: n=40 List,And,Or
-  17:39 signatureHelp: kein
-  20:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  20:3 definition: jul-core-lib:/core-lib.jul:897:1
-  20:3 completion: n=143 createFrame,initialViewState,pressButton
-  20:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
+  18:1 hover: ```jul ( name: Text callback: () :> Empty ) ```
+  18:1 definition: kein
+  18:1 completion: n=144 click,createFrame,initialViewState
+  18:1 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=1
   22:4 hover: ```jul () ```
   22:4 definition: kein
   22:4 completion: n=0 
   22:4 signatureHelp: kein
-  24:14 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
-  24:14 definition: ui/tic-tac-toe/device/game-view.jul:18:1
-  24:14 completion: n=145 createFrame,initialViewState,pressButton
-  24:14 signatureHelp: kein
-  26:28 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
-  26:28 definition: ui/tic-tac-toe/device/game-view.test.jul:26:5
-  26:28 completion: n=146 createFrame,initialViewState,pressButton
-  26:28 signatureHelp: ( viewState: ViewState button: Button ) -> ViewState param=1
-  28:31 hover: ```jul Text ```
-  28:31 definition: kein
-  28:31 completion: n=40 List,And,Or
-  28:31 signatureHelp: kein
-  30:1 hover: ```jul ( name: Text callback: () :> Empty ) ```
-  30:1 definition: kein
-  30:1 completion: n=143 createFrame,initialViewState,pressButton
-  30:1 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=1
-  33:22 hover: ```jul Text ```
-  33:22 definition: kein
-  33:22 completion: n=143 createFrame,initialViewState,pressButton
-  33:22 signatureHelp: kein
-  35:29 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
-  35:29 definition: ui/tic-tac-toe/device/game-view.jul:18:1
-  35:29 completion: n=144 createFrame,initialViewState,pressButton
-  35:29 signatureHelp: ( viewState: ViewState button: Button ) -> ViewState param=1
-  37:5 hover: ```jul ( message: Text condition: Boolean ) -> Empty ``` Prüft, dass condition gilt, und wirft sonst...
-  37:5 definition: jul-core-lib:/core-lib.jul:929:1
-  37:5 completion: n=144 createFrame,initialViewState,pressButton
-  37:5 signatureHelp: ( message: Text condition: Boolean ) -> Empty param=0
-  39:9 hover: ```jul Or(Empty List(Or(Rectangle Label Image))) ```
-  39:9 definition: ui/tic-tac-toe/device/game-view.test.jul:35:3
-  39:9 completion: n=144 createFrame,initialViewState,pressButton
-  39:9 signatureHelp: ( values: Or(Empty List(Or(Rectangle Label Image))) predicate: ( value: Or(Rectangle Label Image) in... param=1
-  41:16 hover: ```jul Or(§rectangle§ §text§ §image§) ```
-  41:16 definition: ../jul-libraries/window/window.jul:10:2
-  41:16 completion: n=145 createFrame,initialViewState,pressButton
-  41:16 signatureHelp: kein
-  43:11 hover: kein
-  43:11 definition: kein
-  43:11 completion: n=145 createFrame,initialViewState,pressButton
-  43:11 signatureHelp: kein
-  45:8 hover: kein
-  45:8 definition: kein
-  45:8 completion: n=145 createFrame,initialViewState,pressButton
-  45:8 signatureHelp: kein
-  47:9 hover: kein
-  47:9 definition: kein
-  47:9 completion: n=145 createFrame,initialViewState,pressButton
-  47:9 signatureHelp: kein
-  49:25 hover: kein
-  49:25 definition: kein
-  49:25 completion: n=145 createFrame,initialViewState,pressButton
-  49:25 signatureHelp: kein
-  51:12 hover: ```jul false ```
-  51:12 definition: jul-core-lib:/core-lib.jul:2:1
-  51:12 completion: n=145 createFrame,initialViewState,pressButton
-  51:12 signatureHelp: kein
-  53:2 hover: ```jul ( message: Text condition: Boolean ) ```
-  53:2 definition: kein
-  53:2 completion: n=144 createFrame,initialViewState,pressButton
-  53:2 signatureHelp: ( message: Text condition: Boolean ) -> Empty param=1
+  25:55 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
+  25:55 definition: ui/tic-tac-toe/device/game-view.jul:21:1
+  25:55 completion: n=148 click,createFrame,initialViewState
+  25:55 signatureHelp: kein
+  28:25 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
+  28:25 definition: ui/tic-tac-toe/device/game-view.test.jul:26:3
+  28:25 completion: n=148 click,createFrame,initialViewState
+  28:25 signatureHelp: kein
+  31:1 hover: ```jul ( name: Text callback: () :> Empty ) ```
+  31:1 definition: kein
+  31:1 completion: n=144 click,createFrame,initialViewState
+  31:1 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=1
+  35:4 hover: ```jul () ```
+  35:4 definition: kein
+  35:4 completion: n=0 
+  35:4 signatureHelp: kein
+  38:10 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
+  38:10 definition: ui/tic-tac-toe/device/game-view.jul:21:1
+  38:10 completion: n=147 click,createFrame,initialViewState
+  38:10 signatureHelp: kein
+  41:31 hover: ```jul Text ```
+  41:31 definition: kein
+  41:31 completion: n=40 List,And,Or
+  41:31 signatureHelp: kein
+  45:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
+  45:3 definition: jul-core-lib:/core-lib.jul:897:1
+  45:3 completion: n=144 click,createFrame,initialViewState
+  45:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
+  48:29 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
+  48:29 definition: ui/tic-tac-toe/device/game-view.jul:21:1
+  48:29 completion: n=145 click,createFrame,initialViewState
+  48:29 signatureHelp: ( viewState: ViewState button: Button ) -> ViewState param=1
+  51:10 hover: ```jul Text ```
+  51:10 definition: kein
+  51:10 completion: n=145 click,createFrame,initialViewState
+  51:10 signatureHelp: kein
+  54:16 hover: ```jul Or(§rectangle§ §text§ §image§) ```
+  54:16 definition: ../jul-libraries/window/window.jul:10:2
+  54:16 completion: n=146 click,createFrame,initialViewState
+  54:16 signatureHelp: kein
+  57:9 hover: kein
+  57:9 definition: kein
+  57:9 completion: n=146 click,createFrame,initialViewState
+  57:9 signatureHelp: kein
+  60:9 hover: kein
+  60:9 definition: kein
+  60:9 completion: n=146 click,createFrame,initialViewState
+  60:9 signatureHelp: kein
+  63:5 hover: kein
+  63:5 definition: kein
+  63:5 completion: n=146 click,createFrame,initialViewState
+  63:5 signatureHelp: kein
+  66:2 hover: ```jul ( message: Text condition: Boolean ) ```
+  66:2 definition: kein
+  66:2 completion: n=145 click,createFrame,initialViewState
+  66:2 signatureHelp: ( message: Text condition: Boolean ) -> Empty param=1
 
 === ui/tic-tac-toe/device/main.jul
 symbols
@@ -4622,27 +4656,33 @@ symbols
     keine
   openWindow kind=8 1:24
     keine
-  createFrame kind=8 2:2
+  click kind=8 2:2
     keine
-  initialViewState kind=8 2:14
+  createFrame kind=8 2:8
     keine
-  pressButton kind=8 2:31
+  initialViewState kind=8 2:20
     keine
-  screenHeight kind=8 2:43
+  pressButton kind=8 2:37
     keine
-  screenWidth kind=8 2:56
+  screenHeight kind=8 2:49
     keine
-  ViewState kind=8 2:68
+  screenWidth kind=8 2:62
+    keine
+  ViewState kind=8 2:74
     keine
   viewStateSource kind=14 5:1
     keine
   button kind=13 11:19
     keine
-  viewState kind=13 16:35
+  x kind=13 15:13
+    keine
+  y kind=13 15:15
+    keine
+  viewState kind=13 17:35
     keine
 semanticTokens
   1: 2+11 function(declaration,impure) 14+9 function(declaration,impure) 24+10 function(declaration,impure)
-  2: 2+11 function(declaration) 14+16 variable(declaration,readonly) 31+11 function(declaration) 43+12 variable(declaration,readonly) 56+11 variable(declaration,readonly) 68+9 type(declaration)
+  2: 2+5 function(declaration) 8+11 function(declaration) 20+16 variable(declaration,readonly) 37+11 function(declaration) 49+12 variable(declaration,readonly) 62+11 variable(declaration,readonly) 74+9 type(declaration)
   5: 1+15 variable(declaration,readonly) 19+12 function(defaultLibrary,impure) 32+9 type 42+16 variable(readonly)
   7: 1+10 function(impure)
   8: 2+5 parameter(readonly)
@@ -4652,59 +4692,64 @@ semanticTokens
   12: 3+6 parameter(readonly)
   13: 18+11 function(impure)
   14: 10+15 variable(readonly) 26+4 property(readonly) 31+11 function 43+15 variable(readonly) 59+6 property(readonly) 66+15 function(defaultLibrary,impure) 84+6 parameter(readonly)
-  16: 1+15 variable(readonly) 17+6 property(readonly) 24+9 function(defaultLibrary,impure) 35+9 parameter(declaration,readonly) 49+9 function(impure) 59+11 function 71+9 parameter(readonly)
+  15: 2+7 parameter(readonly) 13+1 parameter(declaration,readonly) 15+1 parameter(declaration,readonly) 21+15 variable(readonly) 37+4 property(readonly) 42+5 function 48+15 variable(readonly) 64+6 property(readonly) 71+15 function(defaultLibrary,impure) 89+1 parameter(readonly) 91+1 parameter(readonly)
+  17: 1+15 variable(readonly) 17+6 property(readonly) 24+9 function(defaultLibrary,impure) 35+9 parameter(declaration,readonly) 49+9 function(impure) 59+11 function 71+9 parameter(readonly)
   1:33 hover: ```jul ( title: Text width: PositiveInteger height: PositiveInteger onButtonPress: (button: Button) ...
-  1:33 definition: ../jul-libraries/window/window.jul:63:1
+  1:33 definition: ../jul-libraries/window/window.jul:65:1
   1:33 completion: n=7 ColorPart,Color,Rectangle
   1:33 signatureHelp: kein
-  2:53 hover: ```jul 480 ```
-  2:53 definition: ui/tic-tac-toe/device/game-view.jul:85:1
-  2:53 completion: n=18 Index,getPrevious,getNext
-  2:53 signatureHelp: kein
+  2:56 hover: ```jul 480 ```
+  2:56 definition: ui/tic-tac-toe/device/game-view.jul:110:1
+  2:56 completion: n=19 Index,cellSize,cellDistance
+  2:56 signatureHelp: kein
   5:30 hover: ```jul ( ValueType: Type initialValue: ViewState ) ~> [ value$: Stream(ViewState) push: (value: View...
   5:30 definition: jul-core-lib:/core-lib.jul:712:1
-  5:30 completion: n=150 closeWindow,drawFrame,openWindow
+  5:30 completion: n=151 closeWindow,drawFrame,openWindow
   5:30 signatureHelp: ( ValueType: Type initialValue: ViewState ) ~> [ value$: Stream(ViewState) push: (value: ViewState) ... param=0
   7:6 hover: ```jul ( title: Text width: PositiveInteger height: PositiveInteger onButtonPress: (button: Button) ...
-  7:6 definition: ../jul-libraries/window/window.jul:63:1
-  7:6 completion: n=150 closeWindow,drawFrame,openWindow
+  7:6 definition: ../jul-libraries/window/window.jul:65:1
+  7:6 completion: n=151 closeWindow,drawFrame,openWindow
   7:6 signatureHelp: ( title: Text width: PositiveInteger height: PositiveInteger onButtonPress: (button: Button) ~> Any ... param=0
   8:12 hover: ```jul Text ```
   8:12 definition: kein
-  8:12 completion: n=150 closeWindow,drawFrame,openWindow
+  8:12 completion: n=151 closeWindow,drawFrame,openWindow
   8:12 signatureHelp: kein
   9:11 hover: ```jul 640 ```
-  9:11 definition: ui/tic-tac-toe/device/game-view.jul:84:1
-  9:11 completion: n=150 closeWindow,drawFrame,openWindow
+  9:11 definition: ui/tic-tac-toe/device/game-view.jul:109:1
+  9:11 completion: n=151 closeWindow,drawFrame,openWindow
   9:11 signatureHelp: kein
   10:12 hover: ```jul 480 ```
-  10:12 definition: ui/tic-tac-toe/device/game-view.jul:85:1
-  10:12 completion: n=150 closeWindow,drawFrame,openWindow
+  10:12 definition: ui/tic-tac-toe/device/game-view.jul:110:1
+  10:12 completion: n=151 closeWindow,drawFrame,openWindow
   10:12 signatureHelp: kein
   11:15 hover: ```jul (button: Button) ~> Any ```
   11:15 definition: kein
-  11:15 completion: n=151 (button) =>,closeWindow,drawFrame
+  11:15 completion: n=152 (button) =>,closeWindow,drawFrame
   11:15 signatureHelp: kein
   12:6 hover: ```jul Or(§up§ §down§ §left§ §right§ §a§ §b§ §x§ §y§ §l§ §r§ §start§ §select§) ```
   12:6 definition: ui/tic-tac-toe/device/main.jul:11:19
-  12:6 completion: n=151 closeWindow,drawFrame,openWindow
+  12:6 completion: n=152 closeWindow,drawFrame,openWindow
   12:6 signatureHelp: kein
   13:16 hover: kein
   13:16 definition: kein
-  13:16 completion: n=151 closeWindow,drawFrame,openWindow
+  13:16 completion: n=152 closeWindow,drawFrame,openWindow
   13:16 signatureHelp: kein
   14:46 hover: ```jul [ value$: Stream(ViewState) push: (value: ViewState) ~> Empty ] ```
   14:46 definition: ui/tic-tac-toe/device/main.jul:5:1
-  14:46 completion: n=151 closeWindow,drawFrame,openWindow
+  14:46 completion: n=152 closeWindow,drawFrame,openWindow
   14:46 signatureHelp: kein
-  15:1 hover: ```jul ( title: Text width: PositiveInteger height: PositiveInteger onButtonPress: (button: Button) ...
-  15:1 definition: kein
-  15:1 completion: n=150 closeWindow,drawFrame,openWindow
-  15:1 signatureHelp: ( title: Text width: PositiveInteger height: PositiveInteger onButtonPress: (button: Button) ~> Any ... param=3
-  16:42 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
-  16:42 definition: ui/tic-tac-toe/device/main.jul:16:35
-  16:42 completion: n=151 closeWindow,drawFrame,openWindow
-  16:42 signatureHelp: kein
+  15:47 hover: ```jul ( viewState: ViewState x: Integer y: Integer ) -> ViewState ``` Wählt die Zelle an dieser Ste...
+  15:47 definition: ui/tic-tac-toe/device/game-view.jul:98:1
+  15:47 completion: n=153 closeWindow,drawFrame,openWindow
+  15:47 signatureHelp: ( viewState: ViewState x: Integer y: Integer ) -> ViewState param=0
+  16:1 hover: ```jul ( title: Text width: PositiveInteger height: PositiveInteger onButtonPress: (button: Button) ...
+  16:1 definition: kein
+  16:1 completion: n=151 closeWindow,drawFrame,openWindow
+  16:1 signatureHelp: ( title: Text width: PositiveInteger height: PositiveInteger onButtonPress: (button: Button) ~> Any ... param=4
+  17:42 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
+  17:42 definition: ui/tic-tac-toe/device/main.jul:17:35
+  17:42 completion: n=152 closeWindow,drawFrame,openWindow
+  17:42 signatureHelp: kein
 
 === ui/tic-tac-toe/tic-tac-toe-logic.jul
 symbols
@@ -4746,162 +4791,179 @@ symbols
       keine
     status kind=8 33:2
       keine
-  allEqual kind=12 36:1
-    values kind=13 36:13
+  initialGameState kind=14 36:1
+    gameBoard kind=8 37:2
       keine
-    expected kind=13 36:31
+    currentPlayer kind=8 42:2
       keine
-    value kind=13 37:14
+    status kind=8 43:2
       keine
-  hasFreeCell kind=12 39:1
-    gameBoard kind=13 39:16
+  getStatusText kind=12 46:1
+    gameState kind=13 46:18
       keine
-    row kind=13 40:20
+  allEqual kind=12 52:1
+    values kind=13 52:13
       keine
-    cell kind=13 40:40
+    expected kind=13 52:31
       keine
-  isBoardEmpty kind=12 42:1
-    gameBoard kind=13 42:17
+    value kind=13 53:14
       keine
-    row kind=13 43:17
+  hasFreeCell kind=12 55:1
+    gameBoard kind=13 55:16
       keine
-    cell kind=13 43:34
+    row kind=13 56:20
       keine
-  checkWinner kind=12 45:1
-    gameBoard kind=13 46:2
+    cell kind=13 56:40
       keine
-    player kind=13 47:2
+  isBoardEmpty kind=12 58:1
+    gameBoard kind=13 58:17
       keine
-    rowIndex kind=13 48:2
+    row kind=13 59:17
       keine
-    columnIndex kind=13 49:2
+    cell kind=13 59:34
       keine
-    row kind=14 51:2
+  checkWinner kind=12 61:1
+    gameBoard kind=13 62:2
       keine
-    column kind=14 52:2
-      value kind=13 52:27
+    player kind=13 63:2
+      keine
+    rowIndex kind=13 64:2
+      keine
+    columnIndex kind=13 65:2
+      keine
+    row kind=14 67:2
+      keine
+    column kind=14 68:2
+      value kind=13 68:27
         keine
-    topLeftDiagonal kind=14 53:2
+    topLeftDiagonal kind=14 69:2
       keine
-    bottomLeftDiagonal kind=14 58:2
+    bottomLeftDiagonal kind=14 74:2
       keine
-    isWinner kind=14 63:2
+    isWinner kind=14 79:2
       keine
-  cellsOf kind=12 71:1
-    gameBoard kind=13 71:12
+  cellsOf kind=12 87:1
+    gameBoard kind=13 87:12
       keine
-    cellsByRow kind=14 72:2
-      rowIndex kind=13 73:4
+    cellsByRow kind=14 88:2
+      rowIndex kind=13 89:4
         keine
-      columnIndex kind=13 74:5
+      columnIndex kind=13 90:5
         keine
-      rowIndex kind=8 75:5
+      rowIndex kind=8 91:5
         keine
-      columnIndex kind=8 76:5
+      columnIndex kind=8 92:5
         keine
-      value kind=8 77:5
+      value kind=8 93:5
         keine
-  disableEmptyCells kind=12 84:1
-    gameBoard kind=13 84:22
+  disableEmptyCells kind=12 100:1
+    gameBoard kind=13 100:22
       keine
-    emptyCells kind=14 85:2
-      cell kind=13 85:42
+    emptyCells kind=14 101:2
+      cell kind=13 101:42
         keine
-    cell kind=13 87:4
+    cell kind=13 103:4
       keine
-    rowIndex kind=8 87:14
+    rowIndex kind=8 103:14
       keine
-    columnIndex kind=8 87:39
+    columnIndex kind=8 103:39
       keine
-    enabled kind=8 87:70
+    enabled kind=8 103:70
       keine
-  computeMoveDelta kind=12 92:1
-    gameState kind=13 93:2
+  canPlay kind=12 107:1
+    gameState kind=13 108:2
       keine
-    rowIndex kind=13 94:2
+    rowIndex kind=13 109:2
       keine
-    columnIndex kind=13 95:2
+    columnIndex kind=13 110:2
       keine
-    currentPlayer kind=14 97:2
+  computeMoveDelta kind=12 119:1
+    gameState kind=13 120:2
       keine
-    currentRow kind=14 98:2
+    rowIndex kind=13 121:2
       keine
-    newRow kind=14 99:2
+    columnIndex kind=13 122:2
       keine
-    newGameBoard kind=14 100:2
+    currentPlayer kind=14 124:2
       keine
-    isWinner kind=14 101:2
+    currentRow kind=14 125:2
       keine
-    status kind=14 102:2
-      ongoing kind=14 105:4
+    newRow kind=14 126:2
+      keine
+    newGameBoard kind=14 127:2
+      keine
+    isWinner kind=14 128:2
+      keine
+    status kind=14 129:2
+      ongoing kind=14 132:4
         keine
-    clickedChange kind=14 109:2
-      rowIndex kind=8 109:19
+    clickedChange kind=14 136:2
+      rowIndex kind=8 136:19
         keine
-      columnIndex kind=8 109:39
+      columnIndex kind=8 136:39
         keine
-      value kind=8 109:65
+      value kind=8 136:65
         keine
-      enabled kind=8 109:87
+      enabled kind=8 136:87
         keine
-    cellChanges kind=8 111:3
+    cellChanges kind=8 138:3
       keine
-    currentPlayer kind=8 117:3
+    currentPlayer kind=8 144:3
       keine
-    status kind=8 124:3
+    status kind=8 151:3
       keine
-  computeResetDelta kind=12 128:1
-    gameState kind=13 128:22
+  computeResetDelta kind=12 155:1
+    gameState kind=13 155:22
       keine
-    isRunning kind=14 129:2
+    isRunning kind=14 156:2
       keine
-    changedCells kind=14 130:2
-      cell kind=13 131:4
+    changedCells kind=14 157:2
+      cell kind=13 158:4
         keine
-    cellChanges kind=14 134:2
-      cell kind=13 135:4
+    cellChanges kind=14 161:2
+      cell kind=13 162:4
         keine
-      rowIndex kind=8 138:6
+      rowIndex kind=8 165:6
         keine
-      columnIndex kind=8 139:6
+      columnIndex kind=8 166:6
         keine
-      enabled kind=8 140:6
+      enabled kind=8 167:6
         keine
-      rowIndex kind=8 143:6
+      rowIndex kind=8 170:6
         keine
-      columnIndex kind=8 144:6
+      columnIndex kind=8 171:6
         keine
-      value kind=8 145:6
+      value kind=8 172:6
         keine
-      enabled kind=8 146:6
+      enabled kind=8 173:6
         keine
-    cellChanges kind=8 150:3
+    cellChanges kind=8 177:3
       keine
-    currentPlayer kind=8 151:3
+    currentPlayer kind=8 178:3
       keine
-    status kind=8 152:3
+    status kind=8 179:3
       keine
-  applyDelta kind=12 155:1
-    gameState kind=13 155:15
+  applyDelta kind=12 182:1
+    gameState kind=13 182:15
       keine
-    delta kind=13 155:36
+    delta kind=13 182:36
       keine
-    newGameBoard kind=14 156:2
-      gameBoard kind=13 159:4
+    newGameBoard kind=14 183:2
+      gameBoard kind=13 186:4
         keine
-      cellChange kind=13 159:14
+      cellChange kind=13 186:14
         keine
-      row kind=14 160:4
+      row kind=14 187:4
         keine
-      newValue kind=13 162:6
+      newValue kind=13 189:6
         keine
-      newRow kind=14 163:6
+      newRow kind=14 190:6
         keine
-    gameBoard kind=8 168:3
+    gameBoard kind=8 195:3
       keine
-    currentPlayer kind=8 169:3
+    currentPlayer kind=8 196:3
       keine
-    status kind=8 170:3
+    status kind=8 197:3
       keine
 semanticTokens
   1: 1+6 type(declaration) 10+2 typeConstructor(defaultLibrary)
@@ -4928,199 +4990,215 @@ semanticTokens
   31: 2+11 property(declaration,readonly) 15+2 typeConstructor(defaultLibrary) 21+4 typeConstructor(defaultLibrary) 26+10 type
   32: 2+13 property(declaration,readonly) 17+6 type
   33: 2+6 property(declaration,readonly) 10+10 type
-  36: 1+8 function(declaration) 13+6 parameter(declaration,readonly) 21+4 typeConstructor(defaultLibrary) 26+3 type(defaultLibrary) 31+8 parameter(declaration,readonly) 44+7 type(defaultLibrary)
-  37: 2+6 parameter(readonly) 9+3 function(defaultLibrary) 14+5 parameter(declaration,readonly) 24+5 parameter(readonly) 30+5 function(defaultLibrary) 36+8 parameter(readonly)
-  39: 1+11 function(declaration) 16+9 parameter(declaration,readonly) 27+9 type 41+7 type(defaultLibrary)
-  40: 2+9 parameter(readonly) 12+6 function(defaultLibrary) 20+3 parameter(declaration,readonly) 28+3 parameter(readonly) 32+6 function(defaultLibrary) 40+4 parameter(declaration,readonly) 49+4 parameter(readonly) 54+5 function(defaultLibrary)
-  42: 1+12 function(declaration) 17+9 parameter(declaration,readonly) 28+9 type 42+7 type(defaultLibrary)
-  43: 2+9 parameter(readonly) 12+3 function(defaultLibrary) 17+3 parameter(declaration,readonly) 25+3 parameter(readonly) 29+3 function(defaultLibrary) 34+4 parameter(declaration,readonly) 43+4 parameter(readonly) 48+5 function(defaultLibrary)
-  45: 1+11 function(declaration)
-  46: 2+9 parameter(declaration,readonly) 13+9 type
-  47: 2+6 parameter(declaration,readonly) 10+6 type
-  48: 2+8 parameter(declaration,readonly) 12+2 typeConstructor(defaultLibrary)
-  49: 2+11 parameter(declaration,readonly) 15+2 typeConstructor(defaultLibrary)
-  50: 6+7 type(defaultLibrary)
-  51: 2+3 variable(declaration,readonly) 8+9 parameter(readonly) 18+10 function(defaultLibrary) 29+8 parameter(readonly)
-  52: 2+6 variable(declaration,readonly) 11+5 function(defaultLibrary) 22+3 function(defaultLibrary) 27+5 parameter(declaration,readonly) 37+9 parameter(readonly) 47+10 function(defaultLibrary) 58+5 parameter(readonly) 65+10 function(defaultLibrary) 76+11 parameter(readonly)
-  53: 2+15 variable(declaration,readonly)
-  54: 3+9 parameter(readonly) 13+10 function(defaultLibrary) 24+5 parameter(readonly) 35+10 function(defaultLibrary) 46+5 parameter(readonly)
-  55: 3+9 parameter(readonly) 13+10 function(defaultLibrary) 24+5 parameter(readonly) 35+10 function(defaultLibrary) 46+5 parameter(readonly)
-  56: 3+9 parameter(readonly) 13+10 function(defaultLibrary) 24+5 parameter(readonly) 35+10 function(defaultLibrary) 46+5 parameter(readonly)
-  58: 2+18 variable(declaration,readonly)
-  59: 3+9 parameter(readonly) 13+10 function(defaultLibrary) 24+5 parameter(readonly) 35+10 function(defaultLibrary) 46+5 parameter(readonly)
-  60: 3+9 parameter(readonly) 13+10 function(defaultLibrary) 24+5 parameter(readonly) 35+10 function(defaultLibrary) 46+5 parameter(readonly)
-  61: 3+9 parameter(readonly) 13+10 function(defaultLibrary) 24+5 parameter(readonly) 35+10 function(defaultLibrary) 46+5 parameter(readonly)
-  63: 2+8 variable(declaration,readonly) 13+2 function(defaultLibrary)
-  64: 3+8 function 12+3 variable(readonly) 16+6 parameter(readonly)
-  65: 3+8 function 12+6 variable(readonly) 19+6 parameter(readonly)
-  66: 3+8 function 12+15 variable(readonly) 28+6 parameter(readonly)
-  67: 3+8 function 12+18 variable(readonly) 31+6 parameter(readonly)
-  71: 1+7 function(declaration) 12+9 parameter(declaration,readonly) 23+9 type 37+2 typeConstructor(defaultLibrary) 43+4 typeConstructor(defaultLibrary) 48+14 type
-  72: 2+10 variable(declaration,readonly) 15+5 function(defaultLibrary) 26+3 function(defaultLibrary)
-  73: 4+8 parameter(declaration,readonly) 17+5 function(defaultLibrary) 28+3 function(defaultLibrary)
-  74: 5+11 parameter(declaration,readonly)
-  75: 5+8 property(declaration,readonly) 16+8 parameter(readonly)
-  76: 5+11 property(declaration,readonly) 19+11 parameter(readonly)
-  77: 5+5 property(declaration,readonly) 13+9 parameter(readonly) 23+10 function(defaultLibrary) 34+8 parameter(readonly) 44+10 function(defaultLibrary) 55+11 parameter(readonly)
-  81: 2+10 variable(readonly) 13+7 function(defaultLibrary)
-  84: 1+17 function(declaration) 22+9 parameter(declaration,readonly) 33+9 type 47+2 typeConstructor(defaultLibrary) 53+4 typeConstructor(defaultLibrary) 58+10 type
-  85: 2+10 variable(declaration,readonly) 15+7 function 23+9 parameter(readonly) 34+6 function(defaultLibrary) 42+4 parameter(declaration,readonly) 51+4 parameter(readonly) 56+5 property(readonly) 62+5 function(defaultLibrary)
-  86: 2+10 variable(readonly) 13+3 function(defaultLibrary)
-  87: 4+4 parameter(declaration,readonly) 14+8 property(declaration,readonly) 25+4 parameter(readonly) 30+8 property(readonly) 39+11 property(declaration,readonly) 53+4 parameter(readonly) 58+11 property(readonly) 70+7 property(declaration,readonly)
-  92: 1+16 function(declaration)
-  93: 2+9 parameter(declaration,readonly) 13+9 type
-  94: 2+8 parameter(declaration,readonly) 12+2 typeConstructor(defaultLibrary)
-  95: 2+11 parameter(declaration,readonly) 15+2 typeConstructor(defaultLibrary)
-  96: 6+15 type
-  97: 2+13 variable(declaration,readonly) 18+9 parameter(readonly) 28+13 property(readonly)
-  98: 2+10 variable(declaration,readonly) 15+9 parameter(readonly) 25+9 property(readonly) 35+10 function(defaultLibrary) 46+8 parameter(readonly)
-  99: 2+6 variable(declaration,readonly) 11+10 variable(readonly) 22+10 function(defaultLibrary) 33+11 parameter(readonly) 45+13 variable(readonly)
-  100: 2+12 variable(declaration,readonly) 17+9 parameter(readonly) 27+9 property(readonly) 37+10 function(defaultLibrary) 48+8 parameter(readonly) 57+6 variable(readonly)
-  101: 2+8 variable(declaration,readonly) 13+11 function 25+12 variable(readonly) 38+13 variable(readonly) 52+8 parameter(readonly) 61+11 parameter(readonly)
-  102: 2+6 variable(declaration,readonly) 10+10 type 23+8 variable(readonly)
-  105: 4+7 variable(declaration,readonly) 14+11 function 26+12 variable(readonly)
-  106: 4+7 variable(readonly)
-  109: 2+13 variable(declaration,readonly) 19+8 property(declaration,readonly) 30+8 parameter(readonly) 39+11 property(declaration,readonly) 53+11 parameter(readonly) 65+5 property(declaration,readonly) 73+13 variable(readonly) 87+7 property(declaration,readonly)
-  111: 3+11 property(declaration,readonly) 17+6 variable(readonly)
-  112: 20+13 variable(readonly)
-  113: 16+13 variable(readonly) 33+17 function 51+12 variable(readonly)
-  115: 16+13 variable(readonly)
-  117: 3+13 property(declaration,readonly) 19+6 variable(readonly)
-  119: 5+13 variable(readonly)
-  122: 15+13 variable(readonly)
-  123: 15+13 variable(readonly)
-  124: 3+6 property(declaration,readonly) 12+6 variable(readonly)
-  128: 1+17 function(declaration) 22+9 parameter(declaration,readonly) 33+9 type 47+15 type
-  129: 2+9 variable(declaration,readonly) 14+9 parameter(readonly) 24+6 property(readonly) 31+5 function(defaultLibrary)
-  130: 2+12 variable(declaration,readonly) 17+7 function 25+9 parameter(readonly) 35+9 property(readonly) 46+6 function(defaultLibrary)
-  131: 4+4 parameter(declaration,readonly) 13+2 function(defaultLibrary) 16+3 function(defaultLibrary) 20+4 parameter(readonly) 25+5 property(readonly) 31+5 function(defaultLibrary) 42+3 function(defaultLibrary) 46+9 variable(readonly)
-  134: 2+11 variable(declaration,readonly) 16+12 variable(readonly) 29+3 function(defaultLibrary)
-  135: 4+4 parameter(declaration,readonly)
-  136: 4+4 parameter(readonly) 9+5 property(readonly) 15+5 function(defaultLibrary)
-  138: 6+8 property(declaration,readonly) 17+4 parameter(readonly) 22+8 property(readonly)
-  139: 6+11 property(declaration,readonly) 20+4 parameter(readonly) 25+11 property(readonly)
-  140: 6+7 property(declaration,readonly)
-  143: 6+8 property(declaration,readonly) 17+4 parameter(readonly) 22+8 property(readonly)
-  144: 6+11 property(declaration,readonly) 20+4 parameter(readonly) 25+11 property(readonly)
-  145: 6+5 property(declaration,readonly)
-  146: 6+7 property(declaration,readonly)
-  150: 3+11 property(declaration,readonly) 17+11 variable(readonly)
-  151: 3+13 property(declaration,readonly)
-  152: 3+6 property(declaration,readonly)
-  155: 1+10 function(declaration) 15+9 parameter(declaration,readonly) 26+9 type 36+5 parameter(declaration,readonly) 43+15 type 63+9 type
-  156: 2+12 variable(declaration,readonly) 17+5 parameter(readonly) 23+11 property(readonly) 35+9 function(defaultLibrary)
-  157: 3+9 type
-  158: 3+9 parameter(readonly) 13+9 property(readonly)
-  159: 4+9 parameter(declaration,readonly) 14+10 parameter(declaration,readonly)
-  160: 4+3 variable(declaration,readonly) 10+9 parameter(readonly) 20+10 function(defaultLibrary) 31+10 parameter(readonly) 42+8 property(readonly)
-  161: 4+10 parameter(readonly) 15+5 property(readonly)
-  162: 6+8 parameter(declaration,readonly) 16+4 type
-  163: 6+6 variable(declaration,readonly) 15+3 variable(readonly) 19+10 function(defaultLibrary) 30+10 parameter(readonly) 41+11 property(readonly) 53+8 parameter(readonly)
-  164: 6+9 parameter(readonly) 16+10 function(defaultLibrary) 27+10 parameter(readonly) 38+8 property(readonly) 47+6 variable(readonly)
-  165: 4+9 parameter(readonly)
-  168: 3+9 property(declaration,readonly) 15+12 variable(readonly)
-  169: 3+13 property(declaration,readonly) 19+5 parameter(readonly) 25+13 property(readonly)
-  170: 3+6 property(declaration,readonly) 12+5 parameter(readonly) 18+6 property(readonly)
+  36: 1+16 variable(declaration,readonly) 19+9 type
+  37: 2+9 property(declaration,readonly)
+  42: 2+13 property(declaration,readonly)
+  43: 2+6 property(declaration,readonly)
+  46: 1+13 function(declaration) 18+9 parameter(declaration,readonly) 29+9 type 43+4 type(defaultLibrary)
+  47: 2+9 parameter(readonly) 12+6 property(readonly)
+  48: 25+9 parameter(readonly) 35+13 property(readonly)
+  50: 29+9 parameter(readonly) 39+13 property(readonly)
+  52: 1+8 function(declaration) 13+6 parameter(declaration,readonly) 21+4 typeConstructor(defaultLibrary) 26+3 type(defaultLibrary) 31+8 parameter(declaration,readonly) 44+7 type(defaultLibrary)
+  53: 2+6 parameter(readonly) 9+3 function(defaultLibrary) 14+5 parameter(declaration,readonly) 24+5 parameter(readonly) 30+5 function(defaultLibrary) 36+8 parameter(readonly)
+  55: 1+11 function(declaration) 16+9 parameter(declaration,readonly) 27+9 type 41+7 type(defaultLibrary)
+  56: 2+9 parameter(readonly) 12+6 function(defaultLibrary) 20+3 parameter(declaration,readonly) 28+3 parameter(readonly) 32+6 function(defaultLibrary) 40+4 parameter(declaration,readonly) 49+4 parameter(readonly) 54+5 function(defaultLibrary)
+  58: 1+12 function(declaration) 17+9 parameter(declaration,readonly) 28+9 type 42+7 type(defaultLibrary)
+  59: 2+9 parameter(readonly) 12+3 function(defaultLibrary) 17+3 parameter(declaration,readonly) 25+3 parameter(readonly) 29+3 function(defaultLibrary) 34+4 parameter(declaration,readonly) 43+4 parameter(readonly) 48+5 function(defaultLibrary)
+  61: 1+11 function(declaration)
+  62: 2+9 parameter(declaration,readonly) 13+9 type
+  63: 2+6 parameter(declaration,readonly) 10+6 type
+  64: 2+8 parameter(declaration,readonly) 12+2 typeConstructor(defaultLibrary)
+  65: 2+11 parameter(declaration,readonly) 15+2 typeConstructor(defaultLibrary)
+  66: 6+7 type(defaultLibrary)
+  67: 2+3 variable(declaration,readonly) 8+9 parameter(readonly) 18+10 function(defaultLibrary) 29+8 parameter(readonly)
+  68: 2+6 variable(declaration,readonly) 11+5 function(defaultLibrary) 22+3 function(defaultLibrary) 27+5 parameter(declaration,readonly) 37+9 parameter(readonly) 47+10 function(defaultLibrary) 58+5 parameter(readonly) 65+10 function(defaultLibrary) 76+11 parameter(readonly)
+  69: 2+15 variable(declaration,readonly)
+  70: 3+9 parameter(readonly) 13+10 function(defaultLibrary) 24+5 parameter(readonly) 35+10 function(defaultLibrary) 46+5 parameter(readonly)
+  71: 3+9 parameter(readonly) 13+10 function(defaultLibrary) 24+5 parameter(readonly) 35+10 function(defaultLibrary) 46+5 parameter(readonly)
+  72: 3+9 parameter(readonly) 13+10 function(defaultLibrary) 24+5 parameter(readonly) 35+10 function(defaultLibrary) 46+5 parameter(readonly)
+  74: 2+18 variable(declaration,readonly)
+  75: 3+9 parameter(readonly) 13+10 function(defaultLibrary) 24+5 parameter(readonly) 35+10 function(defaultLibrary) 46+5 parameter(readonly)
+  76: 3+9 parameter(readonly) 13+10 function(defaultLibrary) 24+5 parameter(readonly) 35+10 function(defaultLibrary) 46+5 parameter(readonly)
+  77: 3+9 parameter(readonly) 13+10 function(defaultLibrary) 24+5 parameter(readonly) 35+10 function(defaultLibrary) 46+5 parameter(readonly)
+  79: 2+8 variable(declaration,readonly) 13+2 function(defaultLibrary)
+  80: 3+8 function 12+3 variable(readonly) 16+6 parameter(readonly)
+  81: 3+8 function 12+6 variable(readonly) 19+6 parameter(readonly)
+  82: 3+8 function 12+15 variable(readonly) 28+6 parameter(readonly)
+  83: 3+8 function 12+18 variable(readonly) 31+6 parameter(readonly)
+  87: 1+7 function(declaration) 12+9 parameter(declaration,readonly) 23+9 type 37+2 typeConstructor(defaultLibrary) 43+4 typeConstructor(defaultLibrary) 48+14 type
+  88: 2+10 variable(declaration,readonly) 15+5 function(defaultLibrary) 26+3 function(defaultLibrary)
+  89: 4+8 parameter(declaration,readonly) 17+5 function(defaultLibrary) 28+3 function(defaultLibrary)
+  90: 5+11 parameter(declaration,readonly)
+  91: 5+8 property(declaration,readonly) 16+8 parameter(readonly)
+  92: 5+11 property(declaration,readonly) 19+11 parameter(readonly)
+  93: 5+5 property(declaration,readonly) 13+9 parameter(readonly) 23+10 function(defaultLibrary) 34+8 parameter(readonly) 44+10 function(defaultLibrary) 55+11 parameter(readonly)
+  97: 2+10 variable(readonly) 13+7 function(defaultLibrary)
+  100: 1+17 function(declaration) 22+9 parameter(declaration,readonly) 33+9 type 47+2 typeConstructor(defaultLibrary) 53+4 typeConstructor(defaultLibrary) 58+10 type
+  101: 2+10 variable(declaration,readonly) 15+7 function 23+9 parameter(readonly) 34+6 function(defaultLibrary) 42+4 parameter(declaration,readonly) 51+4 parameter(readonly) 56+5 property(readonly) 62+5 function(defaultLibrary)
+  102: 2+10 variable(readonly) 13+3 function(defaultLibrary)
+  103: 4+4 parameter(declaration,readonly) 14+8 property(declaration,readonly) 25+4 parameter(readonly) 30+8 property(readonly) 39+11 property(declaration,readonly) 53+4 parameter(readonly) 58+11 property(readonly) 70+7 property(declaration,readonly)
+  107: 1+7 function(declaration)
+  108: 2+9 parameter(declaration,readonly) 13+9 type
+  109: 2+8 parameter(declaration,readonly) 12+2 typeConstructor(defaultLibrary)
+  110: 2+11 parameter(declaration,readonly) 15+2 typeConstructor(defaultLibrary)
+  111: 6+7 type(defaultLibrary)
+  112: 2+3 function(defaultLibrary)
+  113: 3+9 parameter(readonly) 13+6 property(readonly) 20+5 function(defaultLibrary)
+  114: 3+9 parameter(readonly) 13+9 property(readonly) 23+10 function(defaultLibrary) 34+8 parameter(readonly) 44+10 function(defaultLibrary) 55+11 parameter(readonly) 68+5 function(defaultLibrary)
+  119: 1+16 function(declaration)
+  120: 2+9 parameter(declaration,readonly) 13+9 type
+  121: 2+8 parameter(declaration,readonly) 12+2 typeConstructor(defaultLibrary)
+  122: 2+11 parameter(declaration,readonly) 15+2 typeConstructor(defaultLibrary)
+  123: 6+15 type
+  124: 2+13 variable(declaration,readonly) 18+9 parameter(readonly) 28+13 property(readonly)
+  125: 2+10 variable(declaration,readonly) 15+9 parameter(readonly) 25+9 property(readonly) 35+10 function(defaultLibrary) 46+8 parameter(readonly)
+  126: 2+6 variable(declaration,readonly) 11+10 variable(readonly) 22+10 function(defaultLibrary) 33+11 parameter(readonly) 45+13 variable(readonly)
+  127: 2+12 variable(declaration,readonly) 17+9 parameter(readonly) 27+9 property(readonly) 37+10 function(defaultLibrary) 48+8 parameter(readonly) 57+6 variable(readonly)
+  128: 2+8 variable(declaration,readonly) 13+11 function 25+12 variable(readonly) 38+13 variable(readonly) 52+8 parameter(readonly) 61+11 parameter(readonly)
+  129: 2+6 variable(declaration,readonly) 10+10 type 23+8 variable(readonly)
+  132: 4+7 variable(declaration,readonly) 14+11 function 26+12 variable(readonly)
+  133: 4+7 variable(readonly)
+  136: 2+13 variable(declaration,readonly) 19+8 property(declaration,readonly) 30+8 parameter(readonly) 39+11 property(declaration,readonly) 53+11 parameter(readonly) 65+5 property(declaration,readonly) 73+13 variable(readonly) 87+7 property(declaration,readonly)
+  138: 3+11 property(declaration,readonly) 17+6 variable(readonly)
+  139: 20+13 variable(readonly)
+  140: 16+13 variable(readonly) 33+17 function 51+12 variable(readonly)
+  142: 16+13 variable(readonly)
+  144: 3+13 property(declaration,readonly) 19+6 variable(readonly)
+  146: 5+13 variable(readonly)
+  149: 15+13 variable(readonly)
+  150: 15+13 variable(readonly)
+  151: 3+6 property(declaration,readonly) 12+6 variable(readonly)
+  155: 1+17 function(declaration) 22+9 parameter(declaration,readonly) 33+9 type 47+15 type
+  156: 2+9 variable(declaration,readonly) 14+9 parameter(readonly) 24+6 property(readonly) 31+5 function(defaultLibrary)
+  157: 2+12 variable(declaration,readonly) 17+7 function 25+9 parameter(readonly) 35+9 property(readonly) 46+6 function(defaultLibrary)
+  158: 4+4 parameter(declaration,readonly) 13+2 function(defaultLibrary) 16+3 function(defaultLibrary) 20+4 parameter(readonly) 25+5 property(readonly) 31+5 function(defaultLibrary) 42+3 function(defaultLibrary) 46+9 variable(readonly)
+  161: 2+11 variable(declaration,readonly) 16+12 variable(readonly) 29+3 function(defaultLibrary)
+  162: 4+4 parameter(declaration,readonly)
+  163: 4+4 parameter(readonly) 9+5 property(readonly) 15+5 function(defaultLibrary)
+  165: 6+8 property(declaration,readonly) 17+4 parameter(readonly) 22+8 property(readonly)
+  166: 6+11 property(declaration,readonly) 20+4 parameter(readonly) 25+11 property(readonly)
+  167: 6+7 property(declaration,readonly)
+  170: 6+8 property(declaration,readonly) 17+4 parameter(readonly) 22+8 property(readonly)
+  171: 6+11 property(declaration,readonly) 20+4 parameter(readonly) 25+11 property(readonly)
+  172: 6+5 property(declaration,readonly)
+  173: 6+7 property(declaration,readonly)
+  177: 3+11 property(declaration,readonly) 17+11 variable(readonly)
+  178: 3+13 property(declaration,readonly)
+  179: 3+6 property(declaration,readonly)
+  182: 1+10 function(declaration) 15+9 parameter(declaration,readonly) 26+9 type 36+5 parameter(declaration,readonly) 43+15 type 63+9 type
+  183: 2+12 variable(declaration,readonly) 17+5 parameter(readonly) 23+11 property(readonly) 35+9 function(defaultLibrary)
+  184: 3+9 type
+  185: 3+9 parameter(readonly) 13+9 property(readonly)
+  186: 4+9 parameter(declaration,readonly) 14+10 parameter(declaration,readonly)
+  187: 4+3 variable(declaration,readonly) 10+9 parameter(readonly) 20+10 function(defaultLibrary) 31+10 parameter(readonly) 42+8 property(readonly)
+  188: 4+10 parameter(readonly) 15+5 property(readonly)
+  189: 6+8 parameter(declaration,readonly) 16+4 type
+  190: 6+6 variable(declaration,readonly) 15+3 variable(readonly) 19+10 function(defaultLibrary) 30+10 parameter(readonly) 41+11 property(readonly) 53+8 parameter(readonly)
+  191: 6+9 parameter(readonly) 16+10 function(defaultLibrary) 27+10 parameter(readonly) 38+8 property(readonly) 47+6 variable(readonly)
+  192: 4+9 parameter(readonly)
+  195: 3+9 property(declaration,readonly) 15+12 variable(readonly)
+  196: 3+13 property(declaration,readonly) 19+5 parameter(readonly) 25+13 property(readonly)
+  197: 3+6 property(declaration,readonly) 12+5 parameter(readonly) 18+6 property(readonly)
   1:11 hover: ```jul (...ChoiceTypes: List(Type)) -> TypeOf(Or(§x§ §o§)) ``` UnionType
   1:11 definition: jul-core-lib:/core-lib.jul:15:1
-  1:11 completion: n=157 Player,Cell,GameBoard
+  1:11 completion: n=160 Player,Cell,GameBoard
   1:11 signatureHelp: (...ChoiceTypes: List(Type)) -> TypeOf(Or(§x§ §o§)) param=0
-  7:1 hover: ```jul [ [TypeOf(Cell) TypeOf(Cell) TypeOf(Cell)] [TypeOf(Cell) TypeOf(Cell) TypeOf(Cell)] [TypeOf(C...
-  7:1 definition: kein
-  7:1 completion: n=157 Player,Cell,GameBoard
-  7:1 signatureHelp: kein
-  14:1 hover: ```jul TypeOf([ gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] currentPlayer: Playe...
-  14:1 definition: kein
-  14:1 completion: n=157 Player,Cell,GameBoard
-  14:1 signatureHelp: kein
-  21:8 hover: ```jul TypeOf([ rowIndex: Or(1 2 3) columnIndex: Or(1 2 3) value?: Cell enabled?: Boolean ]) ```
-  21:8 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:21:1
-  21:8 completion: n=157 Player,Cell,GameBoard
-  21:8 signatureHelp: kein
-  30:10 hover: ```jul TypeOf([ cellChanges: Or(Empty List(CellChange)) currentPlayer: Player status: GameStatus ]) ...
-  30:10 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:30:1
-  30:10 completion: n=157 Player,Cell,GameBoard
-  30:10 signatureHelp: kein
-  37:23 hover: ```jul ( value: TypeOf(values)/ElementType index: And(PositiveInteger Not(GreaterInteger(LengthOf(Li...
-  37:23 definition: kein
-  37:23 completion: n=161 (value2 = value index) =>,Player,Cell
-  37:23 signatureHelp: kein
-  46:11 hover: ```jul [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] ```
-  46:11 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:46:2
-  46:11 completion: n=166 Player,Cell,GameBoard
-  46:11 signatureHelp: kein
-  52:45 hover: ```jul [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] ```
-  52:45 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:46:2
-  52:45 completion: n=167 Player,Cell,GameBoard
-  52:45 signatureHelp: ( values: Or(Empty List(Any)) index: PositiveInteger ) -> [Cell Cell Cell] param=1
-  58:12 hover: ```jul [Cell Cell Cell] ```
-  58:12 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:58:2
-  58:12 completion: n=166 Player,Cell,GameBoard
-  58:12 signatureHelp: kein
-  64:12 hover: ```jul [Cell Cell Cell] ```
-  64:12 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:51:2
-  64:12 completion: n=168 Player,Cell,GameBoard
-  64:12 signatureHelp: kein
-  72:15 hover: ```jul (...bounds: [Integer Integer]) -> Or(Empty List(Or(1 3 2))) ``` Die ganzen Zahlen von der ers...
-  72:15 definition: jul-core-lib:/core-lib.jul:463:1
-  72:15 completion: n=159 Player,Cell,GameBoard
-  72:15 signatureHelp: (...bounds: [Integer Integer]) -> Or(Empty List(Or(1 3 2))) param=0
-  78:3 hover: kein
-  78:3 definition: kein
-  78:3 completion: n=161 Player,Cell,GameBoard
-  78:3 signatureHelp: kein
-  86:9 hover: ```jul Or(Empty List(PositionedCell)) ```
-  86:9 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:85:2
-  86:9 completion: n=159 Player,Cell,GameBoard
-  86:9 signatureHelp: ( values: Or(Empty List(PositionedCell)) transform: ( value: PositionedCell index: And(PositiveInteg... param=1
-  95:12 hover: ```jul Or(1 2 3) ```
-  95:12 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:95:2
-  95:12 completion: n=167 Player,Cell,GameBoard
-  95:12 signatureHelp: kein
-  101:37 hover: ```jul Or( [ Or([Player Cell Cell] [Cell Player Cell] [Cell Cell Player]) [Cell Cell Cell] [Cell Cel...
-  101:37 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:100:2
-  101:37 completion: n=171 Player,Cell,GameBoard
-  101:37 signatureHelp: kein
-  107:12 hover: kein
-  107:12 definition: kein
-  107:12 completion: n=168 Player,Cell,GameBoard
-  107:12 signatureHelp: kein
-  113:33 hover: ```jul (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Or(Empty List(CellChange...
-  113:33 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:84:1
-  113:33 completion: n=167 Player,Cell,GameBoard
-  113:33 signatureHelp: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Or(Empty List(CellChange)) param=0
-  121:9 hover: kein
-  121:9 definition: kein
-  121:9 completion: n=167 Player,Cell,GameBoard
-  121:9 signatureHelp: kein
-  129:24 hover: ```jul Or(§running§ §tie§ §win§) ```
-  129:24 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:13:2
-  129:24 completion: n=161 Player,Cell,GameBoard
-  129:24 signatureHelp: kein
-  136:13 hover: ```jul Or(§§ Player) ```
-  136:13 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:19:2
-  136:13 completion: n=162 Player,Cell,GameBoard
-  136:13 signatureHelp: kein
-  142:9 hover: ```jul false ```
-  142:9 definition: jul-core-lib:/core-lib.jul:2:1
-  142:9 completion: n=162 Player,Cell,GameBoard
-  142:9 signatureHelp: kein
-  148:2 hover: ```jul ( values: Or(Empty List(Any)) transform: ( value: Any index: And(PositiveInteger Not(GreaterI...
-  148:2 definition: kein
-  148:2 completion: n=161 Player,Cell,GameBoard
-  148:2 signatureHelp: ( values: Or(Empty List(PositionedCell)) transform: ( value: PositionedCell index: And(PositiveInteg... param=1
-  155:38 hover: ```jul [ cellChanges: Or(Empty List(CellChange)) currentPlayer: Player status: GameStatus ] ```
-  155:38 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:155:36
-  155:38 completion: n=160 Player,Cell,GameBoard
-  155:38 signatureHelp: kein
-  161:11 hover: ```jul [ rowIndex: Or(1 2 3) columnIndex: Or(1 2 3) value?: Cell enabled?: Boolean ] ```
-  161:11 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:159:14
-  161:11 completion: n=163 Player,Cell,GameBoard
-  161:11 signatureHelp: kein
-  167:2 hover: ```jul [ gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] currentPlayer: Player statu...
-  167:2 definition: kein
-  167:2 completion: n=0 
-  167:2 signatureHelp: kein
+  8:20 hover: ```jul Type ```
+  8:20 definition: kein
+  8:20 completion: n=160 Player,Cell,GameBoard
+  8:20 signatureHelp: kein
+  17:11 hover: kein
+  17:11 definition: kein
+  17:11 completion: n=160 Player,Cell,GameBoard
+  17:11 signatureHelp: kein
+  24:7 hover: ```jul Or(§§ Player) ```
+  24:7 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:24:2
+  24:7 completion: n=160 Player,Cell,GameBoard
+  24:7 signatureHelp: kein
+  34:1 hover: ```jul TypeOf([ cellChanges: Or(Empty List(CellChange)) currentPlayer: Player status: GameStatus ]) ...
+  34:1 definition: kein
+  34:1 completion: n=160 Player,Cell,GameBoard
+  34:1 signatureHelp: kein
+  42:11 hover: ```jul Or(§x§ §o§) ```
+  42:11 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:12:2
+  42:11 completion: n=160 Player,Cell,GameBoard
+  42:11 signatureHelp: kein
+  50:33 hover: ```jul [ gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] currentPlayer: Player statu...
+  50:33 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:46:18
+  50:33 completion: n=161 Player,Cell,GameBoard
+  50:33 signatureHelp: kein
+  61:8 hover: ```jul ( gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] player: Player rowIndex: Or...
+  61:8 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:61:1
+  61:8 completion: n=160 Player,Cell,GameBoard
+  61:8 signatureHelp: kein
+  68:45 hover: ```jul [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] ```
+  68:45 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:62:2
+  68:45 completion: n=170 Player,Cell,GameBoard
+  68:45 signatureHelp: ( values: Or(Empty List(Any)) index: PositiveInteger ) -> [Cell Cell Cell] param=1
+  75:28 hover: ```jul GreaterInteger(0) ```
+  75:28 definition: kein
+  75:28 completion: n=169 Player,Cell,GameBoard
+  75:28 signatureHelp: kein
+  82:18 hover: ```jul [Cell Cell Cell] ```
+  82:18 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:69:2
+  82:18 completion: n=171 Player,Cell,GameBoard
+  82:18 signatureHelp: kein
+  91:12 hover: kein
+  91:12 definition: kein
+  91:12 completion: n=164 Player,Cell,GameBoard
+  91:12 signatureHelp: kein
+  100:37 hover: ```jul [ [TypeOf(Cell) TypeOf(Cell) TypeOf(Cell)] [TypeOf(Cell) TypeOf(Cell) TypeOf(Cell)] [TypeOf(C...
+  100:37 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:3:1
+  100:37 completion: n=162 Player,Cell,GameBoard
+  100:37 signatureHelp: kein
+  109:11 hover: kein
+  109:11 definition: kein
+  109:11 completion: n=163 Player,Cell,GameBoard
+  109:11 signatureHelp: kein
+  119:11 hover: ```jul ( gameState: GameState rowIndex: Or(1 2 3) columnIndex: Or(1 2 3) ) -> GameStateChange ``` Be...
+  119:11 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:119:1
+  119:11 completion: n=160 Player,Cell,GameBoard
+  119:11 signatureHelp: kein
+  126:30 hover: ```jul ( values: List(Any) index: And(PositiveInteger LessInteger(4)) value: Any ) -> Or([Player Cel...
+  126:30 definition: jul-core-lib:/core-lib.jul:382:1
+  126:30 completion: n=42 allEqual,List,And
+  126:30 signatureHelp: ( values: List(Any) index: And(PositiveInteger LessInteger(4)) value: Any ) -> Or([Player Cell Cell]... param=1
+  133:7 hover: ```jul Boolean ```
+  133:7 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:132:4
+  133:7 completion: n=171 Player,Cell,GameBoard
+  133:7 signatureHelp: kein
+  140:33 hover: ```jul (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Or(Empty List(CellChange...
+  140:33 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:100:1
+  140:33 completion: n=170 Player,Cell,GameBoard
+  140:33 signatureHelp: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Or(Empty List(CellChange)) param=0
+  149:14 hover: kein
+  149:14 definition: kein
+  149:14 completion: n=170 Player,Cell,GameBoard
+  149:14 signatureHelp: kein
+  158:29 hover: ```jul Or(§§ Player) ```
+  158:29 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:19:2
+  158:29 completion: n=165 Player,Cell,GameBoard
+  158:29 signatureHelp: kein
+  166:18 hover: kein
+  166:18 definition: kein
+  166:18 completion: n=165 Player,Cell,GameBoard
+  166:18 signatureHelp: kein
+  173:10 hover: kein
+  173:10 definition: kein
+  173:10 completion: n=165 Player,Cell,GameBoard
+  173:10 signatureHelp: kein
+  180:2 hover: ```jul [ cellChanges: Or(Empty List(CellChange)) currentPlayer: Player status: GameStatus ] ```
+  180:2 definition: kein
+  180:2 completion: n=0 
+  180:2 signatureHelp: kein
+  188:11 hover: ```jul [ rowIndex: Or(1 2 3) columnIndex: Or(1 2 3) value?: Cell enabled?: Boolean ] ```
+  188:11 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:186:14
+  188:11 completion: n=166 Player,Cell,GameBoard
+  188:11 signatureHelp: kein
+  195:14 hover: kein
+  195:14 definition: kein
+  195:14 completion: n=163 Player,Cell,GameBoard
+  195:14 signatureHelp: kein
 
 === ui/tic-tac-toe/tic-tac-toe-logic.test.jul
 symbols
@@ -5128,198 +5206,148 @@ symbols
     keine
   applyDelta kind=8 3:2
     keine
-  checkWinner kind=8 4:2
+  canPlay kind=8 4:2
     keine
-  computeMoveDelta kind=8 5:2
+  checkWinner kind=8 5:2
     keine
-  computeResetDelta kind=8 6:2
+  computeMoveDelta kind=8 6:2
     keine
-  hasFreeCell kind=8 7:2
+  computeResetDelta kind=8 7:2
     keine
-  isBoardEmpty kind=8 8:2
+  getStatusText kind=8 8:2
     keine
-  delta kind=14 55:3
-    gameBoard kind=8 57:5
-      keine
-    currentPlayer kind=8 62:5
-      keine
-    status kind=8 63:5
-      keine
-  delta kind=14 75:3
-    gameBoard kind=8 77:5
-      keine
-    currentPlayer kind=8 82:5
-      keine
-    status kind=8 83:5
-      keine
-  delta kind=14 95:3
-    gameBoard kind=8 97:5
-      keine
-    currentPlayer kind=8 102:5
-      keine
-    status kind=8 103:5
-      keine
-  delta kind=14 114:3
-    gameBoard kind=8 116:5
-      keine
-    currentPlayer kind=8 121:5
-      keine
-    status kind=8 122:5
-      keine
-  rowIndex kind=8 127:60
+  hasFreeCell kind=8 9:2
     keine
-  columnIndex kind=8 127:73
+  initialGameState kind=8 10:2
     keine
-  value kind=8 127:89
+  isBoardEmpty kind=8 11:2
     keine
-  enabled kind=8 127:101
+  played kind=14 27:3
     keine
-  newState kind=14 133:3
-    gameBoard kind=8 135:5
+  won kind=14 30:3
+    gameBoard kind=8 31:4
       keine
-    currentPlayer kind=8 140:5
+    currentPlayer kind=8 36:4
       keine
-    status kind=8 141:5
+    status kind=8 37:4
       keine
-    cellChanges kind=8 144:5
-      rowIndex kind=8 144:21
+  delta kind=14 82:3
+    gameBoard kind=8 84:5
+      keine
+    currentPlayer kind=8 89:5
+      keine
+    status kind=8 90:5
+      keine
+  delta kind=14 102:3
+    gameBoard kind=8 104:5
+      keine
+    currentPlayer kind=8 109:5
+      keine
+    status kind=8 110:5
+      keine
+  delta kind=14 122:3
+    gameBoard kind=8 124:5
+      keine
+    currentPlayer kind=8 129:5
+      keine
+    status kind=8 130:5
+      keine
+  delta kind=14 141:3
+    gameBoard kind=8 143:5
+      keine
+    currentPlayer kind=8 148:5
+      keine
+    status kind=8 149:5
+      keine
+  rowIndex kind=8 154:60
+    keine
+  columnIndex kind=8 154:73
+    keine
+  value kind=8 154:89
+    keine
+  enabled kind=8 154:101
+    keine
+  newState kind=14 160:3
+    gameBoard kind=8 162:5
+      keine
+    currentPlayer kind=8 167:5
+      keine
+    status kind=8 168:5
+      keine
+    cellChanges kind=8 171:5
+      rowIndex kind=8 171:21
         keine
-      columnIndex kind=8 144:34
+      columnIndex kind=8 171:34
         keine
-      value kind=8 144:50
+      value kind=8 171:50
         keine
-      enabled kind=8 144:62
+      enabled kind=8 171:62
         keine
-    currentPlayer kind=8 145:5
+    currentPlayer kind=8 172:5
       keine
-    status kind=8 146:5
+    status kind=8 173:5
       keine
-  gameBoard kind=8 152:5
+  gameBoard kind=8 179:5
     keine
-  currentPlayer kind=8 157:5
+  currentPlayer kind=8 184:5
     keine
-  status kind=8 158:5
+  status kind=8 185:5
     keine
-  delta kind=14 166:3
-    gameBoard kind=8 167:4
+  delta kind=14 193:3
+    gameBoard kind=8 194:4
       keine
-    currentPlayer kind=8 172:4
+    currentPlayer kind=8 199:4
       keine
-    status kind=8 173:4
+    status kind=8 200:4
       keine
-  cellChanges kind=8 178:5
-    rowIndex kind=8 179:7
+  cellChanges kind=8 205:5
+    rowIndex kind=8 206:7
       keine
-    columnIndex kind=8 179:20
+    columnIndex kind=8 206:20
       keine
-    value kind=8 179:36
+    value kind=8 206:36
       keine
-    enabled kind=8 179:47
+    enabled kind=8 206:47
       keine
-    rowIndex kind=8 180:7
+    rowIndex kind=8 207:7
       keine
-    columnIndex kind=8 180:20
+    columnIndex kind=8 207:20
       keine
-    value kind=8 180:36
+    value kind=8 207:36
       keine
-    enabled kind=8 180:47
+    enabled kind=8 207:47
       keine
-  currentPlayer kind=8 182:5
+  currentPlayer kind=8 209:5
     keine
-  status kind=8 183:5
+  status kind=8 210:5
     keine
-  delta kind=14 191:3
-    gameBoard kind=8 192:4
+  delta kind=14 218:3
+    gameBoard kind=8 219:4
       keine
-    currentPlayer kind=8 197:4
+    currentPlayer kind=8 224:4
       keine
-    status kind=8 198:4
+    status kind=8 225:4
       keine
-  delta kind=14 206:3
-    gameBoard kind=8 208:5
+  delta kind=14 233:3
+    gameBoard kind=8 235:5
       keine
-    currentPlayer kind=8 213:5
+    currentPlayer kind=8 240:5
       keine
-    status kind=8 214:5
+    status kind=8 241:5
       keine
-  rowIndex kind=8 222:6
-    keine
-  columnIndex kind=8 222:19
-    keine
-  value kind=8 222:35
-    keine
-  enabled kind=8 222:47
-    keine
-  rowIndex kind=8 223:6
-    keine
-  columnIndex kind=8 223:19
-    keine
-  enabled kind=8 223:35
-    keine
-  rowIndex kind=8 224:6
-    keine
-  columnIndex kind=8 224:19
-    keine
-  enabled kind=8 224:35
-    keine
-  rowIndex kind=8 225:6
-    keine
-  columnIndex kind=8 225:19
-    keine
-  enabled kind=8 225:35
-    keine
-  rowIndex kind=8 226:6
-    keine
-  columnIndex kind=8 226:19
-    keine
-  enabled kind=8 226:35
-    keine
-  delta kind=14 234:3
-    gameBoard kind=8 235:4
-      keine
-    currentPlayer kind=8 240:4
-      keine
-    status kind=8 241:4
-      keine
-  rowIndex kind=8 246:6
-    keine
-  columnIndex kind=8 246:19
-    keine
-  value kind=8 246:35
-    keine
-  enabled kind=8 246:46
-    keine
-  rowIndex kind=8 247:6
-    keine
-  columnIndex kind=8 247:19
-    keine
-  value kind=8 247:35
-    keine
-  enabled kind=8 247:46
-    keine
-  rowIndex kind=8 248:6
-    keine
-  columnIndex kind=8 248:19
-    keine
-  value kind=8 248:35
-    keine
-  enabled kind=8 248:46
-    keine
   rowIndex kind=8 249:6
     keine
   columnIndex kind=8 249:19
     keine
   value kind=8 249:35
     keine
-  enabled kind=8 249:46
+  enabled kind=8 249:47
     keine
   rowIndex kind=8 250:6
     keine
   columnIndex kind=8 250:19
     keine
-  value kind=8 250:35
-    keine
-  enabled kind=8 250:46
+  enabled kind=8 250:35
     keine
   rowIndex kind=8 251:6
     keine
@@ -5339,248 +5367,325 @@ symbols
     keine
   enabled kind=8 253:35
     keine
-  rowIndex kind=8 254:6
+  delta kind=14 261:3
+    gameBoard kind=8 262:4
+      keine
+    currentPlayer kind=8 267:4
+      keine
+    status kind=8 268:4
+      keine
+  rowIndex kind=8 273:6
     keine
-  columnIndex kind=8 254:19
+  columnIndex kind=8 273:19
     keine
-  enabled kind=8 254:35
+  value kind=8 273:35
     keine
-  delta kind=14 262:3
-    gameBoard kind=8 263:4
+  enabled kind=8 273:46
+    keine
+  rowIndex kind=8 274:6
+    keine
+  columnIndex kind=8 274:19
+    keine
+  value kind=8 274:35
+    keine
+  enabled kind=8 274:46
+    keine
+  rowIndex kind=8 275:6
+    keine
+  columnIndex kind=8 275:19
+    keine
+  value kind=8 275:35
+    keine
+  enabled kind=8 275:46
+    keine
+  rowIndex kind=8 276:6
+    keine
+  columnIndex kind=8 276:19
+    keine
+  value kind=8 276:35
+    keine
+  enabled kind=8 276:46
+    keine
+  rowIndex kind=8 277:6
+    keine
+  columnIndex kind=8 277:19
+    keine
+  value kind=8 277:35
+    keine
+  enabled kind=8 277:46
+    keine
+  rowIndex kind=8 278:6
+    keine
+  columnIndex kind=8 278:19
+    keine
+  enabled kind=8 278:35
+    keine
+  rowIndex kind=8 279:6
+    keine
+  columnIndex kind=8 279:19
+    keine
+  enabled kind=8 279:35
+    keine
+  rowIndex kind=8 280:6
+    keine
+  columnIndex kind=8 280:19
+    keine
+  enabled kind=8 280:35
+    keine
+  rowIndex kind=8 281:6
+    keine
+  columnIndex kind=8 281:19
+    keine
+  enabled kind=8 281:35
+    keine
+  delta kind=14 289:3
+    gameBoard kind=8 290:4
       keine
-    currentPlayer kind=8 268:4
+    currentPlayer kind=8 295:4
       keine
-    status kind=8 269:4
+    status kind=8 296:4
       keine
-  gameState kind=14 278:3
-    gameBoard kind=8 279:4
+  gameState kind=14 305:3
+    gameBoard kind=8 306:4
       keine
-    currentPlayer kind=8 284:4
+    currentPlayer kind=8 311:4
       keine
-    status kind=8 285:4
+    status kind=8 312:4
       keine
-  newState kind=14 287:3
-    cellChanges kind=8 290:5
-      rowIndex kind=8 290:21
+  newState kind=14 314:3
+    cellChanges kind=8 317:5
+      rowIndex kind=8 317:21
         keine
-      columnIndex kind=8 290:34
+      columnIndex kind=8 317:34
         keine
-      enabled kind=8 290:50
+      enabled kind=8 317:50
         keine
-    currentPlayer kind=8 291:5
+    currentPlayer kind=8 318:5
       keine
-    status kind=8 292:5
+    status kind=8 319:5
       keine
 semanticTokens
   2: 2+8 function(declaration)
   3: 2+10 function(declaration)
-  4: 2+11 function(declaration)
-  5: 2+16 function(declaration)
-  6: 2+17 function(declaration)
-  7: 2+11 function(declaration)
-  8: 2+12 function(declaration)
-  13: 30+8 function
-  18: 40+3 function(defaultLibrary) 44+8 function
-  26: 4+11 function
-  39: 4+3 function(defaultLibrary) 8+11 function
-  46: 5+8 parameter(readonly)
-  47: 5+11 parameter(readonly)
-  55: 3+5 variable(declaration,readonly) 11+16 function
-  57: 5+9 property(declaration,readonly)
-  62: 5+13 property(declaration,readonly)
-  63: 5+6 property(declaration,readonly)
-  65: 4+8 parameter(readonly)
-  66: 4+11 parameter(readonly)
-  68: 31+5 variable(readonly) 37+6 property(readonly) 44+5 function(defaultLibrary)
-  69: 25+5 variable(readonly) 31+13 property(readonly) 45+5 function(defaultLibrary)
-  75: 3+5 variable(declaration,readonly) 11+16 function
-  77: 5+9 property(declaration,readonly)
-  82: 5+13 property(declaration,readonly)
-  83: 5+6 property(declaration,readonly)
-  85: 4+8 parameter(readonly)
-  86: 4+11 parameter(readonly)
-  88: 27+5 variable(readonly) 33+6 property(readonly) 40+5 function(defaultLibrary)
-  89: 35+5 variable(readonly) 41+13 property(readonly) 55+5 function(defaultLibrary)
-  95: 3+5 variable(declaration,readonly) 11+16 function
-  97: 5+9 property(declaration,readonly)
-  102: 5+13 property(declaration,readonly)
-  103: 5+6 property(declaration,readonly)
-  105: 4+8 parameter(readonly)
-  106: 4+11 parameter(readonly)
-  108: 26+5 variable(readonly) 32+6 property(readonly) 39+5 function(defaultLibrary)
-  114: 3+5 variable(declaration,readonly) 11+16 function
-  116: 5+9 property(declaration,readonly)
-  121: 5+13 property(declaration,readonly)
-  122: 5+6 property(declaration,readonly)
-  124: 4+8 parameter(readonly)
-  125: 4+11 parameter(readonly)
-  127: 34+5 variable(readonly) 40+11 property(readonly) 52+5 function(defaultLibrary) 60+8 property(declaration,readonly) 73+11 property(declaration,readonly) 89+5 property(declaration,readonly) 101+7 property(declaration,readonly)
-  133: 3+8 variable(declaration,readonly) 14+10 function
-  135: 5+9 property(declaration,readonly)
-  140: 5+13 property(declaration,readonly)
-  141: 5+6 property(declaration,readonly)
-  144: 5+11 property(declaration,readonly) 21+8 property(declaration,readonly) 34+11 property(declaration,readonly) 50+5 property(declaration,readonly) 62+7 property(declaration,readonly)
-  145: 5+13 property(declaration,readonly)
-  146: 5+6 property(declaration,readonly)
-  151: 4+8 variable(readonly) 13+5 function(defaultLibrary)
-  152: 5+9 property(declaration,readonly)
-  157: 5+13 property(declaration,readonly)
-  158: 5+6 property(declaration,readonly)
-  166: 3+5 variable(declaration,readonly) 11+17 function
-  167: 4+9 property(declaration,readonly)
-  172: 4+13 property(declaration,readonly)
-  173: 4+6 property(declaration,readonly)
-  177: 4+5 variable(readonly) 10+5 function(defaultLibrary)
-  178: 5+11 property(declaration,readonly)
-  179: 7+8 property(declaration,readonly) 20+11 property(declaration,readonly) 36+5 property(declaration,readonly) 47+7 property(declaration,readonly)
-  180: 7+8 property(declaration,readonly) 20+11 property(declaration,readonly) 36+5 property(declaration,readonly) 47+7 property(declaration,readonly)
-  182: 5+13 property(declaration,readonly)
-  183: 5+6 property(declaration,readonly)
-  191: 3+5 variable(declaration,readonly) 11+17 function
-  192: 4+9 property(declaration,readonly)
-  197: 4+13 property(declaration,readonly)
-  198: 4+6 property(declaration,readonly)
-  200: 29+5 variable(readonly) 35+11 property(readonly) 47+5 function(defaultLibrary)
-  206: 3+5 variable(declaration,readonly) 11+16 function
-  208: 5+9 property(declaration,readonly)
-  213: 5+13 property(declaration,readonly)
-  214: 5+6 property(declaration,readonly)
-  216: 4+8 parameter(readonly)
-  217: 4+11 parameter(readonly)
-  221: 4+5 variable(readonly) 10+11 property(readonly) 22+5 function(defaultLibrary)
-  222: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+5 property(declaration,readonly) 47+7 property(declaration,readonly)
-  223: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+7 property(declaration,readonly)
-  224: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+7 property(declaration,readonly)
-  225: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+7 property(declaration,readonly)
-  226: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+7 property(declaration,readonly)
-  234: 3+5 variable(declaration,readonly) 11+17 function
-  235: 4+9 property(declaration,readonly)
-  240: 4+13 property(declaration,readonly)
-  241: 4+6 property(declaration,readonly)
-  245: 4+5 variable(readonly) 10+11 property(readonly) 22+5 function(defaultLibrary)
-  246: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+5 property(declaration,readonly) 46+7 property(declaration,readonly)
-  247: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+5 property(declaration,readonly) 46+7 property(declaration,readonly)
-  248: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+5 property(declaration,readonly) 46+7 property(declaration,readonly)
-  249: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+5 property(declaration,readonly) 46+7 property(declaration,readonly)
-  250: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+5 property(declaration,readonly) 46+7 property(declaration,readonly)
+  4: 2+7 function(declaration)
+  5: 2+11 function(declaration)
+  6: 2+16 function(declaration)
+  7: 2+17 function(declaration)
+  8: 2+13 function(declaration)
+  9: 2+11 function(declaration)
+  10: 2+16 variable(declaration,readonly)
+  11: 2+12 function(declaration)
+  16: 30+8 function
+  21: 40+3 function(defaultLibrary) 44+8 function
+  27: 3+6 variable(declaration,readonly) 12+10 function 23+16 variable(readonly) 40+16 function 57+16 variable(readonly) 74+8 parameter(readonly) 87+11 parameter(readonly)
+  28: 24+7 function 32+6 variable(readonly) 39+8 parameter(readonly) 52+11 parameter(readonly)
+  29: 27+3 function(defaultLibrary) 31+7 function 39+6 variable(readonly) 46+8 parameter(readonly) 59+11 parameter(readonly)
+  30: 3+3 variable(declaration,readonly)
+  31: 4+9 property(declaration,readonly)
+  36: 4+13 property(declaration,readonly)
+  37: 4+6 property(declaration,readonly)
+  39: 26+3 function(defaultLibrary) 30+7 function 38+3 variable(readonly) 42+8 parameter(readonly) 55+11 parameter(readonly)
+  45: 28+13 function 42+16 variable(readonly) 60+5 function(defaultLibrary)
+  53: 4+11 function
+  66: 4+3 function(defaultLibrary) 8+11 function
+  73: 5+8 parameter(readonly)
+  74: 5+11 parameter(readonly)
+  82: 3+5 variable(declaration,readonly) 11+16 function
+  84: 5+9 property(declaration,readonly)
+  89: 5+13 property(declaration,readonly)
+  90: 5+6 property(declaration,readonly)
+  92: 4+8 parameter(readonly)
+  93: 4+11 parameter(readonly)
+  95: 31+5 variable(readonly) 37+6 property(readonly) 44+5 function(defaultLibrary)
+  96: 25+5 variable(readonly) 31+13 property(readonly) 45+5 function(defaultLibrary)
+  102: 3+5 variable(declaration,readonly) 11+16 function
+  104: 5+9 property(declaration,readonly)
+  109: 5+13 property(declaration,readonly)
+  110: 5+6 property(declaration,readonly)
+  112: 4+8 parameter(readonly)
+  113: 4+11 parameter(readonly)
+  115: 27+5 variable(readonly) 33+6 property(readonly) 40+5 function(defaultLibrary)
+  116: 35+5 variable(readonly) 41+13 property(readonly) 55+5 function(defaultLibrary)
+  122: 3+5 variable(declaration,readonly) 11+16 function
+  124: 5+9 property(declaration,readonly)
+  129: 5+13 property(declaration,readonly)
+  130: 5+6 property(declaration,readonly)
+  132: 4+8 parameter(readonly)
+  133: 4+11 parameter(readonly)
+  135: 26+5 variable(readonly) 32+6 property(readonly) 39+5 function(defaultLibrary)
+  141: 3+5 variable(declaration,readonly) 11+16 function
+  143: 5+9 property(declaration,readonly)
+  148: 5+13 property(declaration,readonly)
+  149: 5+6 property(declaration,readonly)
+  151: 4+8 parameter(readonly)
+  152: 4+11 parameter(readonly)
+  154: 34+5 variable(readonly) 40+11 property(readonly) 52+5 function(defaultLibrary) 60+8 property(declaration,readonly) 73+11 property(declaration,readonly) 89+5 property(declaration,readonly) 101+7 property(declaration,readonly)
+  160: 3+8 variable(declaration,readonly) 14+10 function
+  162: 5+9 property(declaration,readonly)
+  167: 5+13 property(declaration,readonly)
+  168: 5+6 property(declaration,readonly)
+  171: 5+11 property(declaration,readonly) 21+8 property(declaration,readonly) 34+11 property(declaration,readonly) 50+5 property(declaration,readonly) 62+7 property(declaration,readonly)
+  172: 5+13 property(declaration,readonly)
+  173: 5+6 property(declaration,readonly)
+  178: 4+8 variable(readonly) 13+5 function(defaultLibrary)
+  179: 5+9 property(declaration,readonly)
+  184: 5+13 property(declaration,readonly)
+  185: 5+6 property(declaration,readonly)
+  193: 3+5 variable(declaration,readonly) 11+17 function
+  194: 4+9 property(declaration,readonly)
+  199: 4+13 property(declaration,readonly)
+  200: 4+6 property(declaration,readonly)
+  204: 4+5 variable(readonly) 10+5 function(defaultLibrary)
+  205: 5+11 property(declaration,readonly)
+  206: 7+8 property(declaration,readonly) 20+11 property(declaration,readonly) 36+5 property(declaration,readonly) 47+7 property(declaration,readonly)
+  207: 7+8 property(declaration,readonly) 20+11 property(declaration,readonly) 36+5 property(declaration,readonly) 47+7 property(declaration,readonly)
+  209: 5+13 property(declaration,readonly)
+  210: 5+6 property(declaration,readonly)
+  218: 3+5 variable(declaration,readonly) 11+17 function
+  219: 4+9 property(declaration,readonly)
+  224: 4+13 property(declaration,readonly)
+  225: 4+6 property(declaration,readonly)
+  227: 29+5 variable(readonly) 35+11 property(readonly) 47+5 function(defaultLibrary)
+  233: 3+5 variable(declaration,readonly) 11+16 function
+  235: 5+9 property(declaration,readonly)
+  240: 5+13 property(declaration,readonly)
+  241: 5+6 property(declaration,readonly)
+  243: 4+8 parameter(readonly)
+  244: 4+11 parameter(readonly)
+  248: 4+5 variable(readonly) 10+11 property(readonly) 22+5 function(defaultLibrary)
+  249: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+5 property(declaration,readonly) 47+7 property(declaration,readonly)
+  250: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+7 property(declaration,readonly)
   251: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+7 property(declaration,readonly)
   252: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+7 property(declaration,readonly)
   253: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+7 property(declaration,readonly)
-  254: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+7 property(declaration,readonly)
-  262: 3+5 variable(declaration,readonly) 11+17 function
-  263: 4+9 property(declaration,readonly)
-  268: 4+13 property(declaration,readonly)
-  269: 4+6 property(declaration,readonly)
-  271: 22+5 variable(readonly) 28+13 property(readonly) 42+5 function(defaultLibrary)
-  272: 31+5 variable(readonly) 37+6 property(readonly) 44+5 function(defaultLibrary)
-  278: 3+9 variable(declaration,readonly)
-  279: 4+9 property(declaration,readonly)
-  284: 4+13 property(declaration,readonly)
-  285: 4+6 property(declaration,readonly)
-  287: 3+8 variable(declaration,readonly) 14+10 function
-  288: 4+9 variable(readonly)
-  290: 5+11 property(declaration,readonly) 21+8 property(declaration,readonly) 34+11 property(declaration,readonly) 50+7 property(declaration,readonly)
-  291: 5+13 property(declaration,readonly)
-  292: 5+6 property(declaration,readonly)
-  295: 30+8 variable(readonly) 39+5 function(defaultLibrary) 45+9 variable(readonly)
-  303: 4+12 function
-  316: 4+3 function(defaultLibrary) 8+12 function
+  261: 3+5 variable(declaration,readonly) 11+17 function
+  262: 4+9 property(declaration,readonly)
+  267: 4+13 property(declaration,readonly)
+  268: 4+6 property(declaration,readonly)
+  272: 4+5 variable(readonly) 10+11 property(readonly) 22+5 function(defaultLibrary)
+  273: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+5 property(declaration,readonly) 46+7 property(declaration,readonly)
+  274: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+5 property(declaration,readonly) 46+7 property(declaration,readonly)
+  275: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+5 property(declaration,readonly) 46+7 property(declaration,readonly)
+  276: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+5 property(declaration,readonly) 46+7 property(declaration,readonly)
+  277: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+5 property(declaration,readonly) 46+7 property(declaration,readonly)
+  278: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+7 property(declaration,readonly)
+  279: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+7 property(declaration,readonly)
+  280: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+7 property(declaration,readonly)
+  281: 6+8 property(declaration,readonly) 19+11 property(declaration,readonly) 35+7 property(declaration,readonly)
+  289: 3+5 variable(declaration,readonly) 11+17 function
+  290: 4+9 property(declaration,readonly)
+  295: 4+13 property(declaration,readonly)
+  296: 4+6 property(declaration,readonly)
+  298: 22+5 variable(readonly) 28+13 property(readonly) 42+5 function(defaultLibrary)
+  299: 31+5 variable(readonly) 37+6 property(readonly) 44+5 function(defaultLibrary)
+  305: 3+9 variable(declaration,readonly)
+  306: 4+9 property(declaration,readonly)
+  311: 4+13 property(declaration,readonly)
+  312: 4+6 property(declaration,readonly)
+  314: 3+8 variable(declaration,readonly) 14+10 function
+  315: 4+9 variable(readonly)
+  317: 5+11 property(declaration,readonly) 21+8 property(declaration,readonly) 34+11 property(declaration,readonly) 50+7 property(declaration,readonly)
+  318: 5+13 property(declaration,readonly)
+  319: 5+6 property(declaration,readonly)
+  322: 30+8 variable(readonly) 39+5 function(defaultLibrary) 45+9 variable(readonly)
+  330: 4+12 function
+  343: 4+3 function(defaultLibrary) 8+12 function
   1:1 hover: kein
   1:1 definition: kein
   1:1 completion: n=10 Player,Cell,GameBoard
   1:1 signatureHelp: kein
-  16:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  16:3 definition: jul-core-lib:/core-lib.jul:897:1
-  16:3 completion: n=147 allEqual,applyDelta,checkWinner
-  16:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
-  30:3 hover: ```jul [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] ```
-  30:3 definition: kein
-  30:3 completion: n=147 allEqual,applyDelta,checkWinner
-  30:3 signatureHelp: kein
-  44:3 hover: ```jul [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] ```
-  44:3 definition: kein
-  44:3 completion: n=147 allEqual,applyDelta,checkWinner
-  44:3 signatureHelp: kein
-  58:8 hover: ```jul Or(§§ Player) ```
-  58:8 definition: kein
-  58:8 completion: n=3 ,x,o
-  58:8 signatureHelp: kein
-  72:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  72:3 definition: jul-core-lib:/core-lib.jul:897:1
-  72:3 completion: n=147 allEqual,applyDelta,checkWinner
-  72:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
-  85:8 hover: ```jul Or(1 2 3) ```
-  85:8 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:94:2
-  85:8 completion: n=148 allEqual,applyDelta,checkWinner
-  85:8 signatureHelp: kein
-  99:10 hover: ```jul Or(§§ Player) ```
-  99:10 definition: kein
-  99:10 completion: n=3 ,x,o
-  99:10 signatureHelp: kein
-  113:4 hover: ```jul () ```
-  113:4 definition: kein
-  113:4 completion: n=0 
-  113:4 signatureHelp: kein
-  126:2 hover: ```jul ( gameState: GameState rowIndex: Or(1 2 3) columnIndex: Or(1 2 3) ) ```
-  126:2 definition: kein
-  126:2 completion: n=148 allEqual,applyDelta,checkWinner
-  126:2 signatureHelp: ( gameState: GameState rowIndex: Or(1 2 3) columnIndex: Or(1 2 3) ) -> GameStateChange param=2
-  140:12 hover: ```jul Or(§x§ §o§) ```
-  140:12 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:12:2
-  140:12 completion: n=148 allEqual,applyDelta,checkWinner
-  140:12 signatureHelp: kein
-  153:8 hover: kein
-  153:8 definition: kein
-  153:8 completion: n=148 allEqual,applyDelta,checkWinner
-  153:8 signatureHelp: kein
-  167:9 hover: ```jul [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] ```
-  167:9 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:11:2
-  167:9 completion: n=148 allEqual,applyDelta,checkWinner
-  167:9 signatureHelp: kein
-  180:31 hover: kein
-  180:31 definition: kein
-  180:31 completion: n=148 allEqual,applyDelta,checkWinner
-  180:31 signatureHelp: kein
-  194:8 hover: ```jul Or(§§ Player) ```
-  194:8 definition: kein
-  194:8 completion: n=3 ,x,o
-  194:8 signatureHelp: kein
-  208:9 hover: ```jul [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] ```
-  208:9 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:11:2
-  208:9 completion: n=148 allEqual,applyDelta,checkWinner
-  208:9 signatureHelp: kein
-  221:15 hover: ```jul Or(Empty List(CellChange)) ```
-  221:15 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:31:2
-  221:15 completion: n=148 allEqual,applyDelta,checkWinner
-  221:15 signatureHelp: kein
-  235:9 hover: ```jul [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] ```
-  235:9 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:11:2
-  235:9 completion: n=148 allEqual,applyDelta,checkWinner
-  235:9 signatureHelp: kein
-  248:31 hover: kein
-  248:31 definition: kein
-  248:31 completion: n=148 allEqual,applyDelta,checkWinner
-  248:31 signatureHelp: kein
-  262:15 hover: ```jul (gameState: GameState) -> GameStateChange ``` Ein Reset leert die belegten Zellen. Nach einem...
-  262:15 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:128:1
-  262:15 completion: n=148 allEqual,applyDelta,checkWinner
-  262:15 signatureHelp: (gameState: GameState) -> GameStateChange param=0
-  276:23 hover: ```jul Text ```
-  276:23 definition: kein
-  276:23 completion: n=147 allEqual,applyDelta,checkWinner
-  276:23 signatureHelp: kein
-  289:3 hover: ```jul ( gameState: GameState delta: GameStateChange ) ```
-  289:3 definition: kein
-  289:3 completion: n=150 allEqual,applyDelta,checkWinner
-  289:3 signatureHelp: ( gameState: GameState delta: GameStateChange ) -> GameState param=1
-  303:9 hover: ```jul (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean ```
-  303:9 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:42:1
-  303:9 completion: n=147 allEqual,applyDelta,checkWinner
-  303:9 signatureHelp: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean param=0
-  317:8 hover: ```jul Or(§§ Player) ```
-  317:8 definition: kein
-  317:8 completion: n=3 ,x,o
-  317:8 signatureHelp: kein
+  16:29 hover: ```jul Text ```
+  16:29 definition: kein
+  16:29 completion: n=40 List,And,Or
+  16:29 signatureHelp: kein
+  32:9 hover: kein
+  32:9 definition: kein
+  32:9 completion: n=40 List,And,Or
+  32:9 signatureHelp: kein
+  48:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
+  48:3 definition: jul-core-lib:/core-lib.jul:897:1
+  48:3 completion: n=150 allEqual,applyDelta,canPlay
+  48:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
+  63:4 hover: ```jul () ```
+  63:4 definition: kein
+  63:4 completion: n=0 
+  63:4 signatureHelp: kein
+  77:1 hover: ```jul ( name: Text callback: () :> Empty ) ```
+  77:1 definition: kein
+  77:1 completion: n=150 allEqual,applyDelta,canPlay
+  77:1 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=1
+  92:8 hover: ```jul Or(1 2 3) ```
+  92:8 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:121:2
+  92:8 completion: n=151 allEqual,applyDelta,canPlay
+  92:8 signatureHelp: kein
+  107:8 hover: ```jul Or(§§ Player) ```
+  107:8 definition: kein
+  107:8 completion: n=3 ,x,o
+  107:8 signatureHelp: kein
+  122:14 hover: ```jul ( gameState: GameState rowIndex: Or(1 2 3) columnIndex: Or(1 2 3) ) -> GameStateChange ``` Be...
+  122:14 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:119:1
+  122:14 completion: n=151 allEqual,applyDelta,canPlay
+  122:14 signatureHelp: ( gameState: GameState rowIndex: Or(1 2 3) columnIndex: Or(1 2 3) ) -> GameStateChange param=0
+  136:1 hover: ```jul ( name: Text callback: () :> Empty ) ```
+  136:1 definition: kein
+  136:1 completion: n=150 allEqual,applyDelta,canPlay
+  136:1 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=1
+  151:8 hover: ```jul Or(1 2 3) ```
+  151:8 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:121:2
+  151:8 completion: n=151 allEqual,applyDelta,canPlay
+  151:8 signatureHelp: kein
+  166:3 hover: ```jul [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] ```
+  166:3 definition: kein
+  166:3 completion: n=151 allEqual,applyDelta,canPlay
+  166:3 signatureHelp: kein
+  180:8 hover: kein
+  180:8 definition: kein
+  180:8 completion: n=151 allEqual,applyDelta,canPlay
+  180:8 signatureHelp: kein
+  195:8 hover: ```jul Or(§§ Player) ```
+  195:8 definition: kein
+  195:8 completion: n=3 ,x,o
+  195:8 signatureHelp: kein
+  209:12 hover: kein
+  209:12 definition: kein
+  209:12 completion: n=151 allEqual,applyDelta,canPlay
+  209:12 signatureHelp: kein
+  224:12 hover: ```jul Or(§x§ §o§) ```
+  224:12 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:12:2
+  224:12 completion: n=151 allEqual,applyDelta,canPlay
+  224:12 signatureHelp: kein
+  239:3 hover: ```jul [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] ```
+  239:3 definition: kein
+  239:3 completion: n=151 allEqual,applyDelta,canPlay
+  239:3 signatureHelp: kein
+  253:26 hover: kein
+  253:26 definition: kein
+  253:26 completion: n=151 allEqual,applyDelta,canPlay
+  253:26 signatureHelp: kein
+  268:9 hover: ```jul Or(§running§ §tie§ §win§) ```
+  268:9 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:13:2
+  268:9 completion: n=151 allEqual,applyDelta,canPlay
+  268:9 signatureHelp: kein
+  282:3 hover: kein
+  282:3 definition: kein
+  282:3 completion: n=151 allEqual,applyDelta,canPlay
+  282:3 signatureHelp: kein
+  297:3 hover: ```jul [ gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] currentPlayer: Player statu...
+  297:3 definition: kein
+  297:3 completion: n=0 
+  297:3 signatureHelp: kein
+  312:9 hover: ```jul §win§ ```
+  312:9 definition: ui/tic-tac-toe/tic-tac-toe-logic.test.jul:312:4
+  312:9 completion: n=152 allEqual,applyDelta,canPlay
+  312:9 signatureHelp: kein
+  327:4 hover: ```jul () ```
+  327:4 definition: kein
+  327:4 completion: n=0 
+  327:4 signatureHelp: kein
+  342:12 hover: ```jul Text ```
+  342:12 definition: kein
+  342:12 completion: n=150 allEqual,applyDelta,canPlay
+  342:12 signatureHelp: kein
 
 === ui/tic-tac-toe/tic-tac-toe.jul
 symbols
@@ -5602,62 +5707,56 @@ symbols
     keine
   GameState kind=8 12:2
     keine
-  isBoardEmpty kind=8 13:2
+  getStatusText kind=8 13:2
     keine
-  initialDelta kind=14 17:1
-    cellChanges kind=8 18:2
+  initialGameState kind=8 14:2
+    keine
+  isBoardEmpty kind=8 15:2
+    keine
+  initialDelta kind=14 19:1
+    cellChanges kind=8 20:2
       keine
-    currentPlayer kind=8 19:2
+    currentPlayer kind=8 21:2
       keine
-    status kind=8 20:2
+    status kind=8 22:2
       keine
-  deltaSource kind=14 23:1
+  deltaSource kind=14 25:1
     keine
-  initialGameState kind=14 25:1
-    gameBoard kind=8 26:2
+  gameStateSource kind=14 28:1
+    keine
+  delta kind=13 32:3
+    keine
+  delta kind=13 40:3
+    keine
+  cellChange kind=13 42:5
+    keine
+  cellElement kind=14 43:5
+    keine
+  newValue kind=13 45:7
+    keine
+  enabled kind=13 48:7
+    keine
+  statusElement kind=14 54:1
+    keine
+  statusText$ kind=14 55:1
+    gameState kind=13 55:44
       keine
-    currentPlayer kind=8 31:2
+  text kind=13 57:3
+    keine
+  resetElement kind=14 61:1
+    keine
+  resetEnabled$ kind=14 62:1
+    gameState kind=13 62:46
       keine
-    status kind=8 32:2
-      keine
-  gameStateSource kind=14 35:1
+  enabled kind=13 64:3
     keine
-  delta kind=13 39:3
+  row kind=13 71:3
     keine
-  delta kind=13 47:3
+  rowIndex kind=13 71:7
     keine
-  cellChange kind=13 49:5
+  cellValue kind=13 72:4
     keine
-  cellElement kind=14 50:5
-    keine
-  newValue kind=13 52:7
-    keine
-  enabled kind=13 55:7
-    keine
-  statusElement kind=14 61:1
-    keine
-  statusText kind=12 62:1
-    gameState kind=13 62:15
-      keine
-  statusText$ kind=14 67:1
-    gameState kind=13 67:44
-      keine
-  text kind=13 69:3
-    keine
-  resetElement kind=14 73:1
-    keine
-  resetEnabled$ kind=14 74:1
-    gameState kind=13 74:46
-      keine
-  enabled kind=13 76:3
-    keine
-  row kind=13 83:3
-    keine
-  rowIndex kind=13 83:7
-    keine
-  cellValue kind=13 84:4
-    keine
-  columnIndex kind=13 84:14
+  columnIndex kind=13 72:14
     keine
 semanticTokens
   2: 2+11 function(declaration,impure)
@@ -5669,130 +5768,132 @@ semanticTokens
   10: 2+17 function(declaration)
   11: 2+15 type(declaration)
   12: 2+9 type(declaration)
-  13: 2+12 function(declaration)
-  17: 1+12 variable(declaration,readonly) 15+15 type
-  18: 2+11 property(declaration,readonly)
-  19: 2+13 property(declaration,readonly)
-  20: 2+6 property(declaration,readonly)
-  23: 1+11 variable(declaration,readonly) 15+12 function(defaultLibrary,impure) 28+15 type 44+12 variable(readonly)
-  25: 1+16 variable(declaration,readonly) 19+9 type
-  26: 2+9 property(declaration,readonly)
-  31: 2+13 property(declaration,readonly)
-  32: 2+6 property(declaration,readonly)
-  35: 1+15 variable(declaration,readonly) 19+12 function(defaultLibrary,impure) 32+9 type 42+16 variable(readonly)
-  38: 1+11 variable(readonly) 13+6 property(readonly) 20+9 function(defaultLibrary,impure)
-  39: 3+5 parameter(declaration,readonly)
-  40: 3+15 variable(readonly) 19+4 property(readonly) 24+10 function 35+15 variable(readonly) 51+6 property(readonly) 58+15 function(defaultLibrary,impure) 76+5 parameter(readonly)
-  46: 1+11 variable(readonly) 13+6 property(readonly) 20+9 function(defaultLibrary,impure)
-  47: 3+5 parameter(declaration,readonly)
-  48: 3+5 parameter(readonly) 9+11 property(readonly) 21+7 function(defaultLibrary,impure)
-  49: 5+10 parameter(declaration,readonly)
-  50: 5+11 variable(declaration,readonly) 19+11 function(impure) 34+10 parameter(readonly) 45+8 property(readonly) 57+10 parameter(readonly) 68+11 property(readonly)
-  51: 5+1 variable(declaration,readonly) 9+10 parameter(readonly) 20+5 property(readonly)
-  52: 7+8 parameter(declaration,readonly) 17+4 type(defaultLibrary) 26+7 function(impure) 34+11 variable(readonly) 46+8 parameter(readonly)
-  54: 5+10 parameter(readonly) 16+7 property(readonly)
-  55: 7+7 parameter(declaration,readonly) 16+7 type(defaultLibrary) 28+10 function(impure) 39+11 variable(readonly) 51+7 parameter(readonly)
-  61: 1+13 variable(declaration,readonly) 17+11 function(impure)
-  62: 1+10 function(declaration) 15+9 parameter(declaration,readonly) 26+9 type
-  63: 2+9 parameter(readonly) 12+6 property(readonly)
-  64: 25+9 parameter(readonly) 35+13 property(readonly)
-  66: 40+9 parameter(readonly) 50+13 property(readonly)
-  67: 1+11 variable(declaration,readonly,stream) 15+4 function(defaultLibrary,impure) 20+15 variable(readonly) 36+6 property(readonly) 44+9 parameter(declaration,readonly) 58+10 function 69+9 parameter(readonly)
-  68: 1+11 variable(readonly,stream) 13+9 function(defaultLibrary,impure)
-  69: 3+4 parameter(declaration,readonly) 12+13 variable(readonly) 26+7 function(impure) 34+4 parameter(readonly)
-  73: 1+12 variable(declaration,readonly) 16+11 function(impure)
-  74: 1+13 variable(declaration,readonly,stream) 17+4 function(defaultLibrary,impure) 22+15 variable(readonly) 38+6 property(readonly) 46+9 parameter(declaration,readonly) 60+3 function(defaultLibrary) 64+12 function 77+9 parameter(readonly) 87+9 property(readonly)
-  75: 1+13 variable(readonly,stream) 15+9 function(defaultLibrary,impure)
-  76: 3+7 parameter(declaration,readonly) 15+12 variable(readonly) 28+10 function(impure) 39+7 parameter(readonly)
-  82: 1+16 variable(readonly) 18+9 property(readonly) 28+7 function(defaultLibrary,impure)
-  83: 3+3 parameter(declaration,readonly) 7+8 parameter(declaration,readonly) 20+3 parameter(readonly) 24+7 function(defaultLibrary,impure)
-  84: 4+9 parameter(declaration,readonly) 14+11 parameter(declaration,readonly)
-  85: 4+14 function(impure)
-  86: 5+11 function(impure) 20+8 parameter(readonly) 32+11 parameter(readonly)
-  88: 11+11 variable(readonly) 23+4 property(readonly) 28+16 function 45+15 variable(readonly) 61+6 property(readonly) 68+15 function(defaultLibrary,impure) 86+8 parameter(readonly) 95+11 parameter(readonly)
-  93: 1+14 function(impure)
-  94: 2+12 variable(readonly)
-  96: 8+11 variable(readonly) 20+4 property(readonly) 25+17 function 43+15 variable(readonly) 59+6 property(readonly) 66+15 function(defaultLibrary,impure)
+  13: 2+13 function(declaration)
+  14: 2+16 variable(declaration,readonly)
+  15: 2+12 function(declaration)
+  19: 1+12 variable(declaration,readonly) 15+15 type
+  20: 2+11 property(declaration,readonly)
+  21: 2+13 property(declaration,readonly)
+  22: 2+6 property(declaration,readonly)
+  25: 1+11 variable(declaration,readonly) 15+12 function(defaultLibrary,impure) 28+15 type 44+12 variable(readonly)
+  28: 1+15 variable(declaration,readonly) 19+12 function(defaultLibrary,impure) 32+9 type 42+16 variable(readonly)
+  31: 1+11 variable(readonly) 13+6 property(readonly) 20+9 function(defaultLibrary,impure)
+  32: 3+5 parameter(declaration,readonly)
+  33: 3+15 variable(readonly) 19+4 property(readonly) 24+10 function 35+15 variable(readonly) 51+6 property(readonly) 58+15 function(defaultLibrary,impure) 76+5 parameter(readonly)
+  39: 1+11 variable(readonly) 13+6 property(readonly) 20+9 function(defaultLibrary,impure)
+  40: 3+5 parameter(declaration,readonly)
+  41: 3+5 parameter(readonly) 9+11 property(readonly) 21+7 function(defaultLibrary,impure)
+  42: 5+10 parameter(declaration,readonly)
+  43: 5+11 variable(declaration,readonly) 19+11 function(impure) 34+10 parameter(readonly) 45+8 property(readonly) 57+10 parameter(readonly) 68+11 property(readonly)
+  44: 5+1 variable(declaration,readonly) 9+10 parameter(readonly) 20+5 property(readonly)
+  45: 7+8 parameter(declaration,readonly) 17+4 type(defaultLibrary) 26+7 function(impure) 34+11 variable(readonly) 46+8 parameter(readonly)
+  47: 5+10 parameter(readonly) 16+7 property(readonly)
+  48: 7+7 parameter(declaration,readonly) 16+7 type(defaultLibrary) 28+10 function(impure) 39+11 variable(readonly) 51+7 parameter(readonly)
+  54: 1+13 variable(declaration,readonly) 17+11 function(impure)
+  55: 1+11 variable(declaration,readonly,stream) 15+4 function(defaultLibrary,impure) 20+15 variable(readonly) 36+6 property(readonly) 44+9 parameter(declaration,readonly) 58+13 function 72+9 parameter(readonly)
+  56: 1+11 variable(readonly,stream) 13+9 function(defaultLibrary,impure)
+  57: 3+4 parameter(declaration,readonly) 12+13 variable(readonly) 26+7 function(impure) 34+4 parameter(readonly)
+  61: 1+12 variable(declaration,readonly) 16+11 function(impure)
+  62: 1+13 variable(declaration,readonly,stream) 17+4 function(defaultLibrary,impure) 22+15 variable(readonly) 38+6 property(readonly) 46+9 parameter(declaration,readonly) 60+3 function(defaultLibrary) 64+12 function 77+9 parameter(readonly) 87+9 property(readonly)
+  63: 1+13 variable(readonly,stream) 15+9 function(defaultLibrary,impure)
+  64: 3+7 parameter(declaration,readonly) 15+12 variable(readonly) 28+10 function(impure) 39+7 parameter(readonly)
+  70: 1+16 variable(readonly) 18+9 property(readonly) 28+7 function(defaultLibrary,impure)
+  71: 3+3 parameter(declaration,readonly) 7+8 parameter(declaration,readonly) 20+3 parameter(readonly) 24+7 function(defaultLibrary,impure)
+  72: 4+9 parameter(declaration,readonly) 14+11 parameter(declaration,readonly)
+  73: 4+14 function(impure)
+  74: 5+11 function(impure) 20+8 parameter(readonly) 32+11 parameter(readonly)
+  76: 11+11 variable(readonly) 23+4 property(readonly) 28+16 function 45+15 variable(readonly) 61+6 property(readonly) 68+15 function(defaultLibrary,impure) 86+8 parameter(readonly) 95+11 parameter(readonly)
+  81: 1+14 function(impure)
+  82: 2+12 variable(readonly)
+  84: 8+11 variable(readonly) 20+4 property(readonly) 25+17 function 43+15 variable(readonly) 59+6 property(readonly) 66+15 function(defaultLibrary,impure)
   1:1 hover: kein
   1:1 definition: kein
   1:1 completion: n=0 
   1:1 signatureHelp: kein
-  5:8 hover: ```jul ( element: Any event: Text listener: () :> Any ) ~> Empty ```
-  5:8 definition: ui/tic-tac-toe/dom.ts:5:17
-  5:8 completion: n=0 
-  5:8 signatureHelp: kein
-  9:9 hover: ```jul ( gameState: GameState rowIndex: Or(1 2 3) columnIndex: Or(1 2 3) ) -> GameStateChange ``` Be...
-  9:9 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:92:1
-  9:9 completion: n=11 Player,Cell,GameBoard
-  9:9 signatureHelp: kein
-  13:7 hover: ```jul (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean ```
-  13:7 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:42:1
-  13:7 completion: n=11 Player,Cell,GameBoard
-  13:7 signatureHelp: kein
-  19:11 hover: ```jul Or(§x§ §o§) ```
-  19:11 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:32:2
-  19:11 completion: n=159 elementById,setEnabled,setText
-  19:11 signatureHelp: kein
-  25:16 hover: ```jul [ gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] currentPlayer: Player statu...
-  25:16 definition: ui/tic-tac-toe/tic-tac-toe.jul:25:1
-  25:16 completion: n=159 elementById,setEnabled,setText
-  25:16 signatureHelp: kein
-  29:7 hover: ```jul Or(§§ Player) ```
-  29:7 definition: kein
-  29:7 completion: n=3 ,x,o
-  29:7 signatureHelp: kein
-  33:1 hover: ```jul [ gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] currentPlayer: Player statu...
-  33:1 definition: kein
-  33:1 completion: n=0 
-  33:1 signatureHelp: kein
-  40:42 hover: ```jul [ value$: Stream(GameState) push: (value: GameState) ~> Empty ] ```
-  40:42 definition: ui/tic-tac-toe/tic-tac-toe.jul:35:1
-  40:42 completion: n=160 elementById,setEnabled,setText
-  40:42 signatureHelp: kein
-  48:15 hover: ```jul Or(Empty List(CellChange)) ```
-  48:15 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:31:2
-  48:15 completion: n=160 elementById,setEnabled,setText
-  48:15 signatureHelp: kein
-  52:28 hover: ```jul ( element: Any text: Text ) ~> Empty ```
-  52:28 definition: ui/tic-tac-toe/dom.ts:13:17
-  52:28 completion: n=163 elementById,setEnabled,setText
-  52:28 signatureHelp: ( element: Any text: Text ) ~> Empty param=0
-  56:4 hover: Passt ein Arm, ist sein Wert das Ergebnis der Funktion und sie endet hier. Sonst geht es mit der näc...
-  56:4 definition: kein
-  56:4 completion: n=162 elementById,setEnabled,setText
-  56:4 signatureHelp: kein
-  62:20 hover: ```jul [ gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] currentPlayer: Player statu...
-  62:20 definition: ui/tic-tac-toe/tic-tac-toe.jul:62:15
-  62:20 completion: n=160 elementById,setEnabled,setText
-  62:20 signatureHelp: kein
-  66:33 hover: kein
-  66:33 definition: kein
-  66:33 completion: n=160 elementById,setEnabled,setText
-  66:33 signatureHelp: kein
-  70:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Empty ) ```
-  70:1 definition: kein
-  70:1 completion: n=159 elementById,setEnabled,setText
-  70:1 signatureHelp: ( stream$: Stream(Text) listener: (value: Text) :> Empty ) ~> Empty param=1
-  76:24 hover: ```jul Any ``` reset: nur aktiv, wenn es etwas zurückzusetzen gibt
-  76:24 definition: ui/tic-tac-toe/tic-tac-toe.jul:73:1
-  76:24 completion: n=160 elementById,setEnabled,setText
-  76:24 signatureHelp: ( element: Any enabled: Boolean ) ~> Empty param=1
-  84:15 hover: ```jul And(PositiveInteger LessInteger(4)) ```
-  84:15 definition: ui/tic-tac-toe/tic-tac-toe.jul:84:14
-  84:15 completion: n=163 elementById,setEnabled,setText
-  84:15 signatureHelp: kein
-  88:54 hover: ```jul [ value$: Stream(GameState) push: (value: GameState) ~> Empty ] ```
-  88:54 definition: ui/tic-tac-toe/tic-tac-toe.jul:35:1
-  88:54 completion: n=163 elementById,setEnabled,setText
-  88:54 signatureHelp: kein
-  93:8 hover: ```jul ( element: Any event: Text listener: () :> Any ) ~> Empty ```
-  93:8 definition: ui/tic-tac-toe/dom.ts:5:17
-  93:8 completion: n=159 elementById,setEnabled,setText
-  93:8 signatureHelp: ( element: Any event: Text listener: () :> Any ) ~> Empty param=0
-  97:1 hover: ```jul ( element: Any event: Text listener: () :> Any ) ```
-  97:1 definition: kein
-  97:1 completion: n=159 elementById,setEnabled,setText
-  97:1 signatureHelp: ( element: Any event: Text listener: () :> Any ) ~> Empty param=2
+  4:5 hover: ```jul ( element: Any text: Text ) ~> Empty ```
+  4:5 definition: ui/tic-tac-toe/dom.ts:13:17
+  4:5 completion: n=0 
+  4:5 signatureHelp: kein
+  7:1 hover: kein
+  7:1 definition: kein
+  7:1 completion: n=12 Player,Cell,GameBoard
+  7:1 signatureHelp: kein
+  10:10 hover: ```jul (gameState: GameState) -> GameStateChange ``` Ein Reset leert die belegten Zellen. Nach einem...
+  10:10 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:155:1
+  10:10 completion: n=12 Player,Cell,GameBoard
+  10:10 signatureHelp: kein
+  13:8 hover: ```jul (gameState: GameState) -> Text ```
+  13:8 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:46:1
+  13:8 completion: n=12 Player,Cell,GameBoard
+  13:8 signatureHelp: kein
+  16:19 hover: ```jul Text ```
+  16:19 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:1:1
+  16:19 completion: n=6 device,dom.ts,jul-config.yaml
+  16:19 signatureHelp: kein
+  21:11 hover: ```jul Or(§x§ §o§) ```
+  21:11 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:32:2
+  21:11 completion: n=159 elementById,setEnabled,setText
+  21:11 signatureHelp: kein
+  25:29 hover: ```jul TypeOf([ cellChanges: Or(Empty List(CellChange)) currentPlayer: Player status: GameStatus ]) ...
+  25:29 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:30:1
+  25:29 completion: n=161 elementById,setEnabled,setText
+  25:29 signatureHelp: kein
+  32:6 hover: ```jul [ cellChanges: Or(Empty List(CellChange)) currentPlayer: Player status: GameStatus ] ```
+  32:6 definition: ui/tic-tac-toe/tic-tac-toe.jul:32:3
+  32:6 completion: n=160 elementById,setEnabled,setText
+  32:6 signatureHelp: kein
+  39:15 hover: ```jul Stream(GameStateChange) ```
+  39:15 definition: jul-core-lib:/core-lib.jul:717:3
+  39:15 completion: n=159 elementById,setEnabled,setText
+  39:15 signatureHelp: kein
+  42:10 hover: ```jul [ rowIndex: Or(1 2 3) columnIndex: Or(1 2 3) value?: Cell enabled?: Boolean ] ```
+  42:10 definition: ui/tic-tac-toe/tic-tac-toe.jul:42:5
+  42:10 completion: n=162 elementById,setEnabled,setText
+  42:10 signatureHelp: kein
+  45:28 hover: ```jul ( element: Any text: Text ) ~> Empty ```
+  45:28 definition: ui/tic-tac-toe/dom.ts:13:17
+  45:28 completion: n=163 elementById,setEnabled,setText
+  45:28 signatureHelp: ( element: Any text: Text ) ~> Empty param=0
+  48:30 hover: ```jul ( element: Any enabled: Boolean ) ~> Empty ```
+  48:30 definition: ui/tic-tac-toe/dom.ts:20:17
+  48:30 completion: n=163 elementById,setEnabled,setText
+  48:30 signatureHelp: ( element: Any enabled: Boolean ) ~> Empty param=0
+  51:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Empty ) ```
+  51:1 definition: kein
+  51:1 completion: n=159 elementById,setEnabled,setText
+  51:1 signatureHelp: ( stream$: Stream(GameStateChange) listener: (value: GameStateChange) :> Empty ) ~> Empty param=1
+  56:12 hover: ```jul Stream(Text) ```
+  56:12 definition: ui/tic-tac-toe/tic-tac-toe.jul:55:1
+  56:12 completion: n=159 elementById,setEnabled,setText
+  56:12 signatureHelp: ( stream$: Stream(Text) listener: (value: Text) :> Empty ) ~> Empty param=1
+  61:18 hover: ```jul (id: Text) ~> Any ```
+  61:18 definition: ui/tic-tac-toe/dom.ts:1:17
+  61:18 completion: n=159 elementById,setEnabled,setText
+  61:18 signatureHelp: (id: Text) ~> Any param=0
+  64:24 hover: ```jul Any ``` reset: nur aktiv, wenn es etwas zurückzusetzen gibt
+  64:24 definition: ui/tic-tac-toe/tic-tac-toe.jul:61:1
+  64:24 completion: n=160 elementById,setEnabled,setText
+  64:24 signatureHelp: ( element: Any enabled: Boolean ) ~> Empty param=1
+  71:16 hover: ```jul ( value: [Cell Cell Cell] index: And(PositiveInteger LessInteger(4)) ) ```
+  71:16 definition: kein
+  71:16 completion: n=2 value,index
+  71:16 signatureHelp: kein
+  74:23 hover: ```jul And(PositiveInteger LessInteger(4)) ```
+  74:23 definition: ui/tic-tac-toe/tic-tac-toe.jul:71:7
+  74:23 completion: n=163 elementById,setEnabled,setText
+  74:23 signatureHelp: kein
+  77:3 hover: ```jul ( element: Any event: Text listener: () :> Any ) ```
+  77:3 definition: kein
+  77:3 completion: n=163 elementById,setEnabled,setText
+  77:3 signatureHelp: ( element: Any event: Text listener: () :> Any ) ~> Empty param=2
+  81:8 hover: ```jul ( element: Any event: Text listener: () :> Any ) ~> Empty ```
+  81:8 definition: ui/tic-tac-toe/dom.ts:5:17
+  81:8 completion: n=159 elementById,setEnabled,setText
+  81:8 signatureHelp: ( element: Any event: Text listener: () :> Any ) ~> Empty param=0
+  84:43 hover: ```jul [ value$: Stream(GameState) push: (value: GameState) ~> Empty ] ```
+  84:43 definition: ui/tic-tac-toe/tic-tac-toe.jul:28:1
+  84:43 completion: n=159 elementById,setEnabled,setText
+  84:43 signatureHelp: kein
 
 === ui/todo-list/todo-list.jul
 symbols

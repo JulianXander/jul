@@ -884,6 +884,9 @@ targets:
     processor: arm64
     outputFolder: out/device
 ```
+Bei `system: windows` öffnet Windows für das Programm ein Konsolenfenster, wenn es nicht aus einem Terminal gestartet wird. Mit
+`console: false` nicht, `log` und Fehlermeldungen sind dann nur zu sehen, wenn die Ausgabe umgeleitet ist (`program.exe > log.txt`).
+
 Im Ausgabeordner liegt danach `program`, bei Windows `program.exe`, und daneben der erzeugte C-Code. Der Build braucht
 [Zig](https://ziglang.org), entweder im `PATH` oder unter dem Pfad in der Umgebungsvariable `JUL_ZIG`. Enthält der Code
 Fehler, wird dieses Ziel nicht gebaut.

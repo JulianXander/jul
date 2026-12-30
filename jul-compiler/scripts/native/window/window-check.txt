@@ -40,6 +40,9 @@ Bild 200000 200000
 neben dem Bild 0 0
 fehlendes Bild 0
 nichts 0
+rechte Maustaste, neben dem Bild und vergrößert
+Klick 30 40
+Klick 20 40
 geschlossen
 Fehlerausgabe: window: Couldn't open missing.png
 Exit-Code 0

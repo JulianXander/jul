@@ -1,6 +1,6 @@
 # Bedient jul-libraries/window selbst und schreibt, was ankommt und was zu sehen ist. Erwartet wird die Ausgabe in window-check.txt.
 (closeWindow drawFrame Frame openWindow) = import(§window:window.jul§)
-(findFirstColumn findLastColumn pressControllerButton pressKey quit readPixel saveImage) = import(§./probe.jul§)
+(click clickRight findFirstColumn findLastColumn pressControllerButton pressKey quit readPixel resizeWindow saveImage) = import(§./probe.jul§)
 
 # Der Pfad des Bilds entsteht erst zur Laufzeit, sonst prüfte die Speicherprüfung ihn nicht.
 createFrame = (rectangleX: Integer) -> Frame => [
@@ -42,6 +42,7 @@ openWindow(
 	width = 640
 	height = 480
 	onButtonPress = (button) => log(§Taste§ button)
+	onClick = (x y) => log(§Klick§ x y)
 )
 drawFrame(createFrame(rectangleX = 10))
 [§Up§ §Down§ §Left§ §Right§ §Return§ §Escape§ §X§ §Y§ §L§ §R§ §F1§ §F2§ §Q§].forEach((key) => pressKey(key))
@@ -63,6 +64,14 @@ delay$(delayMs = 400f value = 1).subscribe(
 			[1] =>
 				log(§neues Bild§)
 				showPixels()
+				click(x = 30 y = 40)
+				clickRight(x = 30 y = 40)
+				# Das Bild ist jetzt 960×720 groß, darüber und darunter bleiben je 120 Bildpunkte frei.
+				resizeWindow(width = 960 height = 960)
+				log(§rechte Maustaste, neben dem Bild und vergrößert§)
+				click(x = 30 y = 60)
+				click(x = 30 y = 900)
+				click(x = 30 y = 180)
 				quit()
 			() => []
 )

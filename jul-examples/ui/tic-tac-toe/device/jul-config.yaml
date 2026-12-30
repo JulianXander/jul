@@ -4,6 +4,7 @@ targets:
   - platform: native
     system: windows
     processor: x64
+    console: false
     outputFolder: out/windows-x64
   # Handheld mit Linux, etwa ein R36S. Das Startskript liegt daneben in ports.
   - platform: native

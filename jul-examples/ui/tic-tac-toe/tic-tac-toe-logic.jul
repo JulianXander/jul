@@ -33,6 +33,22 @@ GameStateChange = [
 	status: GameStatus
 ]
 
+initialGameState: GameState = [
+	gameBoard = [
+		[§§ §§ §§]
+		[§§ §§ §§]
+		[§§ §§ §§]
+	]
+	currentPlayer = §x§
+	status = §running§
+]
+
+getStatusText = (gameState: GameState) -> Text =>
+	gameState/status ?
+		[§win§] => §Spieler §(gameState/currentPlayer) hat gewonnen§
+		[§tie§] => §Unentschieden§
+		[§running§] => §Spieler §(gameState/currentPlayer) ist am Zug§
+
 allEqual = (values: List(Any) expected) -> Boolean =>
 	values.all((value) => value.equal(expected))
 
@@ -85,6 +101,17 @@ disableEmptyCells = (gameBoard: GameBoard) -> Or([] List(CellChange)) =>
 	emptyCells = cellsOf(gameBoard).filter((cell) => cell/value.equal(§§))
 	emptyCells.map(
 		(cell) => [rowIndex = cell/rowIndex columnIndex = cell/columnIndex enabled = false]
+	)
+
+# Gespielt werden kann nur im laufenden Spiel und in eine leere Zelle.
+canPlay = (
+	gameState: GameState
+	rowIndex: Or(1 2 3)
+	columnIndex: Or(1 2 3)
+) -> Boolean =>
+	and(
+		gameState/status.equal(§running§)
+		gameState/gameBoard.getElement(rowIndex).getElement(columnIndex).equal(§§)
 	)
 
 # Berechnet die Änderung, die ein Zug am GameState bewirkt.

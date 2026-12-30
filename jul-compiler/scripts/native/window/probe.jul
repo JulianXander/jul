@@ -11,6 +11,11 @@ findLastColumn = native((top: Integer height: Integer) ~> Integer)
 pressKey = native((name: Text) ~> Empty)
 pressControllerButton = native((name: Text) ~> Empty)
 
+# In Bildpunkten des Fensters
+click = native((x: Integer y: Integer) ~> Empty)
+clickRight = native((x: Integer y: Integer) ~> Empty)
+resizeWindow = native((width: Integer height: Integer) ~> Empty)
+
 # Wie das Schließen über den Rahmen des Fensters
 quit = native(() ~> Empty)
 

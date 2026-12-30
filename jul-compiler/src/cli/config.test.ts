@@ -57,6 +57,17 @@ describe('Config', () => {
 		it('config-target-native-without-machine-is-rejected', () => {
 			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: native\n    outputFolder: out')).to.throw(`must have required property 'system'`);
 		});
+		it('config-target-without-console', () => {
+			expect(parseTargets('entryFilePath: main.jul\ntargets:\n  - platform: native\n    system: windows\n    processor: x64\n    console: false\n    outputFolder: out')).to.deep.equal([
+				{ platform: 'native', system: 'windows', processor: 'x64', console: false, outputFolder: 'out' },
+			]);
+		});
+		it('config-target-console-on-linux-is-rejected', () => {
+			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: native\n    system: linux\n    processor: x64\n    console: false\n    outputFolder: out')).to.throw('/targets/0/console is not allowed here');
+		});
+		it('config-target-console-on-node-is-rejected', () => {
+			expect(() => parseConfig(`entryFilePath: main.jul\n${nodeTarget}\n    console: false`)).to.throw('/targets/0/console is not allowed here');
+		});
 		it('config-target-system-on-node-is-rejected', () => {
 			expect(() => parseConfig(`entryFilePath: main.jul\n${nodeTarget}\n    system: linux`)).to.throw('/targets/0/system is not allowed here');
 		});

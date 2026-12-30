@@ -56,6 +56,29 @@ static JulEmpty pressControllerButton(JulText *name) {
 	return JUL_EMPTY;
 }
 
+static JulEmpty probe_click(JulValue x, JulValue y, Uint8 button) {
+	SDL_Event event = { .type = SDL_MOUSEBUTTONDOWN };
+	event.button.windowID = 1;
+	event.button.button = button;
+	event.button.x = (Sint32)jul_clamp_integer(x);
+	event.button.y = (Sint32)jul_clamp_integer(y);
+	SDL_PushEvent(&event);
+	return JUL_EMPTY;
+}
+
+static JulEmpty click(JulValue x, JulValue y) {
+	return probe_click(x, y, SDL_BUTTON_LEFT);
+}
+
+static JulEmpty clickRight(JulValue x, JulValue y) {
+	return probe_click(x, y, SDL_BUTTON_RIGHT);
+}
+
+static JulEmpty resizeWindow(JulValue width, JulValue height) {
+	SDL_SetWindowSize(SDL_GetWindowFromID(1), (int)jul_clamp_integer(width), (int)jul_clamp_integer(height));
+	return JUL_EMPTY;
+}
+
 static JulEmpty quit(void) {
 	SDL_PushEvent(&(SDL_Event){ .type = SDL_QUIT });
 	return JUL_EMPTY;

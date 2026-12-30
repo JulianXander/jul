@@ -43,6 +43,7 @@ export function buildNative(
 	getAssertSource?: (filePath: string) => string,
 	/** Die C-Bibliotheken, die eine .c-Datei braucht */
 	getNativeLibraries: (filePath: string) => readonly string[] = () => [],
+	hasConsole = true,
 ): NativeBuildResult {
 	const program = createNativeProgram(entryFilePath, documents, getAssertSource, filePath => resolve(filePath));
 	if (program.type === 'errors') {
@@ -58,7 +59,7 @@ export function buildNative(
 	runtimeFilePaths.forEach(filePath => copyFileSync(filePath, join(outputFolderPath, basename(filePath))));
 	return {
 		type: 'program',
-		filePath: compileC(outputFolderPath, machine, { checkLeaks: false, isOptimized: true, libraryArguments: compilerArguments }),
+		filePath: compileC(outputFolderPath, machine, { checkLeaks: false, isOptimized: true, libraryArguments: compilerArguments, hasConsole: hasConsole }),
 		libraryArguments: compilerArguments,
 	};
 }
@@ -70,13 +71,15 @@ export interface CompileOptions {
 	readonly isOptimized: boolean;
 	/** Für C-Bibliotheken, siehe native-libraries.ts */
 	readonly libraryArguments?: readonly string[];
+	/** false: Windows öffnet kein Konsolenfenster dazu. */
+	readonly hasConsole?: boolean;
 }
 
 /** Übersetzt program.c im Ordner, runtime.c kommt dazu. Liefert den Pfad des Programms. */
 export function compileC(
 	folderPath: string,
 	{ system, processor }: NativeMachine,
-	{ checkLeaks, isOptimized, libraryArguments = [] }: CompileOptions = { checkLeaks: false, isOptimized: true },
+	{ checkLeaks, isOptimized, libraryArguments = [], hasConsole = true }: CompileOptions = { checkLeaks: false, isOptimized: true },
 ): string {
 	const programPath = join(folderPath, system === 'windows' ? 'program.exe' : 'program');
 	copyFileSync(runtimeSourcePath, join(folderPath, 'runtime.c'));
@@ -89,6 +92,7 @@ export function compileC(
 		'-s',
 		// Eine Funktion mit native, die in ihrer .c-Datei fehlt
 		'-Werror=undefined-internal',
+		...hasConsole ? [] : ['-Wl,--subsystem,windows'],
 		...checkLeaks ? ['-DJUL_CHECK_LEAKS'] : [],
 		join(folderPath, sourceFileName),
 		...libraryArguments,

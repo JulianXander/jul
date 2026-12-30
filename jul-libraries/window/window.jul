@@ -1,4 +1,4 @@
-# Ein Fenster mit Tasten für native Programme, auf einem Handheld der ganze Bildschirm.
+# Ein Fenster mit Tasten und Maus für native Programme, auf einem Handheld der ganze Bildschirm.
 # Implementiert in window.c mit SDL2, SDL2_ttf und SDL2_image
 
 #region Bild
@@ -60,12 +60,15 @@ Button = Or(
 
 # Öffnet das Fenster des Programms, es kann nur eines geben. Das Programm läuft, bis es geschlossen wird. width und height
 # sind die Einheiten, in denen gezeichnet wird. Ist das Fenster größer, wird das Bild gestreckt, das Seitenverhältnis bleibt.
+# onClick bekommt die Stelle eines Klicks mit der linken Maustaste oder einer Berührung, in denselben Einheiten. Klicks neben das
+# Bild zählen nicht. Ein Handheld hat meist keine Maus, dort muss alles auch mit den Tasten gehen.
 openWindow = native(
 	(
 		title: Text
 		width: PositiveInteger
 		height: PositiveInteger
 		onButtonPress: (button: Button) ~> Any
+		onClick: Or([] (x: Integer y: Integer) ~> Any)
 	) ~> Empty
 )
 

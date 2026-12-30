@@ -33,6 +33,7 @@ interface NativeBuildTarget {
 	platform: 'native';
 	outputFolderPath: string;
 	machine: NativeMachine;
+	hasConsole: boolean;
 }
 
 /** Ein Ordner mit einer jul-config.yaml. Die Pfade sind relativ zum Arbeitsverzeichnis aufgelöst. */
@@ -253,7 +254,7 @@ function buildJsTarget(
 
 /** Der Pfad des Programms, undefined, wenn sich das Projekt für native nicht übersetzen lässt (die Fehler sind dann ausgegeben). */
 function buildNativeTarget(
-	{ outputFolderPath, machine }: NativeBuildTarget,
+	{ outputFolderPath, machine, hasConsole }: NativeBuildTarget,
 	entryFilePath: string,
 	documents: ParsedDocuments,
 	host: ProjectHost & ConfigHost,
@@ -264,7 +265,7 @@ function buildNativeTarget(
 	const getAssertSource = checkAssertions
 		? (filePath: string): string => readCode(host, filePath)
 		: undefined;
-	const result = buildNative(entryFilePath, documents, outputFolderPath, machine, getAssertSource, host.nativeLibraries);
+	const result = buildNative(entryFilePath, documents, outputFolderPath, machine, getAssertSource, host.nativeLibraries, hasConsole);
 	if (result.type === 'errors') {
 		renderer.finishStep('failed');
 		renderer.log(formatBundleErrors(result.errors, host));

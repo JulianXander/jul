@@ -24,7 +24,13 @@ export type TargetConfiguration = {
 			 */
 			cli?: boolean;
 		}
-		| { platform: 'native'; } & NativeMachine
+		| {
+			platform: 'native';
+			/**
+			 * Nur bei windows. Ob Windows ein Konsolenfenster dazu öffnet. Default: true
+			 */
+			console?: boolean;
+		} & NativeMachine
 	);
 
 export type NativeSystem = 'linux' | 'windows';
