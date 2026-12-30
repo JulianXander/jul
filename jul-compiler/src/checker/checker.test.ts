@@ -12906,3 +12906,39 @@ x = f([])`, 'Integer');
 });
 
 //#endregion crash
+
+//#region Funde des Soundness-Generators
+
+describe('Prädikat mit einer Verneinung', () => {
+	it('ein Wert außerhalb seines Parametertyps erfüllt es nicht', () => {
+		expectErrorCodes(`isGood = (value: Text) => value.equal(§a§).not()
+f = (p: List(Integer)) =>
+	p ?
+		[Not(isGood)] => 1`, []);
+	});
+});
+
+describe('Verengung über das Feld eines Werts, der kein Record ist', () => {
+	it('ein Error bleibt ein Error', () => {
+		expectResolvedReturnType(`f = () =>
+	e = error(§x§)
+	e/message ?
+		[§a§] => 1
+	e`, 'Or(1 Error)');
+	});
+	it('ein Bruch bleibt ein Bruch', () => {
+		expectResolvedReturnType(`f = (flag: Boolean) =>
+	third = 1/3
+	third/numerator ?
+		[2] => 1
+	third`, 'Or(1 1/3)', [ErrorCode.unreachableBranch]);
+	});
+	it('ein Error scheidet aus, wenn seine Meldung nicht zum Zweig passt', () => {
+		expectResolvedReturnType(`f = (p: Or(Error [message: Integer])) =>
+	p/message ?
+		[Integer] => p
+		() => 1`, 'Or([message: Integer] 1)');
+	});
+});
+
+//#endregion Funde des Soundness-Generators

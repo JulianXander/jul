@@ -2534,6 +2534,14 @@ describe('httpTextRequest$', () => {
 });
 
 describe('combine$', () => {
+	it('liefert die Werte, wenn alle Quellen schon beendet sind', () => {
+		const combined$ = combine$<any>(completed$<any>(1), completed$<any>('a'));
+		expect(getCurrentValue(combined$)).to.deep.equal([1, 'a']);
+		expect(combined$.completed).to.equal(true);
+	});
+	it('ist ohne Quellen Empty', () => {
+		expect(getCurrentValue(combine$())).to.equal(undefined);
+	});
 	it('combines the latest values of all sources', () => {
 		const { value$: first$, push: pushFirst } = createSource(1);
 		const { value$: second$ } = createSource('a');
@@ -2557,7 +2565,7 @@ describe('combine$', () => {
 		const combined$ = combine$();
 		const values: any[] = [];
 		subscribe(combined$, (value: any) => values.push(value));
-		expect(values).to.deep.equal([[]]);
+		expect(values).to.deep.equal([undefined]);
 		expect((combined$ as any).completed).to.equal(true);
 	});
 });

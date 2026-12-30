@@ -1694,7 +1694,7 @@ function withNarrowedPath(
 
 /**
  * Alle Quellen, deren Feld key den Typ fieldType hat. Schließt fieldType Empty aus, ist das ein
- * Dictionary mit diesem Feld. Sonst passt auch eine leere Quelle und eine ohne das Feld, denn der
+ * Dictionary mit diesem Feld oder ein Wert mit festen Feldern (Error, Fraction). Sonst passt auch eine leere Quelle und eine ohne das Feld, denn der
  * Zugriff liefert für beide Empty. Ist nicht entscheidbar, ob fieldType Empty enthält, gilt das
  * Weitere: Dann wird höchstens zu wenig verengt.
  */
@@ -1705,9 +1705,18 @@ function getSourceTypeOfFieldType(key: string, fieldType: CompileTimeType): Comp
 	// complete: false, denn der branch beweist nur diesen einen Fakt - über andere Felder der Quelle
 	// ist damit nichts gesagt.
 	const dictionaryType = createCompileTimeDictionaryLiteralType({ [key]: { type: fieldType, optional: !excludesEmpty } }, false);
-	return excludesEmpty
-		? dictionaryType
-		: createNormalizedUnionType([builtinEmpty, dictionaryType]);
+	const instanceTypes = [builtinError, builtinFraction].filter(instanceType => {
+		const instanceFieldType = dereferenceNameFromObject(key, instanceType);
+		return instanceFieldType
+			&& createNormalizedIntersectionType([instanceFieldType, fieldType]) !== builtinNever;
+	});
+	return createNormalizedUnionType([
+		...excludesEmpty
+			? []
+			: [builtinEmpty],
+		dictionaryType,
+		...instanceTypes,
+	]);
 }
 
 /**

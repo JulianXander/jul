@@ -131,9 +131,10 @@ der Bereiche und nur bei gleicher Stichprobengröße.
 - **Runtime-Abdeckung:** Das Gate sieht nur, ob ein Test die Funktion aufruft, nicht ob er jeden Zweig erreicht oder das
   Ergebnis prüft. Das beantwortet `npm run mutate -- --area runtime`. Fertige Coverage-Werkzeuge messen falsch: Im
   Testlauf ist die Runtime zweimal geladen, als ES-Modul und als CommonJS.
-- **Soundness:** Der Test findet nur, was der Generator erzeugt. Es fehlen Streams, Regex, Error-Werte als
-  Argument, Prädikate als Typ, Imports und eigene generische Funktionen,
-  abgedeckt ist davon nur, dass eine Funktion einen ihrer Parameter zurückgibt oder in einem Parametertyp nennt. Bei Funktionen als Ergebnis und bei
+- **Soundness:** Der Test findet nur, was der Generator erzeugt. Es fehlen Imports, Streams
+  mit Timern, `subscribe` und die meisten eigenen generischen Funktionen,
+  abgedeckt ist davon nur, dass eine Funktion ihre Parameter zurückgibt oder in einem Parametertyp nennt. Von einem Stream wird nur
+  der Wert geprüft, den er am Ende hat. Bei Funktionen und Streams als Ergebnis, bei Prädikaten zwischen ihren Schranken und bei
   offenen Längen entscheidet der Wert allein nicht über den Typ, solche Aufrufe zählt das Skript als „nicht
   entscheidbar“.
 - **Erzeugtes JS wird nur im Soundness-Test und in Einzelfällen ausgeführt.** Sonst wird nur geprüft, ob es gültig ist

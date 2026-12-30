@@ -683,3 +683,15 @@
 2026-12-30 09:28:45	08c2db4a+	jul-compiler 08c2db4a+	ADV-DEV-56627	yugioh	signatureHelp	600	0.08	0.25	3.07	TS-Dateien ohne JUL-Bezug nicht laden
 2026-12-30 09:28:45	08c2db4a+	jul-compiler 08c2db4a+	ADV-DEV-56627	yugioh	documentSymbol	3	9.55	11.37	11.37	TS-Dateien ohne JUL-Bezug nicht laden
 2026-12-30 09:28:45	08c2db4a+	jul-compiler 08c2db4a+	ADV-DEV-56627	yugioh	semanticTokens	3	13.91	14.19	14.19	TS-Dateien ohne JUL-Bezug nicht laden
+2026-12-30 13:34:08	20263724+	jul-compiler 20263724+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	54	11.14	399.62	2910.65	Unbenutztes entfernt, combine$, Prädikat-Untergrenze, Verengung über Error
+2026-12-30 13:34:08	20263724+	jul-compiler 20263724+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	477.52	509.40	509.40	Unbenutztes entfernt, combine$, Prädikat-Untergrenze, Verengung über Error
+2026-12-30 13:34:08	20263724+	jul-compiler 20263724+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	436.44	457.24	457.24	Unbenutztes entfernt, combine$, Prädikat-Untergrenze, Verengung über Error
+2026-12-30 13:34:08	20263724+	jul-compiler 20263724+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1198.10	1261.91	1261.91	Unbenutztes entfernt, combine$, Prädikat-Untergrenze, Verengung über Error
+2026-12-30 13:34:08	20263724+	jul-compiler 20263724+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	451.94	895.97	895.97	Unbenutztes entfernt, combine$, Prädikat-Untergrenze, Verengung über Error
+2026-12-30 13:34:08	20263724+	jul-compiler 20263724+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	851.02	854.49	854.49	Unbenutztes entfernt, combine$, Prädikat-Untergrenze, Verengung über Error
+2026-12-30 13:34:08	20263724+	jul-compiler 20263724+	ADV-DEV-56627	yugioh	hover	600	0.10	0.25	3.52	Unbenutztes entfernt, combine$, Prädikat-Untergrenze, Verengung über Error
+2026-12-30 13:34:08	20263724+	jul-compiler 20263724+	ADV-DEV-56627	yugioh	definition	600	0.06	0.12	0.29	Unbenutztes entfernt, combine$, Prädikat-Untergrenze, Verengung über Error
+2026-12-30 13:34:08	20263724+	jul-compiler 20263724+	ADV-DEV-56627	yugioh	completion	600	2.37	3.60	6.18	Unbenutztes entfernt, combine$, Prädikat-Untergrenze, Verengung über Error
+2026-12-30 13:34:08	20263724+	jul-compiler 20263724+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.15	2.08	Unbenutztes entfernt, combine$, Prädikat-Untergrenze, Verengung über Error
+2026-12-30 13:34:08	20263724+	jul-compiler 20263724+	ADV-DEV-56627	yugioh	documentSymbol	3	10.13	11.63	11.63	Unbenutztes entfernt, combine$, Prädikat-Untergrenze, Verengung über Error
+2026-12-30 13:34:08	20263724+	jul-compiler 20263724+	ADV-DEV-56627	yugioh	semanticTokens	3	14.68	16.40	16.40	Unbenutztes entfernt, combine$, Prädikat-Untergrenze, Verengung über Error

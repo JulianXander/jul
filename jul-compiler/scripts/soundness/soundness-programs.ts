@@ -1,8 +1,11 @@
 import {
 	builtinEmpty,
+	builtinError,
+	builtinRegex,
 	CompileTimeType,
 	createBooleanLiteral,
 	createCompileTimeDictionaryLiteralType,
+	createCompileTimeStreamType,
 	createCompileTimeTupleType,
 	createFloatLiteral,
 	createFractionLiteral,
@@ -13,7 +16,7 @@ import {
 import { getSymbolTypeInfo } from '../../src/checker/check-result.js';
 import { builtInSymbols, coreLibCheckResult } from '../../src/checker/checker.js';
 import { asParametersType, resolveAlias } from '../../src/checker/type-algebra.js';
-import { divide } from '../../src/runtime/runtime.js';
+import { completed$, divide } from '../../src/runtime/runtime.js';
 import { createRandom } from '../../src/test-util.js';
 
 /**
@@ -41,7 +44,7 @@ interface GeneratedType {
 	createValue: () => TypedValue;
 }
 
-type ScalarKind = 'integer' | 'float' | 'rational' | 'text' | 'boolean' | 'empty';
+type ScalarKind = 'integer' | 'float' | 'rational' | 'text' | 'boolean' | 'empty' | 'error' | 'regex';
 
 type Kind =
 	| { name: ScalarKind; }
@@ -49,6 +52,7 @@ type Kind =
 	| { name: 'dictionary'; element: Kind; }
 	| { name: 'record'; fields: { [name: string]: Kind; }; }
 	| { name: 'or'; choices: GeneratedType[]; }
+	| { name: 'stream'; value: Kind; }
 	;
 
 interface Variable {
@@ -60,6 +64,13 @@ interface Variable {
 interface ParameterNames {
 	singleNames: string[];
 	restName: string | undefined;
+}
+
+/** Ein Prädikat, das vor `f` steht und darin als Typ, als Kopf und als Callback vorkommt */
+interface Predicate {
+	name: string;
+	line: string;
+	type: GeneratedType;
 }
 
 /** Eine Funktion, die vor `f` steht und darin aufgerufen wird */
@@ -90,9 +101,13 @@ const floatKind: Kind = { name: 'float' };
 const rationalKind: Kind = { name: 'rational' };
 const textKind: Kind = { name: 'text' };
 const booleanKind: Kind = { name: 'boolean' };
-const scalarKinds = [integerKind, integerKind, floatKind, rationalKind, textKind, booleanKind];
+const errorKind: Kind = { name: 'error' };
+const regexKind: Kind = { name: 'regex' };
+const scalarKinds = [integerKind, integerKind, integerKind, floatKind, floatKind, rationalKind, rationalKind, textKind, textKind, booleanKind, booleanKind, errorKind];
 /** Die letzten beiden haben in JS-Literalen eine eigene Bedeutung. */
 const sampleTexts = ['', 'a', 'b', 'c', 'A', '12', '-3', 'x1', '1.5', '${1}', '\\\'`'];
+/** Mit Gruppen, die fehlen können, sich wiederholen, einen Namen haben oder in einem Lookahead stehen */
+const samplePatterns = ['a', '', '(a)|(b)', '(?<x>a)(?<y>b)?', '(?<x>[0-9]+)', '^(.)(.)?$', '(a|(b))+', '(?:a)(b)*', '(?!(a))b', '(?=(a))a', '(?<x>a)|(?<y>[^a])', '((x)?1){0,2}'];
 /** class ist in JS als Variable verboten, als Feld erlaubt. */
 const fieldNames = ['a', 'class', 'c'];
 const parameterNames = ['p', 'q', 'r'];
@@ -107,6 +122,8 @@ const accumulatorTypes: { [kind in ScalarKind]: string; } = {
 	text: 'Text',
 	boolean: 'Boolean',
 	empty: '[]',
+	error: 'Error',
+	regex: 'Regex',
 };
 
 function isScalarKind(kind: Kind): kind is Kind & { name: ScalarKind; } {
@@ -115,6 +132,7 @@ function isScalarKind(kind: Kind): kind is Kind & { name: ScalarKind; } {
 
 const listOf = (element: Kind): Kind => ({ name: 'list', element: element });
 const dictionaryOf = (element: Kind): Kind => ({ name: 'dictionary', element: element });
+const streamOf = (value: Kind): Kind => ({ name: 'stream', value: value });
 
 //#region Werte
 
@@ -127,6 +145,8 @@ const fractionValue = (numerator: number, denominator: number): TypedValue => ({
 	value: divide(numerator, denominator),
 	type: createFractionLiteral(BigInt(numerator), BigInt(denominator)),
 });
+const errorValue = (message: string): TypedValue => ({ value: new Error(message), type: builtinError });
+const regexValue = (pattern: string): TypedValue => ({ value: new RegExp(pattern, 'u'), type: builtinRegex });
 const emptyValue: TypedValue = { value: undefined, type: builtinEmpty };
 
 function tupleValue(elements: TypedValue[]): TypedValue {
@@ -134,6 +154,11 @@ function tupleValue(elements: TypedValue[]): TypedValue {
 		value: elements.map(element => element.value),
 		type: createCompileTimeTupleType(elements.map(element => element.type)),
 	};
+}
+
+/** Ein beendeter Stream mit diesem Wert */
+function streamValue({ value, type }: TypedValue): TypedValue {
+	return { value: completed$(value), type: createCompileTimeStreamType(type, true) };
 }
 
 function recordValue(fields: [name: string, value: TypedValue][]): TypedValue {
@@ -181,6 +206,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 	let callbackParameterCount = 0;
 	/** Die Hilfsfunktion des Programms, in ihrem eigenen Rumpf noch nicht gesetzt */
 	let helper: Helper | undefined;
+	let predicate: Predicate | undefined;
 
 	//#region Parametertypen
 
@@ -196,6 +222,9 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 	}
 
 	function createScalarType(): GeneratedType {
+		if (predicate && chance(0.3)) {
+			return predicate.type;
+		}
 		return pick<() => GeneratedType>([
 			() => ({ code: 'Integer', kind: integerKind, createValue: () => createInteger(() => true) }),
 			() => ({ code: 'Integer', kind: integerKind, createValue: () => createInteger(() => true) }),
@@ -232,6 +261,10 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 			() => ({ code: 'Or(§a§ §b§)', kind: textKind, createValue: () => textValue(pick(['a', 'b'])) }),
 			() => ({ code: 'Boolean', kind: booleanKind, createValue: () => booleanValue(chance(0.5)) }),
 			() => ({ code: '[]', kind: { name: 'empty' }, createValue: () => emptyValue }),
+			() => ({ code: 'Error', kind: errorKind, createValue: () => errorValue(pick(sampleTexts)) }),
+			() => chance(0.5)
+				? { code: 'Regex', kind: regexKind, createValue: () => regexValue(pick(samplePatterns)) }
+				: { code: 'Error', kind: errorKind, createValue: () => errorValue(pick(sampleTexts)) },
 		])();
 	}
 
@@ -278,6 +311,14 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 					createValue: () => recordValue([...fieldNames, 'x']
 						.filter((_name, index) => !index || chance(0.5))
 						.map(name => [name, element.createValue()])),
+				};
+			},
+			() => {
+				const value = createInner();
+				return {
+					code: `${pick(['Stream', 'FiniteStream'])}(${value.code})`,
+					kind: streamOf(value.kind),
+					createValue: () => streamValue(value.createValue()),
 				};
 			},
 			() => {
@@ -364,11 +405,13 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 	const createKind = (): Kind => {
 		const wrap = random();
 		const element = pick(scalarKinds);
-		return wrap < 0.45
+		return wrap < 0.42
 			? listOf(element)
-			: wrap < 0.55
+			: wrap < 0.52
 				? dictionaryOf(element)
-				: element;
+				: wrap < 0.57
+					? streamOf(element)
+					: element;
 	};
 
 	/** Die Variable selbst oder ein Zugriff auf eines ihrer Felder oder Elemente. */
@@ -420,6 +463,12 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 				return pick(['true', 'false']);
 			case 'empty':
 				return '[]';
+			case 'error':
+				return `error(§${pick(sampleTexts)}§)`;
+			case 'regex':
+				return `regex§${pick(samplePatterns)}§`;
+			case 'stream':
+				return `completed$(${createLiteral(kind.value)})`;
 			case 'list':
 				return `[${times(1 + int(2), () => createLiteral(kind.element)).join(' ')}]`;
 			case 'dictionary':
@@ -467,8 +516,13 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 				: '';
 			return `(${params}${rest}) => ${createExpression([...variables, ...own], result, depth - 1)}`;
 		};
-		const overElements = (element: Kind, result: Kind) => callback({ value: element, index: integerKind }, result);
-		const overFields = (element: Kind, result: Kind) => callback({ value: element, key: textKind }, result);
+		/** Prüft der Callback einen Wert, kann es auch das Prädikat selbst sein. */
+		const overValues = (element: Kind, second: { [name: string]: Kind; }, result: Kind) =>
+			result.name === 'boolean' && predicate?.type.kind.name === element.name && chance(0.5)
+				? predicate.name
+				: callback({ value: element, ...second }, result);
+		const overElements = (element: Kind, result: Kind) => overValues(element, { index: integerKind }, result);
+		const overFields = (element: Kind, result: Kind) => overValues(element, { key: textKind }, result);
 		const element = kind.name === 'list' || kind.name === 'dictionary'
 			? kind.element
 			: kind;
@@ -481,6 +535,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 			() => call('findLast', inner(listOf(kind)), overElements(kind, booleanKind)),
 			() => call('getField', inner(dictionaryOf(kind)), text()),
 			() => call('findField', inner(dictionaryOf(kind)), overFields(kind, booleanKind)),
+			() => call('getCurrentValue', inner(streamOf(kind))),
 			// Any als Akkumulatortyp macht jeden folgenden Zugriff unprüfbar, deshalb nur mit einem genauen Typ
 			...isScalarKind(kind)
 				? [() => call('aggregate', list(), accumulatorTypes[kind.name], inner(kind), callback({ accumulator: kind, value: source, index: integerKind }, kind))]
@@ -528,6 +583,14 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 						() => call('compareOrdinal', text(), text()),
 						() => call('findKey', dictionary(), overFields(source, booleanKind)),
 						() => `§a(${text()})§`,
+						() => `${text()}.matchRegex(${inner(regexKind)})/unnamedCaptures/${1 + int(2)}`,
+						() => `${text()}.matchRegex(regex§(?<x>a)(?<y>b)?§)/namedCaptures/${pick(['x', 'y'])}`,
+						() => {
+							const source = findReference(variables, errorKind);
+							return source === undefined
+								? text()
+								: `${source}/message`;
+						},
 					];
 				case 'boolean':
 					return [
@@ -558,7 +621,10 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 							? [() => call('range', integer(), integer())]
 							: [],
 						...element.name === 'text'
-							? [() => call('splitText', text(), text())]
+							? [
+								() => call('splitText', text(), text()),
+								() => `${text()}.matchRegex(${inner(regexKind)})/unnamedCaptures`,
+							]
 							: [],
 					];
 				case 'dictionary':
@@ -568,6 +634,29 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 						() => call('mapDictionary', dictionary(), overFields(source, element)),
 						() => `[...${inner(kind)} class = ${inner(element)}]`,
 						() => call('toDictionary', list(), overElements(source, textKind), overElements(source, element)),
+					];
+				case 'error':
+					return [
+						() => call('error', text()),
+						() => call('parseInteger', text()),
+					];
+				case 'regex':
+					return [
+						() => createLiteral(kind),
+						() => call('parseRegex', text()),
+						() => call('escapeRegex', text()),
+					];
+				case 'stream':
+					return [
+						() => call('completed$', inner(kind.value)),
+						() => call('completed$', inner(kind.value)),
+						() => call('map$', inner(streamOf(source)), callback({ value: source }, kind.value)),
+						() => call(pick(['flatMergeMap$', 'flatSwitchMap$']), inner(streamOf(source)), callback({ value: source }, kind)),
+						() => call('take$', inner(kind), String(1 + int(2))),
+						() => call('takeUntil$', inner(kind), inner(streamOf(source))),
+						...kind.value.name === 'list'
+							? []
+							: [() => call('combine$', inner(kind), inner(streamOf(source)))],
 					];
 				case 'empty':
 				case 'record':
@@ -657,6 +746,40 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		};
 	}
 
+	/**
+	 * Ein Stream, in den nach dem Ableiten noch Werte kommen. Sein Werttyp ist geschrieben, die Ableitung und die
+	 * Werte sind erzeugt. Gelesen wird mit etwas Glück auch, nachdem er beendet ist.
+	 */
+	function createStreamLines(prefix: string, variables: Variable[]): { lines: string[]; definitions: Variable[]; } {
+		const type = createPlainType();
+		const target = pick(scalarKinds);
+		const source: Variable = { code: `${prefix}s/value$`, kind: streamOf(type.kind) };
+		const derived: Variable = { code: `${prefix}t`, kind: streamOf(target) };
+		const createValue = () => createExpression(variables, type.kind, 1);
+		const callbackName = `value${++callbackParameterCount}`;
+		const createResult = (result: Kind) =>
+			`(${callbackName} = value) => ${createExpression([...variables, { code: callbackName, kind: type.kind }], result, 1)}`;
+		const [derivation, derivedKind] = pick<() => [string, Kind]>([
+			() => [call('map$', source.code, createResult(target)), target],
+			() => [call(pick(['flatMergeMap$', 'flatSwitchMap$']), source.code, createResult(derived.kind)), target],
+			() => [call('combine$', source.code, createExpression(variables, derived.kind, 1)), listOf(target)],
+			() => [call('take$', source.code, String(1 + int(2))), type.kind],
+			() => [call('takeUntil$', source.code, createExpression(variables, derived.kind, 1)), type.kind],
+		])();
+		const pushes = times(int(3), () => `${prefix}s/push(${createValue()})`);
+		return {
+			lines: [
+				`${prefix}s = createStream(${type.code} ${createValue()})`,
+				`${prefix}t = ${derivation}`,
+				...pushes,
+				...chance(0.3) ? [`${source.code}.complete()`] : [],
+				`${prefix}u = ${derived.code}.getCurrentValue()`,
+				`${prefix}v = ${source.code}.getCurrentValue()`,
+			],
+			definitions: [{ code: `${prefix}u`, kind: derivedKind }, { code: `${prefix}v`, kind: type.kind }],
+		};
+	}
+
 	function createBody(parameters: Variable[]): string[] {
 		const lines: string[] = [];
 		const definitions: Variable[] = [];
@@ -669,6 +792,12 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 			const variables = [...parameters, ...definitions];
 			const kind = createKind();
 			const name = `d${index}`;
+			if (chance(0.07)) {
+				const stream = createStreamLines(name, variables);
+				lines.push(...stream.lines);
+				definitions.push(...stream.definitions);
+				return;
+			}
 			if (chance(0.15)) {
 				const destructuring = createDestructuring(name, variables);
 				if (destructuring) {
@@ -750,6 +879,57 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		};
 	}
 
+	/** `g`, das mehrere seiner Parameter zurückgibt, als Paar oder je nach Zweig */
+	function createPairHelper(): Helper {
+		const element = createPlainType();
+		const typeCode = pick(['Any', element.code]);
+		const [result, body] = pick<[Kind, string[]]>([
+			[listOf(element.kind), ['[s0 s1]']],
+			[listOf(element.kind), ['[s1 s0 s1]']],
+			[dictionaryOf(element.kind), ['[a = s0 class = s1]']],
+			[element.kind, ['s0 ?', `\t[${element.code}] => s0`, '\t() => s1']],
+			[element.kind, ['s0.equal(s1) ?', '\t[true] => s0', '\t[false] => s1']],
+		]);
+		return {
+			result: result,
+			lines: [`g = (s0: ${typeCode} s1: ${typeCode}) =>`, ...body.map(line => `\t${line}`)],
+			writeCall: createArgument => writeCall('g', { singleNames: ['s0', 's1'], restName: undefined }, [createArgument(element.kind), createArgument(element.kind)]),
+		};
+	}
+
+	/** Neben jeder Bedingung in JUL dieselbe in JS, sie wählt die Werte des Typs aus. */
+	function createPredicate(): Predicate {
+		const limit = int(4) - 1;
+		const [code, isMatch] = pick<[string, (value: number) => boolean]>([
+			[`value.greaterInteger(${limit})`, value => value > limit],
+			[`value.equal(${limit})`, value => value === limit],
+			[`value.equal(${limit}).not()`, value => value !== limit],
+			['value.modulo(2).equal(0)', value => value % 2 === 0],
+			[`value.greaterInteger(${limit}).and(value.equal(${limit + 2}).not())`, value => value > limit && value !== limit + 2],
+			[`value.equal(${limit}).or(value.greaterInteger(${limit + 1}))`, value => value === limit || value > limit + 1],
+		]);
+		const [textCode, isTextMatch] = pick<[string, (value: string) => boolean]>([
+			['value.equal(§a§)', value => value === 'a'],
+			['value.equal(§a§).not()', value => value !== 'a'],
+			['value.equal(§a§).or(value.equal(§b§))', value => value === 'a' || value === 'b'],
+			['value.toLowerCase().equal(value)', value => value.toLowerCase() === value],
+		]);
+		const isInteger = chance(0.6);
+		return {
+			name: 'isGood',
+			line: isInteger
+				? `isGood = (value: Integer) => ${code}`
+				: `isGood = (value: Text) => ${textCode}`,
+			type: {
+				code: 'isGood',
+				kind: isInteger ? integerKind : textKind,
+				createValue: () => isInteger
+					? createInteger(isMatch)
+					: textValue(pick(sampleTexts.filter(isTextMatch))),
+			},
+		};
+	}
+
 	/**
 	 * `g`, in dem ein Parametertyp einen früheren Parameter nennt: über einen Typparameter oder im Kopf eines
 	 * branches, der erst mit dem Wert des früheren entscheidet.
@@ -785,8 +965,12 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 	return () => {
 		callbackParameterCount = 0;
 		helper = undefined;
+		predicate = undefined;
+		predicate = chance(0.2)
+			? createPredicate()
+			: undefined;
 		helper = chance(0.3)
-			? pick([createRestHelper, createSelectingHelper, createDependentHelper])()
+			? pick([createRestHelper, createSelectingHelper, createDependentHelper, createPairHelper])()
 			: undefined;
 		const parameters = times(1 + int(2), index => ({ code: parameterNames[index]!, type: createType(2) }));
 		const rest = chance(0.2)
@@ -798,7 +982,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		}
 		const body = createBody([...parameters, ...rest ? [rest] : []]
 			.map(parameter => ({ code: parameter.code, kind: parameter.type.kind })));
-		const helperLines = helper?.lines ?? [];
+		const helperLines = [...predicate ? [predicate.line] : [], ...helper?.lines ?? []];
 		allowsLargeNumbers = ![...helperLines, ...body].some(line => line.includes('range('));
 		const params = [
 			...parameters.map(parameter => `${parameter.code}: ${parameter.type.code}`),

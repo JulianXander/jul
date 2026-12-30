@@ -53,6 +53,9 @@ function valueToCode(value: unknown): string {
 			? `${BigInt(value)}f`
 			: `${value}f`;
 	}
+	if (value instanceof Error) {
+		return `error(§${value.message}§)`;
+	}
 	return Array.isArray(value)
 		? `[${value.map(valueToCode).join(' ')}]`
 		: isRecord(value)

@@ -54,10 +54,15 @@ function negate(answer: Answer): Answer {
 function isDictionary(value: unknown): value is { [key: string]: unknown; } {
 	return typeof value === 'object'
 		&& value !== null
-		&& !Array.isArray(value)
-		&& !(value instanceof Error)
-		&& !(value instanceof runtime._Fraction)
+		// Error, Regex, Bruch und Stream sind Objekte einer Klasse.
+		&& Object.getPrototypeOf(value) === Object.prototype
 		&& !(runtime._julTypeSymbol in value);
+}
+
+const anyStream = runtime.Stream(runtime.Any);
+
+function isStream(value: unknown): value is Parameters<typeof runtime.getCurrentValue>[0] {
+	return runtime._isOfType(value, anyStream);
 }
 
 /**
@@ -132,6 +137,18 @@ export function fitsType(value: unknown, rawType: CompileTimeType): boolean | un
 			return typeof value === 'function'
 				? undefined
 				: false;
+		// Der Wert, den er gerade hat, muss zum Werttyp passen. Was noch kommt, bleibt offen.
+		case 'stream':
+			return isStream(value)
+				? every([fitsType(runtime.getCurrentValue(value), type.ValueType), undefined])
+				: false;
+		// Zwischen den Schranken entscheidet erst der Aufruf des Prädikats.
+		case 'predicate':
+			return fitsType(value, type.LowerBound) === true
+				? true
+				: fitsType(value, type.UpperBound) === false
+					? false
+					: undefined;
 		case 'keyOf':
 			return typeof value === 'string'
 				? undefined
@@ -193,6 +210,12 @@ export function valueToText(value: unknown): string {
 			}
 			if (value instanceof runtime._Fraction) {
 				return `${value.numerator}/${value.denominator}`;
+			}
+			if (value instanceof RegExp) {
+				return `regex§${value.source}§`;
+			}
+			if (isStream(value)) {
+				return `completed$(${valueToText(runtime.getCurrentValue(value))})`;
 			}
 			return Array.isArray(value)
 				? `[${value.map(valueToText).join(' ')}]`

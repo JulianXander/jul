@@ -7089,8 +7089,9 @@ function createPredicateFromFunctionType(functionType: CompileTimeFunctionType):
 	const upperBound = facts
 		? createNormalizedIntersectionType([parameterType, openWithBounds(functionType, facts.ifTrue)])
 		: parameterType;
+	// Die Fakten gelten für einen Wert, der schon gebunden ist: Not(§a§) enthält auch Listen.
 	const lowerBound = facts?.excludedIfFalse
-		? openWithBounds(functionType, facts.excludedIfFalse)
+		? createNormalizedIntersectionType([parameterType, openWithBounds(functionType, facts.excludedIfFalse)])
 		: builtinNever;
 	const name = functionType.capturedArguments?.display
 		?? (functionType.literal && getNameFromValue(functionType.literal));

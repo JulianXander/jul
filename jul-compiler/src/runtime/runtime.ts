@@ -4485,12 +4485,14 @@ function _map$<TSource, TTarget>(
 
 function _combine$<T>(
 	...source$s: StreamClass<T>[]
-): StreamClass<T[]> {
-	const combined$: StreamClass<T[]> = createDerived$(
+): StreamClass<T[] | undefined> {
+	const combined$: StreamClass<T[] | undefined> = createDerived$(
 		() => {
 			const lastValues = combined$.lastValue!;
-			const currentValues = source$s.map(source$ =>
-				source$.getValue());
+			// Ohne Sources ist der Wert Empty.
+			const currentValues = source$s.length
+				? source$s.map(source$ => source$.getValue())
+				: undefined;
 			if (isEqual(currentValues, lastValues)) {
 				combined$.lastProcessId = processId;
 				return lastValues;
@@ -4499,28 +4501,27 @@ function _combine$<T>(
 			return currentValues;
 		},
 	);
-	const unsubscribes = source$s.map(source$ => {
-		source$.onCompleted(() => {
-			// combined ist complete, wenn alle Sources complete sind.
-			if (source$s.every(source$ => source$.completed)) {
-				combined$.complete();
-			}
-		});
-		return source$.subscribe(() => {
+	const unsubscribes = source$s.map(source$ =>
+		source$.subscribe(() => {
 			combined$.getValue();
-		});
-	});
+		}));
 	combined$.onCompleted(() => {
 		unsubscribes.forEach(unsubscribe => {
 			unsubscribe();
 		});
 	});
-	if (!source$s.length) {
-		// Ohne Sources sind alle Sources von Anfang an complete. Vorher den Wert berechnen, ein
-		// completed Stream liefert nur noch seinen letzten Wert.
-		combined$.getValue();
-		combined$.complete();
-	}
+	// Vor dem Beenden den Wert berechnen, ein completed Stream liefert nur noch seinen letzten Wert.
+	combined$.getValue();
+	// combined ist complete, wenn alle Sources complete sind. Ohne Sources ist es das von Anfang an.
+	const completeIfDone = () => {
+		if (source$s.every(source$ => source$.completed)) {
+			combined$.complete();
+		}
+	};
+	source$s.forEach(source$ => {
+		source$.onCompleted(completeIfDone);
+	});
+	completeIfDone();
 	return combined$;
 }
 

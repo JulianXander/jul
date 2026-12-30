@@ -82,3 +82,7 @@ datum	commit	bereich	fund	auswirkung	fehler	ursache	luecke	massnahme
 2026-12-30	df22b18e	language-server	unbekannt	falscher-fehler	JUL3203 in TypeScript-Dateien	-	-	-
 2026-12-30	20263724	runtime	typecheck	falsche-meldung	parseJson nennt bei einer nicht geschlossenen Liste das falsche Zeichen	case fällt in den nächsten durch	Test prüfte nur, dass ein Fehler kommt	noFallthroughCasesInSwitch
 2026-12-30	20263724	runtime	review	falsche-meldung	parseJson nennt bei fehlendem Doppelpunkt das Zeichen des Schlüssels	falsche Variable in der Meldung	Test prüfte nur, dass ein Fehler kommt	Beispieltest mit Meldung
+2026-12-30	-	runtime	soundness	falsches-ergebnis	combine$ liefert null statt der Werte, wenn alle Quellen schon beendet sind	beendet sich vor dem ersten Berechnen	Generator ohne Streams	Soundness-Generator erzeugt Streams
+2026-12-30	-	runtime	soundness	falsches-ergebnis	combine$ ohne Quellen liefert ein leeres Array statt Empty	-	Beispieltest schrieb das falsche Ergebnis fest	Soundness-Generator erzeugt Streams
+2026-12-30	-	checker	soundness	falscher-typ	Kopf Not(isGood) gilt über einem anderen Typ als unerreichbar	Untergrenze eines Prädikats ohne seinen Parametertyp	Generator ohne Prädikate als Typ	Soundness-Generator erzeugt Prädikate
+2026-12-30	-	checker	soundness	falscher-typ	nach einer Verengung über message oder numerator verschwindet der Error bzw. Bruch aus dem Typ	Quelle eines Felds galt immer als Dictionary	Generator ohne Error-Werte	Soundness-Generator erzeugt Error-Werte
