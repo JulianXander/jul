@@ -94,12 +94,18 @@ Jeder Schritt endet mit etwas, das läuft.
      Aus dem Callback lässt sich der Stream in JUL bauen, umgekehrt nicht ohne diesen Fall. Baut ihn yugioh ständig nach, kommt er in die
      Bibliothek. Die gerade gehaltenen Tasten sind ein Zustand und passen als Stream, sobald ein Spiel sie braucht.
    - Offen: Ton, mehrzeiliger Text (Kartentexte von yugioh). Ob ArkOS SDL2_ttf und SDL2_image mitbringt, zeigt das Gerät, sonst kommen sie ins Paket.
-   - Offen: `libSDL2.so`, `libSDL2_ttf.so` und `libSDL2_image.so` für Linux arm64 zum Binden. Der C-Code der Bibliothek lässt sich dafür übersetzen.
+   - Gebunden wird für Linux arm64 gegen SDL2 2.0.14, SDL2_ttf 2.0.15 und SDL2_image 2.0.5 aus Debian 11. Die alten Fassungen sind Absicht: Was es dort
+     nicht gibt, fällt beim Bauen auf und nicht erst auf dem Gerät. Ins Paket kommen sie nicht, das Gerät nimmt seine eigenen.
    - `npm run check-window` prüft die Bibliothek ohne Bildschirm: Tasten, Bildpunkte und ob aller Speicher frei wird.
 8. **Erstes Spiel (erledigt, unter Windows):** Tic-Tac-Toe mit eigener Oberfläche für 640×480 in `jul-examples/ui/tic-tac-toe/device`, ein eigenes Projekt neben
    der Fassung für den Browser. Beide teilen die Spiellogik. Bedienung und Bild sind reine Funktionen, ihre Tests laufen mit `jul test` in Node.
-   - Das Ziel linux-arm64 fehlt in der Config noch, bis es die SDL2-Bibliotheken dafür gibt (Schritt 9).
-9. **Paket:** Der Build legt Startskript und Ordner fertig zum Kopieren ab, mit Protokoll in `log.txt`.
+9. **Paket (erledigt, auf dem Gerät noch nicht geprüft):** Das Startskript liegt fest im Projekt unter `ports/`, der Build schreibt das Programm in den Ordner
+   daneben. Kopiert wird der Inhalt von `ports`. Der Compiler weiß nichts von PortMaster.
+   - Das Skript schreibt in `log.txt`, welche Bibliotheken das Gerät findet, die Ausgabe des Programms und seinen Exit-Code. Damit
+     beantwortet der erste Start die offenen Fragen aus Schritt 1 zu SDL2_ttf und SDL2_image.
+   - Fehlende Bibliotheken kommen nach `libs.aarch64`. SDL2_image aus Debian braucht dabei auch libjpeg, libtiff und libwebp in Debians Fassung.
+   - Offen: Der Build leert den Ordner des Programms. Bilder (yugioh) und `libs.aarch64` brauchen deshalb einen Platz daneben oder einen
+     Eintrag in der Config, der sie mitkopiert.
 
 ## Was die Zwischendarstellung für C noch offen lässt
 
