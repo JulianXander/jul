@@ -45,8 +45,9 @@ je Modul und 6 einmal für das ganze Projekt, für native 4 je Modul und 5 und 6
 Den Einstieg bildet immer `loadFile` (`project/project-loader.ts`), derselbe
 Weg für CLI, Language Server, Playground, Bench und Tests. Zu einer Datei mit `native(Typ)` lädt er wie einen Import die
 gleichnamigen `.ts`/`.js`-Dateien daneben, die sie je Ziel implementieren. Der Checker prüft jede davon, der Bundler nimmt die seines
-Ziels. Wer `loadFile` aufruft, entscheidet, ob
-danach emittiert wird: der Language Server nie, `jul check` nie, `jul`, `jul test` und der
+Ziels. Für welche Plattformen eine Datei gilt, sagt der `ProjectHost`: die der Config, in einem Zielordner (`browser/`, `native/`) nur dessen. Der
+Loader vergleicht das bei jedem Import. Hat jedes Ziel einen eigenen Einstieg, wird jeder geladen und jedes Ziel von seinem aus gebaut.
+Wer `loadFile` aufruft, entscheidet, ob danach emittiert wird: der Language Server nie, `jul check` nie, `jul`, `jul test` und der
 Playground auch bei Fehlern im Code, außer für `native`: Dort hält jeder Fehler den Build auf.
 
 Zwischen den Schritten liegen vier Datenstrukturen:

@@ -87,7 +87,7 @@
 -bibliotheken je ziel (entwurf: docs/backlog/ziele-und-importe.md)
 	-httpRequest, runJs aus corelib rausziehen in node/browser libs
 	-customTypes? z.b. Blob, File in targetlibs
-	-?branching über target im jul code, exhaustiveness checks
+	-?branching über target im jul code, exhaustiveness checks, importe aus zielordnern im zweig
 	-importiert gemeinsamer code direkt eine x.node.ts, fällt das bei einem ziel browser erst beim bauen auf und nur, wenn sie ein modul von node braucht. jul check könnte schon den import melden
 -eigener bundler (docs/entscheidungen.md, Eigener Bundler statt webpack), offen:
 	-ein importiertes .ts/.js kommt als exports-objekt der modulfunktion, nicht als namensraum eines es-moduls: schlüssel in der reihenfolge der commonjs-übersetzung (testfn2 greeting test2 testfn1 statt sortiert), kein [Module]. mit webpack und bei node extern sortiert. auffällig bei log(import(§./ts-file.ts§)) in jul-examples/core-lib/import, relevant, sobald jul über die schlüssel eines imports iteriert

@@ -1,7 +1,7 @@
 # Bibliotheken je Ziel
 
-Entwurf, keine Entscheidung. Wie ein Projekt eigenen Code je Ziel einbindet, ist entschieden und umgesetzt: `native(Typ)` mit einer Datei je Ziel, siehe
-[entscheidungen.md](../entscheidungen.md). Offen ist, was JUL selbst nur für manche Ziele mitliefert.
+Entwurf, keine Entscheidung. Wie ein Projekt eigenen Code je Ziel einbindet, ist entschieden und umgesetzt: `native(Typ)` mit einer Datei je Ziel, Zielordner
+(`browser/`, `native/`) und ein Einstieg je Ziel, siehe [entscheidungen.md](../entscheidungen.md). Offen ist, was JUL selbst nur für manche Ziele mitliefert.
 
 `runJs`, `httpTextRequest$`, `httpBlobRequest$` und `Blob` stehen in der core-lib, als gäbe es sie überall. Bei nativen Zielen meldet sie niemand.
 
@@ -21,3 +21,10 @@ ein Fehler, `jul check` meldet sie bei native also von selbst. Bild und Tasten f
 
 Für Unterschiede im Verhalten ohne fremden Code (ein Pfad, eine Konstante) wäre ein Wert `target` kürzer als eine Datei je Ziel. Erst, wenn ein
 realer Fall ihn verlangt.
+
+Darauf aufbauend könnte ein Zweig auch aus einem Zielordner importieren (`browser/` im Zweig für `browser`). Dann reichte ein gemeinsamer Einstieg. Die
+Zielordner blieben: Sie sagen, wofür die importierte Datei und ihre eigenen Importe gelten. Zu klären wäre:
+
+1. Der Loader sammelt Importe vor dem Prüfen. Er müsste die Verzweigung über `target` schon dort erkennen, also nur in einer festen Form.
+2. Die Zweige können verschiedene Typen liefern. Je Ziel gilt nur einer, geprüft wird eine Datei aber einmal für alle Ziele.
+3. Der Bundler muss den Zweig der anderen Ziele samt Import weglassen.

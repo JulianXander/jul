@@ -151,7 +151,7 @@ Emitter.
 
 ### A5 Plattformen gibt es nur für Bundles
 
-Erledigt für eigenen Code: `platform: native` gibt es in der Config, `jul check` und der Editor melden jeden `.ts`/`.js`-Import (JUL3187).
+Erledigt für eigenen Code: Native Plattformen (`linux/arm64`) gibt es in der Config, `jul check` und der Editor melden jeden `.ts`/`.js`-Import (JUL3187).
 `native(Typ)` in Projekten nennt die Signatur, die Implementierung steht je Ziel in einer Datei daneben (`.ts`, `.c`), siehe
 [entscheidungen.md](../entscheidungen.md).
 

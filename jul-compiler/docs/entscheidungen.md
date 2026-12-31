@@ -232,7 +232,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 
 ## Native Programme über C und Zig (29.12.2026)
 
-- **Angenommen** (erste Stufe umgesetzt, `emitter/c/`, `runtime.c`, JUL3189). Für `platform: native` erzeugt der Compiler C, `zig cc` übersetzt es.
+- **Angenommen** (erste Stufe umgesetzt, `emitter/c/`, `runtime.c`, JUL3189). Für native Plattformen erzeugt der Compiler C, `zig cc` übersetzt es.
 - **Warum Zig:** Es baut unter Windows Programme für Linux und ARM, die Version der glibc steht im Ziel. Ein Programm läuft mit jeder neueren glibc,
   nicht mit einer älteren. Zig steht nur in `native-build.ts`, das C übersetzen auch GCC und Clang.
 - **Zig wird nicht mitgeliefert,** entpackt sind es 398 MB. Wer nur JS baut, braucht es nicht.
@@ -247,7 +247,7 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
   über 64 Bit bricht das Programm nicht ab, die Zahl wird zu einem Objekt (siehe „Große Integer in nativen Programmen“).
 - **Jeder Aufruf ist eine eigene C-Anweisung,** C legt die Reihenfolge von Argumenten nicht fest.
 - **Fehler im Code halten den Build auf,** anders als in JS. Ein falscher Typ wäre ein falscher Speicherzugriff.
-- **Betriebssystem und Prozessor stehen in der Config,** ohne Vorgabe. Sonst hinge das Ergebnis vom Rechner ab, der baut.
+- **Betriebssystem und Prozessor stehen in der Config** (`linux/arm64`), ohne Vorgabe. Sonst hinge das Ergebnis vom Rechner ab, der baut.
 - **Verworfen: LLVM-IR direkt.** Mehr Kontrolle, aber deutlich mehr Arbeit und eine eigene Anbindung an C-Bibliotheken.
 - **Verworfen: JS-Bundle mit eingebetteter JS-Engine.** Kein Gewinn an Geschwindigkeit, auf schwachen Geräten vermutlich zu langsam.
 
@@ -278,14 +278,59 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Was in C nicht geht, meldet erst, wer die Funktion verwendet** (beliebig viele Argumente, ein Stream in der Signatur). Dieselbe `.jul`-Datei
   kann für JS mehr anbieten.
 
+## Code je Ziel: Plattformen, Zielordner, Einstieg (31.12.2026)
+
+Anlass war Tic-Tac-Toe: eine Spiellogik, eine Oberfläche für den Browser und eine für native Programme. `native(Typ)` hilft nur, wo eine einzelne
+Funktion je Ziel anders ist und ihre Fassung in TypeScript oder C steht, nicht bei ganzen Programmteilen in JUL.
+
+**Plattformen**
+
+- **Angenommen** (umgesetzt, `util.ts`, `config.ts`). Eine Plattform ist `browser`, `node` oder ein System mit Prozessor (`linux/arm64`). Ein Ziel nennt
+  genau eine. Windows und Linux haben eigene Schnittstellen wie Browser und Node, und manche C-Bibliothek gibt es nur für einen Prozessor.
+- **Oberkategorien nennen, wofür Code geht:** `js`, `native`, `linux`, `windows` und `all`. Sie stehen bei Bibliotheken und als Zielordner, nicht
+  im Ziel. Aufgelöst werden sie beim Lesen der Config, dahinter gibt es nur Plattformen. `all` gilt auch für Plattformen, die später dazukommen.
+- **Grenze:** „arm64 auf jedem System“ braucht je System einen Eintrag.
+- **Verworfen: eigene Felder für System und Prozessor.** Eine Bibliothek nur für x64 bräuchte ein weiteres Feld, und „arm64 nur unter Linux“
+  ließe sich nicht sagen. So lässt sich eine ungültige Kombination gar nicht hinschreiben.
+- **Verworfen: die Oberkategorie in jeder Plattform** (`js/browser`, `native/linux/arm64`). Ein Vergleich von vorn ersparte die Tabelle der
+  Oberkategorien, im Ziel sagt der Vorsatz aber nichts Neues. `browser` hieße außerdem anders als in `x.browser.ts`.
+- **Verworfen: `-` als Trennzeichen** (`linux-arm64`). `/` zeigt die Ebenen und passt zu den Ordnern.
+
+**Zielordner**
+
+- **Angenommen** (umgesetzt, JUL3192). Ein Ordner direkt neben der `jul-config.yaml`, der wie eine Plattform oder Oberkategorie heißt, gilt nur dafür.
+  Alles andere gilt für alle Ziele der Config. Bibliotheken haben dieselben Zielordner.
+- **Eine Datei importiert nur, was es für alle ihre Ziele gibt,** wie bei Bibliotheken (JUL3191).
+- **Der Ort entscheidet, nicht der Importeur,** wie bei `x.browser.ts`. Sonst hinge die Prüfung einer Datei davon ab, wer sie zuerst lädt, und der
+  Editor kennt beim Öffnen keinen Importeur.
+- **Unter `jul test` kommt `node` zu jeder Datei dazu,** auch in `browser` und `native`. So laufen Tests für die reinen Teile einer Oberfläche.
+- **Ein Zielordner ohne passendes Ziel bleibt ohne Meldung.** Ein Import daraus ist ohnehin ein Fehler.
+- **Der Language Server liest jede Config einmal** und erst nach einer Änderung neu. Gelesen bei jedem Import dauerte das Öffnen einer Datei in yugioh
+  18 statt 13 ms, einmal gelesen 13,9 ms.
+- **Verworfen: das Ziel im Dateinamen für JUL-Dateien** (`ui.native.jul`). Jede Hilfsdatei bräuchte die Endung.
+- **Verworfen: Zielordner in der Config nennen.** Feste Namen sind dieselbe Regel wie `x.browser.ts`, und zwei native Ziele teilen sich `native/` von
+  selbst. Ein zufällig so genannter Ordner fällt durch den Fehler am Import auf.
+- **Verworfen: Ordner je Gerät** (`r36s`). Bildschirm und Eingabe kennt nur das Projekt, für den Compiler ist ein Raspberry Pi dasselbe Ziel. Dafür
+  reicht ein eigener Einstieg.
+- **Nicht statt der Zielordner: Importe in den Zweigen einer Verzweigung über das Ziel** (wie Zig). `native/game-view.jul` importiert selbst `window` und
+  bliebe für den Browser ein Fehler, außer sie erbt ihr Ziel vom Importeur. Zusätzlich zu den Zielordnern ist es offen
+  ([backlog/ziele-und-importe.md](backlog/ziele-und-importe.md)).
+
+**Einstieg je Ziel**
+
+- **Angenommen** (umgesetzt). Ein Ziel kann `entryFilePath` nennen, sonst gilt der gemeinsame Einstieg der Config. Liegt er im Ordner einer anderen
+  Plattform, ist das ein Fehler in der Config. Verschiedene Programme bleiben verschiedene Configs, hier ist es dasselbe Programm je Ziel.
+- **Geprüft werden alle Einstiege in einem Lauf,** gebaut wird jedes Ziel von seinem aus. Ein Fehler hält nur die Ziele auf, deren Einstieg die Datei
+  erreicht. Sonst verhinderte ein Fehler in der Browser-Oberfläche den nativen Build.
+
 ## Fremder Code je Ziel (29.12.2026)
 
-- **Angenommen** (umgesetzt, JUL3187). `platform: native` steht in der Config. `.jul` und Daten gehen auf jedem Ziel, `.ts` und `.js` nur
+- **Angenommen** (umgesetzt, JUL3187). Native Plattformen stehen in der Config. `.jul` und Daten gehen auf jedem Ziel, `.ts` und `.js` nur
   auf denen, die JS ausführen. Gemeldet wird am Import in der `.jul`-Datei. Wer sie einbindet, braucht keine zweite Meldung.
 - **Geprüft wird für jedes Ziel der Config,** nicht nur für das gebaute. Go, Rust und Zig zeigen den Preis der anderen Wahl: Code für die
   übrigen Ziele bricht unbemerkt.
 - **Der Fehler hält den Build der JS-Ziele nicht auf,** für sie gilt er nicht.
-- **Bundler und Resolver nehmen nur `JsPlatform`,** `native` kommt dort laut Typ nicht an.
+- **Bundler und Resolver nehmen nur `JsPlatform`,** eine native Plattform kommt dort laut Typ nicht an.
 
 ## Typwechsel als eigener Durchgang über die Zwischendarstellung (29.12.2026)
 
@@ -1234,16 +1279,16 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 
 - **20.12.2026, angenommen** (umgesetzt, `jul-config-schema.json`, `config.ts`).
 - **Idee:** Die Config beschreibt einen Build (Einstieg, gemeinsame Optionen), `targets` die Ziele, je
-  mit `platform` (`node`, `browser`), `outputFolder` und `cli` (nur `node`). `targets` ist Pflicht, ein Ziel
-  ist eine Liste mit einem Eintrag. Mehrere Einstiege bleiben mehrere Configs.
+  mit `platform`, `outputFolder` und `cli` (nur `node`). `targets` ist Pflicht, ein Ziel
+  ist eine Liste mit einem Eintrag. Verschiedene Programme bleiben mehrere Configs, dasselbe Programm kann
+  je Ziel einen eigenen Einstieg haben (siehe „Code je Ziel: Plattformen, Zielordner, Einstieg“).
 - **Begründung:** Ob ein npm-Paket ins Bundle kommt, welche Bedingungen in `exports` gelten und welche
   Form das Bundle hat, hängt an der Plattform. Ein Projekt kann für beide bauen.
 - **Verworfen: Ziele mit Namen und `--target`** für ein einzelnes Ziel. `jul` baut immer alle Ziele, wer
   eines allein bauen will, legt eine eigene Config an (`--config`). Ohne Namen gibt es nichts, das
   eindeutig sein oder zur Option passen muss.
-- **Verworfen: ein einziges Ziel je Config.** Dann prüfte jede Plattform denselben Code erneut, und die
-  Liste lässt Raum für Native Binaries (eigenes Vorhaben, eine Plattform `native` mit eigener Regel für
-  Pakete: Ein Bundle in einer ausführbaren Datei muss eigenständig sein).
+- **Verworfen: ein einziges Ziel je Config.** Dann prüfte jede Plattform denselben Code erneut, und ein
+  Projekt für Browser und native Programme bräuchte zwei.
 - Geprüft wird einmal, gebündelt je Ziel. Ausgabeordner zweier Ziele dürfen weder gleich sein noch
   einander enthalten. `jul test` und `jul todo` lassen alle Ausgabeordner aus, `jul test` läuft immer
   unter Node. Ohne `jul-config.yaml` (Language Server) gibt es kein Ziel, dann prüft der Loader keine
