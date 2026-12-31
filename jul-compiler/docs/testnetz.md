@@ -46,6 +46,7 @@ Gate.
 | `jul mutate` in yugioh | Bemerken die Tests eines JUL-Projekts Fehler in dessen Code? Prüft nicht den Compiler, sondern übt nur Neuprüfung und Bündeln im Speicher mit | nach einem Umbau an `src/mutation/`, `replace-source.ts` oder `cli/mutat*` |
 | `npm run bench` | Sind Parser, Checker und Emitter auf yugioh langsamer geworden? | vor und nach einem Umbau daran |
 | `npm run bench-runtime` | Ist der erzeugte Code langsamer geworden? | vor und nach einem Umbau an Emitter oder Runtime |
+| `npm run bench-native` | Ist ein natives Programm langsamer geworden, und spielt es noch dieselben Partien wie unter Node? | vor und nach einem Umbau an `emitter/c/`, `lowering/` oder `runtime.c` |
 | `npx tsx scripts/bench/bench-handwritten.ts` | Wie weit ist das erzeugte JS von handgeschriebenem entfernt? Ohne Protokoll, die Zahlen stehen in [sprachvergleich.md](sprachvergleich.md) | nach einem größeren Umbau an Emitter oder Runtime |
 | `npm run bench` in `jul-language-server` | Antwortet der Server langsamer? | vor und nach einem Umbau an Server oder Checker, nach `build-all` |
 | `jul-examples`, yugioh | Hält eine Änderung echten Projekten stand? | bei Änderungen an Parser, Checker oder Emitter |

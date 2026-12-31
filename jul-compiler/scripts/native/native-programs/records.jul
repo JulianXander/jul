@@ -35,3 +35,23 @@ kindOf = (value: Or([] Integer Text List(Integer) Dictionary(Integer))) =>
 		() => §integer§
 log(kindOf([]) kindOf([1]) kindOf(dictionary) kindOf(§t§) kindOf(1))
 log([text = §it's "so"§ list = [1 [inner = []]] §a b§ = true] [§Zeile\§])
+# Spreads: gleiche Schlüssel, ein neuer nach einem ersetzten, ein weiterer Spread, die Quelle bleibt unverändert
+createNamed = (index: Integer) :> [name: Text tags: List(Text) position: Integer] => [
+	name = §n§(index)§
+	tags = [§t§(index)§ §u§(index)§]
+	position = index
+]
+source = createNamed(read(3))
+renamed = [...source name = §r§(source/position)§ position = 7]
+log(renamed source renamed/tags.equal(source/tags))
+log([...source position = 8 extra = source/tags name = §e§(source/position)§])
+log([...source ...renamed] [...renamed ...createNamed(4)] [...source ...[position = 5 more = source/name]])
+log([...source ...point] [...point ...source ...moved x = 6])
+empty: Or([] Dictionary(Integer)) = dictionary.removeField(§a§).removeField(§b§)
+log([...empty z = read(1)] [...dictionary ...empty] [...dictionary ...empty b = 4] [...createNamed(5)])
+many = range(1 40).aggregate(
+	Dictionary(Integer)
+	initialValue = [start = 0]
+	(accumulator value) => accumulator.setField(§k§(value)§ value)
+)
+log(many.setField(§k20§ value = 0) [...many ...many.setField(§k40§ value = 1) last = 41])

@@ -50,8 +50,10 @@ Zähler, der Beweis entfällt. Offen ist, wie oft der Zähler bei yugioh wirklic
 
 ## Vorschlag
 
-1. **Messen festhalten:** `engine-bench` nativ mit gespeicherten Werten wie bei `npm run bench`, dazu ein neues Profil auf ruhigem Rechner.
-2. **A, dann B.** Beide sind durch das Profil belegt, bleiben in Runtime und C-Emitter und ändern an der Sprache nichts.
+1. **Messen festhalten (erledigt):** `npm run bench-native` baut `engine-bench` für beide Ziele, lässt sie abwechselnd laufen und vergleicht auch das
+   Ergebnis der Partien. Offen ist ein neues Profil auf ruhigem Rechner.
+2. **A (erledigt), dann B.** Median aus 7 Läufen vor und nach A: Partien 1330 gegen 1066 ms, Inputs anwenden 497 gegen 306 ms, legale Inputs
+   unverändert (453 gegen 450 ms). Node braucht 499, 127 und 222 ms. Beide sind durch das Profil belegt, bleiben in Runtime und C-Emitter und ändern an der Sprache nichts.
 3. **Neu messen, auch auf dem Gerät.** Reicht es dort für die KI, ist hier Schluss.
 4. **Für D zuerst zählen,** wie oft der Zähler an den Kopierstellen 1 ist. Danach entscheiden.
 5. **C und E nur,** wenn das Profil dann noch auf Feldzugriff und Textvergleich zeigt. G nicht.

@@ -2052,12 +2052,17 @@ typedef struct JulField {
 	JulValue value;
 } JulField;
 
-static JulDictionary *jul_combine_fields(int64_t count, const JulField *fields) {
-	int64_t capacity = 0;
+/* base: worauf die Felder folgen, NULL ohne. base und die Werte gehören danach dem Ergebnis. */
+static JulDictionary *jul_build_fields(JulDictionary *base, int64_t count, const JulField *fields) {
+	int64_t capacity = base ? base->shape->length : 0;
 	for (int64_t index = 0; index < count; index++) {
 		capacity += fields[index].key ? 1 : jul_count_fields(fields[index].value);
 	}
 	JulDictionaryBuilder builder = jul_start_dictionary(capacity);
+	if (base) {
+		jul_set_builder_fields(&builder, jul_tag_dictionary(base));
+		jul_release_dictionary(base);
+	}
 	for (int64_t index = 0; index < count; index++) {
 		if (fields[index].key) {
 			jul_set_builder_field(&builder, fields[index].key, fields[index].value);
@@ -2068,6 +2073,56 @@ static JulDictionary *jul_combine_fields(int64_t count, const JulField *fields) 
 		}
 	}
 	return jul_finish_dictionary(&builder);
+}
+
+static JulDictionary *jul_copy_dictionary(const JulDictionary *source) {
+	JulDictionary *copy = jul_create_dictionary(jul_retain_shape(source->shape), source->values);
+	for (int64_t index = 0; index < copy->shape->length; index++) {
+		jul_retain_tagged(copy->values[index]);
+	}
+	return copy;
+}
+
+/* Ersetzt die Felder von target durch die aus source. false, sobald target eines nicht hat, die bis dahin sind schon ersetzt. */
+static bool jul_replace_fields(JulDictionary *target, JulValue source) {
+	int64_t length = jul_count_fields(source);
+	for (int64_t index = 0; index < length; index++) {
+		const JulDictionary *dictionary = source.value.dictionary;
+		int64_t place = jul_find_key(target->shape->keys, target->shape->length, dictionary->shape->keys[index]);
+		if (place < 0) {
+			return false;
+		}
+		jul_assign_tagged(&target->values[place], jul_retain_tagged(dictionary->values[index]));
+	}
+	return true;
+}
+
+/*
+ * Meist ist das ein Record mit neuen Werten für ein paar Felder ([...state turn = 2]): Das Ergebnis hat dann dieselben Schlüssel
+ * und teilt sich die Form mit dem ersten Teil. Erst ab einem Schlüssel, den es dort nicht gibt, entsteht eine neue.
+ */
+static JulDictionary *jul_combine_fields(int64_t count, const JulField *fields) {
+	if (count == 0 || fields[0].key || fields[0].value.tag == JUL_TAG_EMPTY) {
+		return jul_build_fields(NULL, count, fields);
+	}
+	JulDictionary *result = jul_copy_dictionary(jul_untag_dictionary(fields[0].value));
+	jul_release_tagged(fields[0].value);
+	for (int64_t index = 1; index < count; index++) {
+		if (fields[index].key) {
+			int64_t place = jul_find_key(result->shape->keys, result->shape->length, fields[index].key);
+			if (place < 0) {
+				return jul_build_fields(result, count - index, &fields[index]);
+			}
+			jul_assign_tagged(&result->values[place], fields[index].value);
+		}
+		else {
+			if (!jul_replace_fields(result, fields[index].value)) {
+				return jul_build_fields(result, count - index, &fields[index]);
+			}
+			jul_release_tagged(fields[index].value);
+		}
+	}
+	return result;
 }
 
 static JulDictionary *jul_set_field(JulValue dictionary, JulText *key, JulValue value) {

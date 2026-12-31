@@ -1,0 +1,13 @@
+# timestamp	commit	deps	machine	target	label	n	median	p95	max	note
+2026-12-31 08:12:31	0d800327+	yugioh 9035715+	ADV-DEV-56627	engine-bench	node game	7	499.00	508.00	508.00	vor dem Teilen der Form
+2026-12-31 08:12:31	0d800327+	yugioh 9035715+	ADV-DEV-56627	engine-bench	native game	7	1330.00	1332.00	1332.00	vor dem Teilen der Form
+2026-12-31 08:12:31	0d800327+	yugioh 9035715+	ADV-DEV-56627	engine-bench	node apply	7	127.00	133.00	133.00	vor dem Teilen der Form
+2026-12-31 08:12:31	0d800327+	yugioh 9035715+	ADV-DEV-56627	engine-bench	native apply	7	497.00	515.00	515.00	vor dem Teilen der Form
+2026-12-31 08:12:31	0d800327+	yugioh 9035715+	ADV-DEV-56627	engine-bench	node legal	7	222.00	228.00	228.00	vor dem Teilen der Form
+2026-12-31 08:12:31	0d800327+	yugioh 9035715+	ADV-DEV-56627	engine-bench	native legal	7	453.00	458.00	458.00	vor dem Teilen der Form
+2026-12-31 08:15:24	0d800327+	yugioh 9035715+	ADV-DEV-56627	engine-bench	node game	7	458.00	507.00	507.00	Spread teilt die Form der Quelle
+2026-12-31 08:15:24	0d800327+	yugioh 9035715+	ADV-DEV-56627	engine-bench	native game	7	1022.00	1085.00	1085.00	Spread teilt die Form der Quelle
+2026-12-31 08:15:24	0d800327+	yugioh 9035715+	ADV-DEV-56627	engine-bench	node apply	7	116.00	127.00	127.00	Spread teilt die Form der Quelle
+2026-12-31 08:15:24	0d800327+	yugioh 9035715+	ADV-DEV-56627	engine-bench	native apply	7	301.00	312.00	312.00	Spread teilt die Form der Quelle
+2026-12-31 08:15:24	0d800327+	yugioh 9035715+	ADV-DEV-56627	engine-bench	node legal	7	217.00	228.00	228.00	Spread teilt die Form der Quelle
+2026-12-31 08:15:24	0d800327+	yugioh 9035715+	ADV-DEV-56627	engine-bench	native legal	7	448.00	455.00	455.00	Spread teilt die Form der Quelle
