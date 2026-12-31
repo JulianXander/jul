@@ -236,6 +236,10 @@ Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen),
 - **Warum Zig:** Es baut unter Windows Programme für Linux und ARM, die Version der glibc steht im Ziel. Ein Programm läuft mit jeder neueren glibc,
   nicht mit einer älteren. Zig steht nur in `native-build.ts`, das C übersetzen auch GCC und Clang.
 - **Zig wird nicht mitgeliefert,** entpackt sind es 398 MB. Wer nur JS baut, braucht es nicht.
+- **Der Anwender installiert Zig selbst** (31.12.2026). Das Handbuch nennt die getestete Version, und scheitert das Übersetzen mit einer anderen, nennt die
+  Meldung beide. Verworfen: Der Compiler lädt eine feste Version beim ersten Build. Dafür bräuchte er Download, Prüfsummen und
+  einen Cache, und der Build hinge am Netz (offline, Proxy, CI). Von Zig nutzt er nur den C-Compiler mit gängigen Optionen, eine andere Version
+  bricht ihn selten.
 - **Der Typ bestimmt die Darstellung.** Ein `Integer` ist ein `int64_t`, eine Union ein Wert mit Kennung. Den Übergang macht `convert` aus der
   Zwischendarstellung. Verworfen: jeder Wert mit Kennung, dann kostet jede Rechnung ein Aus- und Einpacken.
 - **Eine C-Datei für das ganze Projekt, nur mit erreichten Funktionen.** Was niemand aufruft, muss sich nicht übersetzen lassen.

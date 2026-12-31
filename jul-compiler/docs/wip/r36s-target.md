@@ -39,9 +39,7 @@ Schritt 1: ob es auf dem Gerät läuft. Eine niedrige Version ist Absicht: Ein P
 **Testen ohne Gerät:** Dasselbe C baut `zig cc` auch für Windows, `npm run compare-native` führt es dort aus. WSL ist auf dem Entwicklungsrechner nicht installiert, für
 Logik und Speicher reicht der Lauf unter Windows, für Bild und Tasten das Gerät.
 
-**Zig fest anbinden, ohne es mitzuliefern (offen, eigener Schritt):** Der Compiler legt die genaue Version fest, lädt sie beim ersten Build
-für `native`, prüft die Prüfsumme und legt sie in einem Cache-Ordner ab. `JUL_ZIG` zeigt auf ein vorhandenes Zig. Bisher gibt es nur
-`JUL_ZIG` und das `zig` aus dem PATH, ohne Prüfung der Version.
+**Zig installiert der Anwender** ([entscheidungen.md](../entscheidungen.md)): `JUL_ZIG`, sonst das `zig` aus dem PATH.
 
 ## Schritte
 

@@ -888,8 +888,14 @@ Bei `system: windows` öffnet Windows für das Programm ein Konsolenfenster, wen
 `console: false` nicht, `log` und Fehlermeldungen sind dann nur zu sehen, wenn die Ausgabe umgeleitet ist (`program.exe > log.txt`).
 
 Im Ausgabeordner liegt danach `program`, bei Windows `program.exe`, und daneben der erzeugte C-Code. Der Build braucht
-[Zig](https://ziglang.org), entweder im `PATH` oder unter dem Pfad in der Umgebungsvariable `JUL_ZIG`. Enthält der Code
-Fehler, wird dieses Ziel nicht gebaut.
+[Zig](https://ziglang.org), getestet ist Version 0.17.1. Enthält der Code Fehler, wird dieses Ziel nicht gebaut.
+
+Zig installieren:
+- **Windows:** `winget install zig.zig --version 0.17.1`
+- **Jedes System:** das Archiv von [ziglang.org/download](https://ziglang.org/download/) entpacken und den Ordner in den `PATH` aufnehmen
+
+Danach das Terminal neu öffnen, `zig version` nennt die gefundene Version. Liegt Zig nicht im `PATH` oder soll eine andere Version gelten, nennt
+die Umgebungsvariable `JUL_ZIG` den Pfad der `zig`-Datei.
 
 Native Programme gibt es bisher nur für einen Teil der Sprache: Integer, Brüche, Float, Boolean, Text, Empty, Error, Listen,
 Dictionaries und Unions daraus, Funktionen, Importe von `.jul`, `.json` und `.yaml`, Verzweigungen mit einem festen Typ als Kopf, [Funktionen in C](#implementierung-in-c) und einen Teil der core-lib wie `add`, `map` und `log`. Alles andere meldet der Build

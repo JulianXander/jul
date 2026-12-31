@@ -83,7 +83,7 @@ C nicht möglich, dort gibt es jeden Namen einmal.
 ### C in Bibliotheken
 
 - **`nativeLibraries`** sagt, was gebunden wird. Wo sie liegt, weiß nur der Rechner, der baut: `JUL_NATIVE_LIBRARIES` nennt einen Ordner,
-  darin je Bibliothek `include` und ein Ordner je Maschine (`cli/native-libraries.ts`). Von Hand eingerichtet, sie zu laden bleibt offen wie bei Zig.
+  darin je Bibliothek `include` und ein Ordner je Maschine (`cli/native-libraries.ts`). Von Hand eingerichtet, sie zu laden bleibt offen.
 - **Zugesagte Schnittstelle:** Das Handbuch nennt, welche Typen und Funktionen aus `runtime.c` für `.c`-Dateien gedacht sind. Alles andere ist intern.
 - **Ereignisse:** C-Code meldet sich in der Ereignisschleife an (`jul_add_event_source`), damit sie auch auf ihn wartet und nicht nur auf Timer.
 - **Ort:** Unsere Bibliotheken liegen im Monorepo unter `jul-libraries/`, weil sich Sprache, `runtime.c` und sie noch oft zusammen ändern.

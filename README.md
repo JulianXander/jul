@@ -49,6 +49,10 @@ npm i --prefix jul-compiler && npm i --prefix jul-language-server && npm i --pre
 Das installiert die Abhängigkeiten von Compiler, Language Server und Extension. Die Homepage hat ihre
 [eigene Anleitung](jul-homepage/docs/README.md).
 
+Für native Programme braucht der Compiler zusätzlich [Zig](https://ziglang.org) 0.17.1, unter Windows
+`winget install zig.zig --version 0.17.1`. Programme mit der Bibliothek `window` brauchen außerdem SDL2, SDL2_ttf und SDL2_image in einem
+Ordner, den `JUL_NATIVE_LIBRARIES` nennt. Beides beschreibt das [Handbuch](jul-homepage/docs/docs/documentation/handbook.md).
+
 Blockiert PowerShell den Aufruf von `npm` (Fehler zu `npm.ps1`), hilft einmalig
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 

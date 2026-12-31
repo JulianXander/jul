@@ -13,6 +13,8 @@ const sourceFileName = 'program.c';
 const runtimeSourcePath = join(executingDirectory, 'runtime', 'runtime.c');
 /** Zeigt auf das zig, das der Build verwendet. Sonst das aus PATH. */
 const zigVariable = 'JUL_ZIG';
+/** Zig installiert der Anwender. Vor Version 1.0 kann sich zwischen zwei Versionen auch zig cc ändern. */
+export const testedZigVersion = '0.17.1';
 
 const zigProcessors: { readonly [processor in NativeProcessor]: string; } = {
 	x64: 'x86_64',
@@ -118,7 +120,24 @@ function runZig(args: string[]): void {
 		const { code, stderr } = error as NodeJS.ErrnoException & { stderr?: string; };
 		throw new Error(code === 'ENOENT'
 			? `Building for platform native needs Zig (https://ziglang.org), but '${zig}' was not found. Install it or set ${zigVariable} to its path.`
-			// Das erzeugte C muss immer gültig sein.
-			: `The C code does not compile. If no .c file of the project is named below, this is an internal error.\n${stderr}`);
+			: getCompileErrorMessage(stderr ?? String(error), getZigVersion(zig)));
 	}
+}
+
+/** Erst nach einem Fehler, sonst kostete es bei jedem Build einen Prozess. */
+function getZigVersion(zig: string): string {
+	try {
+		return execFileSync(zig, ['version'], { encoding: 'utf8' }).trim();
+	}
+	catch {
+		return 'of unknown version';
+	}
+}
+
+export function getCompileErrorMessage(stderr: string, zigVersion: string): string {
+	const versionHint = zigVersion === testedZigVersion
+		? ''
+		: ` Zig ${zigVersion} is installed, tested is ${testedZigVersion}.`;
+	// Das erzeugte C muss immer gültig sein.
+	return `The C code does not compile.${versionHint} If no .c file of the project is named below, this is an internal error.\n${stderr}`;
 }
