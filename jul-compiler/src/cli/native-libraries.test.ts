@@ -1,17 +1,17 @@
 import { expect } from 'chai';
 import { join } from 'path';
-import type { NativeMachine } from './config.js';
+import type { NativePlatform } from '../util.js';
 import { findNativeLibraries } from './native-libraries.js';
 
-const windows: NativeMachine = { system: 'windows', processor: 'x64' };
+const windows: NativePlatform = 'windows/x64';
 const folders = new Map([
 	[join('libs/SDL2/windows-x64'), ['SDL2.dll', 'libSDL2.dll.a', 'LICENSE.txt']],
 	[join('libs/SDL2/linux-arm64'), ['libSDL2.so']],
 	[join('libs/empty/windows-x64'), ['empty.dll']],
 ]);
 
-function find(names: string[], machine: NativeMachine, librariesFolder: string | undefined = 'libs') {
-	return findNativeLibraries(names, machine, librariesFolder, folder => folders.get(folder));
+function find(names: string[], platform: NativePlatform, librariesFolder: string | undefined = 'libs') {
+	return findNativeLibraries(names, platform, librariesFolder, folder => folders.get(folder));
 }
 
 describe('findNativeLibraries', () => {
@@ -22,7 +22,7 @@ describe('findNativeLibraries', () => {
 		});
 	});
 	it('Linux: bindet die .so, neben dem Programm liegt nichts', () => {
-		expect(find(['SDL2'], { system: 'linux', processor: 'arm64' })).to.deep.equal({
+		expect(find(['SDL2'], 'linux/arm64')).to.deep.equal({
 			compilerArguments: ['-I', join('libs/SDL2/include'), join('libs/SDL2/linux-arm64/libSDL2.so')],
 			runtimeFilePaths: [],
 		});
@@ -34,7 +34,7 @@ describe('findNativeLibraries', () => {
 		expect(() => findNativeLibraries(['SDL2'], windows, undefined, () => undefined)).to.throw('Set the environment variable JUL_NATIVE_LIBRARIES');
 	});
 	it('nicht für diese Maschine vorhanden', () => {
-		expect(() => find(['SDL2'], { system: 'linux', processor: 'x64' })).to.throw(`Expected folder: ${join('libs/SDL2/linux-x64')}`);
+		expect(() => find(['SDL2'], 'linux/x64')).to.throw(`Expected folder: ${join('libs/SDL2/linux-x64')}`);
 	});
 	it('nichts zu binden', () => {
 		expect(() => find(['empty'], windows)).to.throw('has nothing to link');

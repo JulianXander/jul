@@ -350,8 +350,8 @@ describe('project-loader', () => {
 				{ code: ErrorCode.foreignCodeOnNative, message: 'A .ts file is not available for platform native', startRowIndex: 0 },
 				{ code: ErrorCode.foreignCodeOnNative, message: 'A .js file is not available for platform native', startRowIndex: 1 },
 			];
-			expectMainErrors(files, ['native'], errors);
-			expectMainErrors(files, ['browser', 'native'], errors);
+			expectMainErrors(files, ['linux/arm64'], errors);
+			expectMainErrors(files, ['browser', 'linux/arm64'], errors);
 			expectMainErrors(files, ['node', 'browser'], []);
 			expectMainErrors(files, [], []);
 		});
@@ -361,11 +361,11 @@ describe('project-loader', () => {
 				'a.jul': 'a = 1',
 				'b.json': '1',
 				'c.yaml': '1',
-			}, ['native'], []);
+			}, ['linux/arm64'], []);
 		});
 		it('native: Was eine .ts-Datei importiert, wird nur für die übrigen Ziele aufgelöst', () => {
-			expectDomErrors({ 'dom.ts': 'import \'./missing.js\';\nexport const a = 1;' }, ['native'], []);
-			expectDomErrors({ 'dom.ts': 'import \'./missing.js\';\nexport const a = 1;' }, ['node', 'native'], [
+			expectDomErrors({ 'dom.ts': 'import \'./missing.js\';\nexport const a = 1;' }, ['linux/arm64'], []);
+			expectDomErrors({ 'dom.ts': 'import \'./missing.js\';\nexport const a = 1;' }, ['node', 'linux/arm64'], [
 				{ code: ErrorCode.moduleNotFound, message: 'Module not found: ./missing.js', startColumnIndex: 7 },
 			]);
 		});
@@ -403,8 +403,8 @@ describe('project-loader', () => {
 		it('native: ohne Implementierung für ein Ziel', () => {
 			expectImplementationErrors('() ~> Integer', {}, ['node', 'browser'], [`File not found: ${path('number.ts')}`]);
 			expectImplementationErrors('() ~> Integer', { 'number.node.ts': 'export function next(): bigint { return 1n; }' }, ['node', 'browser'], [`File not found: ${path('number.ts')}`]);
-			expectImplementationErrors('() ~> Integer', { 'number.ts': 'export function next(): bigint { return 1n; }' }, ['native'], [`File not found: ${path('number.c')}`]);
-			expectImplementationErrors('() ~> Integer', { 'number.c': '' }, ['native'], []);
+			expectImplementationErrors('() ~> Integer', { 'number.ts': 'export function next(): bigint { return 1n; }' }, ['linux/arm64'], [`File not found: ${path('number.c')}`]);
+			expectImplementationErrors('() ~> Integer', { 'number.c': '' }, ['linux/arm64'], []);
 			expectImplementationErrors('() ~> Integer', {}, [], []);
 		});
 		it('native: ohne passenden Export', () => {
@@ -465,7 +465,7 @@ describe('project-loader', () => {
 		});
 		it('native: Die core-lib braucht keine Datei daneben, sie hat die Runtime', () => {
 			const documents: ParsedDocuments = {};
-			loadFile(path('core-lib.jul'), documents, createInMemoryHost({ [path('core-lib.jul')]: 'next = native(() ~> Integer)' }, { platforms: ['node', 'native'] }));
+			loadFile(path('core-lib.jul'), documents, createInMemoryHost({ [path('core-lib.jul')]: 'next = native(() ~> Integer)' }, { platforms: ['node', 'linux/arm64'] }));
 			expect(documents[path('core-lib.jul')]!.checked!.errors).to.deep.equal([]);
 		});
 		it('native: Die Fassung für node darf Module von Node importieren, auch wenn es ein Ziel browser gibt', () => {
@@ -794,7 +794,7 @@ describe('project-loader', () => {
 	});
 
 	describe('Bibliotheken', () => {
-		const windowLibrary: Library = { type: 'library', folder: path('window'), platforms: ['node', 'native'] };
+		const windowLibrary: Library = { type: 'library', folder: path('window'), platforms: ['node', 'linux/arm64'] };
 		function loadWithLibraries(
 			files: { [fileName: string]: string; },
 			libraries: { [name: string]: Library; },
@@ -846,6 +846,18 @@ describe('project-loader', () => {
 			expectLibraryErrors('(width) = import(§window:missing.jul§)\na: Integer = width', { window: windowLibrary }, ['node'], [
 				{ code: ErrorCode.fileNotFound, message: `File not found: ${path('window/missing.jul')}` },
 			]);
+		});
+		it('Fehlt eine Bibliothek für eine ganze Oberkategorie, nennt der Fehler sie', () => {
+			const expectMissing = (available: Platform[], platforms: Platform[], message: string) => {
+				expectLibraryErrors(
+					'(width) = import(§window:size.jul§)\na: 640 = width',
+					{ window: { type: 'library', folder: path('window'), platforms: available } },
+					platforms,
+					[{ code: ErrorCode.libraryNotAvailable, message: `Library 'window' is not available for platform ${message}` }]);
+			};
+			expectMissing(['linux/x64'], ['node', 'browser'], 'js');
+			expectMissing(['node'], ['node', 'linux/arm64', 'windows/x64', 'windows/arm64'], 'windows, linux/arm64');
+			expectMissing(['node'], ['linux/x64', 'linux/arm64', 'windows/x64', 'windows/arm64'], 'native');
 		});
 		it('Eine Bibliothek, die es nicht für jedes Ziel gibt: Fehler am Import, die Typen bleiben', () => {
 			expectLibraryErrors('(width) = import(§window:size.jul§)\na: 640 = width', { window: windowLibrary }, ['browser', 'node'], [

@@ -4,42 +4,40 @@ import { dirname, join, resolve, sep } from 'path';
 import configSchema from './jul-config-schema.json' with { type: 'json' };
 import { isFile, readTextFile } from '../node-util.js';
 import type { Library, ProjectHost } from '../project/project-loader.js';
-import type { JsPlatform, Platform } from '../util.js';
+import { expandPlatforms, type JsPlatform, type NativePlatform, type Platform, type PlatformCategory } from '../util.js';
 
 export const configFileName = 'jul-config.yaml';
 
 /**
  * Eine Plattform samt Ausgabe. jul baut alle Ziele einer Config.
  */
-export type TargetConfiguration = {
+export type TargetConfiguration = JsTargetConfiguration | NativeTargetConfiguration;
+
+interface SharedTargetConfiguration {
+	/**
+	 * Relativ zum Config-Ordner. Ohne Angabe gilt der gemeinsame Einstieg der Config.
+	 */
+	entryFilePath?: string;
 	/**
 	 * Relativ zum Config-Ordner.
 	 */
 	outputFolder: string;
-} & (
-		| {
-			platform: JsPlatform;
-			/**
-			 * Nur bei node. Default: false
-			 */
-			cli?: boolean;
-		}
-		| {
-			platform: 'native';
-			/**
-			 * Nur bei windows. Ob Windows ein Konsolenfenster dazu öffnet. Default: true
-			 */
-			console?: boolean;
-		} & NativeMachine
-	);
+}
 
-export type NativeSystem = 'linux' | 'windows';
-export type NativeProcessor = 'x64' | 'arm64';
+export interface JsTargetConfiguration extends SharedTargetConfiguration {
+	platform: JsPlatform;
+	/**
+	 * Nur bei node. Default: false
+	 */
+	cli?: boolean;
+}
 
-/** Der Rechner, auf dem ein natives Programm läuft. Gebaut werden kann es auf jedem anderen. */
-export interface NativeMachine {
-	system: NativeSystem;
-	processor: NativeProcessor;
+export interface NativeTargetConfiguration extends SharedTargetConfiguration {
+	platform: NativePlatform;
+	/**
+	 * Nur bei windows. Ob Windows ein Konsolenfenster dazu öffnet. Default: true
+	 */
+	console?: boolean;
 }
 
 export type JulCompilerConfiguration = ProjectConfiguration | LibraryConfiguration;
@@ -64,7 +62,10 @@ export interface DependencyConfiguration {
 
 /** Ein Programm, das jul baut */
 export interface ProjectConfiguration extends SharedConfiguration {
-	entryFilePath: string;
+	/**
+	 * Der Einstieg der Ziele, die keinen eigenen nennen.
+	 */
+	entryFilePath?: string;
 	targets: TargetConfiguration[];
 	/**
 	 * Default: false. Unter jul test immer an.
@@ -77,7 +78,7 @@ export interface LibraryConfiguration extends SharedConfiguration {
 	/**
 	 * Wofür es die Bibliothek gibt.
 	 */
-	platforms: Platform[];
+	platforms: (Platform | PlatformCategory)[];
 }
 
 export function isLibraryConfiguration(config: JulCompilerConfiguration): config is LibraryConfiguration {
@@ -97,6 +98,12 @@ export function parseConfig(configYaml: string): JulCompilerConfiguration {
 	if (isLibraryConfiguration(config)) {
 		return config;
 	}
+	const missingEntryIndex = config.entryFilePath === undefined
+		? config.targets.findIndex(target => target.entryFilePath === undefined)
+		: -1;
+	if (missingEntryIndex !== -1) {
+		throw new Error(`Target ${missingEntryIndex + 1} (${config.targets[missingEntryIndex]!.platform}) has no entryFilePath, and the configuration has none for all targets.`);
+	}
 	const conflict = findOutputFolderConflict(config.targets.map(target => target.outputFolder));
 	if (conflict) {
 		throw new Error(`Output folders ${conflict[0]} and ${conflict[1]} of two targets must neither be the same nor contain each other. Building one target would delete the output of the other.`);
@@ -112,6 +119,8 @@ export function parseConfig(configYaml: string): JulCompilerConfiguration {
 function formatSchemaError(error: ErrorObject): string {
 	const location = error.instancePath || '/';
 	switch (error.keyword) {
+		case 'enum':
+			return `${location} ${error.message}: ${error.params.allowedValues.join(', ')}`;
 		case 'additionalProperties':
 			return `${location} ${error.message}: ${error.params.additionalProperty}`;
 		case 'false schema':
@@ -260,7 +269,7 @@ function getLibrary(folder: string, lookup: ConfigLookup): Library {
 	if (!isLibraryConfiguration(content.config)) {
 		return { type: 'invalid', message: `${configFilePath} configures a program. A library has platforms instead of entryFilePath and targets.` };
 	}
-	return { type: 'library', folder: folder, platforms: content.config.platforms };
+	return { type: 'library', folder: folder, platforms: expandPlatforms(content.config.platforms) };
 }
 
 /** Was ein Lauf der CLI je Datei aus der Konfiguration braucht */
@@ -302,7 +311,7 @@ export function createConfigHost(
 				|| !isLibraryConfiguration(configFile.content.config)) {
 				return platforms;
 			}
-			const libraryPlatforms = configFile.content.config.platforms;
+			const libraryPlatforms = expandPlatforms(configFile.content.config.platforms);
 			return platforms.filter(platform => libraryPlatforms.includes(platform));
 		},
 		libraries: filePath => {
@@ -336,7 +345,7 @@ export function readPlatforms(filePath: string): Platform[] {
 		return [];
 	}
 	return isLibraryConfiguration(content.config)
-		? content.config.platforms
+		? expandPlatforms(content.config.platforms)
 		: [...new Set(content.config.targets.map(target => target.platform))];
 }
 

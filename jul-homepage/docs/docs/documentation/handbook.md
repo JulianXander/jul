@@ -582,8 +582,18 @@ YAML wird nach Version 1.2 gelesen, ein Datum ist dort ein Text.
 Eine Bibliothek ist ein Ordner mit Quelltext und einer eigenen `jul-config.yaml`. Statt `entryFilePath` und `targets`
 steht dort unter `platforms`, für welche Plattformen es sie gibt:
 ```yaml
-platforms: [node, browser]
+platforms: [js, linux/arm64]
 ```
+Möglich sind die Plattformen, die ein [Ziel](#build) nennt, und Oberkategorien:
+
+| Name | steht für |
+|---|---|
+| `all` | alle Plattformen |
+| `js` | `node`, `browser` |
+| `native` | alle Plattformen von `linux` und `windows` |
+| `linux` | `linux/x64`, `linux/arm64` |
+| `windows` | `windows/x64`, `windows/arm64` |
+
 Ein Projekt nennt seine Bibliotheken unter `dependencies`, jede mit einem Namen und ihrem Ordner, relativ zur Config:
 ```yaml
 entryFilePath: src/main.jul
@@ -738,7 +748,7 @@ gibt:
 3. `random.ts`
 4. `random.js`
 
-Für `native` ist es `random.c`. Fehlt die Datei für ein Ziel, ist das ein Fehler
+Für native Ziele ist es `random.c`. Fehlt die Datei für ein Ziel, ist das ein Fehler
 ([JUL3120](error-codes#jul3120)).
 
 Der Compiler prüft jede `.ts`-Datei gegen den Typ in `native`: Sie muss den Namen exportieren, die
@@ -867,28 +877,38 @@ targets:
     outputFolder: out/cli
     cli: true
 ```
+Braucht ein Ziel einen anderen Einstieg, steht `entryFilePath` bei diesem Ziel. Nennt jedes Ziel seinen eigenen, kann der gemeinsame
+entfallen:
+```yaml
+targets:
+  - platform: browser
+    entryFilePath: src/web.jul
+    outputFolder: out/web
+  - platform: linux/arm64
+    entryFilePath: src/device.jul
+    outputFolder: out/device
+```
 `platform` ist `node` (läuft mit Node.js) oder `browser` (läuft in einer Webseite, eingebunden mit
 `<script>`). `cli: true` gibt es nur bei `node`: Das Bundle beginnt dann mit einem Shebang und ist
 ausführbar. Jeder Build leert die Ausgabeordner vorher, deshalb dürfen die Ausgabeordner zweier Ziele
 weder gleich sein noch einander enthalten.
 
-`platform: native` steht für ein Programm ohne JavaScript. `jul check` und der Editor melden dafür jeden
+`linux/x64`, `linux/arm64`, `windows/x64` und `windows/arm64` stehen für ein natives Programm, also eines ohne JavaScript, auf diesem
+Betriebssystem und Prozessor. `jul check` und der Editor melden dafür jeden
 Import einer `.ts`- oder `.js`-Datei ([JUL3187](error-codes#jul3187)). Eine Funktion mit einer
 [Implementierung je Ziel](#eine-implementierung-je-ziel) prüft `jul check` auch dort.
-`system` (`linux` oder `windows`) und `processor` (`x64` oder `arm64`) nennen die Maschine, auf der das
-Programm läuft. Sie muss nicht die sein, auf der gebaut wird:
+Gebaut werden kann auch auf einem anderen System:
 ```yaml
 targets:
-  - platform: native
-    system: linux
-    processor: arm64
+  - platform: linux/arm64
     outputFolder: out/device
 ```
-Bei `system: windows` öffnet Windows für das Programm ein Konsolenfenster, wenn es nicht aus einem Terminal gestartet wird. Mit
+Bei `windows/x64` und `windows/arm64` öffnet Windows für das Programm ein Konsolenfenster, wenn es nicht aus einem Terminal gestartet wird. Mit
 `console: false` nicht, `log` und Fehlermeldungen sind dann nur zu sehen, wenn die Ausgabe umgeleitet ist (`program.exe > log.txt`).
 
 Im Ausgabeordner liegt danach `program`, bei Windows `program.exe`, und daneben der erzeugte C-Code. Der Build braucht
-[Zig](https://ziglang.org), getestet ist Version 0.17.1. Enthält der Code Fehler, wird dieses Ziel nicht gebaut.
+[Zig](https://ziglang.org), getestet ist Version 0.17.1. Enthält eine Datei, die der Einstieg dieses
+Ziels erreicht, einen Fehler, wird das Ziel nicht gebaut.
 
 Zig installieren:
 - **Windows:** `winget install zig.zig --version 0.17.1`

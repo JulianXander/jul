@@ -1,5 +1,5 @@
 import { extname, join } from 'path';
-import type { NativeMachine } from './config.js';
+import { splitNativePlatform, type NativePlatform } from '../util.js';
 
 /**
  * Fertige C-Bibliotheken auf dem Rechner, der baut. Die jul-config.yaml nennt nur den Namen, wo sie liegen, ist auf jedem Rechner
@@ -25,10 +25,11 @@ const linkedExtension = /^\.(a|lib|so)$/;
  */
 export function findNativeLibraries(
 	names: readonly string[],
-	{ system, processor }: NativeMachine,
+	platform: NativePlatform,
 	librariesFolder: string | undefined,
 	readFolder: (folderPath: string) => string[] | undefined,
 ): NativeLibraryFiles {
+	const { system, processor } = splitNativePlatform(platform);
 	const compilerArguments: string[] = [];
 	const runtimeFilePaths: string[] = [];
 	names.forEach(name => {

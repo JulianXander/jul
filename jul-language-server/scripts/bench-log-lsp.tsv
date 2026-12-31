@@ -779,3 +779,27 @@
 2026-12-30 20:18:18	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.18	1.88	Argumentliste ist immer eine Liste, Warnung für Literale ohne Namen
 2026-12-30 20:18:18	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	documentSymbol	3	10.43	10.55	10.55	Argumentliste ist immer eine Liste, Warnung für Literale ohne Namen
 2026-12-30 20:18:18	100baf5f+	jul-compiler 100baf5f+	ADV-DEV-56627	yugioh	semanticTokens	3	13.92	14.74	14.74	Argumentliste ist immer eine Liste, Warnung für Literale ohne Namen
+2026-12-31 07:57:49	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	13.22	393.49	2877.24	vor Plattform als Pfad
+2026-12-31 07:57:49	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	450.15	467.45	467.45	vor Plattform als Pfad
+2026-12-31 07:57:49	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	409.83	437.75	437.75	vor Plattform als Pfad
+2026-12-31 07:57:49	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1123.63	1187.90	1187.90	vor Plattform als Pfad
+2026-12-31 07:57:49	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	416.01	495.49	495.49	vor Plattform als Pfad
+2026-12-31 07:57:49	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	832.61	854.55	854.55	vor Plattform als Pfad
+2026-12-31 07:57:49	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	hover	600	0.09	0.24	4.44	vor Plattform als Pfad
+2026-12-31 07:57:49	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	definition	600	0.06	0.13	0.30	vor Plattform als Pfad
+2026-12-31 07:57:49	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	completion	600	2.21	3.35	6.30	vor Plattform als Pfad
+2026-12-31 07:57:49	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.13	1.73	vor Plattform als Pfad
+2026-12-31 07:57:49	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	documentSymbol	3	9.67	9.76	9.76	vor Plattform als Pfad
+2026-12-31 07:57:49	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	semanticTokens	3	13.69	13.81	13.81	vor Plattform als Pfad
+2026-12-31 08:04:35	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	13.01	376.80	2690.50	Plattformen browser, node, linux/arm64 usw. mit Oberkategorien
+2026-12-31 08:04:35	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	432.91	446.84	446.84	Plattformen browser, node, linux/arm64 usw. mit Oberkategorien
+2026-12-31 08:04:35	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	402.48	424.44	424.44	Plattformen browser, node, linux/arm64 usw. mit Oberkategorien
+2026-12-31 08:04:35	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1120.78	1174.11	1174.11	Plattformen browser, node, linux/arm64 usw. mit Oberkategorien
+2026-12-31 08:04:35	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	677.79	715.65	715.65	Plattformen browser, node, linux/arm64 usw. mit Oberkategorien
+2026-12-31 08:04:35	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	828.05	834.09	834.09	Plattformen browser, node, linux/arm64 usw. mit Oberkategorien
+2026-12-31 08:04:35	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	hover	600	0.09	0.25	4.54	Plattformen browser, node, linux/arm64 usw. mit Oberkategorien
+2026-12-31 08:04:35	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	definition	600	0.06	0.10	0.30	Plattformen browser, node, linux/arm64 usw. mit Oberkategorien
+2026-12-31 08:04:35	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	completion	600	2.24	3.53	6.09	Plattformen browser, node, linux/arm64 usw. mit Oberkategorien
+2026-12-31 08:04:35	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.12	1.73	Plattformen browser, node, linux/arm64 usw. mit Oberkategorien
+2026-12-31 08:04:35	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	documentSymbol	3	9.35	9.39	9.39	Plattformen browser, node, linux/arm64 usw. mit Oberkategorien
+2026-12-31 08:04:35	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	semanticTokens	3	14.42	14.78	14.78	Plattformen browser, node, linux/arm64 usw. mit Oberkategorien

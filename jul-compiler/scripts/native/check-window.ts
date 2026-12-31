@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import type { ParsedDocuments } from '../../src/checker/checker.js';
 import { createConfigHost } from '../../src/cli/config.js';
-import { buildNative, compileC, getOwnMachine, type NativeBuildResult } from '../../src/cli/native-build.js';
+import { buildNative, compileC, getOwnPlatform, type NativeBuildResult } from '../../src/cli/native-build.js';
 import { errorInfos } from '../../src/compiler-errors.js';
 import { createFileSystemHost } from '../../src/project/node-host.js';
 import { loadFile } from '../../src/project/project-loader.js';
@@ -25,7 +25,7 @@ const outputFolderPath = resolve(import.meta.dirname, '../../.compare-native/win
 function build(): Extract<NativeBuildResult, { type: 'program'; }> {
 	const host = {
 		...createFileSystemHost(),
-		...createConfigHost(undefined, ['native']),
+		...createConfigHost(undefined, [getOwnPlatform()]),
 	};
 	const documents: ParsedDocuments = {};
 	loadFile(entryFilePath, documents, host);
@@ -36,7 +36,7 @@ function build(): Extract<NativeBuildResult, { type: 'program'; }> {
 		throw new Error(`Fehler im Code:\n${errors.join('\n')}`);
 	}
 	mkdirSync(outputFolderPath, { recursive: true });
-	const result = buildNative(entryFilePath, documents, outputFolderPath, getOwnMachine(), undefined, host.nativeLibraries);
+	const result = buildNative(entryFilePath, documents, outputFolderPath, getOwnPlatform(), undefined, host.nativeLibraries);
 	if (result.type === 'errors') {
 		throw new Error(result.errors.map(({ filePath, message, startRowIndex }) => `${filePath}:${startRowIndex + 1} ${message}`).join('\n'));
 	}
@@ -63,7 +63,7 @@ if (process.argv.includes('--update')) {
 	writeFileSync(expectedFilePath, actual);
 }
 const expected = readFileSync(expectedFilePath, { encoding: 'utf8' });
-const checked = run(compileC(outputFolderPath, getOwnMachine(), { checkLeaks: true, isOptimized: false, libraryArguments: libraryArguments }));
+const checked = run(compileC(outputFolderPath, getOwnPlatform(), { checkLeaks: true, isOptimized: false, libraryArguments: libraryArguments }));
 if (actual !== expected) {
 	console.log(`verschieden\nerwartet:\n${expected}\nbekommen:\n${actual}`);
 	process.exitCode = 1;

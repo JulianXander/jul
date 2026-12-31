@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { dirname, join } from 'path';
-import { buildProgram, BuildTarget, checkProject, getOutputFolderPaths, Project } from './build.js';
+import { buildProgram, BuildTarget, checkProject, getOutputFolderPaths, isNativeTarget, Project } from './build.js';
 import { mutateProject } from './mutate.js';
 import { parseCaseCount, parseMutantCount, parseSeed, testProject } from './test-runner.js';
 import { listTodos } from './todo.js';
 import { isLibraryConfiguration, parseConfig } from './config.js';
 import { executingDirectory, readTextFile } from '../node-util.js';
+import { expandPlatforms } from '../util.js';
 
 interface PackageJson {
 	version: string;
@@ -33,19 +34,22 @@ function loadProjectConfig(configPathOption: string | undefined): Project {
 			type: 'library',
 			configFilePath: configFilePath,
 			rootFolder: rootFolder,
-			targets: config.platforms.map(platform => ({ platform: platform })),
+			targets: expandPlatforms(config.platforms).map(platform => ({ platform: platform })),
 		};
 	}
 	return {
 		type: 'program',
 		configFilePath: configFilePath,
 		rootFolder: rootFolder,
-		entryFilePath: join(rootFolder, config.entryFilePath),
 		targets: config.targets.map((target): BuildTarget => {
-			const outputFolderPath = join(rootFolder, target.outputFolder);
-			return target.platform === 'native'
-				? { platform: target.platform, outputFolderPath: outputFolderPath, machine: target, hasConsole: target.console ?? true }
-				: { platform: target.platform, outputFolderPath: outputFolderPath, cli: target.cli ?? false };
+			const paths = {
+				// parseConfig prüft, dass es einen Einstieg gibt.
+				entryFilePath: join(rootFolder, (target.entryFilePath ?? config.entryFilePath)!),
+				outputFolderPath: join(rootFolder, target.outputFolder),
+			};
+			return isNativeTarget(target)
+				? { ...paths, platform: target.platform, hasConsole: target.console ?? true }
+				: { ...paths, platform: target.platform, cli: target.cli ?? false };
 		}),
 		checkAssertions: config.checkAssertions ?? false,
 	};

@@ -4,7 +4,7 @@ import { CompilerError, ErrorCode, errorInfos, Positioned } from '../compiler-er
 import { isCoreLibPath, isNativeDefinition, parseCode } from '../parser/parser.js';
 import { dirname, extname, join, relative } from '../path-util.js';
 import { ImportedDependency, JulImport, ParsedFile } from '../syntax-tree.js';
-import { changeExtension, Extension, isForeignExtension, isJsPlatform, isValidExtension, JsPlatform, Platform, runsOnPlatform } from '../util.js';
+import { changeExtension, Extension, formatPlatforms, isForeignExtension, isJsPlatform, isNativePlatform, isValidExtension, JsPlatform, Platform, runsOnPlatform } from '../util.js';
 import { createModuleResolver, ModuleResolver } from './module-resolver.js';
 
 /**
@@ -222,7 +222,7 @@ function resolveImports(file: ParsedFile, imports: readonly JulImport[], host: P
 		if (missingPlatforms.length) {
 			errors.push({
 				code: ErrorCode.libraryNotAvailable,
-				message: `Library '${libraryName}' is not available for platform ${missingPlatforms.join(', ')}`,
+				message: `Library '${libraryName}' is not available for platform ${formatPlatforms(missingPlatforms)}`,
 				...source,
 			});
 		}
@@ -342,7 +342,7 @@ function getPosition({ startRowIndex, startColumnIndex, endRowIndex, endColumnIn
 function getMissingNativeFileError(file: ParsedFile, host: ProjectHost): CompilerError | undefined {
 	const nativeDefinition = getNativeDefinition(file);
 	if (!nativeDefinition
-		|| !host.platforms(file.filePath).includes('native')) {
+		|| !host.platforms(file.filePath).some(isNativePlatform)) {
 		return undefined;
 	}
 	const nativePath = changeExtension(file.filePath, '.c');
@@ -389,7 +389,7 @@ function loadDependencies(
 		const extension = extname(dependency.fullPath);
 		if (isForeignExtension(extension)
 			&& !dependency.platforms
-			&& host.platforms(file.filePath).includes('native')) {
+			&& host.platforms(file.filePath).some(isNativePlatform)) {
 			loadErrors.push({
 				code: ErrorCode.foreignCodeOnNative,
 				message: `A ${extension} file is not available for platform native`,
@@ -424,6 +424,29 @@ function loadDependencies(
 export function hasBuildBlockingError(documents: ParsedDocuments): boolean {
 	return Object.values(documents).some(document =>
 		(document.checked?.errors ?? document.syntax.errors).some(error => errorInfos[error.code].blocksBuild));
+}
+
+/**
+ * Die geladenen Dateien, die ein Ziel mit diesem Einstieg erreicht, von den Fassungen zu native nur die für seine Plattform.
+ * Leer, wenn es den Einstieg nicht gibt.
+ */
+export function getTargetDocuments(entryFilePath: string, platform: Platform, documents: ParsedDocuments): ParsedDocuments {
+	const reached: ParsedDocuments = {};
+	const queue = [entryFilePath];
+	for (let index = 0; index < queue.length; index++) {
+		const filePath = queue[index]!;
+		const document = documents[filePath];
+		if (!document || reached[filePath]) {
+			continue;
+		}
+		reached[filePath] = document;
+		document.dependencies?.forEach(({ fullPath, platforms }) => {
+			if (!platforms || platforms.some(implemented => implemented === platform)) {
+				queue.push(fullPath);
+			}
+		});
+	}
+	return reached;
 }
 
 /**

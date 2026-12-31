@@ -1,9 +1,7 @@
 # Für den Editor und die Bibliotheken, gebaut wird mit npm run check-window.
 entryFilePath: window-check.jul
 targets:
-  - platform: native
-    system: windows
-    processor: x64
+  - platform: windows/x64
     outputFolder: out
 nativeLibraries: [SDL2]
 dependencies:

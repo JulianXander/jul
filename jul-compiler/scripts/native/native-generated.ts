@@ -4,7 +4,7 @@ import { join, resolve } from 'path';
 import { getFileCheckResult } from '../../src/checker/check-result.js';
 import type { ParsedDocuments } from '../../src/checker/checker.js';
 import { setFunctionLiteralToJs } from '../../src/checker/constant-folding.js';
-import { compileC, getOwnMachine } from '../../src/cli/native-build.js';
+import { compileC, getOwnPlatform } from '../../src/cli/native-build.js';
 import { errorInfos } from '../../src/compiler-errors.js';
 import { createNativeProgram, type NativeProgramResult } from '../../src/emitter/c/native-program.js';
 import { emitModule } from '../../src/emitter/js/emitter.js';
@@ -148,7 +148,7 @@ function isSameOutput(expected: string, actual: string): boolean {
 export function comparePrograms(programs: readonly ComparedProgram[], folderPath: string): GeneratedDifference[] {
 	mkdirSync(folderPath, { recursive: true });
 	writeFileSync(join(folderPath, 'program.c'), combinePrograms(programs));
-	const programPath = resolve(compileC(folderPath, getOwnMachine(), { checkLeaks: true, isOptimized: false }));
+	const programPath = resolve(compileC(folderPath, getOwnPlatform(), { checkLeaks: true, isOptimized: false }));
 	return programs.flatMap(({ code, expected }, index): GeneratedDifference[] => {
 		const { stdout, stderr, status, signal } = spawnSync(programPath, [String(index)], { encoding: 'utf8', timeout: 20000 });
 		const actual = `${stdout}${stderr}${status ? '' : signal ?? ''}`.trimEnd();

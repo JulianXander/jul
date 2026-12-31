@@ -210,18 +210,83 @@ export function fieldsEqual(values1: { [key: string]: any; }, values2: { [key: s
 
 //#region Plattform
 
+const jsPlatforms = ['node', 'browser'] as const;
+const linuxPlatforms = ['linux/x64', 'linux/arm64'] as const;
+const windowsPlatforms = ['windows/x64', 'windows/arm64'] as const;
+const nativePlatforms = [...linuxPlatforms, ...windowsPlatforms] as const;
+export const allPlatforms = [...jsPlatforms, ...nativePlatforms] as const;
+
 /**
  * Eine Plattform, die JS ausführt. Nur auf ihr gibt es .ts, .js und npm-Pakete.
  */
-export type JsPlatform = 'node' | 'browser';
+export type JsPlatform = typeof jsPlatforms[number];
+
+/**
+ * System und Prozessor, auf denen ein natives Programm läuft. Gebaut werden kann es auf jedem anderen Rechner.
+ */
+export type NativePlatform = typeof nativePlatforms[number];
 
 /**
  * Die Plattform eines Ziels, siehe targets in der jul-config.yaml.
  */
-export type Platform = JsPlatform | 'native';
+export type Platform = typeof allPlatforms[number];
+
+export type NativeSystem = 'linux' | 'windows';
+export type NativeProcessor = 'x64' | 'arm64';
+
+/**
+ * Namen für mehrere Plattformen, für Code, der auf jeder davon läuft. Ein Ziel nennt immer eine einzelne Plattform.
+ * Die umfassendere steht vor denen, die sie enthält.
+ */
+export const platformCategories = {
+	all: allPlatforms,
+	js: jsPlatforms,
+	native: nativePlatforms,
+	linux: linuxPlatforms,
+	windows: windowsPlatforms,
+} as const satisfies { readonly [category: string]: readonly Platform[]; };
+
+export type PlatformCategory = keyof typeof platformCategories;
+
+/** Jede Plattform einmal */
+export function expandPlatforms(names: readonly (Platform | PlatformCategory)[]): Platform[] {
+	return [...new Set(names.flatMap((name): readonly Platform[] =>
+		isPlatformCategory(name)
+			? platformCategories[name]
+			: [name]))];
+}
+
+function isPlatformCategory(name: Platform | PlatformCategory): name is PlatformCategory {
+	return Object.hasOwn(platformCategories, name);
+}
+
+/**
+ * Für Meldungen: so kurz wie möglich, mit einer Oberkategorie statt aller ihrer Plattformen.
+ */
+export function formatPlatforms(platforms: readonly Platform[]): string {
+	const remaining = new Set(platforms);
+	const categories = Object.entries(platformCategories).filter(([, members]) => {
+		const isComplete = members.every(member => remaining.has(member));
+		if (isComplete) {
+			members.forEach(member => remaining.delete(member));
+		}
+		return isComplete;
+	});
+	return [...categories.map(([category]) => category), ...remaining].join(', ');
+}
 
 export function isJsPlatform(platform: Platform): platform is JsPlatform {
-	return platform !== 'native';
+	return platform === 'node'
+		|| platform === 'browser';
+}
+
+export function isNativePlatform(platform: Platform): platform is NativePlatform {
+	return !isJsPlatform(platform);
+}
+
+export function splitNativePlatform(platform: NativePlatform): { system: NativeSystem; processor: NativeProcessor; } {
+	const [system, processor] = platform.split('/') as [NativeSystem, NativeProcessor];
+	return { system: system, processor: processor };
 }
 
 /**

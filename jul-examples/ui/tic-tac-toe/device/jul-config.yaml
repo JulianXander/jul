@@ -1,15 +1,11 @@
 entryFilePath: main.jul
 targets:
   # Zum Ausprobieren am PC
-  - platform: native
-    system: windows
-    processor: x64
+  - platform: windows/x64
     console: false
     outputFolder: out/windows-x64
   # Handheld mit Linux, etwa ein R36S. Das Startskript liegt daneben in ports.
-  - platform: native
-    system: linux
-    processor: arm64
+  - platform: linux/arm64
     outputFolder: ports/tictactoe
 dependencies:
   window:

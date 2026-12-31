@@ -1,8 +1,9 @@
 import { expect } from 'chai';
 import { join } from 'path';
 import { Library } from '../project/project-loader.js';
-import { Platform } from '../util.js';
+import { allPlatforms, Platform, platformCategories } from '../util.js';
 import { createConfigHost, isLibraryConfiguration, parseConfig, TargetConfiguration } from './config.js';
+import configSchema from './jul-config-schema.json' with { type: 'json' };
 
 const nodeTarget = 'targets:\n  - platform: node\n    outputFolder: out';
 
@@ -38,6 +39,18 @@ describe('Config', () => {
 		it('config-target-unknown-platform', () => {
 			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: deno\n    outputFolder: out')).to.throw('does not match schema');
 		});
+		it('config-target-with-own-entry', () => {
+			expect(parseTargets('targets:\n  - platform: node\n    entryFilePath: node/main.jul\n    outputFolder: out')).to.deep.equal([
+				{ platform: 'node', entryFilePath: 'node/main.jul', outputFolder: 'out' },
+			]);
+		});
+		it('config-target-without-any-entry-is-rejected', () => {
+			expect(() => parseConfig(nodeTarget)).to.throw('Target 1 (node) has no entryFilePath, and the configuration has none for all targets');
+			expect(() => parseConfig('targets:\n  - platform: node\n    entryFilePath: main.jul\n    outputFolder: out/a\n  - platform: browser\n    outputFolder: out/b')).to.throw('Target 2 (browser)');
+		});
+		it('config-target-entry-other-extension-is-rejected', () => {
+			expect(() => parseConfig(`${nodeTarget}\n    entryFilePath: main.ts`)).to.throw('/targets/0/entryFilePath must match pattern');
+		});
 		it('config-target-output-folder-missing', () => {
 			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: node')).to.throw(`must have required property 'outputFolder'`);
 		});
@@ -50,29 +63,33 @@ describe('Config', () => {
 			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: browser\n    outputFolder: out\n    cli: false')).to.throw('/targets/0/cli is not allowed here');
 		});
 		it('config-target-native', () => {
-			expect(parseTargets('entryFilePath: main.jul\ntargets:\n  - platform: native\n    system: linux\n    processor: arm64\n    outputFolder: out')).to.deep.equal([
-				{ platform: 'native', system: 'linux', processor: 'arm64', outputFolder: 'out' },
+			expect(parseTargets('entryFilePath: main.jul\ntargets:\n  - platform: linux/arm64\n    outputFolder: out')).to.deep.equal([
+				{ platform: 'linux/arm64', outputFolder: 'out' },
 			]);
 		});
 		it('config-target-native-without-machine-is-rejected', () => {
-			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: native\n    outputFolder: out')).to.throw(`must have required property 'system'`);
+			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: native\n    outputFolder: out')).to.throw('/targets/0/platform must be equal to one of the allowed values: node, browser, linux/x64, linux/arm64, windows/x64, windows/arm64');
+		});
+		it('config-schema-knows-every-platform', () => {
+			expect(configSchema.properties.targets.items.properties.platform.enum).to.deep.equal(allPlatforms);
+			expect(configSchema.properties.platforms.items.enum).to.deep.equal([...Object.keys(platformCategories), ...allPlatforms]);
 		});
 		it('config-target-without-console', () => {
-			expect(parseTargets('entryFilePath: main.jul\ntargets:\n  - platform: native\n    system: windows\n    processor: x64\n    console: false\n    outputFolder: out')).to.deep.equal([
-				{ platform: 'native', system: 'windows', processor: 'x64', console: false, outputFolder: 'out' },
+			expect(parseTargets('entryFilePath: main.jul\ntargets:\n  - platform: windows/x64\n    console: false\n    outputFolder: out')).to.deep.equal([
+				{ platform: 'windows/x64', console: false, outputFolder: 'out' },
 			]);
 		});
 		it('config-target-console-on-linux-is-rejected', () => {
-			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: native\n    system: linux\n    processor: x64\n    console: false\n    outputFolder: out')).to.throw('/targets/0/console is not allowed here');
+			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: linux/x64\n    console: false\n    outputFolder: out')).to.throw('/targets/0/console is not allowed here');
 		});
 		it('config-target-console-on-node-is-rejected', () => {
 			expect(() => parseConfig(`entryFilePath: main.jul\n${nodeTarget}\n    console: false`)).to.throw('/targets/0/console is not allowed here');
 		});
 		it('config-target-system-on-node-is-rejected', () => {
-			expect(() => parseConfig(`entryFilePath: main.jul\n${nodeTarget}\n    system: linux`)).to.throw('/targets/0/system is not allowed here');
+			expect(() => parseConfig(`entryFilePath: main.jul\n${nodeTarget}\n    system: linux`)).to.throw('must NOT have additional properties: system');
 		});
 		it('config-target-cli-on-native-is-rejected', () => {
-			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: native\n    system: linux\n    processor: x64\n    outputFolder: out\n    cli: true')).to.throw('/targets/0/cli is not allowed here');
+			expect(() => parseConfig('entryFilePath: main.jul\ntargets:\n  - platform: linux/x64\n    outputFolder: out\n    cli: true')).to.throw('/targets/0/cli is not allowed here');
 		});
 		it('config-two-targets', () => {
 			expect(parseTargets('entryFilePath: main.jul\ntargets:\n  - platform: browser\n    outputFolder: out/main\n  - platform: node\n    outputFolder: out/cli\n    cli: true')).to.deep.equal([
@@ -97,6 +114,13 @@ describe('Config', () => {
 	describe('Bibliotheken', () => {
 		it('config-library', () => {
 			expect(parseConfig('platforms: [native, node]')).to.deep.equal({ platforms: ['native', 'node'] });
+		});
+		it('config-library-with-categories', () => {
+			expect(parseConfig('platforms: [all]')).to.deep.equal({ platforms: ['all'] });
+			expect(parseConfig('platforms: [js, linux, windows/x64]')).to.deep.equal({ platforms: ['js', 'linux', 'windows/x64'] });
+		});
+		it('config-library-with-unknown-platform-is-rejected', () => {
+			expect(() => parseConfig('platforms: [arm64]')).to.throw('/platforms/0 must be equal to one of the allowed values: all, js, native, linux, windows, node');
 		});
 		it('config-library-without-platform-is-rejected', () => {
 			expect(() => parseConfig('platforms: []')).to.throw('/platforms must NOT have fewer than 1 items');
@@ -142,7 +166,7 @@ describe('Config', () => {
 			expect(getLibrary({ 'window/jul-config.yaml': 'platforms: [native]' })).to.deep.equal({
 				type: 'library',
 				folder: 'window',
-				platforms: ['native'],
+				platforms: ['linux/x64', 'linux/arm64', 'windows/x64', 'windows/arm64'],
 			});
 		});
 		it('Eine Bibliothek ohne jul-config.yaml', () => {
@@ -199,6 +223,17 @@ describe('Config', () => {
 			expect(platforms(join('game/main.jul'))).to.deep.equal(['node', 'browser']);
 			expect(platforms(join('window/window.jul'))).to.deep.equal(['node']);
 		});
+		it('Eine Oberkategorie steht für alle ihre Plattformen', () => {
+			const getPlatforms = (libraryPlatforms: string) => createHost({
+				'game/jul-config.yaml': program,
+				'window/jul-config.yaml': `platforms: [${libraryPlatforms}]`,
+			}, 'game/jul-config.yaml', ['browser', 'linux/arm64', 'windows/x64']).platforms(join('window/window.jul'));
+			expect(getPlatforms('all')).to.deep.equal(['browser', 'linux/arm64', 'windows/x64']);
+			expect(getPlatforms('js')).to.deep.equal(['browser']);
+			expect(getPlatforms('native')).to.deep.equal(['linux/arm64', 'windows/x64']);
+			expect(getPlatforms('linux')).to.deep.equal(['linux/arm64']);
+			expect(getPlatforms('windows/arm64, js')).to.deep.equal(['browser']);
+		});
 		it('C-Bibliotheken gelten für die .c-Dateien neben der Config, die sie nennt', () => {
 			const { nativeLibraries } = createHost({
 				'game/jul-config.yaml': program,
@@ -219,13 +254,13 @@ describe('Config', () => {
 			const { libraries, platforms } = createHost({
 				'game/jul-config.yaml': `${program}\ndependencies:\n  window:\n    path: ../window`,
 				'window/jul-config.yaml': 'platforms: [native]',
-			}, 'game/jul-config.yaml', ['native'], 'node');
-			expect(libraries(join('game/main.jul')).get('window')).to.have.deep.property('platforms', ['native', 'node']);
-			expect(platforms(join('window/window.jul'))).to.deep.equal(['native']);
+			}, 'game/jul-config.yaml', ['linux/arm64'], 'node');
+			expect(libraries(join('game/main.jul')).get('window')).to.have.deep.property('platforms', ['linux/x64', 'linux/arm64', 'windows/x64', 'windows/arm64', 'node']);
+			expect(platforms(join('window/window.jul'))).to.deep.equal(['linux/arm64']);
 		});
 		it('Läuft jul in der Bibliothek selbst, gelten alle Ziele des Laufs', () => {
-			const { platforms } = createHost({ 'window/jul-config.yaml': 'platforms: [native]' }, 'window/jul-config.yaml', ['native', 'node']);
-			expect(platforms(join('window/window.jul'))).to.deep.equal(['native', 'node']);
+			const { platforms } = createHost({ 'window/jul-config.yaml': 'platforms: [native]' }, 'window/jul-config.yaml', ['linux/arm64', 'node']);
+			expect(platforms(join('window/window.jul'))).to.deep.equal(['linux/arm64', 'node']);
 		});
 		//#endregion Config einer Datei
 	});

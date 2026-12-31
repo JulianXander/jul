@@ -33,7 +33,7 @@ Die Phasen in ihrer Reihenfolge:
 5. **JS erzeugen** (`emitter/js/`): Zwischendarstellung → JS.
 6. **Bündeln** (`emitter/js/`): JS aller Module und die Runtime → ein JS-Bundle.
 
-Für `platform: native` sind die letzten beiden Phasen andere:
+Für native Plattformen (`linux/x64`, `windows/x64`, …) sind die letzten beiden Phasen andere:
 
 5. **C erzeugen** (`emitter/c/`): Zwischendarstellung mit eingesetzten Typwechseln → eine C-Datei für das ganze Projekt, nur mit
    den Funktionen, die das Programm erreicht.

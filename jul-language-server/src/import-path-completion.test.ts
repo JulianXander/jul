@@ -12,7 +12,7 @@ const folders = new Map<string, FolderEntry[]>([
 	['window/images', [{ name: 'image.jul', isFolder: false }]],
 ].map(([folder, entries]) => [join(root, folder as string), entries as FolderEntry[]]));
 const libraries = new Map<string, Library>([
-	['window', { type: 'library', folder: join(root, 'window'), platforms: ['native'] }],
+	['window', { type: 'library', folder: join(root, 'window'), platforms: ['linux/x64'] }],
 	['broken', { type: 'invalid', message: '' }],
 ]);
 

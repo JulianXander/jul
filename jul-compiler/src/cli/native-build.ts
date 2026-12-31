@@ -4,7 +4,7 @@ import { basename, join, resolve } from 'path';
 import type { ParsedDocuments } from '../checker/checker.js';
 import { createNativeProgram, type NativeProgramResult } from '../emitter/c/native-program.js';
 import { executingDirectory, tryCreateDirectory } from '../node-util.js';
-import type { NativeMachine, NativeProcessor, NativeSystem } from './config.js';
+import { splitNativePlatform, type NativePlatform, type NativeProcessor, type NativeSystem } from '../util.js';
 import { findNativeLibraries, nativeLibrariesVariable } from './native-libraries.js';
 
 /** Baut ein natives Programm: C erzeugen, dann mit zig cc übersetzen. Zig übersetzt auf jedem Rechner für jedes Ziel. */
@@ -41,7 +41,7 @@ export function buildNative(
 	entryFilePath: string,
 	documents: ParsedDocuments,
 	outputFolderPath: string,
-	machine: NativeMachine,
+	platform: NativePlatform,
 	getAssertSource?: (filePath: string) => string,
 	/** Die C-Bibliotheken, die eine .c-Datei braucht */
 	getNativeLibraries: (filePath: string) => readonly string[] = () => [],
@@ -55,13 +55,13 @@ export function buildNative(
 	writeFileSync(join(outputFolderPath, sourceFileName), program.c);
 	const { compilerArguments, runtimeFilePaths } = findNativeLibraries(
 		[...new Set(program.foreignFilePaths.flatMap(getNativeLibraries))],
-		machine,
+		platform,
 		process.env[nativeLibrariesVariable],
 		folderPath => existsSync(folderPath) ? readdirSync(folderPath) : undefined);
 	runtimeFilePaths.forEach(filePath => copyFileSync(filePath, join(outputFolderPath, basename(filePath))));
 	return {
 		type: 'program',
-		filePath: compileC(outputFolderPath, machine, { checkLeaks: false, isOptimized: true, libraryArguments: compilerArguments, hasConsole: hasConsole }),
+		filePath: compileC(outputFolderPath, platform, { checkLeaks: false, isOptimized: true, libraryArguments: compilerArguments, hasConsole: hasConsole }),
 		libraryArguments: compilerArguments,
 	};
 }
@@ -80,9 +80,10 @@ export interface CompileOptions {
 /** Übersetzt program.c im Ordner, runtime.c kommt dazu. Liefert den Pfad des Programms. */
 export function compileC(
 	folderPath: string,
-	{ system, processor }: NativeMachine,
+	platform: NativePlatform,
 	{ checkLeaks, isOptimized, libraryArguments = [], hasConsole = true }: CompileOptions = { checkLeaks: false, isOptimized: true },
 ): string {
+	const { system, processor } = splitNativePlatform(platform);
 	const programPath = join(folderPath, system === 'windows' ? 'program.exe' : 'program');
 	copyFileSync(runtimeSourcePath, join(folderPath, 'runtime.c'));
 	runZig([
@@ -104,11 +105,10 @@ export function compileC(
 }
 
 /** Der Rechner, auf dem der Compiler läuft */
-export function getOwnMachine(): NativeMachine {
-	return {
-		system: process.platform === 'win32' ? 'windows' : 'linux',
-		processor: process.arch === 'arm64' ? 'arm64' : 'x64',
-	};
+export function getOwnPlatform(): NativePlatform {
+	const system = process.platform === 'win32' ? 'windows' : 'linux';
+	const processor = process.arch === 'arm64' ? 'arm64' : 'x64';
+	return `${system}/${processor}`;
 }
 
 function runZig(args: string[]): void {
@@ -119,7 +119,7 @@ function runZig(args: string[]): void {
 	catch (error) {
 		const { code, stderr } = error as NodeJS.ErrnoException & { stderr?: string; };
 		throw new Error(code === 'ENOENT'
-			? `Building for platform native needs Zig (https://ziglang.org), but '${zig}' was not found. Install it or set ${zigVariable} to its path.`
+			? `Building for a native platform needs Zig (https://ziglang.org), but '${zig}' was not found. Install it or set ${zigVariable} to its path.`
 			: getCompileErrorMessage(stderr ?? String(error), getZigVersion(zig)));
 	}
 }

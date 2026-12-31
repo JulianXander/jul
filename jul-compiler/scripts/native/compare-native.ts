@@ -4,7 +4,7 @@ import { join, resolve } from 'path';
 import { pathToFileURL } from 'url';
 import type { ParsedDocuments } from '../../src/checker/checker.js';
 import { readRuntimeSource } from '../../src/cli/build.js';
-import { buildNative, compileC, getOwnMachine } from '../../src/cli/native-build.js';
+import { buildNative, compileC, getOwnPlatform } from '../../src/cli/native-build.js';
 import { errorInfos } from '../../src/compiler-errors.js';
 import { bundle } from '../../src/emitter/js/bundler.js';
 import { createFileSystemHost } from '../../src/project/node-host.js';
@@ -35,7 +35,7 @@ function findDifference(name: string): string | undefined {
 	const entryFilePath = join(programFolder, `${name}.jul`);
 	const outputFolderPath = join(workFolder, name);
 	mkdirSync(outputFolderPath, { recursive: true });
-	const host = createFileSystemHost({ platforms: ['node', 'native'] });
+	const host = createFileSystemHost({ platforms: ['node', getOwnPlatform()] });
 	const documents: ParsedDocuments = {};
 	loadFile(entryFilePath, documents, host);
 	const errors = Object.values(documents).flatMap(({ filePath, checked }) => (checked?.errors ?? [])
@@ -44,8 +44,8 @@ function findDifference(name: string): string | undefined {
 	if (errors.length) {
 		return `Fehler im Code:\n${errors.join('\n')}`;
 	}
-	const machine = getOwnMachine();
-	const native = buildNative(entryFilePath, documents, outputFolderPath, machine);
+	const platform = getOwnPlatform();
+	const native = buildNative(entryFilePath, documents, outputFolderPath, platform);
 	if (native.type === 'errors') {
 		return native.errors.map(({ filePath, message, startRowIndex }) => `${filePath}:${startRowIndex + 1} ${message}`).join('\n');
 	}
@@ -70,7 +70,7 @@ function findDifference(name: string): string | undefined {
 	if (expected !== actual) {
 		return `Node:\n${expected}\nnative:\n${actual}`;
 	}
-	const checked = run(resolve(compileC(outputFolderPath, machine, { checkLeaks: true, isOptimized: false })), []);
+	const checked = run(resolve(compileC(outputFolderPath, platform, { checkLeaks: true, isOptimized: false })), []);
 	return expected === checked
 		? undefined
 		: `Der Speicher stimmt nicht:\n${checked}`;

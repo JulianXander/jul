@@ -3,11 +3,11 @@ import { join, relative, resolve } from 'path';
 import { bundle, BundleError, BundleOptions, readCode, RuntimeSource } from '../emitter/js/bundler.js';
 import { ParsedDocuments } from '../checker/checker.js';
 import { ErrorCode, errorInfos } from '../compiler-errors.js';
-import { hasBuildBlockingError, loadFile, ProjectHost } from '../project/project-loader.js';
+import { getTargetDocuments, hasBuildBlockingError, loadFile, ProjectHost } from '../project/project-loader.js';
 import { createFileSystemHost } from '../project/node-host.js';
-import { changeExtension, isTestFilePath, JsPlatform, Platform } from '../util.js';
+import { changeExtension, isNativePlatform, isTestFilePath, JsPlatform, NativePlatform, Platform } from '../util.js';
 import { executingDirectory, tryCreateDirectory } from '../node-util.js';
-import { type ConfigHost, createConfigHost, type NativeMachine } from './config.js';
+import { type ConfigHost, createConfigHost } from './config.js';
 import { findJulFiles } from './source-files.js';
 import { buildNative } from './native-build.js';
 import { colorize, ConsoleColor, durationSuffix, formatBytes, formatErrors, formatSummary, LiveRenderer } from './console-output.js';
@@ -19,21 +19,28 @@ export const runtimeSourcePath = join(executingDirectory, 'runtime', 'runtime.js
 const bundleFileName = 'bundle.js';
 
 /**
- * Ein Ziel des Builds mit Ausgabeordner, relativ zum Arbeitsverzeichnis aufgelöst.
+ * Ein Ziel des Builds mit Einstieg und Ausgabeordner, relativ zum Arbeitsverzeichnis aufgelöst.
  */
 export type BuildTarget = JsBuildTarget | NativeBuildTarget;
 
-interface JsBuildTarget {
-	platform: JsPlatform;
+interface SharedBuildTarget {
+	entryFilePath: string;
 	outputFolderPath: string;
+}
+
+interface JsBuildTarget extends SharedBuildTarget {
+	platform: JsPlatform;
 	cli: boolean;
 }
 
-interface NativeBuildTarget {
-	platform: 'native';
-	outputFolderPath: string;
-	machine: NativeMachine;
+interface NativeBuildTarget extends SharedBuildTarget {
+	platform: NativePlatform;
 	hasConsole: boolean;
+}
+
+/** Für Ziele aus der Config und aufgelöste: Eine Prüfung von platform allein grenzt das Ziel nicht ein. */
+export function isNativeTarget<T extends { readonly platform: Platform; }>(target: T): target is Extract<T, { readonly platform: NativePlatform; }> {
+	return isNativePlatform(target.platform);
 }
 
 /** Ein Ordner mit einer jul-config.yaml. Die Pfade sind relativ zum Arbeitsverzeichnis aufgelöst. */
@@ -46,7 +53,6 @@ interface ProjectBase {
 
 export interface Program extends ProjectBase {
 	type: 'program';
-	entryFilePath: string;
 	targets: BuildTarget[];
 	checkAssertions: boolean;
 }
@@ -70,7 +76,7 @@ export function getOutputFolderPaths(project: Project): string[] {
 }
 
 /**
- * Prüft ein Programm vom Einstieg aus, eine Bibliothek ganz, ohne *.test.jul.
+ * Prüft ein Programm von den Einstiegen seiner Ziele aus, eine Bibliothek ganz, ohne *.test.jul.
  */
 export function checkProject(
 	project: Project,
@@ -78,7 +84,7 @@ export function checkProject(
 ): void {
 	const renderer = new LiveRenderer();
 	const { hasError, summary, startTime } = project.type === 'program'
-		? loadProject(project, [project.entryFilePath], hints, renderer)
+		? loadProject(project, getEntryFilePaths(project), hints, renderer)
 		: loadProject(
 			project,
 			findJulFiles(project.rootFolder, []).filter(filePath => !isTestFilePath(filePath)),
@@ -91,6 +97,11 @@ export function checkProject(
 	renderer.finish([`${colorize('check finished successfully', ConsoleColor.green)} ${summary} ${durationSuffix(startTime)}`]);
 }
 
+/** Jeder Einstieg einmal */
+function getEntryFilePaths({ targets }: Program): string[] {
+	return [...new Set(targets.map(target => target.entryFilePath))];
+}
+
 function finishFailedCompiling(renderer: LiveRenderer, summary: string, startTime: number): void {
 	renderer.finish([`${colorize('compiling failed', ConsoleColor.lightRed)} ${summary} ${durationSuffix(startTime)}`]);
 	process.exitCode = 1;
@@ -100,7 +111,6 @@ interface LoadedProject {
 	documents: ParsedDocuments;
 	host: ProjectHost & ConfigHost;
 	hasError: boolean;
-	hasProjectError: boolean;
 	summary: string;
 	startTime: number;
 }
@@ -117,7 +127,7 @@ function loadProject(
 ): LoadedProject {
 	const startTime = performance.now();
 	if (project.type === 'program') {
-		renderer.start(project.entryFilePath);
+		renderer.start(entryFilePaths.join(', '));
 	}
 	else {
 		renderer.start(String(entryFilePaths.length), 'library files');
@@ -145,29 +155,49 @@ function loadProject(
 		documents: documents,
 		host: host,
 		hasError: hasError,
-		hasProjectError: notFoundPaths.length > 0,
 		summary: summary,
 		startTime: startTime,
 	};
 }
 
 /**
+ * Warum sich ein Ziel nicht bauen lässt, undefined ohne Grund. Es zählen nur die Dateien, die sein Einstieg erreicht: Ein Fehler in
+ * der Oberfläche für den Browser hält das native Programm nicht auf.
+ * Andere Fehler im Code halten JS nicht auf, das Ergebnis tut an der Fehlerstelle irgendetwas.
+ */
+export function getBuildObstacle(
+	{ entryFilePath, platform }: { readonly entryFilePath: string; readonly platform: Platform; },
+	documents: ParsedDocuments,
+): string | undefined {
+	const targetDocuments = getTargetDocuments(entryFilePath, platform, documents);
+	if (!targetDocuments[entryFilePath]) {
+		return `entry file ${entryFilePath} not found`;
+	}
+	// Zyklischer Import, nicht auflösbarer Import in fremdem Code
+	if (hasBuildBlockingError(targetDocuments)) {
+		return 'an error prevents the build';
+	}
+	// Anders als in JS wird aus einem falschen Typ dort ein falscher Speicherzugriff.
+	return isNativePlatform(platform) && hasErrorIn(targetDocuments)
+		? 'native platforms need code without errors'
+		: undefined;
+}
+
+function hasErrorIn(documents: ParsedDocuments): boolean {
+	return Object.values(documents).some(document =>
+		(document.checked?.errors ?? document.syntax.errors).some(error => errorInfos[error.code].severity === 'error'));
+}
+
+/**
  * Prüft das Programm einmal und baut dann jedes Ziel in seinen Ausgabeordner.
  */
 export function buildProgram(program: Program, hints: boolean): void {
-	const { entryFilePath, targets, checkAssertions } = program;
+	const { targets, checkAssertions } = program;
 	targets.forEach(target => {
 		rmSync(target.outputFolderPath, { recursive: true, force: true });
 	});
 	const renderer = new LiveRenderer();
-	const { documents, host, hasError, hasProjectError, summary, startTime } = loadProject(program, [entryFilePath], hints, renderer);
-	// Fehler im Code halten den Build nicht auf, das Ergebnis tut an der Fehlerstelle irgendetwas.
-	// Projektfehler schon: Ohne Einstieg gibt es nichts zu bauen. Ebenso Fehler mit blocksBuild
-	// (zyklischer Import, nicht auflösbarer Import in fremdem Code).
-	if (hasProjectError || hasBuildBlockingError(documents)) {
-		finishFailedCompiling(renderer, summary, startTime);
-		return;
-	}
+	const { documents, host, hasError, summary, startTime } = loadProject(program, getEntryFilePaths(program), hints, renderer);
 
 	//#region build targets
 	// Pfad und Größe je Bundle, damit ein unerwartet großes Bundle (z.B. ein versehentlich
@@ -175,14 +205,14 @@ export function buildProgram(program: Program, hints: boolean): void {
 	const outputLines: string[] = [];
 	const runtime = readRuntimeSource(runtimeSourcePath);
 	for (const target of targets) {
-		if (target.platform === 'native' && hasError) {
-			// Anders als in JS wird aus einem falschen Typ dort ein falscher Speicherzugriff.
-			outputLines.push(`${relative(process.cwd(), target.outputFolderPath)}  ${colorize('not built, platform native needs code without errors', ConsoleColor.lightRed)}`);
+		const obstacle = getBuildObstacle(target, documents);
+		if (obstacle) {
+			outputLines.push(`${relative(process.cwd(), target.outputFolderPath)}  ${colorize(`not built, ${obstacle}`, ConsoleColor.lightRed)}`);
 			continue;
 		}
-		const outputPath = target.platform === 'native'
-			? buildNativeTarget(target, entryFilePath, documents, host, checkAssertions, renderer)
-			: buildJsTarget(target, entryFilePath, documents, host, checkAssertions, runtime, renderer);
+		const outputPath = isNativeTarget(target)
+			? buildNativeTarget(target, documents, host, checkAssertions, renderer)
+			: buildJsTarget(target, documents, host, checkAssertions, runtime, renderer);
 		if (!outputPath) {
 			renderer.finish([`${colorize('build failed', ConsoleColor.lightRed)} ${summary} ${durationSuffix(startTime)}`]);
 			process.exitCode = 1;
@@ -193,9 +223,12 @@ export function buildProgram(program: Program, hints: boolean): void {
 	if (hasError) {
 		process.exitCode = 1;
 	}
+	const failedMessage = targets.every(target => getBuildObstacle(target, documents))
+		? 'compiling failed'
+		: 'build finished with errors';
 	renderer.finish([
 		`${hasError
-			? colorize('build finished with errors', ConsoleColor.lightRed)
+			? colorize(failedMessage, ConsoleColor.lightRed)
 			: colorize('build finished successfully', ConsoleColor.green)} ${summary} ${durationSuffix(startTime)}`,
 		...outputLines,
 	]);
@@ -215,14 +248,13 @@ export function getPlatforms(targets: readonly LibraryTarget[]): Platform[] {
  */
 function buildJsTarget(
 	target: JsBuildTarget,
-	entryFilePath: string,
 	documents: ParsedDocuments,
 	host: ProjectHost,
 	checkAssertions: boolean,
 	runtime: BundleOptions['runtime'],
 	renderer: LiveRenderer,
 ): string | undefined {
-	const { outputFolderPath, platform, cli } = target;
+	const { entryFilePath, outputFolderPath, platform, cli } = target;
 	renderer.startStep(`bundling ${relative(process.cwd(), outputFolderPath)}`);
 	const bundlePath = join(resolve(outputFolderPath), bundleFileName);
 	const result = bundle({
@@ -254,8 +286,7 @@ function buildJsTarget(
 
 /** Der Pfad des Programms, undefined, wenn sich das Projekt für native nicht übersetzen lässt (die Fehler sind dann ausgegeben). */
 function buildNativeTarget(
-	{ outputFolderPath, machine, hasConsole }: NativeBuildTarget,
-	entryFilePath: string,
+	{ entryFilePath, outputFolderPath, platform, hasConsole }: NativeBuildTarget,
 	documents: ParsedDocuments,
 	host: ProjectHost & ConfigHost,
 	checkAssertions: boolean,
@@ -265,7 +296,7 @@ function buildNativeTarget(
 	const getAssertSource = checkAssertions
 		? (filePath: string): string => readCode(host, filePath)
 		: undefined;
-	const result = buildNative(entryFilePath, documents, outputFolderPath, machine, getAssertSource, host.nativeLibraries, hasConsole);
+	const result = buildNative(entryFilePath, documents, outputFolderPath, platform, getAssertSource, host.nativeLibraries, hasConsole);
 	if (result.type === 'errors') {
 		renderer.finishStep('failed');
 		renderer.log(formatBundleErrors(result.errors, host));

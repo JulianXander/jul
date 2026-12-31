@@ -1747,16 +1747,16 @@ const here = new URL('.', import.meta.url);    // Fehler
 
 Gemeldet wird der Fehler beim Build, der dann abbricht.
 
-### JUL3187 — TypeScript oder JavaScript bei native {#jul3187}
+### JUL3187 — TypeScript oder JavaScript bei einem nativen Ziel {#jul3187}
 
 `semantic` · `error` · `A .ts file is not available for platform native`
 
 Eine `.jul`-Datei importiert eine `.ts`- oder `.js`-Datei, unter `targets` in der `jul-config.yaml` steht
-aber auch `native`. Dort gibt es kein JavaScript. `.jul`, `.json` und `.yaml` lassen sich für jedes Ziel
+aber auch ein natives wie `linux/arm64`. Dort gibt es kein JavaScript. `.jul`, `.json` und `.yaml` lassen sich für jedes Ziel
 importieren.
 
 ```jul
-(nowMs) = import(§./native-util.ts§)    # Fehler bei platform: native
+(nowMs) = import(§./native-util.ts§)    # Fehler bei platform: linux/arm64
 ```
 
 Eine Funktion für alle Ziele nennt ihren Typ mit `native`, siehe [Eine Implementierung je
@@ -1784,15 +1784,15 @@ Richtig ist `export function nowMs(): bigint { return BigInt(Date.now()); }`.
 Eine Funktion mit `->` braucht `@pure` im JSDoc, sonst gilt sie als unrein. In einer `.js`-Datei haben Parameter und
 Rückgabewert den Typ `Any`.
 
-### JUL3189 — Nicht unterstützt bei native {#jul3189}
+### JUL3189 — Nicht unterstützt bei nativen Zielen {#jul3189}
 
 `semantic` · `error` · `The core library function 'toLowerCase' is not supported for platform native yet.`
 
-Das Programm verwendet etwas, das es für `platform: native` noch nicht gibt. Die Meldung kommt beim Bauen mit
+Das Programm verwendet etwas, das es für native Ziele noch nicht gibt. Die Meldung kommt beim Bauen mit
 `jul`, nicht im Editor und nicht bei `jul check`. Code, den das Programm nicht erreicht, wird nicht gemeldet.
 
 ```jul
-name = toLowerCase(§JUL§)    # Fehler beim Bauen für platform: native
+name = toLowerCase(§JUL§)    # Fehler beim Bauen für platform: linux/arm64
 log(name)
 ```
 
@@ -1811,7 +1811,7 @@ keine [Bibliothek](handbook#bibliotheken): Er hat keine eigene `jul-config.yaml`
 
 `semantic` · `error` · `Library '…' is not available for platform …`
 
-Unter `targets` in der `jul-config.yaml` steht eine Plattform, die `platforms` der [Bibliothek](handbook#bibliotheken) nicht nennt.
+Unter `targets` in der `jul-config.yaml` steht eine Plattform, die `platforms` der [Bibliothek](handbook#bibliotheken) weder selbst noch mit einer Oberkategorie nennt.
 Bei `jul test` zählen nur die Ziele, nicht `node`, wo die Tests laufen.
 
 ```jul
