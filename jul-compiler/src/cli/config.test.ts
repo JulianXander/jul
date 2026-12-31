@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { join } from 'path';
 import { Library } from '../project/project-loader.js';
 import { allPlatforms, Platform, platformCategories } from '../util.js';
-import { createConfigHost, isLibraryConfiguration, parseConfig, TargetConfiguration } from './config.js';
+import { createConfigHost, createWorkspaceConfigHost, isLibraryConfiguration, parseConfig, TargetConfiguration } from './config.js';
 import configSchema from './jul-config-schema.json' with { type: 'json' };
 
 const nodeTarget = 'targets:\n  - platform: node\n    outputFolder: out';
@@ -47,6 +47,13 @@ describe('Config', () => {
 		it('config-target-without-any-entry-is-rejected', () => {
 			expect(() => parseConfig(nodeTarget)).to.throw('Target 1 (node) has no entryFilePath, and the configuration has none for all targets');
 			expect(() => parseConfig('targets:\n  - platform: node\n    entryFilePath: main.jul\n    outputFolder: out/a\n  - platform: browser\n    outputFolder: out/b')).to.throw('Target 2 (browser)');
+		});
+		it('config-target-entry-in-folder-of-other-platform-is-rejected', () => {
+			const parseEntry = (platform: string, entry: string) => parseConfig(`entryFilePath: ${entry}\ntargets:\n  - platform: ${platform}\n    outputFolder: out`);
+			expect(() => parseEntry('browser', 'native/main.jul')).to.throw('Target 1 (browser) can not use native/main.jul as entryFilePath, that folder is only for platform native.');
+			expect(() => parseEntry('linux/x64', './linux/arm64/main.jul')).to.throw('that folder is only for platform linux/arm64');
+			expect(() => parseEntry('linux/arm64', 'native/main.jul')).not.to.throw();
+			expect(() => parseEntry('browser', 'src/native/main.jul')).not.to.throw();
 		});
 		it('config-target-entry-other-extension-is-rejected', () => {
 			expect(() => parseConfig(`${nodeTarget}\n    entryFilePath: main.ts`)).to.throw('/targets/0/entryFilePath must match pattern');
@@ -234,6 +241,37 @@ describe('Config', () => {
 			expect(getPlatforms('linux')).to.deep.equal(['linux/arm64']);
 			expect(getPlatforms('windows/arm64, js')).to.deep.equal(['browser']);
 		});
+		it('Ein Zielordner neben der Config gilt nur für seine Plattformen', () => {
+			const { platforms, folderPlatforms } = createHost({ 'game/jul-config.yaml': program }, 'game/jul-config.yaml', ['browser', 'linux/arm64', 'windows/x64']);
+			expect(platforms(join('game/browser/main.jul'))).to.deep.equal(['browser']);
+			expect(platforms(join('game/js/ui/main.jul'))).to.deep.equal(['browser']);
+			expect(platforms(join('game/native/main.jul'))).to.deep.equal(['linux/arm64', 'windows/x64']);
+			expect(platforms(join('game/linux/main.jul'))).to.deep.equal(['linux/arm64']);
+			expect(platforms(join('game/windows/x64/main.jul'))).to.deep.equal(['windows/x64']);
+			expect(platforms(join('game/windows/arm64/main.jul'))).to.deep.equal([]);
+			expect(platforms(join('game/node/main.jul'))).to.deep.equal([]);
+			expect(folderPlatforms(join('game/windows/ui/main.jul'))).to.deep.equal(['windows/x64', 'windows/arm64']);
+		});
+		it('Andere Ordner sind keine Zielordner', () => {
+			const { platforms, folderPlatforms } = createHost({ 'game/jul-config.yaml': program }, 'game/jul-config.yaml', ['browser', 'linux/arm64']);
+			for (const file of ['main.jul', 'native.jul', 'src/native/main.jul', 'arm64/main.jul', 'constructor/main.jul', 'Native/main.jul']) {
+				expect(platforms(join('game', file)), file).to.deep.equal(['browser', 'linux/arm64']);
+				expect(folderPlatforms(join('game', file)), file).to.equal(undefined);
+			}
+		});
+		it('Ein Zielordner einer Bibliothek steht neben ihrer Config', () => {
+			const { platforms } = createHost({
+				'game/jul-config.yaml': program,
+				'window/jul-config.yaml': 'platforms: [all]',
+			}, 'game/jul-config.yaml', ['browser', 'linux/arm64']);
+			expect(platforms(join('window/native/window.jul'))).to.deep.equal(['linux/arm64']);
+			expect(platforms(join('window/window.jul'))).to.deep.equal(['browser', 'linux/arm64']);
+		});
+		it('Unter jul test kommt node auch zu den Zielordnern dazu', () => {
+			const { platforms, folderPlatforms } = createHost({ 'game/jul-config.yaml': program }, 'game/jul-config.yaml', ['browser', 'linux/arm64'], 'node');
+			expect(platforms(join('game/native/main.jul'))).to.deep.equal(['linux/arm64', 'node']);
+			expect(folderPlatforms(join('game/browser/main.jul'))).to.deep.equal(['browser', 'node']);
+		});
 		it('C-Bibliotheken gelten für die .c-Dateien neben der Config, die sie nennt', () => {
 			const { nativeLibraries } = createHost({
 				'game/jul-config.yaml': program,
@@ -261,6 +299,33 @@ describe('Config', () => {
 		it('Läuft jul in der Bibliothek selbst, gelten alle Ziele des Laufs', () => {
 			const { platforms } = createHost({ 'window/jul-config.yaml': 'platforms: [native]' }, 'window/jul-config.yaml', ['linux/arm64', 'node']);
 			expect(platforms(join('window/window.jul'))).to.deep.equal(['linux/arm64', 'node']);
+		});
+
+		describe('Language Server', () => {
+			it('Für jede Datei gelten die Ziele der nächsten Config, im Zielordner nur dessen', () => {
+				const configs = new Map([
+					[join('game/jul-config.yaml'), 'entryFilePath: main.jul\ntargets:\n  - platform: browser\n    outputFolder: a\n  - platform: linux/x64\n    outputFolder: b'],
+					[join('window/jul-config.yaml'), 'platforms: [native]'],
+				]);
+				const { platforms, folderPlatforms } = createWorkspaceConfigHost(filePath => configs.get(filePath));
+				expect(platforms(join('game/src/main.jul'))).to.deep.equal(['browser', 'linux/x64']);
+				expect(platforms(join('game/native/main.jul'))).to.deep.equal(['linux/x64']);
+				expect(folderPlatforms(join('game/browser/main.jul'))).to.deep.equal(['browser']);
+				expect(platforms(join('window/window.jul'))).to.deep.equal(['linux/x64', 'linux/arm64', 'windows/x64', 'windows/arm64']);
+				expect(platforms(join('other/main.jul'))).to.deep.equal([]);
+			});
+			it('Jede Config wird einmal gelesen, auch eine fehlende', () => {
+				const readPaths: string[] = [];
+				const { platforms, folderPlatforms, libraries } = createWorkspaceConfigHost(filePath => {
+					readPaths.push(filePath);
+					return filePath === join('game/jul-config.yaml') ? program : undefined;
+				});
+				platforms(join('game/src/a.jul'));
+				platforms(join('game/src/b.jul'));
+				folderPlatforms(join('game/src/b.jul'));
+				libraries(join('game/src/b.jul'));
+				expect(readPaths).to.deep.equal([join('game/src/jul-config.yaml'), join('game/jul-config.yaml')]);
+			});
 		});
 		//#endregion Config einer Datei
 	});

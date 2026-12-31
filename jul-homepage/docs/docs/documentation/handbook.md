@@ -888,6 +888,22 @@ targets:
     entryFilePath: src/device.jul
     outputFolder: out/device
 ```
+#### Zielordner
+Ein Ordner direkt neben der `jul-config.yaml`, der wie eine Plattform oder eine Oberkategorie heißt (`browser`, `js`, `native`,
+`linux`, `linux/arm64`, …), gilt mit allem darin nur für diese Plattformen. Alle anderen Dateien gelten für jedes Ziel:
+```
+jul-config.yaml
+game-logic.jul       für alle Ziele
+browser/main.jul     nur für browser
+native/main.jul      für linux/… und windows/…
+```
+Eine Datei importiert nur, was es für alle ihre Ziele gibt: `browser/main.jul` kann `game-logic.jul` importieren, umgekehrt ist es ein
+Fehler ([JUL3192](error-codes#jul3192)). Auch `entryFilePath` darf nicht in den Ordner einer anderen Plattform zeigen. In einer
+[Bibliothek](#bibliotheken) gibt es Zielordner genauso, neben ihrer `jul-config.yaml`.
+
+Die Tests eines Zielordners laufen wie alle unter Node.js.
+
+#### Plattformen
 `platform` ist `node` (läuft mit Node.js) oder `browser` (läuft in einer Webseite, eingebunden mit
 `<script>`). `cli: true` gibt es nur bei `node`: Das Bundle beginnt dann mit einem Shebang und ist
 ausführbar. Jeder Build leert die Ausgabeordner vorher, deshalb dürfen die Ausgabeordner zweier Ziele

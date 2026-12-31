@@ -1,10 +1,10 @@
 import { Ajv, ErrorObject } from 'ajv';
 import { load } from 'js-yaml';
-import { dirname, join, resolve, sep } from 'path';
+import { dirname, join, relative, resolve, sep } from 'path';
 import configSchema from './jul-config-schema.json' with { type: 'json' };
 import { isFile, readTextFile } from '../node-util.js';
 import type { Library, ProjectHost } from '../project/project-loader.js';
-import { expandPlatforms, type JsPlatform, type NativePlatform, type Platform, type PlatformCategory } from '../util.js';
+import { expandPlatforms, type JsPlatform, formatPlatforms, isPlatformName, type NativePlatform, type Platform, type PlatformCategory } from '../util.js';
 
 export const configFileName = 'jul-config.yaml';
 
@@ -104,6 +104,12 @@ export function parseConfig(configYaml: string): JulCompilerConfiguration {
 	if (missingEntryIndex !== -1) {
 		throw new Error(`Target ${missingEntryIndex + 1} (${config.targets[missingEntryIndex]!.platform}) has no entryFilePath, and the configuration has none for all targets.`);
 	}
+	config.targets.forEach(({ platform, entryFilePath = config.entryFilePath! }, index) => {
+		const folderPlatforms = getFolderPlatforms('.', entryFilePath);
+		if (folderPlatforms && !folderPlatforms.includes(platform)) {
+			throw new Error(`Target ${index + 1} (${platform}) can not use ${entryFilePath} as entryFilePath, that folder is only for platform ${formatPlatforms(folderPlatforms)}.`);
+		}
+	});
 	const conflict = findOutputFolderConflict(config.targets.map(target => target.outputFolder));
 	if (conflict) {
 		throw new Error(`Output folders ${conflict[0]} and ${conflict[1]} of two targets must neither be the same nor contain each other. Building one target would delete the output of the other.`);
@@ -155,6 +161,17 @@ function findOutputFolderConflict(outputFolders: string[]): [string, string] | u
 function containsFolder(outer: string, inner: string): boolean {
 	return inner === outer
 		|| inner.startsWith(outer.endsWith(sep) ? outer : outer + sep);
+}
+
+/**
+ * Die Plattformen des Zielordners, in dem die Datei liegt: ein Ordner direkt neben der Config, der wie eine Plattform oder
+ * Oberkategorie heißt (native/, linux/arm64/). Undefined außerhalb, die Datei gilt dann für alle Ziele. Der Ort entscheidet und
+ * nicht der Importeur, sonst hinge die Prüfung einer Datei davon ab, wer sie zuerst lädt.
+ */
+function getFolderPlatforms(configFolder: string, filePath: string): Platform[] | undefined {
+	const [folder, subfolder] = dirname(relative(configFolder, filePath)).split(sep);
+	const name = [`${folder}/${subfolder}`, folder!].find(isPlatformName);
+	return name && expandPlatforms([name]);
 }
 
 //#region Config einer Datei
@@ -213,14 +230,8 @@ function findUpward<T>(startFolder: string, find: (folder: string) => T | undefi
 }
 
 /**
- * Die nächste jul-config.yaml über der Datei. Liest jedes Mal neu, damit im Language Server eine Änderung sofort gilt.
- */
-const readNearestConfig: ConfigLookup = filePath =>
-	findUpward(dirname(filePath), folder => readConfigFile(join(folder, configFileName), readConfigText));
-
-/**
- * Wie readNearestConfig, für einen einzelnen Lauf der CLI: Jede Config wird einmal gelesen, und im Ordner von
- * projectConfigFilePath gilt diese Datei, auch wenn sie anders heißt (--config).
+ * Die nächste jul-config.yaml über der Datei. Jede Config wird einmal gelesen. Im Ordner von projectConfigFilePath gilt
+ * diese Datei, auch wenn sie anders heißt (--config).
  */
 function createConfigLookup(projectConfigFilePath: string | undefined, readText: ConfigReader): ConfigLookup {
 	const projectFolder = projectConfigFilePath === undefined
@@ -273,7 +284,7 @@ function getLibrary(folder: string, lookup: ConfigLookup): Library {
 }
 
 /** Was ein Lauf der CLI je Datei aus der Konfiguration braucht */
-export interface ConfigHost extends Pick<ProjectHost, 'platforms' | 'libraries'> {
+export interface ConfigHost extends Pick<ProjectHost, 'platforms' | 'folderPlatforms' | 'libraries'> {
 	/** Die C-Bibliotheken, die eine .c-Datei braucht */
 	nativeLibraries(filePath: string): readonly string[];
 }
@@ -301,19 +312,29 @@ export function createConfigHost(
 	const platforms = testPlatform && !targetPlatforms.includes(testPlatform)
 		? [...targetPlatforms, testPlatform]
 		: targetPlatforms;
+	/** Ohne Rücksicht auf den Zielordner */
+	const getProjectPlatforms = (filePath: string): readonly Platform[] => {
+		const configFile = lookup(filePath);
+		// Läuft jul in der Bibliothek selbst, gelten alle.
+		if (!configFile
+			|| configFile.filePath === projectConfigFilePath
+			|| configFile.content.type !== 'config'
+			|| !isLibraryConfiguration(configFile.content.config)) {
+			return platforms;
+		}
+		const libraryPlatforms = expandPlatforms(configFile.content.config.platforms);
+		return platforms.filter(platform => libraryPlatforms.includes(platform));
+	};
+	const folderPlatforms = (filePath: string): readonly Platform[] | undefined => {
+		const found = findFolderPlatforms(filePath, lookup);
+		// Auch die Tests eines Zielordners laufen unter node.
+		return found && testPlatform && !found.includes(testPlatform)
+			? [...found, testPlatform]
+			: found;
+	};
 	return {
-		platforms: filePath => {
-			const configFile = lookup(filePath);
-			// Läuft jul in der Bibliothek selbst, gelten alle.
-			if (!configFile
-				|| configFile.filePath === projectConfigFilePath
-				|| configFile.content.type !== 'config'
-				|| !isLibraryConfiguration(configFile.content.config)) {
-				return platforms;
-			}
-			const libraryPlatforms = expandPlatforms(configFile.content.config.platforms);
-			return platforms.filter(platform => libraryPlatforms.includes(platform));
-		},
+		platforms: filePath => restrictToFolder(getProjectPlatforms(filePath), folderPlatforms(filePath)),
+		folderPlatforms: folderPlatforms,
 		libraries: filePath => {
 			const libraries = getLibraries(filePath, lookup);
 			return testPlatform
@@ -329,6 +350,17 @@ export function createConfigHost(
 	};
 }
 
+function findFolderPlatforms(filePath: string, lookup: ConfigLookup): Platform[] | undefined {
+	const configFile = lookup(filePath);
+	return configFile && getFolderPlatforms(dirname(configFile.filePath), filePath);
+}
+
+function restrictToFolder(platforms: readonly Platform[], folderPlatforms: readonly Platform[] | undefined): readonly Platform[] {
+	return folderPlatforms
+		? platforms.filter(platform => folderPlatforms.includes(platform))
+		: platforms;
+}
+
 function addPlatform(library: Library, platform: Platform): Library {
 	return library.type === 'library' && !library.platforms.includes(platform)
 		? { ...library, platforms: [...library.platforms, platform] }
@@ -336,24 +368,30 @@ function addPlatform(library: Library, platform: Platform): Library {
 }
 
 /**
- * Die Plattformen der nächsten jul-config.yaml, je einmal: die der Ziele, bei einer Bibliothek die, für die es sie gibt. Ohne Config
- * oder bei einer ungültigen keine: Ohne Ziel wird nichts gebaut, also auch nichts aufgelöst.
+ * Was der Loader im Language Server aus der Konfiguration braucht: Für jede Datei gilt die nächste jul-config.yaml mit ihren Zielen.
+ * Jede Config wird einmal gelesen, nach einer Änderung braucht es einen neuen Host.
  */
-export function readPlatforms(filePath: string): Platform[] {
-	const content = readNearestConfig(filePath)?.content;
-	if (content?.type !== 'config') {
-		return [];
-	}
-	return isLibraryConfiguration(content.config)
-		? expandPlatforms(content.config.platforms)
-		: [...new Set(content.config.targets.map(target => target.platform))];
-}
-
-/**
- * Die Bibliotheken, die eine Datei nach der nächsten jul-config.yaml importieren kann.
- */
-export function readLibraries(filePath: string): ReadonlyMap<string, Library> {
-	return getLibraries(filePath, readNearestConfig);
+export function createWorkspaceConfigHost(
+	/** Für Tests ohne Dateisystem */
+	readText: ConfigReader = readConfigText,
+): Pick<ProjectHost, 'platforms' | 'folderPlatforms' | 'libraries'> {
+	const lookup = createConfigLookup(undefined, readText);
+	const folderPlatforms = (filePath: string): Platform[] | undefined => findFolderPlatforms(filePath, lookup);
+	return {
+		// Ohne Config oder bei einer ungültigen keine: Ohne Ziel wird nichts gebaut, also auch nichts aufgelöst.
+		platforms: filePath => {
+			const content = lookup(filePath)?.content;
+			if (content?.type !== 'config') {
+				return [];
+			}
+			const platforms = isLibraryConfiguration(content.config)
+				? expandPlatforms(content.config.platforms)
+				: [...new Set(content.config.targets.map(target => target.platform))];
+			return restrictToFolder(platforms, folderPlatforms(filePath));
+		},
+		folderPlatforms: folderPlatforms,
+		libraries: filePath => getLibraries(filePath, lookup),
+	};
 }
 
 //#endregion Config einer Datei

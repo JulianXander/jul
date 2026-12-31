@@ -1152,3 +1152,7 @@
 2026-12-31 08:03:46	e8ecd103+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1985.53	2057.73	2057.73	Plattformen browser, node, linux/arm64 usw. mit Oberkategorien
 2026-12-31 08:03:46	e8ecd103+	-	ADV-DEV-56627	yugioh	parse	10	125.91	130.34	130.34	Plattformen browser, node, linux/arm64 usw. mit Oberkategorien
 2026-12-31 08:03:46	e8ecd103+	-	ADV-DEV-56627	yugioh	emit	10	127.93	133.06	133.06	Plattformen browser, node, linux/arm64 usw. mit Oberkategorien
+2026-12-31 08:31:57	3b331087+	-	ADV-DEV-56627	yugioh	parse+check	1	31117.54	31117.54	31117.54	Zielordner, Einstieg je Ziel
+2026-12-31 08:31:57	3b331087+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1866.97	2009.19	2009.19	Zielordner, Einstieg je Ziel
+2026-12-31 08:31:57	3b331087+	-	ADV-DEV-56627	yugioh	parse	10	126.86	162.95	162.95	Zielordner, Einstieg je Ziel
+2026-12-31 08:31:57	3b331087+	-	ADV-DEV-56627	yugioh	emit	10	121.14	134.37	134.37	Zielordner, Einstieg je Ziel

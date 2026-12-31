@@ -256,7 +256,12 @@ export function expandPlatforms(names: readonly (Platform | PlatformCategory)[])
 			: [name]))];
 }
 
-function isPlatformCategory(name: Platform | PlatformCategory): name is PlatformCategory {
+export function isPlatformName(name: string): name is Platform | PlatformCategory {
+	return isPlatformCategory(name)
+		|| allPlatforms.some(platform => platform === name);
+}
+
+function isPlatformCategory(name: string): name is PlatformCategory {
 	return Object.hasOwn(platformCategories, name);
 }
 

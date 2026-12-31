@@ -1,11 +1,11 @@
 import { getTypeInfo } from '../checker/check-result.js';
 import { typeToString } from '../checker/type-algebra.js';
 import { expect } from 'chai';
-import { join, resolve } from 'path';
+import { dirname, join, relative, resolve } from 'path';
 import { ParsedDocuments } from '../checker/checker.js';
 import { CompilerError, ErrorCode } from '../compiler-errors.js';
 import { createInMemoryHost, hasBuildBlockingError, Library, loadFile, ProjectHost, recheckFile } from './project-loader.js';
-import { Platform } from '../util.js';
+import { allPlatforms, Platform } from '../util.js';
 import { ParsedFile } from '../syntax-tree.js';
 import { reportAtCaller } from '../test-util.js';
 
@@ -30,6 +30,7 @@ function createCountingHost(files: { [fileName: string]: string; }): { host: Pro
 			},
 			fileExists: inMemoryHost.fileExists,
 			platforms: inMemoryHost.platforms,
+			folderPlatforms: inMemoryHost.folderPlatforms,
 			libraries: inMemoryHost.libraries,
 		},
 		readCounts: readCounts,
@@ -862,6 +863,70 @@ describe('project-loader', () => {
 		it('Eine Bibliothek, die es nicht für jedes Ziel gibt: Fehler am Import, die Typen bleiben', () => {
 			expectLibraryErrors('(width) = import(§window:size.jul§)\na: 640 = width', { window: windowLibrary }, ['browser', 'node'], [
 				{ code: ErrorCode.libraryNotAvailable, message: 'Library \'window\' is not available for platform browser' },
+			]);
+		});
+	});
+
+	describe('Zielordner', () => {
+		const nativePlatforms: Platform[] = ['linux/arm64', 'windows/x64'];
+		const folders: { [folder: string]: Platform[]; } = { browser: ['browser'], native: nativePlatforms, 'window/native': nativePlatforms };
+		const targets: Platform[] = ['browser', 'linux/arm64'];
+		const expectFolderErrors = reportAtCaller((
+			files: { [fileName: string]: string; },
+			errors: { file: string; code: ErrorCode; message: string; }[],
+			entry: string = 'main.jul',
+		) => {
+			const getFolderPlatforms = (filePath: string) =>
+				Object.entries(folders).find(([folder]) => dirname(filePath) === path(folder))?.[1];
+			const documents: ParsedDocuments = {};
+			loadFile(path(entry), documents, {
+				...createInMemoryHost(
+					Object.fromEntries(Object.entries(files).map(([fileName, code]) => [path(fileName), code])),
+					{ libraries: () => new Map([['window', { type: 'library', folder: path('window'), platforms: allPlatforms }]]) }),
+				platforms: filePath => targets.filter(platform => getFolderPlatforms(filePath)?.includes(platform) ?? true),
+				folderPlatforms: getFolderPlatforms,
+			});
+			expect(Object.values(documents).flatMap(document => document.checked!.errors.map(error => ({
+				file: relative(path(''), document.filePath).replaceAll('\\', '/'),
+				code: error.code,
+				message: error.message,
+			})))).to.deep.equal(errors);
+		});
+		const notAvailable = (file: string, importPath: string, platforms: string) =>
+			({ file: file, code: ErrorCode.fileNotAvailable, message: `File '${importPath}' is not available for platform ${platforms}` });
+
+		it('Gemeinsamer Code kann nicht aus einem Zielordner importieren, die Typen bleiben', () => {
+			expectFolderErrors({ 'main.jul': '(a) = import(§./native/view.jul§)\nb: 1 = a', 'native/view.jul': 'a = 1' }, [
+				notAvailable('main.jul', './native/view.jul', 'browser'),
+			]);
+		});
+		it('Ein Zielordner kann Gemeinsames und Eigenes importieren', () => {
+			expectFolderErrors({
+				'native/main.jul': '(a) = import(§../logic.jul§)\n(b) = import(§./view.jul§)\nc = [a b]',
+				'native/view.jul': 'b = 1',
+				'logic.jul': 'a = 1',
+			}, [], 'native/main.jul');
+		});
+		it('Ein Zielordner kann nicht aus einem anderen importieren', () => {
+			expectFolderErrors({ 'browser/main.jul': '(a) = import(§../native/view.jul§)\nb = a', 'native/view.jul': 'a = 1' }, [
+				notAvailable('browser/main.jul', '../native/view.jul', 'browser'),
+			], 'browser/main.jul');
+		});
+		it('Eine .ts-Datei im Ordner browser ist für native kein Fehler', () => {
+			expectFolderErrors({ 'browser/main.jul': '(a) = import(§./dom.ts§)\nb = a', 'browser/dom.ts': 'export const a = 1;' }, [], 'browser/main.jul');
+		});
+		it('Auch eine .ts-Datei importiert nur, was es für alle ihre Ziele gibt', () => {
+			expectFolderErrors({
+				'browser/main.jul': '(a) = import(§./dom.ts§)\nb = a',
+				'browser/dom.ts': 'import { c } from \'../native/c.js\';\nexport const a: number = 1;',
+				'native/c.ts': 'export const c = 1;',
+			}, [
+				notAvailable('browser/dom.ts', '../native/c.js', 'browser'),
+			], 'browser/main.jul');
+		});
+		it('Auch Bibliotheken haben Zielordner', () => {
+			expectFolderErrors({ 'main.jul': '(a) = import(§window:native/view.jul§)\nb = a', 'window/native/view.jul': 'a = 1' }, [
+				notAvailable('main.jul', 'window:native/view.jul', 'browser'),
 			]);
 		});
 	});

@@ -1,6 +1,6 @@
 # Code je Ziel: Plattformen und Zielordner
 
-Angelegt am 30.12.2026. **Stand:** Entschieden, Schritt 1 und 2 sind umgesetzt.
+Angelegt am 30.12.2026. **Stand:** Entschieden, Schritt 1 bis 3 sind umgesetzt.
 
 Anlass ist Tic-Tac-Toe: eine Spiellogik, zwei Oberflächen (DOM im Browser, `window` in nativen Programmen). Heute sind das zwei Projekte mit je
 einer `jul-config.yaml`, weil eine Config genau einen Einstieg hat und jede Datei für alle Ziele geprüft wird. `native(Typ)` hilft nur, wo eine
@@ -30,12 +30,15 @@ einzelne Funktion je Ziel anders ist und ihre Fassung in TypeScript oder C steht
   der Editor kennt beim Öffnen keinen Importeur.
 - **Eine Datei importiert nur, was es für alle ihre Ziele gibt.** Das ist die Regel, die für Bibliotheken schon gilt (JUL3191). Gemeinsamer
   Code eines Projekts für Browser und Windows kann also weder aus `browser` noch aus `native` importieren, und diese beiden nicht voneinander.
+- **Bibliotheken haben dieselben Zielordner,** neben ihrer eigenen Config.
+- **Ein Zielordner ohne passendes Ziel bleibt ohne Meldung.** Ein Import daraus ist ohnehin ein Fehler.
 
 ### Einstieg je Ziel
 
 - **Ein Ziel kann `entryFilePath` nennen,** sonst gilt der gemeinsame Einstieg der Config. Fehlt beides, ist die Config ungültig.
 - Löst „Mehrere Einstiege bleiben mehrere Configs“ ab (`entscheidungen.md`, „Ziele in der Config“). Das bleibt der Weg für verschiedene Programme.
   Hier ist es dasselbe Programm je Ziel.
+- **Ein Einstieg im Ordner einer anderen Plattform ist ein Fehler in der Config.**
 
 ```yaml
 targets:
@@ -75,12 +78,12 @@ targets:
 2. **Einstieg je Ziel (erledigt).** Geladen und geprüft werden alle Einstiege in einem Lauf, gebaut wird jedes Ziel von seinem Einstieg aus.
    - Fehler halten ein Ziel nur auf, wenn sie in einer Datei stehen, die sein Einstieg erreicht. Sonst verhindert ein Fehler in der
      Browser-Oberfläche den nativen Build. Das gilt auch für Fehler mit `blocksBuild`.
-3. **Zielordner.** Die Plattformen einer Datei sind die der Config, geschnitten mit denen ihres Zielordners. Die Regel steht an einer Stelle in
+3. **Zielordner (erledigt, JUL3192).** Die Plattformen einer Datei sind die der Config, geschnitten mit denen ihres Zielordners. Die Regel steht an einer Stelle in
    `config.ts`, die CLI (`createConfigHost`) und der Language Server (`readPlatforms`) verwenden sie beide.
    - Der Loader vergleicht bei jedem Import die Plattformen beider Dateien, in `.jul` und in `.ts`/`.js`. Dafür kommt ein neuer Fehlercode mit
      Abschnitt in `error-codes.md`.
    - Unter `jul test` kommt `node` zu jeder Datei dazu, auch in `browser` und `native`. Ihre reinen Teile laufen dort wie heute die Tests in `device`.
-     Der Vergleich beim Import nimmt nur die Ziele, nicht die Testumgebung.
+     Auch der Vergleich beim Import lässt `node` dort durch, wie bei Bibliotheken.
 4. **Tic-Tac-Toe auf eine Config bringen:** `browser/` (heute `tic-tac-toe.jul`, `dom.ts`, `index.html`), `native/` (heute `device`), die Logik darüber.
    - `generate-examples.mjs` der Homepage liest `entryFilePath` mit einem regulären Ausdruck aus der Config und zeigt nur Dateien direkt im
      Ordner. Für dieses Beispiel muss es das Ziel `browser` nehmen und auch dessen Unterordner zeigen.
@@ -90,10 +93,3 @@ targets:
 
 Tests zuerst je Schritt, in `config.test.ts` und `project-loader.test.ts`. Vor und nach Schritt 1 bis 3 `npm run bench -- --save`, danach
 `compare-native` und `check-window`. `compare-emitted` darf keinen Unterschied zeigen.
-
-## Offen
-
-- **Einstieg im falschen Ordner:** `platform: browser` mit `entryFilePath: native/main.jul`. Neigung: Fehler in der Config beim Parsen.
-- **Zielordner in Bibliotheken:** Neigung: dieselbe Regel, eine Bibliothek hat ihre eigene Config und damit ihre eigenen Zielordner.
-- **Zielordner ohne Ziel:** `node/` in einem Projekt nur für den Browser. Die Datei hat dann keine Plattform, geprüft würde sie nur im Editor.
-  Neigung: ohne Meldung, ein Import daraus ist ohnehin ein Fehler.

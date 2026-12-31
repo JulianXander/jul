@@ -1818,6 +1818,17 @@ Bei `jul test` zählen nur die Ziele, nicht `node`, wo die Tests laufen.
 (shuffle) = import(§cards:deck.jul§)    # Fehler bei platform: browser, wenn cards nur platforms: [node] hat
 ```
 
+### JUL3192 — Datei nicht für jedes Ziel {#jul3192}
+
+`semantic` · `error` · `File '…' is not available for platform …`
+
+Die importierte Datei liegt in einem [Zielordner](handbook#zielordner), etwa `native`, und die importierende gilt auch für ein Ziel,
+das nicht dazugehört.
+
+```jul
+(drawFrame) = import(§./native/view.jul§)    # Fehler, wenn es auch ein Ziel mit platform: browser gibt
+```
+
 ---
 
 ## Namen und Gültigkeitsbereiche

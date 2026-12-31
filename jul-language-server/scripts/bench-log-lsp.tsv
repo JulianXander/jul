@@ -803,3 +803,51 @@
 2026-12-31 08:04:35	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.12	1.73	Plattformen browser, node, linux/arm64 usw. mit Oberkategorien
 2026-12-31 08:04:35	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	documentSymbol	3	9.35	9.39	9.39	Plattformen browser, node, linux/arm64 usw. mit Oberkategorien
 2026-12-31 08:04:35	e8ecd103+	jul-compiler e8ecd103+	ADV-DEV-56627	yugioh	semanticTokens	3	14.42	14.78	14.78	Plattformen browser, node, linux/arm64 usw. mit Oberkategorien
+2026-12-31 08:30:56	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	17.86	429.73	3215.27	Zielordner, Einstieg je Ziel
+2026-12-31 08:30:56	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	441.91	473.66	473.66	Zielordner, Einstieg je Ziel
+2026-12-31 08:30:56	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	401.83	424.66	424.66	Zielordner, Einstieg je Ziel
+2026-12-31 08:30:56	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1123.04	1162.86	1162.86	Zielordner, Einstieg je Ziel
+2026-12-31 08:30:56	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	411.35	415.67	415.67	Zielordner, Einstieg je Ziel
+2026-12-31 08:30:56	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	836.03	847.64	847.64	Zielordner, Einstieg je Ziel
+2026-12-31 08:30:56	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	hover	600	0.09	0.28	5.35	Zielordner, Einstieg je Ziel
+2026-12-31 08:30:56	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	definition	600	0.06	0.09	0.29	Zielordner, Einstieg je Ziel
+2026-12-31 08:30:56	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	completion	600	2.24	3.50	6.44	Zielordner, Einstieg je Ziel
+2026-12-31 08:30:56	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.20	1.80	Zielordner, Einstieg je Ziel
+2026-12-31 08:30:56	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	documentSymbol	3	9.48	9.55	9.55	Zielordner, Einstieg je Ziel
+2026-12-31 08:30:56	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	semanticTokens	3	12.55	14.16	14.16	Zielordner, Einstieg je Ziel
+2026-12-31 08:33:25	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	18.23	393.22	3233.04	Zielordner, jul-config.yaml nur bei geändertem Text neu parsen
+2026-12-31 08:33:25	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	445.72	456.04	456.04	Zielordner, jul-config.yaml nur bei geändertem Text neu parsen
+2026-12-31 08:33:25	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	407.37	478.04	478.04	Zielordner, jul-config.yaml nur bei geändertem Text neu parsen
+2026-12-31 08:33:25	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1179.81	1208.16	1208.16	Zielordner, jul-config.yaml nur bei geändertem Text neu parsen
+2026-12-31 08:33:25	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	426.03	709.63	709.63	Zielordner, jul-config.yaml nur bei geändertem Text neu parsen
+2026-12-31 08:33:25	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	831.70	836.13	836.13	Zielordner, jul-config.yaml nur bei geändertem Text neu parsen
+2026-12-31 08:33:25	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	hover	600	0.09	0.29	4.63	Zielordner, jul-config.yaml nur bei geändertem Text neu parsen
+2026-12-31 08:33:25	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	definition	600	0.07	0.11	0.28	Zielordner, jul-config.yaml nur bei geändertem Text neu parsen
+2026-12-31 08:33:25	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	completion	600	2.32	3.71	6.55	Zielordner, jul-config.yaml nur bei geändertem Text neu parsen
+2026-12-31 08:33:25	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.15	1.86	Zielordner, jul-config.yaml nur bei geändertem Text neu parsen
+2026-12-31 08:33:25	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	documentSymbol	3	9.15	9.66	9.66	Zielordner, jul-config.yaml nur bei geändertem Text neu parsen
+2026-12-31 08:33:25	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	semanticTokens	3	13.60	14.14	14.14	Zielordner, jul-config.yaml nur bei geändertem Text neu parsen
+2026-12-31 08:35:28	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	17.08	386.88	2718.62	Zielordner, Config-Abfragen je Ladelauf und Ordner einmal
+2026-12-31 08:35:28	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	440.08	452.42	452.42	Zielordner, Config-Abfragen je Ladelauf und Ordner einmal
+2026-12-31 08:35:28	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	398.27	408.79	408.79	Zielordner, Config-Abfragen je Ladelauf und Ordner einmal
+2026-12-31 08:35:28	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1106.23	1174.78	1174.78	Zielordner, Config-Abfragen je Ladelauf und Ordner einmal
+2026-12-31 08:35:28	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	635.32	734.05	734.05	Zielordner, Config-Abfragen je Ladelauf und Ordner einmal
+2026-12-31 08:35:28	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	825.96	837.66	837.66	Zielordner, Config-Abfragen je Ladelauf und Ordner einmal
+2026-12-31 08:35:28	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	hover	600	0.09	0.26	4.40	Zielordner, Config-Abfragen je Ladelauf und Ordner einmal
+2026-12-31 08:35:28	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	definition	600	0.06	0.12	0.26	Zielordner, Config-Abfragen je Ladelauf und Ordner einmal
+2026-12-31 08:35:28	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	completion	600	2.21	3.30	5.97	Zielordner, Config-Abfragen je Ladelauf und Ordner einmal
+2026-12-31 08:35:28	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.14	1.71	Zielordner, Config-Abfragen je Ladelauf und Ordner einmal
+2026-12-31 08:35:28	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	documentSymbol	3	9.54	10.24	10.24	Zielordner, Config-Abfragen je Ladelauf und Ordner einmal
+2026-12-31 08:35:28	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	semanticTokens	3	13.61	13.84	13.84	Zielordner, Config-Abfragen je Ladelauf und Ordner einmal
+2026-12-31 08:38:15	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	13.92	376.58	2659.52	Zielordner, Server liest jede Config einmal bis zur nächsten Änderung
+2026-12-31 08:38:15	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	432.62	444.14	444.14	Zielordner, Server liest jede Config einmal bis zur nächsten Änderung
+2026-12-31 08:38:15	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	428.66	468.36	468.36	Zielordner, Server liest jede Config einmal bis zur nächsten Änderung
+2026-12-31 08:38:15	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1148.54	1237.28	1237.28	Zielordner, Server liest jede Config einmal bis zur nächsten Änderung
+2026-12-31 08:38:15	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	419.40	423.02	423.02	Zielordner, Server liest jede Config einmal bis zur nächsten Änderung
+2026-12-31 08:38:15	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	821.46	831.16	831.16	Zielordner, Server liest jede Config einmal bis zur nächsten Änderung
+2026-12-31 08:38:15	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	hover	600	0.10	0.26	3.64	Zielordner, Server liest jede Config einmal bis zur nächsten Änderung
+2026-12-31 08:38:15	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	definition	600	0.06	0.12	0.28	Zielordner, Server liest jede Config einmal bis zur nächsten Änderung
+2026-12-31 08:38:15	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	completion	600	2.20	3.47	9.40	Zielordner, Server liest jede Config einmal bis zur nächsten Änderung
+2026-12-31 08:38:15	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.15	1.89	Zielordner, Server liest jede Config einmal bis zur nächsten Änderung
+2026-12-31 08:38:15	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	documentSymbol	3	9.63	10.28	10.28	Zielordner, Server liest jede Config einmal bis zur nächsten Änderung
+2026-12-31 08:38:15	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	semanticTokens	3	11.90	12.84	12.84	Zielordner, Server liest jede Config einmal bis zur nächsten Änderung

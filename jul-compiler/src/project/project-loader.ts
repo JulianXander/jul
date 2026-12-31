@@ -63,6 +63,11 @@ export interface ProjectHost extends CheckOptions {
 	 */
 	platforms(filePath: string): readonly Platform[];
 	/**
+	 * Die Plattformen des Zielordners, in dem die Datei liegt (native/, browser/, …), auch solche ohne Ziel. Undefined außerhalb
+	 * eines Zielordners: Dann gilt sie für alle.
+	 */
+	folderPlatforms(filePath: string): readonly Platform[] | undefined;
+	/**
 	 * Die Bibliotheken, die die Datei importieren kann, unter dem Namen im Import. Je Datei, weil die Namen nur im
 	 * eigenen Projekt bzw. in der eigenen Bibliothek gelten.
 	 */
@@ -198,12 +203,19 @@ function resolveImports(file: ParsedFile, imports: readonly JulImport[], host: P
 	const importedFilePaths = new Map<string, string>();
 	const dependencies: ImportedDependency[] = [];
 	const errors: CompilerError[] = [];
+	const platforms = host.platforms(file.filePath);
+	const addDependency = (path: string, fullPath: string, source: Positioned, neededPlatforms: readonly Platform[]): void => {
+		const folderError = getFolderError(path, fullPath, source, neededPlatforms, host);
+		if (folderError) {
+			errors.push(folderError);
+		}
+		importedFilePaths.set(path, fullPath);
+		dependencies.push({ fullPath: fullPath, source: source });
+	};
 	imports.forEach(({ path, source }) => {
 		const libraryImport = splitLibraryImport(path);
 		if (!libraryImport) {
-			const fullPath = join(folder, path);
-			importedFilePaths.set(path, fullPath);
-			dependencies.push({ fullPath: fullPath, source: source });
+			addDependency(path, join(folder, path), source, platforms);
 			return;
 		}
 		const { libraryName } = libraryImport;
@@ -218,7 +230,7 @@ function resolveImports(file: ParsedFile, imports: readonly JulImport[], host: P
 			});
 			return;
 		}
-		const missingPlatforms = host.platforms(file.filePath).filter(platform => !library.platforms.includes(platform));
+		const missingPlatforms = platforms.filter(platform => !library.platforms.includes(platform));
 		if (missingPlatforms.length) {
 			errors.push({
 				code: ErrorCode.libraryNotAvailable,
@@ -226,13 +238,38 @@ function resolveImports(file: ParsedFile, imports: readonly JulImport[], host: P
 				...source,
 			});
 		}
-		const fullPath = join(library.folder, libraryImport.path);
-		importedFilePaths.set(path, fullPath);
-		dependencies.push({ fullPath: fullPath, source: source });
+		// Was es in der Bibliothek gar nicht gibt, ist schon gemeldet.
+		const availablePlatforms = platforms.filter(platform => library.platforms.includes(platform));
+		addDependency(path, join(library.folder, libraryImport.path), source, availablePlatforms);
 	});
 	file.importedFilePaths = importedFilePaths;
 	file.dependencies = dependencies;
 	file.importErrors = errors;
+}
+
+/**
+ * Eine Datei importiert nur, was es für alle ihre Ziele gibt. Der Ordner der importierten Datei entscheidet, nicht ihr Importeur,
+ * deshalb steht der Fehler am Import.
+ */
+function getFolderError(
+	importPath: string,
+	fullPath: string,
+	source: Positioned,
+	/** Die Ziele, für die der Import gebraucht wird */
+	neededPlatforms: readonly Platform[],
+	host: ProjectHost,
+): CompilerError | undefined {
+	const folderPlatforms = host.folderPlatforms(fullPath);
+	const missingPlatforms = folderPlatforms
+		? neededPlatforms.filter(platform => !folderPlatforms.includes(platform))
+		: [];
+	return missingPlatforms.length
+		? {
+			code: ErrorCode.fileNotAvailable,
+			message: `File '${importPath}' is not available for platform ${formatPlatforms(missingPlatforms)}`,
+			...source,
+		}
+		: undefined;
 }
 
 /**
@@ -246,6 +283,8 @@ function resolveForeignImports(file: ParsedFile, host: ProjectHost, resolver: Mo
 	const errors: CompilerError[] = [];
 	file.foreignImports!.forEach(({ specifier, kind, source }) => {
 		const notFoundPlatforms: JsPlatform[] = [];
+		/** Je Datei, zu der der Import führt, die Plattformen, auf denen er das tut */
+		const platformsByPath = new Map<string, JsPlatform[]>();
 		// Je Import jede Meldung einmal, auch wenn mehrere Plattformen sie ergeben.
 		const messages = new Map<string, ErrorCode>();
 		platforms.forEach(platform => {
@@ -278,6 +317,7 @@ function resolveForeignImports(file: ParsedFile, host: ProjectHost, resolver: Mo
 						messages.set(`Unexpected extension for import: ${extension}`, ErrorCode.invalidImportExtension);
 						return;
 					}
+					platformsByPath.set(resolution.filePath, [...platformsByPath.get(resolution.filePath) ?? [], platform]);
 					if (!dependencies.some(dependency => dependency.fullPath === resolution.filePath)) {
 						dependencies.push({ fullPath: resolution.filePath, source: source });
 					}
@@ -296,6 +336,12 @@ function resolveForeignImports(file: ParsedFile, host: ProjectHost, resolver: Mo
 		}
 		messages.forEach((code, message) => {
 			errors.push({ code: code, message: message, ...source });
+		});
+		platformsByPath.forEach((neededPlatforms, fullPath) => {
+			const folderError = getFolderError(specifier, fullPath, source, neededPlatforms, host);
+			if (folderError) {
+				errors.push(folderError);
+			}
 		});
 	});
 	file.dependencies = dependencies;
@@ -502,6 +548,7 @@ export function createInMemoryHost(
 		},
 		fileExists: filePath => Object.hasOwn(files, filePath),
 		platforms: () => platforms ?? [],
+		folderPlatforms: () => undefined,
 		libraries: libraries ?? (() => new Map()),
 		...checkOptions,
 	};

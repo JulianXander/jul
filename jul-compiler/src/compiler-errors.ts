@@ -360,6 +360,10 @@ export enum ErrorCode {
 	 * Es gibt die Bibliothek nicht für jedes Ziel des Projekts (platforms in ihrer jul-config.yaml).
 	 */
 	libraryNotAvailable = 3191,
+	/**
+	 * Die importierte Datei liegt in einem Zielordner (native/, browser/, …), den es nicht für jedes Ziel der importierenden gibt.
+	 */
+	fileNotAvailable = 3192,
 	//#endregion 3100 Import und Modulauflösung
 
 	//#region 3200 Namensauflösung und Scopes
@@ -625,6 +629,7 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.unsupportedOnNative]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.libraryNotFound]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.libraryNotAvailable]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.fileNotAvailable]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.alreadyDefined]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.notDefined]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.usedBeforeDefined]: { type: 'semantic', severity: 'error' },

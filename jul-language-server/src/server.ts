@@ -30,7 +30,7 @@ import { URI } from 'vscode-uri';
 import { isCoreLibPath } from 'jul-compiler/out/parser/parser.js';
 // Prüft beim Laden die core-lib und setzt TypeScript, vor dem ersten loadFile.
 import { coreLibPath, runtimeSourcePaths } from 'jul-compiler/out/project/node-host.js';
-import { configFileName, readLibraries, readPlatforms } from 'jul-compiler/out/cli/config.js';
+import { configFileName, createWorkspaceConfigHost } from 'jul-compiler/out/cli/config.js';
 import { isFile } from 'jul-compiler/out/node-util.js';
 import { loadFile, maxTypedFileSize, ProjectHost, recheckFile } from 'jul-compiler/out/project/project-loader.js';
 import { CompilerErrorSeverity, ErrorCode, errorInfos } from 'jul-compiler/out/compiler-errors.js';
@@ -193,7 +193,7 @@ function findIndexableFiles(folder: string): string[] {
 function isIndexed(filePath: string): boolean {
 	return !isForeignExtension(extname(filePath))
 		|| dependencyGraph.isImportedFromJul(filePath)
-		|| readPlatforms(filePath).length > 0;
+		|| configHost.platforms(filePath).length > 0;
 }
 
 /**
@@ -218,7 +218,7 @@ function isConfigPath(filePath: string): boolean {
  * liegen, und der Quick Fix schlägt auch vor, was noch niemand importiert.
  */
 function indexLibraries(configFilePath: string, indexedFolders: Set<string> = new Set()): void {
-	readLibraries(configFilePath).forEach(library => {
+	configHost.libraries(configFilePath).forEach(library => {
 		if (library.type !== 'library' || indexedFolders.has(library.folder)) {
 			return;
 		}
@@ -415,6 +415,9 @@ documents.onDidClose(close => {
  * Derselbe Ladeweg wie in der CLI (project-loader.ts). Obendrauf pflegt der Server nur seinen
  * Abhängigkeitsgraphen in umgekehrter Richtung.
  */
+/** Eine Änderung an einer jul-config.yaml meldet der Editor, siehe onDidChangeWatchedFiles. */
+let configHost = createWorkspaceConfigHost();
+
 const projectHost: ProjectHost = {
 	readSource: path => {
 		const code = tryReadTextFile(path);
@@ -428,8 +431,9 @@ const projectHost: ProjectHost = {
 	},
 	fileExists: isFile,
 	// Die jul-config.yaml der Datei entscheidet, der Server hält mehrere Projekte.
-	platforms: readPlatforms,
-	libraries: readLibraries,
+	platforms: filePath => configHost.platforms(filePath),
+	folderPlatforms: filePath => configHost.folderPlatforms(filePath),
+	libraries: filePath => configHost.libraries(filePath),
 	// Hinweise zeigt nur der Editor, deshalb rechnet nur der Server sie aus.
 	reportBranchingFallback: true,
 	referenceIndex: referenceIndex,
@@ -458,9 +462,13 @@ function parseDocumentByPath(path: string): void {
 //#endregion diagnostics
 
 connection.onDidChangeWatchedFiles(changeParams => {
-	flushPendingChanges();
 	const allChangedFilePaths = changeParams.changes.map(fileChange => uriToPath(fileChange.uri));
 	const changedConfigPaths = allChangedFilePaths.filter(isConfigPath);
+	// Vor allem anderen, was hier geladen wird
+	if (changedConfigPaths.length) {
+		configHost = createWorkspaceConfigHost();
+	}
+	flushPendingChanges();
 	const configDependents = new Set(changedConfigPaths.flatMap(path => findConfigDependents(path, parsedDocuments)));
 	const openDocuments = new Map(documents.all().map(document => [uriToPath(document.uri), document]));
 	// Für eine im Editor geöffnete Datei gilt der Editor-Inhalt, auch ungespeichert. Lädt der Editor
@@ -579,7 +587,7 @@ connection.onCompletion(completionParams => {
 		const importPath = expression.values[0]?.type === 'textToken'
 			? expression.values[0].value
 			: '';
-		return getImportPathCompletionItems(importPath, documentPath, readLibraries(documentPath), readFolder);
+		return getImportPathCompletionItems(importPath, documentPath, configHost.libraries(documentPath), readFolder);
 	}
 
 	return getCompletionItems(getFileCheckResult(parsedFile), expression, scopes, rowIndex, columnIndex, isCoreLibPath(documentPath));
@@ -837,7 +845,7 @@ function getAutoImportCodeActions(
 			return [];
 		}
 		const name = expression.name.name;
-		const candidates = findImportCandidates(name, documentPath, parsedDocuments, readLibraries(documentPath));
+		const candidates = findImportCandidates(name, documentPath, parsedDocuments, configHost.libraries(documentPath));
 		return candidates.map(candidate => {
 			const textEdit = createImportEdit(parsedFile, candidate, name, start.line);
 			if (!textEdit) {
