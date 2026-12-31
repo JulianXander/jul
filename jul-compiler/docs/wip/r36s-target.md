@@ -95,8 +95,8 @@ Jeder Schritt endet mit etwas, das läuft.
    - Gebunden wird für Linux arm64 gegen SDL2 2.0.14, SDL2_ttf 2.0.15 und SDL2_image 2.0.5 aus Debian 11. Die alten Fassungen sind Absicht: Was es dort
      nicht gibt, fällt beim Bauen auf und nicht erst auf dem Gerät. Ins Paket kommen sie nicht, das Gerät nimmt seine eigenen.
    - `npm run check-window` prüft die Bibliothek ohne Bildschirm: Tasten, Klicks, Bildpunkte und ob aller Speicher frei wird.
-8. **Erstes Spiel (erledigt, unter Windows):** Tic-Tac-Toe mit eigener Oberfläche für 640×480 in `jul-examples/ui/tic-tac-toe/device`, ein eigenes Projekt neben
-   der Fassung für den Browser. Beide teilen die Spiellogik. Bedienung und Bild sind reine Funktionen, ihre Tests laufen mit `jul test` in Node.
+8. **Erstes Spiel (erledigt, unter Windows):** Tic-Tac-Toe mit eigener Oberfläche für 640×480 in `jul-examples/ui/tic-tac-toe/native`, ein Ziel neben
+   der Fassung für den Browser im selben Projekt. Beide teilen die Spiellogik. Bedienung und Bild sind reine Funktionen, ihre Tests laufen mit `jul test` in Node.
 9. **Paket (erledigt, auf dem Gerät noch nicht geprüft):** Das Startskript liegt fest im Projekt unter `ports/`, der Build schreibt das Programm in den Ordner
    daneben. Kopiert wird der Inhalt von `ports`. Der Compiler weiß nichts von PortMaster.
    - Das Skript schreibt in `log.txt`, welche Bibliotheken das Gerät findet, die Ausgabe des Programms und seinen Exit-Code. Damit

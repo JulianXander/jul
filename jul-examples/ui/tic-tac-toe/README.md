@@ -1,6 +1,7 @@
 ---
 category: Oberfläche
-html: index.html
+files: browser/main.jul, browser/dom.ts, tic-tac-toe-logic.jul, tic-tac-toe-logic.test.jul
+html: browser/index.html
 height: 14rem
 ---
 # Tic Tac Toe

@@ -1,9 +1,9 @@
 # Code je Ziel: Plattformen und Zielordner
 
-Angelegt am 30.12.2026. **Stand:** Entschieden, Schritt 1 bis 3 sind umgesetzt.
+Angelegt am 30.12.2026. **Stand:** Entschieden, Schritt 1 bis 4 sind umgesetzt.
 
-Anlass ist Tic-Tac-Toe: eine Spiellogik, zwei Oberflächen (DOM im Browser, `window` in nativen Programmen). Heute sind das zwei Projekte mit je
-einer `jul-config.yaml`, weil eine Config genau einen Einstieg hat und jede Datei für alle Ziele geprüft wird. `native(Typ)` hilft nur, wo eine
+Anlass ist Tic-Tac-Toe: eine Spiellogik, zwei Oberflächen (DOM im Browser, `window` in nativen Programmen). Das waren zwei Projekte mit je
+einer `jul-config.yaml`, weil eine Config genau einen Einstieg hatte und jede Datei für alle Ziele geprüft wurde. `native(Typ)` hilft nur, wo eine
 einzelne Funktion je Ziel anders ist und ihre Fassung in TypeScript oder C steht, nicht bei ganzen Programmteilen in JUL.
 
 ## Entschieden
@@ -84,10 +84,9 @@ targets:
      Abschnitt in `error-codes.md`.
    - Unter `jul test` kommt `node` zu jeder Datei dazu, auch in `browser` und `native`. Ihre reinen Teile laufen dort wie heute die Tests in `device`.
      Auch der Vergleich beim Import lässt `node` dort durch, wie bei Bibliotheken.
-4. **Tic-Tac-Toe auf eine Config bringen:** `browser/` (heute `tic-tac-toe.jul`, `dom.ts`, `index.html`), `native/` (heute `device`), die Logik darüber.
-   - `generate-examples.mjs` der Homepage liest `entryFilePath` mit einem regulären Ausdruck aus der Config und zeigt nur Dateien direkt im
-     Ordner. Für dieses Beispiel muss es das Ziel `browser` nehmen und auch dessen Unterordner zeigen.
-   - Mitziehen: `.gitignore` in `jul-examples`, beide READMEs, Beispiele der Homepage, Snapshots von Checker und Language Server.
+4. **Tic-Tac-Toe auf eine Config bringen (erledigt):** `browser/` und `native/`, die Logik darüber.
+   - Die README nennt die Dateien, die auf der Homepage stehen. `generate-examples.mjs` nimmt das Bundle, auf das die HTML-Seite verweist.
+   - Das Ziel `browser` steht in der Config zuerst: So entsteht das Bundle für die Homepage auch ohne Zig.
 5. **Dokumentieren.** Handbuch der Homepage (Ziele, Zielordner, Bibliotheken), `architektur.md`. Die Entscheidungen oben nach `entscheidungen.md`, dort
    auch den Eintrag „Ziele in der Config“ anpassen, dann dieses Dokument löschen.
 

@@ -13,7 +13,7 @@
 	getStatusText
 	initialGameState
 	isBoardEmpty
-) = import(§./tic-tac-toe-logic.jul§)
+) = import(§../tic-tac-toe-logic.jul§)
 
 #region GameState
 initialDelta: GameStateChange = [

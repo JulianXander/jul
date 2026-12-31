@@ -204,7 +204,7 @@ function renderPage(/** @type {Example} */ example) {
 			: `${fence}${language} live title="${file}"\n${code}\n${fence}`;
 	});
 	const frame = example.html
-		? `<iframe\n\tsrc="/examples/${example.slug}/index.html"\n\ttitle=${JSON.stringify(example.title)}\n\tstyle={{ width: '100%', height: '${example.height}', border: 'none', borderRadius: '8px', background: '#fff' }}\n/>\n\n`
+		? `<iframe\n\tsrc="/examples/${example.slug}/${example.html}"\n\ttitle=${JSON.stringify(example.title)}\n\tstyle={{ width: '100%', height: '${example.height}', border: 'none', borderRadius: '8px', background: '#fff' }}\n/>\n\n`
 		: '';
 	return `---
 title: ${JSON.stringify(example.title)}
@@ -242,22 +242,28 @@ ${sections.join('\n\n')}
 }
 
 /**
- * Die HTML-Seite als index.html und das Bundle, auf das sie verweist, nach static.
+ * Die HTML-Seite und das Bundle, auf das sie verweist, nach static, unter denselben Pfaden wie im Projekt.
  */
 function addUi(/** @type {Example} */ example) {
 	build(example.directory);
 	const target = join(staticOutput, example.slug);
 	const html = /** @type {string} */ (example.html);
-	outputs.set(join(target, 'index.html'), readFileSync(join(example.directory, html)));
-	const bundlePath = join(example.directory, 'out', 'bundle.js');
-	if (!existsSync(bundlePath)) {
-		throw new Error(`Beispiel ${example.slug}: out/bundle.js fehlt`);
+	const page = readFileSync(join(example.directory, html), 'utf8');
+	outputs.set(join(target, html), page);
+	const source = /<script[^>]*\ssrc=["']([^"']*bundle\.js)["']/.exec(page)?.[1];
+	if (!source) {
+		throw new Error(`Beispiel ${example.slug}: ${html} lädt kein bundle.js`);
 	}
-	outputs.set(join(target, 'out', 'bundle.js'), readFileSync(bundlePath));
+	const bundleFile = join(dirname(html), source);
+	const bundlePath = join(example.directory, bundleFile);
+	if (!existsSync(bundlePath)) {
+		throw new Error(`Beispiel ${example.slug}: ${bundleFile} fehlt`);
+	}
+	outputs.set(join(target, bundleFile), readFileSync(bundlePath));
 }
 
 /**
- * Baut das Projekt nach out/bundle.js. Exit-Code 1 bei Fehlern im Code wird hingenommen, das Bundle
+ * Baut das Projekt. Exit-Code 1 bei Fehlern im Code wird hingenommen, das Bundle
  * entsteht trotzdem, fehlt es danach, meldet addUi das.
  */
 function build(/** @type {string} */ directory) {

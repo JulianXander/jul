@@ -4011,7 +4011,215 @@ semanticTokens
   7:1 completion: n=141 addMessage,true,false
   7:1 signatureHelp: ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Empty ) ~> Empt... param=1
 
-=== ui/tic-tac-toe/device/game-view.jul
+=== ui/tic-tac-toe/browser/main.jul
+symbols
+  elementById kind=8 2:2
+    keine
+  setEnabled kind=8 3:2
+    keine
+  setText kind=8 4:2
+    keine
+  subscribeEvent kind=8 5:2
+    keine
+  applyDelta kind=8 8:2
+    keine
+  computeMoveDelta kind=8 9:2
+    keine
+  computeResetDelta kind=8 10:2
+    keine
+  GameStateChange kind=8 11:2
+    keine
+  GameState kind=8 12:2
+    keine
+  getStatusText kind=8 13:2
+    keine
+  initialGameState kind=8 14:2
+    keine
+  isBoardEmpty kind=8 15:2
+    keine
+  initialDelta kind=14 19:1
+    cellChanges kind=8 20:2
+      keine
+    currentPlayer kind=8 21:2
+      keine
+    status kind=8 22:2
+      keine
+  deltaSource kind=14 25:1
+    keine
+  gameStateSource kind=14 28:1
+    keine
+  delta kind=13 32:3
+    keine
+  delta kind=13 40:3
+    keine
+  cellChange kind=13 42:5
+    keine
+  cellElement kind=14 43:5
+    keine
+  newValue kind=13 45:7
+    keine
+  enabled kind=13 48:7
+    keine
+  statusElement kind=14 54:1
+    keine
+  statusText$ kind=14 55:1
+    gameState kind=13 55:44
+      keine
+  text kind=13 57:3
+    keine
+  resetElement kind=14 61:1
+    keine
+  resetEnabled$ kind=14 62:1
+    gameState kind=13 62:46
+      keine
+  enabled kind=13 64:3
+    keine
+  row kind=13 71:3
+    keine
+  rowIndex kind=13 71:7
+    keine
+  cellValue kind=13 72:4
+    keine
+  columnIndex kind=13 72:14
+    keine
+semanticTokens
+  2: 2+11 function(declaration,impure)
+  3: 2+10 function(declaration,impure)
+  4: 2+7 function(declaration,impure)
+  5: 2+14 function(declaration,impure)
+  8: 2+10 function(declaration)
+  9: 2+16 function(declaration)
+  10: 2+17 function(declaration)
+  11: 2+15 type(declaration)
+  12: 2+9 type(declaration)
+  13: 2+13 function(declaration)
+  14: 2+16 variable(declaration,readonly)
+  15: 2+12 function(declaration)
+  19: 1+12 variable(declaration,readonly) 15+15 type
+  20: 2+11 property(declaration,readonly)
+  21: 2+13 property(declaration,readonly)
+  22: 2+6 property(declaration,readonly)
+  25: 1+11 variable(declaration,readonly) 15+12 function(defaultLibrary,impure) 28+15 type 44+12 variable(readonly)
+  28: 1+15 variable(declaration,readonly) 19+12 function(defaultLibrary,impure) 32+9 type 42+16 variable(readonly)
+  31: 1+11 variable(readonly) 13+6 property(readonly) 20+9 function(defaultLibrary,impure)
+  32: 3+5 parameter(declaration,readonly)
+  33: 3+15 variable(readonly) 19+4 property(readonly) 24+10 function 35+15 variable(readonly) 51+6 property(readonly) 58+15 function(defaultLibrary,impure) 76+5 parameter(readonly)
+  39: 1+11 variable(readonly) 13+6 property(readonly) 20+9 function(defaultLibrary,impure)
+  40: 3+5 parameter(declaration,readonly)
+  41: 3+5 parameter(readonly) 9+11 property(readonly) 21+7 function(defaultLibrary,impure)
+  42: 5+10 parameter(declaration,readonly)
+  43: 5+11 variable(declaration,readonly) 19+11 function(impure) 34+10 parameter(readonly) 45+8 property(readonly) 57+10 parameter(readonly) 68+11 property(readonly)
+  44: 5+1 variable(declaration,readonly) 9+10 parameter(readonly) 20+5 property(readonly)
+  45: 7+8 parameter(declaration,readonly) 17+4 type(defaultLibrary) 26+7 function(impure) 34+11 variable(readonly) 46+8 parameter(readonly)
+  47: 5+10 parameter(readonly) 16+7 property(readonly)
+  48: 7+7 parameter(declaration,readonly) 16+7 type(defaultLibrary) 28+10 function(impure) 39+11 variable(readonly) 51+7 parameter(readonly)
+  54: 1+13 variable(declaration,readonly) 17+11 function(impure)
+  55: 1+11 variable(declaration,readonly,stream) 15+4 function(defaultLibrary,impure) 20+15 variable(readonly) 36+6 property(readonly) 44+9 parameter(declaration,readonly) 58+13 function 72+9 parameter(readonly)
+  56: 1+11 variable(readonly,stream) 13+9 function(defaultLibrary,impure)
+  57: 3+4 parameter(declaration,readonly) 12+13 variable(readonly) 26+7 function(impure) 34+4 parameter(readonly)
+  61: 1+12 variable(declaration,readonly) 16+11 function(impure)
+  62: 1+13 variable(declaration,readonly,stream) 17+4 function(defaultLibrary,impure) 22+15 variable(readonly) 38+6 property(readonly) 46+9 parameter(declaration,readonly) 60+3 function(defaultLibrary) 64+12 function 77+9 parameter(readonly) 87+9 property(readonly)
+  63: 1+13 variable(readonly,stream) 15+9 function(defaultLibrary,impure)
+  64: 3+7 parameter(declaration,readonly) 15+12 variable(readonly) 28+10 function(impure) 39+7 parameter(readonly)
+  70: 1+16 variable(readonly) 18+9 property(readonly) 28+7 function(defaultLibrary,impure)
+  71: 3+3 parameter(declaration,readonly) 7+8 parameter(declaration,readonly) 20+3 parameter(readonly) 24+7 function(defaultLibrary,impure)
+  72: 4+9 parameter(declaration,readonly) 14+11 parameter(declaration,readonly)
+  73: 4+14 function(impure)
+  74: 5+11 function(impure) 20+8 parameter(readonly) 32+11 parameter(readonly)
+  76: 11+11 variable(readonly) 23+4 property(readonly) 28+16 function 45+15 variable(readonly) 61+6 property(readonly) 68+15 function(defaultLibrary,impure) 86+8 parameter(readonly) 95+11 parameter(readonly)
+  81: 1+14 function(impure)
+  82: 2+12 variable(readonly)
+  84: 8+11 variable(readonly) 20+4 property(readonly) 25+17 function 43+15 variable(readonly) 59+6 property(readonly) 66+15 function(defaultLibrary,impure)
+  1:1 hover: kein
+  1:1 definition: kein
+  1:1 completion: n=0 
+  1:1 signatureHelp: kein
+  4:5 hover: ```jul ( element: Any text: Text ) ~> Empty ```
+  4:5 definition: ui/tic-tac-toe/browser/dom.ts:13:17
+  4:5 completion: n=0 
+  4:5 signatureHelp: kein
+  7:1 hover: kein
+  7:1 definition: kein
+  7:1 completion: n=12 Player,Cell,GameBoard
+  7:1 signatureHelp: kein
+  10:10 hover: ```jul (gameState: GameState) -> GameStateChange ``` Ein Reset leert die belegten Zellen. Nach einem...
+  10:10 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:155:1
+  10:10 completion: n=12 Player,Cell,GameBoard
+  10:10 signatureHelp: kein
+  13:8 hover: ```jul (gameState: GameState) -> Text ```
+  13:8 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:46:1
+  13:8 completion: n=12 Player,Cell,GameBoard
+  13:8 signatureHelp: kein
+  16:20 hover: ```jul Text ```
+  16:20 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:1:1
+  16:20 completion: n=7 browser,jul-config.yaml,native
+  16:20 signatureHelp: kein
+  21:11 hover: ```jul Or(§x§ §o§) ```
+  21:11 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:32:2
+  21:11 completion: n=159 elementById,setEnabled,setText
+  21:11 signatureHelp: kein
+  25:29 hover: ```jul TypeOf([ cellChanges: Or(Empty List(CellChange)) currentPlayer: Player status: GameStatus ]) ...
+  25:29 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:30:1
+  25:29 completion: n=161 elementById,setEnabled,setText
+  25:29 signatureHelp: kein
+  32:6 hover: ```jul [ cellChanges: Or(Empty List(CellChange)) currentPlayer: Player status: GameStatus ] ```
+  32:6 definition: ui/tic-tac-toe/browser/main.jul:32:3
+  32:6 completion: n=160 elementById,setEnabled,setText
+  32:6 signatureHelp: kein
+  39:15 hover: ```jul Stream(GameStateChange) ```
+  39:15 definition: jul-core-lib:/core-lib.jul:717:3
+  39:15 completion: n=159 elementById,setEnabled,setText
+  39:15 signatureHelp: kein
+  42:10 hover: ```jul [ rowIndex: Or(1 2 3) columnIndex: Or(1 2 3) value?: Cell enabled?: Boolean ] ```
+  42:10 definition: ui/tic-tac-toe/browser/main.jul:42:5
+  42:10 completion: n=162 elementById,setEnabled,setText
+  42:10 signatureHelp: kein
+  45:28 hover: ```jul ( element: Any text: Text ) ~> Empty ```
+  45:28 definition: ui/tic-tac-toe/browser/dom.ts:13:17
+  45:28 completion: n=163 elementById,setEnabled,setText
+  45:28 signatureHelp: ( element: Any text: Text ) ~> Empty param=0
+  48:30 hover: ```jul ( element: Any enabled: Boolean ) ~> Empty ```
+  48:30 definition: ui/tic-tac-toe/browser/dom.ts:20:17
+  48:30 completion: n=163 elementById,setEnabled,setText
+  48:30 signatureHelp: ( element: Any enabled: Boolean ) ~> Empty param=0
+  51:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Empty ) ```
+  51:1 definition: kein
+  51:1 completion: n=159 elementById,setEnabled,setText
+  51:1 signatureHelp: ( stream$: Stream(GameStateChange) listener: (value: GameStateChange) :> Empty ) ~> Empty param=1
+  56:12 hover: ```jul Stream(Text) ```
+  56:12 definition: ui/tic-tac-toe/browser/main.jul:55:1
+  56:12 completion: n=159 elementById,setEnabled,setText
+  56:12 signatureHelp: ( stream$: Stream(Text) listener: (value: Text) :> Empty ) ~> Empty param=1
+  61:18 hover: ```jul (id: Text) ~> Any ```
+  61:18 definition: ui/tic-tac-toe/browser/dom.ts:1:17
+  61:18 completion: n=159 elementById,setEnabled,setText
+  61:18 signatureHelp: (id: Text) ~> Any param=0
+  64:24 hover: ```jul Any ``` reset: nur aktiv, wenn es etwas zurückzusetzen gibt
+  64:24 definition: ui/tic-tac-toe/browser/main.jul:61:1
+  64:24 completion: n=160 elementById,setEnabled,setText
+  64:24 signatureHelp: ( element: Any enabled: Boolean ) ~> Empty param=1
+  71:16 hover: ```jul ( value: [Cell Cell Cell] index: And(PositiveInteger LessInteger(4)) ) ```
+  71:16 definition: kein
+  71:16 completion: n=2 value,index
+  71:16 signatureHelp: kein
+  74:23 hover: ```jul And(PositiveInteger LessInteger(4)) ```
+  74:23 definition: ui/tic-tac-toe/browser/main.jul:71:7
+  74:23 completion: n=163 elementById,setEnabled,setText
+  74:23 signatureHelp: kein
+  77:3 hover: ```jul ( element: Any event: Text listener: () :> Any ) ```
+  77:3 definition: kein
+  77:3 completion: n=163 elementById,setEnabled,setText
+  77:3 signatureHelp: ( element: Any event: Text listener: () :> Any ) ~> Empty param=2
+  81:8 hover: ```jul ( element: Any event: Text listener: () :> Any ) ~> Empty ```
+  81:8 definition: ui/tic-tac-toe/browser/dom.ts:5:17
+  81:8 completion: n=159 elementById,setEnabled,setText
+  81:8 signatureHelp: ( element: Any event: Text listener: () :> Any ) ~> Empty param=0
+  84:43 hover: ```jul [ value$: Stream(GameState) push: (value: GameState) ~> Empty ] ```
+  84:43 definition: ui/tic-tac-toe/browser/main.jul:28:1
+  84:43 completion: n=159 elementById,setEnabled,setText
+  84:43 signatureHelp: kein
+
+=== ui/tic-tac-toe/native/game-view.jul
 symbols
   Button kind=8 2:2
     keine
@@ -4395,23 +4603,23 @@ semanticTokens
   15:9 completion: n=176 Button,Color,Frame
   15:9 signatureHelp: kein
   23:7 hover: ```jul Or(1 2 3) ``` die ausgewählte Zelle
-  23:7 definition: ui/tic-tac-toe/device/game-view.jul:17:2
+  23:7 definition: ui/tic-tac-toe/native/game-view.jul:17:2
   23:7 completion: n=176 Button,Color,Frame
   23:7 signatureHelp: kein
   32:6 hover: ```jul 76 ```
-  32:6 definition: ui/tic-tac-toe/device/game-view.jul:32:1
+  32:6 definition: ui/tic-tac-toe/native/game-view.jul:32:1
   32:6 completion: n=176 Button,Color,Frame
   32:6 signatureHelp: kein
   41:21 hover: ```jul ( boardStart: Integer index: Index ) -> Integer ```
-  41:21 definition: ui/tic-tac-toe/device/game-view.jul:34:1
+  41:21 definition: ui/tic-tac-toe/native/game-view.jul:34:1
   41:21 completion: n=180 Button,Color,Frame
   41:21 signatureHelp: ( boardStart: Integer index: Index ) -> Integer param=0
   51:21 hover: ```jul Or(1 2 3) ```
-  51:21 definition: ui/tic-tac-toe/device/game-view.jul:51:16
+  51:21 definition: ui/tic-tac-toe/native/game-view.jul:51:16
   51:21 completion: n=177 Button,Color,Frame
   51:21 signatureHelp: kein
   58:5 hover: ```jul Or(1 2 3) ```
-  58:5 definition: ui/tic-tac-toe/device/game-view.jul:57:12
+  58:5 definition: ui/tic-tac-toe/native/game-view.jul:57:12
   58:5 completion: n=177 Button,Color,Frame
   58:5 signatureHelp: kein
   65:11 hover: kein
@@ -4419,7 +4627,7 @@ semanticTokens
   65:11 completion: n=179 Button,Color,Frame
   65:11 signatureHelp: kein
   73:19 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
-  73:19 definition: ui/tic-tac-toe/device/game-view.jul:70:9
+  73:19 definition: ui/tic-tac-toe/native/game-view.jul:70:9
   73:19 completion: n=180 Button,Color,Frame
   73:19 signatureHelp: kein
   79:8 hover: ```jul true ```
@@ -4427,19 +4635,19 @@ semanticTokens
   79:8 completion: n=180 Button,Color,Frame
   79:8 signatureHelp: kein
   86:16 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
-  86:16 definition: ui/tic-tac-toe/device/game-view.jul:85:16
+  86:16 definition: ui/tic-tac-toe/native/game-view.jul:85:16
   86:16 completion: n=180 Button,Color,Frame
   86:16 signatureHelp: kein
   92:32 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
-  92:32 definition: ui/tic-tac-toe/device/game-view.jul:85:16
+  92:32 definition: ui/tic-tac-toe/native/game-view.jul:85:16
   92:32 completion: n=183 Button,Color,Frame
   92:32 signatureHelp: kein
   100:20 hover: ```jul ( position: Integer boardStart: Integer ) -> Or(Empty Index) ``` Die Zeile oder Spalte an die...
-  100:20 definition: ui/tic-tac-toe/device/game-view.jul:38:1
+  100:20 definition: ui/tic-tac-toe/native/game-view.jul:38:1
   100:20 completion: n=181 Button,Color,Frame
   100:20 signatureHelp: ( position: Integer boardStart: Integer ) -> Or(Empty Index) param=0
   109:9 hover: ```jul 640 ```
-  109:9 definition: ui/tic-tac-toe/device/game-view.jul:109:1
+  109:9 definition: ui/tic-tac-toe/native/game-view.jul:109:1
   109:9 completion: n=176 Button,Color,Frame
   109:9 signatureHelp: kein
   116:27 hover: ```jul And(GreaterInteger(-1) LessInteger(256)) ```
@@ -4463,11 +4671,11 @@ semanticTokens
   141:9 completion: n=182 Button,Color,Frame
   141:9 signatureHelp: kein
   148:12 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
-  148:12 definition: ui/tic-tac-toe/device/game-view.jul:147:16
+  148:12 definition: ui/tic-tac-toe/native/game-view.jul:147:16
   148:12 completion: n=179 Button,Color,Frame
   148:12 signatureHelp: kein
   154:8 hover: ```jul Or(1 2 3) ```
-  154:8 definition: ui/tic-tac-toe/device/game-view.jul:151:5
+  154:8 definition: ui/tic-tac-toe/native/game-view.jul:151:5
   154:8 completion: n=182 Button,Color,Frame
   154:8 signatureHelp: kein
   160:7 hover: ```jul (values: Or(Empty List(Or(Empty List(Any))))) -> Or(Empty List(Or(Rectangle Label Image))) ``...
@@ -4479,7 +4687,7 @@ semanticTokens
   166:65 completion: n=179 Button,Color,Frame
   166:65 signatureHelp: kein
 
-=== ui/tic-tac-toe/device/game-view.test.jul
+=== ui/tic-tac-toe/native/game-view.test.jul
 symbols
   click kind=8 1:2
     keine
@@ -4564,7 +4772,7 @@ semanticTokens
   61: 8+5 property(declaration,readonly)
   62: 8+5 property(declaration,readonly) 17+3 property(declaration,readonly) 27+5 property(declaration,readonly) 39+4 property(declaration,readonly)
   1:39 hover: ```jul ( viewState: ViewState button: Button ) -> ViewState ```
-  1:39 definition: ui/tic-tac-toe/device/game-view.jul:85:1
+  1:39 definition: ui/tic-tac-toe/native/game-view.jul:85:1
   1:39 completion: n=22 Index,ViewState,cellSize
   1:39 signatureHelp: kein
   5:4 hover: ```jul () ```
@@ -4572,7 +4780,7 @@ semanticTokens
   5:4 completion: n=0 
   5:4 signatureHelp: kein
   8:27 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
-  8:27 definition: ui/tic-tac-toe/device/game-view.test.jul:6:3
+  8:27 definition: ui/tic-tac-toe/native/game-view.test.jul:6:3
   8:27 completion: n=145 click,createFrame,initialViewState
   8:27 signatureHelp: kein
   12:18 hover: ```jul Text ```
@@ -4592,11 +4800,11 @@ semanticTokens
   22:4 completion: n=0 
   22:4 signatureHelp: kein
   25:55 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
-  25:55 definition: ui/tic-tac-toe/device/game-view.jul:21:1
+  25:55 definition: ui/tic-tac-toe/native/game-view.jul:21:1
   25:55 completion: n=148 click,createFrame,initialViewState
   25:55 signatureHelp: kein
   28:25 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
-  28:25 definition: ui/tic-tac-toe/device/game-view.test.jul:26:3
+  28:25 definition: ui/tic-tac-toe/native/game-view.test.jul:26:3
   28:25 completion: n=148 click,createFrame,initialViewState
   28:25 signatureHelp: kein
   31:1 hover: ```jul ( name: Text callback: () :> Empty ) ```
@@ -4608,7 +4816,7 @@ semanticTokens
   35:4 completion: n=0 
   35:4 signatureHelp: kein
   38:10 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
-  38:10 definition: ui/tic-tac-toe/device/game-view.jul:21:1
+  38:10 definition: ui/tic-tac-toe/native/game-view.jul:21:1
   38:10 completion: n=147 click,createFrame,initialViewState
   38:10 signatureHelp: kein
   41:31 hover: ```jul Text ```
@@ -4620,7 +4828,7 @@ semanticTokens
   45:3 completion: n=144 click,createFrame,initialViewState
   45:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   48:29 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
-  48:29 definition: ui/tic-tac-toe/device/game-view.jul:21:1
+  48:29 definition: ui/tic-tac-toe/native/game-view.jul:21:1
   48:29 completion: n=145 click,createFrame,initialViewState
   48:29 signatureHelp: ( viewState: ViewState button: Button ) -> ViewState param=1
   51:10 hover: ```jul Text ```
@@ -4648,7 +4856,7 @@ semanticTokens
   66:2 completion: n=145 click,createFrame,initialViewState
   66:2 signatureHelp: ( message: Text condition: Boolean ) -> Empty param=1
 
-=== ui/tic-tac-toe/device/main.jul
+=== ui/tic-tac-toe/native/main.jul
 symbols
   closeWindow kind=8 1:2
     keine
@@ -4699,7 +4907,7 @@ semanticTokens
   1:33 completion: n=7 ColorPart,Color,Rectangle
   1:33 signatureHelp: kein
   2:56 hover: ```jul 480 ```
-  2:56 definition: ui/tic-tac-toe/device/game-view.jul:110:1
+  2:56 definition: ui/tic-tac-toe/native/game-view.jul:110:1
   2:56 completion: n=19 Index,cellSize,cellDistance
   2:56 signatureHelp: kein
   5:30 hover: ```jul ( ValueType: Type initialValue: ViewState ) ~> [ value$: Stream(ViewState) push: (value: View...
@@ -4715,11 +4923,11 @@ semanticTokens
   8:12 completion: n=151 closeWindow,drawFrame,openWindow
   8:12 signatureHelp: kein
   9:11 hover: ```jul 640 ```
-  9:11 definition: ui/tic-tac-toe/device/game-view.jul:109:1
+  9:11 definition: ui/tic-tac-toe/native/game-view.jul:109:1
   9:11 completion: n=151 closeWindow,drawFrame,openWindow
   9:11 signatureHelp: kein
   10:12 hover: ```jul 480 ```
-  10:12 definition: ui/tic-tac-toe/device/game-view.jul:110:1
+  10:12 definition: ui/tic-tac-toe/native/game-view.jul:110:1
   10:12 completion: n=151 closeWindow,drawFrame,openWindow
   10:12 signatureHelp: kein
   11:15 hover: ```jul (button: Button) ~> Any ```
@@ -4727,7 +4935,7 @@ semanticTokens
   11:15 completion: n=152 (button) =>,closeWindow,drawFrame
   11:15 signatureHelp: kein
   12:6 hover: ```jul Or(§up§ §down§ §left§ §right§ §a§ §b§ §x§ §y§ §l§ §r§ §start§ §select§) ```
-  12:6 definition: ui/tic-tac-toe/device/main.jul:11:19
+  12:6 definition: ui/tic-tac-toe/native/main.jul:11:19
   12:6 completion: n=152 closeWindow,drawFrame,openWindow
   12:6 signatureHelp: kein
   13:16 hover: kein
@@ -4735,11 +4943,11 @@ semanticTokens
   13:16 completion: n=152 closeWindow,drawFrame,openWindow
   13:16 signatureHelp: kein
   14:46 hover: ```jul [ value$: Stream(ViewState) push: (value: ViewState) ~> Empty ] ```
-  14:46 definition: ui/tic-tac-toe/device/main.jul:5:1
+  14:46 definition: ui/tic-tac-toe/native/main.jul:5:1
   14:46 completion: n=152 closeWindow,drawFrame,openWindow
   14:46 signatureHelp: kein
   15:47 hover: ```jul ( viewState: ViewState x: Integer y: Integer ) -> ViewState ``` Wählt die Zelle an dieser Ste...
-  15:47 definition: ui/tic-tac-toe/device/game-view.jul:98:1
+  15:47 definition: ui/tic-tac-toe/native/game-view.jul:98:1
   15:47 completion: n=153 closeWindow,drawFrame,openWindow
   15:47 signatureHelp: ( viewState: ViewState x: Integer y: Integer ) -> ViewState param=0
   16:1 hover: ```jul ( title: Text width: PositiveInteger height: PositiveInteger onButtonPress: (button: Button) ...
@@ -4747,7 +4955,7 @@ semanticTokens
   16:1 completion: n=151 closeWindow,drawFrame,openWindow
   16:1 signatureHelp: ( title: Text width: PositiveInteger height: PositiveInteger onButtonPress: (button: Button) ~> Any ... param=4
   17:42 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
-  17:42 definition: ui/tic-tac-toe/device/main.jul:17:35
+  17:42 definition: ui/tic-tac-toe/native/main.jul:17:35
   17:42 completion: n=152 closeWindow,drawFrame,openWindow
   17:42 signatureHelp: kein
 
@@ -5686,214 +5894,6 @@ semanticTokens
   342:12 definition: kein
   342:12 completion: n=150 allEqual,applyDelta,canPlay
   342:12 signatureHelp: kein
-
-=== ui/tic-tac-toe/tic-tac-toe.jul
-symbols
-  elementById kind=8 2:2
-    keine
-  setEnabled kind=8 3:2
-    keine
-  setText kind=8 4:2
-    keine
-  subscribeEvent kind=8 5:2
-    keine
-  applyDelta kind=8 8:2
-    keine
-  computeMoveDelta kind=8 9:2
-    keine
-  computeResetDelta kind=8 10:2
-    keine
-  GameStateChange kind=8 11:2
-    keine
-  GameState kind=8 12:2
-    keine
-  getStatusText kind=8 13:2
-    keine
-  initialGameState kind=8 14:2
-    keine
-  isBoardEmpty kind=8 15:2
-    keine
-  initialDelta kind=14 19:1
-    cellChanges kind=8 20:2
-      keine
-    currentPlayer kind=8 21:2
-      keine
-    status kind=8 22:2
-      keine
-  deltaSource kind=14 25:1
-    keine
-  gameStateSource kind=14 28:1
-    keine
-  delta kind=13 32:3
-    keine
-  delta kind=13 40:3
-    keine
-  cellChange kind=13 42:5
-    keine
-  cellElement kind=14 43:5
-    keine
-  newValue kind=13 45:7
-    keine
-  enabled kind=13 48:7
-    keine
-  statusElement kind=14 54:1
-    keine
-  statusText$ kind=14 55:1
-    gameState kind=13 55:44
-      keine
-  text kind=13 57:3
-    keine
-  resetElement kind=14 61:1
-    keine
-  resetEnabled$ kind=14 62:1
-    gameState kind=13 62:46
-      keine
-  enabled kind=13 64:3
-    keine
-  row kind=13 71:3
-    keine
-  rowIndex kind=13 71:7
-    keine
-  cellValue kind=13 72:4
-    keine
-  columnIndex kind=13 72:14
-    keine
-semanticTokens
-  2: 2+11 function(declaration,impure)
-  3: 2+10 function(declaration,impure)
-  4: 2+7 function(declaration,impure)
-  5: 2+14 function(declaration,impure)
-  8: 2+10 function(declaration)
-  9: 2+16 function(declaration)
-  10: 2+17 function(declaration)
-  11: 2+15 type(declaration)
-  12: 2+9 type(declaration)
-  13: 2+13 function(declaration)
-  14: 2+16 variable(declaration,readonly)
-  15: 2+12 function(declaration)
-  19: 1+12 variable(declaration,readonly) 15+15 type
-  20: 2+11 property(declaration,readonly)
-  21: 2+13 property(declaration,readonly)
-  22: 2+6 property(declaration,readonly)
-  25: 1+11 variable(declaration,readonly) 15+12 function(defaultLibrary,impure) 28+15 type 44+12 variable(readonly)
-  28: 1+15 variable(declaration,readonly) 19+12 function(defaultLibrary,impure) 32+9 type 42+16 variable(readonly)
-  31: 1+11 variable(readonly) 13+6 property(readonly) 20+9 function(defaultLibrary,impure)
-  32: 3+5 parameter(declaration,readonly)
-  33: 3+15 variable(readonly) 19+4 property(readonly) 24+10 function 35+15 variable(readonly) 51+6 property(readonly) 58+15 function(defaultLibrary,impure) 76+5 parameter(readonly)
-  39: 1+11 variable(readonly) 13+6 property(readonly) 20+9 function(defaultLibrary,impure)
-  40: 3+5 parameter(declaration,readonly)
-  41: 3+5 parameter(readonly) 9+11 property(readonly) 21+7 function(defaultLibrary,impure)
-  42: 5+10 parameter(declaration,readonly)
-  43: 5+11 variable(declaration,readonly) 19+11 function(impure) 34+10 parameter(readonly) 45+8 property(readonly) 57+10 parameter(readonly) 68+11 property(readonly)
-  44: 5+1 variable(declaration,readonly) 9+10 parameter(readonly) 20+5 property(readonly)
-  45: 7+8 parameter(declaration,readonly) 17+4 type(defaultLibrary) 26+7 function(impure) 34+11 variable(readonly) 46+8 parameter(readonly)
-  47: 5+10 parameter(readonly) 16+7 property(readonly)
-  48: 7+7 parameter(declaration,readonly) 16+7 type(defaultLibrary) 28+10 function(impure) 39+11 variable(readonly) 51+7 parameter(readonly)
-  54: 1+13 variable(declaration,readonly) 17+11 function(impure)
-  55: 1+11 variable(declaration,readonly,stream) 15+4 function(defaultLibrary,impure) 20+15 variable(readonly) 36+6 property(readonly) 44+9 parameter(declaration,readonly) 58+13 function 72+9 parameter(readonly)
-  56: 1+11 variable(readonly,stream) 13+9 function(defaultLibrary,impure)
-  57: 3+4 parameter(declaration,readonly) 12+13 variable(readonly) 26+7 function(impure) 34+4 parameter(readonly)
-  61: 1+12 variable(declaration,readonly) 16+11 function(impure)
-  62: 1+13 variable(declaration,readonly,stream) 17+4 function(defaultLibrary,impure) 22+15 variable(readonly) 38+6 property(readonly) 46+9 parameter(declaration,readonly) 60+3 function(defaultLibrary) 64+12 function 77+9 parameter(readonly) 87+9 property(readonly)
-  63: 1+13 variable(readonly,stream) 15+9 function(defaultLibrary,impure)
-  64: 3+7 parameter(declaration,readonly) 15+12 variable(readonly) 28+10 function(impure) 39+7 parameter(readonly)
-  70: 1+16 variable(readonly) 18+9 property(readonly) 28+7 function(defaultLibrary,impure)
-  71: 3+3 parameter(declaration,readonly) 7+8 parameter(declaration,readonly) 20+3 parameter(readonly) 24+7 function(defaultLibrary,impure)
-  72: 4+9 parameter(declaration,readonly) 14+11 parameter(declaration,readonly)
-  73: 4+14 function(impure)
-  74: 5+11 function(impure) 20+8 parameter(readonly) 32+11 parameter(readonly)
-  76: 11+11 variable(readonly) 23+4 property(readonly) 28+16 function 45+15 variable(readonly) 61+6 property(readonly) 68+15 function(defaultLibrary,impure) 86+8 parameter(readonly) 95+11 parameter(readonly)
-  81: 1+14 function(impure)
-  82: 2+12 variable(readonly)
-  84: 8+11 variable(readonly) 20+4 property(readonly) 25+17 function 43+15 variable(readonly) 59+6 property(readonly) 66+15 function(defaultLibrary,impure)
-  1:1 hover: kein
-  1:1 definition: kein
-  1:1 completion: n=0 
-  1:1 signatureHelp: kein
-  4:5 hover: ```jul ( element: Any text: Text ) ~> Empty ```
-  4:5 definition: ui/tic-tac-toe/dom.ts:13:17
-  4:5 completion: n=0 
-  4:5 signatureHelp: kein
-  7:1 hover: kein
-  7:1 definition: kein
-  7:1 completion: n=12 Player,Cell,GameBoard
-  7:1 signatureHelp: kein
-  10:10 hover: ```jul (gameState: GameState) -> GameStateChange ``` Ein Reset leert die belegten Zellen. Nach einem...
-  10:10 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:155:1
-  10:10 completion: n=12 Player,Cell,GameBoard
-  10:10 signatureHelp: kein
-  13:8 hover: ```jul (gameState: GameState) -> Text ```
-  13:8 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:46:1
-  13:8 completion: n=12 Player,Cell,GameBoard
-  13:8 signatureHelp: kein
-  16:19 hover: ```jul Text ```
-  16:19 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:1:1
-  16:19 completion: n=6 device,dom.ts,jul-config.yaml
-  16:19 signatureHelp: kein
-  21:11 hover: ```jul Or(§x§ §o§) ```
-  21:11 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:32:2
-  21:11 completion: n=159 elementById,setEnabled,setText
-  21:11 signatureHelp: kein
-  25:29 hover: ```jul TypeOf([ cellChanges: Or(Empty List(CellChange)) currentPlayer: Player status: GameStatus ]) ...
-  25:29 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:30:1
-  25:29 completion: n=161 elementById,setEnabled,setText
-  25:29 signatureHelp: kein
-  32:6 hover: ```jul [ cellChanges: Or(Empty List(CellChange)) currentPlayer: Player status: GameStatus ] ```
-  32:6 definition: ui/tic-tac-toe/tic-tac-toe.jul:32:3
-  32:6 completion: n=160 elementById,setEnabled,setText
-  32:6 signatureHelp: kein
-  39:15 hover: ```jul Stream(GameStateChange) ```
-  39:15 definition: jul-core-lib:/core-lib.jul:717:3
-  39:15 completion: n=159 elementById,setEnabled,setText
-  39:15 signatureHelp: kein
-  42:10 hover: ```jul [ rowIndex: Or(1 2 3) columnIndex: Or(1 2 3) value?: Cell enabled?: Boolean ] ```
-  42:10 definition: ui/tic-tac-toe/tic-tac-toe.jul:42:5
-  42:10 completion: n=162 elementById,setEnabled,setText
-  42:10 signatureHelp: kein
-  45:28 hover: ```jul ( element: Any text: Text ) ~> Empty ```
-  45:28 definition: ui/tic-tac-toe/dom.ts:13:17
-  45:28 completion: n=163 elementById,setEnabled,setText
-  45:28 signatureHelp: ( element: Any text: Text ) ~> Empty param=0
-  48:30 hover: ```jul ( element: Any enabled: Boolean ) ~> Empty ```
-  48:30 definition: ui/tic-tac-toe/dom.ts:20:17
-  48:30 completion: n=163 elementById,setEnabled,setText
-  48:30 signatureHelp: ( element: Any enabled: Boolean ) ~> Empty param=0
-  51:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Empty ) ```
-  51:1 definition: kein
-  51:1 completion: n=159 elementById,setEnabled,setText
-  51:1 signatureHelp: ( stream$: Stream(GameStateChange) listener: (value: GameStateChange) :> Empty ) ~> Empty param=1
-  56:12 hover: ```jul Stream(Text) ```
-  56:12 definition: ui/tic-tac-toe/tic-tac-toe.jul:55:1
-  56:12 completion: n=159 elementById,setEnabled,setText
-  56:12 signatureHelp: ( stream$: Stream(Text) listener: (value: Text) :> Empty ) ~> Empty param=1
-  61:18 hover: ```jul (id: Text) ~> Any ```
-  61:18 definition: ui/tic-tac-toe/dom.ts:1:17
-  61:18 completion: n=159 elementById,setEnabled,setText
-  61:18 signatureHelp: (id: Text) ~> Any param=0
-  64:24 hover: ```jul Any ``` reset: nur aktiv, wenn es etwas zurückzusetzen gibt
-  64:24 definition: ui/tic-tac-toe/tic-tac-toe.jul:61:1
-  64:24 completion: n=160 elementById,setEnabled,setText
-  64:24 signatureHelp: ( element: Any enabled: Boolean ) ~> Empty param=1
-  71:16 hover: ```jul ( value: [Cell Cell Cell] index: And(PositiveInteger LessInteger(4)) ) ```
-  71:16 definition: kein
-  71:16 completion: n=2 value,index
-  71:16 signatureHelp: kein
-  74:23 hover: ```jul And(PositiveInteger LessInteger(4)) ```
-  74:23 definition: ui/tic-tac-toe/tic-tac-toe.jul:71:7
-  74:23 completion: n=163 elementById,setEnabled,setText
-  74:23 signatureHelp: kein
-  77:3 hover: ```jul ( element: Any event: Text listener: () :> Any ) ```
-  77:3 definition: kein
-  77:3 completion: n=163 elementById,setEnabled,setText
-  77:3 signatureHelp: ( element: Any event: Text listener: () :> Any ) ~> Empty param=2
-  81:8 hover: ```jul ( element: Any event: Text listener: () :> Any ) ~> Empty ```
-  81:8 definition: ui/tic-tac-toe/dom.ts:5:17
-  81:8 completion: n=159 elementById,setEnabled,setText
-  81:8 signatureHelp: ( element: Any event: Text listener: () :> Any ) ~> Empty param=0
-  84:43 hover: ```jul [ value$: Stream(GameState) push: (value: GameState) ~> Empty ] ```
-  84:43 definition: ui/tic-tac-toe/tic-tac-toe.jul:28:1
-  84:43 completion: n=159 elementById,setEnabled,setText
-  84:43 signatureHelp: kein
 
 === ui/todo-list/todo-list.jul
 symbols

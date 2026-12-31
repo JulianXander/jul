@@ -422,7 +422,27 @@ visibleInput: Invalid
   hint 3204 at 1:66 'inputValue$' is defined but never used.
 === ui/preserve-dom/main.jul ===
 addMessage: (message: Text) ~> Empty
-=== ui/tic-tac-toe/device/game-view.jul ===
+=== ui/tic-tac-toe/browser/main.jul ===
+GameState: TypeOf([   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   currentPlayer: Player   status: GameStatus ])
+GameStateChange: TypeOf([   cellChanges: Or(Empty List(CellChange))   currentPlayer: Player   status: GameStatus ])
+applyDelta: (   gameState: GameState   delta: GameStateChange ) -> GameState
+computeMoveDelta: (   gameState: GameState   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> GameStateChange
+computeResetDelta: (gameState: GameState) -> GameStateChange
+deltaSource: [   value$: Stream(GameStateChange)   push: (value: GameStateChange) ~> Empty ]
+elementById: (id: Text) ~> Any
+gameStateSource: [   value$: Stream(GameState)   push: (value: GameState) ~> Empty ]
+getStatusText: (gameState: GameState) -> Text
+initialDelta: [   cellChanges: Or(Empty List(CellChange))   currentPlayer: Player   status: GameStatus ]
+initialGameState: [   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   currentPlayer: Player   status: GameStatus ]
+isBoardEmpty: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean
+resetElement: Any
+resetEnabled$: Stream(Boolean)
+setEnabled: (   element: Any   enabled: Boolean ) ~> Empty
+setText: (   element: Any   text: Text ) ~> Empty
+statusElement: Any
+statusText$: Stream(Text)
+subscribeEvent: (   element: Any   event: Text   listener: () :> Any ) ~> Empty
+=== ui/tic-tac-toe/native/game-view.jul ===
 Button: TypeOf(Or(§up§ §down§ §left§ §right§ §a§ §b§ §x§ §y§ §l§ §r§ §start§ §select§))
 Cell: TypeOf(Or(§§ Player))
 Color: TypeOf([   red: ColorPart   green: ColorPart   blue: ColorPart ])
@@ -459,12 +479,12 @@ select: (   viewState: ViewState   rowIndex: Index   columnIndex: Index ) -> Vie
 selectedColor: [   red: ColorPart   green: ColorPart   blue: ColorPart ]
 textColor: [   red: ColorPart   green: ColorPart   blue: ColorPart ]
 xColor: [   red: ColorPart   green: ColorPart   blue: ColorPart ]
-=== ui/tic-tac-toe/device/game-view.test.jul ===
+=== ui/tic-tac-toe/native/game-view.test.jul ===
 click: (   viewState: ViewState   x: Integer   y: Integer ) -> ViewState
 createFrame: (viewState: ViewState) -> Frame
 initialViewState: [   game: GameState   rowIndex: Index   columnIndex: Index ]
 pressButton: (   viewState: ViewState   button: Button ) -> ViewState
-=== ui/tic-tac-toe/device/main.jul ===
+=== ui/tic-tac-toe/native/main.jul ===
 ViewState: TypeOf([   game: GameState   rowIndex: Index   columnIndex: Index ])
 click: (   viewState: ViewState   x: Integer   y: Integer ) -> ViewState
 closeWindow: () ~> Empty
@@ -508,26 +528,6 @@ getStatusText: (gameState: GameState) -> Text
 hasFreeCell: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean
 initialGameState: [   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   currentPlayer: Player   status: GameStatus ]
 isBoardEmpty: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean
-=== ui/tic-tac-toe/tic-tac-toe.jul ===
-GameState: TypeOf([   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   currentPlayer: Player   status: GameStatus ])
-GameStateChange: TypeOf([   cellChanges: Or(Empty List(CellChange))   currentPlayer: Player   status: GameStatus ])
-applyDelta: (   gameState: GameState   delta: GameStateChange ) -> GameState
-computeMoveDelta: (   gameState: GameState   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> GameStateChange
-computeResetDelta: (gameState: GameState) -> GameStateChange
-deltaSource: [   value$: Stream(GameStateChange)   push: (value: GameStateChange) ~> Empty ]
-elementById: (id: Text) ~> Any
-gameStateSource: [   value$: Stream(GameState)   push: (value: GameState) ~> Empty ]
-getStatusText: (gameState: GameState) -> Text
-initialDelta: [   cellChanges: Or(Empty List(CellChange))   currentPlayer: Player   status: GameStatus ]
-initialGameState: [   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   currentPlayer: Player   status: GameStatus ]
-isBoardEmpty: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean
-resetElement: Any
-resetEnabled$: Stream(Boolean)
-setEnabled: (   element: Any   enabled: Boolean ) ~> Empty
-setText: (   element: Any   text: Text ) ~> Empty
-statusElement: Any
-statusText$: Stream(Text)
-subscribeEvent: (   element: Any   event: Text   listener: () :> Any ) ~> Empty
 === ui/todo-list/todo-list.jul ===
 addHtml: (html: Text) ~> Empty
 removeParent: (element: Any) ~> Empty

@@ -1,4 +1,17 @@
-entryFilePath: tic-tac-toe.jul
 targets:
   - platform: browser
-    outputFolder: out
+    entryFilePath: browser/main.jul
+    outputFolder: out/browser
+  # Zum Ausprobieren am PC
+  - platform: windows/x64
+    console: false
+    entryFilePath: native/main.jul
+    outputFolder: out/windows-x64
+  # Handheld mit Linux, etwa ein R36S. Das Startskript in ports sucht das Programm im Ordner daneben,
+  # so lässt sich der Inhalt von ports unverändert auf die Speicherkarte kopieren.
+  - platform: linux/arm64
+    entryFilePath: native/main.jul
+    outputFolder: ports/tictactoe
+dependencies:
+  window:
+    path: ../../../jul-libraries/window

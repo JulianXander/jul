@@ -28,8 +28,9 @@ Beschreibung. Der erste Satz steht auch in der Übersicht.
   legt `categoryOrder` im Skript fest, neue kommen danach.
 - `files`: angezeigte Dateien, durch Komma getrennt. Ohne Angabe alle Quelldateien des Ordners
   (`.jul`, `.ts`, `.js`, `.yaml`, `.json`), die Einstiegsdatei zuerst, Testdateien zuletzt.
-- `html`: nur bei Oberflächen, die Seite, die `out/bundle.js` lädt. Sie wird gebaut und im iframe
-  eingebettet, der Code steht ohne Playground daneben.
+- `html`: nur bei Oberflächen, die Seite, deren `<script>` das Bundle lädt. Das Projekt wird gebaut und
+  die Seite im iframe eingebettet, der Code steht ohne Playground daneben. Hat das Projekt auch native
+  Ziele, steht das für den Browser in der Config zuerst, dann entsteht das Bundle auch ohne Zig.
 - `height`: Höhe des iframes, Standard `12rem`.
 
 Alle anderen Beispiele stehen als Playground auf der Seite, der Fehler und Testergebnisse selbst
