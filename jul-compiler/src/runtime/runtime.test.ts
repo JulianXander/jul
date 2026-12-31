@@ -15,7 +15,7 @@ import { escapeReservedJsVariableName } from '../util.js';
 import * as runtime from './runtime.js';
 import {
 	_assert, _branch, _combineObject, _createFunction, _takeAssertionViolation, add, addDate, and, combine$, combineTexts, compareOrdinal, complete, crash, slice, splitText, toLowerCase,
-	completed$, createStream, getCurrentValue, delay$, divide, equal, findFirstIndex, findLastIndex, flatten, getElement, GreaterInteger, httpTextRequest$, Integer, LessInteger, multiply, or, parseJson, rationalToFloat, removeField, roundUp, floatToInteger, parseInteger, parseFloat,
+	completed$, createStream, aggregate, aggregate$, getCurrentValue, delay$, divide, equal, findFirstIndex, findLastIndex, flatten, getElement, GreaterInteger, httpTextRequest$, Integer, LessInteger, multiply, or, parseJson, rationalToFloat, removeField, roundUp, floatToInteger, parseInteger, parseFloat,
 	matchRegex, parseRegex, escapeRegex, _createRegex, _tryCreateRegex, setElement, sort, subscribe, subtract, take$, takeUntil$, interval$, toJson, _julTypeSymbol, _optionalField, _Text, Or,
 	_addInteger, _subtractInteger, _multiplyInteger, _toCanonicalInteger, _isInteger, _fromTs, _isOfType, Float, GreaterFloat, LessFloat, divideFloat, addFloat, subtractFloat, multiplyFloat, _checkFloat, length, range, modulo, KeyOf, hasField, Never,
 } from './runtime.js';
@@ -2760,6 +2760,54 @@ describe('map$', () => {
 		complete(source$);
 		expect(values).to.deep.equal([10, 20]);
 		expect(mapped$.completed).to.equal(true);
+	});
+});
+
+describe('aggregate$', () => {
+	const collect = (stream$: unknown) => {
+		const values: unknown[] = [];
+		subscribe(stream$ as any, (value: unknown) => values.push(value));
+		return values;
+	};
+	const sum = (accumulator: any, value: any) => accumulator + value;
+
+	it('faltet auch den Startwert der Quelle und endet mit ihr', () => {
+		const { value$: source$, push } = createSource(1);
+		const sum$: any = aggregate$(source$, runtime.Any, 10, sum);
+		const values = collect(sum$);
+		push(2);
+		push(3);
+		complete(source$);
+		expect(values).to.deep.equal([11, 13, 16]);
+		expect(sum$.completed).to.equal(true);
+	});
+	it('faltet jeden Wert, auch ohne Abonnent', () => {
+		const { value$: source$, push } = createSource(1);
+		const sum$: any = aggregate$(source$, runtime.Any, 0, sum);
+		push(2);
+		push(3);
+		expect(getCurrentValue(sum$)).to.equal(6);
+	});
+	it('rechnet jeden Wert nur einmal ein, egal wie oft er abgefragt wird', () => {
+		const { value$: source$, push } = createSource(1);
+		const sum$: any = aggregate$(source$, runtime.Any, 0, sum);
+		collect(sum$);
+		collect(sum$);
+		push(2);
+		getCurrentValue(sum$);
+		expect(getCurrentValue(sum$)).to.equal(3);
+	});
+	it('der letzte Wert ist aggregate über die Werte der Quelle', () => {
+		expectForRandomValues(values => {
+			const pushed = Array.from({ length: 1 + values.int(8) }, () => values.int(3));
+			const append = (accumulator: number[], value: number) => [...accumulator, value];
+			const { value$: source$, push } = createSource(pushed[0]);
+			const folded$: any = aggregate$(source$, runtime.Any, [-1], append);
+			pushed.slice(1).forEach(push);
+			// Ein Stream verwirft einen Wert, der dem vorigen gleicht.
+			const distinct = pushed.filter((value, index) => index === 0 || value !== pushed[index - 1]);
+			return equal(getCurrentValue(folded$) as any, aggregate(distinct, runtime.Any, [-1], append as any) as any);
+		});
 	});
 });
 

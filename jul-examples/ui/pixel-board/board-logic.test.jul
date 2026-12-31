@@ -1,0 +1,55 @@
+(
+	Action
+	applyDelta
+	Board
+	computeDelta
+	emptyBoard
+) = import(§./board-logic.jul§)
+
+applyAction = (board: Board action: Action) -> Board =>
+	delta = computeDelta(board action)
+	delta ?
+		[[]] => board
+		() => applyDelta(board delta)
+
+test(
+	§eine Zelle färben ändert nur sie§
+	() =>
+		delta = computeDelta(emptyBoard [type = §paint§ index = 34 color = §red§])
+		assert(§nur Zelle 34§ delta.equal([type = §delta§ indexes = [34] color = §red§]))
+)
+
+test(
+	§dieselbe Farbe noch einmal ändert nichts§
+	() =>
+		delta = computeDelta(emptyBoard [type = §paint§ index = 34 color = §white§])
+		assert(§keine Änderung§ delta.equal([]))
+)
+
+test(
+	§füllen bleibt in der umrandeten Fläche§
+	() =>
+		# Zellen 2 und 33 schließen die Ecke oben links ein
+		framed = applyAction(
+			applyAction(emptyBoard [type = §paint§ index = 2 color = §black§])
+			[type = §paint§ index = 33 color = §black§]
+		)
+		delta = computeDelta(framed [type = §fill§ index = 1 color = §red§])
+		assert(§nur die Ecke§ delta.equal([type = §delta§ indexes = [1] color = §red§]))
+)
+
+test(
+	§füllen läuft nicht über den Rand in die nächste Zeile§
+	() =>
+		# Spalte 1 und 32 sind in der Liste benachbart, auf der Fläche nicht
+		line = applyAction(emptyBoard [type = §paint§ index = 32 color = §black§])
+		delta = computeDelta(line [type = §fill§ index = 32 color = §red§])
+		assert(§nur die schwarze Zelle§ delta.equal([type = §delta§ indexes = [32] color = §red§]))
+)
+
+test(
+	§füllen erreicht die ganze Fläche§
+	() =>
+		filled = applyAction(emptyBoard [type = §fill§ index = 500 color = §blue§])
+		assert(§alle blau§ filled.all((color) => color.equal(§blue§)))
+)

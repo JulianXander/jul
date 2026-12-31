@@ -582,6 +582,9 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 				? [() => call('aggregate', list(), accumulatorTypes[kind.name], inner(kind), callback({ accumulator: kind, value: source, index: integerKind }, kind))]
 				: [],
 		];
+		const getStreamFold = (folded: Kind): (() => string)[] => isScalarKind(folded)
+			? [() => call('aggregate$', inner(streamOf(source)), accumulatorTypes[folded.name], inner(folded), callback({ accumulator: folded, value: source }, folded))]
+			: [];
 		const getConstructions = (): (() => string)[] => {
 			switch (kind.name) {
 				case 'integer':
@@ -700,6 +703,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 						...kind.value.name === 'list'
 							? []
 							: [() => call('combine$', inner(kind), inner(streamOf(source)))],
+						...getStreamFold(kind.value),
 					];
 				case 'empty':
 				case 'record':
@@ -803,11 +807,15 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		const source: Variable = { code: `${prefix}s/value$`, kind: streamOf(type.kind) };
 		const derived: Variable = { code: `${prefix}t`, kind: streamOf(target) };
 		const createValue = () => createExpression(variables, type.kind, 1);
+		const accumulatorName = `accumulator${++callbackParameterCount}`;
+		const createStep = () =>
+			`(${accumulatorName} value${++callbackParameterCount}) => ${createExpression([...variables, { code: accumulatorName, kind: target }, { code: `value${callbackParameterCount}`, kind: type.kind }], target, 1)}`;
 		const callbackName = `value${++callbackParameterCount}`;
 		const createResult = (result: Kind) =>
 			`(${callbackName}${chance(0.3) ? ' = value' : ''}) => ${createExpression([...variables, { code: callbackName, kind: type.kind }], result, 1)}`;
 		const [derivation, derivedKind] = pick<() => [string, Kind]>([
 			() => [call('map$', source.code, createResult(target)), target],
+			() => [call('aggregate$', source.code, accumulatorTypes[target.name], createExpression(variables, target, 1), createStep()), target],
 			() => [call(pick(['flatMergeMap$', 'flatSwitchMap$']), source.code, createResult(derived.kind)), target],
 			() => [call('combine$', source.code, createExpression(variables, derived.kind, 1)), listOf(target)],
 			() => [call('take$', source.code, String(1 + int(2))), type.kind],

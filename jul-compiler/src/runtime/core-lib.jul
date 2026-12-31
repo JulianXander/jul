@@ -790,6 +790,24 @@ map$ = native(
 				[FiniteStream(Any)] => FiniteStream(TypeOf(transform$)/ReturnType)
 				() => Stream(TypeOf(transform$)/ReturnType)
 )
+# Faltet die Werte von source$ wie aggregate und liefert nach jedem Wert den neuen Stand.
+# Der callback läuft auch auf dem aktuellen Wert von source$, initialValue selbst liefert der Stream nicht.
+# Ein Ereignisstrom beginnt deshalb mit [], und der callback gibt dabei den accumulator zurück.
+aggregate$ = native(
+	(
+		source$: Stream(Any)
+		AccumulatorType: Type
+		initialValue: AccumulatorType
+		callback: (
+			accumulator: AccumulatorType
+			value: TypeOf(source$)/ValueType
+		) :> AccumulatorType
+	)
+		~>
+			TypeOf(source$) :?
+				[FiniteStream(Any)] => FiniteStream(AccumulatorType)
+				() => Stream(AccumulatorType)
+)
 # Endet, wenn source$ und alle Streams aus transform$ enden.
 flatMergeMap$ = native(
 	(

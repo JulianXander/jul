@@ -3793,6 +3793,19 @@ static JulStream *jul_map_stream(JulStream *source, JulFunction *transform) {
 	return mapped;
 }
 
+/* callback, der bisherige Stand */
+static JulValue jul_run_aggregate(JulFunction *self, int64_t count, const JulValue *arguments) {
+	JulValue next = jul_call(self->captures[0].value.function, 2, (JulValue[]){ self->captures[1], jul_get_argument(count, arguments, 0) });
+	jul_assign_tagged(&self->captures[1], next);
+	return jul_retain_tagged(self->captures[1]);
+}
+
+/* map$, das sich den letzten Stand merkt. Übernimmt den Startwert. */
+static JulStream *jul_aggregate_stream(JulStream *source, JulValue initialValue, JulFunction *callback) {
+	JUL_OWNED(function) JulFunction *step = jul_create_function(jul_run_aggregate, 2, (JulValue[]){ jul_share_function(callback), initialValue });
+	return jul_map_stream(source, step);
+}
+
 /* Die Quellen */
 static JulValue jul_compute_combine(JulFunction *self, int64_t count, const JulValue *arguments) {
 	(void)count;

@@ -420,21 +420,82 @@ visibleInput: Invalid
   error 3201 at 29:3 'button' is not defined.
   error 5160 at 32:15 Failed to dereference field 'value' in type FiniteStream(Empty)
   hint 3204 at 1:66 'inputValue$' is defined but never used.
+=== ui/pixel-board/board-logic.jul ===
+Action: TypeOf([   type: Or(§paint§ §fill§)   index: Index   color: Color ])
+Board: TypeOf(Or(Empty List(Color)))
+Color: TypeOf(Or(§white§ §black§ §red§ §green§ §blue§ §yellow§))
+Delta: TypeOf([   type: §delta§   indexes: List(Index)   color: Color ])
+Index: TypeOf(And(PositiveInteger LessInteger(1025)))
+Message: TypeOf(Or(Snapshot Delta))
+Snapshot: TypeOf([   type: §snapshot§   board: Board ])
+applyDelta: (   board: Board   delta: Delta ) -> Board
+boardSize: 32
+cellCount: 1024
+computeDelta: (   board: Board   action: Action ) -> Or(Empty Delta)
+emptyBoard: Or(Empty List(Color))
+findRegion: (   board: Board   color: Color   frontier: Or(Empty List(Index))   region: List(Index) ) -> List(Index)
+neighboursOf: (cell: Index) -> Or(Empty List(Index))
+=== ui/pixel-board/board-logic.test.jul ===
+Action: TypeOf([   type: Or(§paint§ §fill§)   index: Index   color: Color ])
+Board: TypeOf(Or(Empty List(Color)))
+applyAction: (   board: Board   action: Action ) -> Board
+applyDelta: (   board: Board   delta: Delta ) -> Board
+computeDelta: (   board: Board   action: Action ) -> Or(Empty Delta)
+emptyBoard: Or(Empty List(Color))
+=== ui/pixel-board/browser/main.jul ===
+Board: TypeOf(Or(Empty List(Color)))
+Message: TypeOf(Or(Snapshot Delta))
+Tool: TypeOf(Or(§paint§ §fill§))
+addButton: (   containerId: Text   label: Text   onClick: () :> Any ) ~> Any
+addCell: (onClick: () :> Any) ~> Any
+addToolButton: (   tool: Tool   label: Text ) ~> Empty
+applyDelta: (   board: Board   delta: Delta ) -> Board
+board$: Stream(Board)
+cells: Or(Empty List(Any))
+chooseColor: (value: Text) ~> Empty
+chooseTool: (value: Tool) ~> Empty
+color$: Stream(Text)
+connect: (onMessage: (data: Text) :> Any) ~> Empty
+emptyBoard: Or(Empty List(Color))
+message$: Stream(Or(Empty Message))
+paintedCount$: Stream(Or(0 LengthOf(List(Or(§black§ §red§ §green§ §blue§ §yellow§)))))
+receive: (value: Or(Empty Message)) ~> Empty
+sendAction: (body: Text) ~> Empty
+setColor: (   element: Any   color: Text ) ~> Empty
+setPressed: (   element: Any   pressed: Boolean ) ~> Empty
+setText: (   id: Text   text: Text ) ~> Empty
+tool$: Stream(Tool)
+update: (   board: Board   message: Or(Empty Message) ) -> Board
+=== ui/pixel-board/node/main.jul ===
+Action: TypeOf([   type: Or(§paint§ §fill§)   index: Index   color: Color ])
+Board: TypeOf(Or(Empty List(Color)))
+Delta: TypeOf([   type: §delta§   indexes: List(Index)   color: Color ])
+ServerState: TypeOf([   board: Board   delta: Or(Empty Delta) ])
+Snapshot: TypeOf([   type: §snapshot§   board: Board ])
+action$: Stream(Or(Empty Action))
+applyDelta: (   board: Board   delta: Delta ) -> Board
+broadcast: (message: Text) ~> Empty
+computeDelta: (   board: Board   action: Action ) -> Or(Empty Delta)
+delta$: Stream(Or(Empty Delta))
+emptyBoard: Or(Empty List(Color))
+initialState: [   board: Board   delta: Or(Empty Delta) ]
+pushAction: (value: Or(Empty Action)) ~> Empty
+startServer: (   port: Float   getSnapshot: () :> Text   onAction: (body: Text) :> Any ) ~> Empty
+state$: Stream(ServerState)
+update: (   state: ServerState   action: Or(Empty Action) ) -> ServerState
 === ui/preserve-dom/main.jul ===
 addMessage: (message: Text) ~> Empty
 === ui/tic-tac-toe/browser/main.jul ===
+Action: TypeOf(Or(MoveAction ResetAction))
 GameState: TypeOf([   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   currentPlayer: Player   status: GameStatus ])
-GameStateChange: TypeOf([   cellChanges: Or(Empty List(CellChange))   currentPlayer: Player   status: GameStatus ])
-applyDelta: (   gameState: GameState   delta: GameStateChange ) -> GameState
-computeMoveDelta: (   gameState: GameState   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> GameStateChange
-computeResetDelta: (gameState: GameState) -> GameStateChange
-deltaSource: [   value$: Stream(GameStateChange)   push: (value: GameStateChange) ~> Empty ]
+action$: Stream(Or(Empty Action))
+canPlay: (   gameState: GameState   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> Boolean
 elementById: (id: Text) ~> Any
-gameStateSource: [   value$: Stream(GameState)   push: (value: GameState) ~> Empty ]
+gameState$: Stream(GameState)
 getStatusText: (gameState: GameState) -> Text
-initialDelta: [   cellChanges: Or(Empty List(CellChange))   currentPlayer: Player   status: GameStatus ]
 initialGameState: [   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   currentPlayer: Player   status: GameStatus ]
 isBoardEmpty: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean
+pushAction: (value: Or(Empty Action)) ~> Empty
 resetElement: Any
 resetEnabled$: Stream(Boolean)
 setEnabled: (   element: Any   enabled: Boolean ) ~> Empty
@@ -442,6 +503,7 @@ setText: (   element: Any   text: Text ) ~> Empty
 statusElement: Any
 statusText$: Stream(Text)
 subscribeEvent: (   element: Any   event: Text   listener: () :> Any ) ~> Empty
+update: (   gameState: GameState   action: Or(Empty Action) ) -> GameState
 === ui/tic-tac-toe/native/game-view.jul ===
 Button: TypeOf(Or(§up§ §down§ §left§ §right§ §a§ §b§ §x§ §y§ §l§ §r§ §start§ §select§))
 Cell: TypeOf(Or(§§ Player))
@@ -450,16 +512,13 @@ Frame: TypeOf(Or(Empty List(Or(Rectangle Label Image))))
 GameState: TypeOf([   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   currentPlayer: Player   status: GameStatus ])
 Index: TypeOf(Or(1 2 3))
 ViewState: TypeOf([   game: GameState   rowIndex: Index   columnIndex: Index ])
-applyDelta: (   gameState: GameState   delta: GameStateChange ) -> GameState
 background: [   red: ColorPart   green: ColorPart   blue: ColorPart ]
 boardX: 142
 boardY: 76
-canPlay: (   gameState: GameState   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> Boolean
 cellColor: [   red: ColorPart   green: ColorPart   blue: ColorPart ]
 cellDistance: 120
 cellSize: 116
 click: (   viewState: ViewState   x: Integer   y: Integer ) -> ViewState
-computeMoveDelta: (   gameState: GameState   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> GameStateChange
 createCellFrame: (   cell: Cell   rowIndex: Index   columnIndex: Index   isSelected: Boolean ) -> Frame
 createFrame: (viewState: ViewState) -> Frame
 findCellIndex: (   position: Integer   boardStart: Integer ) -> Or(Empty Index)
@@ -478,6 +537,7 @@ screenWidth: 640
 select: (   viewState: ViewState   rowIndex: Index   columnIndex: Index ) -> ViewState
 selectedColor: [   red: ColorPart   green: ColorPart   blue: ColorPart ]
 textColor: [   red: ColorPart   green: ColorPart   blue: ColorPart ]
+update: (   gameState: GameState   action: Or(Empty Action) ) -> GameState
 xColor: [   red: ColorPart   green: ColorPart   blue: ColorPart ]
 === ui/tic-tac-toe/native/game-view.test.jul ===
 click: (   viewState: ViewState   x: Integer   y: Integer ) -> ViewState
@@ -497,37 +557,32 @@ screenHeight: 480
 screenWidth: 640
 viewStateSource: [   value$: Stream(ViewState)   push: (value: ViewState) ~> Empty ]
 === ui/tic-tac-toe/tic-tac-toe-logic.jul ===
+Action: TypeOf(Or(MoveAction ResetAction))
 Cell: TypeOf(Or(§§ Player))
-CellChange: TypeOf([   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3)   value?: Cell   enabled?: Boolean ])
 GameBoard: [   [TypeOf(Cell) TypeOf(Cell) TypeOf(Cell)]   [TypeOf(Cell) TypeOf(Cell) TypeOf(Cell)]   [TypeOf(Cell) TypeOf(Cell) TypeOf(Cell)] ]
 GameState: TypeOf([   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   currentPlayer: Player   status: GameStatus ])
-GameStateChange: TypeOf([   cellChanges: Or(Empty List(CellChange))   currentPlayer: Player   status: GameStatus ])
 GameStatus: TypeOf(Or(§running§ §tie§ §win§))
+MoveAction: TypeOf([   type: §move§   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ])
 Player: TypeOf(Or(§x§ §o§))
-PositionedCell: TypeOf([   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3)   value: Cell ])
+ResetAction: TypeOf([type: §reset§])
 allEqual: (   values: List(Any)   expected: Any ) -> Boolean
-applyDelta: (   gameState: GameState   delta: GameStateChange ) -> GameState
 canPlay: (   gameState: GameState   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> Boolean
-cellsOf: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Or(Empty List(PositionedCell))
 checkWinner: (   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   player: Player   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> Boolean
-computeMoveDelta: (   gameState: GameState   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> GameStateChange
-computeResetDelta: (gameState: GameState) -> GameStateChange
-disableEmptyCells: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Or(Empty List(CellChange))
 getStatusText: (gameState: GameState) -> Text
 hasFreeCell: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean
 initialGameState: [   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   currentPlayer: Player   status: GameStatus ]
 isBoardEmpty: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean
+move: (   gameState: GameState   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> GameState
+update: (   gameState: GameState   action: Or(Empty Action) ) -> GameState
 === ui/tic-tac-toe/tic-tac-toe-logic.test.jul ===
 allEqual: (   values: List(Any)   expected: Any ) -> Boolean
-applyDelta: (   gameState: GameState   delta: GameStateChange ) -> GameState
 canPlay: (   gameState: GameState   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> Boolean
 checkWinner: (   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   player: Player   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> Boolean
-computeMoveDelta: (   gameState: GameState   rowIndex: Or(1 2 3)   columnIndex: Or(1 2 3) ) -> GameStateChange
-computeResetDelta: (gameState: GameState) -> GameStateChange
 getStatusText: (gameState: GameState) -> Text
 hasFreeCell: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean
 initialGameState: [   gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]   currentPlayer: Player   status: GameStatus ]
 isBoardEmpty: (gameBoard: [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]]) -> Boolean
+update: (   gameState: GameState   action: Or(Empty Action) ) -> GameState
 === ui/todo-list/todo-list.jul ===
 addHtml: (html: Text) ~> Empty
 removeParent: (element: Any) ~> Empty

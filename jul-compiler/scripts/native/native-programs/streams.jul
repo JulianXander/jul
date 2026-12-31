@@ -13,6 +13,12 @@ sum$ = combine$(count$ doubled$).map$((values) => add(values/1 values/2))
 sum$.subscribe((sum) => log(§summe§ sum))
 setCount(4)
 
+# Faltung: rechnet auch den aktuellen Wert ein, ein gleicher Stand wird nicht noch einmal gemeldet
+total$ = count$.aggregate$(Integer 100 (total count) => add(total count))
+total$.subscribe((total) => log(§gefaltet§ total))
+texts$ = count$.aggregate$(Or([] List(Text)) [] (texts count) => [§§(count)§ §x§])
+texts$.subscribe((texts) => log(§texte§ texts))
+
 nextTwo$ = count$.take$(count = 2)
 nextTwo$.subscribe((next) => log(§take§ next))
 setCount(5)

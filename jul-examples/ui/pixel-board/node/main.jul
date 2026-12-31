@@ -1,0 +1,53 @@
+(broadcast startServer) = import(§./server.ts§)
+(
+	Action
+	applyDelta
+	Board
+	computeDelta
+	Delta
+	emptyBoard
+	Snapshot
+) = import(§../board-logic.jul§)
+
+# Die Fläche und was die letzte Aktion an ihr geändert hat
+ServerState = [
+	board: Board
+	delta: Or([] Delta)
+]
+initialState: ServerState = [board = emptyBoard delta = []]
+
+update = (state: ServerState action: Or([] Action)) -> ServerState =>
+	board = state/board
+	action ?
+		[[]] => state
+		[Action] =>
+			delta = computeDelta(board action)
+			delta ?
+				[[]] => [board = board delta = []]
+				[Delta] => [board = applyDelta(board delta) delta = delta]
+
+# Die einzige Quelle: die Aktionen der Browser
+#ignore JUL2800
+(action$ = value$ pushAction = push) = createStream(Or([] Action) initialValue = [])
+
+state$ = action$.aggregate$(ServerState initialState update)
+delta$ = state$.map$((state) => state/delta)
+delta$.subscribe(
+	(delta) =>
+		delta ?
+			[[]] => []
+			[Delta] => broadcast(toJson(delta))
+)
+
+startServer(
+	port = 8080
+	getSnapshot = () =>
+		snapshot: Snapshot = [type = §snapshot§ board = getCurrentValue(state$)/board]
+		toJson(snapshot)
+	onAction = (body) =>
+		# Was keine gültige Aktion ist, wird verworfen.
+		action = parseJson(body)
+		action ?
+			[Action] => pushAction(action)
+			() => []
+)

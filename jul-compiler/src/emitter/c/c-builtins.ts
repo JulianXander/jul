@@ -8,6 +8,7 @@ interface BuiltinCall extends CValue {
 /** Das Argument, das nur dem Checker etwas sagt */
 export const typeArgumentIndexes: { readonly [name: string]: number | undefined; } = {
 	aggregate: 1,
+	aggregate$: 1,
 	createStream: 0,
 };
 
@@ -107,6 +108,10 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 	delay$: ([delay, value]) => ({ c: `jul_delay(${floatToC(delay)}, ${ownTaggedToC(value)})`, representation: 'stream' }),
 	interval$: ([delay, count]) => ({ c: `jul_interval(${floatToC(delay)}, ${taggedToC(count)})`, representation: 'stream' }),
 	map$: ([source, transform]) => ({ c: `jul_map_stream(${streamToC(source)}, ${functionToC(transform)})`, representation: 'stream' }),
+	aggregate$: ([source, , initialValue, callback]) => ({
+		c: `jul_aggregate_stream(${streamToC(source)}, ${ownTaggedToC(initialValue)}, ${functionToC(callback)})`,
+		representation: 'stream',
+	}),
 	flatMergeMap$: ([source, transform]) => ({ c: `jul_flat_merge(${streamToC(source)}, ${functionToC(transform)})`, representation: 'stream' }),
 	flatSwitchMap$: ([source, transform]) => ({ c: `jul_flat_switch(${streamToC(source)}, ${functionToC(transform)})`, representation: 'stream' }),
 	combine$: sources => ({

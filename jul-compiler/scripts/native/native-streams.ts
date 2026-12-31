@@ -27,7 +27,7 @@ function createStreamProgram(random: () => number): string {
 	const derive = (): void => {
 		const name = `derived${lines.length}$`;
 		const source = pick(streams);
-		const operation = int(6);
+		const operation = int(7);
 		switch (operation) {
 			case 0:
 				add(`${name} = ${source}.map$((number) => add(number 1))`);
@@ -45,6 +45,9 @@ function createStreamProgram(random: () => number): string {
 			case 4:
 				add(`${name} = ${source}.takeUntil$(${pick(streams)})`);
 				break;
+			case 5:
+				add(`${name} = ${source}.aggregate$(Integer ${int(3)} (sum number) => modulo(add(sum number) 100))`);
+				break;
 			default:
 				add(
 					`choose${lines.length} = (value: Integer) =>`,
@@ -52,7 +55,7 @@ function createStreamProgram(random: () => number): string {
 					`\t\t[true] => ${pick(streams)}`,
 					`\t\t() => ${pick(streams)}`,
 				);
-				add(`${name} = ${source}.${operation === 5 ? 'flatMergeMap$' : 'flatSwitchMap$'}(choose${lines.length - 4})`);
+				add(`${name} = ${source}.${operation === 6 ? 'flatMergeMap$' : 'flatSwitchMap$'}(choose${lines.length - 4})`);
 				break;
 		}
 		streams.push(name);

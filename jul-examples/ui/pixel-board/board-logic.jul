@@ -1,0 +1,97 @@
+# Die Zeichenfläche und was sich an ihr ändert, für Server und Browser.
+boardSize = 32
+cellCount = 1024
+
+Color = Or(§white§ §black§ §red§ §green§ §blue§ §yellow§)
+# Die Zellen stehen zeilenweise in einer Liste, die erste ist oben links.
+Index = And(PositiveInteger Not(GreaterInteger(1024)))
+Board = Or([] List(Color))
+
+# Was ein Spieler tut: eine Zelle färben oder eine zusammenhängende Fläche füllen
+Action = [
+	type: Or(§paint§ §fill§)
+	index: Index
+	color: Color
+]
+# Was sich geändert hat. Die Meldung nennt den neuen Wert, zweimal angewendet ändert sie nichts.
+Delta = [
+	type: §delta§
+	indexes: List(Index)
+	color: Color
+]
+# Die ganze Fläche, für jeden, der neu dazukommt
+Snapshot = [
+	type: §snapshot§
+	board: Board
+]
+Message = Or(Snapshot Delta)
+
+emptyBoard: Board = range(1 cellCount).map((_ index) => §white§)
+
+# Die Nachbarn oben, unten, links und rechts
+neighboursOf = (cell: Index) -> Or([] List(Index)) =>
+	column = modulo(subtract(cell 1) boardSize)
+	candidates = [
+		subtract(cell boardSize)
+		add(cell boardSize)
+		# am Rand gibt es links oder rechts keinen Nachbarn
+		column.equal(0) ?
+			[true] => 0
+			[false] => subtract(cell 1)
+		column.equal(31) ?
+			[true] => 0
+			[false] => add(cell 1)
+	]
+	candidates.filterMap(
+		(candidate) =>
+			candidate ?
+				[Index] => candidate
+				() => []
+	)
+
+# Alle Zellen derselben Farbe, die von den Zellen in frontier aus zusammenhängen
+findRegion = (board: Board color: Color frontier: Or([] List(Index)) region: List(Index)) -> List(Index) =>
+	frontier ?
+		[[]] => region
+		[List(Index)] =>
+			candidates = frontier.map(neighboursOf).flatten()
+			next = candidates.aggregate(
+				Or([] List(Index))
+				initialValue = []
+				(found candidate) =>
+					isNew = and(
+						board.getElement(candidate).equal(color)
+						not(region.exists((known) => known.equal(candidate)))
+						not(found.exists((known) => known.equal(candidate)))
+					)
+					isNew ?
+						[true] => [...found candidate]
+						[false] => found
+			)
+			findRegion(board color next [...region ...next])
+
+# Empty, wenn die Aktion nichts ändert
+computeDelta = (board: Board action: Action) -> Or([] Delta) =>
+	index = action/index
+	color = action/color
+	oldColor = board.getElement(index)
+	oldColor ?
+		[[]] => []
+		[Color] =>
+			oldColor.equal(color) ?
+				[true] => []
+				[false] => [
+					type = §delta§
+					indexes = action/type ?
+						[§paint§] => [index]
+						[§fill§] => findRegion(board oldColor frontier = [index] region = [index])
+					color = color
+				]
+
+applyDelta = (board: Board delta: Delta) -> Board =>
+	board.map(
+		(color cellIndex) =>
+			delta/indexes.exists((changed) => changed.equal(cellIndex)) ?
+				[true] => delta/color
+				[false] => color
+	)

@@ -1,0 +1,91 @@
+(
+	addButton
+	addCell
+	connect
+	sendAction
+	setColor
+	setPressed
+	setText
+) = import(§./client.ts§)
+(
+	applyDelta
+	Board
+	emptyBoard
+	Message
+) = import(§../board-logic.jul§)
+
+#region Werkzeug und Farbe
+Tool = Or(§paint§ §fill§)
+
+#ignore JUL2800
+(tool$ = value$ chooseTool = push) = createStream(Tool §paint§)
+#ignore JUL2800
+(color$ = value$ chooseColor = push) = createStream(Text §black§)
+
+addToolButton = (tool: Tool label: Text) =>
+	button = addButton(§tools§ label () => chooseTool(tool))
+	tool$.map$((chosen) => chosen.equal(tool)).subscribe((pressed) => setPressed(button pressed))
+addToolButton(§paint§ §Stift§)
+addToolButton(§fill§ §Füllen§)
+
+[§white§ §black§ §red§ §green§ §blue§ §yellow§].forEach(
+	(color) =>
+		button = addButton(§colors§ §§ () => chooseColor(color))
+		setColor(button color)
+		color$.map$((chosen) => chosen.equal(color)).subscribe((pressed) => setPressed(button pressed))
+)
+#endregion Werkzeug und Farbe
+
+#region Fläche
+cells = emptyBoard.map(
+	(color index) => addCell(
+		() => sendAction(toJson([type = getCurrentValue(tool$) index = index color = getCurrentValue(color$)]))
+	)
+)
+
+# Die einzige Quelle für den Stand: die Nachrichten des Servers
+#ignore JUL2800
+(message$ = value$ receive = push) = createStream(Or([] Message) initialValue = [])
+
+update = (board: Board message: Or([] Message)) -> Board =>
+	message ?
+		[[]] => board
+		[Message] => message/type ?
+			[§snapshot§] => message/board
+			[§delta§] => applyDelta(board message)
+
+board$ = message$.aggregate$(Board emptyBoard update)
+
+# Gezeichnet wird aus der Nachricht: bei einem Delta nur die Zellen, die es nennt.
+message$.subscribe(
+	(message) =>
+		message ?
+			[[]] => []
+			[Message] => message/type ?
+				[§snapshot§] => message/board.forEach(
+					(color index) =>
+						cell = cells.getElement(index)
+						cell ?
+							[[]] => []
+							() => setColor(cell color)
+				)
+				[§delta§] => message/indexes.forEach(
+					(cellIndex) =>
+						cell = cells.getElement(cellIndex)
+						cell ?
+							[[]] => []
+							() => setColor(cell message/color)
+				)
+)
+
+paintedCount$ = board$.map$((board) => length(board.filter((color) => not(color.equal(§white§)))))
+paintedCount$.subscribe((count) => setText(§status§ §§(count) Zellen bemalt§))
+
+connect(
+	(data) =>
+		message = parseJson(data)
+		message ?
+			[Message] => receive(message)
+			() => []
+)
+#endregion Fläche

@@ -4413,6 +4413,19 @@ function _map$<TSource, TTarget>(
 	return mapped$;
 }
 
+/** map$, das sich den letzten Stand merkt. map$ rechnet jeden Wert der Quelle genau einmal um. */
+function _aggregate$<TSource, TAccumulator>(
+	source$: StreamClass<TSource>,
+	initialValue: TAccumulator,
+	callback: (accumulator: TAccumulator, value: TSource) => TAccumulator,
+): StreamClass<TAccumulator> {
+	let accumulator = initialValue;
+	return _map$(source$, value => {
+		accumulator = callback(accumulator, value);
+		return accumulator;
+	});
+}
+
 function _combine$<T>(
 	...source$s: StreamClass<T>[]
 ): StreamClass<T[] | undefined> {
@@ -4802,6 +4815,34 @@ export const map$ = /*#__PURE__*/ _createFunction(
 			},
 			{
 				name: 'transform$',
+				type: _Function
+			}
+		]
+	}
+);
+export const aggregate$ = /*#__PURE__*/ _createFunction(
+	function aggregate$<T, U>(
+		source$: StreamClass<T>,
+		_accumulatorType: unknown,
+		initialValue: U,
+		callback: (accumulator: U, value: T) => U,
+	) {
+		return _aggregate$(source$, initialValue, callback);
+	},
+	{
+		singleNames: [
+			{
+				name: 'source$',
+				type: _StreamType
+			},
+			{
+				name: 'AccumulatorType',
+			},
+			{
+				name: 'initialValue',
+			},
+			{
+				name: 'callback',
 				type: _Function
 			}
 		]

@@ -1,0 +1,7 @@
+targets:
+  - platform: node
+    entryFilePath: node/main.jul
+    outputFolder: out/node
+  - platform: browser
+    entryFilePath: browser/main.jul
+    outputFolder: out/browser

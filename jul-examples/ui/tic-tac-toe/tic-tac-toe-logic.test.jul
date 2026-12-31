@@ -1,14 +1,12 @@
 (
 	allEqual
-	applyDelta
 	canPlay
 	checkWinner
-	computeMoveDelta
-	computeResetDelta
 	getStatusText
 	hasFreeCell
 	initialGameState
 	isBoardEmpty
+	update
 ) = import(§./tic-tac-toe-logic.jul§)
 
 test(
@@ -24,7 +22,7 @@ test(
 test(
 	§canPlay§
 	() =>
-		played = applyDelta(initialGameState computeMoveDelta(initialGameState rowIndex = 1 columnIndex = 1))
+		played = update(initialGameState [type = §move§ rowIndex = 1 columnIndex = 1])
 		assert(§leere Zelle§ canPlay(played rowIndex = 1 columnIndex = 2))
 		assert(§besetzte Zelle§ not(canPlay(played rowIndex = 1 columnIndex = 1)))
 		won = [
@@ -77,145 +75,9 @@ test(
 )
 
 test(
-	§computeMoveDelta-running-switches-player§
+	§update-move-sets-cell-and-switches-player§
 	() =>
-		delta = computeMoveDelta(
-			[
-				gameBoard = [
-					[§§ §§ §§]
-					[§§ §§ §§]
-					[§§ §§ §§]
-				]
-				currentPlayer = §x§
-				status = §running§
-			]
-			rowIndex = 1
-			columnIndex = 1
-		)
-		assert(§Spiel läuft weiter§ delta/status.equal(§running§))
-		assert(§o ist am Zug§ delta/currentPlayer.equal(§o§))
-)
-
-test(
-	§computeMoveDelta-win-keeps-winner§
-	() =>
-		delta = computeMoveDelta(
-			[
-				gameBoard = [
-					[§x§ §x§ §§]
-					[§o§ §o§ §§]
-					[§§ §§ §§]
-				]
-				currentPlayer = §x§
-				status = §running§
-			]
-			rowIndex = 1
-			columnIndex = 3
-		)
-		assert(§x hat gewonnen§ delta/status.equal(§win§))
-		assert(§Gewinner bleibt am Zug§ delta/currentPlayer.equal(§x§))
-)
-
-test(
-	§computeMoveDelta-tie§
-	() =>
-		delta = computeMoveDelta(
-			[
-				gameBoard = [
-					[§x§ §o§ §x§]
-					[§x§ §o§ §o§]
-					[§o§ §x§ §§]
-				]
-				currentPlayer = §x§
-				status = §running§
-			]
-			rowIndex = 3
-			columnIndex = 3
-		)
-		assert(§unentschieden§ delta/status.equal(§tie§))
-)
-
-test(
-	§computeMoveDelta-changes-only-the-clicked-cell§
-	() =>
-		delta = computeMoveDelta(
-			[
-				gameBoard = [
-					[§§ §§ §§]
-					[§§ §§ §§]
-					[§§ §§ §§]
-				]
-				currentPlayer = §x§
-				status = §running§
-			]
-			rowIndex = 2
-			columnIndex = 3
-		)
-		assert(§nur Zeile 2, Spalte 3§ delta/cellChanges.equal([[rowIndex = 2 columnIndex = 3 value = §x§ enabled = false]]))
-)
-
-test(
-	§applyDelta-applies-cell-changes§
-	() =>
-		newState = applyDelta(
-			[
-				gameBoard = [
-					[§§ §§ §§]
-					[§§ §§ §§]
-					[§§ §§ §§]
-				]
-				currentPlayer = §x§
-				status = §running§
-			]
-			[
-				cellChanges = [[rowIndex = 2 columnIndex = 3 value = §x§ enabled = false]]
-				currentPlayer = §o§
-				status = §running§
-			]
-		)
-		assert(
-			§x in Zeile 2, Spalte 3, o am Zug§
-			newState.equal([
-				gameBoard = [
-					[§§ §§ §§]
-					[§§ §§ §x§]
-					[§§ §§ §§]
-				]
-				currentPlayer = §o§
-				status = §running§
-			])
-		)
-)
-
-test(
-	§computeResetDelta-clears-only-filled-cells§
-	() =>
-		delta = computeResetDelta([
-			gameBoard = [
-				[§x§ §§ §§]
-				[§§ §§ §§]
-				[§§ §§ §o§]
-			]
-			currentPlayer = §x§
-			status = §running§
-		])
-		assert(
-			§nur die gefüllten Zellen geleert§
-			delta.equal([
-				cellChanges = [
-					[rowIndex = 1 columnIndex = 1 value = §§ enabled = true]
-					[rowIndex = 3 columnIndex = 3 value = §§ enabled = true]
-				]
-				currentPlayer = §x§
-				status = §running§
-			])
-		)
-)
-
-test(
-	§computeResetDelta-empty-board-has-no-changes§
-	() =>
-		delta = computeResetDelta([
+		before = [
 			gameBoard = [
 				[§§ §§ §§]
 				[§§ §§ §§]
@@ -223,103 +85,108 @@ test(
 			]
 			currentPlayer = §x§
 			status = §running§
-		])
-		assert(§keine Änderungen§ delta/cellChanges.equal([]))
+		]
+		after = update(before [type = §move§ rowIndex = 2 columnIndex = 3])
+		assert(§x in Zeile 2, Spalte 3§ after/gameBoard.equal([[§§ §§ §§] [§§ §§ §x§] [§§ §§ §§]]))
+		assert(§o ist am Zug§ after/currentPlayer.equal(§o§))
+		assert(§Spiel läuft weiter§ after/status.equal(§running§))
 )
 
 test(
-	§computeMoveDelta-win-disables-empty-cells§
+	§update-win-keeps-winner§
 	() =>
-		delta = computeMoveDelta(
-			[
-				gameBoard = [
-					[§x§ §x§ §§]
-					[§o§ §o§ §§]
-					[§§ §§ §§]
-				]
-				currentPlayer = §x§
-				status = §running§
+		before = [
+			gameBoard = [
+				[§x§ §x§ §§]
+				[§o§ §o§ §§]
+				[§§ §§ §§]
 			]
-			rowIndex = 1
-			columnIndex = 3
-		)
-		assert(
-			§Siegzug gesetzt, leere Zellen gesperrt§
-			delta/cellChanges.equal([
-				[rowIndex = 1 columnIndex = 3 value = §x§ enabled = false]
-				[rowIndex = 2 columnIndex = 3 enabled = false]
-				[rowIndex = 3 columnIndex = 1 enabled = false]
-				[rowIndex = 3 columnIndex = 2 enabled = false]
-				[rowIndex = 3 columnIndex = 3 enabled = false]
-			])
-		)
+			currentPlayer = §x§
+			status = §running§
+		]
+		after = update(before [type = §move§ rowIndex = 1 columnIndex = 3])
+		assert(§x hat gewonnen§ after/status.equal(§win§))
+		assert(§Gewinner bleibt am Zug§ after/currentPlayer.equal(§x§))
 )
 
 test(
-	§computeResetDelta-after-game-over-only-enables-empty-cells§
+	§update-tie§
 	() =>
-		delta = computeResetDelta([
+		before = [
+			gameBoard = [
+				[§x§ §o§ §x§]
+				[§x§ §o§ §o§]
+				[§o§ §x§ §§]
+			]
+			currentPlayer = §x§
+			status = §running§
+		]
+		after = update(before [type = §move§ rowIndex = 3 columnIndex = 3])
+		assert(§unentschieden§ after/status.equal(§tie§))
+)
+
+test(
+	§update-move-on-taken-cell-changes-nothing§
+	() =>
+		before = [
+			gameBoard = [
+				[§o§ §§ §§]
+				[§§ §§ §§]
+				[§§ §§ §§]
+			]
+			currentPlayer = §x§
+			status = §running§
+		]
+		after = update(before [type = §move§ rowIndex = 1 columnIndex = 1])
+		assert(§unverändert§ after.equal(before))
+)
+
+test(
+	§update-move-after-game-over-changes-nothing§
+	() =>
+		before = [
 			gameBoard = [
 				[§x§ §x§ §x§]
 				[§o§ §o§ §§]
 				[§§ §§ §§]
 			]
 			currentPlayer = §x§
-			status = §win§
-		])
-		assert(
-			§alle Zellen wieder frei, nur gefüllte geleert§
-			delta/cellChanges.equal([
-				[rowIndex = 1 columnIndex = 1 value = §§ enabled = true]
-				[rowIndex = 1 columnIndex = 2 value = §§ enabled = true]
-				[rowIndex = 1 columnIndex = 3 value = §§ enabled = true]
-				[rowIndex = 2 columnIndex = 1 value = §§ enabled = true]
-				[rowIndex = 2 columnIndex = 2 value = §§ enabled = true]
-				[rowIndex = 2 columnIndex = 3 enabled = true]
-				[rowIndex = 3 columnIndex = 1 enabled = true]
-				[rowIndex = 3 columnIndex = 2 enabled = true]
-				[rowIndex = 3 columnIndex = 3 enabled = true]
-			])
-		)
-)
-
-test(
-	§computeResetDelta-after-game-over-resets-player-and-status§
-	() =>
-		delta = computeResetDelta([
-			gameBoard = [
-				[§x§ §x§ §x§]
-				[§o§ §o§ §§]
-				[§§ §§ §§]
-			]
-			currentPlayer = §x§
-			status = §win§
-		])
-		assert(§x beginnt§ delta/currentPlayer.equal(§x§))
-		assert(§Spiel läuft wieder§ delta/status.equal(§running§))
-)
-
-test(
-	§applyDelta-enabled-only-change-keeps-board§
-	() =>
-		gameState = [
-			gameBoard = [
-				[§x§ §§ §§]
-				[§§ §§ §§]
-				[§§ §§ §§]
-			]
-			currentPlayer = §o§
 			status = §win§
 		]
-		newState = applyDelta(
-			gameState
-			[
-				cellChanges = [[rowIndex = 2 columnIndex = 2 enabled = false]]
-				currentPlayer = §o§
-				status = §win§
+		after = update(before [type = §move§ rowIndex = 3 columnIndex = 3])
+		assert(§unverändert§ after.equal(before))
+)
+
+test(
+	§update-reset§
+	() =>
+		before = [
+			gameBoard = [
+				[§x§ §x§ §x§]
+				[§o§ §o§ §§]
+				[§§ §§ §§]
 			]
-		)
-		assert(§Brett unverändert§ newState.equal(gameState))
+			currentPlayer = §x§
+			status = §win§
+		]
+		after = update(before [type = §reset§])
+		assert(§neues Spiel§ after.equal(initialGameState))
+)
+
+test(
+	§update-without-action-changes-nothing§
+	() =>
+		before = [
+			gameBoard = [
+				[§x§ §§ §§]
+				[§§ §§ §§]
+				[§§ §§ §§]
+			]
+			currentPlayer = §x§
+			status = §running§
+		]
+		after = update(before action = [])
+		assert(§unverändert§ after.equal(before))
 )
 
 test(

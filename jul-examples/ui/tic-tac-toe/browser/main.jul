@@ -5,82 +5,57 @@
 	subscribeEvent
 ) = import(§./dom.ts§)
 (
-	applyDelta
-	computeMoveDelta
-	computeResetDelta
-	GameStateChange
+	Action
+	canPlay
 	GameState
 	getStatusText
 	initialGameState
 	isBoardEmpty
+	update
 ) = import(§../tic-tac-toe-logic.jul§)
 
 #region GameState
-initialDelta: GameStateChange = [
-	cellChanges = []
-	currentPlayer = §x§
-	status = §running§
-]
+# Die einzige Quelle: was die Spieler tun. Zwei gleiche Aktionen nacheinander kommen nur einmal an,
+# das schadet nicht, die zweite hätte nichts geändert.
 #ignore JUL2800
-(delta$ = value$ pushDelta = push) = createStream(GameStateChange initialDelta)
+(action$ = value$ pushAction = push) = createStream(Or([] Action) initialValue = [])
 
-#ignore JUL2800
-(gameState$ = value$ pushGameState = push) = createStream(GameState initialGameState)
-
-# state: wird nur aus den Deltas aufgebaut
-delta$.subscribe(
-	(delta) =>
-		pushGameState(applyDelta(gameState$.getCurrentValue() delta))
-)
+gameState$ = action$.aggregate$(GameState initialGameState update)
 #endregion GameState
 
 #region reactive ui updates
-# Zellen: reagieren nur auf die Deltas
-delta$.subscribe(
-	(delta) =>
-		delta/cellChanges.forEach(
-			(cellChange) =>
-				cellElement = elementById(§§(cellChange/rowIndex)-§(cellChange/columnIndex)§)
-				_ = cellChange/value ?
-					(newValue: Text) => setText(cellElement newValue)
-					() => []
-				cellChange/enabled ?
-					(enabled: Boolean) => setEnabled(cellElement enabled)
-				[]
-		)
+# Jede Ableitung meldet nur, was sich ändert, der Rest der Seite bleibt, wie er ist.
+initialGameState/gameBoard.forEach(
+	(row rowIndex) => row.forEach(
+		(cellValue columnIndex) =>
+			cellElement = elementById(§§(rowIndex)-§(columnIndex)§)
+			text$ = gameState$.map$((gameState) => gameState/gameBoard.getElement(rowIndex).getElement(columnIndex))
+			text$.subscribe((text) => setText(cellElement text))
+			enabled$ = gameState$.map$((gameState) => canPlay(gameState rowIndex columnIndex))
+			enabled$.subscribe((enabled) => setEnabled(cellElement enabled))
+			subscribeEvent(
+				cellElement
+				§click§
+				() => pushAction([type = §move§ rowIndex = rowIndex columnIndex = columnIndex])
+			)
+	)
 )
 
-# status: wird aus dem State abgeleitet, ein gleichbleibender Text wird nicht neu geschrieben
 statusElement = elementById(§status§)
-statusText$ = map$(gameState$ (gameState) => getStatusText(gameState))
+statusText$ = gameState$.map$((gameState) => getStatusText(gameState))
 statusText$.subscribe(
 	(text) => statusElement.setText(text)
 )
 
 # reset: nur aktiv, wenn es etwas zurückzusetzen gibt
 resetElement = elementById(§reset§)
-resetEnabled$ = map$(gameState$ (gameState) => not(isBoardEmpty(gameState/gameBoard)))
+resetEnabled$ = gameState$.map$((gameState) => not(isBoardEmpty(gameState/gameBoard)))
 resetEnabled$.subscribe(
 	(enabled) => resetElement.setEnabled(enabled)
 )
-#endregion reactive ui updates
-
-#region register events
-# registriere cell clicks
-initialGameState/gameBoard.forEach(
-	(row rowIndex) => row.forEach(
-		(cellValue columnIndex) =>
-			subscribeEvent(
-				elementById(§§(rowIndex)-§(columnIndex)§)
-				§click§
-				() => pushDelta(computeMoveDelta(gameState$.getCurrentValue() rowIndex columnIndex))
-			)
-	)
-)
-
 subscribeEvent(
 	resetElement
 	§click§
-	() => pushDelta(computeResetDelta(gameState$.getCurrentValue()))
+	() => pushAction([type = §reset§])
 )
-#endregion register events
+#endregion reactive ui updates

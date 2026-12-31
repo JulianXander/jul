@@ -1746,6 +1746,21 @@ Funktion je Ziel anders ist und ihre Fassung in TypeScript oder C steht, nicht b
   Fehler, den TypeScript nicht auch meldet. Am ehesten lohnte `no-floating-promises` (4 Treffer in `server.ts`).
 - **Zurückgestellt: `exactOptionalPropertyTypes`** (152 Treffer), ein eigener Umbau.
 
+## `aggregate$`: Zustand aus einem Strom (31.12.2026)
+
+Anlass war Tic-Tac-Toe: Ein Zustand aus Änderungen ließ sich nur mit einem Subscriber bauen, der in eine zweite Quelle schreibt.
+
+- **Angenommen** (umgesetzt): `aggregate$(source$ AccumulatorType initialValue callback)`. Name nach [naming.md](naming.md). **Verworfen:
+  `scan$`**, ein zweites Wort für dieselbe Operation.
+- **Der `callback` läuft auch auf dem Startwert der Quelle,** wie bei `map$`. Ein Ereignisstrom beginnt mit `[]`. **Verworfen: den ersten Wert
+  überspringen.** Er ginge bei Quellen verloren, deren erster Wert zählt, und `createStream` verlangte trotzdem einen Startwert, dann eben eine
+  erfundene Aktion.
+- **Keine eigene Art von Ereignis-Streams.** Ein Stream verwirft einen Wert, der dem vorigen gleicht. Ein Ereignis mit eigener Identität gleicht
+  keinem anderen, ohne Identität muss es wiederholbar sein. Grenzen: Beim Ableiten kann die Identität verloren gehen, und lokale Ereignisse haben
+  keine von selbst. Das native Tic-Tac-Toe faltet seine Tasten deshalb nicht: Zweimal „unten“ käme nur einmal an.
+- **Beispiele:** `jul-examples/ui/tic-tac-toe` faltet Aktionen, `jul-examples/ui/pixel-board` überträgt Deltas von einem Server. Server und Client
+  stehen dort in `.ts`-Dateien, die Sprache ist dafür nicht ausgebaut.
+
 ## Ältere Entscheidungen
 
 Bisher in den Themendokumenten verstreut, hier nur mit Kurzbegründung und Verweis.

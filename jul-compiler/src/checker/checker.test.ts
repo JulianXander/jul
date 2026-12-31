@@ -4074,6 +4074,17 @@ s: Stream((x: Integer) :> Integer) = completed$(f)`);
 	it('map-of-finite-stream-is-finite', () => {
 		expectCheck('s: FiniteStream(Integer) = completed$(1).map$((value) => 2)');
 	});
+	it('aggregate-of-finite-stream-is-finite', () => {
+		expectCheck('s: FiniteStream(Integer) = completed$(1).aggregate$(Integer 0 (sum value) => add(sum value))');
+	});
+	it('aggregate-of-stream-is-not-finite', () => {
+		const code = `f = (source$: Stream(Integer)) =>
+	s: FiniteStream(Integer) = source$.aggregate$(Integer 0 (sum value) => add(sum value))
+	s`;
+		expectCheck(code, {
+			errors: [streamDefinitionMismatch(code, 'Stream(Integer)', 'FiniteStream(Integer)')],
+		});
+	});
 	it('map-of-stream-is-not-finite', () => {
 		const code = `f = (source$: Stream(Float)) =>
 	s: FiniteStream(Integer) = source$.map$((value) => 2)

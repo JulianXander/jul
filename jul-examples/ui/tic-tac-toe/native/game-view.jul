@@ -1,13 +1,11 @@
 # Bedienung und Bild als reine Funktionen, main.jul verbindet sie mit dem Fenster.
 (Button Color Frame) = import(§window:window.jul§)
 (
-	applyDelta
-	canPlay
 	Cell
-	computeMoveDelta
 	GameState
 	getStatusText
 	initialGameState
+	update
 ) = import(§../tic-tac-toe-logic.jul§)
 
 Index = Or(1 2 3)
@@ -74,13 +72,11 @@ play = (viewState: ViewState) -> ViewState =>
 	game/status.equal(§running§) ?
 		[false] => initialViewState
 		[true] =>
-			canPlay(game rowIndex columnIndex) ?
-				[false] => viewState
-				[true] => [
-					game = applyDelta(game computeMoveDelta(game rowIndex columnIndex))
-					rowIndex = rowIndex
-					columnIndex = columnIndex
-				]
+			[
+				game = update(game [type = §move§ rowIndex = rowIndex columnIndex = columnIndex])
+				rowIndex = rowIndex
+				columnIndex = columnIndex
+			]
 
 pressButton = (viewState: ViewState button: Button) -> ViewState =>
 	rowIndex = viewState/rowIndex

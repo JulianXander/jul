@@ -1156,3 +1156,11 @@
 2026-12-31 08:31:57	3b331087+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1866.97	2009.19	2009.19	Zielordner, Einstieg je Ziel
 2026-12-31 08:31:57	3b331087+	-	ADV-DEV-56627	yugioh	parse	10	126.86	162.95	162.95	Zielordner, Einstieg je Ziel
 2026-12-31 08:31:57	3b331087+	-	ADV-DEV-56627	yugioh	emit	10	121.14	134.37	134.37	Zielordner, Einstieg je Ziel
+2026-12-31 09:33:04	923b8747+	-	ADV-DEV-56627	yugioh	parse+check	1	31454.17	31454.17	31454.17	vor aggregate$
+2026-12-31 09:33:04	923b8747+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	2019.56	2160.79	2160.79	vor aggregate$
+2026-12-31 09:33:04	923b8747+	-	ADV-DEV-56627	yugioh	parse	10	127.94	138.46	138.46	vor aggregate$
+2026-12-31 09:33:04	923b8747+	-	ADV-DEV-56627	yugioh	emit	10	131.68	134.70	134.70	vor aggregate$
+2026-12-31 09:45:19	923b8747+	-	ADV-DEV-56627	yugioh	parse+check	1	32453.20	32453.20	32453.20	aggregate$
+2026-12-31 09:45:19	923b8747+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1915.33	1988.30	1988.30	aggregate$
+2026-12-31 09:45:19	923b8747+	-	ADV-DEV-56627	yugioh	parse	10	122.37	124.77	124.77	aggregate$
+2026-12-31 09:45:19	923b8747+	-	ADV-DEV-56627	yugioh	emit	10	131.62	154.44	154.44	aggregate$

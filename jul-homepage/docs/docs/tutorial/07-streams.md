@@ -108,6 +108,19 @@ a/value$.complete()
 b/value$.complete()
 ```
 
+## Streams falten
+
+`aggregate$` baut aus den Werten eines Streams einen Stand auf: Jeder neue Wert wird mit dem bisherigen Stand verrechnet.
+
+```jul live
+(amount$ = value$ pay = push) = createStream(Integer initialValue = 5)
+total$ = amount$.aggregate$(Integer initialValue = 0 (total: Integer amount: Integer) => add(total amount))
+total$.subscribe((total) => log(§Summe:§ total))
+pay(3)
+pay(2)
+amount$.complete()
+```
+
 ## Übung
 
 Gib mit `map$` und `subscribe` jeden Wert von `numbers$` zum Quadrat aus: 0, 1, 4, 9.

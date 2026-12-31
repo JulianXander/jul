@@ -1775,7 +1775,29 @@ _ = counter/value$.getCurrentValue()    # 1
 TODO
 
 #### Stream transformieren
-TODO
+
+`aggregate$` faltet die Werte eines Streams wie `aggregate` die einer Liste und liefert nach jedem Wert den neuen Stand. Die Argumente sind
+der Typ des Standes, der Startwert und die Funktion, die aus Stand und Wert den nächsten Stand macht. Die Funktion läuft auch auf dem
+aktuellen Wert des Streams.
+
+Ein Stream meldet einen Wert, der dem vorigen gleicht, nicht noch einmal:
+
+```
+(amount$ = value$ pay = push) = createStream(Or([] Integer) initialValue = [])
+
+addAmount = (total: Integer amount: Or([] Integer)) -> Integer =>
+	amount ?
+		[[]] => total
+		[Integer] => add(total amount)
+
+total$ = amount$.aggregate$(Integer initialValue = 0 addAmount)
+total$.subscribe((total) => log(§Summe:§ total))    # Summe: 0
+pay(5)                                              # Summe: 5
+pay(5)                                              # gleicher Wert, keine Meldung
+pay(2)                                              # Summe: 7
+```
+
+Sollen zwei gleiche Ereignisse beide zählen, müssen sie sich unterscheiden, zum Beispiel durch eine laufende Nummer.
 
 ## Vergleichen
 
