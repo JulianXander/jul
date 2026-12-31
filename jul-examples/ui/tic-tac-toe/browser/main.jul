@@ -22,21 +22,21 @@ initialDelta: GameStateChange = [
 	status = §running§
 ]
 #ignore JUL2800
-deltaSource = createStream(GameStateChange initialDelta)
+(delta$ = value$ pushDelta = push) = createStream(GameStateChange initialDelta)
 
 #ignore JUL2800
-gameStateSource = createStream(GameState initialGameState)
+(gameState$ = value$ pushGameState = push) = createStream(GameState initialGameState)
 
 # state: wird nur aus den Deltas aufgebaut
-deltaSource/value$.subscribe(
+delta$.subscribe(
 	(delta) =>
-		gameStateSource/push(applyDelta(gameStateSource/value$.getCurrentValue() delta))
+		pushGameState(applyDelta(gameState$.getCurrentValue() delta))
 )
 #endregion GameState
 
 #region reactive ui updates
 # Zellen: reagieren nur auf die Deltas
-deltaSource/value$.subscribe(
+delta$.subscribe(
 	(delta) =>
 		delta/cellChanges.forEach(
 			(cellChange) =>
@@ -52,14 +52,14 @@ deltaSource/value$.subscribe(
 
 # status: wird aus dem State abgeleitet, ein gleichbleibender Text wird nicht neu geschrieben
 statusElement = elementById(§status§)
-statusText$ = map$(gameStateSource/value$ (gameState) => getStatusText(gameState))
+statusText$ = map$(gameState$ (gameState) => getStatusText(gameState))
 statusText$.subscribe(
 	(text) => statusElement.setText(text)
 )
 
 # reset: nur aktiv, wenn es etwas zurückzusetzen gibt
 resetElement = elementById(§reset§)
-resetEnabled$ = map$(gameStateSource/value$ (gameState) => not(isBoardEmpty(gameState/gameBoard)))
+resetEnabled$ = map$(gameState$ (gameState) => not(isBoardEmpty(gameState/gameBoard)))
 resetEnabled$.subscribe(
 	(enabled) => resetElement.setEnabled(enabled)
 )
@@ -73,7 +73,7 @@ initialGameState/gameBoard.forEach(
 			subscribeEvent(
 				elementById(§§(rowIndex)-§(columnIndex)§)
 				§click§
-				() => deltaSource/push(computeMoveDelta(gameStateSource/value$.getCurrentValue() rowIndex columnIndex))
+				() => pushDelta(computeMoveDelta(gameState$.getCurrentValue() rowIndex columnIndex))
 			)
 	)
 )
@@ -81,6 +81,6 @@ initialGameState/gameBoard.forEach(
 subscribeEvent(
 	resetElement
 	§click§
-	() => deltaSource/push(computeResetDelta(gameStateSource/value$.getCurrentValue()))
+	() => pushDelta(computeResetDelta(gameState$.getCurrentValue()))
 )
 #endregion register events
