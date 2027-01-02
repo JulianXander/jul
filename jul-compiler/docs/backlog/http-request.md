@@ -13,6 +13,8 @@ Die Operationen `textRequest$` und `blobRequest$` des Typs `Http` laufen über `
 - **Der Body bei Fehlern**: Bei `!response.ok` kommt nur `new Error(statusText)` an. Fehlerdetails
   einer API (etwa JSON bei 400/422) und der Statuscode selbst fehlen. Unter HTTP/2 ist
   `statusText` immer leer, der Error ist dann ganz ohne Inhalt.
+- **Die Art des Fehlers**: Timeout, Netzfehler und abgelehnte Anfrage kommen alle als `Error` an und unterscheiden sich nur
+  im Text der Meldung. Ein Programm kann nicht verschieden darauf reagieren (wiederholen, anmelden, melden).
 - **Streaming**: Weder Fortschritt noch Verarbeitung während des Ladens (NDJSON, Antworten im Stil
   von Server-Sent-Events) noch große Dateien ohne vollständiges Puffern.
 - **fetch-Optionen** wie `credentials`, `redirect`, `cache`, `mode`, `keepalive`.
@@ -47,17 +49,17 @@ httpRequest$ = native(
 		idleTimeoutMs: Float
 		headers: Or([] Dictionary(Text))
 		body: Any
-	) ~> FiniteStream(Or([] HttpProgress HttpResponse Error))
+	) ~> FiniteStream(Or([] HttpProgress HttpResponse HttpRequestError))
 	…
 )
 ```
 
-- Ablauf: `()`, dann beliebig viele `HttpProgress`, dann genau ein `HttpResponse` oder `Error`,
-  dann beendet. Nach dem Ende ist der letzte Wert immer das Ergebnis, wer nur das will, übergeht
+- Ablauf: `()`, dann beliebig viele `HttpProgress`, dann genau ein `HttpResponse` oder
+  `HttpRequestError`, dann beendet. Nach dem Ende ist der letzte Wert immer das Ergebnis, wer nur das will, übergeht
   die Zwischenwerte.
-- Ein Status außerhalb von 2xx ist ein `HttpResponse` mit Status und Body, kein `Error`. `Error`
-  bleibt für Netzwerkfehler, Abbruch und Timeout. Das löst auch das TODO zur Fehlerbehandlung in
-  `httpRequest$`.
+- Ein Status außerhalb von 2xx ist ein `HttpResponse` mit Status und Body, kein Fehler. Ein Fehler
+  heißt hier, dass es keine vollständige Antwort gibt (Netz, Timeout), siehe [Fehlertypen](#fehlertypen). Das löst auch das TODO zur
+  Fehlerbehandlung in `httpRequest$`.
 - Unterschieden wird über `?` nach Typ, wie heute zwischen `Blob` und `Error`.
 - Timeout als Leerlauf-Timeout, der bei jedem Chunk neu startet.
 - `textRequest$` und `blobRequest$` bleiben als Abkürzungen, möglichst in JUL auf
@@ -65,6 +67,63 @@ httpRequest$ = native(
 
 Verworfene Variante: zwei Streams (`[progress$ = … response$ = …]`). Einfacher zu konsumieren,
 aber offen, welcher von beiden beim Beenden die Anfrage abbricht, und umständlicher im Typ.
+
+## Fehlertypen
+
+Gewöhnliche Records statt `Error`, unterschieden am Feld `type`:
+
+```jul
+# Die Anfrage kam nicht rechtzeitig zu Ende.
+HttpTimeout = [type: §timeout§]
+# Es gab keine oder keine vollständige Antwort: kein Netz, Name nicht auflösbar, Verbindung abgebrochen, CORS.
+HttpNetworkError = [
+	type: §network§
+	message: Text
+]
+# Der Server hat geantwortet, aber mit einem Status außerhalb von 2xx.
+HttpStatusError = [
+	type: §status§
+	status: Integer
+	body: Text
+]
+# Was beim Primitiv schiefgehen kann.
+HttpRequestError = Or(HttpTimeout HttpNetworkError)
+# Was bei den Abkürzungen schiefgehen kann.
+HttpError = Or(HttpRequestError HttpStatusError)
+```
+
+- **Zwei Unionen, weil der Status nur bei den Abkürzungen ein Fehler ist.** `httpRequest$` liefert ihn im `HttpResponse`. `textRequest$`
+  und `blobRequest$` versprechen den Inhalt, dort steht `Or([] Text HttpError)` bzw. `Or([] Blob HttpError)`.
+- **Keine neue Sprachfunktion nötig.** Ein vergessener Fall ist JUL5100, ein behandelter verschwindet aus dem Typ, und wer den Fehler
+  weiterreicht, bekommt ihn im abgeleiteten Rückgabetyp.
+- **`complete()` ist kein Fehler.** Der Stream ist dann schon beendet, es kommt kein Wert mehr an.
+- **Unabhängig vom Primitiv machbar.** Die Fehlertypen gehen auch mit den heutigen beiden Operationen, als erster Schritt.
+
+Verwendung:
+
+```jul
+describe = (result: Or(Text HttpError)) -> Text =>
+	result ?
+		(text: Text) => text
+		[HttpTimeout] => §Der Server antwortet nicht.§
+		[HttpNetworkError] => §Keine Verbindung.§
+		(failure: HttpStatusError) => §Abgelehnt: §(failure/body)§
+```
+
+Was sich ändert:
+
+- **Ein Zweig `[Error]` fängt diese Fehler nicht mehr.** Die Records sind kein `Error`. In `jul-examples` und yugioh gibt es keinen solchen
+  Zweig für eine HTTP-Antwort.
+- **`createTestHttp`** nimmt als Antwort `Or(Text Blob HttpError)` statt `Or(Text Blob Error)`. Tests können damit jeden Fall nachstellen.
+
+Offen:
+
+- **Anfrage ohne passende Antwort in `createTestHttp`:** heute ein `Error` mit der Adresse. Als `HttpNetworkError` könnte das Programm ihn
+  als gewöhnlichen Netzfehler behandeln, und der Test bliebe trotz fehlender Antwort grün. `crash` passt eher, es ist ein Fehler im Test.
+- **Ungültige Adresse oder ungültiger Header:** `fetch` lehnt beides mit einem `TypeError` ab, wie einen Netzfehler. Entweder zählt es als
+  `HttpNetworkError`, oder die Runtime prüft vorher.
+- **`body` bei `HttpStatusError`:** als Text lesbar für Meldungen und JSON, bei Binärdaten unbrauchbar. Wer mehr braucht, nimmt das Primitiv.
+- **`parseInteger`, `parseFloat`, `parseJson`** bleiben bei `Error`: Es gibt nur einen Grund zu scheitern, die Meldung reicht.
 
 ## Upload-Fortschritt
 
