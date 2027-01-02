@@ -24,6 +24,7 @@ import { getDocumentFormattingEdits } from './formatting.js';
 import { getHover } from './hover.js';
 import { getIgnoreCommentCodeActions } from './ignore-comment.js';
 import { getNameLiteralsCodeActions } from './name-literals.js';
+import { getStreamSuffixCodeActions } from './stream-suffix.js';
 import {
 	getDocumentHighlightLocations,
 	getReferenceLocations,
@@ -181,6 +182,7 @@ export function codeActions(workspace: Workspace, filePath: string, code: string
 	const parsedFile = workspace.documents[filePath];
 	return [
 		...parsedFile ? getNameLiteralsCodeActions(filePath, parsedFile, diagnostics) : [],
+		...parsedFile ? getStreamSuffixCodeActions(parsedFile, workspace.documents, workspace.referenceIndex, diagnostics, path => path) : [],
 		...getIgnoreCommentCodeActions(filePath, code.split('\n'), diagnostics),
 	];
 }

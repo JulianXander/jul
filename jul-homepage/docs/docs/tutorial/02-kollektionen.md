@@ -46,7 +46,7 @@ Aufrufe hintereinander schreiben.
 log = systemLog/write
 numbers = [10 20 30]
 log(numbers.length())
-log(numbers.lastElement())
+log(numbers.getLastElement())
 log(range(1 5).slice(start = 2 end = 4))
 log([[1 2] [3]].flatten())
 ```

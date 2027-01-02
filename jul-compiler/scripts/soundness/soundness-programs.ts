@@ -571,7 +571,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 		/** Aufrufe, die einen Wert beliebiger Art aus einer Kollektion holen */
 		const selections = [
 			() => call('getElement', inner(listOf(kind)), integer()),
-			() => call('lastElement', inner(listOf(kind))),
+			() => call('getLastElement', inner(listOf(kind))),
 			() => call('findFirst', inner(listOf(kind)), overElements(kind, booleanKind)),
 			() => call('findLast', inner(listOf(kind)), overElements(kind, booleanKind)),
 			() => call('getField', inner(dictionaryOf(kind)), text()),
@@ -595,7 +595,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 						() => call('multiply', integer(), integer()),
 						() => call('modulo', integer(), integer()),
 						() => call('roundUp', rational()),
-						() => call('floatToInteger', float(), pick(['§down§', '§up§', '§nearest§', '§towardZero§'])),
+						() => call('toInteger', float(), pick(['§down§', '§up§', '§nearest§', '§towardZero§'])),
 						() => call('maxInteger', integer(), integer()),
 						() => call('length', list()),
 						() => call('length', list()),
@@ -610,7 +610,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 						() => call('multiplyFloat', float(), float()),
 						() => call('divideFloat', float(), float()),
 						() => call('maxFloat', float(), float()),
-						() => call('rationalToFloat', rational()),
+						() => call('toFloat', rational()),
 						() => call('parseFloat', text()),
 					];
 				case 'rational':
@@ -622,7 +622,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 					];
 				case 'text':
 					return [
-						() => call('combineTexts', inner(listOf(textKind)), text()),
+						() => call('joinTexts', inner(listOf(textKind)), text()),
 						() => call('toLowerCase', text()),
 						() => call('toJson', inner(createKind())),
 						() => call('compareOrdinal', text(), text()),
@@ -677,7 +677,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 					return [
 						() => call('setField', inner(kind), text(), inner(element)),
 						() => call('removeField', inner(kind), text()),
-						() => call('mapDictionary', dictionary(), overFields(source, element)),
+						() => call('mapFields', dictionary(), overFields(source, element)),
 						() => `[...${inner(kind)} class = ${inner(element)}]`,
 						() => `[...${inner(kind)} ...${inner(kind)}]`,
 						() => `[a = ${inner(element)} ...${inner(kind)}]`,

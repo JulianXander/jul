@@ -67,7 +67,7 @@ describe('Soundness', () => {
 			expectVariants('f = (p: Integer) => add(p 1)', 'receiver', ['f = (p: Integer) => p.add(1)']);
 		});
 		it('macht den Empfänger zum ersten Argument', () => {
-			expectVariants('f = (p: Text) => p.combineTexts(§a§)', 'noReceiver', ['f = (p: Text) => combineTexts(p §a§)']);
+			expectVariants('f = (p: Text) => p.joinTexts(§a§)', 'noReceiver', ['f = (p: Text) => joinTexts(p §a§)']);
 		});
 		it('benennt die Argumente', () => {
 			expectVariants('g = (a: Any b: Any) => a\nf = (p: Integer) => g(p 1)', 'names', ['g = (a: Any b: Any) => a\nf = (p: Integer) => g(a = p b = 1)']);

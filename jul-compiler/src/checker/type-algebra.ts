@@ -1,4 +1,4 @@
-import { equal, _Fraction, _fractionToString, _getDecimalPlaces, _isOfType, rationalToFloat } from '../runtime/runtime.js';
+import { equal, _Fraction, _fractionToString, _getDecimalPlaces, _isOfType, toFloat } from '../runtime/runtime.js';
 import { tryBuildCallable, typeToConstantValue } from './constant-folding.js';
 import { getAliasSymbolType } from './check-result.js';
 import {
@@ -6776,7 +6776,7 @@ function getOperandIntervals(rawType: CompileTimeType): FloatInterval[] | undefi
 				: undefined;
 		}
 		case 'fractionLiteral': {
-			const value = rationalToFloat(new _Fraction(type.numerator, type.denominator));
+			const value = toFloat(new _Fraction(type.numerator, type.denominator));
 			return typeof value === 'number'
 				? [{ min: value, max: value }]
 				: undefined;
@@ -7561,6 +7561,73 @@ export function upperBoundsFit(type: CompileTimeType, superType: CompileTimeType
 /** Der Text der Schranke, für Meldungen und Anzeige. */
 export function upperBoundToString(rawType: CompileTimeType, indent: number, depth: number, suppressAlias = false): string {
 	return typeToString(upperBoundOf(rawType), indent, depth, suppressAlias);
+}
+
+/** Ob der Name eines Werts auf `$` enden muss (stream), nicht darf (noStream) oder ob der Typ es offen lässt. */
+export type Streamness = 'stream' | 'noStream' | 'open';
+
+/**
+ * Bei einer Funktion zählt der Rückgabetyp. Empty zählt in einer Union nicht mit, `Or([] Stream(X))` ist also
+ * ein Stream. Ein Stream in einem Record oder einer Liste macht diese nicht zum Stream.
+ */
+export function getStreamness(rawType: CompileTimeType): Streamness {
+	const streamness = getStreamnessOnPath(rawType, new Set());
+	return streamness === 'empty'
+		? 'noStream'
+		: streamness ?? 'open';
+}
+
+/** undefined: Ein Alias, der schon auf dem Pfad liegt, er trägt nichts bei. */
+function getStreamnessOnPath(
+	rawType: CompileTimeType,
+	enclosingAliases: ReadonlySet<SymbolDefinition>,
+): Streamness | 'empty' | undefined {
+	const inner = enterAlias(rawType, enclosingAliases);
+	if (!inner) {
+		return undefined;
+	}
+	const bound = resolveBoundIfOpen(rawType);
+	switch (bound.julType) {
+		case 'stream':
+			return 'stream';
+		case 'empty':
+			return 'empty';
+		case 'function':
+			return getStreamnessOnPath(openWithVariables(bound, bound.ReturnType), inner);
+		case 'predicate':
+			return getStreamnessOnPath(bound.UpperBound, inner);
+		case 'or': {
+			const parts = bound.ChoiceTypes
+				.map(choiceType => getStreamnessOnPath(choiceType, inner))
+				.filter(isDefined);
+			const notEmpty = parts.filter(part => part !== 'empty');
+			const first = notEmpty[0];
+			if (!first) {
+				return parts.length ? 'empty' : undefined;
+			}
+			return notEmpty.every(part => part === first)
+				? first
+				: 'open';
+		}
+		case 'and': {
+			const parts = bound.ChoiceTypes.map(choiceType => getStreamnessOnPath(choiceType, inner));
+			return parts.includes('stream') ? 'stream'
+				: parts.includes('noStream') ? 'noStream'
+					: 'open';
+		}
+		case 'any':
+		case 'invalid':
+		case 'never':
+		case 'not':
+		case 'conditional':
+		case 'parameterReference':
+		case 'valueAsType':
+		case 'access':
+		case 'parameters':
+			return 'open';
+		default:
+			return 'noStream';
+	}
 }
 
 /** Die Felder von einem Wert bis zu einem Stream darin, leer: Der Wert selbst ist der Stream. */

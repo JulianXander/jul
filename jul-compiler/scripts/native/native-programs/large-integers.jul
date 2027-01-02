@@ -69,8 +69,8 @@ show = (value: Or(Integer Float Error)) =>
 		() => §§(value)§
 parse = (text: Text) => show(parseInteger(text))
 log(parse(§123456789012345678901234567890§) parse(§-000000000000000000000000000012§) parse(§-9223372036854775809§) parse(§9223372036854775807§) parse(§-0§) parse(§12a§))
-log(show(rationalToFloat(above)) show(rationalToFloat(power.add(1))) show(rationalToFloat(double(count = 2000 value = 1))) show(rationalToFloat(below)))
-round = (value: Float) => floatToInteger(value §down§)
+log(show(toFloat(above)) show(toFloat(power.add(1))) show(toFloat(double(count = 2000 value = 1))) show(toFloat(below)))
+round = (value: Float) => toInteger(value §down§)
 log(round(9223372036854775808f) round(-9223372036854775808f) round(-1000000000000000000000000f))
 
 # Als Position

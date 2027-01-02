@@ -41,7 +41,7 @@ log(kind(§x§) kind([]))
 
 # Umwandeln
 convert = (value: Rational) =>
-	float = rationalToFloat(value)
+	float = toFloat(value)
 	float ?
 		[Error] => float/message
 		() => §§(float)§

@@ -1240,6 +1240,25 @@ mixed = [Integer 4]             # keine Warnung
 H = (T: Type) => T              # keine Warnung
 ```
 
+### JUL2601 — Endung `$` passt nicht zum Wert {#jul2601}
+
+`semantic` · `warning` · `'name' is a stream and should be named 'name$'.` bzw. `'name$' is not a stream and should be named 'name'.`
+
+Ein Name endet auf `$`, wenn sein Wert ein Stream ist oder die Funktion einen liefert, sonst nicht. Geprüft werden
+Definitionen, Destructuring, Parameter und die Felder von Records.
+
+```jul
+count = completed$(1)                    # Warnung: count$
+total$ = 4                               # Warnung: total
+search = () => completed$(§§)            # Warnung: search$, die Funktion liefert einen Stream
+(until: Or([] Stream(Integer))) => []    # Warnung: until$, [] zählt nicht mit
+```
+
+Ein Record oder eine Liste mit Streams darin ist kein Stream. Keine Warnung gibt es, wenn der Typ offen lässt, ob der
+Wert ein Stream ist, etwa bei `Any` oder `Or(Text Stream(Text))`.
+
+Im Editor benennt der Quick Fix den Namen samt allen Verwendungen um.
+
 ---
 
 ## Testdateien
@@ -1364,7 +1383,7 @@ Liste oder einem Dictionary weitergegeben, läuft er für immer. Gemeldet wird a
 Ebene.
 
 ```jul
-seconds$ = interval$(delayMs = 1000f)   # Warnung
+seconds$ = interval$(delayMilliseconds = 1000f)   # Warnung
 clicks = createStream(Integer initialValue = 0)
 clicks/value$.complete()                # keine Warnung
 clock$ = (ms: Float) => interval$(ms)   # keine Warnung, der Aufrufer bekommt den Stream
@@ -1373,7 +1392,7 @@ clock$ = (ms: Float) => interval$(ms)   # keine Warnung, der Aufrufer bekommt de
 Ein `complete` in einem Callback zählt, auch wenn der Callback nie aufgerufen wird:
 
 ```jul
-seconds$ = interval$(delayMs = 1000f)
+seconds$ = interval$(delayMilliseconds = 1000f)
 stop = () => seconds$.complete()        # keine Warnung
 ```
 
@@ -1381,15 +1400,15 @@ Einen Stream als Argument zu übergeben beendet ihn nicht:
 
 ```jul
 show = (value$: Stream(Integer)) => []
-seconds$ = interval$(delayMs = 1000f)   # Warnung
+seconds$ = interval$(delayMilliseconds = 1000f)   # Warnung
 show(seconds$)
 ```
 
 Auch ein `interval$`, das nur über eine Ableitung wie `take$` verwendet wird, wird gemeldet:
 
 ```jul
-f = () => interval$(delayMs = 1000f).take$(count = 1) # Warnung am interval$
-g = () => interval$(delayMs = 1000f count = 1) # keine Warnung, endet nach einem Intervall
+f = () => interval$(delayMilliseconds = 1000f).take$(count = 1) # Warnung am interval$
+g = () => interval$(delayMilliseconds = 1000f count = 1) # keine Warnung, endet nach einem Intervall
 ```
 
 Nicht gemeldet werden Streams, die von selbst enden (`completed$`, `delay$`, `interval$` mit
@@ -2563,5 +2582,5 @@ Test fails.
 equal(4 5) returns false.
 ```
 
-Lässt sich das Ergebnis erst zur Laufzeit bestimmen, etwa weil die Bedingung `currentDate()`
+Lässt sich das Ergebnis erst zur Laufzeit bestimmen, etwa weil die Bedingung `getCurrentDate()`
 aufruft, gibt es keine Meldung. Der Test wird dann von `jul test` ausgeführt.

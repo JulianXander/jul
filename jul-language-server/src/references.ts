@@ -316,7 +316,7 @@ function getDestructuredLocalName(symbolLocation: SymbolLocation): string | unde
  * selben Scope und das Verdecken, jede Definition desselben Namens irgendwo in der Datei und jedes
  * Builtin zählt deshalb als Konflikt. Im Zweifel entsteht ein Alias zu viel, nie falscher Code.
  */
-function hasNameConflict(name: string, filePath: string, documents: ParsedDocuments): boolean {
+export function hasNameConflict(name: string, filePath: string, documents: ParsedDocuments): boolean {
 	if (builtInSymbols[name]) {
 		return true;
 	}

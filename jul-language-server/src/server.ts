@@ -45,6 +45,7 @@ import { findConfigDependents } from './config-dependents.js';
 import { emptyLiteralsNotification, EmptyLiteralsParams, findEmptyLiterals } from './empty-literals.js';
 import { getIgnoreCommentCodeActions } from './ignore-comment.js';
 import { getNameLiteralsCodeActions } from './name-literals.js';
+import { getStreamSuffixCodeActions } from './stream-suffix.js';
 import {
 	createRenameWorkspaceEdit,
 	getDocumentHighlightLocations,
@@ -878,6 +879,7 @@ connection.onCodeAction((params: CodeActionParams): CodeAction[] => {
 		...getSpaceIndentationCodeActions(documentUri, parsedFile, params),
 		...getAutoImportCodeActions(documentUri, parsedFile, params),
 		...getNameLiteralsCodeActions(documentUri, parsedFile, params.context.diagnostics),
+		...getStreamSuffixCodeActions(parsedFile, parsedDocuments, referenceIndex, params.context.diagnostics, pathToUri),
 		...getIgnoreCommentCodeActions(documentUri, lines, params.context.diagnostics),
 	];
 });

@@ -48,11 +48,11 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 	divideFloat: ([dividend, divisor], getResult) => floatResult(`${floatToC(dividend)} / ${floatToC(divisor)}`, getResult),
 	maxFloat: args => ({ c: args.map(floatToC).reduce((left, right) => `jul_max_float(${left}, ${right})`), representation: 'float' }),
 	greaterFloat: ([first, second]) => ({ c: `${floatToC(first)} > ${floatToC(second)}`, representation: 'boolean' }),
-	rationalToFloat: ([value], getResult) => value!.representation === 'integer'
+	toFloat: ([value], getResult) => value!.representation === 'integer'
 		// Jeder Integer mit 64 Bit liegt im Bereich von Float.
 		? { c: `(double)${value!.c}`, representation: 'float' }
 		: floatResult(`jul_rational_to_float(${taggedToC(value)})`, getResult),
-	floatToInteger: ([value, rounding]) => ({ c: `jul_float_to_integer(${floatToC(value)}, ${textToC(rounding)})`, representation: 'tagged' }),
+	toInteger: ([value, rounding]) => ({ c: `jul_float_to_integer(${floatToC(value)}, ${textToC(rounding)})`, representation: 'tagged' }),
 	//#endregion Number
 	drawRandomInteger: ([randomState, bound]) => ({
 		c: `jul_draw_random_integer(${taggedToC(randomState)}, ${taggedToC(bound)})`,
@@ -65,12 +65,12 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 	parseInteger: ([text]) => ({ c: `jul_parse_integer(${textToC(text)})`, representation: 'tagged' }),
 	parseJson: ([json]) => ({ c: `jul_parse_json(${textToC(json)})`, representation: 'tagged' }),
 	toJson: ([value]) => ({ c: `jul_to_json(${taggedToC(value)})`, representation: 'text' }),
-	combineTexts: ([texts, separator]) => ({ c: `jul_combine_texts(${taggedToC(texts)}, ${taggedToC(separator)})`, representation: 'text' }),
+	joinTexts: ([texts, separator]) => ({ c: `jul_combine_texts(${taggedToC(texts)}, ${taggedToC(separator)})`, representation: 'text' }),
 	//#endregion Text
 	//#region List
 	length: ([values]) => ({ c: `jul_length(${taggedToC(values)})`, representation: 'integer' }),
 	getElement: ([values, index]) => borrowed(`jul_get_element(${taggedToC(values)}, ${positionToC(index)})`),
-	lastElement: ([values]) => borrowed(`jul_get_element(${taggedToC(values)}, jul_length(${taggedToC(values)}))`),
+	getLastElement: ([values]) => borrowed(`jul_get_element(${taggedToC(values)}, jul_length(${taggedToC(values)}))`),
 	setElement: ([values, index, value]) => ({
 		c: `jul_set_element(${withRepresentation(values!, 'list')}, ${positionToC(index)}, ${ownTaggedToC(value)})`,
 		representation: 'list',
@@ -107,7 +107,7 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 	}),
 	removeField: ([dictionary, key]) => ({ c: `jul_remove_field(${taggedToC(dictionary)}, ${textToC(key)})`, representation: 'tagged' }),
 	toList: ([dictionary]) => ({ c: `jul_to_list(${taggedToC(dictionary)})`, representation: 'tagged' }),
-	mapDictionary: listCall('map_dictionary', 'tagged'),
+	mapFields: listCall('map_dictionary', 'tagged'),
 	findField: listCall('find_field_where', 'tagged'),
 	findKey: listCall('find_key_where', 'tagged'),
 	//#endregion Dictionary
@@ -136,7 +136,7 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 	takeUntil$: ([source, notifier]) => ({ c: `jul_take_until(${streamToC(source)}, ${streamToC(notifier)})`, representation: 'stream' }),
 	//#endregion Stream
 	//#region Ablauf
-	repeat: ([count, iteratee]) => ({ c: `jul_repeat(${positionToC(count)}, ${functionToC(iteratee)})`, representation: 'empty' }),
+	repeat: ([count, callback]) => ({ c: `jul_repeat(${positionToC(count)}, ${functionToC(callback)})`, representation: 'empty' }),
 	error: ([message]) => ({ c: `jul_create_error(${takeOwnership(message!, 'text')})`, representation: 'error' }),
 	crash: ([message]) => ({ c: `jul_crash(${textToC(message)})`, representation: 'never' }),
 	//#endregion Ablauf

@@ -911,3 +911,27 @@
 2027-01-02 12:48:51	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.16	1.94	Services fertig
 2027-01-02 12:48:51	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	documentSymbol	3	8.99	9.77	9.77	Services fertig
 2027-01-02 12:48:51	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	semanticTokens	3	12.65	14.12	14.12	Services fertig
+2027-01-02 12:56:01	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	20.29	449.24	2809.81	vor Umbenennung nach Namensregeln
+2027-01-02 12:56:01	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	446.41	456.27	456.27	vor Umbenennung nach Namensregeln
+2027-01-02 12:56:01	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	428.21	710.15	710.15	vor Umbenennung nach Namensregeln
+2027-01-02 12:56:01	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1251.47	1942.47	1942.47	vor Umbenennung nach Namensregeln
+2027-01-02 12:56:01	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	932.79	998.08	998.08	vor Umbenennung nach Namensregeln
+2027-01-02 12:56:01	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	1261.31	1304.23	1304.23	vor Umbenennung nach Namensregeln
+2027-01-02 12:56:01	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	hover	600	0.24	0.47	5.81	vor Umbenennung nach Namensregeln
+2027-01-02 12:56:01	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	definition	600	0.21	0.35	0.81	vor Umbenennung nach Namensregeln
+2027-01-02 12:56:01	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	completion	600	4.22	6.28	12.30	vor Umbenennung nach Namensregeln
+2027-01-02 12:56:01	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	signatureHelp	600	0.13	0.32	2.88	vor Umbenennung nach Namensregeln
+2027-01-02 12:56:01	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	documentSymbol	3	13.52	14.27	14.27	vor Umbenennung nach Namensregeln
+2027-01-02 12:56:01	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	semanticTokens	3	18.72	19.46	19.46	vor Umbenennung nach Namensregeln
+2027-01-02 13:14:05	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	21.40	444.19	2899.49	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:14:05	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	454.48	482.98	482.98	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:14:05	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	432.21	454.08	454.08	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:14:05	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1226.34	1276.06	1276.06	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:14:05	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	429.23	860.88	860.88	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:14:05	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	841.77	932.53	932.53	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:14:05	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	hover	600	0.10	0.32	5.20	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:14:05	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	definition	600	0.07	0.11	0.54	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:14:05	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	completion	600	2.47	3.72	6.39	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:14:05	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.13	2.84	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:14:05	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	documentSymbol	3	9.09	9.25	9.25	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:14:05	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	semanticTokens	3	12.29	12.63	12.63	nach Umbenennung nach Namensregeln und $-Warnung

@@ -1,4 +1,4 @@
-timer1$ = interval$(delayMs = 500f clock = systemClock)
+timer1$ = interval$(delayMilliseconds = 500f clock = systemClock)
 progress$ = timer1$.map$((value) => value.multiply(2))
 progress$.subscribe(
 	(value) =>

@@ -1,4 +1,4 @@
-(debouncedSearch latestSearch everyClick loadBoth withDeadline poll shareResult) = import(§./concurrency.jul§)
+(debouncedSearch$ latestSearch$ everyClick$ loadBoth$ withDeadline$ poll$ shareResult) = import(§./concurrency.jul§)
 
 # Sammelt, was passiert ist, in seiner Reihenfolge.
 createRecorder = () =>
@@ -14,7 +14,7 @@ createHttp = (record: (entry: Text) ~> [] clock: Clock) =>
 	[
 		textRequest$ = (url: Text) =>
 			record(§start §(url)§)
-			delay$(delayMs = 100f url clock).map$(
+			delay$(delayMilliseconds = 100f url clock).map$(
 				(response) =>
 					response ?
 						[Text] =>
@@ -31,7 +31,7 @@ test(
 		(entries$ record) = createRecorder()
 		(clock advanceTime) = createTestClock()
 		(query$ = value$ setQuery = push) = createStream(Text §a§)
-		results$ = debouncedSearch(query$ createHttp(record clock) clock)
+		results$ = debouncedSearch$(query$ createHttp(record clock) clock)
 		advanceTime(100f)
 		setQuery(§ab§)
 		advanceTime(1000f)
@@ -47,7 +47,7 @@ test(
 		(entries$ record) = createRecorder()
 		(clock advanceTime) = createTestClock()
 		(query$ = value$ setQuery = push) = createStream(Text §a§)
-		results$ = latestSearch(query$ createHttp(record clock))
+		results$ = latestSearch$(query$ createHttp(record clock))
 		advanceTime(50f)
 		setQuery(§ab§)
 		advanceTime(1000f)
@@ -63,7 +63,7 @@ test(
 		(entries$ record) = createRecorder()
 		(clock advanceTime) = createTestClock()
 		(click$ = value$ click = push) = createStream(Text §one§)
-		_ = everyClick(click$ createHttp(record clock))
+		_ = everyClick$(click$ createHttp(record clock))
 		advanceTime(50f)
 		click(§two§)
 		advanceTime(1000f)
@@ -77,7 +77,7 @@ test(
 	() =>
 		(entries$ record) = createRecorder()
 		(clock advanceTime) = createTestClock()
-		both$ = loadBoth(createHttp(record clock))
+		both$ = loadBoth$(createHttp(record clock))
 		advanceTime(100f)
 		assert(§beide§ equal(both$.getCurrentValue() [§user§ §settings§]))
 		complete(entries$)
@@ -91,7 +91,7 @@ test(
 		slowHttp = [
 			textRequest$ = (url: Text) =>
 				record(§start §(url)§)
-				delay$(delayMs = 400f url clock).map$(
+				delay$(delayMilliseconds = 400f url clock).map$(
 					(response) =>
 						response ?
 							[Text] =>
@@ -101,7 +101,7 @@ test(
 				)
 			blobRequest$ = (url: Text) => completed$(error(§nicht nachgestellt§))
 		]
-		_ = withDeadline(slowHttp clock)
+		_ = withDeadline$(slowHttp clock)
 		advanceTime(2000f)
 		assert(§Anfragen§ equal(entries$.getCurrentValue() [§start first§ §done first§ §start second§]))
 		complete(entries$)
@@ -113,7 +113,7 @@ test(
 		(entries$ record) = createRecorder()
 		(clock advanceTime) = createTestClock()
 		(ticks$ = value$ tick = push) = createStream(Integer initialValue = 0)
-		results$ = poll(
+		results$ = poll$(
 			() => tick(ticks$.getCurrentValue().add(1))
 			createHttp(record clock)
 			clock

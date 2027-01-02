@@ -23,12 +23,12 @@ log(show(multiplyFloat(large large)) show(large.divideFloat(parse(§1e-10§))) s
 unit = (value: And(Float Not(LessFloat(0f)) Not(GreaterFloat(1f)))) => value.addFloat(0.5f).multiplyFloat(2f)
 log(unit(0.25f) unit(1f))
 log(maxFloat(half one -3f) greaterFloat(half one) greaterFloat(one half))
-log(rationalToFloat(3) floatToInteger(half §up§) floatToInteger(half §down§))
+log(toFloat(3) toInteger(half §up§) toInteger(half §down§))
 round = (value: Float) => [
-	floatToInteger(value §down§)
-	floatToInteger(value §up§)
-	floatToInteger(value §towardZero§)
-	floatToInteger(value §nearest§)
+	toInteger(value §down§)
+	toInteger(value §up§)
+	toInteger(value §towardZero§)
+	toInteger(value §nearest§)
 ]
 log(round(half) round(read(-0.5f)) round(read(2.5f)) round(read(-2.5f)) round(read(0.49999999999999994f)) round(read(9007199254740994f)))
 

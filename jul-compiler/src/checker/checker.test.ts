@@ -2155,7 +2155,7 @@ sliced = values.slice(3 end)`, 'Empty');
 			errors: [
 				{
 					code: ErrorCode.argumentTypeMismatch,
-					message: 'Argument type mismatch.\nInvalid value for parameter \'iteratee\'\n  Invalid type for parameter \'index\'\n    Can not assign 3 to Not(GreaterInteger(2)).',
+					message: 'Argument type mismatch.\nInvalid value for parameter \'callback\'\n  Invalid type for parameter \'index\'\n    Can not assign 3 to Not(GreaterInteger(2)).',
 					startRowIndex: 0,
 					startColumnIndex: 9,
 					endRowIndex: 0,
@@ -2796,7 +2796,7 @@ f = (x: Integer key: §a§) =>
 	});
 	it('key-in-callback-of-maybe-empty-record-is-field-name', () => {
 		expectErrorCodes(`make = (x: Integer) :> Or([] [a: 1]) => []
-f = (x: Integer) => mapDictionary(make(x) (value: 1 key: §a§) => key)`, []);
+f = (x: Integer) => mapFields(make(x) (value: 1 key: §a§) => key)`, []);
 	});
 	it('found-key-of-maybe-empty-record-is-field-name', () => {
 		expectErrorCodes(`make = (x: Integer) :> Or([] [a: 1]) => []
@@ -2911,7 +2911,7 @@ f = (x: Or(Endless Integer) y: Endless) :> Integer =>
 
 	// Ein Zweig, den kein Wert erreicht, trägt keinen Wert bei, auch nicht über eine Rechnung mit Never.
 	it('unreachable-branch-with-access-adds-nothing', () => {
-		expectErrorCodes('f = (p: PositiveInteger) =>\n\td = p ?\n\t\t[§a§] => lastElement(p)\n\td/3', [ErrorCode.unreachableBranch, ErrorCode.dereferenceFailed]);
+		expectErrorCodes('f = (p: PositiveInteger) =>\n\td = p ?\n\t\t[§a§] => getLastElement(p)\n\td/3', [ErrorCode.unreachableBranch, ErrorCode.dereferenceFailed]);
 		expectErrorCodes('f = (p: PositiveInteger) =>\n\td = p ?\n\t\t[§a§] => slice(p p/2 p/2)\n\td/3', [ErrorCode.unreachableBranch, ErrorCode.dereferenceFailed]);
 	});
 
@@ -2969,7 +2969,7 @@ f = (x: Or(Endless Integer) y: Endless) :> Integer =>
 		expectResolvedReturnType('f = (p: Any) => [1 ...p]', 'List(Any)', [ErrorCode.typeNotProven]);
 	});
 	it('das letzte Element einer Aneinanderreihung kann aus jeder Quelle kommen', () => {
-		expectErrorCodes(`f = (p: List(Text)) => lastElement([5 ...p])
+		expectErrorCodes(`f = (p: List(Text)) => getLastElement([5 ...p])
 g = (q: Text) :> Or([] 5) => f([q q])`, [ErrorCode.returnTypeMismatch]);
 	});
 	it('setField behält leere Felder', () => {
@@ -3472,12 +3472,12 @@ f = (values: T) :> T =>
 		expectCheck(`f = (values: Or([] List(Integer))) :> Or([] List(Integer)) =>
 	values.map((value) => value)`);
 	});
-	// Bug #2, Kandidat lastElement: bei garantiert nicht-leerer Eingabe deklariert
-	// lastElement dennoch Or([] TypeOf(values)/ElementType) unconditioned - map macht es
+	// Bug #2, Kandidat getLastElement: bei garantiert nicht-leerer Eingabe deklariert
+	// getLastElement dennoch Or([] TypeOf(values)/ElementType) unconditioned - map macht es
 	// mit And(TypeOf(values) []) richtig (siehe map-adds-no-empty-for-list oben).
 	it('last-element-adds-no-empty-for-list', () => {
 		expectCheck(`f = (values: List(Integer)) :> Integer =>
-	values.lastElement()`);
+	values.getLastElement()`);
 	});
 	// TypeOf(value) meint den Typ des Arguments, ein nacktes T das Argument als Typ. Wird
 	// beides zum selben Platzhalter, bekommt ein Typ als Argument den Typ "ist ein Integer"
@@ -3945,24 +3945,24 @@ complete(value$)`, {
 	});
 	// Ein nicht leeres Dictionary bleibt nicht leer, jeder Wert bekommt denselben Typ.
 	it('map-dictionary-keeps-dictionary', () => {
-		expectCheck('f = (d: Dictionary(Integer)) :> Integer => d.mapDictionary((value) => [value])', {
-			errors: [integerReturnTypeMismatch('Dictionary([Integer])', 43, 78, 32)],
+		expectCheck('f = (d: Dictionary(Integer)) :> Integer => d.mapFields((value) => [value])', {
+			errors: [integerReturnTypeMismatch('Dictionary([Integer])', 43, 74, 32)],
 		});
 	});
 	it('map-dictionary-result-fits-non-empty-dictionary', () => {
-		expectCheck('f = (d: Dictionary(Integer)) :> Dictionary(Text) => d.mapDictionary((value) => §§(value)§)');
+		expectCheck('f = (d: Dictionary(Integer)) :> Dictionary(Text) => d.mapFields((value) => §§(value)§)');
 	});
 	// Bei bekannten Feldern wird jedes Feld einzeln abgebildet, mit seinem Namen als Schlüssel.
 	it('map-dictionary-over-fields-passes-value-and-key-per-field', () => {
-		expectCheck('f = (d: [a: Integer b: Text]) :> Integer => d.mapDictionary((value key) => [value key])', {
-			errors: [integerReturnTypeMismatch('[\n  a: [Integer §a§]\n  b: [Text §b§]\n]', 44, 87, 33)],
+		expectCheck('f = (d: [a: Integer b: Text]) :> Integer => d.mapFields((value key) => [value key])', {
+			errors: [integerReturnTypeMismatch('[\n  a: [Integer §a§]\n  b: [Text §b§]\n]', 44, 83, 33)],
 		});
 	});
 	it('map-dictionary-or-empty-may-be-empty', () => {
-		expectCheck('f = (d: Or([] Dictionary(Integer))) :> Integer => d.mapDictionary((value) => [value])', {
+		expectCheck('f = (d: Or([] Dictionary(Integer))) :> Integer => d.mapFields((value) => [value])', {
 			errors: [
 				{
-					...integerReturnTypeMismatch('', 50, 85, 39),
+					...integerReturnTypeMismatch('', 50, 81, 39),
 					message: 'Return type mismatch.\nCan not assign Empty to Integer.\nCan not assign Dictionary([Integer]) to Integer.',
 				},
 			],
@@ -3970,7 +3970,7 @@ complete(value$)`, {
 	});
 	// Ohne Kenntnis der Quelle ist das Ergebnis trotzdem ein Dictionary, keine List.
 	it('map-dictionary-over-unknown-source-is-dictionary', () => {
-		const parserResult = parseCode('f = (s: Any) :> Integer => s.mapDictionary((value) => [value])', 'dummy.jul');
+		const parserResult = parseCode('f = (s: Any) :> Integer => s.mapFields((value) => [value])', 'dummy.jul');
 		checkTypes(parserResult, {});
 		const errors = getCheckErrors(parserResult);
 		expect(errors.map(error => error.code)).to.deep.equal([ErrorCode.typeNotProven, ErrorCode.returnTypeMismatch]);
@@ -3979,7 +3979,7 @@ complete(value$)`, {
 	});
 	// Ein Schnitt aus Dictionary und Feldern bleibt ein Dictionary (jul-findings 64 in yugioh).
 	it('map-dictionary-over-intersection-is-dictionary', () => {
-		expectCheck('f = (d: And(Dictionary(Integer) [x: 1 y: 2])) :> Dictionary(Text) => d.mapDictionary((value) => §§(value)§)');
+		expectCheck('f = (d: And(Dictionary(Integer) [x: 1 y: 2])) :> Dictionary(Text) => d.mapFields((value) => §§(value)§)');
 	});
 	// combine$ liefert die Werte seiner Quellen in deren Reihenfolge, jede Position mit ihrem Typ.
 	it('combine-keeps-value-type-per-position', () => {
@@ -4006,7 +4006,7 @@ complete(value$)`, {
 			errors: [
 				{
 					code: ErrorCode.argumentTypeMismatch,
-					message: "Argument type mismatch.\nInvalid value for parameter 'args'\n  Can not assign Text to Integer.\n  Can not assign Text to Fraction.",
+					message: "Argument type mismatch.\nInvalid value for parameter 'operands'\n  Can not assign Text to Integer.\n  Can not assign Text to Fraction.",
 					startRowIndex: 0,
 					startColumnIndex: 48,
 					endRowIndex: 0,
@@ -5017,11 +5017,11 @@ f = (l: Or([] List(Integer))) =>
 	});
 	// Nach dem Verengen eines Feldes ist d ein Schnitt aus Dictionary und unvollständigem Record, den
 	// die Normalisierung nicht zusammenfassen kann. Die Operationen verteilen sich über die Operanden
-	// (distributeOverChoices), vorher war mapDictionary eine List und der Spread Any.
+	// (distributeOverChoices), vorher war mapFields eine List und der Spread Any.
 	it('map-dictionary-over-narrowed-dictionary-maps-each-operand', () => {
 		expectResolvedReturnType(`g = (d: Dictionary(Or(Integer Text))) =>
 	d/x ?
-		[Integer] => d.mapDictionary((value) => [value])
+		[Integer] => d.mapFields((value) => [value])
 		() => []`, 'Or(And(Dictionary([Or(Integer Text)]) [x: [Integer]]) Empty)');
 	});
 	it('spread-of-narrowed-dictionary-spreads-each-operand', () => {
@@ -6531,7 +6531,7 @@ _ = f(a = 1 b = 2)`);
 		expectCheck(`test(
 	§a§
 	() =>
-		date = toIsoDateText(createTestClock()/clock/currentDate())
+		date = toIsoDateText(createTestClock()/clock/getCurrentDate())
 		assert(§m§ equal(date §x§))
 )`, { filePath: 'dummy.test.jul' });
 	});
@@ -6883,7 +6883,7 @@ f = (xs: Or([Integer] [Text Text])) :> Or([] Text) => g(...xs)`, { errors: [] })
 		expectErrorCodes('x: Not(T = Integer) = 1', [ErrorCode.definitionTypeMismatch]);
 	});
 	it('constant-call-with-named-arguments-is-folded', () => {
-		expectCheck('r: 1 = floatToInteger(value = 1.5f rounding = §down§)', { errors: [] });
+		expectCheck('r: 1 = toInteger(value = 1.5f rounding = §down§)', { errors: [] });
 	});
 	// Beim Destructuring hält keine Variable den ganzen Wert: _temp ist blocklokal, nur
 	// die gebundenen Namen kommen heraus. b ist danach unerreichbar.
@@ -7608,11 +7608,11 @@ y: 2 = f(1)`);
 		checkTypes(parsed, {});
 		expect(getCheckErrors(parsed)).to.deep.equal(parseErrors);
 	});
-	// lastElement deklariert seinen Rückgabetyp über ElementAt(TypeOf(values) length(values)) und
+	// getLastElement deklariert seinen Rückgabetyp über ElementAt(TypeOf(values) length(values)) und
 	// hat keinen Namens-Sonderfall im Checker. Die Präzision hängt damit an der Deklaration, nicht
 	// am geschriebenen Namen - über einen Alias muss sie deshalb genauso erhalten bleiben.
 	it('last-element-via-alias-adds-no-empty-for-list', () => {
-		const code = `le = lastElement
+		const code = `le = getLastElement
 f = (values: List(Integer)) :> Integer =>
 	le(values)`;
 		const parsed = parseCode(code, 'dummy.jul');
@@ -7622,7 +7622,7 @@ f = (values: List(Integer)) :> Integer =>
 	it('last-element-via-alias-keeps-empty-for-possibly-empty-input', () => {
 		// Gegenprobe: kann die Eingabe empty sein, bleibt Empty im Ergebnis korrekt - sonst
 		// hätte der Fix die Bedingung nur entfernt statt sie an TypeOf(values) zu knüpfen.
-		const code = `le = lastElement
+		const code = `le = getLastElement
 f = (values: Or([] List(Integer))) :> Or([] Integer) =>
 	le(values)`;
 		const parsed = parseCode(code, 'dummy.jul');
@@ -7638,18 +7638,18 @@ f = (values: Or([] List(Integer))) :> Or([] Integer) =>
 	// hängt fälschlich Empty an (siehe yugioh: game-logic.jul, getCurrentGameState).
 	it('last-element-via-field-access-adds-no-empty-for-list', () => {
 		const code = `f = (history: [gameStates: List(Integer)]) :> Integer =>
-	lastElement(history/gameStates)`;
+	getLastElement(history/gameStates)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
 		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
-	// Bug: Nach einer Verzweigung `[List(Any)]` ist values garantiert nicht leer, lastElement liefert
+	// Bug: Nach einer Verzweigung `[List(Any)]` ist values garantiert nicht leer, getLastElement liefert
 	// trotzdem Or(Empty Integer). Direkt auf einem List(Integer)-Parameter (Test darüber) stimmt es.
 	it('last-element-after-narrowing-to-list-adds-no-empty', () => {
 		const code = `needInt = (x: Integer) :> Integer => x
 a = (values: Or([] List(Integer))) :> Integer =>
 	values ?
-		[List(Any)] => needInt(lastElement(values))
+		[List(Any)] => needInt(getLastElement(values))
 	0`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
@@ -7661,7 +7661,7 @@ a = (values: Or([] List(Integer))) :> Integer =>
 		const code = `a = (values: Or([] List(Integer))) :> Or([] Integer) =>
 	values ?
 		[List(Any)] => 0
-	lastElement(values)`;
+	getLastElement(values)`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
 		expect(getCheckErrors(parsed)).to.deep.equal([]);
@@ -7949,7 +7949,7 @@ f = (a: History) :> Integer =>
 			},
 		]);
 	});
-	// Dieselbe Komposition, die lastElement in core-lib benutzt, in Nutzercode nachgebaut: der
+	// Dieselbe Komposition, die getLastElement in core-lib benutzt, in Nutzercode nachgebaut: der
 	// Rückgabetyp wird in der eigenen Deklaration aus ElementAt und length zusammengesetzt. Weil
 	// kein Namens-Sonderfall mehr existiert, muss die Deklaration allein tragen - auch durch einen
 	// Alias hindurch, der jeden Namensbezug kappt.
@@ -9067,7 +9067,7 @@ getEffect = (values: List(Any) trigger: PendingTrigger) =>
 	});
 	// Hält den Befund fest, der zu den Purity-Pfeilen geführt hat (docs/pure-functions.md,
 	// "Stand"): früher trug jede core-lib-Funktion pure: true, weil functionTypeLiteral das
-	// hart setzte - auch log und currentDate (heute eine Operation von Clock), die offensichtlich nicht pure sind. Seit der
+	// hart setzte - auch log und getCurrentDate (heute eine Operation von Clock), die offensichtlich nicht pure sind. Seit der
 	// Migration kommt die Purity aus dem geschriebenen Pfeil.
 	function purityOf(name: string): TypePurity | undefined {
 		const type = getSymbolTypeInfo(coreLibCheckResult, builtInSymbols[name])?.type;
@@ -9879,6 +9879,72 @@ _ = f`, '(x: Integer) -> Or(TypeOf(x) 0)', [
 
 // Der letzte Ausdruck ist immer `r = <Aufruf>`, geprüft wird der Typ von r - Faltung meldet nie
 // etwas, deshalb ist "keine neue Diagnose" jeweils Teil der Prüfung (errors muss leer bleiben).
+describe('Endung $ bei Streams', () => {
+	const expectSuffixWarnings = reportAtCaller((code: string, ...messages: string[]) => {
+		const parsed = parseCode(code, 'dummy.jul');
+		checkTypes(parsed, {});
+		const warnings = parsed.checked!.errors.filter(error => error.code === ErrorCode.streamSuffix);
+		expect(warnings.map(warning => warning.message)).to.deep.equal(messages);
+	});
+	const missing = (name: string, verb = 'is') => `'${name}' ${verb} a stream and should be named '${name}$'.`;
+	const extra = (name: string) => `'${name}$' is not a stream and should be named '${name}'.`;
+
+	it('ein Stream braucht die Endung', () => {
+		expectSuffixWarnings('a = completed$(1)', missing('a'));
+	});
+	it('ein Wert ohne Stream darf sie nicht haben', () => {
+		expectSuffixWarnings('a$ = 1', extra('a'));
+	});
+	it('die richtigen Namen melden nichts', () => {
+		expectSuffixWarnings('a$ = completed$(1)\nb = 1');
+	});
+	it('Empty zählt in der Union nicht mit', () => {
+		expectSuffixWarnings('f = (until: Or([] Stream(Integer))) => []', missing('until'));
+	});
+	it('bei einer Funktion zählt der Rückgabetyp', () => {
+		expectSuffixWarnings('get = () => completed$(1)', missing('get', 'returns'));
+	});
+	it('eine Funktion ohne Stream darf die Endung nicht haben', () => {
+		expectSuffixWarnings('f$ = () => 1', extra('f'));
+	});
+	it('ein Record mit Streams ist keiner', () => {
+		expectSuffixWarnings('r = [a$ = completed$(1)]\ns$ = [a$ = completed$(1)]', extra('s'));
+	});
+	it('eine Liste mit Streams ist keiner', () => {
+		expectSuffixWarnings('a$ = completed$(1)\nl$ = [a$]', extra('l'));
+	});
+	it('Any bleibt offen', () => {
+		expectSuffixWarnings('f = (a$: Any b: Any) => []');
+	});
+	it('eine gemischte Union bleibt offen', () => {
+		expectSuffixWarnings('f = (a: Or(Text Stream(Text)) b$: Or(Text Stream(Text))) => []');
+	});
+	it('ein Typ trägt nie die Endung', () => {
+		expectSuffixWarnings('Counter$ = Stream(Integer)', extra('Counter'));
+	});
+	it('ein Feld eines Record-Typs', () => {
+		expectSuffixWarnings('T = [source: Stream(Integer)]', missing('source'));
+	});
+	it('ein Feld eines Literals', () => {
+		expectSuffixWarnings('r = [source = completed$(1)]', missing('source'));
+	});
+	it('ein Feld, dessen Name der erwartete Typ festlegt, meldet nur der Typ', () => {
+		expectSuffixWarnings('T = [source: Stream(Integer)]\nr: T = [source = completed$(1)]', missing('source'));
+	});
+	it('ein Parameter eines Callbacks', () => {
+		expectSuffixWarnings('f = (sources$: List(Stream(Integer))) => sources$.map((value) => value)', extra('sources'), missing('value'));
+	});
+	it('beim Destructuring nach Position zählt der neue Name', () => {
+		expectSuffixWarnings('(first) = [completed$(1)]', missing('first'));
+	});
+	it('ein gelesenes Feld meldet nur seine Definition', () => {
+		expectSuffixWarnings('(source) = [source = completed$(1)]', missing('source'));
+	});
+	it('ein Alias beim Destructuring zählt selbst', () => {
+		expectSuffixWarnings('(a = b$) = [b$ = completed$(1)]', missing('a'));
+	});
+});
+
 describe('constant folding', () => {
 	function typeOfLastDefinition(code: string): string | undefined {
 		const parsed = parseCode(code, 'dummy.jul');
@@ -9937,8 +10003,8 @@ r = f(1)`, ErrorCode.argumentTypeMismatch, '2');
 	it('Variablen tragen ihren Literaltyp: add(x 3) faltet zu 8', () => {
 		expect(typeOfLastDefinition('x = 5\nr = add(x 3)')).to.equal('8');
 	});
-	it('combineTexts faltet Text-Argumente', () => {
-		expect(typeOfLastDefinition('r = combineTexts([§x§ §y§] §-§)')).to.equal('§x-y§');
+	it('joinTexts faltet Text-Argumente', () => {
+		expect(typeOfLastDefinition('r = joinTexts([§x§ §y§] §-§)')).to.equal('§x-y§');
 	});
 	it('Prefixargument wird mitgefaltet', () => {
 		expect(typeOfLastDefinition('r = 2.add(3)')).to.equal('5');
@@ -9948,10 +10014,10 @@ r = f(1)`, ErrorCode.argumentTypeMismatch, '2');
 	});
 	// Ein Dictionary ordnet nach den Parameternamen, in Parameterreihenfolge.
 	it('benannte Argumente werden gefaltet', () => {
-		expect(typeOfLastDefinition('r = floatToInteger(value = 2.5f rounding = §down§)')).to.equal('2');
+		expect(typeOfLastDefinition('r = toInteger(value = 2.5f rounding = §down§)')).to.equal('2');
 	});
 	it('ein benanntes Argument hinter einem ohne Namen wird gefaltet', () => {
-		expect(typeOfLastDefinition('r = floatToInteger(2.5f rounding = §down§)')).to.equal('2');
+		expect(typeOfLastDefinition('r = toInteger(2.5f rounding = §down§)')).to.equal('2');
 	});
 	it('benannte Argumente einer Nutzerfunktion werden gefaltet', () => {
 		expect(typeOfLastDefinition(`f = (a: Integer b: Integer) => subtract(a b)
@@ -10070,15 +10136,15 @@ R = TypeOf(f)/ReturnType`)).to.equal('TypeOf(Or(Text Empty))');
 	it('faltet nicht bei log (purity impure)', () => {
 		expect(typeOfLastDefinition('r = systemLog/write(1)')).to.equal('Empty');
 	});
-	it('faltet nicht bei currentDate einer Uhr (purity impure)', () => {
-		expect(typeOfLastDefinition('r = systemClock/currentDate()')).to.equal('Date');
+	it('faltet nicht bei getCurrentDate einer Uhr (purity impure)', () => {
+		expect(typeOfLastDefinition('r = systemClock/getCurrentDate()')).to.equal('Date');
 	});
 	it('faltet nicht bei einem Callback-Argument, das nicht beweisbar rein ist (map(log ...))', () => {
 		expect(typeOfLastDefinition('r = map([1 2] systemLog/write)')).to.equal('[Empty Empty]');
 	});
 	it('faltet nicht bei einem Aufruf mit Argumenttypfehler', () => {
 		// Eine Funktion mit festem Rückgabetyp, damit das Ergebnis nicht von den Argumenten abhängt.
-		const parsed = parseCode('r = floatToInteger(§abc§ §down§)', 'dummy.jul');
+		const parsed = parseCode('r = toInteger(§abc§ §down§)', 'dummy.jul');
 		expect(parsed.syntax.errors).to.deep.equal([]);
 		checkTypes(parsed, {});
 		expect(getCheckErrors(parsed)).to.have.lengthOf(1);
@@ -10127,7 +10193,7 @@ r = triple(7)`)).to.equal('21');
 	});
 
 	it('freie Referenz auf einen nicht konstanten Wert verhindert die Faltung', () => {
-		expect(typeOfLastDefinition(`stamp = systemClock/currentDate()
+		expect(typeOfLastDefinition(`stamp = systemClock/getCurrentDate()
 f = () => stamp
 r = f()`)).to.equal('Date');
 	});
@@ -10291,7 +10357,7 @@ r = map([1 2 3] double)`)).to.equal('[2 4 6]');
 	});
 
 	it('map mit nicht faltbarem Callback faltet nicht', () => {
-		expect(typeOfLastDefinition(`stamp = systemClock/currentDate()
+		expect(typeOfLastDefinition(`stamp = systemClock/getCurrentDate()
 tag = (value: Integer) => stamp
 r = map([1 2] tag)`)).to.equal('[Date Date]');
 	});
@@ -10548,7 +10614,7 @@ describe('bedingte Typen', () => {
 	it('K12 Hover', () => {
 		const type = getSymbolTypeInfo(coreLibCheckResult, builtInSymbols['add'])?.type;
 		expect(type && typeToString(toDisplayType(type), 0, 0))
-			.to.equal('(...args: List(Rational)) -> Rational');
+			.to.equal('(...operands: List(Rational)) -> Rational');
 	});
 });
 
@@ -10899,7 +10965,7 @@ describe('test builtin', () => {
 	});
 	// Erst die Laufzeit kennt das Ergebnis, statisch ist es nur Boolean.
 	it('impure-assert-is-not-reported', () => {
-		expectCheck('test(§a§ () => assert(§m§ equal(toIsoDateText(createTestClock()/clock/currentDate()) §x§)))', { filePath: 'dummy.test.jul' });
+		expectCheck('test(§a§ () => assert(§m§ equal(toIsoDateText(createTestClock()/clock/getCurrentDate()) §x§)))', { filePath: 'dummy.test.jul' });
 	});
 	// Ohne äußersten Aufruf gibt es keine Argumente zu nennen.
 	it('false-literal-assert-fails-without-call', () => {
@@ -11324,7 +11390,7 @@ f = (n: N) :> Integer =>
 	n/t`)).to.deep.equal([]);
 	});
 	// Die Länge von s/chain gehört auch durch zwei Verengungen hindurch zu genau dieser Liste, das
-	// letzte Element ist also da (in yugioh: lastElement(gameState/chain) in legal-inputs).
+	// letzte Element ist also da (in yugioh: getLastElement(gameState/chain) in legal-inputs).
 	it('last-element-after-two-narrowings-is-no-empty', () => {
 		expect(errorCodes(`L = [id: PositiveInteger]
 S = [chain: Or([] List(L)) step: Or(1 2)]
@@ -11333,7 +11399,7 @@ f = (s: S) :> Any =>
 	s/step ?
 		[1] => []
 	x = s/chain ?
-		[List(Any)] => g(s lastElement(s/chain)/id)
+		[List(Any)] => g(s getLastElement(s/chain)/id)
 		() => 0
 	x`)).to.deep.equal([]);
 	});
@@ -11527,7 +11593,7 @@ f = (history: H) :> Or([] Text) =>
 		expect(unknownMessages(`Link = [id: Integer]
 f = (chain: Or([] List(Link))) :> Or([] Link) =>
 	chain ?
-		[List(Any)] => lastElement(chain)
+		[List(Any)] => getLastElement(chain)
 	[]`)).to.deep.equal([]);
 	});
 	// Nicht filter ist betroffen, sondern jeder Rückgabetyp über TypeOf(values)/ElementType.
@@ -11796,11 +11862,11 @@ describe('Rückgabetyp der Float-Rechnungen', () => {
 	it('beschränkter Integer als Operand', () => {
 		expectResolvedReturnType('f = (x: Float n: And(GreaterInteger(0) LessInteger(10))) => divideFloat(x n)', 'Float');
 	});
-	it('rationalToFloat eines beliebigen Rational', () => {
-		expectResolvedReturnType('f = (x: Rational) => rationalToFloat(x)', 'Or(Float Error)');
+	it('toFloat eines beliebigen Rational', () => {
+		expectResolvedReturnType('f = (x: Rational) => toFloat(x)', 'Or(Float Error)');
 	});
-	it('rationalToFloat eines beschränkten Integer', () => {
-		expectResolvedReturnType('f = (x: And(GreaterInteger(0) LessInteger(10))) => rationalToFloat(x)', 'Float');
+	it('toFloat eines beschränkten Integer', () => {
+		expectResolvedReturnType('f = (x: And(GreaterInteger(0) LessInteger(10))) => toFloat(x)', 'Float');
 	});
 	it('das Ergebnis ohne Error passt an Float', () => {
 		expectCheck(`f = (x: Float) =>
@@ -11915,7 +11981,7 @@ g = (k: KeyOf(data)) :> Integer => make().getField(k)`, [ErrorCode.returnTypeMis
 		expectErrorCodes(`f = (make: () :> Dictionary(Integer)) =>
 	a = make()
 	b = make()
-	b.mapDictionary((value key) => key).toList() ?
+	b.mapFields((value key) => key).toList() ?
 		[] => []
 		(keys) =>
 			k: KeyOf(a) = keys.getElement(1)
@@ -11947,21 +12013,21 @@ g = (ids: List(Text)) :> Or([] List(KeyOf(data))) => known(ids)`, []);
 		[false] => 0
 	d.getField(id)`, []);
 	});
-	it('der Schlüssel im Callback von mapDictionary ist ein KeyOf', () => {
-		expectErrorCodes(data + 'ids = data.mapDictionary((value key) => key).toList()\nf = () :> Or([] List(KeyOf(data))) => ids', []);
+	it('der Schlüssel im Callback von mapFields ist ein KeyOf', () => {
+		expectErrorCodes(data + 'ids = data.mapFields((value key) => key).toList()\nf = () :> Or([] List(KeyOf(data))) => ids', []);
 	});
 	// Der Schlüssel im Callback passt zu seinem eigenen Parameter, auch ohne Term am Dictionary.
-	it('mapDictionary auf einem Aufrufergebnis', () => {
+	it('mapFields auf einem Aufrufergebnis', () => {
 		expectErrorCodes(`make = (x: Integer) :> Dictionary(Integer) => [a = x]
-f = () => make(1).mapDictionary((value key) => key)`, []);
+f = () => make(1).mapFields((value key) => key)`, []);
 	});
 	// Derselbe Aufruf im Rumpf, über einen Funktionsparameter: Erwarteter und erschlossener Schlüssel
 	// gehören zum selben Wert.
-	it('mapDictionary auf dem Ergebnis eines Funktionsparameters', () => {
-		expectErrorCodes('f = (make: () :> Dictionary(Integer)) => make().mapDictionary((value key) => key)', []);
+	it('mapFields auf dem Ergebnis eines Funktionsparameters', () => {
+		expectErrorCodes('f = (make: () :> Dictionary(Integer)) => make().mapFields((value key) => key)', []);
 	});
-	it('mapDictionary auf einem Record', () => {
-		expectErrorCodes('f = () => [a = 1 b = 2].mapDictionary((value key) => key)', []);
+	it('mapFields auf einem Record', () => {
+		expectErrorCodes('f = () => [a = 1 b = 2].mapFields((value key) => key)', []);
 	});
 	it('findKey liefert einen KeyOf oder Empty', () => {
 		expectErrorCodes(data + 'f = () :> Or([] KeyOf(data)) => data.findKey((value) => value.equal(2))', []);
@@ -12226,8 +12292,8 @@ describe('Element gegen Elementtyp', () => {
 	it('passt: das Ergebnis von getElement', () => {
 		expectErrorCodes('f = (xs: List(Integer) i: PositiveInteger) :> Or([] TypeOf(xs)/ElementType) => getElement(xs i)', []);
 	});
-	it('passt: das Ergebnis von lastElement', () => {
-		expectErrorCodes('f = (xs: List(Integer)) :> TypeOf(xs)/ElementType => lastElement(xs)', []);
+	it('passt: das Ergebnis von getLastElement', () => {
+		expectErrorCodes('f = (xs: List(Integer)) :> TypeOf(xs)/ElementType => getLastElement(xs)', []);
 	});
 	it('passt: ein Feld eines Dictionarys', () => {
 		expectErrorCodes('f = (d: Dictionary(Integer)) :> Or([] TypeOf(d)/ElementType) => d/a', []);
@@ -12270,7 +12336,7 @@ describe('Element gegen Elementtyp', () => {
 		expectErrorCodes('f = (d: [a: Integer ElementType: Integer]) :> TypeOf(d)/ElementType => d/a', [ErrorCode.typeNotProven]);
 	});
 	it('ein nicht beweisbarer Typ wird mit Namen gemeldet, nicht mit seiner Schranke', () => {
-		const parsed = parseCode('f = (xs: List(Integer)) :> TypeOf(xs/1) => lastElement(xs)', 'dummy.jul');
+		const parsed = parseCode('f = (xs: List(Integer)) :> TypeOf(xs/1) => getLastElement(xs)', 'dummy.jul');
 		checkTypes(parsed, {});
 		expect(getCheckErrors(parsed).map(error => error.message)).to.deep.equal([
 			'Return type can not be verified.\nCan not prove that TypeOf(xs)/LengthOf(TypeOf(xs)) is assignable to TypeOf(xs)/1.',
@@ -12334,8 +12400,8 @@ describe('Identität eines Werts mit Typ-Platzhalter', () => {
 	x: KeyOf(a) = k
 	x`)).to.deep.equal([]);
 	});
-	it('mapDictionary auf dem Ergebnis ohne Bindung', () => {
-		expect(getErrorCodes('f = (values: List(Dictionary(Integer)) i: PositiveInteger) => values.getElement(i).mapDictionary((value key) => key)')).to.deep.equal([]);
+	it('mapFields auf dem Ergebnis ohne Bindung', () => {
+		expect(getErrorCodes('f = (values: List(Dictionary(Integer)) i: PositiveInteger) => values.getElement(i).mapFields((value key) => key)')).to.deep.equal([]);
 	});
 });
 

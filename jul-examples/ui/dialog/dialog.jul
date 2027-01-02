@@ -18,8 +18,8 @@ bindText = (
 ) =>
 	text ?
 		(fixedText: Text) => element.setText(fixedText)
-		(textStream: Stream(Text)) =>
-			textStream.takeUntil$(until$).subscribe(
+		(text$: Stream(Text)) =>
+			text$.takeUntil$(until$).subscribe(
 				(value) => element.setText(value)
 			)
 
@@ -61,7 +61,7 @@ confirm$ = (
 
 elementById(§delete§).onClick(
 	() =>
-		seconds$ = interval$(delayMs = 1000f clock = systemClock)
+		seconds$ = interval$(delayMilliseconds = 1000f clock = systemClock)
 		result$ = confirm$(
 			§Löschen§
 			seconds$.map$(

@@ -838,17 +838,17 @@ Einstiegsdatei zur Verfügung, andere Dateien bekommen den Service als Parameter
 ```
 testLog = createTestLog()
 greet(testLog/log §Ada§)
-testLog/entries()       # [[§Hallo Ada§]]
+testLog/getEntries()    # [[§Hallo Ada§]]
 ```
 `createTestClock()` liefert entsprechend `clock` und `advanceTime`, das die Zeit von Hand vorstellt. `createTestHttp`
 bekommt die Antworten und liefert `http` und `requests`, die gestellten Anfragen:
 ```
 load = (http: Http) =>
-	http/textRequest$(§/user§ §get§ timeoutMs = 5000f)
+	http/textRequest$(§/user§ §get§ timeoutMilliseconds = 5000f)
 
-(testHttp = http requests) = createTestHttp([[method = §get§ url = §/user§ response = §Ada§]])
+(testHttp = http getRequests) = createTestHttp([[method = §get§ url = §/user§ response = §Ada§]])
 load(testHttp).getCurrentValue()   # §Ada§
-requests()                         # die eine Anfrage
+getRequests()                      # die eine Anfrage
 ```
 Eine Anfrage ohne passende Antwort liefert einen Error. Beide Operationen, `textRequest$` und `blobRequest$`, liefern einen
 Stream, der mit `()` beginnt und nach der Antwort beendet ist. Endet ihr letzter Abonnent, wird die Anfrage abgebrochen.
@@ -903,7 +903,7 @@ Siehe [Warnungen abschalten](error-codes#warnungen-abschalten).
 #### TODO
 ```
 #TODO Fehlerbehandlung für leere Antworten
-response$ = systemHttp/textRequest$(url §get§ timeoutMs = 5000f)
+response$ = systemHttp/textRequest$(url §get§ timeoutMilliseconds = 5000f)
 ```
 `#TODO` markiert einen offenen Punkt und wird im Editor hervorgehoben. Andere Schreibweisen am
 Anfang eines Kommentars, etwa `# TODO` oder `#todo`, sind eine Warnung
@@ -1186,7 +1186,7 @@ weiter auf das ganze Projekt.
 Mit `--report` schreibt `jul test` zusätzlich je Ereignis eine JSON-Zeile in eine Datei, mit
 absoluten Pfaden und 1-basierten Positionen:
 ```text
-{"type":"result","file":"…/fibonacci.test.jul","name":"die ersten Zahlen","location":{"file":"…/fibonacci.test.jul","row":4,"column":1},"failure":"assert failed: die ersten vier: equal([1 1 2 3] [1 1 2 4]) returned false","failureLocation":{"file":"…/fibonacci.test.jul","row":8,"column":3},"stack":"    at _assert (…)\n    at Object.$test1 (…)\n…","durationMs":0.1}
+{"type":"result","file":"…/fibonacci.test.jul","name":"die ersten Zahlen","location":{"file":"…/fibonacci.test.jul","row":4,"column":1},"failure":"assert failed: die ersten vier: equal([1 1 2 3] [1 1 2 4]) returned false","failureLocation":{"file":"…/fibonacci.test.jul","row":8,"column":3},"stack":"    at _assert (…)\n    at Object.$test1 (…)\n…","durationMilliseconds":0.1}
 {"type":"compileFailed","errors":[{"file":"…/deck.jul","row":1,"column":17,"message":"JUL3180: Import cycle: deck.jul -> card.jul -> deck.jul"}]}
 {"type":"loadFailed","file":"…/deck.test.jul","failure":"assert failed: Deck vollständig: equal(39 40) returned false","failureLocation":{"file":"…/deck.jul","row":3,"column":7},"stack":"    at …"}
 {"type":"coverage","coveredCount":4,"functionCount":4,"files":[{"file":"…/fibonacci.jul","functions":[{"name":"fibonacciHelper","start":{"row":9,"column":19},"end":{"row":16,"column":70},"count":10},{"start":{"row":15,"column":3},"end":{"row":15,"column":18},"count":10},{"start":{"row":16,"column":2},"end":{"row":16,"column":70},"count":48},…],"branchings":[{"start":{"row":14,"column":2},"end":{"row":16,"column":70},"arms":[1,2]}],"lines":[{"row":9,"count":1},{"row":14,"count":10},{"row":15,"count":10},{"row":16,"count":48},…]}]}
@@ -1501,11 +1501,11 @@ y: GreaterFloat(0f) = 0f     # Fehler
 Share = And(Or(0f GreaterFloat(0f)) Or(1f LessFloat(1f)))   # 0 bis 1, beide inklusive
 ```
 
-`floatToInteger` rundet zu einem Integer: `§down§` ab, `§up§` auf, `§towardZero§` schneidet die
+`toInteger` rundet zu einem Integer: `§down§` ab, `§up§` auf, `§towardZero§` schneidet die
 Nachkommastellen ab, `§nearest§` rundet zur nächsten ganzen Zahl, bei `.5` weg von der Null.
 ```
-_ = floatToInteger(value = 2.5f §nearest§) # 3
-_ = floatToInteger(value = -2.5f §down§) # -3
+_ = toInteger(value = 2.5f §nearest§) # 3
+_ = toInteger(value = -2.5f §down§) # -3
 ```
 
 `parseFloat` liest einen Text und liefert `Or(Float Error)`, einen Error, wenn er keine Zahl oder
@@ -1525,12 +1525,12 @@ g = (a: And(Integer GreaterInteger(0) LessInteger(10))) => divideFloat(a 2f)   #
 ```
 
 Fraction und Float sind disjunkt: `0.5` passt nicht an `Float`, `0.5f` nicht an `Fraction` oder
-`Rational`. Umwandeln mit `rationalToFloat`, bei einem unbeschränkten `Rational` mit dem Rückgabetyp
+`Rational`. Umwandeln mit `toFloat`, bei einem unbeschränkten `Rational` mit dem Rückgabetyp
 `Or(Float Error)`.
 ```
 f: Float = 0.5                   # Fehler
 g: Float = 0.5f                  # ok
-h: Float = 0.5.rationalToFloat() # ok
+h: Float = 0.5.toFloat() # ok
 ```
 
 `2` und `2f` sind derselbe Wert, ganze Zahlen im Bereich ±(2^53 − 1) sind also Integer und Float
@@ -1797,9 +1797,9 @@ knownIds = (ids: List(Text)) :> Or([] List(CardId)) =>
 	ids.filter((value) => cards.hasField(value))
 ```
 Keys, die das Dictionary selbst liefert, sind schon vom Typ `KeyOf`: der Key im Callback von
-`mapDictionary`, `findField` und `findKey` und das Ergebnis von `findKey` (oder Empty).
+`mapFields`, `findField` und `findKey` und das Ergebnis von `findKey` (oder Empty).
 ```
-allIds = cards.mapDictionary((value key) => key).toList()   # Or([] List(CardId))
+allIds = cards.mapFields((value key) => key).toList()   # Or([] List(CardId))
 ```
 Bei einem Record-Typ ist jedes Pflichtfeld ein Key: `x: KeyOf(r) = §a§` mit `r = [a = 1]`. Ein Feld mit
 `?` darf fehlen und ist deshalb keiner.
@@ -1891,6 +1891,6 @@ d: Label = [value = 1 note = §x§]
 | Notation | betrifft | Beispiel |
 |---|---|---|
 | Camel case | Variablen, Parameter, Felder | myVariable |
-| Pascal case | Typvariablen | MyType |
-| Finnish Notation | Streamvariablen | myTimer$, MyType$ |
+| Pascal case | Typen | MyType |
+| Finnish Notation | Streams und Funktionen, die einen liefern | myTimer$, search$ |
 | Kebap case | Dateinamen | my-example.jul |

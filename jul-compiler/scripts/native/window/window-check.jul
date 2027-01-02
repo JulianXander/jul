@@ -50,7 +50,7 @@ drawFrame(createFrame(rectangleX = 10))
 [§dpup§ §dpdown§ §dpleft§ §dpright§ §a§ §b§ §x§ §y§ §leftshoulder§ §rightshoulder§ §start§ §back§ §guide§].forEach(
 	(name) => pressControllerButton(name)
 )
-delay$(delayMs = 200f value = 1 clock = systemClock).subscribe(
+delay$(delayMilliseconds = 200f value = 1 clock = systemClock).subscribe(
 	(value) =>
 		value ?
 			[1] =>
@@ -59,7 +59,7 @@ delay$(delayMs = 200f value = 1 clock = systemClock).subscribe(
 				drawFrame(createFrame(rectangleX = 110))
 			() => []
 )
-delay$(delayMs = 400f value = 1 clock = systemClock).subscribe(
+delay$(delayMilliseconds = 400f value = 1 clock = systemClock).subscribe(
 	(value) =>
 		value ?
 			[1] =>
@@ -76,7 +76,7 @@ delay$(delayMs = 400f value = 1 clock = systemClock).subscribe(
 				quit()
 			() => []
 )
-delay$(delayMs = 600f value = 1 clock = systemClock).subscribe(
+delay$(delayMilliseconds = 600f value = 1 clock = systemClock).subscribe(
 	(value) =>
 		value ?
 			[1] =>

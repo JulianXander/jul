@@ -69,7 +69,7 @@ Anzahl.
 
 ```jul live
 log = systemLog/write
-seconds$ = interval$(delayMs = 1000f count = 3)
+seconds$ = interval$(delayMilliseconds = 1000f count = 3)
 seconds$.subscribe((value) => log(§Sekunde§ value))
 log(§gestartet§)
 ```
@@ -87,7 +87,7 @@ beenden. Ein Stream, auf dem im selben Rumpf `complete` steht, ist ebenfalls end
 
 ```jul live
 log = systemLog/write
-ticks$: FiniteStream(Integer) = interval$(delayMs = 100f count = 3)
+ticks$: FiniteStream(Integer) = interval$(delayMilliseconds = 100f count = 3)
 answer = createStream(Integer initialValue = 42)
 answer/value$.complete()
 answer$: FiniteStream(Integer) = answer/value$
@@ -139,5 +139,5 @@ amount$.complete()
 Gib mit `map$` und `subscribe` jeden Wert von `numbers$` zum Quadrat aus: 0, 1, 4, 9.
 
 ```jul live
-numbers$ = interval$(delayMs = 500f count = 3)
+numbers$ = interval$(delayMilliseconds = 500f count = 3)
 ```

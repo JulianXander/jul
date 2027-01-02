@@ -205,6 +205,7 @@ import {
 	type TypeAssignability,
 	createClosedFunctionType,
 	openWithVariables,
+	getStreamness,
 } from './type-algebra.js';
 
 export type ParsedDocuments = { [filePath: string]: ParsedFile; };
@@ -3109,6 +3110,7 @@ function inferType(
 				resultTypeInfo = withCompletedStream(resultTypeInfo, currentScope, name);
 				setSymbolTypeInfo(checkContext.result, symbol, resultTypeInfo);
 				checkNamingCase(expression.name, resultTypeInfo.type, errors);
+				checkStreamSuffix(name, expression.name, resultTypeInfo.type, checkContext);
 				const environmentAccess = getDefinedEnvironmentAccess(expression, resultTypeInfo.type, checkContext);
 				if (environmentAccess) {
 					checkContext.result.environmentSymbols.set(symbol, environmentAccess);
@@ -3253,6 +3255,11 @@ function inferType(
 				// Wie bei einer Definition steht er auch am Ausdruck.
 				setTypeInfo(checkContext.result, field, fieldTypeInfo);
 				checkNamingCase(field.name, fieldType, errors);
+				// Heißt der Name wie das gelesene Feld, ist er an dessen Definition geprüft.
+				if (field.source
+					|| !dereferenceKeyFromRawSource(fieldName, valueType)) {
+					checkStreamSuffix(fieldName, field.name, fieldType, checkContext);
+				}
 				const typeGuard = field.typeGuard;
 				if (typeGuard) {
 					setInferredType(typeGuard, typeContext, undefined, checkContext);
@@ -3334,6 +3341,10 @@ function inferType(
 						}
 						const fieldType = getTypeInfo(checkContext.result, field.value)?.type ?? builtinAny;
 						pendingFields[fieldName] = { type: fieldType, optional: false };
+						// Verlangt ein erwarteter Typ das Feld, ist der Name dort festgelegt.
+						if (!getExpectedFieldType(getExpectedType(checkContext.result, expression), fieldName)) {
+							checkStreamSuffix(fieldName, field.name, fieldType, checkContext);
+						}
 						const fieldSymbol = expression.symbols[fieldName];
 						if (!fieldSymbol) {
 							throw new Error(`fieldSymbol ${fieldName} not found`);
@@ -3387,6 +3398,7 @@ function inferType(
 						}
 						const fieldType = readValueAsType(getTypeInfo(checkContext.result, typeGuard)?.type);
 						fields[fieldName] = { type: fieldType, optional: field.optional ?? false };
+						checkStreamSuffix(fieldName, field.name, fieldType, checkContext);
 						const fieldSymbol = expression.symbols[fieldName];
 						if (!fieldSymbol) {
 							throw new Error(`fieldSymbol ${fieldName} not found`);
@@ -4160,6 +4172,7 @@ function inferType(
 			const parameterSymbol = findParameterSymbol(expression, scopes);
 			setSymbolTypeInfo(checkContext.result, parameterSymbol, typeInfo);
 			checkNamingCase(expression.name, inferredType, errors);
+			checkStreamSuffix(expression.name.name, expression.name, inferredType, checkContext);
 			return typeInfo;
 		}
 		case 'parameters': {
@@ -6832,6 +6845,42 @@ function checkNamingCase(
 			startColumnIndex: name.startColumnIndex,
 			endRowIndex: name.endRowIndex,
 			endColumnIndex: name.endColumnIndex,
+		});
+	}
+}
+
+/**
+ * Ein Name endet genau dann auf `$`, wenn sein Wert ein Stream ist oder die Funktion einen liefert.
+ * Nur für JUL: Namen aus TypeScript gehören nicht uns.
+ */
+function checkStreamSuffix(
+	name: string,
+	position: Positioned,
+	type: CompileTimeType,
+	checkContext: CheckContext,
+): void {
+	if (name === discardName
+		|| isTypeScriptFile(checkContext.filePath)) {
+		return;
+	}
+	const hasSuffix = name.endsWith('$');
+	const streamness = getStreamness(type);
+	let message: string | undefined;
+	if (streamness === 'stream' && !hasSuffix) {
+		const subject = type.julType === 'function' ? 'returns' : 'is';
+		message = `'${name}' ${subject} a stream and should be named '${name}$'.`;
+	}
+	else if (streamness === 'noStream' && hasSuffix) {
+		message = `'${name}' is not a stream and should be named '${name.slice(0, -1)}'.`;
+	}
+	if (message) {
+		checkContext.file.errors.push({
+			code: ErrorCode.streamSuffix,
+			message,
+			startRowIndex: position.startRowIndex,
+			startColumnIndex: position.startColumnIndex,
+			endRowIndex: position.endRowIndex,
+			endColumnIndex: position.endColumnIndex,
 		});
 	}
 }

@@ -1228,8 +1228,8 @@ f = (x: Integer) =>
 	});
 	it('Builtin wird direkt aufgerufen', () => {
 		expectCallEmit(`f = (x: Float) =>
-	floatToInteger(value = x rounding = §up§)`, `
-	return floatToInteger(
+	toInteger(value = x rounding = §up§)`, `
+	return toInteger(
 		x,
 		\`up\`,
 	);`);
@@ -1840,16 +1840,16 @@ describe('Emitter Ausführung', () => {
 		].join('\n');
 		expect(runEmitted(code, 'result')).to.deep.equal([2, 2, 1]);
 	});
-	it('mapDictionary bildet jeden Wert mit seinem Schlüssel ab', () => {
+	it('mapFields bildet jeden Wert mit seinem Schlüssel ab', () => {
 		const code = [
 			'd = [a = 1 b = 2]',
-			'result = d.mapDictionary((value key) => §§(key)§(value)§)',
+			'result = d.mapFields((value key) => §§(key)§(value)§)',
 		].join('\n');
 		expect(runEmitted(code, 'result')).to.deep.equal({ a: 'a1', b: 'b2' });
 	});
-	it('mapDictionary über Empty liefert Empty', () => {
+	it('mapFields über Empty liefert Empty', () => {
 		const code = [
-			'f = (d: Or([] Dictionary(Integer))) => d.mapDictionary((value) => value)',
+			'f = (d: Or([] Dictionary(Integer))) => d.mapFields((value) => value)',
 			'result = f([])',
 		].join('\n');
 		expect(runEmitted(code, 'result')).to.equal(undefined);
@@ -3099,13 +3099,13 @@ describe('Emitter regex', () => {
 
 describe('Emitter Typnamen aus JS', () => {
 	it('Date ist der Typ, nicht der Konstruktor aus JS', () => {
-		expect(runEmitted('isDate = (x: Any) =>\n\tx ?\n\t\t[List(Date)] => true\n\tfalse\nresult = isDate([createTestClock()/clock/currentDate()])', 'result')).to.equal(true);
+		expect(runEmitted('isDate = (x: Any) =>\n\tx ?\n\t\t[List(Date)] => true\n\tfalse\nresult = isDate([createTestClock()/clock/getCurrentDate()])', 'result')).to.equal(true);
 	});
 	it('Regex als Typ eines Parameters', () => {
 		expect(runEmitted('getOne = (x: Regex) => 1\nresult = getOne(regex§a§)', 'result')).to.equal(1);
 	});
 	it('ein Date nimmt nicht den Zweig für Dictionary', () => {
-		expect(runEmitted('getKind = (x: Or(Date Dictionary(Any))) =>\n\tx ?\n\t\t[Dictionary(Any)] => §dictionary§\n\t§date§\nresult = getKind(createTestClock()/clock/currentDate())', 'result')).to.equal('date');
+		expect(runEmitted('getKind = (x: Or(Date Dictionary(Any))) =>\n\tx ?\n\t\t[Dictionary(Any)] => §dictionary§\n\t§date§\nresult = getKind(createTestClock()/clock/getCurrentDate())', 'result')).to.equal('date');
 	});
 });
 

@@ -194,6 +194,11 @@ export enum ErrorCode {
 	 */
 	namingCase = 2600,
 	/**
+	 * Ein Name endet genau dann auf `$`, wenn sein Wert ein Stream ist oder die Funktion einen liefert. Gemeldet
+	 * wird nur, wenn der statische Typ das eindeutig sagt.
+	 */
+	streamSuffix = 2601,
+	/**
 	 * `test` steht außerhalb einer *.test.jul-Datei. Tests gehören nie in den normalen Build.
 	 */
 	testOutsideTestFile = 2700,
@@ -602,6 +607,7 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.usedOnlyInAssert]: { type: 'semantic', severity: 'warning' },
 	[ErrorCode.unnamedLiteralArgument]: { type: 'semantic', severity: 'warning' },
 	[ErrorCode.namingCase]: { type: 'semantic', severity: 'warning' },
+	[ErrorCode.streamSuffix]: { type: 'semantic', severity: 'warning' },
 	[ErrorCode.testOutsideTestFile]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.testNameNotLiteral]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.testNotTopLevel]: { type: 'semantic', severity: 'error' },

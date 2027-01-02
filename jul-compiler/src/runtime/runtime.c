@@ -2374,9 +2374,9 @@ static JulEmpty jul_for_each(JulValue values, JulFunction *callback) {
 	return JUL_EMPTY;
 }
 
-static JulEmpty jul_repeat(int64_t count, JulFunction *iteratee) {
+static JulEmpty jul_repeat(int64_t count, JulFunction *callback) {
 	for (int64_t index = 0; index < count; index++) {
-		jul_release_tagged(jul_call(iteratee, 1, (JulValue[]){ jul_tag_integer(index + 1) }));
+		jul_release_tagged(jul_call(callback, 1, (JulValue[]){ jul_tag_integer(index + 1) }));
 	}
 	return JUL_EMPTY;
 }
@@ -3816,7 +3816,7 @@ static JulDictionary *jul_create_system_random(void) {
 
 /* --- Die echte Uhr, der Typ Clock der core-lib --- */
 
-/* delayMs, repeats, callback. Liefert die Funktion, die den Timer löscht. */
+/* delayMilliseconds, repeats, callback. Liefert die Funktion, die den Timer löscht. */
 static JulValue jul_run_system_start_timer(JulFunction *self, int64_t count, const JulValue *arguments) {
 	(void)self;
 	(void)count;
@@ -3826,7 +3826,7 @@ static JulValue jul_run_system_start_timer(JulFunction *self, int64_t count, con
 
 JUL_TEXT_LITERAL(jul_no_date, 37, "Dates are not supported natively yet.");
 
-/* currentDate und currentTimeZone, weil es nativ noch kein Date gibt */
+/* getCurrentDate und getCurrentTimeZone, weil es nativ noch kein Date gibt */
 static JulValue jul_run_system_date(JulFunction *self, int64_t count, const JulValue *arguments) {
 	(void)self;
 	(void)count;
@@ -3834,8 +3834,8 @@ static JulValue jul_run_system_date(JulFunction *self, int64_t count, const JulV
 	jul_crash(JUL_TEXT(jul_no_date));
 }
 
-JUL_TEXT_LITERAL(jul_current_date, 11, "currentDate");
-JUL_TEXT_LITERAL(jul_current_time_zone, 15, "currentTimeZone");
+JUL_TEXT_LITERAL(jul_current_date, 11, "getCurrentDate");
+JUL_TEXT_LITERAL(jul_current_time_zone, 15, "getCurrentTimeZone");
 JUL_TEXT_LITERAL(jul_start_timer_key, 10, "startTimer");
 JUL_SHAPE_LITERAL(jul_clock, 3, JUL_TEXT(jul_current_date), JUL_TEXT(jul_current_time_zone), JUL_TEXT(jul_start_timer_key));
 

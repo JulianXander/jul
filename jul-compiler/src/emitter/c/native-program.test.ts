@@ -254,7 +254,7 @@ describe('createNativeProgram', () => {
 	});
 	it('Ein Aufruf mit einem Argument vom Typ Never findet nie statt, auch wenn ihm danach ein Pflichtargument fehlt', () => {
 		const define = (call: string) => `callee = (list: List(Integer) text: Text) => text\nf = (q: [a: List(Integer) class: And(GreaterInteger(-1) LessInteger(3))]) =>\n\tq/class ?\n\t\t[Or([] GreaterInteger(2))] => ${call}\n\t\t() => 1\nsystemLog/write(f([a = [1] class = 1]))`;
-		expect(getC(define('q.mapDictionary()'))).not.to.contain('jul_map_dictionary');
+		expect(getC(define('q.mapFields()'))).not.to.contain('jul_map_dictionary');
 		expect(getC(define('q.callee()'))).not.to.match(/= callee_\d+\(/);
 	});
 	it('Eine Funktion, die ihre eigene Definition über einen Aufruf erreicht', () => {

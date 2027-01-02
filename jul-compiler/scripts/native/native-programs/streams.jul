@@ -63,11 +63,11 @@ done$ = completed$(§fertig§)
 done$.subscribe((text) => log(text))
 log(getCurrentValue(done$))
 
-delay$(delayMs = 30f §später§ clock = systemClock).subscribe((text) => log(§delay§ text))
-interval$(delayMs = 100f count = 3 clock = systemClock).subscribe((tick) => log(§tick§ tick))
-interval$(delayMs = 5f count = 0 clock = systemClock).subscribe((tick) => log(§nie§ tick))
+delay$(delayMilliseconds = 30f §später§ clock = systemClock).subscribe((text) => log(§delay§ text))
+interval$(delayMilliseconds = 100f count = 3 clock = systemClock).subscribe((tick) => log(§tick§ tick))
+interval$(delayMilliseconds = 5f count = 0 clock = systemClock).subscribe((tick) => log(§nie§ tick))
 # Der abgeleitete Stream endet nach zwei Werten, mit ihm als letztem Abonnenten der Timer. complete ändert daran nichts mehr.
-source$ = interval$(delayMs = 70f clock = systemClock)
+source$ = interval$(delayMilliseconds = 70f clock = systemClock)
 source$.take$(count = 2).subscribe(
 	(tick) =>
 		log(§take§ tick)
@@ -75,10 +75,10 @@ source$.take$(count = 2).subscribe(
 			[2] => complete(source$)
 			() => []
 )
-canceled$ = delay$(delayMs = 10f §nie§ clock = systemClock)
+canceled$ = delay$(delayMilliseconds = 10f §nie§ clock = systemClock)
 canceled$.subscribe((text) => log(§abgebrochen§ text))
 complete(canceled$)
-ticks$ = interval$(delayMs = 160f clock = systemClock)
+ticks$ = interval$(delayMilliseconds = 160f clock = systemClock)
 ticks$.subscribe(
 	(tick) =>
 		tick ?
@@ -88,18 +88,18 @@ ticks$.subscribe(
 # Ein Timer endet mit seinem letzten Abonnenten, auch durch mehrere Ableitungen hindurch. Was aus createStream kommt, bleibt.
 (page$ = value$ showPage = push) = createStream(Integer initialValue = 1)
 load = (page: Integer) =>
-	delay$(delayMs = 20f page clock = systemClock).map$((loaded) => log(§geladen§ loaded)).flatSwitchMap$(
+	delay$(delayMilliseconds = 20f page clock = systemClock).map$((loaded) => log(§geladen§ loaded)).flatSwitchMap$(
 		(loaded) =>
 			log(§Anfrage§ page)
-			delay$(delayMs = 20f page clock = systemClock).map$((answer) => log(§Antwort§ answer))
+			delay$(delayMilliseconds = 20f page clock = systemClock).map$((answer) => log(§Antwort§ answer))
 	)
 loaded$ = page$.flatSwitchMap$((page) => load(page))
 showPage(2)
-endless$ = interval$(delayMs = 10f clock = systemClock)
+endless$ = interval$(delayMilliseconds = 10f clock = systemClock)
 view$ = endless$.map$((tick) => log(§endlos§ tick))
 complete(view$)
 # Derselbe innere Stream noch einmal: Er verliert seinen Abonnenten nicht.
-shared$ = delay$(delayMs = 30f §geteilt§ clock = systemClock)
+shared$ = delay$(delayMilliseconds = 30f §geteilt§ clock = systemClock)
 again$ = page$.flatSwitchMap$((page) => shared$)
 again$.subscribe((text) => log(§erneut§ text))
 showPage(3)

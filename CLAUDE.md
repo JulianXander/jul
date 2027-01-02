@@ -284,8 +284,8 @@ sind, steht in `jul-compiler/docs/testnetz.md`.
 Statuslisten, offenen Fragen oder Verweise auf Frage-Dokumente, die veralten.
 
 `jul-compiler/docs/naming.md` ist ebenfalls normativ und legt die Namen von Builtins in der
-core-lib fest. Es folgt aus den Prinzipien und enthält nur geltende Regeln, Abweichungen davon
-stehen in `docs/backlog/builtin-namen.md`.
+core-lib fest. Es folgt aus den Prinzipien und enthält nur geltende Regeln, `core-lib-naming.test.ts`
+prüft sie samt den Ausnahmen.
 
 `jul-compiler/docs/entscheidungen.md` sammelt getroffene Entscheidungen, vor allem **verworfene
 Ideen**, je mit Begründung (bei Performance mit Messung). Ein Eintrag steht für sich, auch wenn sein

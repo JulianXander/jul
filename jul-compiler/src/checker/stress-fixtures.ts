@@ -115,7 +115,7 @@ UiState = Or(
 	]
 )
 getCurrentGameState = (history: GameHistory) :> GameState =>
-	lastElement(history/gameStates)
+	getLastElement(history/gameStates)
 withNewHistory = (uiState: UiState newHistory: GameHistory) :> UiState =>
 	oldPassUntilPhase = uiState/passUntilPhase
 	gameState = getCurrentGameState(newHistory)

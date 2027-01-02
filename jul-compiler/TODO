@@ -70,6 +70,9 @@
 -soundness-test (docs/testnetz.md), offen:
 	-generator: heikle js-namen (__proto__, constructor, reservierte wörter) als felder, schlüssel und parameter öfter erzeugen
 	-generator um importe erweitern, um streams mit timern (delay$, interval$) und subscribe, und um eigene generische funktionen, die einen parameter in einem zusammengesetzten parametertyp nennen (List(T))
+-namen der builtins (docs/naming.md), offen:
+	-die stämme von wert- und typfunktion passen nicht überall: getElement gehört zu ElementAt
+	-`$` an feldern eines literals wird nicht gemeldet, wenn der erwartete typ das feld nennt. ist dort das `$` falsch und der typ offen, meldet es niemand
 -formatter:
 	-roundtrip-test: umbrechen, signal entfernen, zusammenziehen ergibt den ausgangstext
 	-formatter über fuzz und alle dateien in yugioh laufen lassen

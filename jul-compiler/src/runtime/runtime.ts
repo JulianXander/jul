@@ -2485,14 +2485,14 @@ export const Concat = /*#__PURE__*/ _createFunction(
 	}
 );
 export const Add = /*#__PURE__*/ _createFunction(
-	function Add(_ArgsType: RuntimeType): RuntimeType {
+	function Add(_OperandsType: RuntimeType): RuntimeType {
 		// Wie Concat nur für den Checker: der Rückgabetyp von add.
 		throw new Error('Add() is only for type-level computation and should never be called at runtime');
 	},
 	{
 		singleNames: [
 			{
-				name: 'ArgsType',
+				name: 'OperandsType',
 				type: Type,
 			},
 		]
@@ -2643,23 +2643,23 @@ export const not = /*#__PURE__*/ _createFunction(
 	}
 );
 export const and = /*#__PURE__*/ _createFunction(
-	function and(...args: boolean[]): boolean {
-		return !args.includes(false);
+	function and(...values: boolean[]): boolean {
+		return !values.includes(false);
 	},
 	{
 		rest: {
-			name: 'args',
+			name: 'values',
 			type: /*#__PURE__*/ List(_Boolean)
 		}
 	}
 );
 export const or = /*#__PURE__*/ _createFunction(
-	function or(...args: boolean[]): boolean {
-		return args.includes(true);
+	function or(...values: boolean[]): boolean {
+		return values.includes(true);
 	},
 	{
 		rest: {
-			name: 'args',
+			name: 'values',
 			type: /*#__PURE__*/ List(_Boolean)
 		}
 	}
@@ -2700,10 +2700,10 @@ export const greaterFloat = /*#__PURE__*/ _createFunction(
 	}
 );
 export const maxInteger = /*#__PURE__*/ _createFunction(
-	function maxInteger(...args: RuntimeInteger[]): RuntimeInteger {
-		let max = args[0]!;
-		for (let index = 1; index < args.length; index++) {
-			const element = args[index]!;
+	function maxInteger(...values: RuntimeInteger[]): RuntimeInteger {
+		let max = values[0]!;
+		for (let index = 1; index < values.length; index++) {
+			const element = values[index]!;
 			if (element > max) {
 				max = element;
 			}
@@ -2712,18 +2712,18 @@ export const maxInteger = /*#__PURE__*/ _createFunction(
 	},
 	{
 		rest: {
-			name: 'args',
+			name: 'values',
 			type: /*#__PURE__*/ List(Integer)
 		}
 	}
 );
 export const maxFloat = /*#__PURE__*/ _createFunction(
-	function maxFloat(...args: number[]) {
-		return Math.max(...args);
+	function maxFloat(...values: number[]) {
+		return Math.max(...values);
 	},
 	{
 		rest: {
-			name: 'args',
+			name: 'values',
 			type: /*#__PURE__*/ List(Float)
 		}
 	}
@@ -2834,19 +2834,19 @@ function addRational(first: RuntimeRational, second: RuntimeRational): RuntimeRa
 }
 
 export const multiply = /*#__PURE__*/ _createFunction(
-	function multiply(...args: RuntimeRational[]) {
-		if (!args.length) {
+	function multiply(...operands: RuntimeRational[]) {
+		if (!operands.length) {
 			return 1;
 		}
-		let result = args[0]!;
-		for (let index = 1; index < args.length; index++) {
-			result = multiplyRational(result, args[index]!);
+		let result = operands[0]!;
+		for (let index = 1; index < operands.length; index++) {
+			result = multiplyRational(result, operands[index]!);
 		}
 		return result;
 	},
 	{
 		rest: {
-			name: 'args',
+			name: 'operands',
 			type: /*#__PURE__*/ List(Rational)
 		}
 	}
@@ -2867,8 +2867,8 @@ export const divide = /*#__PURE__*/ _createFunction(
 	}
 );
 export const multiplyFloat = /*#__PURE__*/ _createFunction(
-	function multiplyFloat(...args: number[]): number | Error {
-		const result = args.reduce(
+	function multiplyFloat(...operands: number[]): number | Error {
+		const result = operands.reduce(
 			(accumulator, current) => {
 				return accumulator * current;
 			},
@@ -2877,13 +2877,13 @@ export const multiplyFloat = /*#__PURE__*/ _createFunction(
 	},
 	{
 		rest: {
-			name: 'args',
+			name: 'operands',
 			type: /*#__PURE__*/ List(Float)
 		}
 	}
 );
-export const rationalToFloat = /*#__PURE__*/ _createFunction(
-	function rationalToFloat(rational: RuntimeRational): number | Error {
+export const toFloat = /*#__PURE__*/ _createFunction(
+	function toFloat(rational: RuntimeRational): number | Error {
 		return _checkFloat(typeof rational !== 'object'
 			? Number(rational)
 			: divideToFloat(rational.numerator, rational.denominator));
@@ -2920,8 +2920,8 @@ export const roundUp = /*#__PURE__*/ _createFunction(
 	}
 );
 export type FloatRounding = 'down' | 'up' | 'towardZero' | 'nearest';
-export const floatToInteger = /*#__PURE__*/ _createFunction(
-	function floatToInteger(value: number, rounding: FloatRounding): RuntimeInteger {
+export const toInteger = /*#__PURE__*/ _createFunction(
+	function toInteger(value: number, rounding: FloatRounding): RuntimeInteger {
 		let rounded: number;
 		switch (rounding) {
 			case 'down':
@@ -2986,41 +2986,41 @@ export const subtractFloat = /*#__PURE__*/ _createFunction(
 	}
 );
 export const add = /*#__PURE__*/ _createFunction(
-	function add(...args: RuntimeRational[]) {
-		if (!args.length) {
+	function add(...operands: RuntimeRational[]) {
+		if (!operands.length) {
 			return 0;
 		}
-		let result = args[0]!;
-		for (let index = 1; index < args.length; index++) {
-			result = addRational(result, args[index]!);
+		let result = operands[0]!;
+		for (let index = 1; index < operands.length; index++) {
+			result = addRational(result, operands[index]!);
 		}
 		return result;
 	},
 	{
 		rest: {
-			name: 'args',
+			name: 'operands',
 			type: /*#__PURE__*/ List(Rational)
 		}
 	}
 );
 export const addFloat = /*#__PURE__*/ _createFunction(
-	function addFloat(...args: number[]): number | Error {
-		return _checkFloat(args.reduce(
+	function addFloat(...operands: number[]): number | Error {
+		return _checkFloat(operands.reduce(
 			(accumulator, current) =>
 				accumulator + current,
 			0));
 	},
 	{
 		rest: {
-			name: 'args',
+			name: 'operands',
 			type: /*#__PURE__*/ List(Float)
 		}
 	}
 );
 //#endregion Number
 //#region Text
-export const combineTexts = /*#__PURE__*/ _createFunction(
-	function combineTexts(texts: string[] | undefined, separator: string | undefined) {
+export const joinTexts = /*#__PURE__*/ _createFunction(
+	function joinTexts(texts: string[] | undefined, separator: string | undefined) {
 		return texts?.join(separator ?? '') ?? '';
 	},
 	{
@@ -3283,22 +3283,22 @@ export function _tryCreateRegex(strings: readonly string[], patterns: readonly R
 export const Clock: DictionaryLiteralType = {
 	[_julTypeSymbol]: 'dictionaryLiteral',
 	Fields: {
-		currentDate: _Function,
-		currentTimeZone: _Function,
+		getCurrentDate: _Function,
+		getCurrentTimeZone: _Function,
 		startTimer: _Function,
 	},
 };
 
 /** Die echte Uhr. */
 export const systemClock = {
-	currentDate: /*#__PURE__*/ _createFunction(
-		function currentDate() {
+	getCurrentDate: /*#__PURE__*/ _createFunction(
+		function getCurrentDate() {
 			return new Date();
 		},
 		{}
 	),
-	currentTimeZone: /*#__PURE__*/ _createFunction(
-		function currentTimeZone() {
+	getCurrentTimeZone: /*#__PURE__*/ _createFunction(
+		function getCurrentTimeZone() {
 			return new Intl.DateTimeFormat().resolvedOptions().timeZone;
 		},
 		{}
@@ -3307,7 +3307,7 @@ export const systemClock = {
 		startRealTimer,
 		{
 			singleNames: [
-				{ name: 'delayMs', type: Float },
+				{ name: 'delayMilliseconds', type: Float },
 				{ name: 'repeats', type: _Boolean },
 				{ name: 'callback', type: _Function },
 			]
@@ -3342,22 +3342,22 @@ export const createTestClock = /*#__PURE__*/ _createFunction(
 		// Die Reihenfolge der Timer im Set ist die ihres Anlegens.
 		const timers = new Set<VirtualTimer>();
 		const clock = {
-			currentDate: _createFunction(
-				function currentDate() {
+			getCurrentDate: _createFunction(
+				function getCurrentDate() {
 					return new Date(startTime + elapsedMs);
 				},
 				{}
 			),
-			currentTimeZone: _createFunction(
-				function currentTimeZone() {
+			getCurrentTimeZone: _createFunction(
+				function getCurrentTimeZone() {
 					return 'UTC';
 				},
 				{}
 			),
 			startTimer: _createFunction(
-				function startTimer(delayMs: number, repeats: boolean, callback: () => void) {
+				function startTimer(delayMilliseconds: number, repeats: boolean, callback: () => void) {
 					// Wie Node: weniger als 1 ms gibt es nicht.
-					const duration = Math.max(1, delayMs);
+					const duration = Math.max(1, delayMilliseconds);
 					const timer: VirtualTimer = { dueTime: elapsedMs + duration, intervalMs: repeats ? duration : undefined, callback: callback };
 					timers.add(timer);
 					return _createFunction(
@@ -3369,7 +3369,7 @@ export const createTestClock = /*#__PURE__*/ _createFunction(
 				},
 				{
 					singleNames: [
-						{ name: 'delayMs', type: Float },
+						{ name: 'delayMilliseconds', type: Float },
 						{ name: 'repeats', type: _Boolean },
 						{ name: 'callback', type: _Function },
 					]
@@ -3379,8 +3379,8 @@ export const createTestClock = /*#__PURE__*/ _createFunction(
 		// Führt alle Timer aus, die dabei fällig werden, in der Reihenfolge ihrer Fälligkeit, bei gleicher in der
 		// ihres Anlegens.
 		const advanceTime = _createFunction(
-			function advanceTime(durationMs: number): undefined {
-				const endTime = elapsedMs + durationMs;
+			function advanceTime(durationMilliseconds: number): undefined {
+				const endTime = elapsedMs + durationMilliseconds;
 				let runCount = 0;
 				let timer = getNextTimer(timers, endTime);
 				while (timer) {
@@ -3401,7 +3401,7 @@ export const createTestClock = /*#__PURE__*/ _createFunction(
 			},
 			{
 				singleNames: [
-					{ name: 'durationMs', type: Float },
+					{ name: 'durationMilliseconds', type: Float },
 				]
 			}
 		);
@@ -3428,11 +3428,11 @@ export const Log: DictionaryLiteralType = {
 /** Die echte Ausgabe. */
 export const systemLog = {
 	write: /*#__PURE__*/ _createFunction(
-		function write(...args: any[]) {
-			console.log(...args);
+		function write(...values: any[]) {
+			console.log(...values);
 		},
 		{
-			rest: { name: 'args' }
+			rest: { name: 'values' }
 		}
 	),
 };
@@ -3443,11 +3443,11 @@ export const createTestLog = /*#__PURE__*/ _createFunction(
 		const entries: (any[] | undefined)[] = [];
 		const log = {
 			write: _createFunction(
-				function write(...args: any[]) {
-					entries.push(args.length ? args : undefined);
+				function write(...values: any[]) {
+					entries.push(values.length ? values : undefined);
 				},
 				{
-					rest: { name: 'args' }
+					rest: { name: 'values' }
 				}
 			),
 		};
@@ -3457,7 +3457,7 @@ export const createTestLog = /*#__PURE__*/ _createFunction(
 			},
 			{}
 		);
-		return { log: log, entries: getEntries };
+		return { log: log, getEntries: getEntries };
 	},
 	{}
 );
@@ -3473,7 +3473,7 @@ export const Http: DictionaryLiteralType = {
 type HttpRequestSender = (
 	url: string,
 	method: string,
-	timeoutMs: number,
+	timeoutMilliseconds: number,
 	headers: { [key: string]: string; } | undefined,
 	body: any,
 	responseType: HttpResponseType,
@@ -3485,17 +3485,17 @@ function createHttpService(send: HttpRequestSender) {
 		function request$(
 			url: string,
 			method: string,
-			timeoutMs: number,
+			timeoutMilliseconds: number,
 			headers: { [key: string]: string; } | undefined,
 			body: any,
 		) {
-			return send(url, method, timeoutMs, headers, body, responseType);
+			return send(url, method, timeoutMilliseconds, headers, body, responseType);
 		},
 		{
 			singleNames: [
 				{ name: 'url', type: _Text },
 				{ name: 'method', type: _Text },
-				{ name: 'timeoutMs', type: Float },
+				{ name: 'timeoutMilliseconds', type: Float },
 				{ name: 'headers', type: optionalType(Dictionary(_Text)) },
 				{ name: 'body' },
 			]
@@ -3520,7 +3520,7 @@ interface TestHttpResponse {
 export const createTestHttp = /*#__PURE__*/ _createFunction(
 	function createTestHttp(responses?: TestHttpResponse[]) {
 		const requests: object[] = [];
-		const http = createHttpService((url, method, _timeoutMs, headers, body, responseType) => {
+		const http = createHttpService((url, method, _timeoutMilliseconds, headers, body, responseType) => {
 			requests.push({ method: method, url: url, headers: headers, body: body });
 			const matching = responses?.find(candidate =>
 				// fetch unterscheidet bei den üblichen Methoden auch nicht zwischen get und GET.
@@ -3536,7 +3536,7 @@ export const createTestHttp = /*#__PURE__*/ _createFunction(
 			},
 			{}
 		);
-		return { http: http, requests: getRequests };
+		return { http: http, getRequests: getRequests };
 	},
 	{
 		singleNames: [
@@ -4302,8 +4302,8 @@ export const findLastIndex = /*#__PURE__*/ _createFunction(
 		]
 	}
 );
-export const lastElement = /*#__PURE__*/ _createFunction(
-	function lastElement<T>(values: T[] | undefined): T | undefined {
+export const getLastElement = /*#__PURE__*/ _createFunction(
+	function getLastElement<T>(values: T[] | undefined): T | undefined {
 		return values?.[values.length - 1];
 	},
 	{
@@ -4593,8 +4593,8 @@ export const toList = /*#__PURE__*/ _createFunction(
 		]
 	}
 );
-export const mapDictionary = /*#__PURE__*/ _createFunction(
-	function mapDictionary<T, U>(
+export const mapFields = /*#__PURE__*/ _createFunction(
+	function mapFields<T, U>(
 		dictionary: { [key: string]: T; } | undefined,
 		transform: (value: T, key: string) => U,
 	): { [key: string]: U; } | undefined {
@@ -4809,24 +4809,24 @@ function _completed$<T>(value: T): StreamClass<T> {
 //#region timer
 
 /**
- * Ruft callback nach delayMs auf, mit repeats nach jedem weiteren delayMs wieder. Liefert die Funktion, die den Timer löscht.
+ * Ruft callback nach delayMilliseconds auf, mit repeats nach jedem weiteren delayMilliseconds wieder. Liefert die Funktion, die den Timer löscht.
  */
-export type TimerStarter = (delayMs: number, repeats: boolean, callback: () => void) => () => void;
+export type TimerStarter = (delayMilliseconds: number, repeats: boolean, callback: () => void) => () => void;
 
 /** Die Operationen des Typs Clock der core-lib. */
 interface ClockService {
-	currentDate: () => Date;
-	currentTimeZone: () => string;
+	getCurrentDate: () => Date;
+	getCurrentTimeZone: () => string;
 	startTimer: TimerStarter;
 }
 
 // Als Funktionsdeklaration, weil systemClock sie schon beim Laden braucht.
-function startRealTimer(delayMs: number, repeats: boolean, callback: () => void): () => void {
+function startRealTimer(delayMilliseconds: number, repeats: boolean, callback: () => void): () => void {
 	if (repeats) {
-		const intervalId = setInterval(callback, delayMs);
+		const intervalId = setInterval(callback, delayMilliseconds);
 		return () => clearInterval(intervalId);
 	}
-	const timeoutId = setTimeout(callback, delayMs);
+	const timeoutId = setTimeout(callback, delayMilliseconds);
 	return () => clearTimeout(timeoutId);
 }
 
@@ -4844,7 +4844,7 @@ type HttpResponseType =
 function httpRequest$(
 	url: string,
 	method: string,
-	timeoutMs: number,
+	timeoutMilliseconds: number,
 	headers: { [key: string]: string; } | undefined,
 	body: any,
 	responseType: HttpResponseType,
@@ -4852,8 +4852,8 @@ function httpRequest$(
 	const abortController = new AbortController();
 	const response$ = _create$<undefined | string | Blob | Error>(undefined);
 	response$.stopsWithoutListeners = true;
-	const stopTimeout = startRealTimer(timeoutMs, false, () => {
-		abortController.abort(new Error(`Timeout after ${timeoutMs} ms`));
+	const stopTimeout = startRealTimer(timeoutMilliseconds, false, () => {
+		abortController.abort(new Error(`Timeout after ${timeoutMilliseconds} ms`));
 	});
 	response$.onCompleted(() => {
 		stopTimeout();
@@ -4896,13 +4896,13 @@ function httpRequest$(
 }
 
 /**
- * Startwert undefined (Empty), nach delayMs einmal value, dann beendet. Wird der Stream vorher
+ * Startwert undefined (Empty), nach delayMilliseconds einmal value, dann beendet. Wird der Stream vorher
  * beendet, wird der Timeout gelöscht und nichts mehr gepusht.
  */
-function _delay$<T>(delayMs: number, value: T, clock: ClockService): StreamClass<T | undefined> {
+function _delay$<T>(delayMilliseconds: number, value: T, clock: ClockService): StreamClass<T | undefined> {
 	const delayed$ = _create$<T | undefined>(undefined);
 	delayed$.stopsWithoutListeners = true;
-	const stopTimeout = clock.startTimer(delayMs, false, () => {
+	const stopTimeout = clock.startTimer(delayMilliseconds, false, () => {
 		processId++;
 		delayed$.push(value, processId);
 		delayed$.complete();
@@ -4912,17 +4912,17 @@ function _delay$<T>(delayMs: number, value: T, clock: ClockService): StreamClass
 }
 
 /**
- * Startwert 0, nach jedem Intervall von delayMs die Anzahl der vergangenen Intervalle. Mit count
+ * Startwert 0, nach jedem Intervall von delayMilliseconds die Anzahl der vergangenen Intervalle. Mit count
  * nach count Intervallen beendet, bei 0 sofort. Beendet wird das Intervall gelöscht.
  */
-function _interval$(delayMs: number, count: RuntimeInteger | undefined, clock: ClockService): StreamClass<number> {
+function _interval$(delayMilliseconds: number, count: RuntimeInteger | undefined, clock: ClockService): StreamClass<number> {
 	const interval$ = _create$(0);
 	interval$.stopsWithoutListeners = true;
 	if (count === 0) {
 		interval$.complete();
 		return interval$;
 	}
-	const stopInterval = clock.startTimer(delayMs, true, () => {
+	const stopInterval = clock.startTimer(delayMilliseconds, true, () => {
 		processId++;
 		const elapsed = interval$.lastValue! + 1;
 		interval$.push(elapsed, processId);
@@ -5284,7 +5284,7 @@ export const interval$ = /*#__PURE__*/ _createFunction(
 	{
 		singleNames: [
 			{
-				name: 'delayMs',
+				name: 'delayMilliseconds',
 				type: Float
 			},
 			{
@@ -5303,7 +5303,7 @@ export const delay$ = /*#__PURE__*/ _createFunction(
 	{
 		singleNames: [
 			{
-				name: 'delayMs',
+				name: 'delayMilliseconds',
 				type: Float
 			},
 			{
@@ -5319,8 +5319,8 @@ export const delay$ = /*#__PURE__*/ _createFunction(
 //#endregion create
 //#region transform
 export const map$ = /*#__PURE__*/ _createFunction(
-	function map$<T, U>(source$: StreamClass<T>, transform$: (value: T) => U) {
-		return _map$(source$, transform$);
+	function map$<T, U>(source$: StreamClass<T>, transform: (value: T) => U) {
+		return _map$(source$, transform);
 	},
 	{
 		singleNames: [
@@ -5329,7 +5329,7 @@ export const map$ = /*#__PURE__*/ _createFunction(
 				type: _StreamType
 			},
 			{
-				name: 'transform$',
+				name: 'transform',
 				type: _Function
 			}
 		]
@@ -5442,10 +5442,10 @@ export const takeUntil$ = /*#__PURE__*/ _createFunction(
 export const repeat = /*#__PURE__*/ _createFunction(
 	function repeat(
 		count: RuntimeInteger,
-		iteratee: (index: number) => void,
+		callback: (index: number) => void,
 	) {
 		for (let index = 1; index <= Number(count); index++) {
-			iteratee(index);
+			callback(index);
 		}
 	},
 	{
@@ -5455,7 +5455,7 @@ export const repeat = /*#__PURE__*/ _createFunction(
 				type: Integer
 			},
 			{
-				name: 'iteratee',
+				name: 'callback',
 				type: _Function
 			},
 		]

@@ -50,11 +50,14 @@ export function reportAtCaller<A extends unknown[]>(helper: (...args: A) => void
 }
 
 /**
- * Die Meldungen des Checkers ohne JUL2509: Die Testprogramme übergeben Literale kurz und ohne Namen, viele prüfen gerade
- * das. Was JUL2509 meldet, prüft unnamed-literals.test.ts.
+ * Die Meldungen des Checkers ohne JUL2509 und JUL2601: Die Testprogramme übergeben Literale kurz und ohne Namen und
+ * nennen Streams ohne `$`, viele prüfen gerade das Erste. Was JUL2509 meldet, prüft unnamed-literals.test.ts, JUL2601
+ * der Abschnitt „Endung $ bei Streams“ in checker.test.ts.
  */
 export function getCheckErrors(parsedFile: ParsedFile): CompilerError[] {
-	return parsedFile.checked!.errors.filter(({ code }) => code !== ErrorCode.unnamedLiteralArgument);
+	return parsedFile.checked!.errors.filter(({ code }) =>
+		code !== ErrorCode.unnamedLiteralArgument
+		&& code !== ErrorCode.streamSuffix);
 }
 
 /** Liegt die Position außerhalb der Datei, sagt das Ergebnis, was daran nicht stimmt. */

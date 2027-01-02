@@ -1821,6 +1821,20 @@ Anlass war Tic-Tac-Toe: Ein Zustand aus Änderungen ließ sich nur mit einem Sub
 - **Beispiele:** `jul-examples/ui/tic-tac-toe` faltet Aktionen, `jul-examples/ui/pixel-board` überträgt Deltas von einem Server. Server und Client
   stehen dort in `.ts`-Dateien, die Sprache ist dafür nicht ausgebaut.
 
+## Namen der Builtins und `$` als Regel (02.01.2027)
+
+Die Regeln stehen in [naming.md](naming.md), ein Test prüft sie an der core-lib. Vorbild für die Verbliste mit Zusagen war Blood.
+
+- **`$` ist in Programmen Pflicht,** als Warnung (JUL2601). Es ist die einzige Namensregel, die etwas über den Typ sagt, sie
+  braucht keine Wortlisten. **Verworfen: die übrigen Regeln auch in Programmen prüfen.**
+- **`equal`, `greaterInteger` und `greaterFloat` bleiben** ohne `is`. Sie stehen an der Stelle von Operatoren, `x.equal(3)`
+  liest sich schon als Frage. Die meisten Sprachen haben dafür Operatoren und stellen die Frage nicht.
+- **`ElementType` bleibt auch bei Dictionary** (vorerst). Ein Name für den Werttyp beider Container. Gegen `FieldType`: Bei
+  einem Record hat jedes Feld seinen eigenen Typ, und `MapElements`, `ElementAt`, `WithElementAt` gelten für beide.
+- **Aus Blood nicht übernommen:** `sort` gegen `sorted` (JUL ändert keine Werte), `as_` und `into_` (beschreiben Leihen und
+  Übernehmen), den Namensraum weglassen (Builtins sind global), `len` und `id` als Kurzformen.
+- **`any` statt `exists`: verworfen,** es läse sich wie der Typ `Any`.
+
 ## Ältere Entscheidungen
 
 Bisher in den Themendokumenten verstreut, hier nur mit Kurzbegründung und Verweis.

@@ -111,7 +111,7 @@ value$.subscri¦be((value: Integer) => log(value))`;
 	it('ein Parameter, auf dessen ReturnType verwiesen wird, zeigt am Aufruf den Rückgabetyp des Callbacks', () => {
 		const code = `(value$) = createStream(Integer 1)
 value$.ma¦p$((value: Integer) => §text§)`;
-		expect(hoverAt(code)).to.match(/transform\$: \(value: Integer\) :> §text§/);
+		expect(hoverAt(code)).to.match(/transform: \(value: Integer\) :> §text§/);
 	});
 
 	it('die Selbstanwendung einer rekursiven Typfunktion zeigt sich mit ihrem Argument', () => {
@@ -144,7 +144,7 @@ f = ¦g`;
 	// Schranke wieder eine obere Schranke.
 	it('ein Callback-Parameter, der an einem Parameter hängt, zeigt dessen Schranke', () => {
 		const code = `f = rep¦eat`;
-		expect(hoverAt(code)).to.match(/iteratee: \(index: GreaterInteger\(0\)\) ~> Empty/);
+		expect(hoverAt(code)).to.match(/callback: \(index: GreaterInteger\(0\)\) ~> Empty/);
 	});
 	it('der Rückgabetyp zeigt die Schranke des Parameters, auf den er verweist', () => {
 		const code = `id = (x: Integer) => x

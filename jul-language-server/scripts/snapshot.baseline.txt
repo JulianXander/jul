@@ -47,8 +47,8 @@ semanticTokens
   41: 1+4 function 6+4 parameter(readonly)
   47: 1+1 function(declaration) 5+4 function
   50: 1+4 function 6+4 parameter(readonly)
-  1:11 hover: ```jul [write: (...args: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erlau...
-  1:11 definition: jul-core-lib:/core-lib.jul:939:1
+  1:11 hover: ```jul [write: (...values: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erl...
+  1:11 definition: jul-core-lib:/core-lib.jul:938:1
   1:11 completion: n=159 log,a,MyType
   1:11 signatureHelp: kein
   4:4 hover: ```jul 4 ``` f1 desc
@@ -203,8 +203,8 @@ semanticTokens
   70: 1+1 variable(declaration,readonly) 6+1 variable(readonly) 8+1 variable(readonly)
   71: 3+1 parameter(declaration,readonly) 6+4 type(defaultLibrary)
   72: 3+1 parameter(declaration,readonly) 6+4 type(defaultLibrary)
-  2:11 hover: ```jul [write: (...args: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erlau...
-  2:11 definition: jul-core-lib:/core-lib.jul:939:1
+  2:11 hover: ```jul [write: (...values: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erl...
+  2:11 definition: jul-core-lib:/core-lib.jul:938:1
   2:11 completion: n=160 log,inlineObj,inlineList
   2:11 signatureHelp: kein
   5:10 hover: ```jul [1 4] ```
@@ -251,7 +251,7 @@ semanticTokens
   39:15 definition: bracketed-expression-example.jul:39:14
   39:15 completion: n=162 log,inlineObj,inlineList
   39:15 signatureHelp: kein
-  46:19 hover: ```jul (...ChoiceTypes: List(Type)) -> TypeOf(Or(Empty Integer)) ``` UnionType
+  46:19 hover: ```jul (...ChoiceTypes: List(Type)) -> TypeOf(Or(Empty Integer)) ``` Vereinigung von Typen
   46:19 definition: jul-core-lib:/core-lib.jul:15:1
   46:19 completion: n=162 log,inlineObj,inlineList
   46:19 signatureHelp: (...ChoiceTypes: List(Type)) -> TypeOf(Or(Empty Integer)) param=0
@@ -259,12 +259,12 @@ semanticTokens
   53:12 definition: bracketed-expression-example.jul:53:11
   53:12 completion: n=163 log,inlineObj,inlineList
   53:12 signatureHelp: kein
-  57:5 hover: ```jul TypeOf(Text) ``` sequence of characters (String)
-  57:5 definition: jul-core-lib:/core-lib.jul:70:1
+  57:5 hover: ```jul TypeOf(Text) ``` Folge von Zeichen (String)
+  57:5 definition: jul-core-lib:/core-lib.jul:69:1
   57:5 completion: n=164 log,inlineObj,inlineList
   57:5 signatureHelp: kein
   59:7 hover: ```jul TypeOf(Float) ``` 64 bit floating point number, immer endlich: nie NaN oder ±Infinity Erlaubt...
-  59:7 definition: jul-core-lib:/core-lib.jul:35:1
+  59:7 definition: jul-core-lib:/core-lib.jul:34:1
   59:7 completion: n=164 log,inlineObj,inlineList
   59:7 signatureHelp: kein
   61:4 hover: ```jul ( a: Text d: Float a: Float ...rest: List(Text) ) -> Text ```
@@ -279,8 +279,8 @@ semanticTokens
   70:6 definition: kein
   70:6 completion: n=160 log,inlineObj,inlineList
   70:6 signatureHelp: kein
-  72:8 hover: ```jul TypeOf(Text) ``` sequence of characters (String)
-  72:8 definition: jul-core-lib:/core-lib.jul:70:1
+  72:8 hover: ```jul TypeOf(Text) ``` Folge von Zeichen (String)
+  72:8 definition: jul-core-lib:/core-lib.jul:69:1
   72:8 completion: n=161 log,inlineObj,inlineList
   72:8 signatureHelp: kein
 
@@ -353,30 +353,30 @@ semanticTokens
   59: 1+10 function(impure)
   60: 1+1 variable(declaration,readonly)
   61: 2+10 function(impure)
-  4:11 hover: ```jul [write: (...args: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erlau...
-  4:11 definition: jul-core-lib:/core-lib.jul:939:1
+  4:11 hover: ```jul [write: (...values: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erl...
+  4:11 definition: jul-core-lib:/core-lib.jul:938:1
   4:11 completion: n=159 log,myVal,myEmpty
   4:11 signatureHelp: kein
   10:6 hover: ```jul 6 ```
   10:6 definition: branching.jul:6:1
   10:6 completion: n=159 log,myVal,myEmpty
   10:6 signatureHelp: kein
-  12:11 hover: ```jul (...args: Or(Empty List(Any))) ~> Empty ``` Branching ? ist ein Präfix-Operator mit runder Ar...
+  12:11 hover: ```jul (...values: Or(Empty List(Any))) ~> Empty ``` Branching ? ist ein Präfix-Operator mit runder ...
   12:11 definition: branching.jul:4:1
   12:11 completion: n=159 log,myVal,myEmpty
-  12:11 signatureHelp: (...args: Or(Empty List(Any))) ~> Empty param=0
+  12:11 signatureHelp: (...values: Or(Empty List(Any))) ~> Empty param=0
   16:6 hover: ```jul 6 ```
   16:6 definition: branching.jul:6:1
   16:6 completion: n=159 log,myVal,myEmpty
   16:6 signatureHelp: kein
   18:12 hover: ```jul TypeOf(Integer) ``` Ganzzahl beliebiger Größe
-  18:12 definition: jul-core-lib:/core-lib.jul:38:1
+  18:12 definition: jul-core-lib:/core-lib.jul:37:1
   18:12 completion: n=160 log,myVal,myEmpty
   18:12 signatureHelp: kein
-  23:10 hover: ```jul (...args: Or(Empty List(Any))) ~> Empty ``` Branching ? ist ein Präfix-Operator mit runder Ar...
+  23:10 hover: ```jul (...values: Or(Empty List(Any))) ~> Empty ``` Branching ? ist ein Präfix-Operator mit runder ...
   23:10 definition: branching.jul:4:1
   23:10 completion: n=159 log,myVal,myEmpty
-  23:10 signatureHelp: (...args: Or(Empty List(Any))) ~> Empty param=0
+  23:10 signatureHelp: (...values: Or(Empty List(Any))) ~> Empty param=0
   27:17 hover: kein
   27:17 definition: kein
   27:17 completion: n=159 log,myVal,myEmpty
@@ -389,16 +389,16 @@ semanticTokens
   33:14 definition: kein
   33:14 completion: n=159 log,myVal,myEmpty
   33:14 signatureHelp: kein
-  37:14 hover: ```jul (...args: Or(Empty List(Any))) ~> Empty ``` Branching ? ist ein Präfix-Operator mit runder Ar...
+  37:14 hover: ```jul (...values: Or(Empty List(Any))) ~> Empty ``` Branching ? ist ein Präfix-Operator mit runder ...
   37:14 definition: branching.jul:4:1
   37:14 completion: n=159 log,myVal,myEmpty
-  37:14 signatureHelp: (...args: Or(Empty List(Any))) ~> Empty param=0
+  37:14 signatureHelp: (...values: Or(Empty List(Any))) ~> Empty param=0
   39:14 hover: kein
   39:14 definition: kein
   39:14 completion: n=159 log,myVal,myEmpty
   39:14 signatureHelp: kein
   43:29 hover: ```jul TypeOf(Integer) ``` Ganzzahl beliebiger Größe
-  43:29 definition: jul-core-lib:/core-lib.jul:38:1
+  43:29 definition: jul-core-lib:/core-lib.jul:37:1
   43:29 completion: n=160 log,myVal,myEmpty
   43:29 signatureHelp: kein
   47:8 hover: kein
@@ -406,7 +406,7 @@ semanticTokens
   47:8 completion: n=159 log,myVal,myEmpty
   47:8 signatureHelp: kein
   49:19 hover: ```jul TypeOf(Integer) ``` Ganzzahl beliebiger Größe
-  49:19 definition: jul-core-lib:/core-lib.jul:38:1
+  49:19 definition: jul-core-lib:/core-lib.jul:37:1
   49:19 completion: n=161 log,myVal,myEmpty
   49:19 signatureHelp: kein
   53:7 hover: ```jul [1 2] ``` Erst ein geschriebenes ... macht die Elemente des Werts zu Argumenten.
@@ -436,12 +436,12 @@ semanticTokens
   1: 1+3 function(declaration,impure) 7+9 variable(defaultLibrary,readonly) 17+5 property(readonly)
   2: 1+12 variable(declaration,readonly) 16+5 function(defaultLibrary,impure)
   3: 1+3 function(impure) 5+12 variable(readonly)
-  1:11 hover: ```jul [write: (...args: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erlau...
-  1:11 definition: jul-core-lib:/core-lib.jul:939:1
+  1:11 hover: ```jul [write: (...values: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erl...
+  1:11 definition: jul-core-lib:/core-lib.jul:938:1
   1:11 completion: n=156 log,cliArguments,true
   1:11 signatureHelp: kein
   2:19 hover: ```jul (js: Text) ~> Any ``` Führt den gegebenen Text als JavaScript aus und liefert dessen Rückgabe...
-  2:19 definition: jul-core-lib:/core-lib.jul:989:1
+  2:19 definition: jul-core-lib:/core-lib.jul:988:1
   2:19 completion: n=156 log,cliArguments,true
   2:19 signatureHelp: (js: Text) ~> Any param=0
   3:9 hover: ```jul Any ```
@@ -451,53 +451,53 @@ semanticTokens
 
 === concurrency/concurrency.jul
 symbols
-  get kind=12 5:1
-    url kind=13 5:8
+  get$ kind=12 5:1
+    url kind=13 5:9
       keine
-    http kind=13 5:18
+    http kind=13 5:19
       keine
-  debouncedSearch kind=12 9:1
-    query$ kind=13 9:20
+  debouncedSearch$ kind=12 9:1
+    query$ kind=13 9:21
       keine
-    http kind=13 9:41
+    http kind=13 9:42
       keine
-    clock kind=13 9:52
+    clock kind=13 9:53
       keine
     query kind=13 11:4
       keine
     waited kind=13 13:6
       keine
-  latestSearch kind=12 21:1
-    query$ kind=13 21:17
+  latestSearch$ kind=12 21:1
+    query$ kind=13 21:18
       keine
-    http kind=13 21:38
+    http kind=13 21:39
       keine
     query kind=13 22:25
       keine
-  everyClick kind=12 25:1
-    click$ kind=13 25:15
+  everyClick$ kind=12 25:1
+    click$ kind=13 25:16
       keine
-    http kind=13 25:36
+    http kind=13 25:37
       keine
     click kind=13 26:24
       keine
-  loadBoth kind=12 29:1
-    http kind=13 29:13
+  loadBoth$ kind=12 29:1
+    http kind=13 29:14
       keine
-  withDeadline kind=12 33:1
-    http kind=13 33:17
+  withDeadline$ kind=12 33:1
+    http kind=13 33:18
       keine
-    clock kind=13 33:28
+    clock kind=13 33:29
       keine
     chain$ kind=14 34:2
       first kind=13 35:4
         keine
-  poll kind=12 43:1
-    onTick kind=13 43:9
+  poll$ kind=12 43:1
+    onTick kind=13 43:10
       keine
-    http kind=13 43:26
+    http kind=13 43:27
       keine
-    clock kind=13 43:37
+    clock kind=13 43:38
       keine
     ticks$ kind=14 44:2
       count kind=13 45:4
@@ -516,135 +516,135 @@ symbols
       response kind=13 56:29
         keine
 semanticTokens
-  5: 1+3 function(declaration) 8+3 parameter(declaration,readonly) 13+4 type(defaultLibrary) 18+4 parameter(declaration,readonly) 24+4 type(defaultLibrary)
-  6: 2+4 parameter(readonly) 7+12 property(readonly) 20+3 parameter(readonly) 30+9 parameter(readonly)
-  9: 1+15 function(declaration,impure) 20+6 parameter(declaration,readonly) 28+6 typeConstructor(defaultLibrary) 35+4 type(defaultLibrary) 41+4 parameter(declaration,readonly) 47+4 type(defaultLibrary) 52+5 parameter(declaration,readonly) 59+5 type(defaultLibrary)
+  5: 1+4 function(declaration) 9+3 parameter(declaration,readonly) 14+4 type(defaultLibrary) 19+4 parameter(declaration,readonly) 25+4 type(defaultLibrary)
+  6: 2+4 parameter(readonly) 7+12 property(readonly) 20+3 parameter(readonly) 30+19 parameter(readonly)
+  9: 1+16 function(declaration,impure) 21+6 parameter(declaration,readonly) 29+6 typeConstructor(defaultLibrary) 36+4 type(defaultLibrary) 42+4 parameter(declaration,readonly) 48+4 type(defaultLibrary) 53+5 parameter(declaration,readonly) 60+5 type(defaultLibrary)
   10: 2+6 parameter(readonly) 9+14 function(defaultLibrary,impure)
   11: 4+5 parameter(declaration,readonly)
-  12: 4+6 function(defaultLibrary,impure) 11+7 parameter(readonly) 26+5 parameter(readonly) 32+5 parameter(readonly) 39+14 function(defaultLibrary,impure)
+  12: 4+6 function(defaultLibrary,impure) 11+17 parameter(readonly) 36+5 parameter(readonly) 42+5 parameter(readonly) 49+14 function(defaultLibrary,impure)
   13: 6+6 parameter(declaration,readonly)
   14: 6+6 parameter(readonly)
-  15: 8+4 type(defaultLibrary) 17+3 function 21+5 parameter(readonly) 27+4 parameter(readonly)
+  15: 8+4 type(defaultLibrary) 17+4 function 22+5 parameter(readonly) 28+4 parameter(readonly)
   16: 13+10 function(defaultLibrary,impure)
-  21: 1+12 function(declaration,impure) 17+6 parameter(declaration,readonly) 25+6 typeConstructor(defaultLibrary) 32+4 type(defaultLibrary) 38+4 parameter(declaration,readonly) 44+4 type(defaultLibrary)
-  22: 2+6 parameter(readonly) 9+14 function(defaultLibrary,impure) 25+5 parameter(declaration,readonly) 35+3 function 39+5 parameter(readonly) 45+4 parameter(readonly)
-  25: 1+10 function(declaration,impure) 15+6 parameter(declaration,readonly) 23+6 typeConstructor(defaultLibrary) 30+4 type(defaultLibrary) 36+4 parameter(declaration,readonly) 42+4 type(defaultLibrary)
-  26: 2+6 parameter(readonly) 9+13 function(defaultLibrary,impure) 24+5 parameter(declaration,readonly) 34+3 function 38+5 parameter(readonly) 44+4 parameter(readonly)
-  29: 1+8 function(declaration,impure) 13+4 parameter(declaration,readonly) 19+4 type(defaultLibrary)
-  30: 2+8 function(defaultLibrary,impure) 11+3 function 22+4 parameter(readonly) 28+3 function 43+4 parameter(readonly)
-  33: 1+12 function(declaration,impure) 17+4 parameter(declaration,readonly) 23+4 type(defaultLibrary) 28+5 parameter(declaration,readonly) 35+5 type(defaultLibrary)
-  34: 2+6 variable(declaration,readonly) 11+3 function 23+4 parameter(readonly) 29+14 function(defaultLibrary,impure)
+  21: 1+13 function(declaration,impure) 18+6 parameter(declaration,readonly) 26+6 typeConstructor(defaultLibrary) 33+4 type(defaultLibrary) 39+4 parameter(declaration,readonly) 45+4 type(defaultLibrary)
+  22: 2+6 parameter(readonly) 9+14 function(defaultLibrary,impure) 25+5 parameter(declaration,readonly) 35+4 function 40+5 parameter(readonly) 46+4 parameter(readonly)
+  25: 1+11 function(declaration,impure) 16+6 parameter(declaration,readonly) 24+6 typeConstructor(defaultLibrary) 31+4 type(defaultLibrary) 37+4 parameter(declaration,readonly) 43+4 type(defaultLibrary)
+  26: 2+6 parameter(readonly) 9+13 function(defaultLibrary,impure) 24+5 parameter(declaration,readonly) 34+4 function 39+5 parameter(readonly) 45+4 parameter(readonly)
+  29: 1+9 function(declaration,impure) 14+4 parameter(declaration,readonly) 20+4 type(defaultLibrary)
+  30: 2+8 function(defaultLibrary,impure) 11+4 function 23+4 parameter(readonly) 29+4 function 45+4 parameter(readonly)
+  33: 1+13 function(declaration,impure) 18+4 parameter(declaration,readonly) 24+4 type(defaultLibrary) 29+5 parameter(declaration,readonly) 36+5 type(defaultLibrary)
+  34: 2+6 variable(declaration,readonly) 11+4 function 24+4 parameter(readonly) 30+14 function(defaultLibrary,impure)
   35: 4+5 parameter(declaration,readonly)
   36: 4+5 parameter(readonly)
-  37: 6+4 type(defaultLibrary) 15+3 function 28+4 parameter(readonly)
+  37: 6+4 type(defaultLibrary) 15+4 function 29+4 parameter(readonly)
   38: 11+10 function(defaultLibrary,impure)
-  40: 2+6 variable(readonly) 9+10 function(defaultLibrary,impure) 20+6 function(defaultLibrary,impure) 27+7 parameter(readonly) 53+5 parameter(readonly)
-  43: 1+4 function(declaration,impure) 9+6 parameter(declaration,readonly) 26+4 parameter(declaration,readonly) 32+4 type(defaultLibrary) 37+5 parameter(declaration,readonly) 44+5 type(defaultLibrary)
-  44: 2+6 variable(declaration,readonly,stream) 11+9 function(defaultLibrary,impure) 21+7 parameter(readonly) 37+5 parameter(readonly) 45+5 parameter(readonly) 52+4 function(defaultLibrary,impure)
+  40: 2+6 variable(readonly) 9+10 function(defaultLibrary,impure) 20+6 function(defaultLibrary,impure) 27+17 parameter(readonly) 63+5 parameter(readonly)
+  43: 1+5 function(declaration,impure) 10+6 parameter(declaration,readonly) 27+4 parameter(declaration,readonly) 33+4 type(defaultLibrary) 38+5 parameter(declaration,readonly) 45+5 type(defaultLibrary)
+  44: 2+6 variable(declaration,readonly,stream) 11+9 function(defaultLibrary,impure) 21+17 parameter(readonly) 47+5 parameter(readonly) 55+5 parameter(readonly) 62+4 function(defaultLibrary,impure)
   45: 4+5 parameter(declaration,readonly)
   46: 4+6 parameter(readonly)
   47: 4+5 parameter(readonly)
-  49: 2+6 variable(readonly,stream) 9+14 function(defaultLibrary,impure) 25+5 parameter(declaration,readonly) 35+3 function 48+4 parameter(readonly)
+  49: 2+6 variable(readonly,stream) 9+14 function(defaultLibrary,impure) 25+5 parameter(declaration,readonly) 35+4 function 49+4 parameter(readonly)
   52: 1+11 function(declaration,impure) 16+4 parameter(declaration,readonly) 22+4 type(defaultLibrary)
-  53: 2+9 variable(declaration,readonly) 14+3 function 27+4 parameter(readonly)
+  53: 2+9 variable(declaration,readonly) 14+4 function 28+4 parameter(readonly)
   55: 3+6 property(declaration,readonly) 12+9 variable(readonly) 22+4 function(defaultLibrary,impure) 28+8 parameter(declaration,readonly) 41+8 parameter(readonly)
   56: 3+7 property(declaration,readonly) 13+9 variable(readonly) 23+4 function(defaultLibrary,impure) 29+8 parameter(declaration,readonly) 42+8 parameter(readonly)
-  5:16 hover: ```jul TypeOf(Text) ``` sequence of characters (String)
-  5:16 definition: jul-core-lib:/core-lib.jul:70:1
-  5:16 completion: n=164 get,debouncedSearch,latestSearch
-  5:16 signatureHelp: kein
-  9:34 hover: ```jul (ValueType: Type) -> TypeOf(Stream(Text)) ``` data structure representing a value of type Val...
-  9:34 definition: jul-core-lib:/core-lib.jul:99:1
-  9:34 completion: n=165 get,debouncedSearch,latestSearch
-  9:34 signatureHelp: (ValueType: Type) -> TypeOf(Stream(Text)) param=0
+  5:17 hover: ```jul TypeOf(Text) ``` Folge von Zeichen (String)
+  5:17 definition: jul-core-lib:/core-lib.jul:69:1
+  5:17 completion: n=164 get$,debouncedSearch$,latestSearch$
+  5:17 signatureHelp: kein
+  9:35 hover: ```jul (ValueType: Type) -> TypeOf(Stream(Text)) ``` Ein Wert vom Typ ValueType, der sich über die Z...
+  9:35 definition: jul-core-lib:/core-lib.jul:98:1
+  9:35 completion: n=165 get$,debouncedSearch$,latestSearch$
+  9:35 signatureHelp: (ValueType: Type) -> TypeOf(Stream(Text)) param=0
   11:7 hover: ```jul Text ```
   11:7 definition: concurrency/concurrency.jul:11:4
-  11:7 completion: n=166 get,debouncedSearch,latestSearch
+  11:7 completion: n=166 get$,debouncedSearch$,latestSearch$
   11:7 signatureHelp: kein
   13:8 hover: ```jul Or(Empty Text) ```
   13:8 definition: concurrency/concurrency.jul:13:6
-  13:8 completion: n=167 get,debouncedSearch,latestSearch
+  13:8 completion: n=167 get$,debouncedSearch$,latestSearch$
   13:8 signatureHelp: kein
-  15:16 hover: kein
-  15:16 definition: kein
-  15:16 completion: n=167 get,debouncedSearch,latestSearch
-  15:16 signatureHelp: kein
+  15:17 hover: ```jul ( url: Text http: Http ) :> FiniteStream(Or(Empty Text Error)) ```
+  15:17 definition: concurrency/concurrency.jul:5:1
+  15:17 completion: n=167 get$,debouncedSearch$,latestSearch$
+  15:17 signatureHelp: ( url: Text http: Http ) :> FiniteStream(Or(Empty Text Error)) param=0
   17:3 hover: ```jul ( source$: Stream(Any) transform$: (value: Any) :> Stream(Any) ) ```
   17:3 definition: kein
-  17:3 completion: n=166 get,debouncedSearch,latestSearch
+  17:3 completion: n=166 get$,debouncedSearch$,latestSearch$
   17:3 signatureHelp: ( source$: Stream(Any) transform$: (value: Or(Empty Text)) :> FiniteStream(Or(Empty Text Error)) ) ~... param=1
-  21:26 hover: ```jul (ValueType: Type) -> TypeOf(Stream(Text)) ``` data structure representing a value of type Val...
-  21:26 definition: jul-core-lib:/core-lib.jul:99:1
-  21:26 completion: n=164 get,debouncedSearch,latestSearch
-  21:26 signatureHelp: (ValueType: Type) -> TypeOf(Stream(Text)) param=0
-  25:25 hover: ```jul (ValueType: Type) -> TypeOf(Stream(Text)) ``` data structure representing a value of type Val...
-  25:25 definition: jul-core-lib:/core-lib.jul:99:1
-  25:25 completion: n=164 get,debouncedSearch,latestSearch
-  25:25 signatureHelp: (ValueType: Type) -> TypeOf(Stream(Text)) param=0
-  29:14 hover: ```jul [ textRequest$: ( url: Text method: Text timeoutMs: Float headers: Or(Empty Dictionary(Text))...
-  29:14 definition: concurrency/concurrency.jul:29:13
-  29:14 completion: n=163 get,debouncedSearch,latestSearch
+  21:27 hover: ```jul (ValueType: Type) -> TypeOf(Stream(Text)) ``` Ein Wert vom Typ ValueType, der sich über die Z...
+  21:27 definition: jul-core-lib:/core-lib.jul:98:1
+  21:27 completion: n=164 get$,debouncedSearch$,latestSearch$
+  21:27 signatureHelp: (ValueType: Type) -> TypeOf(Stream(Text)) param=0
+  25:26 hover: ```jul (ValueType: Type) -> TypeOf(Stream(Text)) ``` Ein Wert vom Typ ValueType, der sich über die Z...
+  25:26 definition: jul-core-lib:/core-lib.jul:98:1
+  25:26 completion: n=164 get$,debouncedSearch$,latestSearch$
+  25:26 signatureHelp: (ValueType: Type) -> TypeOf(Stream(Text)) param=0
+  29:14 hover: ```jul [ textRequest$: ( url: Text method: Text timeoutMilliseconds: Float headers: Or(Empty Diction...
+  29:14 definition: concurrency/concurrency.jul:29:14
+  29:14 completion: n=163 get$,debouncedSearch$,latestSearch$
   29:14 signatureHelp: kein
-  33:22 hover: kein
-  33:22 definition: kein
-  33:22 completion: n=165 get,debouncedSearch,latestSearch
-  33:22 signatureHelp: kein
+  33:23 hover: kein
+  33:23 definition: kein
+  33:23 completion: n=165 get$,debouncedSearch$,latestSearch$
+  33:23 signatureHelp: kein
   35:7 hover: ```jul Or(Empty Text Error) ```
   35:7 definition: concurrency/concurrency.jul:35:4
-  35:7 completion: n=166 get,debouncedSearch,latestSearch
+  35:7 completion: n=166 get$,debouncedSearch$,latestSearch$
   35:7 signatureHelp: kein
   37:17 hover: ```jul ( url: Text http: Http ) :> FiniteStream(Or(Empty Text Error)) ```
   37:17 definition: concurrency/concurrency.jul:5:1
-  37:17 completion: n=166 get,debouncedSearch,latestSearch
+  37:17 completion: n=166 get$,debouncedSearch$,latestSearch$
   37:17 signatureHelp: ( url: Text http: Http ) :> FiniteStream(Or(Empty Text Error)) param=0
   39:2 hover: ```jul ( source$: Stream(Any) transform$: (value: Any) :> Stream(Any) ) ```
   39:2 definition: kein
-  39:2 completion: n=165 get,debouncedSearch,latestSearch
+  39:2 completion: n=165 get$,debouncedSearch$,latestSearch$
   39:2 signatureHelp: ( source$: Stream(Any) transform$: (value: Or(Empty Text Error)) :> FiniteStream(Or(Empty Text Error... param=1
-  43:27 hover: ```jul [ textRequest$: ( url: Text method: Text timeoutMs: Float headers: Or(Empty Dictionary(Text))...
-  43:27 definition: concurrency/concurrency.jul:43:26
-  43:27 completion: n=166 get,debouncedSearch,latestSearch
+  43:27 hover: ```jul [ textRequest$: ( url: Text method: Text timeoutMilliseconds: Float headers: Or(Empty Diction...
+  43:27 definition: concurrency/concurrency.jul:43:27
+  43:27 completion: n=166 get$,debouncedSearch$,latestSearch$
   43:27 signatureHelp: kein
   45:7 hover: ```jul Or(0 PositiveInteger) ```
   45:7 definition: concurrency/concurrency.jul:45:4
-  45:7 completion: n=167 get,debouncedSearch,latestSearch
+  45:7 completion: n=167 get$,debouncedSearch$,latestSearch$
   45:7 signatureHelp: kein
   47:5 hover: ```jul Or(0 PositiveInteger) ```
   47:5 definition: concurrency/concurrency.jul:45:4
-  47:5 completion: n=167 get,debouncedSearch,latestSearch
+  47:5 completion: n=167 get$,debouncedSearch$,latestSearch$
   47:5 signatureHelp: kein
-  49:27 hover: ```jul Or(0 PositiveInteger) ```
-  49:27 definition: concurrency/concurrency.jul:49:25
-  49:27 completion: n=167 get,debouncedSearch,latestSearch
-  49:27 signatureHelp: kein
-  53:16 hover: ```jul ( url: Text http: Http ) :> FiniteStream(Or(Empty Text Error)) ```
-  53:16 definition: concurrency/concurrency.jul:5:1
-  53:16 completion: n=164 get,debouncedSearch,latestSearch
-  53:16 signatureHelp: ( url: Text http: Http ) :> FiniteStream(Or(Empty Text Error)) param=0
-  55:25 hover: ```jul ( source$: Stream(Any) transform$: (value: Or(Empty Text Error)) :> Or(Empty Text Error) ) ~>...
-  55:25 definition: jul-core-lib:/core-lib.jul:796:1
+  49:28 hover: ```jul Or(0 PositiveInteger) ```
+  49:28 definition: concurrency/concurrency.jul:49:25
+  49:28 completion: n=167 get$,debouncedSearch$,latestSearch$
+  49:28 signatureHelp: kein
+  53:17 hover: ```jul ( url: Text http: Http ) :> FiniteStream(Or(Empty Text Error)) ```
+  53:17 definition: concurrency/concurrency.jul:5:1
+  53:17 completion: n=164 get$,debouncedSearch$,latestSearch$
+  53:17 signatureHelp: ( url: Text http: Http ) :> FiniteStream(Or(Empty Text Error)) param=0
+  55:25 hover: ```jul ( source$: Stream(Any) transform: (value: Or(Empty Text Error)) :> Or(Empty Text Error) ) ~> ...
+  55:25 definition: jul-core-lib:/core-lib.jul:795:1
   55:25 completion: n=13 TypeOf,Is,equal
-  55:25 signatureHelp: ( source$: Stream(Any) transform$: (value: Or(Empty Text Error)) :> Or(Empty Text Error) ) ~> Finite... param=1
+  55:25 signatureHelp: ( source$: Stream(Any) transform: (value: Or(Empty Text Error)) :> Or(Empty Text Error) ) ~> FiniteS... param=1
   57:2 hover: kein
   57:2 definition: kein
-  57:2 completion: n=164 get,debouncedSearch,latestSearch
+  57:2 completion: n=164 get$,debouncedSearch$,latestSearch$
   57:2 signatureHelp: kein
 
 === concurrency/concurrency.test.jul
 symbols
-  debouncedSearch kind=8 1:2
+  debouncedSearch$ kind=8 1:2
     keine
-  latestSearch kind=8 1:18
+  latestSearch$ kind=8 1:19
     keine
-  everyClick kind=8 1:31
+  everyClick$ kind=8 1:33
     keine
-  loadBoth kind=8 1:42
+  loadBoth$ kind=8 1:45
     keine
-  withDeadline kind=8 1:51
+  withDeadline$ kind=8 1:55
     keine
-  poll kind=8 1:64
+  poll$ kind=8 1:69
     keine
-  shareResult kind=8 1:69
+  shareResult kind=8 1:75
     keine
   createRecorder kind=12 4:1
     value$ kind=8 5:3
@@ -761,7 +761,7 @@ symbols
   shared kind=14 135:3
     keine
 semanticTokens
-  1: 2+15 function(declaration,impure) 18+12 function(declaration,impure) 31+10 function(declaration,impure) 42+8 function(declaration,impure) 51+12 function(declaration,impure) 64+4 function(declaration,impure) 69+11 function(declaration,impure)
+  1: 2+16 function(declaration,impure) 19+13 function(declaration,impure) 33+11 function(declaration,impure) 45+9 function(declaration,impure) 55+13 function(declaration,impure) 69+5 function(declaration,impure) 75+11 function(declaration,impure)
   4: 1+14 function(declaration,impure)
   5: 3+6 variable(declaration,readonly,stream) 10+4 function(declaration,impure) 18+12 function(defaultLibrary,impure) 31+2 typeConstructor(defaultLibrary) 37+4 typeConstructor(defaultLibrary) 42+4 type(defaultLibrary) 49+12 parameter(readonly)
   7: 3+8 property(declaration,readonly) 14+6 variable(readonly,stream)
@@ -769,7 +769,7 @@ semanticTokens
   13: 1+10 function(declaration) 15+6 parameter(declaration,readonly) 24+5 parameter(declaration,readonly) 31+4 type(defaultLibrary) 43+5 parameter(declaration,readonly) 50+5 type(defaultLibrary)
   15: 3+12 property(declaration,readonly) 19+3 parameter(declaration,readonly) 24+4 type(defaultLibrary)
   16: 4+6 parameter(readonly) 20+3 parameter(readonly)
-  17: 4+6 function(defaultLibrary,impure) 11+7 parameter(readonly) 26+3 parameter(readonly) 30+5 parameter(readonly) 37+4 function(defaultLibrary,impure)
+  17: 4+6 function(defaultLibrary,impure) 11+17 parameter(readonly) 36+3 parameter(readonly) 40+5 parameter(readonly) 47+4 function(defaultLibrary,impure)
   18: 6+8 parameter(declaration,readonly)
   19: 6+8 parameter(readonly)
   20: 8+4 type(defaultLibrary)
@@ -779,7 +779,7 @@ semanticTokens
   31: 4+8 variable(declaration,readonly,stream) 13+6 function(declaration,impure) 23+14 function(impure)
   32: 4+5 variable(declaration,readonly) 10+11 function(declaration,impure) 25+15 function(defaultLibrary,impure)
   33: 4+6 variable(declaration,readonly,stream) 13+6 property(readonly) 20+8 function(declaration,impure) 31+4 property(readonly) 39+12 function(defaultLibrary,impure) 52+4 type(defaultLibrary)
-  34: 3+8 variable(declaration,readonly,stream) 14+15 function(impure) 30+6 variable(readonly,stream) 37+10 function 48+6 function(impure) 55+5 variable(readonly) 62+5 variable(readonly)
+  34: 3+8 variable(declaration,readonly,stream) 14+16 function(impure) 31+6 variable(readonly,stream) 38+10 function 49+6 function(impure) 56+5 variable(readonly) 63+5 variable(readonly)
   35: 3+11 function(impure)
   36: 3+8 function(impure)
   37: 3+11 function(impure)
@@ -790,7 +790,7 @@ semanticTokens
   47: 4+8 variable(declaration,readonly,stream) 13+6 function(declaration,impure) 23+14 function(impure)
   48: 4+5 variable(declaration,readonly) 10+11 function(declaration,impure) 25+15 function(defaultLibrary,impure)
   49: 4+6 variable(declaration,readonly,stream) 13+6 property(readonly) 20+8 function(declaration,impure) 31+4 property(readonly) 39+12 function(defaultLibrary,impure) 52+4 type(defaultLibrary)
-  50: 3+8 variable(declaration,readonly,stream) 14+12 function(impure) 27+6 variable(readonly,stream) 34+10 function 45+6 function(impure) 52+5 variable(readonly)
+  50: 3+8 variable(declaration,readonly,stream) 14+13 function(impure) 28+6 variable(readonly,stream) 35+10 function 46+6 function(impure) 53+5 variable(readonly)
   51: 3+11 function(impure)
   52: 3+8 function(impure)
   53: 3+11 function(impure)
@@ -801,7 +801,7 @@ semanticTokens
   63: 4+8 variable(declaration,readonly,stream) 13+6 function(declaration,impure) 23+14 function(impure)
   64: 4+5 variable(declaration,readonly) 10+11 function(declaration,impure) 25+15 function(defaultLibrary,impure)
   65: 4+6 variable(declaration,readonly,stream) 13+6 property(readonly) 20+5 function(declaration,impure) 28+4 property(readonly) 36+12 function(defaultLibrary,impure) 49+4 type(defaultLibrary)
-  66: 3+1 variable(declaration,readonly,stream) 7+10 function(impure) 18+6 variable(readonly,stream) 25+10 function 36+6 function(impure) 43+5 variable(readonly)
+  66: 3+1 variable(declaration,readonly,stream) 7+11 function(impure) 19+6 variable(readonly,stream) 26+10 function 37+6 function(impure) 44+5 variable(readonly)
   67: 3+11 function(impure)
   68: 3+5 function(impure)
   69: 3+11 function(impure)
@@ -810,7 +810,7 @@ semanticTokens
   72: 3+8 function(defaultLibrary,impure) 12+6 variable(readonly,stream)
   78: 4+8 variable(declaration,readonly,stream) 13+6 function(declaration,impure) 23+14 function(impure)
   79: 4+5 variable(declaration,readonly) 10+11 function(declaration,impure) 25+15 function(defaultLibrary,impure)
-  80: 3+5 variable(declaration,readonly,stream) 11+8 function(impure) 20+10 function 31+6 function(impure) 38+5 variable(readonly)
+  80: 3+5 variable(declaration,readonly,stream) 11+9 function(impure) 21+10 function 32+6 function(impure) 39+5 variable(readonly)
   81: 3+11 function(impure)
   82: 18+5 function(defaultLibrary) 24+5 variable(readonly,stream) 30+15 function(defaultLibrary,impure)
   83: 3+8 function(defaultLibrary,impure) 12+8 variable(readonly,stream)
@@ -819,21 +819,21 @@ semanticTokens
   91: 3+8 variable(declaration,readonly)
   92: 4+12 property(declaration,readonly) 20+3 parameter(declaration,readonly) 25+4 type(defaultLibrary)
   93: 5+6 function(impure) 21+3 parameter(readonly)
-  94: 5+6 function(defaultLibrary,impure) 12+7 parameter(readonly) 27+3 parameter(readonly) 31+5 variable(readonly) 38+4 function(defaultLibrary,impure)
+  94: 5+6 function(defaultLibrary,impure) 12+17 parameter(readonly) 37+3 parameter(readonly) 41+5 variable(readonly) 48+4 function(defaultLibrary,impure)
   95: 7+8 parameter(declaration,readonly)
   96: 7+8 parameter(readonly)
   97: 9+4 type(defaultLibrary)
   98: 9+6 function(impure) 24+8 parameter(readonly)
   99: 9+8 parameter(readonly)
   102: 4+12 property(declaration,readonly) 20+3 parameter(declaration,readonly) 25+4 type(defaultLibrary) 34+10 function(defaultLibrary,impure) 45+5 function(defaultLibrary)
-  104: 3+1 variable(declaration,readonly,stream) 7+12 function(impure) 20+8 variable(readonly) 29+5 variable(readonly)
+  104: 3+1 variable(declaration,readonly,stream) 7+13 function(impure) 21+8 variable(readonly) 30+5 variable(readonly)
   105: 3+11 function(impure)
   106: 21+5 function(defaultLibrary) 27+8 variable(readonly,stream) 36+15 function(defaultLibrary,impure)
   107: 3+8 function(defaultLibrary,impure) 12+8 variable(readonly,stream)
   113: 4+8 variable(declaration,readonly,stream) 13+6 function(declaration,impure) 23+14 function(impure)
   114: 4+5 variable(declaration,readonly) 10+11 function(declaration,impure) 25+15 function(defaultLibrary,impure)
   115: 4+6 variable(declaration,readonly,stream) 13+6 property(readonly) 20+4 function(declaration,impure) 27+4 property(readonly) 35+12 function(defaultLibrary,impure) 48+7 type(defaultLibrary) 56+12 parameter(readonly)
-  116: 3+8 variable(declaration,readonly,stream) 14+4 function(impure)
+  116: 3+8 variable(declaration,readonly,stream) 14+5 function(impure)
   117: 10+4 function(impure) 15+6 variable(readonly,stream) 22+15 function(defaultLibrary,impure) 40+3 function(defaultLibrary)
   118: 4+10 function 15+6 function(impure) 22+5 variable(readonly)
   119: 4+5 variable(readonly)
@@ -851,56 +851,56 @@ semanticTokens
   138: 20+5 function(defaultLibrary) 26+6 variable(readonly) 33+7 property(readonly) 41+15 function(defaultLibrary,impure)
   139: 25+5 function(defaultLibrary) 31+8 variable(readonly,stream) 40+15 function(defaultLibrary,impure)
   140: 3+8 function(defaultLibrary,impure) 12+8 variable(readonly,stream)
-  1:56 hover: ```jul ( http: Http clock: Clock ) ~> FiniteStream(Or(Empty Text Error)) ``` Nach 500 ms ist Schluss...
-  1:56 definition: concurrency/concurrency.jul:33:1
-  1:56 completion: n=1 get
-  1:56 signatureHelp: kein
+  1:59 hover: ```jul ( http: Http clock: Clock ) ~> FiniteStream(Or(Empty Text Error)) ``` Nach 500 ms ist Schluss...
+  1:59 definition: concurrency/concurrency.jul:33:1
+  1:59 completion: n=1 get$
+  1:59 signatureHelp: kein
   9:2 hover: kein
   9:2 definition: kein
-  9:2 completion: n=165 debouncedSearch,latestSearch,everyClick
+  9:2 completion: n=165 debouncedSearch$,latestSearch$,everyClick$
   9:2 signatureHelp: kein
   18:9 hover: ```jul Or(Empty Text) ```
   18:9 definition: concurrency/concurrency.test.jul:18:6
-  18:9 completion: n=167 debouncedSearch,latestSearch,everyClick
+  18:9 completion: n=167 debouncedSearch$,latestSearch$,everyClick$
   18:9 signatureHelp: kein
-  24:3 hover: ```jul ( source$: Stream(Any) transform$: (value: Any) :> Any ) ```
+  24:3 hover: ```jul ( source$: Stream(Any) transform: (value: Any) :> Any ) ```
   24:3 definition: kein
-  24:3 completion: n=166 debouncedSearch,latestSearch,everyClick
-  24:3 signatureHelp: ( source$: Stream(Any) transform$: (value: Or(Empty Text)) :> Or(Text Empty) ) ~> FiniteStream(Or(Te... param=1
+  24:3 completion: n=166 debouncedSearch$,latestSearch$,everyClick$
+  24:3 signatureHelp: ( source$: Stream(Any) transform: (value: Or(Empty Text)) :> Or(Text Empty) ) ~> FiniteStream(Or(Tex... param=1
   31:20 hover: kein
   31:20 definition: kein
   31:20 completion: n=0 
   31:20 signatureHelp: kein
-  37:11 hover: ```jul (durationMs: Float) ~> Empty ```
+  37:11 hover: ```jul (durationMilliseconds: Float) ~> Empty ```
   37:11 definition: concurrency/concurrency.test.jul:32:10
-  37:11 completion: n=170 debouncedSearch,latestSearch,everyClick
-  37:11 signatureHelp: (durationMs: Float) ~> Empty param=0
+  37:11 completion: n=170 debouncedSearch$,latestSearch$,everyClick$
+  37:11 signatureHelp: (durationMilliseconds: Float) ~> Empty param=0
   44:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  44:3 definition: jul-core-lib:/core-lib.jul:1006:1
-  44:3 completion: n=163 debouncedSearch,latestSearch,everyClick
+  44:3 definition: jul-core-lib:/core-lib.jul:1005:1
+  44:3 completion: n=163 debouncedSearch$,latestSearch$,everyClick$
   44:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   50:30 hover: ```jul FiniteStream(Text) ```
   50:30 definition: concurrency/concurrency.test.jul:49:4
-  50:30 completion: n=172 debouncedSearch,latestSearch,everyClick
+  50:30 completion: n=172 debouncedSearch$,latestSearch$,everyClick$
   50:30 signatureHelp: kein
   56:11 hover: ```jul (stream$: Stream(Any)) ~> Empty ``` Beendet den Stream.
-  56:11 definition: jul-core-lib:/core-lib.jul:735:1
-  56:11 completion: n=170 debouncedSearch,latestSearch,everyClick
+  56:11 definition: jul-core-lib:/core-lib.jul:734:1
+  56:11 completion: n=170 debouncedSearch$,latestSearch$,everyClick$
   56:11 signatureHelp: (stream$: Stream(Any)) ~> Empty param=0
   63:20 hover: kein
   63:20 definition: kein
   63:20 completion: n=0 
   63:20 signatureHelp: kein
-  69:11 hover: ```jul (durationMs: Float) ~> Empty ```
+  69:11 hover: ```jul (durationMilliseconds: Float) ~> Empty ```
   69:11 definition: concurrency/concurrency.test.jul:64:10
-  69:11 completion: n=169 debouncedSearch,latestSearch,everyClick
-  69:11 signatureHelp: (durationMs: Float) ~> Empty param=0
+  69:11 completion: n=169 debouncedSearch$,latestSearch$,everyClick$
+  69:11 signatureHelp: (durationMilliseconds: Float) ~> Empty param=0
   76:30 hover: ```jul Text ```
   76:30 definition: kein
-  76:30 completion: n=163 debouncedSearch,latestSearch,everyClick
+  76:30 completion: n=163 debouncedSearch$,latestSearch$,everyClick$
   76:30 signatureHelp: kein
   82:35 hover: ```jul (stream$: Stream([Or(Text Empty) Or(Text Empty)])) ~> [Or(Text Empty) Or(Text Empty)] ``` Der...
-  82:35 definition: jul-core-lib:/core-lib.jul:747:1
+  82:35 definition: jul-core-lib:/core-lib.jul:746:1
   82:35 completion: n=13 TypeOf,Is,equal
   82:35 signatureHelp: (stream$: Stream([Or(Text Empty) Or(Text Empty)])) ~> [Or(Text Empty) Or(Text Empty)] param=0
   89:20 hover: kein
@@ -909,35 +909,35 @@ semanticTokens
   89:20 signatureHelp: kein
   95:10 hover: ```jul Or(Empty Text) ```
   95:10 definition: concurrency/concurrency.test.jul:95:7
-  95:10 completion: n=170 debouncedSearch,latestSearch,everyClick
+  95:10 completion: n=170 debouncedSearch$,latestSearch$,everyClick$
   95:10 signatureHelp: kein
-  101:3 hover: ```jul ( source$: Stream(Any) transform$: (value: Any) :> Any ) ```
+  101:3 hover: ```jul ( source$: Stream(Any) transform: (value: Any) :> Any ) ```
   101:3 definition: kein
-  101:3 completion: n=169 debouncedSearch,latestSearch,everyClick
-  101:3 signatureHelp: ( source$: Stream(Any) transform$: (value: Or(Empty Text)) :> Or(Text Empty) ) ~> FiniteStream(Or(Te... param=1
+  101:3 completion: n=169 debouncedSearch$,latestSearch$,everyClick$
+  101:3 signatureHelp: ( source$: Stream(Any) transform: (value: Or(Empty Text)) :> Or(Text Empty) ) ~> FiniteStream(Or(Tex... param=1
   107:11 hover: ```jul (stream$: Stream(Any)) ~> Empty ``` Beendet den Stream.
-  107:11 definition: jul-core-lib:/core-lib.jul:735:1
-  107:11 completion: n=168 debouncedSearch,latestSearch,everyClick
+  107:11 definition: jul-core-lib:/core-lib.jul:734:1
+  107:11 completion: n=168 debouncedSearch$,latestSearch$,everyClick$
   107:11 signatureHelp: (stream$: Stream(Any)) ~> Empty param=0
-  114:21 hover: ```jul (durationMs: Float) ~> Empty ```
+  114:21 hover: ```jul (durationMilliseconds: Float) ~> Empty ```
   114:21 definition: concurrency/concurrency.test.jul:114:10
   114:21 completion: n=0 
   114:21 signatureHelp: kein
   120:2 hover: ```jul ( onTick: () ~> Empty http: Http clock: Clock ) ```
   120:2 definition: kein
-  120:2 completion: n=170 debouncedSearch,latestSearch,everyClick
+  120:2 completion: n=170 debouncedSearch$,latestSearch$,everyClick$
   120:2 signatureHelp: ( onTick: () ~> Empty http: Http clock: Clock ) ~> Stream(Or(Empty Text Error)) param=2
   127:10 hover: ```jul (stream$: Stream(Any)) ~> Empty ``` Beendet den Stream.
-  127:10 definition: jul-core-lib:/core-lib.jul:735:1
-  127:10 completion: n=170 debouncedSearch,latestSearch,everyClick
+  127:10 definition: jul-core-lib:/core-lib.jul:734:1
+  127:10 completion: n=170 debouncedSearch$,latestSearch$,everyClick$
   127:10 signatureHelp: (stream$: Stream(Any)) ~> Empty param=0
-  134:21 hover: ```jul (durationMs: Float) ~> Empty ```
+  134:21 hover: ```jul (durationMilliseconds: Float) ~> Empty ```
   134:21 definition: concurrency/concurrency.test.jul:134:10
   134:21 completion: n=0 
   134:21 signatureHelp: kein
   140:11 hover: ```jul (stream$: Stream(Any)) ~> Empty ``` Beendet den Stream.
-  140:11 definition: jul-core-lib:/core-lib.jul:735:1
-  140:11 completion: n=168 debouncedSearch,latestSearch,everyClick
+  140:11 definition: jul-core-lib:/core-lib.jul:734:1
+  140:11 completion: n=168 debouncedSearch$,latestSearch$,everyClick$
   140:11 signatureHelp: (stream$: Stream(Any)) ~> Empty param=0
 
 === console-progress/console-progress.jul
@@ -954,7 +954,7 @@ symbols
   moveJs kind=14 10:5
     keine
 semanticTokens
-  1: 1+7 variable(declaration,readonly,stream) 11+9 function(defaultLibrary,impure) 21+7 parameter(readonly) 36+5 parameter(readonly) 44+11 variable(defaultLibrary,readonly)
+  1: 1+7 variable(declaration,readonly,stream) 11+9 function(defaultLibrary,impure) 21+17 parameter(readonly) 46+5 parameter(readonly) 54+11 variable(defaultLibrary,readonly)
   2: 1+9 variable(declaration,readonly,stream) 13+7 variable(readonly,stream) 21+4 function(defaultLibrary,impure) 27+5 parameter(declaration,readonly) 37+5 parameter(readonly) 43+8 function(defaultLibrary)
   3: 1+9 variable(readonly,stream) 11+9 function(defaultLibrary,impure)
   4: 3+5 parameter(declaration,readonly)
@@ -966,16 +966,16 @@ semanticTokens
   15: 9+6 variable(readonly)
   18: 31+5 parameter(readonly) 37+8 function(defaultLibrary)
   19: 31+5 parameter(readonly)
-  1:28 hover: ```jul Float ```
-  1:28 definition: kein
-  1:28 completion: n=156 timer1$,progress$,true
-  1:28 signatureHelp: kein
+  1:33 hover: ```jul Float ```
+  1:33 definition: kein
+  1:33 completion: n=156 timer1$,progress$,true
+  1:33 signatureHelp: kein
   2:28 hover: ```jul Or(0 PositiveInteger) ```
   2:28 definition: console-progress/console-progress.jul:2:27
   2:28 completion: n=157 timer1$,progress$,value
   2:28 signatureHelp: kein
   3:11 hover: ```jul ( stream$: Stream(Integer) listener: (value: Integer) :> Empty ) ~> Empty ``` Ruft listener m...
-  3:11 definition: jul-core-lib:/core-lib.jul:740:1
+  3:11 definition: jul-core-lib:/core-lib.jul:739:1
   3:11 completion: n=13 TypeOf,Is,equal
   3:11 signatureHelp: ( stream$: Stream(Integer) listener: (value: Integer) :> Empty ) ~> Empty param=1
   4:6 hover: ```jul Integer ```
@@ -1003,7 +1003,7 @@ semanticTokens
   9:7 completion: n=159 timer1$,progress$,value
   9:7 signatureHelp: kein
   10:20 hover: ```jul (...values: [Integer Integer]) -> Boolean ``` Liefert true, wenn der erste Wert größer als de...
-  10:20 definition: jul-core-lib:/core-lib.jul:273:1
+  10:20 definition: jul-core-lib:/core-lib.jul:272:1
   10:20 completion: n=37 List,And,Or
   10:20 signatureHelp: (...values: [Integer Integer]) -> Boolean param=0
   11:26 hover: kein
@@ -1102,7 +1102,7 @@ semanticTokens
   2:12 completion: n=163 aggregateRecursive,testValues,sumBuiltin
   2:12 signatureHelp: (ElementType: Type) -> TypeOf(List(Integer)) param=0
   3:8 hover: ```jul TypeOf(Integer) ``` Ganzzahl beliebiger Größe
-  3:8 definition: jul-core-lib:/core-lib.jul:38:1
+  3:8 definition: jul-core-lib:/core-lib.jul:37:1
   3:8 completion: n=163 aggregateRecursive,testValues,sumBuiltin
   3:8 signatureHelp: kein
   4:22 hover: ```jul Integer ```
@@ -1110,15 +1110,15 @@ semanticTokens
   4:22 completion: n=165 aggregateRecursive,testValues,sumBuiltin
   4:22 signatureHelp: kein
   5:12 hover: ```jul TypeOf(GreaterInteger(0)) ```
-  5:12 definition: jul-core-lib:/core-lib.jul:52:1
+  5:12 definition: jul-core-lib:/core-lib.jul:51:1
   5:12 completion: n=163 aggregateRecursive,testValues,sumBuiltin
   5:12 signatureHelp: kein
   6:8 hover: ```jul TypeOf(Integer) ``` Ganzzahl beliebiger Größe
-  6:8 definition: jul-core-lib:/core-lib.jul:38:1
+  6:8 definition: jul-core-lib:/core-lib.jul:37:1
   6:8 completion: n=163 aggregateRecursive,testValues,sumBuiltin
   6:8 signatureHelp: kein
   7:17 hover: ```jul ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Or(Empty Integer) ``` Liefert das E...
-  7:17 definition: jul-core-lib:/core-lib.jul:410:1
+  7:17 definition: jul-core-lib:/core-lib.jul:409:1
   7:17 completion: n=42 aggregateRecursive,List,And
   7:17 signatureHelp: ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Or(Empty Integer) param=1
   8:5 hover: ```jul Or(Empty Integer) ```
@@ -1197,7 +1197,7 @@ semanticTokens
   17: 5+5 parameter(readonly)
   18: 6+5 function(defaultLibrary)
   1:25 hover: ```jul ( path: Text ValueType: Type ) ~> [ aggregateRecursive: ( values: List(Integer) init: Integer...
-  1:25 definition: jul-core-lib:/core-lib.jul:897:1
+  1:25 definition: jul-core-lib:/core-lib.jul:896:1
   1:25 completion: n=156 aggregateRecursive,testValues,true
   1:25 signatureHelp: ( path: Text ValueType: Type ) ~> [ aggregateRecursive: ( values: List(Integer) init: Integer fn: ( ... param=0
   3:8 hover: ```jul [1 2 3] ```
@@ -1221,7 +1221,7 @@ semanticTokens
   7:1 completion: n=156 aggregateRecursive,testValues,true
   7:1 signatureHelp: kein
   9:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  9:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  9:3 definition: jul-core-lib:/core-lib.jul:1005:1
   9:3 completion: n=156 aggregateRecursive,testValues,true
   9:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   10:5 hover: ```jul Text ```
@@ -1233,7 +1233,7 @@ semanticTokens
   11:4 completion: n=0 
   11:4 signatureHelp: kein
   12:5 hover: ```jul ( message: Text condition: Boolean ) -> Empty ``` Prüft, dass condition gilt, und wirft sonst...
-  12:5 definition: jul-core-lib:/core-lib.jul:1038:1
+  12:5 definition: jul-core-lib:/core-lib.jul:1037:1
   12:5 completion: n=156 aggregateRecursive,testValues,true
   12:5 signatureHelp: ( message: Text condition: Boolean ) -> Empty param=0
   13:12 hover: ```jul Text ```
@@ -1257,7 +1257,7 @@ semanticTokens
   17:7 completion: n=156 aggregateRecursive,testValues,true
   17:7 signatureHelp: kein
   18:7 hover: ```jul (...values: [Any Any]) -> Boolean ``` Liefert true, wenn die beiden Werte gleich sind. Listen...
-  18:7 definition: jul-core-lib:/core-lib.jul:197:1
+  18:7 definition: jul-core-lib:/core-lib.jul:196:1
   18:7 completion: n=48 List,And,Or
   18:7 signatureHelp: (...values: [Any Any]) -> Boolean param=0
   19:2 hover: ```jul ( message: Text condition: Boolean ) ```
@@ -1287,7 +1287,7 @@ semanticTokens
   3:18 completion: n=157 second,values,element
   3:18 signatureHelp: kein
   4:20 hover: ```jul ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Or(Empty Integer) ``` Liefert das E...
-  4:20 definition: jul-core-lib:/core-lib.jul:410:1
+  4:20 definition: jul-core-lib:/core-lib.jul:409:1
   4:20 completion: n=42 second,List,And
   4:20 signatureHelp: ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Or(Empty Integer) param=1
   5:6 hover: ```jul Or(Empty Integer) ```
@@ -1317,8 +1317,8 @@ semanticTokens
   2:20 definition: core-lib/crash/crash-logic.jul:1:1
   2:20 completion: n=4 crash-logic.jul,crash.test.jul,jul-config.yaml
   2:20 signatureHelp: kein
-  3:11 hover: ```jul [write: (...args: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erlau...
-  3:11 definition: jul-core-lib:/core-lib.jul:939:1
+  3:11 hover: ```jul [write: (...values: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erl...
+  3:11 definition: jul-core-lib:/core-lib.jul:938:1
   3:11 completion: n=156 second,log,true
   3:11 signatureHelp: kein
   5:11 hover: ```jul (values: List(Integer)) -> 2 ``` getElement liefert Empty, wenn die Position nicht existiert....
@@ -1339,7 +1339,7 @@ semanticTokens
   2:20 completion: n=4 crash-logic.jul,crash.jul,jul-config.yaml
   2:20 signatureHelp: kein
   4:46 hover: ```jul ( message: Text condition: Boolean ) -> Empty ``` Prüft, dass condition gilt, und wirft sonst...
-  4:46 definition: jul-core-lib:/core-lib.jul:1038:1
+  4:46 definition: jul-core-lib:/core-lib.jul:1037:1
   4:46 completion: n=155 second,true,false
   4:46 signatureHelp: ( message: Text condition: Boolean ) -> Empty param=0
   6:53 hover: ```jul Text ```
@@ -1387,7 +1387,7 @@ semanticTokens
   4:5 completion: n=160 isInteger,integersOf,allOf
   4:5 signatureHelp: kein
   5:10 hover: ```jul TypeOf(Integer) ``` Ganzzahl beliebiger Größe
-  5:10 definition: jul-core-lib:/core-lib.jul:38:1
+  5:10 definition: jul-core-lib:/core-lib.jul:37:1
   5:10 completion: n=160 isInteger,integersOf,allOf
   5:10 signatureHelp: kein
   6:4 hover: ```jul false ```
@@ -1395,11 +1395,11 @@ semanticTokens
   6:4 completion: n=160 isInteger,integersOf,allOf
   6:4 signatureHelp: kein
   9:37 hover: ```jul TypeOf(Integer) ``` Ganzzahl beliebiger Größe
-  9:37 definition: jul-core-lib:/core-lib.jul:38:1
+  9:37 definition: jul-core-lib:/core-lib.jul:37:1
   9:37 completion: n=160 isInteger,integersOf,allOf
   9:37 signatureHelp: kein
   10:13 hover: ```jul ( values: Or(Empty List(Any)) predicate: ( value: Or(Integer Text) index: And(PositiveInteger...
-  10:13 definition: jul-core-lib:/core-lib.jul:445:1
+  10:13 definition: jul-core-lib:/core-lib.jul:444:1
   10:13 completion: n=46 isInteger,integersOf,allOf
   10:13 signatureHelp: ( values: Or(Empty List(Any)) predicate: ( value: Or(Integer Text) index: And(PositiveInteger Not(Gr... param=1
   13:39 hover: ```jul (...ChoiceTypes: List(Type)) ```
@@ -1411,19 +1411,19 @@ semanticTokens
   14:16 completion: n=1 index
   14:16 signatureHelp: kein
   19:36 hover: ```jul TypeOf(Integer) ``` Ganzzahl beliebiger Größe
-  19:36 definition: jul-core-lib:/core-lib.jul:38:1
+  19:36 definition: jul-core-lib:/core-lib.jul:37:1
   19:36 completion: n=160 isInteger,integersOf,allOf
   19:36 signatureHelp: kein
   20:15 hover: ```jul ( values: Or(Empty List(Any)) predicate: ( value: Or(Integer Text) index: And(PositiveInteger...
-  20:15 definition: jul-core-lib:/core-lib.jul:509:1
+  20:15 definition: jul-core-lib:/core-lib.jul:508:1
   20:15 completion: n=46 isInteger,integersOf,allOf
   20:15 signatureHelp: ( values: Or(Empty List(Any)) predicate: ( value: Or(Integer Text) index: And(PositiveInteger Not(Gr... param=1
   22:35 hover: ```jul TypeOf(Integer) ``` Ganzzahl beliebiger Größe
-  22:35 definition: jul-core-lib:/core-lib.jul:38:1
+  22:35 definition: jul-core-lib:/core-lib.jul:37:1
   22:35 completion: n=160 isInteger,integersOf,allOf
   22:35 signatureHelp: kein
   23:14 hover: ```jul ( values: Or(Empty List(Any)) predicate: ( value: Or(Integer Text) index: And(PositiveInteger...
-  23:14 definition: jul-core-lib:/core-lib.jul:535:1
+  23:14 definition: jul-core-lib:/core-lib.jul:534:1
   23:14 completion: n=46 isInteger,integersOf,allOf
   23:14 signatureHelp: ( values: Or(Empty List(Any)) predicate: ( value: Or(Integer Text) index: And(PositiveInteger Not(Gr... param=1
 
@@ -1474,7 +1474,7 @@ semanticTokens
   12:4 completion: n=159 integersOf,allOf,firstIntegerOf
   12:4 signatureHelp: kein
   15:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  15:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  15:3 definition: jul-core-lib:/core-lib.jul:1005:1
   15:3 completion: n=159 integersOf,allOf,firstIntegerOf
   15:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   17:4 hover: ```jul () ```
@@ -1494,7 +1494,7 @@ semanticTokens
   24:35 completion: n=160 integersOf,allOf,firstIntegerOf
   24:35 signatureHelp: kein
   27:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  27:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  27:3 definition: jul-core-lib:/core-lib.jul:1005:1
   27:3 completion: n=159 integersOf,allOf,firstIntegerOf
   27:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   29:4 hover: ```jul () ```
@@ -1565,7 +1565,7 @@ semanticTokens
   6:43 completion: n=161 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   6:43 signatureHelp: kein
   7:13 hover: ```jul ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Or(Empty Integer) ``` Liefert das E...
-  7:13 definition: jul-core-lib:/core-lib.jul:410:1
+  7:13 definition: jul-core-lib:/core-lib.jul:409:1
   7:13 completion: n=46 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   7:13 signatureHelp: ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Or(Empty Integer) param=1
   10:39 hover: ```jul (ElementType: Type) ```
@@ -1573,7 +1573,7 @@ semanticTokens
   10:39 completion: n=21 List,And,Or
   10:39 signatureHelp: (ElementType: Type) -> TypeOf(List(Integer)) param=0
   11:21 hover: ```jul (...values: [Integer Integer]) -> Boolean ``` Liefert true, wenn der erste Wert größer als de...
-  11:21 definition: jul-core-lib:/core-lib.jul:273:1
+  11:21 definition: jul-core-lib:/core-lib.jul:272:1
   11:21 completion: n=37 List,And,Or
   11:21 signatureHelp: (...values: [Integer Integer]) -> Boolean param=0
   12:7 hover: ```jul true ```
@@ -1581,15 +1581,15 @@ semanticTokens
   12:7 completion: n=161 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   12:7 signatureHelp: kein
   13:13 hover: ```jul ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Or(Empty Integer) ``` Liefert das E...
-  13:13 definition: jul-core-lib:/core-lib.jul:410:1
+  13:13 definition: jul-core-lib:/core-lib.jul:409:1
   13:13 completion: n=46 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   13:13 signatureHelp: ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Or(Empty Integer) param=1
   16:39 hover: ```jul TypeOf(Integer) ``` Ganzzahl beliebiger Größe
-  16:39 definition: jul-core-lib:/core-lib.jul:38:1
+  16:39 definition: jul-core-lib:/core-lib.jul:37:1
   16:39 completion: n=162 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   16:39 signatureHelp: kein
   17:38 hover: ```jul (...values: [Integer Integer]) -> Boolean ``` Liefert true, wenn der erste Wert größer als de...
-  17:38 definition: jul-core-lib:/core-lib.jul:273:1
+  17:38 definition: jul-core-lib:/core-lib.jul:272:1
   17:38 completion: n=37 List,And,Or
   17:38 signatureHelp: (...values: [Integer Integer]) -> Boolean param=0
   18:8 hover: ```jul false ```
@@ -1597,11 +1597,11 @@ semanticTokens
   18:8 completion: n=161 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   18:8 signatureHelp: kein
   19:13 hover: ```jul ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Or(Empty Integer) ``` Liefert das E...
-  19:13 definition: jul-core-lib:/core-lib.jul:410:1
+  19:13 definition: jul-core-lib:/core-lib.jul:409:1
   19:13 completion: n=46 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   19:13 signatureHelp: ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Or(Empty Integer) param=1
   22:42 hover: ```jul TypeOf(Integer) ``` Ganzzahl beliebiger Größe
-  22:42 definition: jul-core-lib:/core-lib.jul:38:1
+  22:42 definition: jul-core-lib:/core-lib.jul:37:1
   22:42 completion: n=163 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   22:42 signatureHelp: kein
   23:13 hover: ```jul List(Integer) ```
@@ -1609,7 +1609,7 @@ semanticTokens
   23:13 completion: n=162 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   23:13 signatureHelp: (values: Or(Empty List(Any))) -> LengthOf(List(Integer)) param=0
   24:16 hover: ```jul (...values: [Integer Integer]) -> Boolean ``` Liefert true, wenn der erste Wert größer als de...
-  24:16 definition: jul-core-lib:/core-lib.jul:273:1
+  24:16 definition: jul-core-lib:/core-lib.jul:272:1
   24:16 completion: n=37 List,And,Or
   24:16 signatureHelp: (...values: [Integer Integer]) -> Boolean param=0
   25:7 hover: ```jul true ```
@@ -1617,11 +1617,11 @@ semanticTokens
   25:7 completion: n=162 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   25:7 signatureHelp: kein
   26:13 hover: ```jul ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Or(Empty Integer) ``` Liefert das E...
-  26:13 definition: jul-core-lib:/core-lib.jul:410:1
+  26:13 definition: jul-core-lib:/core-lib.jul:409:1
   26:13 completion: n=46 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   26:13 signatureHelp: ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Or(Empty Integer) param=1
   31:43 hover: ```jul TypeOf(Integer) ``` Ganzzahl beliebiger Größe
-  31:43 definition: jul-core-lib:/core-lib.jul:38:1
+  31:43 definition: jul-core-lib:/core-lib.jul:37:1
   31:43 completion: n=162 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   31:43 signatureHelp: kein
   32:5 hover: ```jul GreaterInteger(0) ```
@@ -1633,7 +1633,7 @@ semanticTokens
   33:21 completion: n=161 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   33:21 signatureHelp: (values: Or(Empty List(Any))) -> LengthOf(List(Integer)) param=0
   34:13 hover: ```jul ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Integer ``` Liefert das Element an ...
-  34:13 definition: jul-core-lib:/core-lib.jul:410:1
+  34:13 definition: jul-core-lib:/core-lib.jul:409:1
   34:13 completion: n=46 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   34:13 signatureHelp: ( values: Or(Empty List(Any)) index: PositiveInteger ) -> Integer param=1
 
@@ -1693,7 +1693,7 @@ semanticTokens
   12:2 completion: n=160 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   12:2 signatureHelp: kein
   15:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  15:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  15:3 definition: jul-core-lib:/core-lib.jul:1005:1
   15:3 completion: n=160 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   15:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   17:4 hover: ```jul () ```
@@ -1713,7 +1713,7 @@ semanticTokens
   24:35 completion: n=160 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   24:35 signatureHelp: ( values: List(Integer) index: PositiveInteger ) -> Integer param=0
   27:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  27:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  27:3 definition: jul-core-lib:/core-lib.jul:1005:1
   27:3 completion: n=160 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   27:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   29:4 hover: ```jul () ```
@@ -1737,7 +1737,7 @@ semanticTokens
   38:38 completion: n=160 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   38:38 signatureHelp: ( values: List(Integer) index: Integer ) -> Integer param=0
   41:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  41:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  41:3 definition: jul-core-lib:/core-lib.jul:1005:1
   41:3 completion: n=160 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   41:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   43:4 hover: ```jul () ```
@@ -1749,7 +1749,7 @@ semanticTokens
   45:37 completion: n=160 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   45:37 signatureHelp: ( values: List(Integer) index: PositiveInteger ) -> Integer param=0
   48:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  48:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  48:3 definition: jul-core-lib:/core-lib.jul:1005:1
   48:3 completion: n=160 elementOrEmpty,elementOrZero,elementOrZeroAnyIndex
   48:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   50:4 hover: ```jul () ```
@@ -1767,15 +1767,15 @@ symbols
     keine
 semanticTokens
   3: 1+3 function(declaration,impure) 7+9 variable(defaultLibrary,readonly) 17+5 property(readonly)
-  5: 1+10 variable(defaultLibrary,readonly) 12+12 property(readonly) 68+9 parameter(readonly) 87+9 function(defaultLibrary,impure) 97+3 function(impure)
-  3:11 hover: ```jul [write: (...args: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erlau...
-  3:11 definition: jul-core-lib:/core-lib.jul:939:1
+  5: 1+10 variable(defaultLibrary,readonly) 12+12 property(readonly) 68+19 parameter(readonly) 97+9 function(defaultLibrary,impure) 107+3 function(impure)
+  3:11 hover: ```jul [write: (...values: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erl...
+  3:11 definition: jul-core-lib:/core-lib.jul:938:1
   3:11 completion: n=155 log,true,false
   3:11 signatureHelp: kein
-  5:51 hover: ```jul Text ```
-  5:51 definition: kein
-  5:51 completion: n=155 log,true,false
-  5:51 signatureHelp: kein
+  5:56 hover: ```jul Text ```
+  5:56 definition: kein
+  5:56 completion: n=155 log,true,false
+  5:56 signatureHelp: kein
 
 === core-lib/import/file1.jul
 symbols
@@ -1812,7 +1812,7 @@ semanticTokens
   1:13 definition: kein
   1:13 completion: n=1 test token 1
   1:13 signatureHelp: kein
-  2:27 hover: ```jul [write: (...args: Or(Empty List(Any))) ~> Empty] ```
+  2:27 hover: ```jul [write: (...values: Or(Empty List(Any))) ~> Empty] ```
   2:27 definition: core-lib/import/file2.jul:2:24
   2:27 completion: n=159 someText,logText,MyType
   2:27 signatureHelp: kein
@@ -1893,8 +1893,8 @@ semanticTokens
   51: 1+3 function(impure) 5+16 variable(readonly)
   54: 1+16 variable(declaration,readonly)
   55: 1+3 function(impure) 5+16 variable(readonly)
-  2:11 hover: ```jul [write: (...args: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erlau...
-  2:11 definition: jul-core-lib:/core-lib.jul:939:1
+  2:11 hover: ```jul [write: (...values: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erl...
+  2:11 definition: jul-core-lib:/core-lib.jul:938:1
   2:11 completion: n=166 log,valueImport,file2
   2:11 signatureHelp: kein
   7:9 hover: ```jul 15 ``` value import the last expression is imported
@@ -1925,24 +1925,24 @@ semanticTokens
   24:6 definition: core-lib/import/file2.jul:4:2
   24:6 completion: n=166 log,valueImport,file2
   24:6 signatureHelp: kein
-  29:20 hover: ```jul ( path: Text ValueType: Type ) ~> §hello yaml§ ``` Supported file types: .jul .js .json .yaml...
-  29:20 definition: jul-core-lib:/core-lib.jul:897:1
+  29:20 hover: ```jul ( path: Text ValueType: Type ) ~> §hello yaml§ ``` Unterstützte Dateiarten: .jul .js .json .y...
+  29:20 definition: jul-core-lib:/core-lib.jul:896:1
   29:20 completion: n=166 log,valueImport,file2
   29:20 signatureHelp: ( path: Text ValueType: Type ) ~> §hello yaml§ param=0
-  33:20 hover: ```jul ( path: Text ValueType: Type ) ~> §hello json§ ``` Supported file types: .jul .js .json .yaml...
-  33:20 definition: jul-core-lib:/core-lib.jul:897:1
+  33:20 hover: ```jul ( path: Text ValueType: Type ) ~> §hello json§ ``` Unterstützte Dateiarten: .jul .js .json .y...
+  33:20 definition: jul-core-lib:/core-lib.jul:896:1
   33:20 completion: n=166 log,valueImport,file2
   33:20 signatureHelp: ( path: Text ValueType: Type ) ~> §hello json§ param=0
   42:36 hover: ```jul (ElementType: Type) -> TypeOf(Dictionary([ name: Text age: Integer ])) ``` Datenstruktur mit ...
-  42:36 definition: jul-core-lib:/core-lib.jul:94:1
+  42:36 definition: jul-core-lib:/core-lib.jul:93:1
   42:36 completion: n=166 log,valueImport,file2
   42:36 signatureHelp: (ElementType: Type) -> TypeOf(Dictionary([ name: Text age: Integer ])) param=0
   50:21 hover: ```jul ( path: Text ValueType: Type ) ~> [ greeting: §hello ts§ test2: 4f testfn1: (par1: Text) ~> A...
-  50:21 definition: jul-core-lib:/core-lib.jul:897:1
+  50:21 definition: jul-core-lib:/core-lib.jul:896:1
   50:21 completion: n=166 log,valueImport,file2
   50:21 signatureHelp: ( path: Text ValueType: Type ) ~> [ greeting: §hello ts§ test2: 4f testfn1: (par1: Text) ~> Any test... param=0
   54:21 hover: ```jul ( path: Text ValueType: Type ) ~> [ testfn1: (par1: Any) ~> Any testfn2: (par1: Any) ~> Any g...
-  54:21 definition: jul-core-lib:/core-lib.jul:897:1
+  54:21 definition: jul-core-lib:/core-lib.jul:896:1
   54:21 completion: n=166 log,valueImport,file2
   54:21 signatureHelp: ( path: Text ValueType: Type ) ~> [ testfn1: (par1: Any) ~> Any testfn2: (par1: Any) ~> Any greeting... param=0
 
@@ -2026,11 +2026,11 @@ semanticTokens
   27:2 completion: n=161 beforeHash,datePattern,date
   27:2 signatureHelp: kein
   28:8 hover: ```jul Or( Empty [ year: Text month: Text day: Text ] ) ```
-  28:8 definition: jul-core-lib:/core-lib.jul:334:4
+  28:8 definition: jul-core-lib:/core-lib.jul:333:4
   28:8 completion: n=161 beforeHash,datePattern,date
   28:8 signatureHelp: kein
   31:15 hover: ```jul (text: Text) -> Regex() ``` Ein Regex, das genau den Text matcht, ohne Gruppen.
-  31:15 definition: jul-core-lib:/core-lib.jul:324:1
+  31:15 definition: jul-core-lib:/core-lib.jul:323:1
   31:15 completion: n=161 beforeHash,datePattern,date
   31:15 signatureHelp: (text: Text) -> Regex() param=0
   32:16 hover: ```jul Or(Empty [Text Text Text Text]) ```
@@ -2054,7 +2054,7 @@ semanticTokens
   36:2 completion: n=161 beforeHash,datePattern,date
   36:2 signatureHelp: kein
   37:9 hover: ```jul Or(Empty [Text Text Text Text]) ```
-  37:9 definition: jul-core-lib:/core-lib.jul:335:4
+  37:9 definition: jul-core-lib:/core-lib.jul:334:4
   37:9 completion: n=161 beforeHash,datePattern,date
   37:9 signatureHelp: kein
 
@@ -2118,7 +2118,7 @@ semanticTokens
   12:32 completion: n=159 beforeHash,date,noMatch
   12:32 signatureHelp: (...values: [Any Any]) -> Boolean param=0
   15:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  15:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  15:3 definition: jul-core-lib:/core-lib.jul:1005:1
   15:3 completion: n=159 beforeHash,date,noMatch
   15:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   17:4 hover: ```jul () ```
@@ -2138,7 +2138,7 @@ semanticTokens
   24:27 completion: n=159 beforeHash,date,noMatch
   24:27 signatureHelp: kein
   27:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  27:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  27:3 definition: jul-core-lib:/core-lib.jul:1005:1
   27:3 completion: n=159 beforeHash,date,noMatch
   27:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   29:4 hover: ```jul () ```
@@ -2238,8 +2238,8 @@ semanticTokens
   4:23 definition: fibonacci/fibonacci-logic.jul:1:1
   4:23 completion: n=4 fibonacci-logic.jul,fibonacci.test.jul,jul-config.yaml
   4:23 signatureHelp: kein
-  5:11 hover: ```jul [write: (...args: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erlau...
-  5:11 definition: jul-core-lib:/core-lib.jul:939:1
+  5:11 hover: ```jul [write: (...values: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erl...
+  5:11 definition: jul-core-lib:/core-lib.jul:938:1
   5:11 completion: n=157 fibonacci,log,result
   5:11 signatureHelp: kein
   7:12 hover: ```jul (x: Integer) -> Any ```
@@ -2268,7 +2268,7 @@ semanticTokens
   2:23 completion: n=4 fibonacci-logic.jul,fibonacci.jul,jul-config.yaml
   2:23 signatureHelp: kein
   4:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  4:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  4:3 definition: jul-core-lib:/core-lib.jul:1005:1
   4:3 completion: n=155 fibonacci,true,false
   4:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   5:18 hover: ```jul Text ```
@@ -2280,7 +2280,7 @@ semanticTokens
   6:4 completion: n=0 
   6:4 signatureHelp: kein
   7:23 hover: ```jul (...values: [Any Any]) -> Boolean ``` Liefert true, wenn die beiden Werte gleich sind. Listen...
-  7:23 definition: jul-core-lib:/core-lib.jul:197:1
+  7:23 definition: jul-core-lib:/core-lib.jul:196:1
   7:23 completion: n=155 fibonacci,true,false
   7:23 signatureHelp: (...values: [Any Any]) -> Boolean param=0
   8:23 hover: ```jul Text ```
@@ -2292,11 +2292,11 @@ semanticTokens
   9:1 completion: n=155 fibonacci,true,false
   9:1 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=1
   10:40 hover: ```jul ( message: Text condition: Boolean ) -> Empty ``` Prüft, dass condition gilt, und wirft sonst...
-  10:40 definition: jul-core-lib:/core-lib.jul:1038:1
+  10:40 definition: jul-core-lib:/core-lib.jul:1037:1
   10:40 completion: n=155 fibonacci,true,false
   10:40 signatureHelp: ( message: Text condition: Boolean ) -> Empty param=0
   11:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  11:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  11:3 definition: jul-core-lib:/core-lib.jul:1005:1
   11:3 completion: n=155 fibonacci,true,false
   11:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   12:22 hover: ```jul Text ```
@@ -2343,8 +2343,8 @@ semanticTokens
   12: 1+7 variable(declaration,readonly) 11+5 function(defaultLibrary)
   13: 1+16 variable(declaration,readonly) 20+7 variable(readonly) 28+3 function(defaultLibrary) 32+18 function
   15: 1+16 variable(readonly) 18+7 function(defaultLibrary,impure) 27+5 parameter(declaration,readonly) 37+3 function(impure) 41+5 parameter(readonly)
-  1:11 hover: ```jul [write: (...args: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erlau...
-  1:11 definition: jul-core-lib:/core-lib.jul:939:1
+  1:11 hover: ```jul [write: (...values: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erl...
+  1:11 definition: jul-core-lib:/core-lib.jul:938:1
   1:11 completion: n=159 log,divisibleBy,getFizzBuzzMessage
   1:11 signatureHelp: kein
   2:22 hover: ```jul And(Integer Not(0)) ```
@@ -2380,7 +2380,7 @@ semanticTokens
   10:4 completion: n=160 log,divisibleBy,getFizzBuzzMessage
   10:4 signatureHelp: kein
   12:12 hover: ```jul (...bounds: [Integer Integer]) -> Or(Empty List(Or(1 100 And(GreaterInteger(1) LessInteger(10...
-  12:12 definition: jul-core-lib:/core-lib.jul:500:1
+  12:12 definition: jul-core-lib:/core-lib.jul:499:1
   12:12 completion: n=159 log,divisibleBy,getFizzBuzzMessage
   12:12 signatureHelp: (...bounds: [Integer Integer]) -> Or(Empty List(Or(1 100 And(GreaterInteger(1) LessInteger(100))))) param=0
   13:26 hover: ```jul [ 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 3...
@@ -2388,7 +2388,7 @@ semanticTokens
   13:26 completion: n=159 log,divisibleBy,getFizzBuzzMessage
   13:26 signatureHelp: ( values: Or( Empty List(Or( 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27... param=1
   15:24 hover: ```jul ( values: Or( Empty List(Or( 1 2 §Fizz§ 4 §Buzz§ 7 8 11 13 14 §FizzBuzz§ 16 17 19 22 23 26 28...
-  15:24 definition: jul-core-lib:/core-lib.jul:561:1
+  15:24 definition: jul-core-lib:/core-lib.jul:560:1
   15:24 completion: n=41 List,And,Or
   15:24 signatureHelp: ( values: Or( Empty List(Or( 1 2 §Fizz§ 4 §Buzz§ 7 8 11 13 14 §FizzBuzz§ 16 17 19 22 23 26 28 29 31 ... param=1
 
@@ -2420,8 +2420,8 @@ semanticTokens
   13: 3+3 type(defaultLibrary) 10+5 parameter(readonly)
   14: 2+3 function(impure) 6+7 variable(readonly)
   16: 1+8 function(impure)
-  1:11 hover: ```jul [write: (...args: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erlau...
-  1:11 definition: jul-core-lib:/core-lib.jul:939:1
+  1:11 hover: ```jul [write: (...values: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erl...
+  1:11 definition: jul-core-lib:/core-lib.jul:938:1
   1:11 completion: n=157 log,divisibleBy,fizzBuzz
   1:11 signatureHelp: kein
   2:22 hover: ```jul And(Integer Not(0)) ```
@@ -2433,7 +2433,7 @@ semanticTokens
   3:29 completion: n=159 log,divisibleBy,fizzBuzz
   3:29 signatureHelp: (...operands: [Integer NonZeroInteger]) -> Integer param=0
   5:20 hover: ```jul TypeOf(GreaterInteger(0)) ```
-  5:20 definition: jul-core-lib:/core-lib.jul:52:1
+  5:20 definition: jul-core-lib:/core-lib.jul:51:1
   5:20 completion: n=159 log,divisibleBy,fizzBuzz
   5:20 signatureHelp: kein
   6:7 hover: ```jul GreaterInteger(0) ```
@@ -2504,8 +2504,8 @@ semanticTokens
   14: 5+11 function
   15: 4+3 type(defaultLibrary) 11+5 parameter(readonly)
   16: 3+3 function(impure) 7+7 variable(readonly)
-  3:11 hover: ```jul [write: (...args: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erlau...
-  3:11 definition: jul-core-lib:/core-lib.jul:939:1
+  3:11 hover: ```jul [write: (...values: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erl...
+  3:11 definition: jul-core-lib:/core-lib.jul:938:1
   3:11 completion: n=156 log,divisibleBy,true
   3:11 signatureHelp: kein
   4:22 hover: ```jul And(Integer Not(0)) ```
@@ -2517,13 +2517,13 @@ semanticTokens
   5:12 completion: n=158 log,divisibleBy,divisor
   5:12 signatureHelp: kein
   6:18 hover: ```jul (...operands: [Integer NonZeroInteger]) -> Integer ``` Liefert den Rest, wenn der erste Wert ...
-  6:18 definition: jul-core-lib:/core-lib.jul:258:1
+  6:18 definition: jul-core-lib:/core-lib.jul:257:1
   6:18 completion: n=37 List,And,Or
   6:18 signatureHelp: (...operands: [Integer NonZeroInteger]) -> Integer param=0
-  8:4 hover: ```jul ( count: Integer iteratee: (index: Or(100 And(GreaterInteger(0) LessInteger(100)))) ~> Empty ...
-  8:4 definition: jul-core-lib:/core-lib.jul:944:1
+  8:4 hover: ```jul ( count: Integer callback: (index: Or(100 And(GreaterInteger(0) LessInteger(100)))) ~> Empty ...
+  8:4 definition: jul-core-lib:/core-lib.jul:943:1
   8:4 completion: n=156 log,divisibleBy,true
-  8:4 signatureHelp: ( count: Integer iteratee: (index: Or(100 And(GreaterInteger(0) LessInteger(100)))) ~> Empty ) ~> Em... param=0
+  8:4 signatureHelp: ( count: Integer callback: (index: Or(100 And(GreaterInteger(0) LessInteger(100)))) ~> Empty ) ~> Em... param=0
   9:7 hover: ```jul Integer ```
   9:7 definition: kein
   9:7 completion: n=156 log,divisibleBy,true
@@ -2556,10 +2556,10 @@ semanticTokens
   16:8 definition: fizz-buzz/fizz-buzz.jul:11:3
   16:8 completion: n=158 log,divisibleBy,index
   16:8 signatureHelp: kein
-  17:1 hover: ```jul ( count: Integer iteratee: (index: GreaterInteger(0)) ~> Empty ) ```
+  17:1 hover: ```jul ( count: Integer callback: (index: GreaterInteger(0)) ~> Empty ) ```
   17:1 definition: kein
   17:1 completion: n=156 log,divisibleBy,true
-  17:1 signatureHelp: ( count: Integer iteratee: (index: Or(100 And(GreaterInteger(0) LessInteger(100)))) ~> Empty ) ~> Em... param=1
+  17:1 signatureHelp: ( count: Integer callback: (index: Or(100 And(GreaterInteger(0) LessInteger(100)))) ~> Empty ) ~> Em... param=1
 
 === function-call.jul
 symbols
@@ -2650,8 +2650,8 @@ semanticTokens
   58: 1+13 function 15+7 function(impure)
   61: 1+3 function(declaration) 8+1 parameter(declaration,readonly) 11+7 type(defaultLibrary) 19+1 parameter(declaration,readonly) 22+4 type(defaultLibrary)
   62: 1+3 function(declaration) 8+1 parameter(declaration,readonly) 11+4 type(defaultLibrary) 16+1 parameter(declaration,readonly) 19+7 type(defaultLibrary)
-  1:11 hover: ```jul [write: (...args: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erlau...
-  1:11 definition: jul-core-lib:/core-lib.jul:939:1
+  1:11 hover: ```jul [write: (...values: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erl...
+  1:11 definition: jul-core-lib:/core-lib.jul:938:1
   1:11 completion: n=168 log,myFunction,myList
   1:11 signatureHelp: kein
   5:12 hover: ```jul Any ```
@@ -2706,12 +2706,12 @@ semanticTokens
   53:20 definition: kein
   53:20 completion: n=51 myFunction,primitiveTypeFunction,myFunction4
   53:20 signatureHelp: kein
-  57:28 hover: ```jul TypeOf(Boolean) ``` true or false
-  57:28 definition: jul-core-lib:/core-lib.jul:31:1
+  57:28 hover: ```jul TypeOf(Boolean) ``` true oder false
+  57:28 definition: jul-core-lib:/core-lib.jul:30:1
   57:28 completion: n=171 log,myFunction,myList
   57:28 signatureHelp: kein
-  61:17 hover: ```jul TypeOf(Boolean) ``` true or false
-  61:17 definition: jul-core-lib:/core-lib.jul:31:1
+  61:17 hover: ```jul TypeOf(Boolean) ``` true oder false
+  61:17 definition: jul-core-lib:/core-lib.jul:30:1
   61:17 completion: n=170 log,myFunction,myList
   61:17 signatureHelp: kein
 
@@ -2904,7 +2904,7 @@ symbols
   x kind=13 14:22
     keine
 semanticTokens
-  1: 1+7 variable(declaration,readonly,stream) 11+9 function(defaultLibrary,impure) 21+7 parameter(readonly) 36+5 parameter(readonly) 44+11 variable(defaultLibrary,readonly)
+  1: 1+7 variable(declaration,readonly,stream) 11+9 function(defaultLibrary,impure) 21+17 parameter(readonly) 46+5 parameter(readonly) 54+11 variable(defaultLibrary,readonly)
   2: 1+7 variable(readonly,stream) 9+9 function(defaultLibrary,impure)
   3: 3+1 parameter(declaration,readonly)
   4: 3+7 variable(readonly) 11+3 variable(readonly) 25+1 parameter(readonly)
@@ -2917,12 +2917,12 @@ semanticTokens
   15: 1+9 variable(readonly,stream) 11+11 variable(readonly) 29+7 variable(readonly) 37+3 variable(readonly)
   17: 1+7 variable(readonly,stream) 9+8 function(defaultLibrary,impure)
   18: 1+8 variable(readonly,stream) 10+8 function(defaultLibrary,impure)
-  1:28 hover: ```jul Float ```
-  1:28 definition: kein
-  1:28 completion: n=158 source$,mapped1$,mapped2$
-  1:28 signatureHelp: kein
+  1:33 hover: ```jul Float ```
+  1:33 definition: kein
+  1:33 completion: n=158 source$,mapped1$,mapped2$
+  1:33 signatureHelp: kein
   2:10 hover: ```jul ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Empty ) ...
-  2:10 definition: jul-core-lib:/core-lib.jul:740:1
+  2:10 definition: jul-core-lib:/core-lib.jul:739:1
   2:10 completion: n=13 TypeOf,Is,equal
   2:10 signatureHelp: ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Empty ) ~> Empt... param=1
   3:4 hover: ```jul Or(0 PositiveInteger) ```
@@ -2966,11 +2966,11 @@ semanticTokens
   15:31 completion: n=158 source$,mapped1$,mapped2$
   15:31 signatureHelp: kein
   17:10 hover: ```jul (stream$: Stream(Any)) ~> Empty ``` Beendet den Stream.
-  17:10 definition: jul-core-lib:/core-lib.jul:735:1
+  17:10 definition: jul-core-lib:/core-lib.jul:734:1
   17:10 completion: n=13 TypeOf,Is,equal
   17:10 signatureHelp: (stream$: Stream(Any)) ~> Empty param=0
   18:10 hover: ```jul (stream$: Stream(Any)) ~> Empty ``` Beendet den Stream.
-  18:10 definition: jul-core-lib:/core-lib.jul:735:1
+  18:10 definition: jul-core-lib:/core-lib.jul:734:1
   18:10 completion: n=13 TypeOf,Is,equal
   18:10 signatureHelp: (stream$: Stream(Any)) ~> Empty param=0
 
@@ -3136,7 +3136,7 @@ semanticTokens
   1:11 completion: n=160 minutesPerDay,MinuteOfDay,TimeOfDay
   1:11 signatureHelp: kein
   3:28 hover: ```jul (value: Integer) -> TypeOf(GreaterInteger(-1)) ``` Die ganzen Zahlen größer als value.
-  3:28 definition: jul-core-lib:/core-lib.jul:45:1
+  3:28 definition: jul-core-lib:/core-lib.jul:44:1
   3:28 completion: n=160 minutesPerDay,MinuteOfDay,TimeOfDay
   3:28 signatureHelp: (value: Integer) -> TypeOf(GreaterInteger(-1)) param=0
   4:7 hover: ```jul TypeOf([ hours: Integer minutes: Integer ]) ```
@@ -3160,7 +3160,7 @@ semanticTokens
   9:27 completion: n=162 minutesPerDay,MinuteOfDay,TimeOfDay
   9:27 signatureHelp: kein
   10:17 hover: ```jul (...operands: [Integer NonZeroInteger]) -> Integer ``` Liefert den Rest, wenn der erste Wert ...
-  10:17 definition: jul-core-lib:/core-lib.jul:258:1
+  10:17 definition: jul-core-lib:/core-lib.jul:257:1
   10:17 completion: n=162 minutesPerDay,MinuteOfDay,TimeOfDay
   10:17 signatureHelp: (...operands: [Integer NonZeroInteger]) -> Integer param=0
   11:2 hover: ```jul [ hours: Integer minutes: Integer ] ```
@@ -3188,7 +3188,7 @@ semanticTokens
   16:27 completion: n=161 minutesPerDay,MinuteOfDay,TimeOfDay
   16:27 signatureHelp: kein
   19:34 hover: ```jul TypeOf(Integer) ``` Ganzzahl beliebiger Größe
-  19:34 definition: jul-core-lib:/core-lib.jul:38:1
+  19:34 definition: jul-core-lib:/core-lib.jul:37:1
   19:34 completion: n=163 minutesPerDay,MinuteOfDay,TimeOfDay
   19:34 signatureHelp: kein
   21:30 hover: ```jul Integer ```
@@ -3216,11 +3216,11 @@ semanticTokens
   4: 1+3 variable(declaration,readonly) 7+11 function 19+10 function 30+11 parameter(readonly) 49+7 parameter(readonly)
   5: 1+3 function(impure) 8+3 variable(readonly) 12+5 property(readonly) 21+3 variable(readonly) 25+7 property(readonly)
   1:31 hover: ```jul ( path: Text ValueType: Type ) ~> [ minutesPerDay: 1440 MinuteOfDay: TypeOf(And(GreaterIntege...
-  1:31 definition: jul-core-lib:/core-lib.jul:897:1
+  1:31 definition: jul-core-lib:/core-lib.jul:896:1
   1:31 completion: n=158 addMinutes,toTimeOfDay,log
   1:31 signatureHelp: ( path: Text ValueType: Type ) ~> [ minutesPerDay: 1440 MinuteOfDay: TypeOf(And(GreaterInteger(-1) L... param=0
-  2:11 hover: ```jul [write: (...args: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erlau...
-  2:11 definition: jul-core-lib:/core-lib.jul:939:1
+  2:11 hover: ```jul [write: (...values: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erl...
+  2:11 definition: jul-core-lib:/core-lib.jul:938:1
   2:11 completion: n=158 addMinutes,toTimeOfDay,log
   2:11 signatureHelp: kein
   4:32 hover: ```jul Integer ```
@@ -3274,7 +3274,7 @@ semanticTokens
   4:74 completion: n=158 addMinutes,MinuteOfDay,toMinuteOfDay
   4:74 signatureHelp: (minuteOfDay: Integer) -> TimeOfDay param=0
   7:7 hover: ```jul ( name: Text callback: Any settings: Or( Empty [ cases?: PositiveInteger maxListLength?: Posi...
-  7:7 definition: jul-core-lib:/core-lib.jul:1017:1
+  7:7 definition: jul-core-lib:/core-lib.jul:1016:1
   7:7 completion: n=158 addMinutes,MinuteOfDay,toMinuteOfDay
   7:7 signatureHelp: ( name: Text callback: Any settings: Or( Empty [ cases?: PositiveInteger maxListLength?: PositiveInt... param=0
   8:21 hover: ```jul Text ```
@@ -3282,11 +3282,11 @@ semanticTokens
   8:21 completion: n=158 addMinutes,MinuteOfDay,toMinuteOfDay
   8:21 signatureHelp: kein
   9:58 hover: ```jul (...values: [Any Any]) -> Boolean ``` Liefert true, wenn die beiden Werte gleich sind. Listen...
-  9:58 definition: jul-core-lib:/core-lib.jul:197:1
+  9:58 definition: jul-core-lib:/core-lib.jul:196:1
   9:58 completion: n=159 addMinutes,MinuteOfDay,toMinuteOfDay
   9:58 signatureHelp: (...values: [Any Any]) -> Boolean param=0
   10:8 hover: Wie oft callback läuft. Gibt es höchstens so viele Werte, läuft er mit jedem genau einmal.
-  10:8 definition: jul-core-lib:/core-lib.jul:1027:5
+  10:8 definition: jul-core-lib:/core-lib.jul:1026:5
   10:8 completion: n=158 addMinutes,MinuteOfDay,toMinuteOfDay
   10:8 signatureHelp: kein
   11:1 hover: ```jul ( name: Text callback: Any settings: Or( Empty [ cases?: PositiveInteger maxListLength?: Posi...
@@ -3294,7 +3294,7 @@ semanticTokens
   11:1 completion: n=158 addMinutes,MinuteOfDay,toMinuteOfDay
   11:1 signatureHelp: ( name: Text callback: Any settings: Or( Empty [ cases?: PositiveInteger maxListLength?: PositiveInt... param=2
   12:7 hover: ```jul ( name: Text callback: Any settings: Or( Empty [ cases?: PositiveInteger maxListLength?: Posi...
-  12:7 definition: jul-core-lib:/core-lib.jul:1017:1
+  12:7 definition: jul-core-lib:/core-lib.jul:1016:1
   12:7 completion: n=158 addMinutes,MinuteOfDay,toMinuteOfDay
   12:7 signatureHelp: ( name: Text callback: Any settings: Or( Empty [ cases?: PositiveInteger maxListLength?: PositiveInt... param=0
   13:21 hover: ```jul Text ```
@@ -3310,7 +3310,7 @@ semanticTokens
   15:17 completion: n=161 addMinutes,MinuteOfDay,toMinuteOfDay
   15:17 signatureHelp: ( minuteOfDay: Integer minutes: Integer ) -> Integer param=0
   16:40 hover: ```jul (...values: [Integer Integer]) -> Boolean ``` Liefert true, wenn der erste Wert größer als de...
-  16:40 definition: jul-core-lib:/core-lib.jul:273:1
+  16:40 definition: jul-core-lib:/core-lib.jul:272:1
   16:40 completion: n=161 addMinutes,MinuteOfDay,toMinuteOfDay
   16:40 signatureHelp: (...values: [Integer Integer]) -> Boolean param=0
   17:39 hover: ```jul ( minuteOfDay: Integer minutes: Integer ) -> Integer ``` Über Mitternacht hinaus geht es am n...
@@ -3586,11 +3586,11 @@ semanticTokens
   42:11 definition: kein
   42:11 completion: n=209 testEmpty1,testEmpty2,testEmpty3
   42:11 signatureHelp: kein
-  50:11 hover: ```jul (...ChoiceTypes: List(Type)) -> TypeOf(Or(4 5)) ``` UnionType
+  50:11 hover: ```jul (...ChoiceTypes: List(Type)) -> TypeOf(Or(4 5)) ``` Vereinigung von Typen
   50:11 definition: jul-core-lib:/core-lib.jul:15:1
   50:11 completion: n=209 testEmpty1,testEmpty2,testEmpty3
   50:11 signatureHelp: (...ChoiceTypes: List(Type)) -> TypeOf(Or(4 5)) param=0
-  58:12 hover: ```jul (...ChoiceTypes: List(Type)) -> TypeOf(Never) ``` IntersectionType
+  58:12 hover: ```jul (...ChoiceTypes: List(Type)) -> TypeOf(Never) ``` Schnitt von Typen
   58:12 definition: jul-core-lib:/core-lib.jul:13:1
   58:12 completion: n=209 testEmpty1,testEmpty2,testEmpty3
   58:12 signatureHelp: (...ChoiceTypes: List(Type)) -> TypeOf(Never) param=0
@@ -3606,16 +3606,16 @@ semanticTokens
   72:4 definition: kein
   72:4 completion: n=209 testEmpty1,testEmpty2,testEmpty3
   72:4 signatureHelp: kein
-  78:14 hover: ```jul (T: Type) -> TypeOf(Not(true)) ``` ComplementType
+  78:14 hover: ```jul (T: Type) -> TypeOf(Not(true)) ``` Komplement eines Typs
   78:14 definition: jul-core-lib:/core-lib.jul:17:1
   78:14 completion: n=209 testEmpty1,testEmpty2,testEmpty3
   78:14 signatureHelp: (T: Type) -> TypeOf(Not(true)) param=0
-  83:29 hover: ```jul ( Minuend: Type Subtrahend: Type ) -> TypeOf(false) ``` SubtractionType Set difference: Minue...
-  83:29 definition: jul-core-lib:/core-lib.jul:20:1
+  83:29 hover: ```jul ( Minuend: Type Subtrahend: Type ) -> TypeOf(false) ``` Differenzmenge: Minuend ohne Subtrahe...
+  83:29 definition: jul-core-lib:/core-lib.jul:19:1
   83:29 completion: n=21 List,And,Or
   83:29 signatureHelp: ( Minuend: Type Subtrahend: Type ) -> TypeOf(false) param=1
   89:19 hover: ```jul TypeOf(Float) ``` 64 bit floating point number, immer endlich: nie NaN oder ±Infinity Erlaubt...
-  89:19 definition: jul-core-lib:/core-lib.jul:35:1
+  89:19 definition: jul-core-lib:/core-lib.jul:34:1
   89:19 completion: n=209 testEmpty1,testEmpty2,testEmpty3
   89:19 signatureHelp: kein
   97:14 hover: ```jul (ElementType: Type) -> TypeOf(List(Text)) ``` Datenstruktur mit 1 oder mehr Elementen vom Typ...
@@ -3639,11 +3639,11 @@ semanticTokens
   118:26 completion: n=209 testEmpty1,testEmpty2,testEmpty3
   118:26 signatureHelp: kein
   126:23 hover: ```jul (ElementType: Type) -> TypeOf(Dictionary(Text)) ``` Datenstruktur mit 1 oder mehr Feldern, de...
-  126:23 definition: jul-core-lib:/core-lib.jul:94:1
+  126:23 definition: jul-core-lib:/core-lib.jul:93:1
   126:23 completion: n=209 testEmpty1,testEmpty2,testEmpty3
   126:23 signatureHelp: (ElementType: Type) -> TypeOf(Dictionary(Text)) param=0
   134:10 hover: ```jul (...operands: [Rational Rational]) -> Rational ``` Der erste Wert minus der zweite
-  134:10 definition: jul-core-lib:/core-lib.jul:227:1
+  134:10 definition: jul-core-lib:/core-lib.jul:226:1
   134:10 completion: n=53 List,And,Or
   134:10 signatureHelp: (...operands: [Rational Rational]) -> Rational param=0
 
@@ -3735,8 +3735,8 @@ semanticTokens
   36: 5+1 property(declaration,readonly) 11+1 property(declaration,readonly)
   37: 3+1 parameter(declaration,readonly) 5+1 parameter(declaration,readonly) 11+3 function(impure) 15+1 parameter(readonly)
   38: 3+1 parameter(declaration,readonly) 5+1 parameter(declaration,readonly)
-  1:11 hover: ```jul [write: (...args: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erlau...
-  1:11 definition: jul-core-lib:/core-lib.jul:939:1
+  1:11 hover: ```jul [write: (...values: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erl...
+  1:11 definition: jul-core-lib:/core-lib.jul:938:1
   1:11 completion: n=164 log,BlubType,typeFnShort
   1:11 signatureHelp: kein
   3:8 hover: ```jul (ElementType: Type) -> TypeOf(List(Text)) ``` Datenstruktur mit 1 oder mehr Elementen vom Typ...
@@ -3813,8 +3813,8 @@ semanticTokens
   9: 3+1 parameter(declaration,readonly) 6+4 type(defaultLibrary)
   10: 3+3 function(impure) 7+1 parameter(readonly)
   11: 3+1 parameter(readonly)
-  1:11 hover: ```jul [write: (...args: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erlau...
-  1:11 definition: jul-core-lib:/core-lib.jul:939:1
+  1:11 hover: ```jul [write: (...values: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erl...
+  1:11 definition: jul-core-lib:/core-lib.jul:938:1
   1:11 completion: n=156 log,someVar,true
   1:11 signatureHelp: kein
   2:7 hover: ```jul 32 ```
@@ -3833,22 +3833,22 @@ semanticTokens
   6:7 definition: kein
   6:7 completion: n=156 log,someVar,true
   6:7 signatureHelp: kein
-  7:14 hover: ```jul (...args: List(Rational)) -> GreaterInteger(33) ``` Liefert die Summe der args.
-  7:14 definition: jul-core-lib:/core-lib.jul:216:1
+  7:14 hover: ```jul (...operands: List(Rational)) -> GreaterInteger(33) ``` Liefert die Summe der operands.
+  7:14 definition: jul-core-lib:/core-lib.jul:215:1
   7:14 completion: n=156 log,someVar,true
-  7:14 signatureHelp: (...args: List(Rational)) -> GreaterInteger(33) param=0
+  7:14 signatureHelp: (...operands: List(Rational)) -> GreaterInteger(33) param=0
   8:19 hover: kein
   8:19 definition: kein
   8:19 completion: n=158 log,someVar,first
   8:19 signatureHelp: kein
-  9:7 hover: ```jul TypeOf(Text) ``` sequence of characters (String)
-  9:7 definition: jul-core-lib:/core-lib.jul:70:1
+  9:7 hover: ```jul TypeOf(Text) ``` Folge von Zeichen (String)
+  9:7 definition: jul-core-lib:/core-lib.jul:69:1
   9:7 completion: n=157 log,someVar,a
   9:7 signatureHelp: kein
-  10:5 hover: ```jul (...args: Or(Empty List(Any))) ~> Empty ```
+  10:5 hover: ```jul (...values: Or(Empty List(Any))) ~> Empty ```
   10:5 definition: type-switch.jul:1:1
   10:5 completion: n=157 log,someVar,a
-  10:5 signatureHelp: (...args: Or(Empty List(Any))) ~> Empty param=0
+  10:5 signatureHelp: (...values: Or(Empty List(Any))) ~> Empty param=0
   11:2 hover: kein
   11:2 definition: kein
   11:2 completion: n=157 log,someVar,a
@@ -3943,8 +3943,8 @@ semanticTokens
   59: 3+3 function(defaultLibrary) 7+9 parameter(readonly) 17+1 variable(readonly) 19+4 variable(readonly) 25+4 typeConstructor(defaultLibrary) 30+4 type(defaultLibrary) 36+1 variable(readonly) 38+6 variable(readonly)
   62: 1+4 function(declaration) 9+3 parameter(declaration,readonly) 14+7 type(defaultLibrary)
   63: 2+5 function(defaultLibrary) 8+6 function(defaultLibrary) 15+3 parameter(readonly)
-  5:11 hover: ```jul TypeOf(Text) ``` sequence of characters (String)
-  5:11 definition: jul-core-lib:/core-lib.jul:70:1
+  5:11 hover: ```jul TypeOf(Text) ``` Folge von Zeichen (String)
+  5:11 definition: jul-core-lib:/core-lib.jul:69:1
   5:11 completion: n=161 myVar,myVarIsText,Article
   5:11 signatureHelp: kein
   10:5 hover: ```jul 4 ```
@@ -3955,8 +3955,8 @@ semanticTokens
   12:38 definition: kein
   12:38 completion: n=161 myVar,myVarIsText,Article
   12:38 signatureHelp: kein
-  15:18 hover: ```jul TypeOf(Text) ``` sequence of characters (String)
-  15:18 definition: jul-core-lib:/core-lib.jul:70:1
+  15:18 hover: ```jul TypeOf(Text) ``` Folge von Zeichen (String)
+  15:18 definition: jul-core-lib:/core-lib.jul:69:1
   15:18 completion: n=161 myVar,myVarIsText,Article
   15:18 signatureHelp: TypeOf(Text) param=0
   19:6 hover: ```jul Text ```
@@ -4034,22 +4034,22 @@ symbols
     keine
 semanticTokens
   2: 1+3 function(declaration,impure) 7+9 variable(defaultLibrary,readonly) 17+5 property(readonly)
-  3: 1+8 variable(declaration,readonly,stream) 12+9 function(defaultLibrary,impure) 22+7 parameter(readonly) 38+5 parameter(readonly) 49+5 parameter(readonly) 57+11 variable(defaultLibrary,readonly)
+  3: 1+8 variable(declaration,readonly,stream) 12+9 function(defaultLibrary,impure) 22+17 parameter(readonly) 48+5 parameter(readonly) 59+5 parameter(readonly) 67+11 variable(defaultLibrary,readonly)
   4: 1+8 variable(readonly,stream) 10+9 function(defaultLibrary,impure)
   5: 3+5 parameter(declaration,readonly)
   6: 3+3 function(impure) 7+5 parameter(readonly)
   7: 3+1 variable(declaration,readonly) 7+5 function(defaultLibrary,impure)
   8: 32+5 parameter(readonly)
-  2:11 hover: ```jul [write: (...args: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erlau...
-  2:11 definition: jul-core-lib:/core-lib.jul:939:1
+  2:11 hover: ```jul [write: (...values: Or(Empty List(Any))) ~> Empty] ``` Die echte Ausgabe. Nur im Einstieg erl...
+  2:11 definition: jul-core-lib:/core-lib.jul:938:1
   2:11 completion: n=156 log,counter$,true
   2:11 signatureHelp: kein
-  3:35 hover: ```jul Float ```
-  3:35 definition: kein
-  3:35 completion: n=156 log,counter$,true
-  3:35 signatureHelp: kein
+  3:40 hover: kein
+  3:40 definition: kein
+  3:40 completion: n=156 log,counter$,true
+  3:40 signatureHelp: kein
   4:10 hover: ```jul ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Empty ) ...
-  4:10 definition: jul-core-lib:/core-lib.jul:740:1
+  4:10 definition: jul-core-lib:/core-lib.jul:739:1
   4:10 completion: n=13 TypeOf,Is,equal
   4:10 signatureHelp: ( stream$: Stream(Or(0 PositiveInteger)) listener: (value: Or(0 PositiveInteger)) :> Empty ) ~> Empt... param=1
   5:6 hover: ```jul Or(0 PositiveInteger) ```
@@ -4061,7 +4061,7 @@ semanticTokens
   6:7 completion: n=157 log,counter$,value
   6:7 signatureHelp: kein
   7:8 hover: ```jul (js: Text) ~> Any ``` Führt den gegebenen Text als JavaScript aus und liefert dessen Rückgabe...
-  7:8 definition: jul-core-lib:/core-lib.jul:989:1
+  7:8 definition: jul-core-lib:/core-lib.jul:988:1
   7:8 completion: n=157 log,counter$,value
   7:8 signatureHelp: (js: Text) ~> Any param=0
   8:19 hover: ```jul Text ```
@@ -4108,7 +4108,7 @@ symbols
       keine
     fixedText kind=13 20:4
       keine
-    textStream kind=13 21:4
+    text$ kind=13 21:4
       keine
     value kind=13 23:6
       keine
@@ -4151,8 +4151,8 @@ semanticTokens
   17: 2+6 parameter(declaration,readonly) 10+6 typeConstructor(defaultLibrary) 17+3 type(defaultLibrary)
   19: 2+4 parameter(readonly)
   20: 4+9 parameter(declaration,readonly) 15+4 type(defaultLibrary) 24+7 parameter(readonly) 32+7 function(impure) 40+9 parameter(readonly)
-  21: 4+10 parameter(declaration,readonly) 16+6 typeConstructor(defaultLibrary) 23+4 type(defaultLibrary)
-  22: 4+10 parameter(readonly) 15+10 function(defaultLibrary,impure) 26+6 parameter(readonly) 34+9 function(defaultLibrary,impure)
+  21: 4+5 parameter(declaration,readonly) 11+6 typeConstructor(defaultLibrary) 18+4 type(defaultLibrary)
+  22: 4+5 parameter(readonly) 10+10 function(defaultLibrary,impure) 21+6 parameter(readonly) 29+9 function(defaultLibrary,impure)
   23: 6+5 parameter(declaration,readonly) 16+7 parameter(readonly) 24+7 function(impure) 32+5 parameter(readonly)
   30: 1+8 function(declaration,impure)
   31: 2+5 parameter(declaration,readonly) 9+2 typeConstructor(defaultLibrary) 12+4 type(defaultLibrary) 17+6 typeConstructor(defaultLibrary) 24+4 type(defaultLibrary)
@@ -4170,7 +4170,7 @@ semanticTokens
   59: 2+6 variable(readonly) 9+9 function(impure)
   60: 2+6 variable(readonly) 9+6 property(readonly)
   62: 1+11 function(impure) 23+7 function(impure)
-  64: 3+8 variable(declaration,readonly,stream) 14+9 function(defaultLibrary,impure) 24+7 parameter(readonly) 40+5 parameter(readonly) 48+11 variable(defaultLibrary,readonly)
+  64: 3+8 variable(declaration,readonly,stream) 14+9 function(defaultLibrary,impure) 24+17 parameter(readonly) 50+5 parameter(readonly) 58+11 variable(defaultLibrary,readonly)
   65: 3+7 variable(declaration,readonly,stream) 13+8 function(impure)
   67: 4+8 variable(readonly,stream) 13+4 function(defaultLibrary,impure)
   68: 6+5 parameter(declaration,readonly) 64+5 parameter(readonly)
@@ -4197,18 +4197,18 @@ semanticTokens
   10:12 definition: ui/dialog/dom.ts:1:1
   10:12 completion: n=3 dom.ts,jul-config.yaml,out
   10:12 signatureHelp: kein
-  16:15 hover: ```jul TypeOf(Text) ``` sequence of characters (String)
-  16:15 definition: jul-core-lib:/core-lib.jul:70:1
+  16:15 hover: ```jul TypeOf(Text) ``` Folge von Zeichen (String)
+  16:15 definition: jul-core-lib:/core-lib.jul:69:1
   16:15 completion: n=167 appendHtml,elementById,findElement
   16:15 signatureHelp: kein
   19:4 hover: ```jul Or(Text Stream(Text)) ```
   19:4 definition: ui/dialog/dialog.jul:16:2
   19:4 completion: n=167 appendHtml,elementById,findElement
   19:4 signatureHelp: kein
-  22:22 hover: ```jul ( source$: Stream(Any) notifier$: Stream(Any) ) ~> FiniteStream(Text) ``` Liefert die Werte v...
-  22:22 definition: jul-core-lib:/core-lib.jul:882:1
-  22:22 completion: n=21 findElement,onClick,onDialogClose
-  22:22 signatureHelp: ( source$: Stream(Any) notifier$: Stream(Any) ) ~> FiniteStream(Text) param=1
+  22:20 hover: ```jul ( source$: Stream(Any) notifier$: Stream(Any) ) ~> FiniteStream(Text) ``` Liefert die Werte v...
+  22:20 definition: jul-core-lib:/core-lib.jul:881:1
+  22:20 completion: n=21 findElement,onClick,onDialogClose
+  22:20 signatureHelp: ( source$: Stream(Any) notifier$: Stream(Any) ) ~> FiniteStream(Text) param=1
   30:7 hover: ```jul ( title: Or(Text Stream(Text)) question: Or(Text Stream(Text)) ) ~> FiniteStream(Or(Empty §ok...
   30:7 definition: ui/dialog/dialog.jul:30:1
   30:7 completion: n=164 appendHtml,elementById,findElement
@@ -4262,7 +4262,7 @@ semanticTokens
   68:37 completion: n=167 appendHtml,elementById,findElement
   68:37 signatureHelp: kein
   71:11 hover: ```jul ( stream$: Stream(Or(Empty §ok§ §cancel§)) listener: (value: Or(Empty §ok§ §cancel§)) :> Empt...
-  71:11 definition: jul-core-lib:/core-lib.jul:740:1
+  71:11 definition: jul-core-lib:/core-lib.jul:739:1
   71:11 completion: n=20 findElement,onClick,onDialogClose
   71:11 signatureHelp: ( stream$: Stream(Or(Empty §ok§ §cancel§)) listener: (value: Or(Empty §ok§ §cancel§)) :> Empty ) ~> ... param=1
   74:18 hover: ```jul Type ```
@@ -4428,7 +4428,7 @@ semanticTokens
   43:2 completion: n=172 elementById,integerValue,isChecked
   43:2 signatureHelp: kein
   45:9 hover: ```jul ( stream$: Stream([ name: Text age: Or(Empty Integer) ]) listener: ( value: [ name: Text age:...
-  45:9 definition: jul-core-lib:/core-lib.jul:740:1
+  45:9 definition: jul-core-lib:/core-lib.jul:739:1
   45:9 completion: n=20 integerValue,isChecked,onInput
   45:9 signatureHelp: ( stream$: Stream([ name: Text age: Or(Empty Integer) ]) listener: ( value: [ name: Text age: Or(Emp... param=1
   47:1 hover: ```jul ( stream$: Stream(Any) listener: (value: Any) :> Empty ) ```
@@ -4747,7 +4747,7 @@ semanticTokens
   35:14 completion: n=171 boardSize,cellCount,Color
   35:14 signatureHelp: kein
   40:16 hover: ```jul (...operands: [Rational Rational]) -> And(GreaterInteger(-1) LessInteger(1024)) ``` Der erste...
-  40:16 definition: jul-core-lib:/core-lib.jul:227:1
+  40:16 definition: jul-core-lib:/core-lib.jul:226:1
   40:16 completion: n=171 boardSize,cellCount,Color
   40:16 signatureHelp: (...operands: [Rational Rational]) -> And(GreaterInteger(-1) LessInteger(1024)) param=0
   44:2 hover: ```jul [ And(GreaterInteger(-32) LessInteger(993)) GreaterInteger(32) And(GreaterInteger(-1) LessInt...
@@ -4770,10 +4770,10 @@ semanticTokens
   62:9 definition: ui/pixel-board/board-logic.jul:62:6
   62:9 completion: n=177 boardSize,cellCount,Color
   62:9 signatureHelp: kein
-  66:4 hover: ```jul (...args: List(Boolean)) ```
+  66:4 hover: ```jul (...values: List(Boolean)) ```
   66:4 definition: kein
   66:4 completion: n=177 boardSize,cellCount,Color
-  66:4 signatureHelp: (...args: List(Boolean)) -> Boolean param=0
+  66:4 signatureHelp: (...values: List(Boolean)) -> Boolean param=0
   70:3 hover: ```jul ( values: Or(Empty List(Any)) AccumulatorType: Type initialValue: Any callback: ( accumulator...
   70:3 definition: kein
   70:3 completion: n=174 boardSize,cellCount,Color
@@ -4947,7 +4947,7 @@ semanticTokens
   12:8 completion: n=163 Action,applyDelta,Board
   12:8 signatureHelp: kein
   15:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  15:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  15:3 definition: jul-core-lib:/core-lib.jul:1005:1
   15:3 completion: n=160 Action,applyDelta,Board
   15:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   17:4 hover: ```jul () ```
@@ -4959,7 +4959,7 @@ semanticTokens
   19:42 completion: n=161 Action,applyDelta,Board
   19:42 signatureHelp: kein
   22:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  22:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  22:3 definition: jul-core-lib:/core-lib.jul:1005:1
   22:3 completion: n=160 Action,applyDelta,Board
   22:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   24:4 hover: ```jul () ```
@@ -4971,7 +4971,7 @@ semanticTokens
   26:22 completion: n=161 Action,applyDelta,Board
   26:22 signatureHelp: kein
   29:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  29:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  29:3 definition: jul-core-lib:/core-lib.jul:1005:1
   29:3 completion: n=160 Action,applyDelta,Board
   29:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   31:4 hover: ```jul () ```
@@ -4991,7 +4991,7 @@ semanticTokens
   38:42 completion: n=162 Action,applyDelta,Board
   38:42 signatureHelp: kein
   41:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  41:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  41:3 definition: jul-core-lib:/core-lib.jul:1005:1
   41:3 completion: n=160 Action,applyDelta,Board
   41:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   43:4 hover: ```jul () ```
@@ -5211,7 +5211,7 @@ semanticTokens
   32:6 completion: n=179 addButton,addCell,connect
   32:6 signatureHelp: kein
   35:49 hover: ```jul ( stream$: Stream(Boolean) listener: (value: Boolean) :> Empty ) ~> Empty ``` Ruft listener m...
-  35:49 definition: jul-core-lib:/core-lib.jul:740:1
+  35:49 definition: jul-core-lib:/core-lib.jul:739:1
   35:49 completion: n=15 setColor,setPressed,TypeOf
   35:49 signatureHelp: ( stream$: Stream(Boolean) listener: (value: Boolean) :> Empty ) ~> Empty param=1
   41:14 hover: ```jul And(PositiveInteger Not(GreaterInteger(Or(0 LengthOf(List(Color)))))) ```
@@ -5231,7 +5231,7 @@ semanticTokens
   54:17 completion: n=179 addButton,addCell,connect
   54:17 signatureHelp: kein
   60:10 hover: ```jul ( stream$: Stream(Or(Empty Message)) listener: (value: Or(Empty Message)) :> Empty ) ~> Empty...
-  60:10 definition: jul-core-lib:/core-lib.jul:740:1
+  60:10 definition: jul-core-lib:/core-lib.jul:739:1
   60:10 completion: n=15 setColor,setPressed,TypeOf
   60:10 signatureHelp: ( stream$: Stream(Or(Empty Message)) listener: (value: Or(Empty Message)) :> Empty ) ~> Empty param=1
   63:7 hover: kein
@@ -5263,7 +5263,7 @@ semanticTokens
   82:40 completion: n=178 addButton,addCell,connect
   82:40 signatureHelp: ( id: Text text: Text ) ~> Empty param=0
   86:14 hover: ```jul (json: Text) -> Or(JsonValue Error) ``` Liefert Error, wenn das gegebene json kein valides JS...
-  86:14 definition: jul-core-lib:/core-lib.jul:314:1
+  86:14 definition: jul-core-lib:/core-lib.jul:313:1
   86:14 completion: n=179 addButton,addCell,connect
   86:14 signatureHelp: (json: Text) -> Or(JsonValue Error) param=0
   89:6 hover: kein
@@ -5400,7 +5400,7 @@ semanticTokens
   13:8 definition: ui/pixel-board/node/main.jul:13:1
   13:8 completion: n=170 broadcast,startServer,Action
   13:8 signatureHelp: kein
-  15:11 hover: ```jul (...ChoiceTypes: List(Type)) -> TypeOf(Or(Empty Delta)) ``` UnionType
+  15:11 hover: ```jul (...ChoiceTypes: List(Type)) -> TypeOf(Or(Empty Delta)) ``` Vereinigung von Typen
   15:11 definition: jul-core-lib:/core-lib.jul:15:1
   15:11 completion: n=170 broadcast,startServer,Action
   15:11 signatureHelp: (...ChoiceTypes: List(Type)) -> TypeOf(Or(Empty Delta)) param=0
@@ -5425,7 +5425,7 @@ semanticTokens
   26:20 completion: n=174 broadcast,startServer,Action
   26:20 signatureHelp: kein
   31:43 hover: ```jul ( ValueType: Type initialValue: Or(Empty Action) ) ~> [ value$: Stream(Or(Empty Action)) push...
-  31:43 definition: jul-core-lib:/core-lib.jul:753:1
+  31:43 definition: jul-core-lib:/core-lib.jul:752:1
   31:43 completion: n=170 broadcast,startServer,Action
   31:43 signatureHelp: ( ValueType: Type initialValue: Or(Empty Action) ) ~> [ value$: Stream(Or(Empty Action)) push: (valu... param=0
   34:23 hover: ```jul [ board: Board delta: Or(Empty Delta) ] ```
@@ -5473,17 +5473,17 @@ symbols
     keine
 semanticTokens
   1: 2+10 function(declaration,impure)
-  4: 1+9 function(defaultLibrary,impure) 11+7 parameter(readonly) 27+5 parameter(readonly) 35+11 variable(defaultLibrary,readonly) 48+9 function(defaultLibrary,impure)
+  4: 1+9 function(defaultLibrary,impure) 11+17 parameter(readonly) 37+5 parameter(readonly) 45+11 variable(defaultLibrary,readonly) 58+9 function(defaultLibrary,impure)
   5: 3+5 parameter(declaration,readonly)
   6: 3+10 function(impure) 33+5 parameter(readonly)
-  1:17 hover: ```jul ( path: Text ValueType: Type ) ~> [addMessage: (message: Text) ~> Empty] ``` Supported file t...
-  1:17 definition: jul-core-lib:/core-lib.jul:897:1
+  1:17 hover: ```jul ( path: Text ValueType: Type ) ~> [addMessage: (message: Text) ~> Empty] ``` Unterstützte Dat...
+  1:17 definition: jul-core-lib:/core-lib.jul:896:1
   1:17 completion: n=155 addMessage,true,false
   1:17 signatureHelp: ( path: Text ValueType: Type ) ~> [addMessage: (message: Text) ~> Empty] param=0
-  4:29 hover: ```jul [ currentDate: () ~> Date currentTimeZone: () ~> Text startTimer: ( delayMs: Float repeats: B...
-  4:29 definition: kein
-  4:29 completion: n=155 addMessage,true,false
-  4:29 signatureHelp: kein
+  4:34 hover: ```jul Float ```
+  4:34 definition: kein
+  4:34 completion: n=155 addMessage,true,false
+  4:34 signatureHelp: kein
   5:6 hover: ```jul Or(0 PositiveInteger) ```
   5:6 definition: ui/preserve-dom/main.jul:5:3
   5:6 completion: n=156 addMessage,value,true
@@ -6071,7 +6071,7 @@ semanticTokens
   161: 6+5 variable(readonly)
   162: 4+4 property(declaration,readonly) 18+4 property(declaration,readonly) 68+1 property(declaration,readonly) 76+1 property(declaration,readonly) 84+4 property(declaration,readonly) 94+5 property(declaration,readonly) 111+5 property(declaration,readonly) 119+9 variable(readonly)
   2:26 hover: ```jul ( path: Text ValueType: Type ) ~> [ ColorPart: TypeOf(And(GreaterInteger(-1) LessInteger(256)...
-  2:26 definition: jul-core-lib:/core-lib.jul:897:1
+  2:26 definition: jul-core-lib:/core-lib.jul:896:1
   2:26 completion: n=188 Button,Color,Frame
   2:26 signatureHelp: ( path: Text ValueType: Type ) ~> [ ColorPart: TypeOf(And(GreaterInteger(-1) LessInteger(256))) Colo... param=0
   8:4 hover: ```jul ( gameState: GameState action: Or(Empty Action) ) -> GameState ``` Der GameState nach einer A...
@@ -6087,13 +6087,13 @@ semanticTokens
   23:1 completion: n=0 
   23:1 signatureHelp: kein
   33:29 hover: ```jul (...operands: [Rational Rational]) -> And(GreaterInteger(-1) LessInteger(3)) ``` Der erste We...
-  33:29 definition: jul-core-lib:/core-lib.jul:227:1
+  33:29 definition: jul-core-lib:/core-lib.jul:226:1
   33:29 completion: n=190 Button,Color,Frame
   33:29 signatureHelp: (...operands: [Rational Rational]) -> And(GreaterInteger(-1) LessInteger(3)) param=0
-  41:21 hover: ```jul (...args: List(Rational)) -> Integer ``` Liefert die Summe der args.
-  41:21 definition: jul-core-lib:/core-lib.jul:216:1
+  41:21 hover: ```jul (...operands: List(Rational)) -> Integer ``` Liefert die Summe der operands.
+  41:21 definition: jul-core-lib:/core-lib.jul:215:1
   41:21 completion: n=192 Button,Color,Frame
-  41:21 signatureHelp: (...args: List(Rational)) -> Integer param=0
+  41:21 signatureHelp: (...operands: List(Rational)) -> Integer param=0
   51:6 hover: kein
   51:6 definition: kein
   51:6 completion: n=41 List,And,Or
@@ -6119,7 +6119,7 @@ semanticTokens
   86:31 completion: n=195 Button,Color,Frame
   86:31 signatureHelp: kein
   94:35 hover: ```jul TypeOf(Integer) ``` Ganzzahl beliebiger Größe
-  94:35 definition: jul-core-lib:/core-lib.jul:38:1
+  94:35 definition: jul-core-lib:/core-lib.jul:37:1
   94:35 completion: n=193 Button,Color,Frame
   94:35 signatureHelp: kein
   100:11 hover: kein
@@ -6154,10 +6154,10 @@ semanticTokens
   148:32 definition: ui/tic-tac-toe/native/game-view.jul:146:4
   148:32 completion: n=194 Button,Color,Frame
   148:32 signatureHelp: kein
-  154:3 hover: ```jul (...args: List(Boolean)) ```
+  154:3 hover: ```jul (...values: List(Boolean)) ```
   154:3 definition: kein
   154:3 completion: n=193 Button,Color,Frame
-  154:3 signatureHelp: (...args: List(Boolean)) -> Boolean param=0
+  154:3 signatureHelp: (...values: List(Boolean)) -> Boolean param=0
   160:53 hover: ```jul Integer ```
   160:53 definition: ../jul-libraries/window/window.jul:12:2
   160:53 completion: n=191 Button,Color,Frame
@@ -6300,7 +6300,7 @@ semanticTokens
   41:31 completion: n=38 List,And,Or
   41:31 signatureHelp: kein
   45:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  45:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  45:3 definition: jul-core-lib:/core-lib.jul:1005:1
   45:3 completion: n=158 click,createFrame,initialViewState
   45:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   48:29 hover: ```jul [ game: GameState rowIndex: Index columnIndex: Index ] ```
@@ -6387,7 +6387,7 @@ semanticTokens
   2:56 completion: n=19 Index,cellSize,cellDistance
   2:56 signatureHelp: kein
   5:30 hover: ```jul ( ValueType: Type initialValue: ViewState ) ~> [ value$: Stream(ViewState) push: (value: View...
-  5:30 definition: jul-core-lib:/core-lib.jul:753:1
+  5:30 definition: jul-core-lib:/core-lib.jul:752:1
   5:30 completion: n=165 closeWindow,drawFrame,openWindow
   5:30 signatureHelp: ( ValueType: Type initialValue: ViewState ) ~> [ value$: Stream(ViewState) push: (value: ViewState) ... param=0
   7:6 hover: ```jul ( title: Text width: PositiveInteger height: PositiveInteger onButtonPress: (button: Button) ...
@@ -6640,7 +6640,7 @@ semanticTokens
   122: 11+9 parameter(readonly)
   123: 4+10 type 19+4 function 24+9 parameter(readonly) 34+6 parameter(readonly) 41+8 property(readonly) 50+6 parameter(readonly) 57+11 property(readonly)
   124: 4+11 type 20+16 variable(readonly)
-  1:11 hover: ```jul (...ChoiceTypes: List(Type)) -> TypeOf(Or(§x§ §o§)) ``` UnionType
+  1:11 hover: ```jul (...ChoiceTypes: List(Type)) -> TypeOf(Or(§x§ §o§)) ``` Vereinigung von Typen
   1:11 definition: jul-core-lib:/core-lib.jul:15:1
   1:11 completion: n=171 Player,Cell,GameBoard
   1:11 signatureHelp: (...ChoiceTypes: List(Type)) -> TypeOf(Or(§x§ §o§)) param=0
@@ -6676,8 +6676,8 @@ semanticTokens
   49:8 definition: ui/tic-tac-toe/tic-tac-toe-logic.jul:49:1
   49:8 completion: n=171 Player,Cell,GameBoard
   49:8 signatureHelp: kein
-  54:8 hover: ```jul TypeOf(Boolean) ``` true or false
-  54:8 definition: jul-core-lib:/core-lib.jul:31:1
+  54:8 hover: ```jul TypeOf(Boolean) ``` true oder false
+  54:8 definition: jul-core-lib:/core-lib.jul:30:1
   54:8 completion: n=180 Player,Cell,GameBoard
   54:8 signatureHelp: kein
   59:28 hover: ```jul GreaterInteger(0) ```
@@ -6930,7 +6930,7 @@ semanticTokens
   10:19 completion: n=6 browser,jul-config.yaml,native
   10:19 signatureHelp: kein
   22:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  22:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  22:3 definition: jul-core-lib:/core-lib.jul:1005:1
   22:3 completion: n=162 allEqual,canPlay,checkWinner
   22:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   31:9 hover: kein
@@ -6974,7 +6974,7 @@ semanticTokens
   118:9 completion: n=38 List,And,Or
   118:9 signatureHelp: kein
   128:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  128:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  128:3 definition: jul-core-lib:/core-lib.jul:1005:1
   128:3 completion: n=162 allEqual,canPlay,checkWinner
   128:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   137:12 hover: ```jul §x§ ```
@@ -6994,7 +6994,7 @@ semanticTokens
   166:9 completion: n=38 List,And,Or
   166:9 signatureHelp: kein
   176:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  176:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  176:3 definition: jul-core-lib:/core-lib.jul:1005:1
   176:3 completion: n=162 allEqual,canPlay,checkWinner
   176:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   185:12 hover: ```jul §x§ ```
@@ -7002,11 +7002,11 @@ semanticTokens
   185:12 completion: n=164 allEqual,canPlay,checkWinner
   185:12 signatureHelp: kein
   195:5 hover: ```jul ( message: Text condition: Boolean ) -> Empty ``` Prüft, dass condition gilt, und wirft sonst...
-  195:5 definition: jul-core-lib:/core-lib.jul:1038:1
+  195:5 definition: jul-core-lib:/core-lib.jul:1037:1
   195:5 completion: n=162 allEqual,canPlay,checkWinner
   195:5 signatureHelp: ( message: Text condition: Boolean ) -> Empty param=0
   205:3 hover: ```jul ( name: Text callback: () :> Empty ) ~> Empty ``` Registriert einen Test, den `jul test` ausf...
-  205:3 definition: jul-core-lib:/core-lib.jul:1006:1
+  205:3 definition: jul-core-lib:/core-lib.jul:1005:1
   205:3 completion: n=162 allEqual,canPlay,checkWinner
   205:3 signatureHelp: ( name: Text callback: () :> Empty ) ~> Empty param=0
   214:4 hover: ```jul [[Cell Cell Cell] [Cell Cell Cell] [Cell Cell Cell]] ```

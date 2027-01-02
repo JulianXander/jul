@@ -92,7 +92,7 @@ log(callFlip(not argument = true) callFlip(flip argument = true))
 # Das Ergebnis gehört einer Liste, die schon freigegeben ist, wenn es ankommt.
 Select = (values: Or([] List(Any))) :> Any
 select = (f: Select number: Integer) => f([§§(number)§ §§(number)!§])
-log(select(lastElement two) select(length two))
+log(select(getLastElement two) select(length two))
 
 # Eine Schleife, in der jede Runde eine eigene Funktion entsteht
 adders = (n: Integer done: Or([] List(Operation))) :> Or([] List(Operation)) =>
@@ -202,7 +202,7 @@ many = range(1 two.multiply(500)).toDictionary((value) => §key §(value.modulo(
 log(many.toList().length() many.getField(§key 5§) many.getField(§key 699§) many.getField(§key 0§))
 Numbers = Dictionary(Integer)
 useDictionary = (numbers: Or([] Numbers)) =>
-	log(numbers.mapDictionary(double) numbers.mapDictionary((value key) => §§(key)§(value)§))
+	log(numbers.mapFields(double) numbers.mapFields((value key) => §§(key)§(value)§))
 	log(numbers.findField(isBig) numbers.findKey(isBig) numbers.findField(isHuge) numbers.findKey(isHuge))
 useDictionary([])
 useDictionary([c = one b = 3 a = 4])

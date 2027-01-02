@@ -39,7 +39,7 @@ const freshBuiltinNames = new Set([
 	'map',
 	'filter',
 	'filterMap',
-	'mapDictionary',
+	'mapFields',
 ]);
 
 export const copyingBuiltinNames = new Set([

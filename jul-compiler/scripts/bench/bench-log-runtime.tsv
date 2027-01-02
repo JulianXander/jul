@@ -4377,3 +4377,103 @@
 2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	23.33	25.39	25.39	Http als Service
 2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	114.91	129.31	129.31	Http als Service
 2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	58.07	62.91	62.91	Http als Service
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	deep-equal/lists	15	38.25	43.54	43.54	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	deep-equal/dictionaries	15	98.70	102.74	102.74	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	deep-equal/nested	15	310.76	323.44	323.44	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	recursion/sumTo	15	5172.50	6114.15	6114.15	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrComplex	15	5.34	21.18	21.18	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/textListOrDictionary	15	6.05	13.25	13.25	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/tagField	15	6.16	7.07	7.07	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/literalUnion	15	6.21	6.33	6.33	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrIntegerUnion	15	6.05	6.13	6.13	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/errorOrBoundState	15	5.81	6.82	6.82	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/notGuard	15	5.41	12.51	12.51	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/notRecordGuard	15	5.50	6.26	6.26	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrBoundState	15	5.47	5.92	5.92	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/boundStateHead	15	5.45	5.67	5.67	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/boundHead	15	5.37	6.36	6.36	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/textOrBoundHead	15	5.76	7.64	7.64	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/greaterCall	15	5.71	5.93	5.93	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	named-arguments/positional	15	4.89	5.05	5.05	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	named-arguments/namedInOrder	15	4.94	7.79	7.79	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	callbacks/countAbove	15	242.27	314.46	314.46	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/scale	15	7.18	7.69	7.69	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/sumOrZero	15	5.97	7.51	7.51	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	comparison/countEqual	15	71.21	84.81	84.81	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	comparison/countDifferent	15	227.69	270.24	270.24	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	callbacks/countSmall	15	27.29	29.56	29.56	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithIndex	15	141.47	157.82	157.82	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithoutIndex	15	91.72	95.09	95.09	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	list-search/containsBoth	15	9.07	10.45	10.45	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	list-search/hasAnyOf	15	132.56	143.89	143.89	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	board-update/removeCards	15	181.03	197.44	197.44	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	list-search/removeIfPresent	15	132.86	144.95	144.95	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	list-concat/flattenShort	15	25.98	29.99	29.99	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	list-concat/concatLists	15	24.63	27.51	27.51	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	list-concat/mergeDictionaries	15	37.35	42.00	42.00	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	record-update/nextTurn	15	21.86	26.94	26.94	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	record-update/nextTwice	15	37.86	41.57	41.57	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	field-access/unitScore	15	7.51	9.05	9.05	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	object-shapes/sumAtk	15	79.40	82.87	82.87	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	object-shapes/attackRound	15	1690.04	2390.68	2390.68	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	json/small	15	6527.76	10243.99	10243.99	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	json/large	15	3714428.00	4052444.00	4052444.00	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	json/texts	15	465949.50	489551.00	489551.00	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	streams/mapPushes	15	1013.02	1094.67	1094.67	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	streams/mergeOuterPushes	15	5083.33	5557.04	5557.04	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	streams/mergeInnerPushes	15	1688.73	1756.76	1756.76	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	streams/mergeReads	15	7337.42	7660.53	7660.53	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	streams/switchOuterPushes	15	4396.19	4504.62	4504.62	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	22.20	23.40	23.40	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	113.21	121.64	121.64	vor Umbenennung nach Namensregeln
+2027-01-02 12:55:03	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	59.76	76.46	76.46	vor Umbenennung nach Namensregeln
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	deep-equal/lists	15	40.58	44.69	44.69	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	deep-equal/dictionaries	15	92.63	107.38	107.38	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	deep-equal/nested	15	309.73	333.87	333.87	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	recursion/sumTo	15	5085.05	6139.85	6139.85	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrComplex	15	5.37	10.59	10.59	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/textListOrDictionary	15	5.48	6.86	6.86	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/tagField	15	5.74	5.83	5.83	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/literalUnion	15	5.91	5.99	5.99	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrIntegerUnion	15	5.75	6.30	6.30	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/errorOrBoundState	15	5.58	5.90	5.90	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/notGuard	15	5.33	5.57	5.57	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/notRecordGuard	15	5.33	5.80	5.80	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrBoundState	15	5.33	10.77	10.77	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/boundStateHead	15	5.53	9.08	9.08	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/boundHead	15	5.16	5.44	5.44	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/textOrBoundHead	15	5.58	5.98	5.98	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	branching/greaterCall	15	5.60	5.89	5.89	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	named-arguments/positional	15	4.94	7.27	7.27	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	named-arguments/namedInOrder	15	4.83	5.17	5.17	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	callbacks/countAbove	15	273.50	296.05	296.05	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/scale	15	7.83	8.39	8.39	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/sumOrZero	15	5.84	7.34	7.34	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	comparison/countEqual	15	70.65	75.40	75.40	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	comparison/countDifferent	15	220.04	255.00	255.00	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	callbacks/countSmall	15	24.28	29.29	29.29	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithIndex	15	129.66	151.52	151.52	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithoutIndex	15	99.16	116.53	116.53	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	list-search/containsBoth	15	9.27	12.70	12.70	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	list-search/hasAnyOf	15	138.69	158.50	158.50	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	board-update/removeCards	15	201.17	216.76	216.76	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	list-search/removeIfPresent	15	125.79	145.66	145.66	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	list-concat/flattenShort	15	24.16	28.12	28.12	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	list-concat/concatLists	15	21.21	25.27	25.27	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	list-concat/mergeDictionaries	15	35.43	42.02	42.02	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	record-update/nextTurn	15	21.76	26.59	26.59	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	record-update/nextTwice	15	37.93	43.21	43.21	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	field-access/unitScore	15	7.69	9.25	9.25	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	object-shapes/sumAtk	15	79.40	84.91	84.91	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	object-shapes/attackRound	15	1249.05	1279.12	1279.12	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	json/small	15	4246.88	4370.94	4370.94	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	json/large	15	4022886.00	4247656.00	4247656.00	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	json/texts	15	430739.00	515454.00	515454.00	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	streams/mapPushes	15	1088.92	1125.32	1125.32	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	streams/mergeOuterPushes	15	5278.63	5539.02	5539.02	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	streams/mergeInnerPushes	15	1715.84	1831.10	1831.10	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	streams/mergeReads	15	7735.27	8119.45	8119.45	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	streams/switchOuterPushes	15	4227.60	4440.01	4440.01	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	25.39	29.53	29.53	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	119.28	122.54	122.54	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:13:11	5ac36f7b+	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	63.20	68.76	68.76	nach Umbenennung nach Namensregeln und $-Warnung

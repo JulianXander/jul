@@ -201,7 +201,7 @@ describe('Parser', () => {
 		expectParse('# Destructuring import\n§a§');
 	});
 	it('function-type-literal', () => {
-		expectParse('(delayMs: Float) :> Stream(Float)');
+		expectParse('(delayMilliseconds: Float) :> Stream(Float)');
 	});
 	it('function-type-literal-pure', () => {
 		expectParse('(a: Integer) -> Integer');

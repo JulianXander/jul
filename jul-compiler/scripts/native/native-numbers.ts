@@ -62,7 +62,7 @@ function createPairs(seed: number, count: number): [bigint, bigint][] {
 function calculateFraction(first: bigint, second: bigint): unknown[] {
 	const [dividend, divisor] = [first, second].map(runtime._toCanonicalInteger) as [runtime.RuntimeInteger, runtime.RuntimeInteger];
 	const fraction = runtime.divide(dividend, divisor);
-	const float = runtime.rationalToFloat(fraction);
+	const float = runtime.toFloat(fraction);
 	return [
 		fraction,
 		runtime.add(fraction, dividend),
@@ -103,12 +103,12 @@ export function compareNumbers(seed: number, count: number, folderPath: string):
 		'\t\t[0] => 0',
 		'\t\t() => dividend.modulo(divisor)',
 		'showFloat = (value: Integer) :> Text =>',
-		'\tfloat = rationalToFloat(value)',
+		'\tfloat = toFloat(value)',
 		'\tfloat ?',
 		'\t\t[Error] => §§(float/message) 0§',
-		'\t\t() => §§(float) §(floatToInteger(float §nearest§))§',
+		'\t\t() => §§(float) §(toInteger(float §nearest§))§',
 		'showRational = (value: Rational) :> Text =>',
-		'\tfloat = rationalToFloat(value)',
+		'\tfloat = toFloat(value)',
 		'\tfloat ?',
 		'\t\t[Error] => float/message',
 		'\t\t() => §§(float)§',

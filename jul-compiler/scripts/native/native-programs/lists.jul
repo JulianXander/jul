@@ -7,7 +7,7 @@ one = read(1)
 numbers = [one 2 3]
 log(numbers numbers.length() numbers/1 numbers.getElement(read(2)) numbers.getElement(read(9)))
 describeAll = (values: Or([] List(Integer))) =>
-	log(values.length() values.lastElement() values.slice(start = 2) values.slice(read(2) end = 2) values.slice(read(5)))
+	log(values.length() values.getLastElement() values.slice(start = 2) values.slice(read(2) end = 2) values.slice(read(5)))
 describeAll([])
 describeAll(numbers)
 doubled = numbers.map((value index) => value.multiply(2).add(index))
@@ -19,7 +19,7 @@ log(flatten([[one] [] [2 3]]) range(read(3) 5) range(read(3) 2))
 sum = numbers.aggregate(Integer initialValue = 0 (accumulator value) => accumulator.add(value))
 log(sum)
 texts = numbers.map((value) => §Nummer §(value)§)
-log(texts combineTexts(texts §, §) combineTexts(texts) combineTexts(texts = [] §x§))
+log(texts joinTexts(texts §, §) joinTexts(texts) joinTexts(texts = [] §x§))
 nested = [numbers [§a§ [] true]]
 log(nested equal(nested [[1 2 3] [§a§ [] true]]) equal(nested [[1 2 3] [§b§ [] true]]) equal(numbers [1 2]))
 firstLarge = numbers.findFirst((value) => value.greaterInteger(1))

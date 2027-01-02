@@ -14,8 +14,8 @@ import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../
 import { escapeReservedJsVariableName } from '../util.js';
 import * as runtime from './runtime.js';
 import {
-	_assert, _branch, _combineObject, _createFunction, _takeAssertionViolation, add, and, combine$, combineTexts, compareOrdinal, complete, crash, slice, splitText, toLowerCase,
-	completed$, createStream, aggregate, aggregate$, getCurrentValue, delay$, divide, equal, findFirstIndex, findLastIndex, flatten, getElement, GreaterInteger, systemHttp, Integer, LessInteger, multiply, or, parseJson, rationalToFloat, removeField, roundUp, floatToInteger, parseInteger, parseFloat,
+	_assert, _branch, _combineObject, _createFunction, _takeAssertionViolation, add, and, combine$, joinTexts, compareOrdinal, complete, crash, slice, splitText, toLowerCase,
+	completed$, createStream, aggregate, aggregate$, getCurrentValue, delay$, divide, equal, findFirstIndex, findLastIndex, flatten, getElement, GreaterInteger, systemHttp, Integer, LessInteger, multiply, or, parseJson, toFloat, removeField, roundUp, toInteger, parseInteger, parseFloat,
 	matchRegex, parseRegex, escapeRegex, _createRegex, _tryCreateRegex, setElement, sort, subscribe, subtract, take$, takeUntil$, interval$, systemClock, toJson, _julTypeSymbol, _optionalField, _Text, Or,
 	_addInteger, _subtractInteger, _multiplyInteger, _toCanonicalInteger, _isInteger, _fromTs, _isOfType, Float, GreaterFloat, LessFloat, divideFloat, addFloat, subtractFloat, multiplyFloat, _checkFloat, length, range, modulo, KeyOf, hasField, Never,
 } from './runtime.js';
@@ -823,9 +823,9 @@ describe('Dictionary-Funktionen', () => {
 		expect(runtime.findField(unordered, () => true)).to.equal(4);
 		expect(runtime.findKey(unordered, () => true)).to.equal('10');
 	});
-	it('mapDictionary ruft transform in der Reihenfolge der sortierten Schlüssel auf', () => {
+	it('mapFields ruft transform in der Reihenfolge der sortierten Schlüssel auf', () => {
 		const keys: string[] = [];
-		runtime.mapDictionary(unordered, (_value, key) => keys.push(key));
+		runtime.mapFields(unordered, (_value, key) => keys.push(key));
 		expect(keys).to.deep.equal(['10', '2', 'a', 'b']);
 	});
 	it('toJson schreibt die Felder nach Schlüssel sortiert', () => {
@@ -834,9 +834,9 @@ describe('Dictionary-Funktionen', () => {
 	it('ein Schlüssel jenseits von U+FFFF steht hinter jedem anderen', () => {
 		expect(runtime.toList({ '😀': 2, '\uffff': 1 })).to.deep.equal([1, 2]);
 	});
-	it('mapDictionary übergibt Wert und Key', () => {
-		expect(runtime.mapDictionary({ a: 1, b: 2 }, (value, key) => `${key}${value}`)).to.deep.equal({ a: 'a1', b: 'b2' });
-		expect(runtime.mapDictionary(undefined, () => 1)).to.equal(undefined);
+	it('mapFields übergibt Wert und Key', () => {
+		expect(runtime.mapFields({ a: 1, b: 2 }, (value, key) => `${key}${value}`)).to.deep.equal({ a: 'a1', b: 'b2' });
+		expect(runtime.mapFields(undefined, () => 1)).to.equal(undefined);
 	});
 	it('toDictionary übergibt den 1-basierten Index, der letzte Wert je Key gewinnt', () => {
 		expect(runtime.toDictionary(['a', 'b'], value => value, (value, index) => `${value}${index}`)).to.deep.equal({ a: 'a1', b: 'b2' });
@@ -847,7 +847,7 @@ describe('Dictionary-Funktionen', () => {
 	it('__proto__ ist ein gewöhnlicher Key', () => {
 		const expected = parseJson('{"__proto__":[1]}');
 		expect(equal(runtime.toDictionary(['__proto__'], key => key, () => [1]), expected)).to.equal(true);
-		expect(equal(runtime.mapDictionary(expected as any, value => value), expected)).to.equal(true);
+		expect(equal(runtime.mapFields(expected as any, value => value), expected)).to.equal(true);
 		expect(equal(runtime.setField(undefined, '__proto__', [1]), expected)).to.equal(true);
 		expect(equal(_combineObject({ a: 1 }, expected as any), runtime.setField({ a: 1 }, '__proto__', [1] as any))).to.equal(true);
 		expect(Object.keys(_fromTs(parseJson('{"__proto__":1}'), ['m', 'i']))).to.deep.equal(['__proto__']);
@@ -871,7 +871,7 @@ describe('Listenfunktionen auf Empty', () => {
 		expect(runtime.map(undefined, () => 1)).to.equal(undefined);
 		expect(runtime.filterMap(undefined, () => 1)).to.equal(undefined);
 		expect(slice(undefined, 1, undefined)).to.equal(undefined);
-		expect(runtime.lastElement(undefined)).to.equal(undefined);
+		expect(runtime.getLastElement(undefined)).to.equal(undefined);
 	});
 	it('forEach ruft den Callback nicht auf', () => {
 		runtime.forEach(undefined, () => {
@@ -882,16 +882,16 @@ describe('Listenfunktionen auf Empty', () => {
 	it('map macht aus einem leeren Array Empty', () => {
 		expect(runtime.map([], () => 1)).to.equal(undefined);
 	});
-	it('lastElement', () => {
-		expect(runtime.lastElement([1, 2, 3])).to.equal(3);
+	it('getLastElement', () => {
+		expect(runtime.getLastElement([1, 2, 3])).to.equal(3);
 	});
 });
 
 describe('Text, Datum und Konsole', () => {
-	it('combineTexts mit und ohne Separator', () => {
-		expect(combineTexts(['a', 'b'], ', ')).to.equal('a, b');
-		expect(combineTexts(['a', 'b'], undefined)).to.equal('ab');
-		expect(combineTexts(undefined, ',')).to.equal('');
+	it('joinTexts mit und ohne Separator', () => {
+		expect(joinTexts(['a', 'b'], ', ')).to.equal('a, b');
+		expect(joinTexts(['a', 'b'], undefined)).to.equal('ab');
+		expect(joinTexts(undefined, ',')).to.equal('');
 	});
 	it('error', () => {
 		const result = runtime.error('kaputt');
@@ -1380,29 +1380,29 @@ describe('roundUp', () => {
 	});
 });
 
-describe('rationalToFloat', () => {
+describe('toFloat', () => {
 	it('converts an integer', () => {
-		expect(rationalToFloat(4)).to.equal(4);
+		expect(toFloat(4)).to.equal(4);
 	});
 	it('converts a fraction', () => {
-		expect(rationalToFloat(fraction(1, 4))).to.equal(0.25);
+		expect(toFloat(fraction(1, 4))).to.equal(0.25);
 	});
 	it('returns Error for an integer beyond the float range', () => {
-		expect(rationalToFloat(10n ** 400n)).to.be.instanceOf(Error);
+		expect(toFloat(10n ** 400n)).to.be.instanceOf(Error);
 	});
 	it('converts a fraction with huge numerator and denominator', () => {
-		expect(rationalToFloat(divide(10n ** 400n + 1n, 10n ** 400n))).to.equal(1);
-		expect(rationalToFloat(divide(-(3n * 10n ** 400n) - 1n, 2n * 10n ** 400n))).to.equal(-1.5);
+		expect(toFloat(divide(10n ** 400n + 1n, 10n ** 400n))).to.equal(1);
+		expect(toFloat(divide(-(3n * 10n ** 400n) - 1n, 2n * 10n ** 400n))).to.equal(-1.5);
 	});
 	it('converts a tiny fraction', () => {
-		expect(rationalToFloat(divide(1, 10n ** 310n))).to.equal(1e-310);
-		expect(rationalToFloat(divide(1, 10n ** 400n))).to.equal(0);
+		expect(toFloat(divide(1, 10n ** 310n))).to.equal(1e-310);
+		expect(toFloat(divide(1, 10n ** 400n))).to.equal(0);
 	});
 	it('rundet nur einmal, auch wenn Zähler und Nenner keine Floats sind', () => {
-		expect(rationalToFloat(divide(453318440770452277669n, 510909528594874618685n))).to.equal(0.887277326804196);
+		expect(toFloat(divide(453318440770452277669n, 510909528594874618685n))).to.equal(0.887277326804196);
 	});
 	it('returns Error for a fraction beyond the float range', () => {
-		expect(rationalToFloat(divide(10n ** 400n, 3))).to.be.instanceOf(Error);
+		expect(toFloat(divide(10n ** 400n, 3))).to.be.instanceOf(Error);
 	});
 });
 
@@ -1432,28 +1432,28 @@ describe('endliche Floats', () => {
 	});
 });
 
-describe('floatToInteger', () => {
+describe('toInteger', () => {
 	it('rounds down', () => {
-		expect(floatToInteger(1.7, 'down')).to.equal(1);
-		expect(floatToInteger(-1.2, 'down')).to.equal(-2);
+		expect(toInteger(1.7, 'down')).to.equal(1);
+		expect(toInteger(-1.2, 'down')).to.equal(-2);
 	});
 	it('rounds up', () => {
-		expect(floatToInteger(1.2, 'up')).to.equal(2);
-		expect(floatToInteger(-1.7, 'up')).to.equal(-1);
+		expect(toInteger(1.2, 'up')).to.equal(2);
+		expect(toInteger(-1.7, 'up')).to.equal(-1);
 	});
 	it('truncates toward zero', () => {
-		expect(floatToInteger(1.7, 'towardZero')).to.equal(1);
-		expect(floatToInteger(-1.7, 'towardZero')).to.equal(-1);
+		expect(toInteger(1.7, 'towardZero')).to.equal(1);
+		expect(toInteger(-1.7, 'towardZero')).to.equal(-1);
 	});
 	it('rounds half away from zero', () => {
-		expect(floatToInteger(2.5, 'nearest')).to.equal(3);
-		expect(floatToInteger(-2.5, 'nearest')).to.equal(-3);
-		expect(floatToInteger(-2.4, 'nearest')).to.equal(-2);
-		expect(floatToInteger(-0.2, 'nearest')).to.equal(0);
+		expect(toInteger(2.5, 'nearest')).to.equal(3);
+		expect(toInteger(-2.5, 'nearest')).to.equal(-3);
+		expect(toInteger(-2.4, 'nearest')).to.equal(-2);
+		expect(toInteger(-0.2, 'nearest')).to.equal(0);
 	});
 	it('keeps integral values and large values exact', () => {
-		expect(floatToInteger(4, 'nearest')).to.equal(4);
-		expect(floatToInteger(2 ** 60, 'down')).to.equal(2n ** 60n);
+		expect(toInteger(4, 'nearest')).to.equal(4);
+		expect(toInteger(2 ** 60, 'down')).to.equal(2n ** 60n);
 	});
 });
 
@@ -1710,15 +1710,15 @@ describe('Eigenschaften', () => {
 				&& (second === 0 || isSameOrError(divideFloat(first, second) as number | Error, first / second));
 		});
 	});
-	it('rationalToFloat liefert einen endlichen Float oder Error, auch bei riesigem Zähler und Nenner', () => {
+	it('toFloat liefert einen endlichen Float oder Error, auch bei riesigem Zähler und Nenner', () => {
 		expectForRandomValues(values => {
 			const huge = () => 10n ** BigInt(380 + values.int(40)) + BigInt(values.int(1000));
 			const numerator = values.pick([huge(), -huge(), values.integer()]);
-			const result = rationalToFloat(divide(numerator, values.pick([huge(), 3n])));
+			const result = toFloat(divide(numerator, values.pick([huge(), 3n])));
 			return result instanceof Error || Number.isFinite(result);
 		});
 	});
-	it('rationalToFloat liefert den nächstgelegenen Float', () => {
+	it('toFloat liefert den nächstgelegenen Float', () => {
 		const view = new DataView(new ArrayBuffer(8));
 		const getNeighbor = (value: number, bitOffset: bigint): number => {
 			view.setFloat64(0, value);
@@ -1729,7 +1729,7 @@ describe('Eigenschaften', () => {
 			const create = () => _toCanonicalInteger(BigInt(1 + values.int(2 ** 31)) ** BigInt(1 + values.int(12)));
 			// Bis zu den kleinsten Floats, die weniger Bits haben
 			const rational = divide(create(), multiply(create(), 2n ** BigInt(values.pick([0, 0, values.int(1100)]))));
-			const value = rationalToFloat(rational) as number;
+			const value = toFloat(rational) as number;
 			/** Auf welcher Seite der Mitte zwischen value und seinem Nachbarn liegt der Bruch? 1: darüber */
 			const compareWithMiddle = (bitOffset: bigint): number => {
 				const difference = subtract(multiply(rational, 2), add(floatToRational(value), floatToRational(getNeighbor(value, bitOffset))));
@@ -1740,10 +1740,10 @@ describe('Eigenschaften', () => {
 				&& (value === 0 || compareWithMiddle(-1n) >= 0);
 		});
 	});
-	it('ein Float, exakt als Bruch geschrieben, ergibt über rationalToFloat denselben Float', () => {
+	it('ein Float, exakt als Bruch geschrieben, ergibt über toFloat denselben Float', () => {
 		expectForRandomValues(values => {
 			const value = values.float();
-			return rationalToFloat(floatToRational(value)) === value;
+			return toFloat(floatToRational(value)) === value;
 		});
 	});
 	it('parseFloat(String(x)) ist x', () => {
@@ -2673,10 +2673,10 @@ describe('createTestHttp', () => {
 		expect(getValue(http.blobRequest$('/name', 'get', 1, undefined, undefined)).message).to.equal('No response for get /name');
 	});
 	it('merkt sich die gestellten Anfragen', () => {
-		const { http, requests } = createHttp();
-		expect(requests()).to.equal(undefined);
+		const { http, getRequests } = createHttp();
+		expect(getRequests()).to.equal(undefined);
 		http.textRequest$('/name', 'get', 1, { accept: 'text/plain' }, 'x');
-		expect(requests()).to.deep.equal([{ method: 'get', url: '/name', headers: { accept: 'text/plain' }, body: 'x' }]);
+		expect(getRequests()).to.deep.equal([{ method: 'get', url: '/name', headers: { accept: 'text/plain' }, body: 'x' }]);
 	});
 });
 
@@ -3182,15 +3182,15 @@ describe('createTestClock', () => {
 	});
 	it('beginnt ohne startDate 1970 in UTC', () => {
 		const { clock } = runtime.createTestClock(undefined);
-		expect(clock.currentDate().getTime()).to.equal(0);
-		expect(clock.currentTimeZone()).to.equal('UTC');
+		expect(clock.getCurrentDate().getTime()).to.equal(0);
+		expect(clock.getCurrentTimeZone()).to.equal('UTC');
 	});
-	it('currentDate läuft ab startDate mit advanceTime weiter, auch während eines Timers', () => {
+	it('getCurrentDate läuft ab startDate mit advanceTime weiter, auch während eines Timers', () => {
 		const { clock, advanceTime } = runtime.createTestClock(new Date(1000));
 		const times: number[] = [];
-		clock.startTimer(5, false, () => times.push(clock.currentDate().getTime()));
+		clock.startTimer(5, false, () => times.push(clock.getCurrentDate().getTime()));
 		advanceTime(20);
-		times.push(clock.currentDate().getTime());
+		times.push(clock.getCurrentDate().getTime());
 		expect(times).to.deep.equal([1005, 1020]);
 	});
 	it('die gelieferte Funktion löscht den Timer', () => {
@@ -3206,7 +3206,7 @@ describe('createTestClock', () => {
 		const first = runtime.createTestClock(undefined);
 		const second = runtime.createTestClock(undefined);
 		first.advanceTime(10);
-		expect(second.clock.currentDate().getTime()).to.equal(0);
+		expect(second.clock.getCurrentDate().getTime()).to.equal(0);
 	});
 	it('ein Timer, der sich endlos neu anlegt, bricht advanceTime ab', () => {
 		const { clock, advanceTime } = runtime.createTestClock(undefined);
@@ -3218,24 +3218,24 @@ describe('createTestClock', () => {
 
 describe('createTestLog', () => {
 	it('merkt sich je Aufruf die Argumente, ohne etwas auszugeben', () => {
-		const { log, entries } = runtime.createTestLog();
-		expect(entries()).to.equal(undefined);
+		const { log, getEntries } = runtime.createTestLog();
+		expect(getEntries()).to.equal(undefined);
 		log.write('a', 1);
 		log.write();
-		expect(entries()).to.deep.equal([['a', 1], undefined]);
+		expect(getEntries()).to.deep.equal([['a', 1], undefined]);
 	});
 });
 
 describe('systemClock', () => {
 	const timers = useManualTimers();
 
-	it('currentDate liegt zwischen den Zeitpunkten davor und danach', () => {
+	it('getCurrentDate liegt zwischen den Zeitpunkten davor und danach', () => {
 		const before = Date.now();
-		const current = runtime.systemClock.currentDate().getTime();
+		const current = runtime.systemClock.getCurrentDate().getTime();
 		expect(current).to.be.within(before, Date.now());
 	});
-	it('currentTimeZone ist eine Zeitzone, die toLocalDateTime kennt', () => {
-		expect(runtime.toLocalDateTime(new Date(0), runtime.systemClock.currentTimeZone())).to.have.property('year');
+	it('getCurrentTimeZone ist eine Zeitzone, die toLocalDateTime kennt', () => {
+		expect(runtime.toLocalDateTime(new Date(0), runtime.systemClock.getCurrentTimeZone())).to.have.property('year');
 	});
 	it('startTimer nutzt die Timer des Rechners', () => {
 		let runCount = 0;

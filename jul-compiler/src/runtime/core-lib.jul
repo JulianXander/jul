@@ -2,32 +2,31 @@ true = native(Boolean)
 false = native(Boolean)
 #region Types
 #TODO split Unknown Type?
-# any value
+# Jeder Wert
 Any = native(Type)
 # Type = Any :> Boolean
 Type = native(Type)
 # Datenstruktur mit 1 oder mehr Elementen vom Typ ElementType.
 # Ein Element wird über seinen Index angesprochen, einen 1-basierten PositiveInteger.
 List = native((ElementType: Type) -> Type)
-# IntersectionType
+# Schnitt von Typen
 And = native((...ChoiceTypes: List(Type)) -> Type)
-# UnionType
+# Vereinigung von Typen
 Or = native((...ChoiceTypes: List(Type)) -> Type)
-# ComplementType
+# Komplement eines Typs
 Not = native((T: Type) -> Type)
-# SubtractionType
-# Set difference: Minuend without Subtrahend
+# Differenzmenge: Minuend ohne Subtrahend
 Without = (
 	Minuend: Type
 	Subtrahend: Type
 ) => Minuend.And(Not(Subtrahend))
-# The Type that only contains the given value.
+# Der Typ, der nur den gegebenen Wert enthält.
 TypeOf = native((value: Any) -> Type)
-# The type that only contains the empty literal [].
+# Der Typ, der nur das leere Literal [] enthält.
 Empty = native(Type)
 # Der leere Typ, kein Wert gehört dazu. Als Rückgabetyp: Die Funktion kehrt nie zurück, wie crash.
 Never = native(Type)
-# true or false
+# true oder false
 Boolean = native(Type)
 #region Number
 # 64 bit floating point number, immer endlich: nie NaN oder ±Infinity
@@ -66,7 +65,7 @@ Decimal = native(Type)
 Rational = Or(Integer Fraction)
 NonZeroRational = Rational.Without(0)
 #endregion Number
-# sequence of characters (String)
+# Folge von Zeichen (String)
 Text = native(Type)
 Date = native(Type)
 Blob = native(Type)
@@ -92,7 +91,7 @@ Regex = native(Type)
 # Datenstruktur mit 1 oder mehr Feldern, deren Werte den Typ ElementType haben.
 # Ein Feld wird über seinen Key angesprochen, einen Text.
 Dictionary = native((ElementType: Type) -> Type)
-# data structure representing a value of type ValueType changing over time
+# Ein Wert vom Typ ValueType, der sich über die Zeit ändert.
 # Hat keine Felder, den aktuellen Wert liefert getCurrentValue.
 # Type structure: (ValueType: Type)
 # Zur Laufzeit wird ValueType nicht geprüft, nur ob es ein Stream ist.
@@ -158,9 +157,9 @@ Concat = native(
 	) -> Type
 )
 #endregion sequence arithmetic
-# Die möglichen Summen der Integer-Argumente ArgsType (Tuple oder List), der Rückgabetyp von add.
+# Die möglichen Summen der Integer-Argumente OperandsType (Tuple oder List), der Rückgabetyp von add.
 # Hat jedes Argument eine untere Grenze, ist die Summe größer als deren Summe.
-Add = native((ArgsType: Type) -> Type)
+Add = native((OperandsType: Type) -> Type)
 # Die möglichen Differenzen der Integer MinuendType und SubtrahendType, der Rückgabetyp von subtract.
 # Hat der Minuend eine untere und der Subtrahend eine obere Grenze, ist die Differenz größer als deren Differenz.
 Subtract = native((MinuendType: Type SubtrahendType: Type) -> Type)
@@ -199,30 +198,30 @@ equal = native((...values: [Any Any]) -> Is(values/1 TypeOf(values/2)))
 #region Boolean
 # Liefert die Negation des value
 not = native((value: Boolean) -> Is(value false))
-# Liefert true, wenn alle args true sind.
+# Liefert true, wenn alle values true sind.
 # Kurzschließend, wenn die args direkt im Aufruf stehen (and(a b c)): Sie werden von links nach
 # rechts ausgewertet, nach dem ersten false werden die übrigen nicht mehr ausgewertet.
-# Bei Spread (and(...list)) und wenn and als Wert weitergereicht wird, sind alle args schon ausgewertet.
-and = native((...args: List(Boolean)) -> Boolean)
-# Liefert true, wenn mindestens ein arg true ist.
+# Bei Spread (and(...list)) und wenn and als Wert weitergereicht wird, sind alle values schon ausgewertet.
+and = native((...values: List(Boolean)) -> Boolean)
+# Liefert true, wenn mindestens einer der values true ist.
 # Kurzschließend, wenn die args direkt im Aufruf stehen (or(a b c)): Sie werden von links nach
 # rechts ausgewertet, nach dem ersten true werden die übrigen nicht mehr ausgewertet.
-# Bei Spread (or(...list)) und wenn or als Wert weitergereicht wird, sind alle args schon ausgewertet.
-or = native((...args: List(Boolean)) -> Boolean)
+# Bei Spread (or(...list)) und wenn or als Wert weitergereicht wird, sind alle values schon ausgewertet.
+or = native((...values: List(Boolean)) -> Boolean)
 #endregion Boolean
 #region Number
 #region arithmetic
-# Liefert die Summe der args.
+# Liefert die Summe der operands.
 add = native(
-	(...args: List(Rational))
+	(...operands: List(Rational))
 		->
-			TypeOf(args) :?
-				[List(Integer)] => Add(TypeOf(args))
+			TypeOf(operands) :?
+				[List(Integer)] => Add(TypeOf(operands))
 				[List(Or(Integer Decimal))] => Or(Integer Decimal)
 				() => Rational
 )
-# Liefert die Summe der args.
-addFloat = native((...args: List(Float)) -> FloatResult(§add§ TypeOf(args)))
+# Liefert die Summe der operands.
+addFloat = native((...operands: List(Float)) -> FloatResult(§add§ TypeOf(operands)))
 # Der erste Wert minus der zweite
 subtract = native(
 	(...operands: [Rational Rational])
@@ -238,17 +237,17 @@ subtract = native(
 )
 # Der erste Wert minus der zweite
 subtractFloat = native((...operands: [Float Float]) -> FloatResult(§subtract§ TypeOf(operands/1) TypeOf(operands/2)))
-# Liefert das Produkt der args
+# Liefert das Produkt der operands
 multiply = native(
-	(...args: List(Rational))
+	(...operands: List(Rational))
 		->
-			TypeOf(args) :?
+			TypeOf(operands) :?
 				[List(Integer)] => Integer
 				[List(Or(Integer Decimal))] => Or(Integer Decimal)
 				() => Rational
 )
-# Liefert das Produkt der args
-multiplyFloat = native((...args: List(Float)) -> FloatResult(§multiply§ TypeOf(args)))
+# Liefert das Produkt der operands
+multiplyFloat = native((...operands: List(Float)) -> FloatResult(§multiply§ TypeOf(operands)))
 # Der erste Wert geteilt durch den zweiten, exakt als Rational (ein ganzzahliges Ergebnis ist ein Integer).
 divide = native((...operands: [Rational NonZeroRational]) -> Rational)
 # Der erste Wert geteilt durch den zweiten
@@ -261,7 +260,7 @@ roundUp = native((value: Rational) -> Integer)
 # Wandelt value in eine ganze Zahl, gerundet nach rounding:
 # down = abrunden (floor), up = aufrunden (ceiling), towardZero = Nachkommastellen abschneiden (truncate),
 # nearest = zur nächsten ganzen Zahl, bei .5 weg von der Null (nearest(2.5) ist 3, nearest(-2.5) ist -3).
-floatToInteger = native(
+toInteger = native(
 	(
 		value: Float
 		rounding: Or(§down§ §up§ §towardZero§ §nearest§)
@@ -274,13 +273,13 @@ greaterInteger = native((...values: [Integer Integer]) -> Is(values/1 GreaterInt
 # Liefert true, wenn der erste Wert größer als der zweite ist.
 greaterFloat = native((...values: [Float Float]) -> Is(values/1 GreaterFloat(values/2)))
 #TODO support Rational values
-maxInteger = native((...args: List(Integer)) -> Integer)
-maxFloat = native((...args: List(Float)) -> Float)
+maxInteger = native((...values: List(Integer)) -> Integer)
+maxFloat = native((...values: List(Float)) -> Float)
 # Der nächstgelegene Float. Error, wenn der Betrag für einen Float zu groß ist.
-rationalToFloat = native((rational: Rational) -> FloatResult(§fromRational§ TypeOf(rational)))
+toFloat = native((rational: Rational) -> FloatResult(§fromRational§ TypeOf(rational)))
 #endregion Number
 #region Text
-combineTexts = native(
+joinTexts = native(
 	(
 		texts: Or([] List(Text))
 		separator: Or([] Text)
@@ -381,20 +380,20 @@ toIsoDateText = native((date: Date) -> Text)
 # Die Uhr als Service: Wer die Zeit braucht, bekommt eine Clock als Parameter.
 Clock = [
 	# Der aktuelle Zeitpunkt.
-	currentDate: () ~> Date
+	getCurrentDate: () ~> Date
 	# Die Zeitzone, als IANA Name.
-	currentTimeZone: () ~> Text
-	# Ruft callback nach delayMs auf, mit repeats nach jedem weiteren delayMs wieder.
+	getCurrentTimeZone: () ~> Text
+	# Ruft callback nach delayMilliseconds auf, mit repeats nach jedem weiteren delayMilliseconds wieder.
 	# Liefert die Funktion, die den Timer löscht.
-	startTimer: (delayMs: Float repeats: Boolean callback: () ~> [])
+	startTimer: (delayMilliseconds: Float repeats: Boolean callback: () ~> [])
 		~>
 			() ~> []
 ]
 # Die echte Uhr. Nur im Einstieg erlaubt.
 systemClock = native(Clock isEnvironment = true)
 # Eine Uhr für Tests, die stillsteht, ohne startDate beim 1. Januar 1970, Zeitzone UTC. advanceTime stellt sie um
-# durationMs vor und führt dabei alle fälligen Timer aus, in der Reihenfolge ihrer Fälligkeit.
-createTestClock = native((startDate: Or([] Date)) ~> [clock: Clock advanceTime: (durationMs: Float) ~> []])
+# durationMilliseconds vor und führt dabei alle fälligen Timer aus, in der Reihenfolge ihrer Fälligkeit.
+createTestClock = native((startDate: Or([] Date)) ~> [clock: Clock advanceTime: (durationMilliseconds: Float) ~> []])
 #endregion Date
 #region List
 # Liefert die Anzahl der Elemente in der Liste.
@@ -557,7 +556,7 @@ findLastIndex = native(
 		) :> Boolean
 	) :> Or([] And(PositiveInteger Not(GreaterInteger(length(values)))))
 )
-lastElement = native((values: Or([] List(Any))) -> ElementAt(TypeOf(values) length(values)))
+getLastElement = native((values: Or([] List(Any))) -> ElementAt(TypeOf(values) length(values)))
 forEach = native(
 	(
 		values: Or([] List(Any))
@@ -697,7 +696,7 @@ toList = native(
 )
 # Liefert ein neues Dictionary mit denselben Keys, dessen Feldwerte jeweils mit transform abgebildet sind.
 # Die Felder werden in der Reihenfolge von toList besucht.
-mapDictionary = native(
+mapFields = native(
 	(
 		dictionary: Or([] Dictionary(Any))
 		transform: (
@@ -766,22 +765,22 @@ completed$ = native(
 	) ~> FiniteStream(TypeOf(initialValue))
 )
 # Startwert: ()
-# Liefert nach delayMs einmal value und ist dann beendet. Die Zeit misst clock.
+# Liefert nach delayMilliseconds einmal value und ist dann beendet. Die Zeit misst clock.
 # Wird der Stream vorher beendet, kommt value nicht mehr.
 delay$ = native(
 	(
-		delayMs: Float
+		delayMilliseconds: Float
 		value: Any
 		clock: Clock
 	) ~> FiniteStream(Or([] TypeOf(value)))
 )
 # Startwert: 0
-# Liefert nach jedem Intervall von delayMs die Anzahl der vergangenen Intervalle.
+# Liefert nach jedem Intervall von delayMilliseconds die Anzahl der vergangenen Intervalle.
 # Mit count endet der Stream nach count Intervallen, bei 0 sofort.
 # Ohne count läuft er, bis er beendet wird. Die Zeit misst clock, sie wird dann als clock = ... übergeben.
 interval$ = native(
 	(
-		delayMs: Float
+		delayMilliseconds: Float
 		count: Or([] 0 PositiveInteger)
 		clock: Clock
 	)
@@ -792,11 +791,11 @@ interval$ = native(
 )
 #endregion create
 #region transform
-# Endet mit source$, auch wenn transform$ selbst Streams liefert.
+# Endet mit source$, auch wenn transform selbst Streams liefert.
 map$ = native(
 	(
 		source$: Stream(Any)
-		transform$: (
+		transform: (
 			value: TypeOf(source$)/ValueType
 			#TODO
 			# index: PositiveInteger
@@ -804,8 +803,8 @@ map$ = native(
 	)
 		~>
 			TypeOf(source$) :?
-				[FiniteStream(Any)] => FiniteStream(TypeOf(transform$)/ReturnType)
-				() => Stream(TypeOf(transform$)/ReturnType)
+				[FiniteStream(Any)] => FiniteStream(TypeOf(transform)/ReturnType)
+				() => Stream(TypeOf(transform)/ReturnType)
 )
 # Faltet die Werte von source$ wie aggregate und liefert nach jedem Wert den neuen Stand.
 # Der callback läuft auch auf dem aktuellen Wert von source$, initialValue selbst liefert der Stream nicht.
@@ -865,8 +864,8 @@ combine$ = native(
 	)
 		~>
 			TypeOf(sources) :?
-				[Or([] List(FiniteStream(Any)))] => FiniteStream(sources.map((value) => TypeOf(value)/ValueType))
-				() => Stream(sources.map((value) => TypeOf(value)/ValueType))
+				[Or([] List(FiniteStream(Any)))] => FiniteStream(sources.map((source$) => TypeOf(source$)/ValueType))
+				() => Stream(sources.map((source$) => TypeOf(source$)/ValueType))
 )
 # Liefert die nächsten count Wertänderungen.
 # Beginnt mit dem aktuellen Wert von source$.
@@ -888,7 +887,7 @@ takeUntil$ = native(
 #endregion transform
 #endregion Stream
 #region Utility
-# Supported file types:
+# Unterstützte Dateiarten:
 # .jul
 # .js
 # .json
@@ -932,19 +931,19 @@ shuffle = native(
 #region Log
 # Die Ausgabe als Service: Wer etwas ausgibt, bekommt ein Log als Parameter.
 Log = [
-	# Gibt die args in der Konsole aus.
-	write: (...args: Or([] List(Any))) ~> []
+	# Gibt die values in der Konsole aus.
+	write: (...values: Or([] List(Any))) ~> []
 ]
 # Die echte Ausgabe. Nur im Einstieg erlaubt.
 systemLog = native(Log isEnvironment = true)
-# Eine Ausgabe für Tests, die nichts ausgibt: entries liefert je Aufruf von write dessen Argumente.
-createTestLog = native(() ~> [log: Log entries: () ~> Or([] List(Or([] List(Any))))])
+# Eine Ausgabe für Tests, die nichts ausgibt: getEntries liefert je Aufruf von write dessen Argumente.
+createTestLog = native(() ~> [log: Log getEntries: () ~> Or([] List(Or([] List(Any))))])
 #endregion Log
-# Führt den iteratee count mal aus, beginnend mit index 1.
+# Führt den callback count mal aus, beginnend mit index 1.
 repeat = native(
 	(
 		count: Integer
-		iteratee: (index: And(
+		callback: (index: And(
 			PositiveInteger
 			Or(count LessInteger(count))
 		)) ~> []
@@ -952,14 +951,14 @@ repeat = native(
 )
 #region Http
 # HTTP als Service: Wer Anfragen stellt, bekommt ein Http als Parameter.
-# Beide Operationen liefern einen Stream mit dem Startwert () und beenden ihn nach der Antwort. Ist diese nach timeoutMs
+# Beide Operationen liefern einen Stream mit dem Startwert () und beenden ihn nach der Antwort. Ist diese nach timeoutMilliseconds
 # nicht vollständig da, wird die Anfrage abgebrochen und der Stream liefert einen Error.
 Http = [
 	# Schickt eine HTTP Anfrage ab und liefert die Antwort als Text.
 	textRequest$: (
 		url: Text
 		method: Text
-		timeoutMs: Float
+		timeoutMilliseconds: Float
 		headers: Or([] Dictionary(Text))
 		body: Any
 	) ~> FiniteStream(Or([] Text Error))
@@ -967,7 +966,7 @@ Http = [
 	blobRequest$: (
 		url: Text
 		method: Text
-		timeoutMs: Float
+		timeoutMilliseconds: Float
 		headers: Or([] Dictionary(Text))
 		body: Any
 	) ~> FiniteStream(Or([] Blob Error))
@@ -975,12 +974,12 @@ Http = [
 # Das echte Netz. Nur im Einstieg erlaubt.
 systemHttp = native(Http isEnvironment = true)
 # Ein Netz für Tests: Eine Anfrage bekommt sofort die erste Antwort mit passender Methode, Adresse und Art, ohne eine
-# solche einen Error. requests liefert die gestellten Anfragen.
+# solche einen Error. getRequests liefert die gestellten Anfragen.
 createTestHttp = native(
 	(responses: Or([] List([method: Text url: Text response: Or(Text Blob Error)])))
 		~> [
 			http: Http
-			requests: () ~> Or([] List([method: Text url: Text headers: Or([] Dictionary(Text)) body: Any]))
+			getRequests: () ~> Or([] List([method: Text url: Text headers: Or([] Dictionary(Text)) body: Any]))
 		]
 )
 #endregion Http
