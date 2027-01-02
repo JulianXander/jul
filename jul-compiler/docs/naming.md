@@ -14,7 +14,7 @@ und gelten für neue Builtins ohne erneute Diskussion.
   PascalCase-Parameter (`Source`, `Index`), eine Wertfunktion camelCase-Parameter (`values`, `index`).
 - **Finnish Notation** für Streams: Ein Name endet auf `$`, wenn sein Wert ein Stream ist, also
   Variablen und Parameter vom Typ `Stream` (`stream$`, `source$`, `until$`) und Funktionen, die
-  einen Stream liefern (`interval$`, `map$`, `httpTextRequest$`). Maßgeblich ist der
+  einen Stream liefern (`interval$`, `map$`, `textRequest$`). Maßgeblich ist der
   Rückgabewert: `complete`, `subscribe` und `getCurrentValue` nehmen einen Stream an, liefern aber
   keinen, `createStream` liefert ihn in einem Record. Sie tragen kein `$`. Die Typen `Stream` und `FiniteStream` bleiben ohne `$`.
   Die Stream-Variante einer Listenfunktion heißt wie diese mit `$` (`map` → `map$`).

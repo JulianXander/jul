@@ -1,5 +1,6 @@
 # jul
 # node out/bundle
+log = systemLog/write
 divisibleBy = (divisor: NonZeroInteger) =>
 	(dividend: Integer) =>
 		dividend.modulo(divisor).equal(0)

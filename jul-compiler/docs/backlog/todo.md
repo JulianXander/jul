@@ -7,7 +7,7 @@ Kommentar, die Werkzeuge auswerten, und ein Ausdruck, der unfertigen Code übers
 
 ```jul
 #TODO Fehlerbehandlung für leere Antworten
-response$ = httpTextRequest$(url §get§ 5000f)
+response$ = systemHttp/textRequest$(url §get§ 5000f)
 ```
 
 **Umgesetzt:** `#TODO` ist eine Anweisung (siehe

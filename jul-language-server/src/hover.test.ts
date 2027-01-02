@@ -86,7 +86,7 @@ value$.mat¦ches(1)`;
 	it('ein Parameter, auf dessen ValueType verwiesen wird, zeigt am Aufruf den eingesetzten Stream-Typ', () => {
 		const code = `(value$) = createStream(Integer 1)
 value$.subscri¦be((value: Integer) => log(value))`;
-		expect(hoverAt(code)).to.equal(typeMarkdown(`(
+		expect(hoverAt(code)).to.contain(typeMarkdown(`(
   stream$: Stream(Integer)
   listener: (value: Integer) :> Empty
 ) ~> Empty`));

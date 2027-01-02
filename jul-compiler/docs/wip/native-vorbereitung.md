@@ -155,7 +155,7 @@ Erledigt für eigenen Code: Native Plattformen (`linux/arm64`) gibt es in der Co
 `native(Typ)` in Projekten nennt die Signatur, die Implementierung steht je Ziel in einer Datei daneben (`.ts`, `.c`), siehe
 [entscheidungen.md](../entscheidungen.md).
 
-Offen sind Bibliotheken je Ziel: `runJs`, `httpTextRequest$`, `httpBlobRequest$` und `Blob` stehen auch bei native zur Verfügung, ohne Fehler. Das
+Offen sind Bibliotheken je Ziel: `runJs`, `systemHttp` und `Blob` stehen auch bei native zur Verfügung, ohne Fehler. Das
 behandelt der Entwurf [backlog/ziele-und-importe.md](../backlog/ziele-und-importe.md).
 
 ### A6 Tests laufen nur in Node

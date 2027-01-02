@@ -14,9 +14,9 @@ import { createPropertyCheck, createRandomPrimitives, reportAtCaller } from '../
 import { escapeReservedJsVariableName } from '../util.js';
 import * as runtime from './runtime.js';
 import {
-	_assert, _branch, _combineObject, _createFunction, _takeAssertionViolation, add, addDate, and, combine$, combineTexts, compareOrdinal, complete, crash, slice, splitText, toLowerCase,
-	completed$, createStream, aggregate, aggregate$, getCurrentValue, delay$, divide, equal, findFirstIndex, findLastIndex, flatten, getElement, GreaterInteger, httpTextRequest$, Integer, LessInteger, multiply, or, parseJson, rationalToFloat, removeField, roundUp, floatToInteger, parseInteger, parseFloat,
-	matchRegex, parseRegex, escapeRegex, _createRegex, _tryCreateRegex, setElement, sort, subscribe, subtract, take$, takeUntil$, interval$, toJson, _julTypeSymbol, _optionalField, _Text, Or,
+	_assert, _branch, _combineObject, _createFunction, _takeAssertionViolation, add, and, combine$, combineTexts, compareOrdinal, complete, crash, slice, splitText, toLowerCase,
+	completed$, createStream, aggregate, aggregate$, getCurrentValue, delay$, divide, equal, findFirstIndex, findLastIndex, flatten, getElement, GreaterInteger, systemHttp, Integer, LessInteger, multiply, or, parseJson, rationalToFloat, removeField, roundUp, floatToInteger, parseInteger, parseFloat,
+	matchRegex, parseRegex, escapeRegex, _createRegex, _tryCreateRegex, setElement, sort, subscribe, subtract, take$, takeUntil$, interval$, systemClock, toJson, _julTypeSymbol, _optionalField, _Text, Or,
 	_addInteger, _subtractInteger, _multiplyInteger, _toCanonicalInteger, _isInteger, _fromTs, _isOfType, Float, GreaterFloat, LessFloat, divideFloat, addFloat, subtractFloat, multiplyFloat, _checkFloat, length, range, modulo, KeyOf, hasField, Never,
 } from './runtime.js';
 
@@ -898,29 +898,17 @@ describe('Text, Datum und Konsole', () => {
 		expect(result).to.be.instanceOf(Error);
 		expect(result.message).to.equal('kaputt');
 	});
-	it('currentDate liegt zwischen den Zeitpunkten davor und danach', () => {
-		const before = Date.now();
-		const current = runtime.currentDate().getTime();
-		expect(current).to.be.within(before, Date.now());
-	});
 	it('toIsoDateText', () => {
 		expect(runtime.toIsoDateText(new Date(0))).to.equal('1970-01-01T00:00:00.000Z');
 	});
-	it('addDate ohne Angaben ändert nichts', () => {
-		const date = new Date(2020, 1, 3, 4, 5, 6, 7);
-		expect(addDate(date, undefined, undefined, undefined, undefined, undefined, undefined, undefined)).to.deep.equal(date);
-	});
-	it('addDate rechnet jede Angabe an ihrer Stelle', () => {
-		expect(addDate(new Date(2020, 0, 1), 1, 2, 3, 4, 5, 6, 7)).to.deep.equal(new Date(2021, 2, 4, 4, 5, 6, 7));
-	});
-	it('log gibt alle Argumente aus', () => {
+	it('systemLog/write gibt alle Argumente aus', () => {
 		const originalLog = console.log;
 		const calls: unknown[][] = [];
 		console.log = (...args: unknown[]) => {
 			calls.push(args);
 		};
 		try {
-			runtime.log(1, 'a');
+			runtime.systemLog.write(1, 'a');
 		}
 		finally {
 			console.log = originalLog;
@@ -958,6 +946,47 @@ const expectJsonErrorMessage = reportAtCaller((json: string, message: string) =>
 	const result = runtime._parseJson(json);
 	expect(result).to.be.instanceOf(Error);
 	expect((result as Error).message).to.equal(message);
+});
+
+describe('Rechnen mit Datum', () => {
+	const local = (year: number, month: number, day: number, hour = 0, minute = 0) =>
+		({ year, month, day, hour, minute, second: 0, millisecond: 0 });
+	const addFixed = (date: Date, hours?: number, minutes?: number, seconds?: number, milliseconds?: number) =>
+		runtime.addDate(date, hours, minutes, seconds, milliseconds);
+
+	it('addDate rechnet feste Dauern unabhängig von der Zeitzone', () => {
+		expect(addFixed(new Date('2026-03-28T11:00:00Z'), 24, 1, 2, 3)).to.deep.equal(new Date('2026-03-29T11:01:02.003Z'));
+	});
+	it('addDate außerhalb des Bereichs von Date liefert einen Error', () => {
+		expect(addFixed(new Date(0), 1e15)).to.be.instanceOf(Error);
+	});
+	it('addLocalDateTime begrenzt auf den Monatsletzten', () => {
+		expect(runtime.addLocalDateTime(local(2026, 1, 31, 12), undefined, 1, undefined)).to.deep.equal(local(2026, 2, 28, 12));
+		expect(runtime.addLocalDateTime(local(2028, 2, 29), 1, undefined, undefined)).to.deep.equal(local(2029, 2, 28));
+	});
+	it('addLocalDateTime zählt Tage über Monats- und Jahresgrenzen', () => {
+		expect(runtime.addLocalDateTime(local(2026, 12, 31), undefined, undefined, 1)).to.deep.equal(local(2027, 1, 1));
+		expect(runtime.addLocalDateTime(local(2026, 1, 1), undefined, -1, -1)).to.deep.equal(local(2025, 11, 30));
+	});
+	it('addLocalDateTime bei einem Datum, das es nicht gibt, liefert einen Error', () => {
+		expect(runtime.addLocalDateTime(local(2026, 2, 30), undefined, undefined, 1)).to.be.instanceOf(Error);
+	});
+	it('toLocalDateTime rechnet in der genannten Zeitzone', () => {
+		expect(runtime.toLocalDateTime(new Date('2026-01-31T23:30:00Z'), 'Europe/Berlin')).to.deep.equal(local(2026, 2, 1, 0, 30));
+		expect(runtime.toLocalDateTime(new Date('2026-01-31T23:30:00Z'), 'UTC')).to.deep.equal(local(2026, 1, 31, 23, 30));
+	});
+	it('toLocalDateTime bei unbekannter Zeitzone liefert einen Error', () => {
+		expect(runtime.toLocalDateTime(new Date(0), 'Nirgendwo/Hier')).to.be.instanceOf(Error);
+	});
+	it('toDate ist die Umkehrung', () => {
+		expect(runtime.toDate(local(2026, 2, 1, 0, 30), 'Europe/Berlin')).to.deep.equal(new Date('2026-01-31T23:30:00Z'));
+	});
+	it('toDate schiebt eine Uhrzeit in der Lücke der Zeitumstellung nach vorne', () => {
+		expect(runtime.toDate(local(2026, 3, 29, 2, 30), 'Europe/Berlin')).to.deep.equal(new Date('2026-03-29T01:30:00Z'));
+	});
+	it('toDate nimmt bei einer doppelten Uhrzeit die erste', () => {
+		expect(runtime.toDate(local(2026, 10, 25, 2, 30), 'Europe/Berlin')).to.deep.equal(new Date('2026-10-25T00:30:00Z'));
+	});
 });
 
 describe('parseJson mit \\u-Escapes', () => {
@@ -2261,14 +2290,6 @@ describe('Regex als Wert', () => {
 
 //#region Date
 
-describe('addDate', () => {
-	it('adds years, months and days', () => {
-		const date = new Date(2020, 0, 1);
-		const result = addDate(date, 1, 1, 1, undefined, undefined, undefined, undefined);
-		expect(result).to.deep.equal(new Date(2021, 1, 2));
-	});
-});
-
 //#endregion Date
 
 //#region Stream
@@ -2474,7 +2495,7 @@ function useManualTimers(): { tick: () => void; getActiveCount: () => number; } 
 describe('interval$', () => {
 	const { tick, getActiveCount } = useManualTimers();
 	it('starts at 0 and counts the elapsed intervals', () => {
-		const ticks$ = interval$(1000);
+		const ticks$ = interval$(1000, undefined, systemClock);
 		const values: number[] = [];
 		subscribe(ticks$, (value: number) => values.push(value));
 		tick();
@@ -2483,7 +2504,7 @@ describe('interval$', () => {
 		complete(ticks$);
 	});
 	it('completes after count intervals', () => {
-		const ticks$ = interval$(1000, 2);
+		const ticks$ = interval$(1000, 2, systemClock);
 		const values: number[] = [];
 		subscribe(ticks$, (value: number) => values.push(value));
 		tick();
@@ -2494,19 +2515,19 @@ describe('interval$', () => {
 	});
 	// Mit count 0 ist nichts abzuwarten: Startwert 0, sofort beendet, kein Intervall.
 	it('completes immediately with count 0', () => {
-		const ticks$ = interval$(1000, 0);
+		const ticks$ = interval$(1000, 0, systemClock);
 		expect((ticks$ as any).lastValue).to.equal(0);
 		expect((ticks$ as any).completed).to.equal(true);
 		expect(getActiveCount()).to.equal(0);
 	});
 	it('clears its interval when completed', () => {
-		const ticks$ = interval$(1000);
+		const ticks$ = interval$(1000, undefined, systemClock);
 		complete(ticks$);
 		expect(getActiveCount()).to.equal(0);
 	});
 	// Beendet ein Listener den Stream beim Tick, läuft das Intervall nicht weiter.
 	it('clears its interval when a listener completes it on a tick', () => {
-		const ticks$ = interval$(1000);
+		const ticks$ = interval$(1000, undefined, systemClock);
 		subscribe(ticks$, (value: number) => {
 			if (value === 1) {
 				complete(ticks$);
@@ -2520,7 +2541,7 @@ describe('interval$', () => {
 describe('delay$', () => {
 	const { tick, getActiveCount } = useManualTimers();
 	it('starts empty, delivers the value after the delay and completes', () => {
-		const delayed$ = delay$(1000, 'value');
+		const delayed$ = delay$(1000, 'value', systemClock);
 		const values: unknown[] = [];
 		subscribe(delayed$, (value: unknown) => values.push(value));
 		expect(values).to.deep.equal([undefined]);
@@ -2530,7 +2551,7 @@ describe('delay$', () => {
 	});
 	// Früh beendet: kein push auf den beendeten Stream, der Timeout ist gelöscht.
 	it('clears the timeout and delivers nothing when completed early', () => {
-		const delayed$ = delay$(1000, 'value');
+		const delayed$ = delay$(1000, 'value', systemClock);
 		const values: unknown[] = [];
 		subscribe(delayed$, (value: unknown) => values.push(value));
 		complete(delayed$);
@@ -2539,7 +2560,7 @@ describe('delay$', () => {
 	});
 });
 
-describe('httpTextRequest$', () => {
+describe('systemHttp textRequest$', () => {
 	const { tick, getActiveCount } = useManualTimers();
 	const originalFetch = globalThis.fetch;
 	afterEach(() => {
@@ -2553,19 +2574,109 @@ describe('httpTextRequest$', () => {
 	}
 	it('ends with an error when no answer arrives within the timeout', async () => {
 		globalThis.fetch = fetchNeverAnswering();
-		const response$ = httpTextRequest$('https://example.org', 'get', 1000, undefined, undefined);
+		const response$ = systemHttp.textRequest$('https://example.org', 'get', 1000, undefined, undefined);
 		tick();
 		await new Promise(resolve => (response$ as any).onCompleted(resolve));
 		const value = (response$ as any).lastValue;
 		expect(value).to.be.instanceOf(Error);
 		expect(value.message).to.equal('Timeout after 1000 ms');
 	});
+	it('complete bricht eine laufende Anfrage ab, ohne in den beendeten Stream zu schreiben', async () => {
+		globalThis.fetch = fetchNeverAnswering();
+		// Ein Wurf im catch-Zweig wird zur unbehandelten Rejection.
+		const rejections: unknown[] = [];
+		const mochaListeners = process.listeners('unhandledRejection');
+		process.removeAllListeners('unhandledRejection');
+		process.on('unhandledRejection', reason => rejections.push(String(reason)));
+		try {
+			const response$: any = systemHttp.textRequest$('https://example.org', 'get', 1000, undefined, undefined);
+			runtime.complete(response$);
+			await new Promise(resolve => setImmediate(resolve));
+			await new Promise(resolve => setImmediate(resolve));
+			expect(rejections).to.deep.equal([]);
+			expect(response$.lastValue).to.equal(undefined);
+		}
+		finally {
+			process.removeAllListeners('unhandledRejection');
+			mochaListeners.forEach(listener => process.on('unhandledRejection', listener));
+		}
+	});
+	it('verliert die Anfrage ihren letzten Abonnenten, wird sie abgebrochen', async () => {
+		let signal: AbortSignal | undefined;
+		const neverAnswering = fetchNeverAnswering();
+		globalThis.fetch = (input, init) => {
+			signal = init!.signal!;
+			return neverAnswering(input, init);
+		};
+		const response$: any = systemHttp.textRequest$('https://example.org', 'get', 1000, undefined, undefined);
+		const view$: any = runtime.map$(response$, (value: unknown) => value);
+		runtime.complete(view$);
+		await new Promise(resolve => setImmediate(resolve));
+		expect(signal!.aborted).to.equal(true);
+		expect(response$.completed).to.equal(true);
+	});
 	it('delivers the answer that arrives before the timeout', async () => {
 		globalThis.fetch = async () => new Response('answer');
-		const response$ = httpTextRequest$('https://example.org', 'get', 1000, undefined, undefined);
+		const response$ = systemHttp.textRequest$('https://example.org', 'get', 1000, undefined, undefined);
 		await new Promise(resolve => (response$ as any).onCompleted(resolve));
 		expect((response$ as any).lastValue).to.equal('answer');
 		expect(getActiveCount()).to.equal(0);
+	});
+});
+
+describe('Zufall', () => {
+	const createState = (values: ReturnType<typeof createRandomValues>) => values.int(1_000_000);
+	it('drawRandomInteger liefert eine Zahl von 1 bis bound, für jede Größe exakt', () => {
+		expectForRandomValues(values => {
+			const bound = values.pick([1, 2, 6, 100, 2 ** 21, 2 ** 21 + 1, 2 ** 53 - 1, 10n ** 30n]);
+			const { value } = runtime.drawRandomInteger(createState(values), bound);
+			// Dieselbe Rechnung mit bigint, auch dort, wo number reicht
+			const exact = runtime.drawRandomInteger(createState(values), BigInt(bound)).value;
+			const same = runtime.drawRandomInteger(1, bound).value === runtime.drawRandomInteger(1, BigInt(bound)).value;
+			return value >= 1 && value <= bound && exact >= 1 && same;
+		});
+	});
+	it('shuffle liefert dieselben Elemente, bei gleichem Zustand in gleicher Reihenfolge', () => {
+		expectForRandomValues(values => {
+			const list = Array.from({ length: 1 + values.int(8) }, (_value, index) => index);
+			const state = createState(values);
+			const first = runtime.shuffle(list, state);
+			const second = runtime.shuffle(list, state);
+			return equal([...first.shuffled!].sort((left, right) => left - right), list)
+				&& equal(first.shuffled, second.shuffled)
+				&& first.nextRandomState === second.nextRandomState;
+		});
+	});
+	it('ein bekannter Zustand ergibt immer dasselbe', () => {
+		expect(runtime.shuffle([1, 2, 3, 4, 5], 42)).to.deep.equal({ shuffled: [1, 5, 3, 2, 4], nextRandomState: 3031295998 });
+		expect(runtime.drawRandomInteger(42, 100)).to.deep.equal({ value: 61, nextRandomState: 1831565855 });
+	});
+});
+
+describe('createTestHttp', () => {
+	const createHttp = () => runtime.createTestHttp([
+		{ method: 'get', url: '/name', response: 'Ada' },
+		{ method: 'post', url: '/name', response: new Error('locked') },
+	]);
+	const getValue = (response$: any) => {
+		expect(response$.completed).to.equal(true);
+		return response$.lastValue;
+	};
+	it('antwortet sofort mit der Antwort zu Methode und Adresse, Groß- und Kleinschreibung der Methode egal', () => {
+		const { http } = createHttp();
+		expect(getValue(http.textRequest$('/name', 'GET', 1, undefined, undefined))).to.equal('Ada');
+		expect(getValue(http.textRequest$('/name', 'post', 1, undefined, undefined)).message).to.equal('locked');
+	});
+	it('liefert ohne passende Antwort einen Error', () => {
+		const { http } = createHttp();
+		expect(getValue(http.textRequest$('/other', 'get', 1, undefined, undefined)).message).to.equal('No response for get /other');
+		expect(getValue(http.blobRequest$('/name', 'get', 1, undefined, undefined)).message).to.equal('No response for get /name');
+	});
+	it('merkt sich die gestellten Anfragen', () => {
+		const { http, requests } = createHttp();
+		expect(requests()).to.equal(undefined);
+		http.textRequest$('/name', 'get', 1, { accept: 'text/plain' }, 'x');
+		expect(requests()).to.deep.equal([{ method: 'get', url: '/name', headers: { accept: 'text/plain' }, body: 'x' }]);
 	});
 });
 
@@ -2973,7 +3084,7 @@ describe('flatSwitchMap$', () => {
 	});
 });
 
-describe('httpBlobRequest$', () => {
+describe('systemHttp blobRequest$', () => {
 	const { getActiveCount } = useManualTimers();
 	const originalFetch = globalThis.fetch;
 	afterEach(() => {
@@ -2985,7 +3096,7 @@ describe('httpBlobRequest$', () => {
 			calls.push([url, init?.method, init?.headers, init?.body]);
 			return answer;
 		};
-		const response$: any = runtime.httpBlobRequest$('https://example.org', 'post', 1000, { a: 'b' }, 'body');
+		const response$: any = systemHttp.blobRequest$('https://example.org', 'post', 1000, { a: 'b' }, 'body');
 		await new Promise<void>(resolve => response$.onCompleted(resolve));
 		return { value: response$.lastValue, calls };
 	};
@@ -3003,6 +3114,140 @@ describe('httpBlobRequest$', () => {
 	});
 });
 
+describe('Streams ohne Abonnenten', () => {
+	useManualTimers();
+	it('ein Timer und was daraus abgeleitet ist enden mit dem letzten Abonnenten', () => {
+		const source$: any = runtime.interval$(1000, undefined, systemClock);
+		const view$: any = runtime.map$(source$, (value: unknown) => value);
+		const inner$: any = runtime.map$(view$, (value: unknown) => value);
+		runtime.complete(inner$);
+		expect([view$.completed, source$.completed]).to.deep.equal([true, true]);
+	});
+	it('ein Timer läuft weiter, solange ihn noch jemand abonniert', () => {
+		const source$: any = runtime.interval$(1000, undefined, systemClock);
+		const first$: any = runtime.map$(source$, (value: unknown) => value);
+		const second$: any = runtime.map$(source$, (value: unknown) => value);
+		runtime.complete(first$);
+		expect(source$.completed).to.equal(false);
+		runtime.complete(second$);
+		expect(source$.completed).to.equal(true);
+	});
+	it('ein Stream aus createStream und was daraus abgeleitet ist bleiben', () => {
+		const { value$ } = runtime.createStream(Integer, 1) as any;
+		const state$: any = runtime.map$(value$, (value: unknown) => value);
+		const view$: any = runtime.map$(state$, (value: unknown) => value);
+		runtime.complete(view$);
+		expect([state$.completed, value$.completed]).to.deep.equal([false, false]);
+	});
+	it('flatSwitchMap$ behält einen inneren Stream, den transform$ erneut liefert', () => {
+		const inner$: any = runtime.interval$(1000, undefined, systemClock);
+		const { value$, push } = runtime.createStream(Integer, 1) as any;
+		const result$: any = runtime.flatSwitchMap$(value$, () => inner$);
+		push(2);
+		expect(inner$.completed).to.equal(false);
+		runtime.complete(result$);
+		expect(inner$.completed).to.equal(true);
+	});
+});
+
+describe('createTestClock', () => {
+	function createClock() {
+		const { clock, advanceTime } = runtime.createTestClock(undefined);
+		const values: unknown[] = [];
+		return {
+			clock: clock,
+			advanceTime: advanceTime,
+			values: values,
+			collect: (source$: any) => { subscribe(source$, (value: unknown) => values.push(value)); },
+		};
+	}
+
+	it('führt Timer in der Reihenfolge ihrer Fälligkeit aus', () => {
+		const { clock, advanceTime, values, collect } = createClock();
+		collect(delay$(20, 'b', clock));
+		collect(delay$(10, 'a', clock));
+		advanceTime(9);
+		expect(values).to.deep.equal([undefined, undefined]);
+		advanceTime(11);
+		expect(values).to.deep.equal([undefined, undefined, 'a', 'b']);
+	});
+	it('interval$ läuft je Intervall einmal, beendet nicht mehr', () => {
+		const { clock, advanceTime, values, collect } = createClock();
+		const counter$ = interval$(10, undefined, clock);
+		collect(counter$);
+		advanceTime(30);
+		runtime.complete(counter$);
+		advanceTime(30);
+		expect(values).to.deep.equal([0, 1, 2, 3]);
+	});
+	it('beginnt ohne startDate 1970 in UTC', () => {
+		const { clock } = runtime.createTestClock(undefined);
+		expect(clock.currentDate().getTime()).to.equal(0);
+		expect(clock.currentTimeZone()).to.equal('UTC');
+	});
+	it('currentDate läuft ab startDate mit advanceTime weiter, auch während eines Timers', () => {
+		const { clock, advanceTime } = runtime.createTestClock(new Date(1000));
+		const times: number[] = [];
+		clock.startTimer(5, false, () => times.push(clock.currentDate().getTime()));
+		advanceTime(20);
+		times.push(clock.currentDate().getTime());
+		expect(times).to.deep.equal([1005, 1020]);
+	});
+	it('die gelieferte Funktion löscht den Timer', () => {
+		const { clock, advanceTime } = runtime.createTestClock(undefined);
+		let runCount = 0;
+		const stopTimer = clock.startTimer(5, true, () => runCount++);
+		advanceTime(5);
+		stopTimer();
+		advanceTime(20);
+		expect(runCount).to.equal(1);
+	});
+	it('zwei Uhren laufen unabhängig', () => {
+		const first = runtime.createTestClock(undefined);
+		const second = runtime.createTestClock(undefined);
+		first.advanceTime(10);
+		expect(second.clock.currentDate().getTime()).to.equal(0);
+	});
+	it('ein Timer, der sich endlos neu anlegt, bricht advanceTime ab', () => {
+		const { clock, advanceTime } = runtime.createTestClock(undefined);
+		const restart = () => { clock.startTimer(0, false, restart); };
+		restart();
+		expect(() => advanceTime(1_000_000)).to.throw('advanceTime ran');
+	});
+});
+
+describe('createTestLog', () => {
+	it('merkt sich je Aufruf die Argumente, ohne etwas auszugeben', () => {
+		const { log, entries } = runtime.createTestLog();
+		expect(entries()).to.equal(undefined);
+		log.write('a', 1);
+		log.write();
+		expect(entries()).to.deep.equal([['a', 1], undefined]);
+	});
+});
+
+describe('systemClock', () => {
+	const timers = useManualTimers();
+
+	it('currentDate liegt zwischen den Zeitpunkten davor und danach', () => {
+		const before = Date.now();
+		const current = runtime.systemClock.currentDate().getTime();
+		expect(current).to.be.within(before, Date.now());
+	});
+	it('currentTimeZone ist eine Zeitzone, die toLocalDateTime kennt', () => {
+		expect(runtime.toLocalDateTime(new Date(0), runtime.systemClock.currentTimeZone())).to.have.property('year');
+	});
+	it('startTimer nutzt die Timer des Rechners', () => {
+		let runCount = 0;
+		const stopTimer = runtime.systemClock.startTimer(5, true, () => runCount++);
+		timers.tick();
+		timers.tick();
+		stopTimer();
+		expect(runCount).to.equal(2);
+		expect(timers.getActiveCount()).to.equal(0);
+	});
+});
+
 //#endregion Stream
 
 //#region core-lib.jul und Runtime
@@ -3010,8 +3255,8 @@ describe('httpBlobRequest$', () => {
 // Der Emitter gibt Builtin-Namen als JS-Bezeichner aus, die auf Exporte dieser Runtime verweisen. Fehlt ein
 // Export, fällt das erst beim Ausführen auf (z.B. "JsonValue is not defined").
 describe('core-lib.jul und Runtime', () => {
-	// Namen, die der Compiler selbst übersetzt und die deshalb keinen Runtime-Export brauchen
-	const compiledByEmitter = new Set(['true', 'false', 'import', 'test', 'testProperty', 'assert', 'native']);
+	// Namen, die der Compiler selbst übersetzt oder die aus test-runtime.ts kommen und deshalb keinen Runtime-Export brauchen
+	const compiledByEmitter = new Set(['true', 'false', 'import', 'test', 'testProperty', 'advanceTime', 'assert', 'native']);
 	const coreLib = readFileSync(join(import.meta.dirname, 'core-lib.jul'), 'utf8');
 	const definitions = parseCode(coreLib, 'core-lib.jul').syntax.expressions!
 		.filter(expression => expression.type === 'definition');

@@ -113,7 +113,7 @@ import { applyIgnoreComments } from '../parser/comment-directives.js';
 import { checkerStats } from './checker-stats.js';
 import { analyzeRegex, InvalidInterpolationReason, RegexPart } from './regex-analysis.js';
 import {
-	CheckResult, createCheckResult, getAliasSymbolType, getDeclaredSignature, getExpectedType, getFunctionRef, getPositionedArguments, getSymbolTypeInfo, getSymbolUse, getTypeInfo, markSymbolUsed, setCalledFunctionType, setDeclaredSignature, setExpectedType, setFunctionRef, setPositionedArguments, setSymbolTypeInfo, setTypeInfo } from './check-result.js';
+	CheckResult, createCheckResult, type EnvironmentAccess, getAliasSymbolType, getDeclaredSignature, getExpectedType, getFunctionRef, getPositionedArguments, getSymbolTypeInfo, getSymbolUse, getTypeInfo, markSymbolUsed, setCalledFunctionType, setDeclaredSignature, setExpectedType, setFunctionRef, setPositionedArguments, setSymbolTypeInfo, setTypeInfo } from './check-result.js';
 import {
 	applyBranchHead,
 	createBranchCoverage,
@@ -411,6 +411,10 @@ const coreBuiltInSymbolTypes: { [key: string]: CompileTimeType; } = Object.assig
 				name: 'Fields',
 				type: createNormalizedUnionType([builtinEmpty, builtinType]),
 			},
+			{
+				name: 'isEnvironment',
+				type: createNormalizedUnionType([builtinEmpty, builtinBoolean]),
+			},
 		],
 		'impure',
 		createCompileTimeValueAsType),
@@ -475,6 +479,11 @@ export function initCoreLib(code: string, functionLiteralToJs: FunctionLiteralTo
 	coreLibSymbols = new Set(Object.values(builtInSymbols));
 	setInstanceFieldsType('error', getNativeFieldsType(checkResult, builtInSymbols, 'Error'));
 	setInstanceFieldsType('fraction', getNativeFieldsType(checkResult, builtInSymbols, 'Fraction'));
+	Object.values(builtInSymbols).forEach(symbol => {
+		if (isEnvironmentDefinition(checkResult, symbol)) {
+			checkResult.environmentSymbols.set(symbol, 'self');
+		}
+	});
 }
 
 /**
@@ -504,7 +513,122 @@ export function getNativeFieldsType(
 	return fieldsType;
 }
 
+/** Ob die core-lib die Definition mit native(… isEnvironment = true) als Zugriff auf die Umgebung kennzeichnet. */
+function isEnvironmentDefinition(coreLibResult: CheckResult, symbol: SymbolDefinition): boolean {
+	const definition = symbol.definition;
+	const value = definition?.type === 'definition'
+		? definition.value
+		: undefined;
+	if (value?.type !== 'functionCall'
+		|| value.functionExpression?.type !== 'reference'
+		|| value.functionExpression.name.name !== 'native'
+		|| !value.arguments) {
+		return false;
+	}
+	const marker = getArgumentExpressions(coreLibResult, value.arguments)[2];
+	const markerType = marker && getTypeInfo(coreLibResult, marker)?.type;
+	return !!markerType && getBooleanLiteralValue(markerType) === true;
+}
+
 //#endregion core-lib
+
+//#region Zugriff auf die Umgebung
+
+/** Ob ein Wert des Typs eine unreine Funktion ist, enthält oder liefert. */
+function containsImpureFunction(rawType: CompileTimeType, visited = new Set<CompileTimeType>()): boolean {
+	const type = resolveAlias(rawType);
+	if (visited.has(type)) {
+		return false;
+	}
+	visited.add(type);
+	const containsImpure = (part: CompileTimeType) => containsImpureFunction(part, visited);
+	if (isFunctionType(type)) {
+		return type.purity === 'impure' || containsImpure(type.ReturnType);
+	}
+	switch (type.julType) {
+		case 'dictionaryLiteral':
+			return Object.values(type.Fields).some(field => containsImpure(field.type));
+		case 'tuple':
+			return type.ElementTypes.some(containsImpure);
+		case 'or':
+			return type.ChoiceTypes.some(containsImpure);
+		default:
+			return false;
+	}
+}
+
+function getImportedDocument(importCall: ParseFunctionCall, checkContext: CheckContext): ParsedFile | undefined {
+	const { path } = getPathFromImport(importCall);
+	const fullPath = path === undefined
+		? undefined
+		: checkContext.importedFilePaths?.get(path);
+	return fullPath === undefined
+		? undefined
+		: checkContext.documents[fullPath];
+}
+
+/**
+ * Ob die Definition einen Namen für den Zugriff auf die Umgebung einführt: ein unreines native oder eine
+ * TypeScript Funktion ohne @pure, ihr Inhalt ist nicht prüfbar. Ein importiertes Modul greift über seine
+ * Felder zu. Die core-lib kennzeichnet ihre selbst (isEnvironment).
+ */
+function getDefinedEnvironmentAccess(
+	definition: ParseSingleDefinition,
+	type: CompileTimeType,
+	checkContext: CheckContext,
+): EnvironmentAccess | undefined {
+	if (definition.value && isImportFunctionCall(definition.value)) {
+		const importedDocument = getImportedDocument(definition.value, checkContext);
+		const importedResult = importedDocument?.checkResult;
+		const fields = new Map(Object.entries(importedDocument?.checked?.symbols ?? {}).flatMap(([name, symbol]) => {
+			const access = importedResult?.environmentSymbols.get(symbol);
+			return access
+				? [[name, access] as const]
+				: [];
+		}));
+		return fields.size
+			? fields
+			: undefined;
+	}
+	// Die core-lib hat beim eigenen Check keinen Pfad.
+	return checkContext.result !== coreLibCheckResult
+		&& !isCoreLibPath(checkContext.filePath)
+		&& (isNativeDefinition(definition) || isTypeScriptFile(checkContext.filePath))
+		&& containsImpureFunction(type)
+		? 'self'
+		: undefined;
+}
+
+/**
+ * Der Ausdruck, mit dem die Referenz auf die Umgebung zugreift, und sein Name. Bei einem Modul ist das der
+ * Zugriff auf eines der Felder oder das Weiterreichen des Ganzen.
+ */
+function findEnvironmentUse(
+	reference: ParseReference,
+	symbolAccess: EnvironmentAccess,
+): { expression: PositionedExpression; name: string; } | undefined {
+	let expression: PositionedExpression = reference;
+	let name = reference.name.name;
+	let access = symbolAccess;
+	while (access !== 'self') {
+		const parent: PositionedExpression | undefined = expression.parent as PositionedExpression | undefined;
+		if (parent?.type !== 'access'
+			|| parent.source !== expression
+			|| parent.key?.type !== 'name') {
+			break;
+		}
+		const fieldAccess = access.get(parent.key.name);
+		if (!fieldAccess) {
+			return undefined;
+		}
+		name = `${name}/${parent.key.name}`;
+		expression = parent;
+		access = fieldAccess;
+	}
+	return { expression: expression, name: name };
+}
+
+//#endregion Zugriff auf die Umgebung
 
 /**
  * Das Ergebnis, in dem Typ und Verwendung eines Symbols aus den Scopes einer Datei stehen: für ein
@@ -1121,12 +1245,31 @@ export function checkTypes(
 		reportUnusedDefinitions(result, checked, isTestFilePath(document.filePath));
 		reportStreamsWithoutEnd(result, checked.expressions, checked.errors);
 		reportDiscardedResults(result, checked);
+		result.loadEffect = findLoadEffect(result, checked.expressions ?? []);
 	}
 	if (isTestFilePath(document.filePath)) {
 		reportDuplicateTestNames(checked);
 	}
 	// Zuletzt, erst dann stehen alle Warnungen und Hinweise der Datei fest.
 	applyIgnoreComments(checked, reportBranchingFallback ? [] : [ErrorCode.branchingFallback]);
+}
+
+/**
+ * Der erste Ausdruck auf oberster Ebene, dessen Auswertung nicht beweisbar rein ist. Was eine TypeScript
+ * Datei beim Laden tut, prüft niemand.
+ */
+function findLoadEffect(result: CheckResult, expressions: PositionedExpression[]): PositionedExpression | undefined {
+	const moduleIdentity = createFunctionIdentity(builtinEmpty);
+	return expressions.find(expression => {
+		// import ist unrein deklariert, die importierte Datei wird aber für sich geprüft. native nennt nur einen Typ.
+		if (isNativeDefinition(expression)
+			|| ((expression.type === 'definition' || expression.type === 'destructuring')
+				&& !!expression.value
+				&& isImportFunctionCall(expression.value))) {
+			return false;
+		}
+		return inferBodyPurity(result, [expression as ParseExpression], moduleIdentity).purity !== 'pure';
+	});
 }
 
 //#region ungenutzte Definitionen
@@ -2966,6 +3109,10 @@ function inferType(
 				resultTypeInfo = withCompletedStream(resultTypeInfo, currentScope, name);
 				setSymbolTypeInfo(checkContext.result, symbol, resultTypeInfo);
 				checkNamingCase(expression.name, resultTypeInfo.type, errors);
+				const environmentAccess = getDefinedEnvironmentAccess(expression, resultTypeInfo.type, checkContext);
+				if (environmentAccess) {
+					checkContext.result.environmentSymbols.set(symbol, environmentAccess);
+				}
 			}
 			if (typeGuard) {
 				const typeGuardType = getTypeInfo(checkContext.result, typeGuard);
@@ -3023,6 +3170,13 @@ function inferType(
 				}
 				checkNameDefinedInUpperScope(expression, scopes, checkContext, fieldName);
 				const referenceName = field.source?.name ?? fieldName;
+				const importedBinding = resolveImportBinding(field, filePath, parsedDocuments);
+				const importedAccess = importedBinding
+					&& parsedDocuments[importedBinding.filePath]?.checkResult?.environmentSymbols.get(importedBinding.symbol);
+				const boundSymbol = currentScope[fieldName];
+				if (importedAccess && boundSymbol) {
+					checkContext.result.environmentSymbols.set(boundSymbol, importedAccess);
+				}
 				if (referenceIndex) {
 					const localSymbol = currentScope[fieldName];
 					if (localSymbol) {
@@ -3485,6 +3639,22 @@ function inferType(
 			}
 			checkDiscardedArguments(argumentPositions, paramsType, binder, errors);
 			checkUnnamedLiterals(checkContext.result, expression, errors);
+			// isEnvironment kennzeichnet nur Werte der core-lib. Ein unreines native eines Programms braucht keine Angabe.
+			if (functionExpression.type === 'reference'
+				&& functionExpression.name.name === 'native'
+				&& checkContext.result !== coreLibCheckResult
+				&& !isCoreLibPath(checkContext.filePath)
+				&& expression.arguments
+				&& getArgumentExpressions(checkContext.result, expression.arguments)[2]) {
+				errors.push({
+					code: ErrorCode.environmentMarkerOutsideCoreLib,
+					message: `'isEnvironment' is only allowed in the core library.`,
+					startRowIndex: expression.startRowIndex,
+					startColumnIndex: expression.startColumnIndex,
+					endRowIndex: expression.endRowIndex,
+					endColumnIndex: expression.endColumnIndex,
+				});
+			}
 			const testFunctionName = getTestFunctionName(expression);
 			if (testFunctionName) {
 				checkTestCall(expression, testFunctionName, checkContext.filePath, errors);
@@ -4050,6 +4220,14 @@ function inferType(
 					endColumnIndex: expression.endColumnIndex,
 				});
 			}
+			const environmentAccess = foundSymbol
+				&& (isBuiltIn ? coreLibCheckResult! : checkContext.result).environmentSymbols.get(foundSymbol);
+			if (environmentAccess) {
+				const use = findEnvironmentUse(expression, environmentAccess);
+				if (use) {
+					checkEntryOnlyUse(checkContext.result, use.expression, use.name, checkContext.filePath, errors);
+				}
+			}
 			const notCalledCode = directCallOnlyBuiltins.get(name);
 			if (notCalledCode !== undefined
 				&& isBuiltIn
@@ -4404,6 +4582,7 @@ function getReturnTypeFromFunctionCall(
 				const importedDocument = importedPath === undefined
 					? undefined
 					: parsedDocuments[importedPath];
+				reportImportOfLoadEffect(functionCall, importedDocument, errors);
 				const declaredType = getImportTypeArgument(callArgsType);
 				if (!declaredType) {
 					// In einem Zyklus kann die Datei trotzdem geprüft sein, dann gilt ihr Typ.
@@ -4654,6 +4833,66 @@ function getImportedType(importedDocument: ParsedFile | undefined): CompileTimeT
 	// Der Ausdruck gehört zur importierten Datei, sein Typ steht in deren Ergebnis.
 	return (importedDocument.checkResult && getTypeInfo(importedDocument.checkResult, last(importedFile.expressions))?.type)
 		?? builtinAny;
+}
+
+/** Ob die Datei der Einstieg ist, weiß erst, wer sie importiert. In einer Testdatei steht der Fehler gleich fest. */
+function checkEntryOnlyUse(
+	result: CheckResult,
+	reference: PositionedExpression,
+	name: string,
+	filePath: string,
+	errors: CompilerError[],
+): void {
+	if (isTestFilePath(filePath)) {
+		errors.push({
+			code: ErrorCode.entryOnlyBuiltin,
+			message: `'${name}' accesses the environment and can only be used in the entry file. A test passes its own implementation.`,
+			startRowIndex: reference.startRowIndex,
+			startColumnIndex: reference.startColumnIndex,
+			endRowIndex: reference.endRowIndex,
+			endColumnIndex: reference.endColumnIndex,
+		});
+		return;
+	}
+	const first = result.entryOnlyUse?.reference;
+	if (!first
+		|| comparePositions(reference.startRowIndex, reference.startColumnIndex, first.startRowIndex, first.startColumnIndex) < 0) {
+		result.entryOnlyUse = { reference: reference, name: name };
+	}
+}
+
+function reportImportOfLoadEffect(
+	importCall: ParseFunctionCall,
+	importedDocument: ParsedFile | undefined,
+	errors: CompilerError[],
+): void {
+	const importedResult = importedDocument?.checkResult;
+	// Eine Testdatei importiert nur eine andere Testdatei (JUL3150), deren Tests sind ihr Zweck.
+	if (!importedResult
+		|| isTestFilePath(importedDocument!.filePath)) {
+		return;
+	}
+	const { entryOnlyUse, loadEffect } = importedResult;
+	const blocker = entryOnlyUse
+		? {
+			code: ErrorCode.entryOnlyBuiltin,
+			message: `line ${entryOnlyUse.reference.startRowIndex + 1} uses ${entryOnlyUse.name}, which only the entry file may use. Pass the service as a parameter.`,
+		}
+		: loadEffect && {
+			code: ErrorCode.impureFileImported,
+			message: `line ${loadEffect.startRowIndex + 1} does something impure when the file is loaded. Move it into a function.`,
+		};
+	if (!blocker) {
+		return;
+	}
+	errors.push({
+		code: blocker.code,
+		message: `${basename(importedDocument!.filePath)} cannot be imported: ${blocker.message}`,
+		startRowIndex: importCall.startRowIndex,
+		startColumnIndex: importCall.startColumnIndex,
+		endRowIndex: importCall.endRowIndex,
+		endColumnIndex: importCall.endColumnIndex,
+	});
 }
 
 /**
@@ -4936,6 +5175,14 @@ function getPurityOfPassedType(
 			(purity, elementType) => joinPurity(purity, getPurityOfPassedType(elementType, ownFunctionType, visited)),
 			'pure');
 	}
+	// Eine Liste oder ein Dictionary enthält nur dann Funktionen, wenn es ihr Elementtyp zulässt.
+	if (argType.julType === 'list' || argType.julType === 'dictionary') {
+		if (visited.has(argType)) {
+			return 'pure';
+		}
+		visited.add(argType);
+		return getPurityOfPassedType(argType.ElementType, ownFunctionType, visited);
+	}
 	if (isDictionaryLiteralType(argType)) {
 		if (visited.has(argType)) {
 			return 'pure';
@@ -4962,13 +5209,29 @@ function getPurityOfPassedType(
 		case 'blob':
 		case 'error':
 		case 'regex':
+		// Zahlenbereiche und Rechenergebnisse sind Zahlen.
+		case 'bound':
+		case 'lengthOf':
+		// Schlüssel sind Text oder Index.
+		case 'keyOf':
+		case 'add':
+		case 'subtract':
+		case 'floatResult':
+		case 'never':
 			return 'pure';
 		// Ein Typ als Wert (Integer in aggregate(values Integer ...)) ist ein Beschreibungsobjekt und
 		// nicht aufrufbar, die Weitergabe kann nichts Unreines auslösen.
 		case 'typeOf':
 			return 'pure';
-		default:
-			return 'unknown';
+		// Abgeleitete Typen (Feldzugriff, KeyOf, MapElements): Was sie sein können, sagt ihre Schranke.
+		default: {
+			const bound = getResolvedUpperBound(argType);
+			if (bound === argType || visited.has(argType)) {
+				return 'unknown';
+			}
+			visited.add(argType);
+			return getPurityOfPassedType(bound, ownFunctionType, visited);
+		}
 	}
 }
 

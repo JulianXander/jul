@@ -590,6 +590,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 				case 'integer':
 					return [
 						() => call('add', integer(), integer()),
+						() => `${call('drawRandomInteger', integer(), pick(['1', '6', '100', '123456789012345678901234567890']))}/value`,
 						() => call('subtract', integer(), integer()),
 						() => call('multiply', integer(), integer()),
 						() => call('modulo', integer(), integer()),
@@ -654,6 +655,7 @@ export function createProgramGenerator(seed: number): () => GeneratedProgram {
 						() => `[...${inner(kind)} ${inner(element)}]`,
 						() => `[${inner(element)} ...${inner(kind)}]`,
 						() => call('setElement', inner(kind), integer(), inner(element)),
+						() => `${call('shuffle', inner(kind), integer())}/shuffled`,
 						() => call('map', list(), overElements(source, element)),
 						() => call('filter', inner(kind), overElements(element, booleanKind)),
 						() => call('filterMap', list(), overElements(source, element)),

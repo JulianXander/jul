@@ -1,5 +1,6 @@
 # jul
-counter$ = interval$(delayMs = 1000f count = 10)
+log = systemLog/write
+counter$ = interval$(delayMs = 1000f count = 10 clock = systemClock)
 counter$.subscribe(
 	(value) =>
 		log(value)

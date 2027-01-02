@@ -23,7 +23,7 @@ const expectMessage = reportAtCaller((code: string, message: string) => {
 });
 
 // Unrein, damit der Checker den Aufruf nicht ausrechnet.
-const save = 'save = (x: Integer) ~> Or([] Error) =>\n\tlog(x)\n\tx ?\n\t\t[0] => error(§null§)\n\t[]\n';
+const save = 'save = (x: Integer) ~> Or([] Error) =>\n\tsystemLog/write(x)\n\tx ?\n\t\t[0] => error(§null§)\n\t[]\n';
 
 describe('Verworfene Ergebnisse', () => {
 	//#region im Rumpf
@@ -42,7 +42,7 @@ describe('Verworfene Ergebnisse', () => {
 		expectErrors('f = (g: () ~> Any) =>\n\tg()\n\t1', [[ErrorCode.discardedResult, 1]]);
 	});
 	it('Empty als Anweisung', () => {
-		expectErrors('f = () =>\n\tlog(1)\n\t1', []);
+		expectErrors('f = () =>\n\tsystemLog/write(1)\n\t1', []);
 	});
 	it('crash als Anweisung kehrt nie zurück', () => {
 		expectErrors('f = () =>\n\tcrash(§kaputt§)\n\t1', []);
@@ -83,7 +83,7 @@ describe('Verworfene Ergebnisse', () => {
 		expectErrors(`${save}save(1)`, [[ErrorCode.discardedResult, 5]]);
 	});
 	it('letzte Zeile einer Datei ohne Definition ist ihr Wert', () => {
-		expectErrors('log(1)\nadd(1 2)', []);
+		expectErrors('systemLog/write(1)\nadd(1 2)', []);
 	});
 	it('in einer Testdatei', () => {
 		expectErrors('test(\n\t§a§\n\t() =>\n\t\tadd(1 2)\n\t\tassert(§b§ true)\n)', [[ErrorCode.discardedResult, 3]], 'dummy.test.jul');
@@ -116,7 +116,7 @@ describe('Verworfene Ergebnisse', () => {
 		expectErrors(`${save}f = (s$: Stream(Integer)) =>\n\ts$.subscribe((value) => save(value))`, [[ErrorCode.argumentTypeMismatch, 6]]);
 	});
 	it('Callbacks mit Ergebnis Empty', () => {
-		expectErrors('[1 2].forEach((value) => log(value))\nrepeat(2 (index) => log(index))', []);
+		expectErrors('[1 2].forEach((value) => systemLog/write(value))\nrepeat(2 (index) => systemLog/write(index))', []);
 	});
 	//#endregion Callbacks, deren Ergebnis die Funktion verwirft
 });

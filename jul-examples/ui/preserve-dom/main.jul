@@ -1,7 +1,7 @@
 (addMessage) = import(§./dom.ts§)
 
 #ignore JUL2800
-interval$(delayMs = 2000f).subscribe(
+interval$(delayMs = 2000f clock = systemClock).subscribe(
 	(value) =>
 		addMessage(§message number: §(value)§)
 )

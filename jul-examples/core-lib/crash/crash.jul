@@ -1,9 +1,5 @@
-# getElement liefert Empty, wenn die Position nicht existiert. Der Aufrufer sichert zu,
-# dass die Liste lang genug ist. Hält er sich nicht daran, bricht crash mit der Meldung ab.
-second = (values: List(Integer)) =>
-	element = values.getElement(index = 2)
-	element ?
-		[[]] => crash(§Liste ohne zweites Element§)
-		() => element
+# Eigene Datei, weil eine Datei, die beim Laden etwas ausgibt, nicht importiert werden darf.
+(second) = import(§./crash-logic.jul§)
+log = systemLog/write
 
 log(second([1 2 3]))

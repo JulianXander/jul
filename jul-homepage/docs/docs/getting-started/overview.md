@@ -6,6 +6,7 @@ Man übergibt sie an Funktionen, bekommt sie als Ergebnis zurück und schreibt e
 `divisibleBy(5)` ist hier ein Typ, und `45` erfüllt ihn:
 
 ```jul live
+log = systemLog/write
 divisibleBy = (divisor: NonZeroInteger) =>
 	(number: Integer) => equal(modulo(number divisor) 0)
 price: divisibleBy(5) = 45
@@ -21,6 +22,7 @@ log(price)
 `Or`, `And`, `Not` und `List` sind Funktionen, die Typen liefern. Eine eigene schreibt man genauso.
 
 ```jul live
+log = systemLog/write
 Pair = (T: Type) => [T T]
 point: Pair(Integer) = [3 4]
 id: Or(Integer Text) = §A7§
@@ -35,6 +37,7 @@ Ein Aufruf mit konstanten Argumenten wird schon beim Prüfen ausgerechnet. `sum`
 `5`.
 
 ```jul live
+log = systemLog/write
 sum = add(2 3)
 five: 5 = sum
 log(five)
@@ -45,6 +48,7 @@ log(five)
 `?` verzweigt über Werte, Typen und eigene Prädikate. Der erste passende Zweig gilt.
 
 ```jul live
+log = systemLog/write
 isEven = (n: Integer) => equal(modulo(n 2) 0)
 describe = (value: Or(Integer Text)) =>
 	value ?
@@ -62,6 +66,7 @@ Mehr dazu: [Verzweigung](../tutorial/04-verzweigung.md)
 Ganze Zahlen sind beliebig groß, Brüche exakt. Gerundet wird nur mit `Float`, geschrieben mit `f`.
 
 ```jul live
+log = systemLog/write
 log(add(0.1 0.2))
 log(add(1/3 1/3))
 log(addFloat(0.1f 0.2f))
@@ -76,6 +81,7 @@ einen Typ.
 ```jul live title="main.jul"
 (greeting) = import(§./data.yaml§)
 (double) = import(§./math.jul§)
+log = systemLog/write
 log(greeting)
 log(double(4))
 ```

@@ -242,6 +242,8 @@ function runCase(callback: () => unknown): LoadFailure | undefined {
 	catch (error) {
 		return _catchLoadFailure(error);
 	}
+	finally {
+		}
 	// Auch wenn JS-Code die Exception abgefangen hat und der Test danach durchläuft.
 	const violation = _takeAssertionViolation();
 	return violation && { error: violation.error, violation: violation };

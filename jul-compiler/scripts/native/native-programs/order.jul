@@ -1,3 +1,4 @@
+log = systemLog/write
 say = (text: Text result: Integer) :> Integer =>
 	log(text)
 	result

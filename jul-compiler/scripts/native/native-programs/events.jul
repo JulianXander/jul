@@ -1,4 +1,5 @@
 (startDevice) = import(§./lib/device.jul§)
+log = systemLog/write
 
 # Das Programm läuft, bis das Gerät fertig ist, und die Ereignisse kommen erst nach dem Hauptprogramm.
 event$ = createStream(Integer initialValue = 0)
@@ -13,9 +14,9 @@ startDevice(
 			[3] =>
 				event$/value$.complete()
 				# Timer laufen weiter, wenn das Gerät schon aus ist.
-				delay$(50f §fertig§).subscribe((text) => log(text))
+				delay$(50f §fertig§ systemClock).subscribe((text) => log(text))
 			() => []
 )
 # Und währenddessen
-interval$(125f 2).subscribe((count) => log(§Timer§ count))
+interval$(125f 2 systemClock).subscribe((count) => log(§Timer§ count))
 log(§Hauptprogramm§)

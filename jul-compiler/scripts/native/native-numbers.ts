@@ -122,6 +122,7 @@ export function compareNumbers(seed: number, count: number, folderPath: string):
 		'\tvalue ?',
 		'\t\t[true] => §true§',
 		'\t\t() => §false§',
+		'log = systemLog/write',
 		'show = (first: Integer second: Integer) =>',
 		'\tlog(',
 		'\t\t§§(first.add(second)) §(first.subtract(second)) §(first.multiply(second)) §(rest(first second)) §(maxInteger(first second))§',

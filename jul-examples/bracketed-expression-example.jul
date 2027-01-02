@@ -1,4 +1,5 @@
 # ObjectLiteral
+log = systemLog/write
 inlineObj = [a = 1 b = 4]
 
 inlineList = [1 4]

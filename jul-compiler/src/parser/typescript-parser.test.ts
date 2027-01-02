@@ -277,7 +277,7 @@ describe('TypeScript Parser', () => {
 			const documents: ParsedDocuments = {};
 			const main = loadFile(mainPath, documents, createInMemoryHost({
 				[mainPath]: '(f) = import(§./util.ts§)\nresult = f([§a§ §b§])',
-				[join(folder, 'util.ts')]: 'export function f<T>(a: T[] | undefined): T[] | undefined { return a; }',
+				[join(folder, 'util.ts')]: '/** @pure */\nexport function f<T>(a: T[] | undefined): T[] | undefined { return a; }',
 			})) as ParsedFile;
 			expect(main.checked?.errors).to.deep.equal([]);
 			const result = main.checked?.expressions?.find((expression): expression is ParseSingleDefinition =>
@@ -291,7 +291,7 @@ describe('TypeScript Parser', () => {
 			const mainPath = join(folder, 'main.test.jul');
 			const main = loadFile(mainPath, {}, createInMemoryHost({
 				[mainPath]: '(f) = import(§./util.ts§)\ng = (texts: Or([] List(Text))) =>\n\tf(texts.map((value) => 1))\nh = (deck: [main: Or([] List(Text))]) =>\n\tg(deck/main)\nsource: [main: Or([] List(Text))] = [main = [§a§]]\nresult = h(source)',
-				[join(folder, 'util.ts')]: 'export function f<T>(a: T[] | undefined): T[] | undefined { return a; }',
+				[join(folder, 'util.ts')]: '/** @pure */\nexport function f<T>(a: T[] | undefined): T[] | undefined { return a; }',
 			})) as ParsedFile;
 			expect(main.checked?.errors).to.deep.equal([]);
 			const h = main.checked?.expressions?.find((expression): expression is ParseSingleDefinition =>
@@ -305,7 +305,7 @@ describe('TypeScript Parser', () => {
 			const mainPath = join(folder, 'main.test.jul');
 			const main = loadFile(mainPath, {}, createInMemoryHost({
 				[mainPath]: '(f) = import(§./util.ts§)\nsource: Dictionary(Integer) = [a = 1]\nresult = f(source §a§)',
-				[join(folder, 'util.ts')]: 'export function f<T>(a: { [key: string]: T; } | undefined, key: string): { [key: string]: T; } | undefined { return a; }',
+				[join(folder, 'util.ts')]: '/** @pure */\nexport function f<T>(a: { [key: string]: T; } | undefined, key: string): { [key: string]: T; } | undefined { return a; }',
 			})) as ParsedFile;
 			expect(main.checked?.errors).to.deep.equal([]);
 			const result = main.checked?.expressions?.find((expression): expression is ParseSingleDefinition =>
@@ -431,7 +431,7 @@ ${julCode}`,
 		it('-> über unreiner Funktion', () => expectImportErrors(impure, 'g = () -> Any => f(1)', [ErrorCode.purityMismatch]));
 		it('-> über @pure-Funktion', () => expectImportErrors(pure, 'g = () -> Any => f(1)', []));
 		it('@pure mit reinem Callback ist rein', () => expectPurityInMain(pureWithCallback, 'g = () => f(() => 1)', 'pure'));
-		it('@pure mit unreinem Callback ist unrein', () => expectPurityInMain(pureWithCallback, 'g = () => f(() => log(1))', 'impure'));
+		it('@pure mit unreinem Callback ist unrein', () => expectPurityInMain(pureWithCallback, 'g = () => f(() => systemLog/write(1))', 'impure'));
 	});
 
 	//#endregion Purity

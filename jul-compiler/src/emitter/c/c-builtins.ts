@@ -19,6 +19,13 @@ export const typeArgumentIndexes: { readonly [name: string]: number | undefined;
 type Builtin = (args: readonly CValue[], getResult: () => Representation) => BuiltinCall;
 
 /** Was es für native schon gibt. Die Namen sind die der core-lib, die Implementierungen stehen in runtime/runtime.c. */
+/** Werte der core-lib, die keine Funktion sind. */
+export const builtinValues: { readonly [name: string]: CValue | undefined; } = {
+	systemClock: { c: 'jul_create_system_clock()', representation: 'dictionary' },
+	systemLog: { c: 'jul_create_system_log()', representation: 'dictionary' },
+	systemRandom: { c: 'jul_create_system_random()', representation: 'dictionary' },
+};
+
 export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 	//#region Any
 	equal: ([first, second]) => ({ c: `jul_values_equal(${taggedToC(first)}, ${taggedToC(second)})`, representation: 'boolean' }),
@@ -47,6 +54,11 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 		: floatResult(`jul_rational_to_float(${taggedToC(value)})`, getResult),
 	floatToInteger: ([value, rounding]) => ({ c: `jul_float_to_integer(${floatToC(value)}, ${textToC(rounding)})`, representation: 'tagged' }),
 	//#endregion Number
+	drawRandomInteger: ([randomState, bound]) => ({
+		c: `jul_draw_random_integer(${taggedToC(randomState)}, ${taggedToC(bound)})`,
+		representation: 'dictionary',
+	}),
+	shuffle: ([values, randomState]) => ({ c: `jul_shuffle(${taggedToC(values)}, ${taggedToC(randomState)})`, representation: 'dictionary' }),
 	//#region Text
 	compareOrdinal: ([first, second]) => ({ c: `jul_compare_ordinal(${textToC(first)}, ${textToC(second)})`, representation: 'text' }),
 	parseFloat: ([text]) => ({ c: `jul_parse_float(${textToC(text)})`, representation: 'tagged' }),
@@ -105,8 +117,8 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 	getCurrentValue: ([stream]) => ({ c: `jul_get_current_value(${streamToC(stream)})`, representation: 'tagged' }),
 	createStream: ([, initialValue]) => ({ c: `jul_create_stream(${ownTaggedToC(initialValue)})`, representation: 'dictionary' }),
 	completed$: ([value]) => ({ c: `jul_create_completed_stream(${ownTaggedToC(value)})`, representation: 'stream' }),
-	delay$: ([delay, value]) => ({ c: `jul_delay(${floatToC(delay)}, ${ownTaggedToC(value)})`, representation: 'stream' }),
-	interval$: ([delay, count]) => ({ c: `jul_interval(${floatToC(delay)}, ${taggedToC(count)})`, representation: 'stream' }),
+	delay$: ([delay, value, clock]) => ({ c: `jul_delay(${floatToC(delay)}, ${ownTaggedToC(value)}, ${taggedToC(clock)})`, representation: 'stream' }),
+	interval$: ([delay, count, clock]) => ({ c: `jul_interval(${floatToC(delay)}, ${taggedToC(count)}, ${taggedToC(clock)})`, representation: 'stream' }),
 	map$: ([source, transform]) => ({ c: `jul_map_stream(${streamToC(source)}, ${functionToC(transform)})`, representation: 'stream' }),
 	aggregate$: ([source, , initialValue, callback]) => ({
 		c: `jul_aggregate_stream(${streamToC(source)}, ${ownTaggedToC(initialValue)}, ${functionToC(callback)})`,
@@ -127,12 +139,6 @@ export const builtins: { readonly [name: string]: Builtin | undefined; } = {
 	repeat: ([count, iteratee]) => ({ c: `jul_repeat(${positionToC(count)}, ${functionToC(iteratee)})`, representation: 'empty' }),
 	error: ([message]) => ({ c: `jul_create_error(${takeOwnership(message!, 'text')})`, representation: 'error' }),
 	crash: ([message]) => ({ c: `jul_crash(${textToC(message)})`, representation: 'never' }),
-	log: args => ({
-		c: args.length
-			? `jul_log(${args.length}, (JulValue[]){${args.map(taggedToC).join(', ')}})`
-			: 'jul_log(0, NULL)',
-		representation: 'empty',
-	}),
 	//#endregion Ablauf
 };
 

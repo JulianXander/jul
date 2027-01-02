@@ -119,7 +119,13 @@ describe('project-loader', () => {
 		expectLoadErrors({
 			'main.jul': '(state) = import(§./state.jul§)\nstate/push(2)',
 			'state.jul': '#ignore JUL2800\nstate = createStream(Integer 1)\n#ignore JUL2800\nseconds$ = interval$(1f)\nother = 1',
-		}, []);
+		}, [
+			{
+				code: ErrorCode.impureFileImported,
+				startColumnIndex: 10,
+				startRowIndex: 0,
+			},
+		]);
 	});
 	it('übersprungene Abhängigkeit liefert Any', () => {
 		const files = { 'main.jul': '(count) = import(§./util.ts§)\nwrong: Text = count()' };
@@ -974,5 +980,132 @@ describe('project-loader', () => {
 				'pool.jul': pool + '\nother: Dictionary(Integer) = [a = 1]',
 			})).to.deep.equal([ErrorCode.returnTypeMismatch]);
 		});
+	});
+});
+
+describe('Import einer Datei, die beim Laden etwas tut', () => {
+	/** Lädt main.jul und vergleicht die Codes aller Fehler dieser Datei. */
+	const expectImportCodes = reportAtCaller((files: { [fileName: string]: string; }, codes: ErrorCode[]) => {
+		const { main } = loadMain(files);
+		const importCodes = main.checked!.errors
+			.map(error => error.code)
+			.filter(code => code === ErrorCode.impureFileImported || code === ErrorCode.entryOnlyBuiltin);
+		expect(importCodes).to.deep.equal(codes);
+	});
+
+	it('ein unreiner Aufruf auf oberster Ebene verbietet den Import', () => {
+		expectImportCodes({
+			'main.jul': '(x) = import(§./other.jul§)\ny = x',
+			'other.jul': 'x = 1\n(value$) = createStream(Integer 1)',
+		}, [ErrorCode.impureFileImported]);
+	});
+	it('auch in einem Argument', () => {
+		expectImportCodes({
+			'main.jul': '(x) = import(§./other.jul§)\ny = x',
+			'other.jul': '(s$) = createStream(Text §a§)',
+		}, [ErrorCode.impureFileImported]);
+	});
+	it('Funktionen, die etwas tun, dürfen definiert werden', () => {
+		expectImportCodes({
+			'main.jul': '(f) = import(§./other.jul§)\ny = f',
+			'other.jul': 'f = (a: Text log: Log) => log/write(a)',
+		}, []);
+	});
+	it('reine Aufrufe, Importe und native sind erlaubt', () => {
+		expectImportCodes({
+			'main.jul': '(x) = import(§./other.jul§)\ny = x',
+			'other.jul': '(z) = import(§./third.jul§)\nshout = native((a: Text) ~> Text)\nx = add(z 1)',
+			'other.ts': 'export function shout(a: string): string { return a; }',
+			'third.jul': 'z = 1',
+		}, []);
+	});
+	it('eine Liste oder ein Dictionary ohne Funktionen macht einen reinen Aufruf nicht unrein', () => {
+		expectImportCodes({
+			'main.jul': '(x) = import(§./other.jul§)\ny = x',
+			'other.jul': 'x = range(1 1024).map((_ index) => §a§)\nf = (d: Dictionary(Integer)) => d\ny = x.map((v) => v)\ng = (d: Dictionary(Integer)) -> Any => f(d)',
+		}, []);
+	});
+	it('der Einstieg selbst darf etwas tun', () => {
+		expectImportCodes({ 'main.jul': 'systemLog/write(§a§)' }, []);
+	});
+	it('die echte Uhr verbietet den Import, auch in einer Funktion', () => {
+		expectImportCodes({
+			'main.jul': '(f) = import(§./other.jul§)\ny = f',
+			'other.jul': 'f = () => delay$(1f 1 systemClock)',
+		}, [ErrorCode.entryOnlyBuiltin]);
+	});
+	it('eine Uhr als Parameter ist erlaubt', () => {
+		expectImportCodes({
+			'main.jul': '(f) = import(§./other.jul§)\ny = f(systemClock)',
+			'other.jul': 'f = (clock: Clock) => delay$(1f 1 clock)',
+		}, []);
+	});
+	it('ein unreines native darf eine importierte Datei nicht verwenden', () => {
+		expectImportCodes({
+			'main.jul': '(f) = import(§./other.jul§)\ny = f',
+			'other.jul': '(read) = import(§./files.jul§)\nf = () => read(§a§)',
+			'files.jul': 'read = native((path: Text) ~> Text)',
+		}, [ErrorCode.entryOnlyBuiltin]);
+	});
+	it('die Datei mit der Definition darf importiert werden', () => {
+		expectImportCodes({
+			'main.jul': '(read) = import(§./files.jul§)\ny = read(§a§)',
+			'files.jul': 'read = native((path: Text) ~> Text)',
+		}, []);
+	});
+	it('ein reines native bleibt überall erlaubt', () => {
+		expectImportCodes({
+			'main.jul': '(f) = import(§./other.jul§)\ny = f',
+			'other.jul': '(size) = import(§./files.jul§)\nf = () => size(§a§)',
+			'files.jul': 'size = native((path: Text) -> Integer)',
+		}, []);
+	});
+	it('ein Record aus unreinen native Funktionen zählt auch', () => {
+		expectImportCodes({
+			'main.jul': '(f) = import(§./other.jul§)\ny = f',
+			'other.jul': '(files) = import(§./files.jul§)\nf = () => files',
+			'files.jul': 'files = native([read: (path: Text) ~> Text])',
+		}, [ErrorCode.entryOnlyBuiltin]);
+	});
+	it('eine TypeScript Funktion ohne @pure ebenso', () => {
+		expectImportCodes({
+			'main.jul': '(f) = import(§./other.jul§)\ny = f',
+			'other.jul': '(write) = import(§./dom.ts§)\nf = () => write(§a§)',
+			'dom.ts': 'export function write(html: string): void { }',
+		}, [ErrorCode.entryOnlyBuiltin]);
+	});
+	it('eine TypeScript Funktion mit @pure nicht', () => {
+		expectImportCodes({
+			'main.jul': '(f) = import(§./other.jul§)\ny = f',
+			'other.jul': '(escape) = import(§./dom.ts§)\nf = () => escape(§a§)',
+			'dom.ts': '/** @pure */\nexport function escape(html: string): string { return html; }',
+		}, []);
+	});
+	it('über ein ganzes Modul zählt nur das verwendete Feld', () => {
+		expectImportCodes({
+			'main.jul': '(f) = import(§./other.jul§)\ny = f',
+			'other.jul': 'dom = import(§./dom.ts§)\nf = () => dom/escape(§a§)',
+			'dom.ts': '/** @pure */\nexport function escape(html: string): string { return html; }\nexport function write(html: string): void { }',
+		}, []);
+	});
+	it('der Zugriff auf ein unreines Feld eines Moduls zählt', () => {
+		expectImportCodes({
+			'main.jul': '(f) = import(§./other.jul§)\ny = f',
+			'other.jul': 'dom = import(§./dom.ts§)\nf = () => dom/write(§a§)',
+			'dom.ts': 'export function write(html: string): void { }',
+		}, [ErrorCode.entryOnlyBuiltin]);
+	});
+	it('ein weitergereichtes Modul zählt', () => {
+		expectImportCodes({
+			'main.jul': '(f) = import(§./other.jul§)\ny = f',
+			'other.jul': 'dom = import(§./dom.ts§)\nf = () => dom',
+			'dom.ts': 'export function write(html: string): void { }',
+		}, [ErrorCode.entryOnlyBuiltin]);
+	});
+	it('runJs nur im Einstieg', () => {
+		expectImportCodes({
+			'main.jul': '(f) = import(§./other.jul§)\ny = f',
+			'other.jul': 'f = () => runJs(§1§)',
+		}, [ErrorCode.entryOnlyBuiltin]);
 	});
 });

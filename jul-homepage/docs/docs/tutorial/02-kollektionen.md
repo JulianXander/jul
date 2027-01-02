@@ -13,6 +13,7 @@ Zeilenumbrüche getrennt.
 Eine Liste enthält Elemente beliebiger Art, auch weitere Listen.
 
 ```jul live
+log = systemLog/write
 numbers = [1 2 3]
 mixed = [
 	§a§
@@ -29,6 +30,7 @@ log(mixed)
 `getElement` liefert stattdessen Empty.
 
 ```jul live
+log = systemLog/write
 numbers = [10 20 30]
 log(numbers/1)
 log(getElement(numbers index = 3))
@@ -41,6 +43,7 @@ log(getElement(numbers index = 4))
 Aufrufe hintereinander schreiben.
 
 ```jul live
+log = systemLog/write
 numbers = [10 20 30]
 log(numbers.length())
 log(numbers.lastElement())
@@ -60,6 +63,7 @@ alte bleibt gleich. Die Position muss es in der Liste geben. `...` fügt die Ele
 eine andere ein, so wird auch angehängt.
 
 ```jul live
+log = systemLog/write
 numbers = [10 20 30]
 updated = numbers.setElement(index = 2 value = 25)
 log(numbers)
@@ -75,6 +79,7 @@ Ein Dictionary besteht aus Feldern der Form `name = Wert`. `/` mit dem Namen lie
 sortiert.
 
 ```jul live
+log = systemLog/write
 person = [
 	name = §Ada§
 	year = 1815
@@ -92,6 +97,7 @@ log(person.toList())
 `equal` vergleicht den Inhalt. Bei einer Liste zählt die Reihenfolge, bei einem Dictionary nicht.
 
 ```jul live
+log = systemLog/write
 log(equal([1 2] [1 2]))
 log(equal([1 2] [2 1]))
 log(equal([a = 1 b = 2] [b = 2 a = 1]))
@@ -103,6 +109,7 @@ Runde Klammern links vom `=` zerlegen eine Kollektion in Namen: bei einem Dictio
 Feldnamen, bei einer Liste nach der Position.
 
 ```jul live
+log = systemLog/write
 (name year) = [name = §Ada§ year = 1815]
 (x y) = [3 4]
 log(name year)
@@ -115,6 +122,7 @@ log(x y)
 Kollektion leer würde, entsteht Empty. Die Funktionen für Kollektionen nehmen auch Empty.
 
 ```jul live
+log = systemLog/write
 log([])
 log(getElement([1 2] index = 3))
 log([a = 1].removeField(§a§))

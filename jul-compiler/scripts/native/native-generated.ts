@@ -66,9 +66,11 @@ function valueToCode(value: unknown): string {
 /** Die Ausgabe in JS. Ein Abbruch steht mit seiner Meldung am Ende, wie nativ. */
 function runJs(js: string): string {
 	const lines: string[] = [];
-	const values = runtimeNames.map(name => name === 'log'
-		? (...args: unknown[]) => {
-			lines.push(valuesToLine(args));
+	const values = runtimeNames.map(name => name === 'systemLog'
+		? {
+			write: (...args: unknown[]) => {
+				lines.push(valuesToLine(args));
+			},
 		}
 		: runtime[name as keyof typeof runtime]);
 	try {
@@ -173,7 +175,7 @@ export function compareGenerated(seed: number, seconds: number, folderPath: stri
 		const generated = createProgram();
 		const calls = generated.argumentSets.slice(0, callsPerProgram)
 			.map(args => `log(f(${args.map(({ value }) => valueToCode(value)).join(' ')}))`);
-		const code = [programToCode(generated), ...calls].join('\n');
+		const code = ['log = systemLog/write', programToCode(generated), ...calls].join('\n');
 		const { isValid, program, exception } = createComparedProgram(code);
 		if (isValid) {
 			validCount++;

@@ -10,9 +10,11 @@ ausgeführt, die Ausgabe steht darunter.
 
 ## Ausgabe
 
-`log` gibt seine Argumente aus, mehrere durch Leerzeichen getrennt. Text steht zwischen `§`.
+`systemLog/write` gibt seine Argumente aus, mehrere durch Leerzeichen getrennt. Die erste Zeile gibt ihm den kurzen Namen `log`. Text steht
+zwischen `§`.
 
 ```jul live
+log = systemLog/write
 log(§Hallo Welt§)
 log(§Antwort:§ 42)
 ```
@@ -23,6 +25,7 @@ log(§Antwort:§ 42)
 unveränderlich. Alles nach `#` ist ein Kommentar.
 
 ```jul live
+log = systemLog/write
 # Name und Version
 name = §JUL§
 version = 1
@@ -39,6 +42,7 @@ Fahre mit der Maus über einen Namen, um seinen Typ zu sehen. `version` hat den 
 Text steht zwischen `§`. Ein Ausdruck in `§(...)` wird in den Text eingesetzt.
 
 ```jul live
+log = systemLog/write
 name = §Ada§
 log(§Hallo, §(name)!§)
 log(§1 + 2 = §(add(1 2))§)
@@ -48,6 +52,7 @@ Steht nach dem öffnenden `§` ein Zeilenumbruch, geht der Text über mehrere Ze
 und der Umbruch vor dem schließenden `§` gehören nicht zum Text.
 
 ```jul live
+log = systemLog/write
 text = §
 	Erste Zeile
 	Zweite Zeile
@@ -63,6 +68,7 @@ eigene Rechenfunktionen gibt. `divide` rechnet exakt und liefert einen Bruch, we
 ganz ist.
 
 ```jul live
+log = systemLog/write
 log(add(1 2))
 log(add(0.5 0.25))
 log(add(1/3 1/6))
@@ -79,6 +85,7 @@ log(divideFloat(1f 3f))
 nehmen beliebig viele Argumente und werten von links nach rechts nur so weit aus, wie nötig.
 
 ```jul live
+log = systemLog/write
 log(equal(1 1))
 log(greaterInteger(2 3))
 log(not(true))

@@ -851,3 +851,63 @@
 2026-12-31 08:38:15	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.15	1.89	Zielordner, Server liest jede Config einmal bis zur nächsten Änderung
 2026-12-31 08:38:15	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	documentSymbol	3	9.63	10.28	10.28	Zielordner, Server liest jede Config einmal bis zur nächsten Änderung
 2026-12-31 08:38:15	3b331087+	jul-compiler 3b331087+	ADV-DEV-56627	yugioh	semanticTokens	3	11.90	12.84	12.84	Zielordner, Server liest jede Config einmal bis zur nächsten Änderung
+2027-01-02 10:23:34	7267754d+	jul-compiler 7267754d+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	15.55	431.33	2666.93	advanceTime in der core-lib
+2027-01-02 10:23:34	7267754d+	jul-compiler 7267754d+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	449.61	499.28	499.28	advanceTime in der core-lib
+2027-01-02 10:23:34	7267754d+	jul-compiler 7267754d+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	453.68	486.87	486.87	advanceTime in der core-lib
+2027-01-02 10:23:34	7267754d+	jul-compiler 7267754d+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1181.48	1252.18	1252.18	advanceTime in der core-lib
+2027-01-02 10:23:34	7267754d+	jul-compiler 7267754d+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	644.38	743.87	743.87	advanceTime in der core-lib
+2027-01-02 10:23:34	7267754d+	jul-compiler 7267754d+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	868.34	917.35	917.35	advanceTime in der core-lib
+2027-01-02 10:23:34	7267754d+	jul-compiler 7267754d+	ADV-DEV-56627	yugioh	hover	600	0.09	0.35	3.94	advanceTime in der core-lib
+2027-01-02 10:23:34	7267754d+	jul-compiler 7267754d+	ADV-DEV-56627	yugioh	definition	600	0.06	0.14	0.28	advanceTime in der core-lib
+2027-01-02 10:23:34	7267754d+	jul-compiler 7267754d+	ADV-DEV-56627	yugioh	completion	600	2.27	3.32	5.91	advanceTime in der core-lib
+2027-01-02 10:23:34	7267754d+	jul-compiler 7267754d+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.17	3.08	advanceTime in der core-lib
+2027-01-02 10:23:34	7267754d+	jul-compiler 7267754d+	ADV-DEV-56627	yugioh	documentSymbol	3	9.73	9.85	9.85	advanceTime in der core-lib
+2027-01-02 10:23:34	7267754d+	jul-compiler 7267754d+	ADV-DEV-56627	yugioh	semanticTokens	3	14.45	15.98	15.98	advanceTime in der core-lib
+2027-01-02 11:51:15	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	19.02	464.05	2766.65	Clock als Service
+2027-01-02 11:51:15	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	449.19	474.24	474.24	Clock als Service
+2027-01-02 11:51:15	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	394.04	414.76	414.76	Clock als Service
+2027-01-02 11:51:15	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1156.90	1193.72	1193.72	Clock als Service
+2027-01-02 11:51:15	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	430.39	783.02	783.02	Clock als Service
+2027-01-02 11:51:15	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	846.78	849.92	849.92	Clock als Service
+2027-01-02 11:51:15	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	hover	600	0.09	0.26	3.37	Clock als Service
+2027-01-02 11:51:15	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	definition	600	0.07	0.13	0.33	Clock als Service
+2027-01-02 11:51:15	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	completion	600	2.47	3.73	6.41	Clock als Service
+2027-01-02 11:51:15	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.15	1.70	Clock als Service
+2027-01-02 11:51:15	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	documentSymbol	3	9.25	9.92	9.92	Clock als Service
+2027-01-02 11:51:15	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	semanticTokens	3	12.87	12.97	12.97	Clock als Service
+2027-01-02 12:07:44	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	17.05	379.36	2688.81	Log als Service
+2027-01-02 12:07:44	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	438.62	443.65	443.65	Log als Service
+2027-01-02 12:07:44	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	399.52	412.63	412.63	Log als Service
+2027-01-02 12:07:44	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1150.60	1187.87	1187.87	Log als Service
+2027-01-02 12:07:44	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	428.54	650.00	650.00	Log als Service
+2027-01-02 12:07:44	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	835.67	885.56	885.56	Log als Service
+2027-01-02 12:07:44	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	hover	600	0.08	0.23	3.36	Log als Service
+2027-01-02 12:07:44	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	definition	600	0.06	0.10	0.25	Log als Service
+2027-01-02 12:07:44	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	completion	600	2.25	3.30	6.85	Log als Service
+2027-01-02 12:07:44	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.21	1.82	Log als Service
+2027-01-02 12:07:44	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	documentSymbol	3	9.35	10.90	10.90	Log als Service
+2027-01-02 12:07:44	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	semanticTokens	3	12.66	12.93	12.93	Log als Service
+2027-01-02 12:20:42	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	20.31	463.44	2953.24	Http als Service
+2027-01-02 12:20:42	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	461.74	510.95	510.95	Http als Service
+2027-01-02 12:20:42	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	431.95	766.48	766.48	Http als Service
+2027-01-02 12:20:42	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1322.77	1589.34	1589.34	Http als Service
+2027-01-02 12:20:42	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	483.71	626.30	626.30	Http als Service
+2027-01-02 12:20:42	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	879.44	881.73	881.73	Http als Service
+2027-01-02 12:20:42	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	hover	600	0.10	0.27	3.72	Http als Service
+2027-01-02 12:20:42	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	definition	600	0.07	0.13	0.37	Http als Service
+2027-01-02 12:20:42	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	completion	600	2.29	3.51	6.80	Http als Service
+2027-01-02 12:20:42	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.19	3.13	Http als Service
+2027-01-02 12:20:42	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	documentSymbol	3	9.84	10.34	10.34	Http als Service
+2027-01-02 12:20:42	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	semanticTokens	3	11.31	14.42	14.42	Http als Service
+2027-01-02 12:48:51	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	18.06	448.92	2868.97	Services fertig
+2027-01-02 12:48:51	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	453.32	499.20	499.20	Services fertig
+2027-01-02 12:48:51	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	406.27	437.77	437.77	Services fertig
+2027-01-02 12:48:51	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1232.23	1582.37	1582.37	Services fertig
+2027-01-02 12:48:51	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	427.95	433.36	433.36	Services fertig
+2027-01-02 12:48:51	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	844.11	920.60	920.60	Services fertig
+2027-01-02 12:48:51	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	hover	600	0.10	0.28	3.91	Services fertig
+2027-01-02 12:48:51	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	definition	600	0.07	0.11	0.32	Services fertig
+2027-01-02 12:48:51	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	completion	600	2.25	3.52	6.69	Services fertig
+2027-01-02 12:48:51	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.16	1.94	Services fertig
+2027-01-02 12:48:51	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	documentSymbol	3	8.99	9.77	9.77	Services fertig
+2027-01-02 12:48:51	5df6cf38+	jul-compiler 5df6cf38+	ADV-DEV-56627	yugioh	semanticTokens	3	12.65	14.12	14.12	Services fertig

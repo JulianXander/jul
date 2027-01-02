@@ -161,6 +161,11 @@ Zahlen sind Integer, Float oder Fraction. Integer sind zur Laufzeit `number` im 
 `§`-Zeichen. `?` ist der Branching-Operator, dessen Branches Funktionen sind, die per Parametertyp
 matchen.
 
+**Zugriff auf die Umgebung ist ein Parameter.** Uhr, Netz, Zufall und Ausgabe sind Services der core-lib (`Clock`, `Http`, `Random`, `Log`),
+gewöhnliche Records aus Funktionen. Die echten (`systemClock`, …), `runJs`, unreines `native` und TypeScript ohne `@pure` darf nur der Einstieg
+verwenden (JUL3152), Tests übergeben eigene (`createTestClock`, `createTestLog`, `createTestHttp`). Ein neues Builtin, das auf die Umgebung
+zugreift, bekommt `native(… isEnvironment = true)` und gehört in einen Service.
+
 **`Empty` ist ein eigener Typ, keine leere Kollektion.** `List(X)`, Tuple und Dictionary schließen
 das Leere aus, wer beides will, schreibt `Or([] List(X))`. `Empty` gehört in einen Rückgabetyp nur,
 wenn die Eingabe empty sein kann **oder** die Implementierung selbst empty erzeugt (`slice` ja,

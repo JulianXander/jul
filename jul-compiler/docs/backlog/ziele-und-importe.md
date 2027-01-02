@@ -3,7 +3,7 @@
 Entwurf, keine Entscheidung. Wie ein Projekt eigenen Code je Ziel einbindet, ist entschieden und umgesetzt: `native(Typ)` mit einer Datei je Ziel, Zielordner
 (`browser/`, `native/`) und ein Einstieg je Ziel, siehe [entscheidungen.md](../entscheidungen.md). Offen ist, was JUL selbst nur für manche Ziele mitliefert.
 
-`runJs`, `httpTextRequest$`, `httpBlobRequest$` und `Blob` stehen in der core-lib, als gäbe es sie überall. Bei nativen Zielen meldet sie niemand.
+`runJs`, `systemHttp` und `Blob` stehen in der core-lib, als gäbe es sie überall. Bei nativen Zielen meldet sie niemand.
 
 ## Neigung
 

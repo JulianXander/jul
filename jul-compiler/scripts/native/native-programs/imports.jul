@@ -8,6 +8,7 @@ fileValue = import(§./lib/value.jul§)
 definitions = import(§./lib/definitions.jul§)
 constants = import(§./lib/constants.jul§)
 (title size) = import(§./lib/record.jul§)
+log = systemLog/write
 
 log(data)
 log(yamlData)

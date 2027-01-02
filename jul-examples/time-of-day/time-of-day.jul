@@ -1,25 +1,5 @@
-minutesPerDay = 1440
-# Minuten seit Mitternacht
-MinuteOfDay = And(GreaterInteger(-1) LessInteger(1440))
-TimeOfDay = [
-	hours: Integer
-	minutes: Integer
-]
-
-toTimeOfDay = (minuteOfDay: Integer) :> TimeOfDay =>
-	minutes = modulo(minuteOfDay 60)
-	[
-		hours = divide(subtract(minuteOfDay minutes) 60).roundUp()
-		minutes = minutes
-	]
-toMinuteOfDay = (timeOfDay: TimeOfDay) :> Integer =>
-	add(multiply(timeOfDay/hours 60) timeOfDay/minutes)
-
-# Über Mitternacht hinaus geht es am nächsten Tag weiter, mit negativen Minuten zurück.
-addMinutes = (minuteOfDay: Integer minutes: Integer) :> Integer =>
-	# Der Rest einer negativen Zahl ist negativ.
-	remainder = modulo(add(minuteOfDay minutes) minutesPerDay)
-	modulo(add(remainder minutesPerDay) minutesPerDay)
+(addMinutes toTimeOfDay) = import(§./time-of-day-logic.jul§)
+log = systemLog/write
 
 end = toTimeOfDay(addMinutes(minuteOfDay = 1410 minutes = 45))
 log(§§(end/hours):§(end/minutes)§)

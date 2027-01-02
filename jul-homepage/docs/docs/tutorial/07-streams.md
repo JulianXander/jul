@@ -15,6 +15,7 @@ der Stream, `push` setzt einen neuen Wert. `subscribe` ruft eine Funktion mit de
 und danach mit jedem neuen, `getCurrentValue` liefert den aktuellen, `complete` beendet den Stream.
 
 ```jul live
+log = systemLog/write
 counter = createStream(Integer initialValue = 0)
 counter/value$.subscribe((value) => log(§Wert:§ value))
 counter/push(1)
@@ -27,6 +28,7 @@ Wer nur `value$` bekommt, kann den Stream lesen, aber nicht hineinschreiben. Mit
 bekommen beide Teile einen eigenen Namen:
 
 ```jul live
+log = systemLog/write
 (count$ = value$ push) = createStream(Integer initialValue = 0)
 count$.subscribe((value) => log(value))
 push(1)
@@ -40,6 +42,7 @@ Ein Stream aus `createStream` läuft, bis `complete` auf ihm aufgerufen wird. St
 ([JUL2800](../documentation/error-codes.md#jul2800)).
 
 ```jul live
+log = systemLog/write
 clicks = createStream(Integer initialValue = 0)
 clicks/value$.subscribe((value) => log(value))
 ```
@@ -52,6 +55,7 @@ Eine Funktion, die den Stream zurückgibt, bekommt keine Warnung, das Beenden is
 Aufrufers. Soll ein Stream so lange leben wie die App, schaltet `#ignore` die Warnung ab.
 
 ```jul live
+log = systemLog/write
 createCounter = (start: Integer) => createStream(Integer start)
 #ignore JUL2800 lebt so lange wie die App
 page = createStream(Text §start§)
@@ -64,6 +68,7 @@ log(page/value$)
 Anzahl.
 
 ```jul live
+log = systemLog/write
 seconds$ = interval$(delayMs = 1000f count = 3)
 seconds$.subscribe((value) => log(§Sekunde§ value))
 log(§gestartet§)
@@ -71,11 +76,17 @@ log(§gestartet§)
 
 ## Endliche Streams
 
+Ein Timer und eine HTTP-Anfrage laufen nur, solange jemand den Stream abonniert. Endet der letzte
+abgeleitete Stream, wird der Timer gelöscht und die Anfrage abgebrochen. So bricht `flatSwitchMap$` mit
+jedem neuen Wert ab, was der vorige begonnen hat. Ein Stream aus `createStream` läuft dagegen auch ohne
+Abonnenten weiter.
+
 `FiniteStream(X)` ist ein Stream, der von selbst endet, etwa `interval$` mit Anzahl. Er passt überall,
 wo `Stream(X)` verlangt wird, aber nicht umgekehrt. Wer einen FiniteStream bekommt, muss ihn nicht
 beenden. Ein Stream, auf dem im selben Rumpf `complete` steht, ist ebenfalls endlich.
 
 ```jul live
+log = systemLog/write
 ticks$: FiniteStream(Integer) = interval$(delayMs = 100f count = 3)
 answer = createStream(Integer initialValue = 42)
 answer/value$.complete()
@@ -93,6 +104,7 @@ Lösche die `3`: `interval$` läuft dann endlos, und der Editor meldet einen Feh
 aktuellen Werte mehrerer Streams als Liste, bei jeder Änderung neu.
 
 ```jul live
+log = systemLog/write
 price = createStream(Integer initialValue = 10)
 doubled$ = price/value$.map$((value: Integer) => multiply(value 2))
 doubled$.subscribe((value) => log(§doppelt:§ value))
@@ -113,6 +125,7 @@ b/value$.complete()
 `aggregate$` baut aus den Werten eines Streams einen Stand auf: Jeder neue Wert wird mit dem bisherigen Stand verrechnet.
 
 ```jul live
+log = systemLog/write
 (amount$ = value$ pay = push) = createStream(Integer initialValue = 5)
 total$ = amount$.aggregate$(Integer initialValue = 0 (total: Integer amount: Integer) => add(total amount))
 total$.subscribe((total) => log(§Summe:§ total))

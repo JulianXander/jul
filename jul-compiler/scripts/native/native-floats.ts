@@ -51,6 +51,7 @@ export function compareFloats(seed: number, count: number, folderPath: string): 
 		'\tvalue ?',
 		'\t\t[Error] => value/message',
 		'\t\t() => §§(value)§',
+		'log = systemLog/write',
 		'showAll = (texts: List(Text)) => texts.forEach((text) => log(show(text)))',
 		...lists.map(list => `showAll([${list.map(text => `§${text}§`).join(' ')}])`),
 	].join('\n');

@@ -30,6 +30,7 @@ targets:
 ### JUL Datei
 my-file.jul anlegen mit folgendem Inhalt:
 ```jul
+log = systemLog/write
 log(§Hallo Welt§)
 ```
 
@@ -60,6 +61,7 @@ targets:
 ### JUL Datei
 my-file.jul anlegen mit folgendem Inhalt:
 ```jul
+log = systemLog/write
 value = §Hallo Welt§
 log(value)
 _ = runJs(js§

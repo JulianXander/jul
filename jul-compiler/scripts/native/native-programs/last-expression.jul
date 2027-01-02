@@ -1,3 +1,4 @@
+log = systemLog/write
 read = (value: Integer) :> Integer =>
 	log(value)
 	value

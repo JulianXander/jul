@@ -61,7 +61,7 @@ confirm$ = (
 
 elementById(§delete§).onClick(
 	() =>
-		seconds$ = interval$(delayMs = 1000f)
+		seconds$ = interval$(delayMs = 1000f clock = systemClock)
 		result$ = confirm$(
 			§Löschen§
 			seconds$.map$(

@@ -11,6 +11,7 @@ slug: eigene-funktionen
 eingebaute, auch in Punktschreibweise.
 
 ```jul live
+log = systemLog/write
 double = (number: Integer) => multiply(number 2)
 log(double(21))
 log(21.double())
@@ -23,6 +24,7 @@ Reihenfolge der Parameter. Eine Zahl, `true`, `false` oder `[]` ohne Namen ist b
 eine Warnung.
 
 ```jul live
+log = systemLog/write
 area = (width: Integer height: Integer) => multiply(width height)
 side = 3
 log(area(width = 3 height = 4))
@@ -35,6 +37,7 @@ Steht nach dem `=>` ein Zeilenumbruch, folgt der Rumpf eingerückt darunter. Er 
 Definitionen enthalten, das Ergebnis ist die letzte Zeile.
 
 ```jul live
+log = systemLog/write
 perimeter = (width: Integer height: Integer) =>
 	sum = add(width height)
 	multiply(sum 2)
@@ -46,6 +49,7 @@ log(perimeter(width = 3 height = 4))
 `:> Typ` zwischen Parametern und `=>` legt fest, was eine Funktion liefert.
 
 ```jul live
+log = systemLog/write
 double = (number: Integer) :> Integer => multiply(number 2)
 log(double(21))
 ```
@@ -61,6 +65,7 @@ Ruft man eine reine Funktion mit festen Werten auf, wird das Ergebnis schon beim
 ausgerechnet und ist der Typ des Aufrufs.
 
 ```jul live
+log = systemLog/write
 sum = (a: Integer b: Integer) -> Integer => add(a b)
 show = (value: Integer) ~> Integer =>
 	log(value)
@@ -80,6 +85,7 @@ Fahre mit der Maus über `three`: Der Typ ist `3`. `alsoThree` hat nur den Typ `
 Ein Parameter hat den Typ, den er nennt. Wertzweige brauchen deshalb keinen Typguard.
 
 ```jul live
+log = systemLog/write
 describe = (number: Integer) =>
 	number ?
 		[0] => §null§
@@ -93,6 +99,7 @@ mit der nächsten Zeile weiter, der Wert hat dort den Typ ohne die Zweige davor.
 Sonderfall abgefangen, darunter steht der Normalfall.
 
 ```jul live
+log = systemLog/write
 absolute = (number: Integer) =>
 	number.greaterInteger(-1) ?
 		[true] => number
@@ -112,6 +119,7 @@ Die Zweige einer Verzweigung sind Funktionen. Auch eine eigene Funktion kann als
 passt, wenn der Wert zu ihrem Parameter passt.
 
 ```jul live
+log = systemLog/write
 formatNumber = (n: Integer) => §Zahl §(n)§
 display = (value: Or(Integer Text)) :> Text =>
 	value ?
@@ -127,6 +135,7 @@ die Funktion `true` liefert. Beide übergeben erst den Wert, dann seine Position
 heißen, ist frei.
 
 ```jul live
+log = systemLog/write
 numbers = [1 2 3 4]
 log(numbers.map((value: Integer) => multiply(value 2)))
 log(numbers.filter((value: Integer) => value.greaterInteger(2)))

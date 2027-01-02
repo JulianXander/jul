@@ -52,8 +52,8 @@ ihr Ergebnis ungenutzt oder ein Literaltyp ist.
 ### Hostunabhängigkeit als zweites Faltungskriterium
 
 „Hostabhängig zählt als impure" ist als Regel entschieden, aber ohne aktive Prüfung im Code — bisher
-nur an zwei Funktionen einzeln nachgemessen (`regex`: nicht hostabhängig; `addDate`: hostabhängig,
-deshalb als `~>` deklariert, siehe [datum-rechnen.md](datum-rechnen.md)).
+nur an zwei Stellen einzeln nachgemessen (`regex`: nicht hostabhängig; Umrechnung zwischen `Date` und
+`LocalDateTime`: hostabhängig, deshalb als `~>` deklariert).
 Nicht durchgesehen: alles andere Datums- und Zahlformatierende (`toIsoDateText` u. Ä.), das an
 Zeitzone, ICU-Daten oder Node-Version der Build-Maschine hängen könnte.
 

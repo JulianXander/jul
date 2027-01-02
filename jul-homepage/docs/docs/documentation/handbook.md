@@ -780,7 +780,7 @@ static bool startsWith(JulText *text, JulText *prefix) {
 | `Integer`, der laut Typ in 64 Bit passt | `int64_t` |
 | `Float` | `double` |
 | `Fraction` | `JulFraction *` |
-| `Text` | `JulText *` (UTF-8, Länge in Bytes) |
+| `Text` | `JulText *` (UTF-8, Länge in Bytes, danach ein NUL) |
 | `List(…)`, Tupel | `JulList *` |
 | `Dictionary(…)`, Record | `JulDictionary *` |
 | Funktion | `JulFunction *` |
@@ -821,6 +821,61 @@ Der Ordner je Maschine heißt nach `system` und `processor` des Ziels. Gebunden 
 Eine Datei mit `.node.ts` oder `.browser.ts` am Ende gehört nur zu diesem Ziel. `random.node.ts` darf also
 Module von Node importieren, auch wenn `browser` unter den Zielen steht.
 
+### Services
+Was die Welt außerhalb des Programms berührt, ist ein Service: ein Record aus Funktionen, der wie
+jeder andere Wert übergeben wird.
+```
+Log = [write: (...args: Or([] List(Any))) ~> []]
+
+greet = (log: Log name: Text) ~> [] =>
+	log/write(§Hallo §(name)§)
+
+greet(systemLog §Ada§)
+```
+`systemLog` gibt aus, `systemClock` liest die Uhr und startet Timer, `systemHttp` stellt HTTP-Anfragen, `systemRandom` liefert Startwerte. Sie stehen nur in der
+Einstiegsdatei zur Verfügung, andere Dateien bekommen den Service als Parameter
+([JUL3152](error-codes#jul3152)). Ein Test übergibt eine eigene Fassung:
+```
+testLog = createTestLog()
+greet(testLog/log §Ada§)
+testLog/entries()       # [[§Hallo Ada§]]
+```
+`createTestClock()` liefert entsprechend `clock` und `advanceTime`, das die Zeit von Hand vorstellt. `createTestHttp`
+bekommt die Antworten und liefert `http` und `requests`, die gestellten Anfragen:
+```
+load = (http: Http) =>
+	http/textRequest$(§/user§ §get§ timeoutMs = 5000f)
+
+(testHttp = http requests) = createTestHttp([[method = §get§ url = §/user§ response = §Ada§]])
+load(testHttp).getCurrentValue()   # §Ada§
+requests()                         # die eine Anfrage
+```
+Eine Anfrage ohne passende Antwort liefert einen Error. Beide Operationen, `textRequest$` und `blobRequest$`, liefern einen
+Stream, der mit `()` beginnt und nach der Antwort beendet ist. Endet ihr letzter Abonnent, wird die Anfrage abgebrochen.
+
+Zufall selbst rechnet rein: `drawRandomInteger` und `shuffle` bekommen einen Zustand und liefern den nächsten, gleicher
+Zustand ergibt gleiches Ergebnis. Nur der Startwert kommt von außen, ein Test nennt ihn einfach selbst:
+```
+first = drawRandomInteger(systemRandom/createSeed() bound = 6)
+first/value                                     # 1 bis 6
+shuffle([1 2 3] first/nextRandomState)/shuffled # die Elemente in zufälliger Reihenfolge
+```
+
+Eigene Services bindet ein Programm über `native` oder TypeScript an. Auch sie darf nur der Einstieg verwenden
+([JUL3152](error-codes#jul3152)):
+```
+# main.jul
+(writeFile) = import(§./files.ts§)              # ohne @pure
+(saveSettings) = import(§./settings.jul§)       # saveSettings = (files: Files) => …
+
+saveSettings([write = writeFile])
+```
+
+In den Beispielen dieses Handbuchs steht `log` für
+```
+log = systemLog/write
+```
+
 ### Kommentare
 ```
 # hallo
@@ -848,7 +903,7 @@ Siehe [Warnungen abschalten](error-codes#warnungen-abschalten).
 #### TODO
 ```
 #TODO Fehlerbehandlung für leere Antworten
-response$ = httpTextRequest$(url §get§ timeoutMs = 5000f)
+response$ = systemHttp/textRequest$(url §get§ timeoutMs = 5000f)
 ```
 `#TODO` markiert einen offenen Punkt und wird im Editor hervorgehoben. Andere Schreibweisen am
 Anfang eines Kommentars, etwa `# TODO` oder `#todo`, sind eine Warnung
@@ -934,7 +989,7 @@ Danach das Terminal neu öffnen, `zig version` nennt die gefundene Version. Lieg
 die Umgebungsvariable `JUL_ZIG` den Pfad der `zig`-Datei.
 
 Native Programme gibt es bisher nur für einen Teil der Sprache: Integer, Brüche, Float, Boolean, Text, Empty, Error, Listen,
-Dictionaries und Unions daraus, Funktionen, Importe von `.jul`, `.json` und `.yaml`, Verzweigungen mit einem festen Typ als Kopf, [Funktionen in C](#implementierung-in-c) und einen Teil der core-lib wie `add`, `map` und `log`. Alles andere meldet der Build
+Dictionaries und Unions daraus, Funktionen, Importe von `.jul`, `.json` und `.yaml`, Verzweigungen mit einem festen Typ als Kopf, [Funktionen in C](#implementierung-in-c) und einen Teil der core-lib wie `add`, `map` und `systemLog`. Alles andere meldet der Build
 ([JUL3189](error-codes#jul3189)).
 
 Ins Bundle kommen alle importierten Dateien, auch `.ts` und `.js` samt den Dateien, die sie
@@ -1102,7 +1157,7 @@ checkAssertions: true
 Für einen Build mit Prüfungen neben dem normalen eignet sich eine zweite Config-Datei, gewählt mit
 `--config`.
 
-Bestandene Tests erscheinen grün, fehlgeschlagene rot. Was Tests oder importierte Dateien mit `log`
+Bestandene Tests erscheinen grün, fehlgeschlagene rot. Was Tests oder importierte Dateien mit `systemLog`
 ausgeben, steht zwischen den Ergebnissen. Die Zusammenfassung folgt am Ende neben dem Logo, etwa
 `tests failed - 2 tests, 1 failed`.
 
@@ -1385,7 +1440,7 @@ h = 1/2    # dasselbe wie 0.5
 i = 4/2    # Integer 2
 ```
 Ein Bruch wird als Dezimalzahl angezeigt, wenn er eine ist, sonst mit `/`: `1/2` als `0.5`, `2/6` als
-`1/3`. Das gilt für `log`, in einem Text mit `§(…)` und in Fehlermeldungen.
+`1/3`. Das gilt für `systemLog/write`, in einem Text mit `§(…)` und in Fehlermeldungen.
 
 Nur zwischen zwei Zahlen bildet `/` einen Bruch. Hinter einem Namen ist es ein Zugriff: `list/3` ist
 das dritte Element. Zum Rechnen mit Variablen dient `divide(a 3)`.

@@ -21,7 +21,7 @@ const bundleFilePath = path('out/bundle.js');
  * echte.
  */
 const runtimeJs = [
-	'function log(value) { return value; }',
+	'const systemLog = { write: (value) => value };',
 	'function unused() {}',
 	// Jedes assert ist verletzt. Der Bruch wie in der echten Runtime: der erste seit dem letzten Abholen.
 	'let pendingViolation;',
@@ -259,13 +259,13 @@ describe('Bundler', () => {
 	});
 	describe('Runtime', () => {
 		it('zugeschnitten vor den Modulen', () => {
-			const js = bundleJs({ 'main.jul': 'a = log(1)' }, 'node');
+			const js = bundleJs({ 'main.jul': 'a = systemLog/write(1)' }, 'node');
 			expect(js).not.to.include('unused');
-			expect(js.indexOf('function log')).to.be.lessThan(js.indexOf('const a = log(1);'));
+			expect(js.indexOf('const systemLog')).to.be.lessThan(js.indexOf('const a = systemLog?.[\'write\'](1);'));
 			expect(runNodeBundle(js)).to.deep.equal({ a: 1 });
 		});
 		it('ohne shakeRuntime ungeschnitten', () => {
-			const js = bundleJs({ 'main.jul': 'a = log(1)' }, 'node', { shakeRuntime: false });
+			const js = bundleJs({ 'main.jul': 'a = systemLog/write(1)' }, 'node', { shakeRuntime: false });
 			expect(js).to.include('function unused() {}');
 			expect(runNodeBundle(js)).to.deep.equal({ a: 1 });
 		});
@@ -336,7 +336,7 @@ describe('Bundler', () => {
 			const js = bundleJs({ 'a.test.jul': 'test(§a§ () => [])' }, 'node', { entry: 'a.test.jul', test: testOptions });
 			expect(js).not.to.include('unusedTest');
 			expect(js).to.include('function _takeCoverageCounters()');
-			expect(js.indexOf('function log')).to.be.lessThan(js.indexOf('const registered'));
+			expect(js.indexOf('const systemLog')).to.be.lessThan(js.indexOf('const registered'));
 		});
 		it('browser: ein ES-Modul', () => {
 			const js = bundleJs({ 'a.test.jul': 'test(§a§ () => [])' }, 'browser', { entry: 'a.test.jul', test: testOptions });
@@ -607,10 +607,10 @@ describe('Bundler', () => {
 		it('Runtime zeigt über ihre Map in runtime.ts', () => {
 			const generator = new SourceMapGenerator({ file: 'runtime.js' });
 			generator.addMapping({ source: '../../src/runtime/runtime.ts', generated: { line: 1, column: 0 }, original: { line: 10, column: 0 } });
-			const result = bundleFiles({ 'main.jul': 'a = log(1)' }, 'node', {
+			const result = bundleFiles({ 'main.jul': 'a = systemLog/write(1)' }, 'node', {
 				runtime: { js: runtimeJs, filePath: runtimeFilePath, sourceMap: JSON.parse(generator.toString()) },
 			});
-			expect(originalPosition(result, 'function log')).to.deep.equal({ source: path('src/runtime/runtime.ts'), line: 10, column: 0 });
+			expect(originalPosition(result, 'const systemLog')).to.deep.equal({ source: path('src/runtime/runtime.ts'), line: 10, column: 0 });
 		});
 	});
 });

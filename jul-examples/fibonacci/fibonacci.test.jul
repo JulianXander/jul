@@ -1,5 +1,5 @@
 # jul test
-(fibonacci) = import(§./fibonacci.jul§)
+(fibonacci) = import(§./fibonacci-logic.jul§)
 
 test(
 	§die ersten beiden Zahlen sind 1§

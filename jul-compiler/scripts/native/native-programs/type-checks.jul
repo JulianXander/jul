@@ -1,4 +1,5 @@
 # Verzweigungen, bei denen erst der volle Typ entscheidet
+log = systemLog/write
 numberKind = (value: Or(Integer Float)) =>
 	value ?
 		[Integer] => §Integer §(value)§

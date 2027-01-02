@@ -13,6 +13,7 @@ Ein Typ beschreibt, welche Werte erlaubt sind. Der Editor prüft ihn schon beim 
 Name diesen Typ, auch wenn der Wert genauer ist.
 
 ```jul live
+log = systemLog/write
 age: Integer = 36
 log(age)
 ```
@@ -26,6 +27,7 @@ Fahre mit der Maus über `age`: Der Typ ist `Integer`, nicht `36`.
 `Or(A B)` erlaubt Werte vom Typ `A` oder `B`. `Or([] Text)` ist Text oder Empty.
 
 ```jul live
+log = systemLog/write
 value: Or(Integer Text) = 7
 city: Or([] Text) = []
 log(value)
@@ -37,6 +39,7 @@ log(value)
 von `A`.
 
 ```jul live
+log = systemLog/write
 NonZero = And(Integer Not(0))
 divisor: NonZero = 3
 log(divisor)
@@ -48,6 +51,7 @@ log(divisor)
 selbst gehört nicht dazu. Ein Bereich entsteht mit `And`, eine Grenze mit `n` mit `Or`.
 
 ```jul live
+log = systemLog/write
 Die = And(GreaterInteger(0) LessInteger(7))
 Percent = And(Or(0 GreaterInteger(0)) Or(100 LessInteger(100)))
 roll: Die = 5
@@ -65,6 +69,7 @@ log(roll share)
 mit beliebigen Feldern vom Typ `X`.
 
 ```jul live
+log = systemLog/write
 numbers: List(Integer) = [1 2 3]
 scores: Dictionary(Integer) = [ada = 3 grace = 5]
 log(numbers scores)
@@ -75,6 +80,7 @@ Ein Record wie `[name: Text year: Integer]` nennt jedes Feld mit seinem Typ, ein
 lässt sich ein Typ wiederverwenden. Typnamen beginnen per Konvention mit einem Großbuchstaben.
 
 ```jul live
+log = systemLog/write
 Person = [name: Text year: Integer]
 Point = [Integer Integer]
 ada: Person = [name = §Ada§ year = 1815]

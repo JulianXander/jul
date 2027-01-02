@@ -14,6 +14,7 @@ ein Typ sein.
 entgegen.
 
 ```jul live
+log = systemLog/write
 Pair = (T: Type) => [T T]
 point: Pair(Integer) = [3 4]
 names: Pair(Text) = [§Ada§ §Grace§]
@@ -27,6 +28,7 @@ Eine Funktion an der Stelle eines Typs ist ein Prädikat: Ein Wert passt, wenn d
 Mustern einer Verzweigung.
 
 ```jul live
+log = systemLog/write
 isEven = (n: Integer) => equal(modulo(n 2) 0)
 number: isEven = 4
 describe = (n: Integer) =>
@@ -39,6 +41,7 @@ log(describe(4) describe(7))
 Eine Funktion, die ein Prädikat liefert, beschreibt eine ganze Familie von Typen.
 
 ```jul live
+log = systemLog/write
 divisibleBy = (divisor: NonZeroInteger) =>
 	(number: Integer) => equal(modulo(number divisor) 0)
 price: divisibleBy(5) = 45
@@ -56,6 +59,7 @@ Die Zweige vergleichen die Typen in der Klammer mit ihrem Muster, `()` passt imm
 der Typ von `x`. `:?` steht eingerückt unter dem Rückgabepfeil.
 
 ```jul live
+log = systemLog/write
 double = (values: Or([] List(Integer)))
 	:>
 		TypeOf(values) :?

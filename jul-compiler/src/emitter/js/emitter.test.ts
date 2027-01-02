@@ -56,42 +56,42 @@ describe('Emitter', () => {
 	it('someVar = 12', () => {
 		expectEmit('someVar = 12', 'const someVar = 12;\nvar $$m0 = { someVar };');
 	});
-	it('log()', () => {
-		expectEmit('log()', 'var $$m0 = log();');
+	it('systemLog/write()', () => {
+		expectEmit('systemLog/write()', 'var $$m0 = systemLog?.[\'write\']();');
 	});
 	it('log-empty', () => {
-		expectEmit('log([])', `var $$m0 = log(undefined);`);
+		expectEmit('systemLog/write([])', `var $$m0 = systemLog?.['write'](undefined);`);
 	});
-	it('log(1)', () => {
-		expectEmit('log(1)', 'var $$m0 = log(1);');
+	it('systemLog/write(1)', () => {
+		expectEmit('systemLog/write(1)', 'var $$m0 = systemLog?.[\'write\'](1);');
 	});
 	// Eine reine Spread-Argumentliste ist ein List-Spread (der Checker lässt nur eine List zu).
 	it('functionCall-spread-only', () => {
-		expectEmit('log(...[])', 'var $$m0 = log(...undefined ?? []);');
+		expectEmit('systemLog/write(...[])', 'var $$m0 = systemLog?.[\'write\'](...undefined ?? []);');
 	});
-	it('1.log()', () => {
-		expectEmit('1.log()', 'var $$m0 = log(1);');
+	it('1.toJson()', () => {
+		expectEmit('1.toJson()', 'var $$m0 = toJson(1);');
 	});
-	it('1.log(1)', () => {
-		expectEmit('1.log(1)', `var $$m0 = log(
+	it('1.add(1)', () => {
+		expectEmit('1.add(1)', `var $$m0 = add(
 	1,
 	1,
 );`);
 	});
 	// Ohne Check kennt der Emitter keine Parameterliste: Die Werte gehen der Reihe nach an die Funktion.
 	it('function-call-named-args', () => {
-		expectEmit('log(a = 1)', 'var $$m0 = log(1);');
+		expectEmit('systemLog/write(a = 1)', 'var $$m0 = systemLog?.[\'write\'](1);');
 	});
 	it('text-argument', () => {
-		expectEmit('log(§hallo welt§)', 'var $$m0 = log(`hallo welt`);');
+		expectEmit('systemLog/write(§hallo welt§)', 'var $$m0 = systemLog?.[\'write\'](`hallo welt`);');
 	});
 	it('someVar/1/test', () => {
 		expectEmit('someVar/1/test', 'var $$m0 = someVar?.[1 - 1]?.[\'test\'];');
 	});
 	it('functionLiteral', () => {
-		expectEmit('(a b) => log(a)', `let $fn1;
+		expectEmit('(a b) => systemLog/write(a)', `let $fn1;
 var $$m0 = $fn1 = (a, b) => {
-	return log(a);
+	return systemLog?.['write'](a);
 };`);
 	});
 	it('function-return-type-check', () => {
@@ -103,25 +103,25 @@ var $$m0 = $fn1 = () => {
 };`);
 	});
 	it('multiline-function-body', () => {
-		expectEmit('(a b) =>\n\tlog(a)\n\tlog(b)', `let $fn1;
+		expectEmit('(a b) =>\n\tsystemLog/write(a)\n\tsystemLog/write(b)', `let $fn1;
 var $$m0 = $fn1 = (a, b) => {
-	log(a);
-	return log(b);
+	systemLog?.['write'](a);
+	return systemLog?.['write'](b);
 };`);
 	});
 	it('branching', () => {
-		expectEmit('_ = 4 ?\n\t(a) => log(a)\n\t(b) => log(b)', `let $branch1, $branch2;
+		expectEmit('_ = 4 ?\n\t(a) => systemLog/write(a)\n\t(b) => systemLog/write(b)', `let $branch1, $branch2;
 _branch(
 	[4],
 	_createFunction(
 		$branch1 = (a) => {
-			return log(a);
+			return systemLog?.['write'](a);
 		},
 		{singleNames: [{name: 'a'}]},
 	),
 	_createFunction(
 		$branch2 = (b) => {
-			return log(b);
+			return systemLog?.['write'](b);
 		},
 		{singleNames: [{name: 'b'}]},
 	),
@@ -1440,11 +1440,11 @@ const expectTestEmit = reportAtCaller((code: string, result: string) => {
 describe('Emitter test', () => {
 	// Die Stelle geht als drittes Argument mit. Der Callback bleibt unverändert, geprüft wird nur mit assert.
 	it('location-is-third-argument', () => {
-		expectTestEmit('test(§a§ () => log(1))', `let $test1;
+		expectTestEmit('test(§a§ () => systemLog/write(1))', `let $test1;
 var $$m0 = test(
 	\`a\`,
 	$test1 = () => {
-		return log(1);
+		return systemLog?.['write'](1);
 	},
 	{ file: 'dummy.test.jul', row: 1, column: 1 },
 );`);
@@ -1462,12 +1462,12 @@ var $$m0 = test(
 	});
 	// Der Generator liest die Typen aus der Parameterliste, sie darf beim Callback nie wegfallen.
 	it('testProperty: Parameterliste am Callback, die Stelle hinter den Einstellungen', () => {
-		expectTestEmit('testProperty(§a§ (a: Integer) => log(a))', `let $testProperty1;
+		expectTestEmit('testProperty(§a§ (a: Integer) => systemLog/write(a))', `let $testProperty1;
 var $$m0 = testProperty(
 	\`a\`,
 	_createFunction(
 		$testProperty1 = (a) => {
-			return log(a);
+			return systemLog?.['write'](a);
 		},
 		{singleNames: [{
 			name: 'a',
@@ -1583,7 +1583,7 @@ const expectTestRuntimeNames = reportAtCaller((code: string, names: string[]) =>
 
 describe('Emitter Runtime-Namen', () => {
 	it('Referenz auf ein Builtin verwendet genau dieses', () => {
-		expectRuntimeNames('log(1)', ['log']);
+		expectRuntimeNames('systemLog/write(1)', ['systemLog']);
 	});
 	it('ohne Runtime-Bezug keine Namen', () => {
 		expectRuntimeNames('x = 1\ny = [1 2]', []);
@@ -1595,17 +1595,17 @@ describe('Emitter Runtime-Namen', () => {
 		expectRuntimeNames('f = (a: Integer) => a', ['Integer', '_createFunction']);
 	});
 	it('Branching verwendet _branch', () => {
-		expectRuntimeNames('_ = 4 ?\n\t(a) => log(a)\n\t(b) => log(b)', ['_branch', '_createFunction', 'log']);
+		expectRuntimeNames('_ = 4 ?\n\t(a) => systemLog/write(a)\n\t(b) => systemLog/write(b)', ['_branch', '_createFunction', 'systemLog']);
 	});
 	it('Builtin-Name in einem Textliteral oder als Feldname zählt nicht', () => {
 		expectRuntimeNames('a = [map = §filter§]\nb = a/map', []);
 	});
 	it('Testdatei verwendet aus der Runtime nur die benutzten Namen', () => {
-		expectRuntimeNames('test(§x§ () => log(1))', ['log'], 'dummy.test.jul');
+		expectRuntimeNames('test(§x§ () => systemLog/write(1))', ['systemLog'], 'dummy.test.jul');
 	});
 	it('Testdatei verwendet aus der Test-Runtime nur die benutzten Namen', () => {
-		expectTestRuntimeNames('test(§x§ () => log(1))', ['test']);
-		expectTestRuntimeNames('testProperty(§x§ (a: Integer) => log(a))', ['testProperty']);
+		expectTestRuntimeNames('test(§x§ () => systemLog/write(1))', ['test']);
+		expectTestRuntimeNames('testProperty(§x§ (a: Integer) => systemLog/write(a))', ['testProperty']);
 	});
 	it('Testdatei ohne test-Aufruf verwendet die Test-Runtime nicht', () => {
 		expectTestRuntimeNames('x = 1', []);
@@ -1615,7 +1615,7 @@ describe('Emitter Runtime-Namen', () => {
 			const parsed = parseCode(code, 'dummy.jul');
 			return emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule, options).testRuntimeNames;
 		};
-		expect(getNames('test(§a§ () => log(1))')).to.deep.equal([]);
+		expect(getNames('test(§a§ () => systemLog/write(1))')).to.deep.equal([]);
 		expect(getNames('a = 1', { coverage: true })).to.deep.equal(['_coverageCounters']);
 	});
 });
@@ -2235,8 +2235,8 @@ describe('Emitter: params nur, wo die Laufzeit sie liest', () => {
 	});
 	it('Branch in _branch behält die Parameterliste auch ohne Typen', () => {
 		const js = emitUnchecked(`_ = 4 ?
-	(a) => log(a)
-	(b) => log(b)`);
+	(a) => systemLog/write(a)
+	(b) => systemLog/write(b)`);
 		expect(js.match(/_createFunction/g)).to.have.length(2);
 	});
 	it('constant folding emittiert weiter mit _createFunction', () => {
@@ -2730,12 +2730,12 @@ describe('Emitter Modul im Bundle', () => {
 		expectBundleEmit('class = 1', 'const _class = 1;\nvar $$m1 = { class: _class };');
 	});
 	it('ohne Import der Runtime', () => {
-		const { js, runtimeNames } = emitBundled('a = log(1)');
-		expect(js).to.equal('const a = log(1);\nvar $$m1 = { a };');
-		expect(runtimeNames).to.deep.equal(['log']);
+		const { js, runtimeNames } = emitBundled('a = systemLog/write(1)');
+		expect(js).to.equal('const a = systemLog?.[\'write\'](1);\nvar $$m1 = { a };');
+		expect(runtimeNames).to.deep.equal(['systemLog']);
 	});
 	it('Source Map beginnt in der ersten Zeile', () => {
-		const { mappings } = emitBundled('a = log(1)');
+		const { mappings } = emitBundled('a = systemLog/write(1)');
 		expect(mappings[0]).to.deep.include({ generatedLine: 0, generatedColumn: 0, sourceLine: 0, sourceColumn: 0 });
 	});
 	it('Wertimport bindet das Modul', () => {
@@ -2880,19 +2880,19 @@ const expectValidJs = reportAtCaller((code: string, fileName?: string) => {
 
 describe('Emitter mit Fehlern im Code', () => {
 	it('Dereferenz ohne Feld', () => {
-		expectValidJs('d = [a = 1]\nx = d/\nlog(x)');
+		expectValidJs('d = [a = 1]\nx = d/\nsystemLog/write(x)');
 	});
 	it('Punkt ohne Funktion', () => {
-		expectValidJs('x = 1.\nlog(x)');
+		expectValidJs('x = 1.\nsystemLog/write(x)');
 	});
 	it('assert ohne Bedingung', () => {
-		expectValidJs('f = (a: Integer) =>\n\tassert(§m§)\n\ta\nlog(f(1))');
+		expectValidJs('f = (a: Integer) =>\n\tassert(§m§)\n\ta\nsystemLog/write(f(1))');
 	});
 	it('benannte Argumente mit Spread', () => {
-		expectValidJs('f = (a: Integer) => a\nlog(f(a = 1 ...[b = 2]))');
+		expectValidJs('f = (a: Integer) => a\nsystemLog/write(f(a = 1 ...[b = 2]))');
 	});
 	it('Definition ohne Wert im Rumpf', () => {
-		expectValidJs('f = (a: Integer) =>\n\tb = \n\ta\nlog(f(1))');
+		expectValidJs('f = (a: Integer) =>\n\tb = \n\ta\nsystemLog/write(f(1))');
 	});
 	it('test ohne Callback', () => {
 		expectValidJs('test(§a§)', 'main.test.jul');
@@ -2902,7 +2902,7 @@ describe('Emitter mit Fehlern im Code', () => {
 		expectValidJs('testProperty(§a§ 5 [cases = ])', 'main.test.jul');
 	});
 	it('import an nicht unterstützter Stelle wird undefined', () => {
-		expect(emitWithErrors('log(import(§./a.jul§))')).to.equal('var $$m0 = log(undefined);');
+		expect(emitWithErrors('systemLog/write(import(§./a.jul§))')).to.equal('var $$m0 = systemLog?.[\'write\'](undefined);');
 	});
 	it('import als Wert', () => {
 		expect(emitWithErrors('x = import')).to.equal('const x = undefined;\nvar $$m0 = { x };');
@@ -2911,7 +2911,7 @@ describe('Emitter mit Fehlern im Code', () => {
 		expectValidJs('false = ');
 	});
 	it('Definition, Parameter und Feld mit dem Namen eines Boolean', () => {
-		expectValidJs('true = 1\nf = (false: Integer) => false\n(true) = [1]\nlog(true)');
+		expectValidJs('true = 1\nf = (false: Integer) => false\n(true) = [1]\nsystemLog/write(true)');
 	});
 	it('Destructuring ohne Wert', () => {
 		expect(emitWithErrors('(a b) = ')).to.equal('const a = undefined;\nconst b = undefined;\nvar $$m0 = {};');
@@ -2926,10 +2926,10 @@ describe('Emitter mit Fehlern im Code', () => {
 		expectValidJs('f = (v: Integer) =>\n\tv ?\n\t\t[1] =>\n\t\t\t(a) = [1]\n\t\t() => 3');
 	});
 	it('Argumente mit und ohne Namen gemischt', () => {
-		expectValidJs('log(1 b = 2)');
+		expectValidJs('systemLog/write(1 b = 2)');
 	});
 	it('Argumentliste aus Feldtypen', () => {
-		expectValidJs('log(a: Integer)');
+		expectValidJs('systemLog/write(a: Integer)');
 	});
 	it('Funktionskopf, der kein Kopf ist', () => {
 		expectValidJs('(a.)=>');
@@ -2944,13 +2944,13 @@ describe('Emitter mit Fehlern im Code', () => {
 		expectValidJs('f=(x:P i?');
 	});
 	it('Name doppelt definiert: die erste Definition bleibt', () => {
-		expect(emitWithErrors('x = 1\nx = 2\nlog(x)')).to.equal('const x = 1;\nlog(x);\nvar $$m0 = { x };');
+		expect(emitWithErrors('x = 1\nx = 2\nsystemLog/write(x)')).to.equal('const x = 1;\nsystemLog?.[\'write\'](x);\nvar $$m0 = { x };');
 	});
 	it('Name im Destructuring doppelt', () => {
 		expectValidJs('(a a) = [1 2]');
 	});
 	it('Name im Destructuring schon definiert', () => {
-		expectValidJs('a = 1\n(a b) = [1 2]\nlog(b)');
+		expectValidJs('a = 1\n(a b) = [1 2]\nsystemLog/write(b)');
 	});
 	it('Parameter doppelt', () => {
 		expectValidJs('f = (a a ...a) => a');
@@ -2987,16 +2987,16 @@ var $$m0 = { f };`);
 		expectValidJs('x = [1 2].map(\n\t(a) =>\n\t\ta = 3\n\t\ta\n)');
 	});
 	it('Dictionary-Feld ohne Wert wird undefined', () => {
-		expect(emitWithErrors('d = [a = ]\nlog(d)')).to.equal('const d = {\'a\': undefined};\nlog(d);\nvar $$m0 = { d };');
+		expect(emitWithErrors('d = [a = ]\nsystemLog/write(d)')).to.equal('const d = {\'a\': undefined};\nsystemLog?.[\'write\'](d);\nvar $$m0 = { d };');
 	});
 	it('import ohne Pfad wird undefined', () => {
-		expect(emitWithErrors('a = import()\nlog(a)')).to.equal('const a = undefined;\nlog(a);\nvar $$m0 = { a };');
+		expect(emitWithErrors('a = import()\nsystemLog/write(a)')).to.equal('const a = undefined;\nsystemLog?.[\'write\'](a);\nvar $$m0 = { a };');
 	});
 	it('Wertimport einer fehlenden Datei wird undefined', () => {
-		expect(emitWithErrors('a = import(§./fehlt.jul§)\nlog(a)')).to.equal('const a = undefined;\nlog(a);\nvar $$m0 = { a };');
+		expect(emitWithErrors('a = import(§./fehlt.jul§)\nsystemLog/write(a)')).to.equal('const a = undefined;\nsystemLog?.[\'write\'](a);\nvar $$m0 = { a };');
 	});
 	it('Destructuring-Import einer fehlenden Datei wird undefined', () => {
-		expect(emitWithErrors('(a b) = import(§./fehlt.jul§)\nlog(a b)')).to.equal('const a = undefined;\nconst b = undefined;\nvar $$m0 = log(\n\ta,\n\tb,\n);');
+		expect(emitWithErrors('(a b) = import(§./fehlt.jul§)\nsystemLog/write(a b)')).to.equal('const a = undefined;\nconst b = undefined;\nvar $$m0 = systemLog?.[\'write\'](\n\ta,\n\tb,\n);');
 	});
 });
 
@@ -3099,13 +3099,13 @@ describe('Emitter regex', () => {
 
 describe('Emitter Typnamen aus JS', () => {
 	it('Date ist der Typ, nicht der Konstruktor aus JS', () => {
-		expect(runEmitted('isDate = (x: Any) =>\n\tx ?\n\t\t[List(Date)] => true\n\tfalse\nresult = isDate([currentDate()])', 'result')).to.equal(true);
+		expect(runEmitted('isDate = (x: Any) =>\n\tx ?\n\t\t[List(Date)] => true\n\tfalse\nresult = isDate([createTestClock()/clock/currentDate()])', 'result')).to.equal(true);
 	});
 	it('Regex als Typ eines Parameters', () => {
 		expect(runEmitted('getOne = (x: Regex) => 1\nresult = getOne(regex§a§)', 'result')).to.equal(1);
 	});
 	it('ein Date nimmt nicht den Zweig für Dictionary', () => {
-		expect(runEmitted('getKind = (x: Or(Date Dictionary(Any))) =>\n\tx ?\n\t\t[Dictionary(Any)] => §dictionary§\n\t§date§\nresult = getKind(currentDate())', 'result')).to.equal('date');
+		expect(runEmitted('getKind = (x: Or(Date Dictionary(Any))) =>\n\tx ?\n\t\t[Dictionary(Any)] => §dictionary§\n\t§date§\nresult = getKind(createTestClock()/clock/currentDate())', 'result')).to.equal('date');
 	});
 });
 
@@ -3239,7 +3239,7 @@ describe('Emitter Coverage', () => {
 	});
 	it('mit Fehlern im Code entsteht gültiges JS', () => {
 		const filePath = join(errorRoot, 'main.jul');
-		const code = 'f = (a: Integer) =>\n\tb = \n\ta ?\n\t\t[1] => \n\ta\nlog(f(1))';
+		const code = 'f = (a: Integer) =>\n\tb = \n\ta ?\n\t\t[1] => \n\ta\nsystemLog/write(f(1))';
 		const documents: ParsedDocuments = {};
 		loadFile(filePath, documents, createInMemoryHost({ [filePath]: code }));
 		const js = emitToJs(documents[filePath]!, code, documents, { moduleJs: '$$m0', getModuleJs: () => undefined, platform: 'node' }, { coverage: true }).compiled;
@@ -3261,9 +3261,9 @@ describe('Emitter Namen anonymer Funktionen', () => {
 	it('Callback heißt nach Definition und aufgerufener Funktion, gezählt je Art', () => {
 		expectNamedBody(`g = (h: Any) => h
 f = () =>
-	log(g((a) => a) g((b) => b))`, `
+	systemLog/write(g((a) => a) g((b) => b))`, `
 	let f$g1, f$g2;
-	return log(
+	return systemLog?.['write'](
 		g(f$g1 = (a) => {
 			return a;
 		}),
@@ -3293,15 +3293,15 @@ f = (x: Or([] Text)) =>
 	// Auf oberster Ebene wird nicht vor die Definition gezogen, sondern an den Anfang der Funktion, die das Ergebnis berechnet.
 	it('verkettete Listenschleifen auf oberster Ebene stehen in einer einzigen Funktion', () => {
 		const js = emitChecked(`xs = [1 2]
-r = log(xs.filter((value) => value.equal(1)).map((value) => [value]))`);
+r = systemLog/write(xs.filter((value) => value.equal(1)).map((value) => [value]))`);
 		expect(js).to.match(/^let r\$map1;\n/);
-		expect(js).to.contain('const r = log((r$map1 = () => {\n\tlet _result$0;\n\t_result$0: {\n\t\tconst _values$1 = xs;');
+		expect(js).to.contain('const r = systemLog?.[\'write\']((r$map1 = () => {\n\tlet _result$0;\n\t_result$0: {\n\t\tconst _values$1 = xs;');
 		expect(js.split('=>')).to.have.length(2);
 	});
 	// Im Funktionsrumpf werden beide Listenschleifen nacheinander vor die Anweisung gezogen.
 	it('verkettete Listenschleifen im Argument werden nacheinander vorgezogen', () => {
 		expectNamedBody(`f = (xs: List(Integer)) =>
-	log(xs.filter((value) => value.equal(1)).map((value) => [value]))`, `
+	systemLog/write(xs.filter((value) => value.equal(1)).map((value) => [value]))`, `
 	let _result$0;
 	_result$0: {
 		const _values$1 = xs;
@@ -3332,14 +3332,14 @@ r = log(xs.filter((value) => value.equal(1)).map((value) => [value]))`);
 		}
 		_result$4 = _list$6.length ? _list$6 : undefined;
 	}
-	return log(_result$4);`);
+	return systemLog?.['write'](_result$4);`);
 	});
 	it('auf oberster Ebene steht die Deklaration am Anfang des Moduls', () => {
-		const parsed = parseCode('x = log((a) => a)', 'dummy.jul');
+		const parsed = parseCode('x = systemLog/write((a) => a)', 'dummy.jul');
 		checkTypes(parsed, {});
 		const compiled = emitModule(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule).js;
-		expect(compiled).to.equal(`let x$log1;
-const x = log(x$log1 = (a) => {
+		expect(compiled).to.equal(`let x$fn1;
+const x = systemLog?.['write'](x$fn1 = (a) => {
 	return a;
 });
 var $$m0 = { x };`);

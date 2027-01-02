@@ -1,3 +1,4 @@
+log = systemLog/write
 fibonacci = (n: Integer) :> Integer =>
 	n ?
 		[LessInteger(2)] => n

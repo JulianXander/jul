@@ -1,3 +1,4 @@
+log = systemLog/write
 a = [
 	# f1 desc
 	f1 = 4

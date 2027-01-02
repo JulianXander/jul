@@ -1,0 +1,15 @@
+# Der Zufall rechnet mit seinem Zustand, beide Ziele liefern dasselbe.
+log = systemLog/write
+
+# Erst zur Laufzeit bekannt, sonst rechnet der Checker das Ergebnis aus
+pick = (index: PositiveInteger) =>
+	getElement([1 12345 4294967295 123456789012345678901234567890] index)
+draw = (index: PositiveInteger bound: PositiveInteger) =>
+	state = pick(index)
+	state ?
+		[Empty] => []
+		() => drawRandomInteger(state bound)
+log(draw(1 1) draw(2 100) draw(3 2097153) draw(4 123456789012345678901234567890))
+log(shuffle([1 §zwei§ [3] 4 5] 42) shuffle([] 7) shuffle([§a§] 7))
+(shuffled nextRandomState) = shuffle(range(1 20) 123)
+log(shuffled shuffle(range(1 20) nextRandomState))

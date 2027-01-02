@@ -215,7 +215,7 @@ a = 5`, {
 	});
 	it('destructuring-field-in-own-type-error', () => {
 		expectErrorCodes(`(a: a) = [1]
-log(a)`, [ErrorCode.usedBeforeDefined]);
+systemLog/write(a)`, [ErrorCode.usedBeforeDefined]);
 	});
 	it('parameter-with-earlier-parameter-as-type', () => {
 		expectCheck('g = (x: Integer y: TypeOf(x)) => y', { errors: [] });
@@ -1949,7 +1949,7 @@ h = (n: And(Integer Not(0))) => g(n)`, {
 		3
 		(rowIndex = index) =>
 			row: Or([Integer Integer Integer] [Text Text Text]) = board.getElement(rowIndex)
-			log(row)
+			systemLog/write(row)
 	)`);
 	});
 	it('empty-range-is-never', () => {
@@ -2391,7 +2391,10 @@ f = (values: List(Integer)) :> Or([] List(Integer)) =>
 	// Ein leeres Argument steuert zum Elementtyp nichts bei: TypeOf(Empty)/ElementType darf beim
 	// Aufruf nicht zu Empty werden, sonst bekommt das Ergebnis leere Elemente.
 	it('filter-on-spread-of-empty-argument-has-no-empty-element', () => {
-		expectLastTypeString(`f = (x: Or([] List(Integer)) entry: Integer) => [...x entry].filter((value) => true)
+		// log hält f unrein, sonst rechnet der Checker den Aufruf aus.
+		expectLastTypeString(`f = (x: Or([] List(Integer)) entry: Integer) =>
+	systemLog/write(entry)
+	[...x entry].filter((value) => true)
 _ = f([] 1)`, 'Or(Empty List(1))');
 	});
 	// Besteht ein List-Literal nur aus Spreads, die alle leer sein können, kann auch das Ergebnis
@@ -4050,26 +4053,26 @@ s: Stream((x: Integer) :> Integer) = completed$(f)`);
 	});
 	// Der Timeout ist Pflicht, deshalb endet ein Request in jedem Fall.
 	it('http-request-is-finite', () => {
-		expectCheck('s: FiniteStream(Or([] Text Error)) = httpTextRequest$(§u§ §get§ 1f)');
+		expectCheck('s: FiniteStream(Or([] Text Error)) = systemHttp/textRequest$(§u§ §get§ 1f)');
 	});
 	// Liefert einmal und endet: kein Leak, also auch keine Warnung.
 	it('delay-is-finite', () => {
-		expectCheck('s: FiniteStream(Or([] Integer)) = delay$(1f 5)');
+		expectCheck('s: FiniteStream(Or([] Integer)) = delay$(1f 5 systemClock)');
 	});
 	it('interval-is-not-finite', () => {
 		const code = `f = () =>
-	s: FiniteStream(Integer) = interval$(1f)
+	s: FiniteStream(Integer) = interval$(1f clock = systemClock)
 	s`;
 		expectCheck(code, {
 			errors: [streamDefinitionMismatch(code, 'Stream(Or(0 PositiveInteger))', 'FiniteStream(Integer)')],
 		});
 	});
 	it('interval-with-count-is-finite', () => {
-		expectCheck('s: FiniteStream(Integer) = interval$(1f 3)');
+		expectCheck('s: FiniteStream(Integer) = interval$(1f 3 systemClock)');
 	});
 	// Mit 0 endet der Stream sofort.
 	it('interval-with-count-0-is-finite', () => {
-		expectCheck('s: FiniteStream(Integer) = interval$(1f 0)');
+		expectCheck('s: FiniteStream(Integer) = interval$(1f 0 systemClock)');
 	});
 	it('map-of-finite-stream-is-finite', () => {
 		expectCheck('s: FiniteStream(Integer) = completed$(1).map$((value) => 2)');
@@ -4120,7 +4123,7 @@ s: Stream((x: Integer) :> Integer) = completed$(f)`);
 	});
 	it('flat-map-with-stream-inner-is-not-finite', () => {
 		const code = `f = () =>
-	s: FiniteStream(Integer) = completed$(1).flatMergeMap$((value) => interval$(1f))
+	s: FiniteStream(Integer) = completed$(1).flatMergeMap$((value) => interval$(1f clock = systemClock))
 	s`;
 		expectCheck(code, {
 			errors: [streamDefinitionMismatch(code, 'Stream(Or(0 PositiveInteger))', 'FiniteStream(Integer)')],
@@ -4169,76 +4172,76 @@ s: Stream((x: Integer) :> Integer) = completed$(f)`);
 	});
 	// Auch auf oberster Ebene: Ob ein ewiger Stream gewollt ist, sagt nur der Autor.
 	it('stream-without-complete-warns', () => {
-		expectCheck('seconds$ = interval$(1f)', {
-			errors: [streamNeverCompleted('seconds$', 0, 11, 24)],
+		expectCheck('seconds$ = interval$(1f clock = systemClock)', {
+			errors: [streamNeverCompleted('seconds$', 0, 11, 44)],
 		});
 	});
 	it('complete-ends-stream', () => {
-		expectCheck(`seconds$ = interval$(1f)
+		expectCheck(`seconds$ = interval$(1f clock = systemClock)
 complete(seconds$)`);
 	});
 	it('complete-as-method-ends-stream', () => {
-		expectCheck(`seconds$ = interval$(1f)
+		expectCheck(`seconds$ = interval$(1f clock = systemClock)
 seconds$.complete()`);
 	});
 	// Ob der Callback je läuft, ist nicht beweisbar. Gesucht wird fehlende Absicht.
 	it('complete-in-callback-ends-stream', () => {
-		expectCheck(`seconds$ = interval$(1f)
+		expectCheck(`seconds$ = interval$(1f clock = systemClock)
 stop = () => seconds$.complete()`);
 	});
 	// Das Ende gilt für den ganzen Stream, schon an der Definition.
 	it('completed-stream-is-finite', () => {
-		expectCheck(`result$ = interval$(1f)
+		expectCheck(`result$ = interval$(1f clock = systemClock)
 result$.complete()
 r: FiniteStream(Integer) = result$`);
 	});
 	// Schreiben kann nur, wer push aus createStream hat. Ein Builtin push nahm jeden Stream: Über einen
 	// weiteren Typ kam ein Text in einen Stream(Integer), und ein abgeleiteter Stream lief seiner Quelle davon.
 	it('ein weiter beschriebener Stream lässt sich nicht beschreiben', () => {
-		expectErrorCodes(`integers$ = interval$(1f)
+		expectErrorCodes(`integers$ = interval$(1f clock = systemClock)
 integers$.complete()
 wide$: Stream(Or(Integer Text)) = integers$
 wide$.push(§a§)`, [ErrorCode.notDefined]);
 	});
 	it('ein abgeleiteter Stream lässt sich nicht beschreiben', () => {
-		expectErrorCodes(`source$ = interval$(1f)
+		expectErrorCodes(`source$ = interval$(1f clock = systemClock)
 source$.complete()
 mapped$ = source$.map$((value) => 1)
 mapped$.push(1)`, [ErrorCode.notDefined]);
 	});
 	// Mit der Rückgabe geht die Pflicht an den Aufrufer.
 	it('returned-stream-does-not-warn', () => {
-		expectCheck('clock$ = (ms: Float) => interval$(ms)');
+		expectCheck('clock$ = (ms: Float) => interval$(ms clock = systemClock)');
 	});
 	it('stream-returned-by-name-does-not-warn', () => {
 		expectCheck(`f = () =>
-	seconds$ = interval$(1f)
+	seconds$ = interval$(1f clock = systemClock)
 	seconds$`);
 	});
 	it('stream-passed-on-in-dictionary-does-not-warn', () => {
 		expectCheck(`f = () =>
-	seconds$ = interval$(1f)
+	seconds$ = interval$(1f clock = systemClock)
 	[source$ = seconds$]`);
 	});
 	// Ein Argument ist nur geliehen, die Pflicht bleibt beim Erzeuger.
 	it('stream-passed-as-argument-warns', () => {
 		expectCheck(`g = (s$: Stream(Integer)) => []
 f = () =>
-	seconds$ = interval$(1f)
+	seconds$ = interval$(1f clock = systemClock)
 	g(seconds$)`, {
-			errors: [streamNeverCompleted('seconds$', 2, 12, 25)],
+			errors: [streamNeverCompleted('seconds$', 2, 12, 45)],
 		});
 	});
 	it('stream-from-alias-return-type-warns', () => {
 		expectCheck(`Seconds = Stream(Integer)
-make = () :> Seconds => interval$(1f)
+make = () :> Seconds => interval$(1f clock = systemClock)
 make().subscribe((value) => [])`, {
 			errors: [streamNeverCompleted(undefined, 2, 0, 6)],
 		});
 	});
 	it('stream-without-name-warns', () => {
-		expectCheck('interval$(1f).subscribe((value) => [])', {
-			errors: [streamNeverCompleted(undefined, 0, 0, 13)],
+		expectCheck('interval$(1f clock = systemClock).subscribe((value) => [])', {
+			errors: [streamNeverCompleted(undefined, 0, 0, 33)],
 		});
 	});
 	// Nach einer negativen Anzahl Werte endet kein Stream.
@@ -4247,15 +4250,15 @@ make().subscribe((value) => [])`, {
 	});
 	// take$ endet, meldet sich aber nur ab: die Quelle läuft weiter.
 	it('take-does-not-end-its-source', () => {
-		expectCheck('f = () => interval$(1f).take$(1)', {
-			errors: [streamNeverCompleted(undefined, 0, 10, 23)],
+		expectCheck('f = () => interval$(1f clock = systemClock).take$(1)', {
+			errors: [streamNeverCompleted(undefined, 0, 10, 43)],
 		});
 	});
 	// Ableitungen deckt die Warnung an der Quelle mit ab.
 	it('derived-stream-does-not-warn-again', () => {
-		expectCheck(`seconds$ = interval$(1f)
+		expectCheck(`seconds$ = interval$(1f clock = systemClock)
 text$ = seconds$.map$((value) => 1)`, {
-			errors: [streamNeverCompleted('seconds$', 0, 11, 24)],
+			errors: [streamNeverCompleted('seconds$', 0, 11, 44)],
 		});
 	});
 	// Die Abmeldung über takeUntil$ geht auf einen geliehenen Stream und erzeugt keine Pflicht.
@@ -4338,10 +4341,10 @@ field$ = (start: Integer) =>
 	});
 	it('Quelle in einem zurückgegebenen Literal warnt nicht', () => {
 		expectCheck(`f = () => [
-	seconds$ = interval$(1f)
+	seconds$ = interval$(1f clock = systemClock)
 	states = [createStream(Integer 1)]
 ]
-g = () => [interval$(1f)]`);
+g = () => [interval$(1f clock = systemClock)]`);
 	});
 	// Mit dem Record geht die Pflicht an den Aufrufer, auch aus einer eigenen Funktion.
 	it('Quelle in einem verschachtelten Record aus einer eigenen Funktion', () => {
@@ -4398,16 +4401,19 @@ Second = [value: LessInteger(2) next: Or([] Second)]
 f = (x: Or(First Second)) :> Integer => x/value`);
 	});
 	// Ein rekursiver Typ hat kein Ende, die Suche nach Streams darin schon.
+	it('die Reinheit eines rekursiven Typs über eine Liste läuft nicht endlos', () => {
+		expectCheck('Tree = Or(Float List(Tree))\nf = (t: List(Tree)) => t.map((x) => x)', {});
+	});
 	it('rekursiver Typ als Argument einer Quelle', () => {
 		expectCheck(`Tree = [value: Integer children: Or([] List(Tree))]
-f = (node: Tree) => interval$(1f)
+f = (node: Tree) => interval$(1f clock = systemClock)
 tree: Tree = [value = 1 children = []]
 s$ = f(tree)
 s$.complete()`);
 	});
 	it('rekursiver Typ ohne Stream als Argument: die Quelle wird gemeldet', () => {
 		expectErrorCodes(`Tree = [value: Integer children: Or([] List(Tree))]
-f = (node: Tree) => interval$(1f)
+f = (node: Tree) => interval$(1f clock = systemClock)
 tree: Tree = [value = 1 children = []]
 s$ = f(tree)`, [ErrorCode.streamNeverCompleted]);
 	});
@@ -4423,7 +4429,7 @@ state/other$.complete()`, [ErrorCode.dereferenceFailed]);
 	});
 	it('rekursive Typfunktion als Argument einer Quelle', () => {
 		expectCheck(`Tree = (T: Type) => [value: T next: Or([] Tree(List(T)))]
-f = (node: Tree(Integer)) => interval$(1f)
+f = (node: Tree(Integer)) => interval$(1f clock = systemClock)
 tree: Tree(Integer) = [value = 1 next = []]
 s$ = f(tree)
 s$.complete()`);
@@ -4477,13 +4483,13 @@ read$: Stream(Or(Integer Text)) = state/value$`, []);
 	});
 	it('ignore-comment-suppresses-warning-in-next-line', () => {
 		expectCheck(`#ignore JUL2800 lebt mit der App
-seconds$ = interval$(1f)`);
+seconds$ = interval$(1f clock = systemClock)`);
 	});
 	// Wie bei #region: # direkt gefolgt vom Wort ist eine Anweisung, mit Leerzeichen ist es Text.
 	it('comment-with-space-is-no-ignore-comment', () => {
 		expectCheck(`# ignore JUL2800
-seconds$ = interval$(1f)`, {
-			errors: [streamNeverCompleted('seconds$', 1, 11, 24)],
+seconds$ = interval$(1f clock = systemClock)`, {
+			errors: [streamNeverCompleted('seconds$', 1, 11, 44)],
 		});
 	});
 	// Maßgeblich ist, wo die Warnung beginnt, nicht wie weit der Ausdruck reicht.
@@ -4491,33 +4497,34 @@ seconds$ = interval$(1f)`, {
 		expectCheck(`#ignore JUL2800
 seconds$ = interval$(
 	1f
+	clock = systemClock
 )`);
 	});
 	it('ignore-comment-skips-comments-and-empty-lines', () => {
 		expectCheck(`#ignore JUL2800
 
 # Sekunden seit dem Start
-seconds$ = interval$(1f)`);
+seconds$ = interval$(1f clock = systemClock)`);
 	});
 	it('ignore-comment-in-function-body', () => {
 		expectCheck(`f = () =>
 	#ignore JUL2800
-	seconds$ = interval$(1f)
+	seconds$ = interval$(1f clock = systemClock)
 	seconds$.subscribe((value) => [])`);
 	});
 	// Nur die nächste Zeile: eine Warnung weiter unten bleibt stehen.
 	it('ignore-comment-does-not-reach-further-lines', () => {
 		expectCheck(`#ignore JUL2800
-first$ = interval$(1f)
-second$ = interval$(1f)`, {
-			errors: [streamNeverCompleted('second$', 2, 10, 23)],
+first$ = interval$(1f clock = systemClock)
+second$ = interval$(1f clock = systemClock)`, {
+			errors: [streamNeverCompleted('second$', 2, 10, 43)],
 		});
 	});
 	it('ignore-comment-with-other-code-suppresses-nothing', () => {
 		expectCheck(`#ignore JUL2600
-seconds$ = interval$(1f)`, {
+seconds$ = interval$(1f clock = systemClock)`, {
 			errors: [
-				streamNeverCompleted('seconds$', 1, 11, 24),
+				streamNeverCompleted('seconds$', 1, 11, 44),
 				ignoreCommentWarning(ErrorCode.unusedIgnoreComment, 'This #ignore comment suppresses nothing: the next line has no warning or hint JUL2600.', 0, 15),
 			],
 		});
@@ -5071,7 +5078,7 @@ g = (x$: Stream(Text)) =>
 	});
 	it('completed-stream-with-alias-type-is-finite', () => {
 		expectCheck(`Seconds = Stream(Integer)
-make = () :> Seconds => interval$(1f)
+make = () :> Seconds => interval$(1f clock = systemClock)
 f = () =>
 	s$ = make()
 	s$.complete()
@@ -5465,7 +5472,7 @@ y: [Integer Text Boolean] = myConcat([1 §a§] [true])`);
 	//#region Aufruf
 	// Infix-Aufruf: das prefixArgument wird zum 1. Argument.
 	it('prefix-function-call', () => {
-		expectCheck('4.log()');
+		expectCheck('4.toJson()');
 	});
 	// Ein Wert, der keine Funktion ist, kann nicht aufgerufen werden. Heute liefert
 	// getParamsType dafür Any, damit ist auch die Argumentprüfung wirkungslos und der
@@ -6524,7 +6531,7 @@ _ = f(a = 1 b = 2)`);
 		expectCheck(`test(
 	§a§
 	() =>
-		date = toIsoDateText(currentDate())
+		date = toIsoDateText(createTestClock()/clock/currentDate())
 		assert(§m§ equal(date §x§))
 )`, { filePath: 'dummy.test.jul' });
 	});
@@ -9060,16 +9067,16 @@ getEffect = (values: List(Any) trigger: PendingTrigger) =>
 	});
 	// Hält den Befund fest, der zu den Purity-Pfeilen geführt hat (docs/pure-functions.md,
 	// "Stand"): früher trug jede core-lib-Funktion pure: true, weil functionTypeLiteral das
-	// hart setzte - auch log und currentDate, die offensichtlich nicht pure sind. Seit der
+	// hart setzte - auch log und currentDate (heute eine Operation von Clock), die offensichtlich nicht pure sind. Seit der
 	// Migration kommt die Purity aus dem geschriebenen Pfeil.
 	function purityOf(name: string): TypePurity | undefined {
 		const type = getSymbolTypeInfo(coreLibCheckResult, builtInSymbols[name])?.type;
 		return asFunctionType(type)?.purity;
 	}
 
-	it('core-lib: log und currentDate sind nicht pure', () => {
-		expect(purityOf('log')).to.equal('impure');
-		expect(purityOf('currentDate')).to.equal('impure');
+	it('core-lib: runJs und toDate sind nicht pure', () => {
+		expect(purityOf('runJs')).to.equal('impure');
+		expect(purityOf('toDate')).to.equal('impure');
 		expect(purityOf('add')).to.equal('pure');
 	});
 	// Seit Schritt 3 (docs/pure-inference-umsetzung.md) wird der Rumpf inferiert und der
@@ -9105,7 +9112,7 @@ getEffect = (values: List(Any) trigger: PendingTrigger) =>
 		expect(purityOfDefinition('f = (a: Integer) -> Integer => a', 'f')).to.equal('pure');
 	});
 	it('-> mit beweisbar unreinem Rumpf wird zu impure', () => {
-		expect(purityOfDefinition('f = () -> Any => log()', 'f')).to.equal('impure');
+		expect(purityOfDefinition('f = () -> Any => systemLog/write()', 'f')).to.equal('impure');
 	});
 	it('-> mit unentscheidbarem Rumpf bleibt pure (ungeprüfte Zusicherung)', () => {
 		expect(innerPurityOf('outer = (cb: () :> Any) => () -> Any => cb()')).to.equal('pure');
@@ -9122,7 +9129,7 @@ getEffect = (values: List(Any) trigger: PendingTrigger) =>
 		expect(purityOfDefinition('f = (a) => a', 'f')).to.equal('pure');
 	});
 	it('Funktion ohne Pfeil mit beweisbar unreinem Rumpf wird zu impure', () => {
-		expect(purityOfDefinition('f = () => log()', 'f')).to.equal('impure');
+		expect(purityOfDefinition('f = () => systemLog/write()', 'f')).to.equal('impure');
 	});
 	it('Funktion ohne Pfeil mit unentscheidbarem Rumpf bleibt unknown', () => {
 		expect(innerPurityOf('outer = (cb: () :> Any) => () => cb()')).to.equal('unknown');
@@ -9191,7 +9198,7 @@ outer = (tree: Tree) => () => [tree].map((value) => value)`)).to.equal('unknown'
 	// Schritt 4 (docs/pure-inference-umsetzung.md): JUL5101, gemeldet nur gegen einen echten
 	// Widerspruch, nicht gegen einen bloß unentscheidbaren Rumpf.
 	it('JUL5101: -> mit beweisbar unreinem Rumpf wird gemeldet', () => {
-		const parsed = parseCode('f = () -> Any => log()', 'dummy.jul');
+		const parsed = parseCode('f = () -> Any => systemLog/write()', 'dummy.jul');
 		checkTypes(parsed, {});
 		expect(getCheckErrors(parsed)).to.have.lengthOf(1);
 		expect(getCheckErrors(parsed)[0]?.code).to.equal(ErrorCode.purityMismatch);
@@ -9204,12 +9211,12 @@ outer = (tree: Tree) => () => [tree].map((value) => value)`)).to.equal('unknown'
 	it('JUL5101: der Fehler steht an der Aufrufstelle, nicht an der ganzen Funktion', () => {
 		const code = `f = () -> Any =>
 	1
-	log()`;
+	systemLog/write()`;
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
 		const error = getCheckErrors(parsed).find(e => e.code === ErrorCode.purityMismatch);
 		expect(error).to.not.equal(undefined);
-		// Die Funktion selbst spannt Zeile 0-2 auf - steht der Fehler an "log()" (Zeile 2), nicht
+		// Die Funktion selbst spannt Zeile 0-2 auf - steht der Fehler an "systemLog/write()" (Zeile 2), nicht
 		// an der ganzen Funktion (die bei Zeile 0 begänne), ist die Position korrekt verengt.
 		expect(error?.startRowIndex).to.equal(2);
 		expect(error?.relatedInformation?.message).to.equal('Declared as pure here.');
@@ -9242,10 +9249,10 @@ outer = (tree: Tree) => () => [tree].map((value) => value)`)).to.equal('unknown'
 		expect(callPurityOf('map([1 2] add)')).to.equal('pure');
 	});
 	it('map(log ...) ist impure', () => {
-		expect(callPurityOf('map([1 2] log)')).to.equal('impure');
+		expect(callPurityOf('map([1 2] systemLog/write)')).to.equal('impure');
 	});
 	it('map(myFn ...) mit unknown Callback ist impure (konservativ)', () => {
-		expect(callPurityOf(`someFn = () ~> Any => log()
+		expect(callPurityOf(`someFn = () ~> Any => systemLog/write()
 myFn = () :> Any => someFn()
 map([1 2] myFn)`)).to.equal('impure');
 	});
@@ -9253,7 +9260,7 @@ map([1 2] myFn)`)).to.equal('impure');
 		expect(callPurityOf(`toDictionary(
 	[§a§ §b§]
 	(value index) -> value
-	(value index) ~> log(value)
+	(value index) ~> systemLog/write(value)
 )`)).to.equal('impure');
 	});
 	it('add(2 3) ist pure (keine Funktionsargumente)', () => {
@@ -9279,20 +9286,18 @@ imp.apply()`)).to.equal('impure');
 		const argsType = createCompileTimeTupleType([dictionaryArgType]);
 		expect(getCallPurityInfo(conditionallyPureFunctionType, argsType)).to.equal('impure');
 	});
-	// Eine Spread-Argumentliste wird zu List(Type), nicht zu einem Tuple mit einem Element je
-	// Position - getArgumentPurity kann dann nicht mehr in die einzelnen Argumente absteigen und
-	// bleibt bei 'unknown', selbst wenn jedes einzelne Element für sich pure wäre. getCallPurity
-	// faltet das zweiwertig auf 'impure' ab, weil nur ein Beweis als pure zählt.
-	it('getCallPurity: Spread-Argumentliste (List, kein Tuple) ist impure, weil sie nicht mehr durchrutscht', () => {
+	// Eine Spread-Argumentliste wird zu List(Type), nicht zu einem Tuple. Dann entscheidet der Elementtyp für alle Argumente.
+	it('getCallPurity: Spread-Argumentliste aus reinen Funktionen ist pure', () => {
 		const conditionallyPureFunctionType = createCompileTimeFunctionType(builtinEmpty, builtinEmpty, 'pureIfArgsPure');
 		const pureFieldType = createCompileTimeFunctionType(builtinEmpty, builtinEmpty, 'pure');
 		const listArgsType = createCompileTimeListType(pureFieldType);
-		expect(getCallPurity(conditionallyPureFunctionType, listArgsType)).to.equal('impure');
+		expect(getCallPurity(conditionallyPureFunctionType, listArgsType)).to.equal('pure');
 	});
-	it('getCallPurityInfo: Spread-Argumentliste ist unknown, nicht impure', () => {
+	it('getCallPurityInfo: Spread-Argumentliste aus unreinen Funktionen ist impure', () => {
 		const conditionallyPureFunctionType = createCompileTimeFunctionType(builtinEmpty, builtinEmpty, 'pureIfArgsPure');
-		const listArgsType = createCompileTimeListType(builtinEmpty);
-		expect(getCallPurityInfo(conditionallyPureFunctionType, listArgsType)).to.equal('unknown');
+		const impureFieldType = createCompileTimeFunctionType(builtinEmpty, builtinEmpty, 'impure');
+		const listArgsType = createCompileTimeListType(impureFieldType);
+		expect(getCallPurityInfo(conditionallyPureFunctionType, listArgsType)).to.equal('impure');
 	});
 	it('getCallPurityInfo: Weitergabe des eigenen Parameters ist pure', () => {
 		const ownFunctionType = createCompileTimeFunctionType(builtinEmpty, builtinEmpty, 'pureIfArgsPure');
@@ -9323,7 +9328,7 @@ imp.apply()`)).to.equal('impure');
 		expect(callPurityOf('map([1 2] add)')).to.equal('pure');
 	});
 	it('map(log ...) bleibt impure', () => {
-		expect(callPurityOf('map([1 2] log)')).to.equal('impure');
+		expect(callPurityOf('map([1 2] systemLog/write)')).to.equal('impure');
 	});
 	it('-> ignoriert die Argumente: unbedingte Zusicherung', () => {
 		expect(callPurityOf(`imp = () ~> Any => 1
@@ -9401,28 +9406,28 @@ f(map)`)).to.equal('impure');
 		expect(bodyPurityOf('f = (a: Integer) => a')).to.equal('pure');
 	});
 	it('Aufruf von log ist impure', () => {
-		expect(bodyPurityOf('f = () => log()')).to.equal('impure');
+		expect(bodyPurityOf('f = () => systemLog/write()')).to.equal('impure');
 	});
 	// Kein Fall mehr "Aufruf einer :>-Funktion ist unknown" mit einem einfachen (nicht über eine
 	// Closure oder TypeScript geschlossenen) g: seit der Verdrahtung in Schritt 3 wird jedes
 	// beweisbar reine g selbst zu -> - :> überlebt nur noch als Closure über einen fremden
 	// Parameter (E2, siehe unten) oder als TypeScript-Import (E6, siehe "Verdrahtung"-Suite unten).
 	it('erzeugtes, aber nicht aufgerufenes unreines Literal ist pure', () => {
-		expect(bodyPurityOf('f = () => () ~> Any => log()')).to.equal('pure');
+		expect(bodyPurityOf('f = () => () ~> Any => systemLog/write()')).to.equal('pure');
 	});
 	it('sofort aufgerufenes unreines Literal ist impure', () => {
 		expect(bodyPurityOf(`f = () =>
-	g = () ~> Any => log()
+	g = () ~> Any => systemLog/write()
 	g()`)).to.equal('impure');
 	});
 	it('Branching mit einem unreinen Zweig ist impure', () => {
 		expect(bodyPurityOf(`f = (x: Or(1 2)) => x ?
 	[1] -> Integer => 1
-	[2] ~> Integer => log(2)`)).to.equal('impure');
+	[2] ~> Integer => systemLog/write(2)`)).to.equal('impure');
 	});
 	it('Branching mit einer unreinen Referenz als Zweig ist impure', () => {
 		expect(bodyPurityOf(`onOne = (n: 1) -> Integer => 1
-onTwo = (n: 2) ~> Integer => log(n)
+onTwo = (n: 2) ~> Integer => systemLog/write(n)
 f = (x: Or(1 2)) => x ?
 	onOne
 	onTwo`)).to.equal('impure');
@@ -9437,7 +9442,7 @@ f = (x: Or(1 2)) => x ?
 		expect(bodyPurityOf('f = (n: Integer) => f(n)')).to.equal('pure');
 	});
 	it('direkte Rekursion mit log ist impure', () => {
-		expect(bodyPurityOf('f = (n: Integer) => f(log(n))')).to.equal('impure');
+		expect(bodyPurityOf('f = (n: Integer) => f(systemLog/write(n))')).to.equal('impure');
 	});
 	it('Weitergabe des eigenen Parameters an map ist pure', () => {
 		expect(bodyPurityOf('f = (cb: () :> Any) => map([1 2] cb)')).to.equal('pure');
@@ -10063,13 +10068,13 @@ R = TypeOf(f)/ReturnType`)).to.equal('TypeOf(Or(Text Empty))');
 			.to.equal('(x: Integer) -> Integer');
 	});
 	it('faltet nicht bei log (purity impure)', () => {
-		expect(typeOfLastDefinition('r = log(1)')).to.equal('Empty');
+		expect(typeOfLastDefinition('r = systemLog/write(1)')).to.equal('Empty');
 	});
-	it('faltet nicht bei currentDate (purity impure)', () => {
-		expect(typeOfLastDefinition('r = currentDate()')).to.equal('Date');
+	it('faltet nicht bei currentDate einer Uhr (purity impure)', () => {
+		expect(typeOfLastDefinition('r = systemClock/currentDate()')).to.equal('Date');
 	});
 	it('faltet nicht bei einem Callback-Argument, das nicht beweisbar rein ist (map(log ...))', () => {
-		expect(typeOfLastDefinition('r = map([1 2] log)')).to.equal('[Empty Empty]');
+		expect(typeOfLastDefinition('r = map([1 2] systemLog/write)')).to.equal('[Empty Empty]');
 	});
 	it('faltet nicht bei einem Aufruf mit Argumenttypfehler', () => {
 		// Eine Funktion mit festem Rückgabetyp, damit das Ergebnis nicht von den Argumenten abhängt.
@@ -10122,7 +10127,7 @@ r = triple(7)`)).to.equal('21');
 	});
 
 	it('freie Referenz auf einen nicht konstanten Wert verhindert die Faltung', () => {
-		expect(typeOfLastDefinition(`stamp = currentDate()
+		expect(typeOfLastDefinition(`stamp = systemClock/currentDate()
 f = () => stamp
 r = f()`)).to.equal('Date');
 	});
@@ -10286,7 +10291,7 @@ r = map([1 2 3] double)`)).to.equal('[2 4 6]');
 	});
 
 	it('map mit nicht faltbarem Callback faltet nicht', () => {
-		expect(typeOfLastDefinition(`stamp = currentDate()
+		expect(typeOfLastDefinition(`stamp = systemClock/currentDate()
 tag = (value: Integer) => stamp
 r = map([1 2] tag)`)).to.equal('[Date Date]');
 	});
@@ -10694,7 +10699,7 @@ f = (x: Or(Integer Text)) =>
 describe('_', () => {
 	it('_ lässt sich nicht lesen', () => {
 		expectCheck(`f = () =>
-	_ = log(1)
+	_ = systemLog/write(1)
 	_`, {
 			errors: [
 				{
@@ -10711,8 +10716,8 @@ describe('_', () => {
 	it('_ = … ? mit catchAll als Seiteneffekt', () => {
 		expectCheck(`f = (x: Integer) =>
 	_ = x ?
-		[0] => log(§null§)
-		() => log(§sonst§)
+		[0] => systemLog/write(§null§)
+		() => systemLog/write(§sonst§)
 	x`);
 	});
 	it('_ mit Typ prüft den Wert', () => {
@@ -10738,8 +10743,8 @@ describe('_', () => {
 	});
 	it('_ ist kein ungenutzter Name', () => {
 		expectCheck(`f = () =>
-	_ = log(1)
-	_ = log(2)
+	_ = systemLog/write(1)
+	_ = systemLog/write(2)
 	3`);
 	});
 });
@@ -10779,7 +10784,7 @@ f = (key: Text) :> Or([] Integer) => d.getField(key)`)).to.deep.equal([ErrorCode
 	x: Or(1 2) = 1`, 'Or(1 2)');
 	});
 	it('beendeter Stream mit Typguard ist endlich', () => {
-		expectCheck(`result$: Stream(Integer) = interval$(1f)
+		expectCheck(`result$: Stream(Integer) = interval$(1f clock = systemClock)
 result$.complete()
 r: FiniteStream(Integer) = result$`);
 	});
@@ -10894,7 +10899,7 @@ describe('test builtin', () => {
 	});
 	// Erst die Laufzeit kennt das Ergebnis, statisch ist es nur Boolean.
 	it('impure-assert-is-not-reported', () => {
-		expectCheck('test(§a§ () => assert(§m§ equal(toIsoDateText(currentDate()) §x§)))', { filePath: 'dummy.test.jul' });
+		expectCheck('test(§a§ () => assert(§m§ equal(toIsoDateText(createTestClock()/clock/currentDate()) §x§)))', { filePath: 'dummy.test.jul' });
 	});
 	// Ohne äußersten Aufruf gibt es keine Argumente zu nennen.
 	it('false-literal-assert-fails-without-call', () => {
@@ -11106,6 +11111,16 @@ describe('testProperty builtin', () => {
 		const parsed = parseCode('testProperty(§a§ (a: Integer) => assert(§m§ equal(a 1)) [cases = 0])', 'dummy.test.jul');
 		checkTypes(parsed, {});
 		expect(getCheckErrors(parsed).map(error => error.code)).to.deep.equal([ErrorCode.argumentTypeMismatch]);
+	});
+	it('systemClock in einer Testdatei', () => {
+		expectErrorCodes('f = () => systemClock', [ErrorCode.entryOnlyBuiltin], 'dummy.test.jul');
+	});
+	it('isEnvironment gibt es nur in der core-lib', () => {
+		expectErrorCodes('a = native(Integer isEnvironment = true)', [ErrorCode.environmentMarkerOutsideCoreLib]);
+	});
+	it('createTestClock darf überall stehen', () => {
+		expectErrorCodes('f = () => createTestClock()/advanceTime(1f)', [], 'dummy.jul');
+		expectErrorCodes('wait = () => createTestClock()/advanceTime(1f)\ntest(§a§ () => wait())', [], 'dummy.test.jul');
 	});
 	it('außerhalb einer Testdatei', () => {
 		expectErrors('testProperty(§a§ (a: Integer) => [])', [[ErrorCode.testOutsideTestFile, `'testProperty' is only allowed in *.test.jul files.`, 0, 0]], 'dummy.jul');
@@ -11555,7 +11570,7 @@ g = (numbers: List(Integer)) :> Or([] List(Integer)) => tail(numbers)`)).to.deep
 	});
 	// Wo das Ziel Any ist, gibt es nichts zu beweisen.
 	it('unknown-not-reported-for-any-target', () => {
-		expect(unknownMessages('f = (a: Any) => log(a)')).to.deep.equal([]);
+		expect(unknownMessages('f = (a: Any) => systemLog/write(a)')).to.deep.equal([]);
 	});
 	it('unknown-not-reported-when-provable', () => {
 		expect(unknownMessages('g = (t: Text) => t\nf = (a: Text) => g(a)')).to.deep.equal([]);
@@ -12887,7 +12902,7 @@ describe('Signatur am Aufruf', () => {
 	});
 	it('ein Parameter, auf dessen ValueType ein Callback-Typ verweist, bekommt den Stream-Typ des Arguments', () => {
 		expectCallSiteParameters(`state = createStream(Integer 1)
-state/value$.subscribe((value: Integer) => log(value))`, `(
+state/value$.subscribe((value: Integer) => systemLog/write(value))`, `(
   stream$: Stream(Integer)
   listener: (value: Integer) :> Empty
 )`);
@@ -12988,7 +13003,7 @@ describe('import an nicht unterstützter Stelle', () => {
 		});
 	});
 	it('als Argument', () => {
-		expectErrorCodes('log(import(§./a.jul§))', [ErrorCode.unsupportedImportPosition]);
+		expectErrorCodes('systemLog/write(import(§./a.jul§))', [ErrorCode.unsupportedImportPosition]);
 	});
 	it('als Definition in einem Rumpf', () => {
 		expectErrorCodes('f = () =>\n\tx = import(§./a.jul§)\n\tx', [ErrorCode.unsupportedImportPosition]);

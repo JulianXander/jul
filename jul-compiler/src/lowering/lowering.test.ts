@@ -381,8 +381,8 @@ _createFunction(
 var $$m0 = { f };`);
 	});
 	it('_ als Parameter und als Definition', () => {
-		expectJs('f = (_ _ c: Integer) =>\n\t_ = log(c)\n\tc', `const f = (_0, _1, c) => {
-	log(c);
+		expectJs('f = (_ _ c: Integer) =>\n\t_ = systemLog/write(c)\n\tc', `const f = (_0, _1, c) => {
+	systemLog?.['write'](c);
 	return c;
 };
 _createFunction(
@@ -475,8 +475,8 @@ _createFunction(
 var $$m0 = { f };`);
 	});
 	it('anonyme Funktion in einem Literal als Argument', () => {
-		expectJs('x = log([a = [() => 1]])', `let x$log1;
-const x = log({'a': [x$log1 = () => {
+		expectJs('x = systemLog/write([a = [() => 1]])', `let x$fn1;
+const x = systemLog?.['write']({'a': [x$fn1 = () => {
 	return 1;
 }]});
 var $$m0 = { x };`);
@@ -1143,10 +1143,10 @@ _createFunction(
 var $$m0 = { f };`);
 	});
 	it('mitten im Ausdruck: Werte als conditional, sonst Anweisungen davor', () => {
-		expectJs('f = (a: Or([] Text)) => [\n\ta ?\n\t\t[Text] => 1\n\t\t() => log(2)\n]', `const f = (a) => {
+		expectJs('f = (a: Or([] Text)) => [\n\ta ?\n\t\t[Text] => 1\n\t\t() => systemLog/write(2)\n]', `const f = (a) => {
 	return [a !== undefined
 		? 1
-		: log(2)];
+		: systemLog?.['write'](2)];
 };
 _createFunction(
 	f,
@@ -1159,12 +1159,12 @@ _createFunction(
 	}]},
 );
 var $$m0 = { f };`);
-		expectJs('f = (a: Or([] Text)) => [\n\tlog(1)\n\ta ?\n\t\t[Text] =>\n\t\t\tb = log(3)\n\t\t\t[b b]\n\t\t() => 2\n\tlog(4)\n]', `const f = (a) => {
-	const _value$0 = log(1);
+		expectJs('f = (a: Or([] Text)) => [\n\tsystemLog/write(1)\n\ta ?\n\t\t[Text] =>\n\t\t\tb = systemLog/write(3)\n\t\t\t[b b]\n\t\t() => 2\n\tsystemLog/write(4)\n]', `const f = (a) => {
+	const _value$0 = systemLog?.['write'](1);
 	let _result$1;
 	_result$1: {
 		if (a !== undefined) {
-			const b = log(3);
+			const b = systemLog?.['write'](3);
 			_result$1 = [
 				b,
 				b,
@@ -1176,7 +1176,7 @@ var $$m0 = { f };`);
 	return [
 		_value$0,
 		_result$1,
-		log(4),
+		systemLog?.['write'](4),
 	];
 };
 _createFunction(
@@ -1216,10 +1216,10 @@ _createFunction(
 var $$m0 = { f };`);
 	});
 	it('Zweige, die denselben Namen definieren, nebeneinander in einem Ausdruck', () => {
-		expectJs('f = (a: Or([] Text)) => [\n\tlog(a) ?\n\t\t(t) => [t t]\n\tlog(a) ?\n\t\t(t) => [t t]\n]', `const f = (a) => {
+		expectJs('f = (a: Or([] Text)) => [\n\tsystemLog/write(a) ?\n\t\t(t) => [t t]\n\tsystemLog/write(a) ?\n\t\t(t) => [t t]\n]', `const f = (a) => {
 	let _result$0;
 	_result$0: {
-		const _argument$1 = log(a);
+		const _argument$1 = systemLog?.['write'](a);
 		const t = _argument$1;
 		_result$0 = [
 			t,
@@ -1228,7 +1228,7 @@ var $$m0 = { f };`);
 	}
 	let _result$2;
 	_result$2: {
-		const _argument$3 = log(a);
+		const _argument$3 = systemLog?.['write'](a);
 		const t = _argument$3;
 		_result$2 = [
 			t,
@@ -1287,7 +1287,7 @@ _createFunction(
 var $$m0 = { f };`);
 	});
 	it('auf oberster Ebene: Werte als conditional, sonst eine Funktion', () => {
-		expectJs('a = log(1)\nb = a ?\n\t[Any] => 1', `const a = log(1);
+		expectJs('a = systemLog/write(1)\nb = a ?\n\t[Any] => 1', `const a = systemLog?.['write'](1);
 const b = 1;
 var $$m0 = { a, b };`);
 		expectLoweredJs('a: Or(Integer Text) = 1\nb = a ?\n\t[Integer] =>\n\t\tc = 1\n\t\tc\n\t() => 2', [
@@ -1708,12 +1708,12 @@ const x = (x$map1 = () => {
 var $$m0 = { x };`);
 	});
 	it('Listenschleife nur mit Funktionsliteral ohne Typ', () => {
-		expectJs('x = [1 2].map(log)', `const x = map(
+		expectJs('x = [1 2].map(systemLog/write)', `const x = map(
 	[
 		1,
 		2,
 	],
-	log,
+	systemLog?.['write'],
 );
 var $$m0 = { x };`);
 		expectJs('f = (xs: List(Integer)) => xs.map((value: Integer) => value)', `const f = (xs) => {
@@ -2266,7 +2266,7 @@ var $$m0 = { f };`);
 		expectTolerated('a = [1]\nb = a/');
 		expectTolerated('a =');
 		expectTolerated('(a b) =');
-		expectTolerated('a = log(b: Integer)');
+		expectTolerated('a = systemLog/write(b: Integer)');
 		expectTolerated('g = (a: Integer) => a\nx = g(...[1] a = 1)');
 	});
 	it('Funktion ohne Rumpf und mit Destructuring am Ende', () => {
@@ -2277,7 +2277,7 @@ var $$m0 = { f };`);
 	//#endregion Fehler im Code
 
 	it('ganze Datei: Definitionen als Exporte, anonyme Funktionen der Reihe nach', () => {
-		expectLoweredJs('class = [() => 1 () => 2]\n_ = log(1)', [
+		expectLoweredJs('class = [() => 1 () => 2]\n_ = systemLog/write(1)', [
 			'let _class$fn1, _class$fn2;',
 			'const _class = [',
 			'	_class$fn1 = () => {',
@@ -2287,7 +2287,7 @@ var $$m0 = { f };`);
 			'		return 2;',
 			'	},',
 			'];',
-			'log(1);',
+			'systemLog?.[\'write\'](1);',
 			'var $$m0 = { class: _class };',
 		].join('\n'));
 	});

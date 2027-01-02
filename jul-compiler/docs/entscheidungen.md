@@ -10,6 +10,66 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Services als explizite Parameter (02.01.2027)
+
+Anlass waren Tests mit Timern: `advanceTime` tauschte unter `jul test` eine globale Uhr aus. Keiner Funktion sah man an, dass sie von der Zeit
+abhängt, `currentDate` lief nicht mit, und Timer beim Laden eines Moduls liefen auch im Test auf der echten Uhr.
+
+- **Angenommen** (umgesetzt): Was auf die Umgebung zugreift, ist ein Service, ein gewöhnlicher Record aus Funktionen und ein normaler Parameter:
+  `Clock`, `Log`, `Http`, `Random`, in Programmen etwa Dateien oder DOM. Die echten gibt es nur im Einstieg, ebenso unreines `native`, `runJs` und
+  TypeScript ohne `@pure`. Importierte Dateien sind auf oberster Ebene rein. Zuschnitt und Nachbildungen nach Blood.
+- **Gekennzeichnet ist die Definition, nicht der Typ.** Der Wert darf beliebig weitergereicht werden. Über Importe verfolgt der Checker den Namen.
+  **Verworfen: eine Namensliste im Checker,** sie behandelt core-lib-Funktionen nach ihrem Namen. Die core-lib sagt es mit
+  `native(… isEnvironment = true)`.
+- **Streams sind kein Service,** sie ändern nur Speicher im Programm.
+- **Verworfen: `needs`/`provide` wie in Blood.** Braucht ein Schlüsselwort und zwei Builtins und spart gegenüber Parametern nur das Argument am
+  Aufruf, der Bedarf stünde ohnehin in der Signatur.
+- **Verworfen: den Bedarf ableiten.** Er hinge an Funktionen, die woanders stehen.
+- **Verworfen: implizite Parameter** (Scala `using`, Kotlin `context`). Am Aufruf sieht man nicht, welcher Service gilt, und ein fehlendes Argument
+  hieße einmal Empty und einmal „einsetzen“. Wird das Durchreichen lästig, wäre das eine neue Entscheidung, bestehender Code bliebe gültig.
+- **Verworfen: ein Effektsystem** mit jedem Effekt im Funktionstyp. `~>` und die Parameter decken den Bedarf, sonst bräuchte fast jede Funktion mit
+  Callback eine Typvariable mehr.
+- **Verworfen: der Stream merkt sich die Uhr,** unter der er entstand. Ungeprüft und wieder versteckter Zustand.
+- **Verworfen: nur reiner Code auf oberster Ebene, auch im Einstieg.** Jedes Programm bräuchte eine Hauptfunktion.
+- **Für den DOM gibt es keinen allgemeinen Service,** jedes Programm nennt, was es verwendet.
+- **Kosten:** Ein neuer Timer oder eine neue Ausgabe tief unten ändert alle Signaturen darüber. Bündeln hilft wenig, weil Records geschlossen sind.
+
+## Ausgaben mit log: ein Service (02.01.2027)
+
+- **Angenommen** (umgesetzt): `log` ist ein Service wie Uhr und Netz (`systemLog/write`). Eine Funktion, die etwas
+  ausgibt, bekommt ihn als Parameter.
+- **Begründung:** Eine Ausgabe ist ein Zugriff auf die Umgebung, er steht damit ohne Ausnahme in der Signatur, und ein Test kann die Ausgaben prüfen.
+- **Verworfen vorerst: `debug(value)`,** ein Builtin, das überall ausgeben darf, auch in reinem Code (Bloods `dbg`). Ohne das ändert eine Ausgabe
+  zum Fehlersuchen alle Signaturen darüber.
+- **Verworfen: `log` als Ausnahme** behalten oder auch in `->`-Funktionen erlauben. Beides versteckt die Ausgabe, und ein Test kann sie nicht
+  prüfen.
+
+## Rechnen mit Datum: Zeitpunkt und Kalenderdatum getrennt (02.01.2027)
+
+- **Angenommen:** `Date` ist ein Zeitpunkt, `addDate` addiert darauf nur feste Dauern. Tage, Monate und Jahre addiert `addLocalDateTime` auf einem
+  `LocalDateTime`, einem gewöhnlichen Record ohne Zeitzone. Beide sind rein. Eine Zone braucht nur die Umrechnung (`toLocalDateTime`, `toDate`), sie
+  steht dort als Argument. Monate und Jahre begrenzen auf den Monatsletzten, wie `Temporal` und `java.time`.
+- **Begründung:** Vorher rechnete `addDate` in der Zeitzone des Rechners, dasselbe Programm ergab je nach Rechner andere Zeitpunkte. Die Umrechnung
+  bleibt unrein, weil sie an den Zeitzonen-Regeln des Rechners hängt.
+- **Verworfen: alles in UTC rechnen.** Rein und wenig Arbeit, „morgen zur selben Uhrzeit“ läge über eine Zeitumstellung aber eine Stunde daneben,
+  ohne dass man es am Aufruf sieht.
+
+## Timer und Anfragen enden mit ihrem letzten Abonnenten (02.01.2027)
+
+- **Angenommen** (umgesetzt, `stopsWithoutListeners` in `runtime.ts` und `runtime.c`). `flatSwitchMap$`, `takeUntil$` und `complete` meldeten sich
+  nur ab. Überholte Anfragen liefen weiter, und eine Kette aus `delay$` und Anfrage schickte sie sogar noch ab, ein Debounce war wirkungslos.
+- **Die Regel gilt nur, wo Arbeit der Runtime dahintersteckt** (`delay$`, `interval$`, HTTP), und für alles, was daraus abgeleitet ist. Ein Zustand
+  wie `action$.aggregate$(…)` stürbe sonst, sobald eine vorübergehende Ansicht darauf endet.
+- **Verworfen: Was in einem Aufruf von `transform$` entsteht, gehört ihm.** Am Code sieht man nicht, ob ein Stream beendet wird, und einer, der per
+  `push` nach außen gelangt, würde trotzdem beendet.
+- **Verworfen: ein eigener Typ `Task` oder Funktionen, die warten,** wie in Blood. Beides macht Abläufe aus mehreren Schritten lesbarer, kann aber
+  nichts, was mit Streams nicht ginge, und wäre ein zweites Modell für Nebenläufigkeit. Neu prüfen, wenn sich verschachtelte
+  `flatSwitchMap$` in echtem Code häufen.
+- **Folge:** Wer einen Timer oder eine Anfrage nur hält, ohne sie zu abonnieren, findet sie nach dem Ende des letzten Abonnenten beendet vor.
+- **Nicht erfasst:** `state$.flatSwitchMap$(request)` als innerer Stream. Seine Quelle kommt aus `createStream`, er läuft also weiter, und mit ihm die
+  Anfrage (TODO).
+- Beispiele: `jul-examples/concurrency`.
+
 ## Eine übergebene Funktion benennt ihre Parameter frei (30.12.2026)
 
 - **Angenommen** (umgesetzt, `checkParameterName` in `checker/type-algebra.ts`). Bisher musste jeder Parameter heißen wie in der erwarteten

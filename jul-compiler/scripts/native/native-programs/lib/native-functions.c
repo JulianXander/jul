@@ -6,6 +6,10 @@ static double half(double value) {
 	return value / 2;
 }
 
+static JulValue cTextLength(JulText *text) {
+	return jul_tag_integer((int64_t)strlen(text->bytes));
+}
+
 static bool startsWith(JulText *text, JulText *prefix) {
 	return text->byteLength >= prefix->byteLength
 		&& memcmp(text->bytes, prefix->bytes, (size_t)prefix->byteLength) == 0;

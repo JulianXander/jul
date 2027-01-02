@@ -4127,3 +4127,253 @@
 2026-12-31 09:45:47	923b8747+	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	23.59	26.79	26.79	aggregate$
 2026-12-31 09:45:47	923b8747+	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	101.88	108.62	108.62	aggregate$
 2026-12-31 09:45:47	923b8747+	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	59.59	62.00	62.00	aggregate$
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	deep-equal/lists	15	37.12	39.61	39.61	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	deep-equal/dictionaries	15	92.12	102.21	102.21	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	deep-equal/nested	15	302.31	312.70	312.70	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	recursion/sumTo	15	5097.00	6227.35	6227.35	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	branching/emptyOrComplex	15	5.31	5.68	5.68	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	branching/textListOrDictionary	15	5.48	5.96	5.96	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	branching/tagField	15	5.72	6.07	6.07	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	branching/literalUnion	15	5.92	6.15	6.15	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	branching/emptyOrIntegerUnion	15	5.82	11.81	11.81	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	branching/errorOrBoundState	15	5.61	5.88	5.88	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	branching/notGuard	15	5.25	6.00	6.00	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	branching/notRecordGuard	15	5.26	7.48	7.48	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	branching/emptyOrBoundState	15	5.24	11.25	11.25	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	branching/boundStateHead	15	5.22	8.53	8.53	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	branching/boundHead	15	5.23	5.34	5.34	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	branching/textOrBoundHead	15	5.66	6.26	6.26	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	branching/greaterCall	15	5.61	10.44	10.44	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	named-arguments/positional	15	4.76	4.97	4.97	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	named-arguments/namedInOrder	15	4.78	5.79	5.79	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	callbacks/countAbove	15	238.18	255.37	255.37	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	float-arithmetic/scale	15	6.93	7.32	7.32	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	float-arithmetic/sumOrZero	15	5.66	6.09	6.09	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	comparison/countEqual	15	72.28	81.58	81.58	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	comparison/countDifferent	15	223.72	243.27	243.27	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	callbacks/countSmall	15	23.55	27.94	27.94	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithIndex	15	116.31	137.36	137.36	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithoutIndex	15	89.98	101.91	101.91	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	list-search/containsBoth	15	8.70	8.88	8.88	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	list-search/hasAnyOf	15	126.54	139.76	139.76	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	board-update/removeCards	15	189.93	205.25	205.25	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	list-search/removeIfPresent	15	118.82	122.41	122.41	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	list-concat/flattenShort	15	22.97	28.10	28.10	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	list-concat/concatLists	15	19.30	26.54	26.54	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	list-concat/mergeDictionaries	15	30.67	39.43	39.43	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	record-update/nextTurn	15	18.97	23.84	23.84	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	record-update/nextTwice	15	32.24	41.33	41.33	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	field-access/unitScore	15	6.69	8.11	8.11	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	object-shapes/sumAtk	15	67.10	72.77	72.77	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	object-shapes/attackRound	15	1059.22	1081.46	1081.46	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	json/small	15	3530.49	3753.31	3753.31	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	json/large	15	3499490.00	3759080.00	3759080.00	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	json/texts	15	406769.50	461946.50	461946.50	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	streams/mapPushes	15	931.02	989.51	989.51	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	streams/mergeOuterPushes	15	4564.43	5015.78	5015.78	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	streams/mergeInnerPushes	15	1492.43	1565.53	1565.53	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	streams/mergeReads	15	6529.01	6862.95	6862.95	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	streams/switchOuterPushes	15	3633.31	4015.41	4015.41	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	23.24	26.41	26.41	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	106.12	108.39	108.39	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:57:59	7267754d	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	57.65	61.56	61.56	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	deep-equal/lists	15	36.63	39.72	39.72	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	deep-equal/dictionaries	15	112.02	116.69	116.69	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	deep-equal/nested	15	354.93	364.12	364.12	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	recursion/sumTo	15	6120.85	8482.45	8482.45	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrComplex	15	6.15	8.38	8.38	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	branching/textListOrDictionary	15	6.42	7.09	7.09	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	branching/tagField	15	6.87	13.90	13.90	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	branching/literalUnion	15	7.01	9.14	9.14	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrIntegerUnion	15	6.85	7.46	7.46	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	branching/errorOrBoundState	15	6.42	10.95	10.95	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	branching/notGuard	15	6.04	7.54	7.54	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	branching/notRecordGuard	15	6.04	6.28	6.28	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrBoundState	15	6.45	12.05	12.05	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	branching/boundStateHead	15	6.09	6.58	6.58	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	branching/boundHead	15	6.12	9.23	9.23	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	branching/textOrBoundHead	15	6.50	7.13	7.13	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	branching/greaterCall	15	6.33	7.44	7.44	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	named-arguments/positional	15	5.49	7.81	7.81	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	named-arguments/namedInOrder	15	5.51	7.15	7.15	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	callbacks/countAbove	15	268.33	303.38	303.38	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/scale	15	8.03	8.28	8.28	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/sumOrZero	15	6.75	7.26	7.26	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	comparison/countEqual	15	83.05	112.64	112.64	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	comparison/countDifferent	15	247.84	265.48	265.48	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	callbacks/countSmall	15	26.07	29.46	29.46	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithIndex	15	137.50	151.37	151.37	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithoutIndex	15	105.24	121.92	121.92	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	list-search/containsBoth	15	10.23	11.27	11.27	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	list-search/hasAnyOf	15	154.95	162.56	162.56	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	board-update/removeCards	15	206.82	223.12	223.12	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	list-search/removeIfPresent	15	139.88	146.38	146.38	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	list-concat/flattenShort	15	25.66	28.88	28.88	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	list-concat/concatLists	15	22.56	26.29	26.29	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	list-concat/mergeDictionaries	15	35.98	40.97	40.97	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	record-update/nextTurn	15	21.65	23.65	23.65	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	record-update/nextTwice	15	36.17	39.29	39.29	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	field-access/unitScore	15	7.42	9.46	9.46	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	object-shapes/sumAtk	15	77.17	80.65	80.65	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	object-shapes/attackRound	15	1209.68	1248.55	1248.55	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	json/small	15	3729.89	3835.46	3835.46	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	json/large	15	3533222.00	3836426.00	3836426.00	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	json/texts	15	433059.00	450203.00	450203.00	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	streams/mapPushes	15	1020.95	1067.35	1067.35	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	streams/mergeOuterPushes	15	4935.06	5106.60	5106.60	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	streams/mergeInnerPushes	15	1625.57	1910.95	1910.95	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	streams/mergeReads	15	6839.38	7107.30	7107.30	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	streams/switchOuterPushes	15	3785.66	4223.91	4223.91	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	22.86	25.36	25.36	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	114.69	120.20	120.20	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 10:17:47	7267754d+	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	63.68	67.71	67.71	Timer und Anfragen enden mit dem letzten Abonnenten
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	deep-equal/lists	15	37.30	41.95	41.95	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	deep-equal/dictionaries	15	105.74	114.21	114.21	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	deep-equal/nested	15	332.46	437.62	437.62	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	recursion/sumTo	15	5092.85	7444.50	7444.50	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrComplex	15	5.14	6.22	6.22	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/textListOrDictionary	15	5.43	5.53	5.53	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/tagField	15	5.75	10.21	10.21	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/literalUnion	15	5.86	6.60	6.60	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrIntegerUnion	15	5.92	10.01	10.01	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/errorOrBoundState	15	5.54	5.75	5.75	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/notGuard	15	5.23	5.54	5.54	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/notRecordGuard	15	5.29	5.82	5.82	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrBoundState	15	5.26	5.56	5.56	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/boundStateHead	15	5.33	6.01	6.01	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/boundHead	15	5.17	8.81	8.81	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/textOrBoundHead	15	5.52	5.86	5.86	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/greaterCall	15	5.58	6.03	6.03	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	named-arguments/positional	15	4.90	5.16	5.16	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	named-arguments/namedInOrder	15	4.88	5.59	5.59	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	callbacks/countAbove	15	265.01	297.52	297.52	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/scale	15	7.83	8.50	8.50	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/sumOrZero	15	6.61	11.40	11.40	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	comparison/countEqual	15	83.58	97.09	97.09	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	comparison/countDifferent	15	237.30	310.78	310.78	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	callbacks/countSmall	15	23.28	28.06	28.06	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithIndex	15	115.74	138.77	138.77	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithoutIndex	15	89.41	117.19	117.19	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	list-search/containsBoth	15	9.34	11.45	11.45	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	list-search/hasAnyOf	15	136.40	164.21	164.21	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	board-update/removeCards	15	203.29	222.05	222.05	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	list-search/removeIfPresent	15	135.88	145.43	145.43	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	list-concat/flattenShort	15	25.39	30.67	30.67	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	list-concat/concatLists	15	22.09	25.57	25.57	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	list-concat/mergeDictionaries	15	33.27	37.30	37.30	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	record-update/nextTurn	15	18.39	22.81	22.81	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	record-update/nextTwice	15	33.14	37.56	37.56	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	field-access/unitScore	15	6.59	7.78	7.78	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	object-shapes/sumAtk	15	65.36	72.98	72.98	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	object-shapes/attackRound	15	1202.92	1219.02	1219.02	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	json/small	15	4078.71	4353.96	4353.96	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	json/large	15	3936812.00	4070956.00	4070956.00	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	json/texts	15	480213.50	500223.50	500223.50	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	streams/mapPushes	15	1073.68	1134.81	1134.81	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	streams/mergeOuterPushes	15	5342.59	5419.84	5419.84	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	streams/mergeInnerPushes	15	1772.87	1840.42	1840.42	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	streams/mergeReads	15	7539.08	7896.54	7896.54	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	streams/switchOuterPushes	15	4088.82	4387.41	4387.41	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	25.80	27.98	27.98	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	115.48	117.96	117.96	Clock als Service
+2027-01-02 11:50:27	5df6cf38+	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	63.52	65.64	65.64	Clock als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	deep-equal/lists	15	37.30	46.32	46.32	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	deep-equal/dictionaries	15	106.42	116.20	116.20	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	deep-equal/nested	15	361.86	384.87	384.87	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	recursion/sumTo	15	6409.00	7846.75	7846.75	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrComplex	15	6.28	11.94	11.94	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/textListOrDictionary	15	6.47	8.40	8.40	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/tagField	15	6.79	12.05	12.05	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/literalUnion	15	6.99	11.61	11.61	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrIntegerUnion	15	6.72	7.61	7.61	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/errorOrBoundState	15	6.79	9.73	9.73	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/notGuard	15	6.04	8.55	8.55	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/notRecordGuard	15	6.10	10.85	10.85	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrBoundState	15	6.08	6.31	6.31	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/boundStateHead	15	6.16	10.37	10.37	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/boundHead	15	5.96	9.45	9.45	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/textOrBoundHead	15	6.30	11.42	11.42	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/greaterCall	15	6.33	11.09	11.09	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	named-arguments/positional	15	5.58	6.42	6.42	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	named-arguments/namedInOrder	15	5.58	6.65	6.65	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	callbacks/countAbove	15	272.46	321.15	321.15	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/scale	15	7.98	9.26	9.26	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/sumOrZero	15	6.88	7.65	7.65	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	comparison/countEqual	15	84.74	120.29	120.29	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	comparison/countDifferent	15	248.50	276.95	276.95	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	callbacks/countSmall	15	27.14	35.65	35.65	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithIndex	15	144.97	172.16	172.16	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithoutIndex	15	108.37	148.82	148.82	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	list-search/containsBoth	15	10.35	13.97	13.97	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	list-search/hasAnyOf	15	151.02	171.04	171.04	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	board-update/removeCards	15	208.07	226.77	226.77	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	list-search/removeIfPresent	15	138.00	149.01	149.01	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	list-concat/flattenShort	15	22.64	43.57	43.57	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	list-concat/concatLists	15	20.45	24.06	24.06	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	list-concat/mergeDictionaries	15	32.66	35.43	35.43	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	record-update/nextTurn	15	17.97	18.63	18.63	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	record-update/nextTwice	15	30.86	35.33	35.33	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	field-access/unitScore	15	6.52	8.93	8.93	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	object-shapes/sumAtk	15	64.80	72.14	72.14	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	object-shapes/attackRound	15	1049.12	1074.07	1074.07	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	json/small	15	3532.48	3683.39	3683.39	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	json/large	15	3443142.00	3535754.00	3535754.00	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	json/texts	15	412888.00	430556.50	430556.50	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	streams/mapPushes	15	973.28	1053.96	1053.96	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	streams/mergeOuterPushes	15	4720.39	5244.93	5244.93	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	streams/mergeInnerPushes	15	1480.45	1522.05	1522.05	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	streams/mergeReads	15	6752.47	7183.11	7183.11	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	streams/switchOuterPushes	15	3807.64	4197.65	4197.65	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	22.18	24.15	24.15	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	96.26	97.94	97.94	Log als Service
+2027-01-02 12:06:58	5df6cf38+	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	53.84	57.01	57.01	Log als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	deep-equal/lists	15	37.34	44.32	44.32	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	deep-equal/dictionaries	15	89.03	99.44	99.44	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	deep-equal/nested	15	312.09	325.34	325.34	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	recursion/sumTo	15	5534.75	6129.05	6129.05	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrComplex	15	5.28	5.54	5.54	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/textListOrDictionary	15	5.72	12.40	12.40	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/tagField	15	5.76	12.15	12.15	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/literalUnion	15	5.89	11.53	11.53	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrIntegerUnion	15	5.70	12.59	12.59	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/errorOrBoundState	15	5.93	6.24	6.24	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/notGuard	15	5.54	5.61	5.61	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/notRecordGuard	15	5.57	5.90	5.90	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/emptyOrBoundState	15	5.64	13.01	13.01	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/boundStateHead	15	5.32	9.82	9.82	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/boundHead	15	5.61	6.88	6.88	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/textOrBoundHead	15	5.88	13.55	13.55	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	branching/greaterCall	15	6.07	12.32	12.32	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	named-arguments/positional	15	5.12	6.33	6.33	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	named-arguments/namedInOrder	15	5.11	7.10	7.10	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	callbacks/countAbove	15	252.61	286.15	286.15	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/scale	15	7.18	7.68	7.68	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	float-arithmetic/sumOrZero	15	5.95	6.81	6.81	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	comparison/countEqual	15	70.81	87.02	87.02	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	comparison/countDifferent	15	245.31	266.15	266.15	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	callbacks/countSmall	15	28.43	30.93	30.93	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithIndex	15	136.35	159.37	159.37	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	callbacks/sumWithoutIndex	15	105.18	133.25	133.25	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	list-search/containsBoth	15	10.24	12.65	12.65	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	list-search/hasAnyOf	15	151.76	168.00	168.00	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	board-update/removeCards	15	212.23	236.49	236.49	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	list-search/removeIfPresent	15	141.31	147.24	147.24	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	list-concat/flattenShort	15	27.24	34.51	34.51	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	list-concat/concatLists	15	21.98	25.83	25.83	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	list-concat/mergeDictionaries	15	36.25	40.00	40.00	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	record-update/nextTurn	15	21.54	25.17	25.17	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	record-update/nextTwice	15	37.82	43.31	43.31	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	field-access/unitScore	15	7.42	9.73	9.73	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	object-shapes/sumAtk	15	79.01	81.64	81.64	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	object-shapes/attackRound	15	1090.12	1329.53	1329.53	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	json/small	15	3673.26	3780.85	3780.85	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	json/large	15	3653348.00	4092356.00	4092356.00	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	json/texts	15	421162.00	432367.00	432367.00	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	streams/mapPushes	15	1052.01	1137.29	1137.29	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	streams/mergeOuterPushes	15	5287.94	5750.34	5750.34	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	streams/mergeInnerPushes	15	1566.50	1722.62	1722.62	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	streams/mergeReads	15	6702.05	7409.44	7409.44	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	streams/switchOuterPushes	15	3769.26	4033.42	4033.42	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	parsing/shortInteger	15	23.33	25.39	25.39	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	parsing/hugeInteger	15	114.91	129.31	129.31	Http als Service
+2027-01-02 12:22:51	5df6cf38+	-	ADV-DEV-56627	bench-runtime	parsing/longInteger	15	58.07	62.91	62.91	Http als Service

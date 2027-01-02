@@ -12,7 +12,7 @@ const testFolder = resolve('/implementation-test');
 const mainPath = join(testFolder, 'main.jul');
 const cursor = '¦';
 const testSources: RuntimeSource[] = [
-	{ filePath: 'runtime.ts', code: 'const log = 1;\nexport const log$ = 1;\nexport const log = 2;\nexport const _Date: DateType = 3;' },
+	{ filePath: 'runtime.ts', code: 'const toJson = 1;\nexport const toJson$ = 1;\nexport const toJson = 2;\nexport const _Date: DateType = 3;' },
 	{ filePath: 'test-runtime.ts', code: '\nexport const test = 4;' },
 ];
 
@@ -39,7 +39,7 @@ function implementationAt(codeWithCursor: string, otherFiles: { [fileName: strin
 
 describe('getImplementationLocations', () => {
 	it('ein Builtin springt in die Runtime', () => {
-		expect(implementationAt('x = ¦log(1)')).to.deep.equal(['runtime.ts 3:14']);
+		expect(implementationAt('x = ¦toJson(1)')).to.deep.equal(['runtime.ts 3:14']);
 	});
 
 	it('ein maskierter Name springt zum Export mit dem maskierten Namen', () => {

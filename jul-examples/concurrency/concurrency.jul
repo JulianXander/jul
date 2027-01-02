@@ -1,0 +1,57 @@
+# Häufige Fälle von Nebenläufigkeit, nur mit Streams.
+# Jede Funktion bekommt das Netz und, wenn sie die Zeit braucht, die Uhr als Parameter. Die Tests setzen dafür ein
+# nachgestelltes Netz und eine Testuhr ein.
+
+get = (url: Text http: Http) =>
+	http/textRequest$(url §get§ timeoutMs = 5000f)
+
+# Nur die letzte Eingabe innerhalb von 300 ms löst eine Anfrage aus.
+debouncedSearch = (query$: Stream(Text) http: Http clock: Clock) =>
+	query$.flatSwitchMap$(
+		(query) =>
+			delay$(delayMs = 300f query clock).flatSwitchMap$(
+				(waited) =>
+					waited ?
+						[Text] => get(query http)
+						() => completed$([])
+			)
+	)
+
+# Nur die neueste Suche zählt, eine überholte wird abgebrochen.
+latestSearch = (query$: Stream(Text) http: Http) =>
+	query$.flatSwitchMap$((query) => get(query http))
+
+# Jeder Klick läuft zu Ende.
+everyClick = (click$: Stream(Text) http: Http) =>
+	click$.flatMergeMap$((click) => get(click http))
+
+# Zwei Dinge gleichzeitig laden.
+loadBoth = (http: Http) =>
+	combine$(get(§user§ http) get(§settings§ http))
+
+# Nach 500 ms ist Schluss, auch wenn die Kette noch läuft.
+withDeadline = (http: Http clock: Clock) =>
+	chain$ = get(§first§ http).flatSwitchMap$(
+		(first) =>
+			first ?
+				[Text] => get(§second§ http)
+				() => completed$([])
+	)
+	chain$.takeUntil$(delay$(delayMs = 500f §deadline§ clock))
+
+# Fragt jede Sekunde neu. onTick läuft je Intervall.
+poll = (onTick: () ~> [] http: Http clock: Clock) =>
+	ticks$ = interval$(delayMs = 1000f clock = clock).map$(
+		(count) =>
+			onTick()
+			count
+	)
+	ticks$.flatSwitchMap$((count) => get(§status§ http))
+
+# Zwei Verbraucher teilen sich eine Anfrage.
+shareResult = (http: Http) =>
+	response$ = get(§shared§ http)
+	[
+		first$ = response$.map$((response) => response)
+		second$ = response$.map$((response) => response)
+	]

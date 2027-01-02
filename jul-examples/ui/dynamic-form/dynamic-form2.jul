@@ -1,4 +1,5 @@
 (body stackPanel label textInput numberInput booleanInput htmlIf inputValue$) = import(§ui§)
+log = systemLog/write
 
 nameInput = textInput()
 ageInput = numberInput()

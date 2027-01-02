@@ -14,6 +14,7 @@ Zweig gilt.
 Ein Muster steht in eckigen Klammern. `()` ohne Muster passt immer und steht deshalb zuletzt.
 
 ```jul live
+log = systemLog/write
 number: Integer = 7
 name = number ?
 	[0] => §null§
@@ -30,6 +31,7 @@ unerreichbar.
 Für eine Bedingung wird über einen Wahrheitswert verzweigt.
 
 ```jul live
+log = systemLog/write
 temperature: Integer = 25
 weather = temperature.greaterInteger(20) ?
 	[true] => §warm§
@@ -48,6 +50,7 @@ log(digits)
 Ein Typ als Muster passt auf jeden Wert dieses Typs. Im Zweig hat der Wert den Typ des Musters.
 
 ```jul live
+log = systemLog/write
 value: Or(Integer Text) = §sieben§
 kind = value ?
 	[Integer] => §eine Zahl§
@@ -58,6 +61,7 @@ log(kind)
 `(name: Typ) =>` gibt dem Wert im Zweig einen Namen, etwa wenn er selbst keinen hat.
 
 ```jul live
+log = systemLog/write
 person: Dictionary(Text) = [name = §Ada§]
 residence = person.getField(§city§) ?
 	(city: Text) => §wohnt in §(city)§
@@ -71,6 +75,7 @@ Steht nach dem `=>` ein Zeilenumbruch, folgt der Zweig eingerückt darunter. Sei
 letzte Zeile.
 
 ```jul live
+log = systemLog/write
 number: Integer = 7
 text = number ?
 	[7] =>

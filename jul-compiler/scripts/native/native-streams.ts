@@ -10,7 +10,7 @@ import { comparePrograms, createComparedProgram, type GeneratedDifference } from
 function createStreamProgram(random: () => number): string {
 	const int = (max: number): number => Math.floor(random() * (max + 1));
 	const pick = <T>(values: readonly T[]): T => values[int(values.length - 1)]!;
-	const lines: string[] = [];
+	const lines: string[] = ['log = systemLog/write'];
 	const add = (...added: string[]): void => {
 		lines.push(...added);
 	};

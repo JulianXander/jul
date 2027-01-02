@@ -1,4 +1,5 @@
 # Verhindert, dass der Compiler schon alles ausrechnet
+log = systemLog/write
 read = (value: Float) ~> Float =>
 	log(§read§)
 	value

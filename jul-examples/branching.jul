@@ -1,6 +1,7 @@
 # Branching
 # ? ist ein Präfix-Operator mit runder Argumentliste. Die branches darunter sind Funktionen,
 # die über ihren Kopf entscheiden, ob sie greifen — der erste Treffer gewinnt.
+log = systemLog/write
 
 myVal = 6
 

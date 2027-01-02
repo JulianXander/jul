@@ -29,7 +29,7 @@ myResult = someExpression ?
 	[Text] => §it is a Text§
 	[4] => §it is the Integer 4§
 	(x: Any) =>
-		log(§hi§ x)
+		systemLog/write(§hi§ x)
 		§it is something else§
 ```
 The `?` ends the row, the branches follow indented below. A single value needs no brackets, several

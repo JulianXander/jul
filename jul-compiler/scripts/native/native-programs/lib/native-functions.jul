@@ -2,6 +2,8 @@
 nextState = native((state: Integer) -> Integer)
 half = native((value: Float) -> Float)
 startsWith = native((text: Text prefix: Text) -> Boolean)
+# Die Länge in Bytes, in C bis zum abschließenden NUL gemessen
+cTextLength = native((text: Text) -> Integer)
 reverse = native((values: Or([] List(Any))) ~> Or([] List(Any)))
 split = native((text: Text) -> [first: Text rest: Or([] Text)])
 applyTwice = native((start: Integer change: (value: Integer) :> Integer) ~> Integer)

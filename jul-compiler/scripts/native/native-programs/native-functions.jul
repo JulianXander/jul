@@ -1,6 +1,7 @@
 # Funktionen, die je Ziel in TypeScript und in C geschrieben sind
-(applyTwice createCounter getArgument half nextState printTwice reverse split square startsWith) = import(§./lib/native-functions.jul§)
+(applyTwice createCounter cTextLength getArgument half nextState printTwice reverse split square startsWith) = import(§./lib/native-functions.jul§)
 functions = import(§./lib/native-functions.jul§)
+log = systemLog/write
 
 # Erst zur Laufzeit bekannt, sonst rechnet der Checker das Ergebnis aus
 pick = (index: PositiveInteger) =>
@@ -13,6 +14,8 @@ useState = (index: PositiveInteger) =>
 log(useState(1) useState(2) useState(3) useState(4))
 log(half(0.5f) half(3f))
 log(startsWith(§Blackwing§ §Black§) startsWith(§Blackwing§ §wing§) startsWith(§§ §a§))
+# Zur Laufzeit erzeugte Texte enden für C ebenso wie Literale
+log(cTextLength(§Karte §(pick(2))§) cTextLength(§§(pick(1))§(pick(3))§))
 log(reverse([1 §zwei§ [3]]))
 log(reverse([]))
 log(split(§abc§) split(§a§))

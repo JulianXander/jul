@@ -18,12 +18,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
 #include <windows.h>
-#else
-#include <time.h>
 #endif
 
 /* Jede Rechnung rundet einzeln, sonst hinge das Ergebnis vom Prozessor ab. */
@@ -238,6 +237,8 @@ typedef struct JulStream {
 	/* false: Ein abgeleiteter Stream wurde noch nie berechnet. */
 	bool hasValue;
 	bool isCompleted;
+	/* Steckt ein Timer dahinter, endet er mit seinem letzten Abonnenten. Ein abgeleiteter Stream übernimmt das von seinen Quellen. */
+	bool stopsWithoutListeners;
 	/* Die Änderung, zu der lastValue gehört, siehe jul_process_id */
 	int64_t lastProcessId;
 	JulValue lastValue;
@@ -359,6 +360,8 @@ static void *jul_allocate(JulKind kind, size_t size) {
 	object->referenceCount = 1;
 	object->kind = kind;
 #ifdef JUL_CHECK_LEAKS
+	/* Nicht beschriebener Speicher ist nie zufällig 0, ein fehlendes abschließendes NUL fällt so jedes Mal auf. */
+	memset((char *)object + sizeof(JulObject), 0xAA, size - sizeof(JulObject));
 	jul_live_objects++;
 #endif
 	return object;
@@ -1226,9 +1229,11 @@ static JulValue jul_whole_float_to_integer(double value) {
 
 /* --- Text --- */
 
+/* Nach den Bytes steht wie bei einem Literal immer ein NUL, C-Bibliotheken lesen bytes als C-Text. */
 static JulText *jul_allocate_text(int64_t byteLength) {
-	JulText *text = jul_allocate(JUL_KIND_TEXT, sizeof(JulText) + (size_t)byteLength);
+	JulText *text = jul_allocate(JUL_KIND_TEXT, sizeof(JulText) + (size_t)byteLength + 1);
 	text->byteLength = byteLength;
+	text->bytes[byteLength] = '\0';
 	return text;
 }
 
@@ -2773,6 +2778,23 @@ static JulEmpty jul_log(int count, const JulValue *values) {
 	return JUL_EMPTY;
 }
 
+/* --- Die echte Ausgabe, der Typ Log der core-lib --- */
+
+static JulValue jul_run_system_write(JulFunction *self, int64_t count, const JulValue *arguments) {
+	(void)self;
+	jul_log((int)count, arguments);
+	return jul_tag_empty(JUL_EMPTY);
+}
+
+JUL_TEXT_LITERAL(jul_write_key, 5, "write");
+JUL_SHAPE_LITERAL(jul_log_service, 1, JUL_TEXT(jul_write_key));
+
+static JulDictionary *jul_create_system_log(void) {
+	return jul_create_dictionary(JUL_SHAPE(jul_log_service), (JulValue[]){
+		jul_tag_function(jul_create_function(jul_run_system_write, 0, NULL)),
+	});
+}
+
 /* Das Ergebnis einer Verzweigung, bei der kein Zweig zu value passt */
 static JulError *jul_no_branch_matched(JulValue value) {
 	JulTextBuilder builder = { 0 };
@@ -3575,10 +3597,6 @@ static void jul_remove_part(JulListBuilder *builder, const JulObject *object, in
 	}
 }
 
-static void jul_unsubscribe(JulStream *stream, const JulFunction *listener) {
-	jul_remove_part(&stream->listeners, &listener->object, 1);
-}
-
 /* Danach verweist er nur noch auf seinen letzten Wert. */
 static void jul_clear_stream(JulStream *stream) {
 	JulFunction *compute = jul_take_function(&stream->compute);
@@ -3606,6 +3624,13 @@ static JulEmpty jul_complete(JulStream *stream) {
 	}
 	jul_clear_stream(stream);
 	return JUL_EMPTY;
+}
+
+static void jul_unsubscribe(JulStream *stream, const JulFunction *listener) {
+	jul_remove_part(&stream->listeners, &listener->object, 1);
+	if (stream->stopsWithoutListeners && !(stream->listeners.list && stream->listeners.list->length)) {
+		jul_complete(stream);
+	}
 }
 
 /* listener läuft am Ende des Streams, bei einem beendeten sofort, und bekommt ihn als Argument. Übernimmt listener. */
@@ -3706,9 +3731,130 @@ static JulValue jul_run_remove_timer(JulFunction *self, int64_t count, const Jul
 	return jul_tag_empty(JUL_EMPTY);
 }
 
-static void jul_start_timer(JulStream *stream, double delay, bool isRepeated, JulFunction *callback) {
-	int64_t id = jul_add_timer(delay, isRepeated, callback);
-	jul_on_completed(stream, jul_create_function(jul_run_remove_timer, 1, (JulValue[]){ jul_tag_integer(id) }));
+/* --- Zufall, der Typ Random der core-lib --- */
+
+/* Die unteren 32 Bit eines Zufallszustands */
+static uint32_t jul_to_random_state(JulValue value) {
+	if (value.tag == JUL_TAG_LARGE_INTEGER) {
+		uint32_t digit = value.value.largeInteger->digits[0];
+		return value.value.largeInteger->isNegative ? 0 - digit : digit;
+	}
+	return (uint32_t)jul_untag_integer(value);
+}
+
+/* Setzt state auf den nächsten Zustand (mulberry32) und liefert dessen Zufallszahl mit 32 Bit. */
+static uint32_t jul_next_random(uint32_t *state) {
+	*state += 0x6D2B79F5u;
+	uint32_t bits = *state;
+	bits = (bits ^ (bits >> 15)) * (bits | 1);
+	bits ^= bits + (bits ^ (bits >> 7)) * (bits | 61);
+	return bits ^ (bits >> 14);
+}
+
+JUL_TEXT_LITERAL(jul_value_key, 5, "value");
+JUL_TEXT_LITERAL(jul_shuffled_key, 8, "shuffled");
+JUL_TEXT_LITERAL(jul_next_random_state_key, 15, "nextRandomState");
+JUL_SHAPE_LITERAL(jul_draw_result, 2, JUL_TEXT(jul_value_key), JUL_TEXT(jul_next_random_state_key));
+JUL_SHAPE_LITERAL(jul_shuffle_result, 2, JUL_TEXT(jul_shuffled_key), JUL_TEXT(jul_next_random_state_key));
+
+/* floor(bits / 2^32 * bound) + 1, für jede Größe von bound exakt */
+static JulValue jul_scale_random(uint32_t bits, JulValue bound) {
+	if (bound.tag == JUL_TAG_INTEGER) {
+		return jul_tag_integer((int64_t)(((__int128)bits * bound.value.integer) >> 32) + 1);
+	}
+	JulValue range = jul_tag_integer(INT64_C(4294967296));
+	JUL_OWNED(tagged) JulValue product = jul_multiply(jul_tag_integer(bits), bound);
+	JUL_OWNED(tagged) JulValue rest = jul_modulo(product, range);
+	JUL_OWNED(tagged) JulValue difference = jul_subtract(product, rest);
+	JUL_OWNED(tagged) JulValue quotient = jul_divide(difference, range);
+	return jul_add(quotient, jul_tag_integer(1));
+}
+
+static JulDictionary *jul_draw_random_integer(JulValue randomState, JulValue bound) {
+	uint32_t state = jul_to_random_state(randomState);
+	uint32_t bits = jul_next_random(&state);
+	return jul_create_dictionary(JUL_SHAPE(jul_draw_result), (JulValue[]){ jul_scale_random(bits, bound), jul_tag_integer(state) });
+}
+
+/* Fisher-Yates */
+static JulDictionary *jul_shuffle(JulValue values, JulValue randomState) {
+	if (values.tag == JUL_TAG_EMPTY) {
+		return jul_create_dictionary(JUL_SHAPE(jul_shuffle_result), (JulValue[]){ values, jul_retain_tagged(randomState) });
+	}
+	int64_t length = jul_length(values);
+	JulList *shuffled = jul_allocate_list(length);
+	for (int64_t index = 0; index < length; index++) {
+		shuffled->elements[index] = jul_retain_tagged(jul_get_element(values, index + 1));
+	}
+	uint32_t state = jul_to_random_state(randomState);
+	for (int64_t index = length - 1; index > 0; index--) {
+		int64_t other = (int64_t)(((uint64_t)jul_next_random(&state) * (uint64_t)(index + 1)) >> 32);
+		JulValue element = shuffled->elements[index];
+		shuffled->elements[index] = shuffled->elements[other];
+		shuffled->elements[other] = element;
+	}
+	return jul_create_dictionary(JUL_SHAPE(jul_shuffle_result), (JulValue[]){ jul_tag_list(shuffled), jul_tag_integer(state) });
+}
+
+static JulValue jul_run_system_create_seed(JulFunction *self, int64_t count, const JulValue *arguments) {
+	(void)self;
+	(void)count;
+	(void)arguments;
+	uint64_t mixed = (uint64_t)time(NULL) ^ (uint64_t)(jul_get_time() * 1000.0);
+	uint32_t state = (uint32_t)mixed;
+	return jul_tag_integer(jul_next_random(&state));
+}
+
+JUL_TEXT_LITERAL(jul_create_seed_key, 10, "createSeed");
+JUL_SHAPE_LITERAL(jul_random_service, 1, JUL_TEXT(jul_create_seed_key));
+
+static JulDictionary *jul_create_system_random(void) {
+	return jul_create_dictionary(JUL_SHAPE(jul_random_service), (JulValue[]){
+		jul_tag_function(jul_create_function(jul_run_system_create_seed, 0, NULL)),
+	});
+}
+
+/* --- Die echte Uhr, der Typ Clock der core-lib --- */
+
+/* delayMs, repeats, callback. Liefert die Funktion, die den Timer löscht. */
+static JulValue jul_run_system_start_timer(JulFunction *self, int64_t count, const JulValue *arguments) {
+	(void)self;
+	(void)count;
+	int64_t id = jul_add_timer(jul_untag_float(arguments[0]), arguments[1].value.boolean, jul_retain_function(arguments[2].value.function));
+	return jul_tag_function(jul_create_function(jul_run_remove_timer, 1, (JulValue[]){ jul_tag_integer(id) }));
+}
+
+JUL_TEXT_LITERAL(jul_no_date, 37, "Dates are not supported natively yet.");
+
+/* currentDate und currentTimeZone, weil es nativ noch kein Date gibt */
+static JulValue jul_run_system_date(JulFunction *self, int64_t count, const JulValue *arguments) {
+	(void)self;
+	(void)count;
+	(void)arguments;
+	jul_crash(JUL_TEXT(jul_no_date));
+}
+
+JUL_TEXT_LITERAL(jul_current_date, 11, "currentDate");
+JUL_TEXT_LITERAL(jul_current_time_zone, 15, "currentTimeZone");
+JUL_TEXT_LITERAL(jul_start_timer_key, 10, "startTimer");
+JUL_SHAPE_LITERAL(jul_clock, 3, JUL_TEXT(jul_current_date), JUL_TEXT(jul_current_time_zone), JUL_TEXT(jul_start_timer_key));
+
+static JulDictionary *jul_create_system_clock(void) {
+	return jul_create_dictionary(JUL_SHAPE(jul_clock), (JulValue[]){
+		jul_tag_function(jul_create_function(jul_run_system_date, 0, NULL)),
+		jul_tag_function(jul_create_function(jul_run_system_date, 0, NULL)),
+		jul_tag_function(jul_create_function(jul_run_system_start_timer, 0, NULL)),
+	});
+}
+
+/* Startet den Timer über die Uhr und löscht ihn am Ende des Streams. Übernimmt callback. */
+static void jul_start_timer(JulStream *stream, JulValue clock, double delay, bool isRepeated, JulFunction *callback) {
+	stream->stopsWithoutListeners = true;
+	JulValue startTimer = jul_get_field(clock, JUL_TEXT(jul_start_timer_key));
+	JulValue arguments[] = { jul_tag_float(delay), jul_tag_boolean(isRepeated), jul_tag_function(callback) };
+	JulValue stopTimer = jul_call(startTimer.value.function, 3, arguments);
+	jul_release_function(callback);
+	jul_on_completed(stream, stopTimer.value.function);
 }
 
 /* target, value */
@@ -3721,9 +3867,9 @@ static JulValue jul_run_delay(JulFunction *self, int64_t count, const JulValue *
 }
 
 /* Übernimmt value. */
-static JulStream *jul_delay(double delay, JulValue value) {
+static JulStream *jul_delay(double delay, JulValue value, JulValue clock) {
 	JulStream *stream = jul_create_source(jul_tag_empty(JUL_EMPTY));
-	jul_start_timer(stream, delay, false, jul_create_function(jul_run_delay, 2, (JulValue[]){ jul_share_stream(stream), value }));
+	jul_start_timer(stream, clock, delay, false, jul_create_function(jul_run_delay, 2, (JulValue[]){ jul_share_stream(stream), value }));
 	return stream;
 }
 
@@ -3741,13 +3887,13 @@ static JulValue jul_run_interval(JulFunction *self, int64_t count, const JulValu
 	return jul_tag_empty(JUL_EMPTY);
 }
 
-static JulStream *jul_interval(double delay, JulValue count) {
+static JulStream *jul_interval(double delay, JulValue count, JulValue clock) {
 	JulStream *stream = jul_create_source(jul_tag_integer(0));
 	if (count.tag == JUL_TAG_INTEGER && count.value.integer == 0) {
 		jul_complete(stream);
 		return stream;
 	}
-	jul_start_timer(stream, delay, true, jul_create_function(jul_run_interval, 2, (JulValue[]){ jul_share_stream(stream), jul_retain_tagged(count) }));
+	jul_start_timer(stream, clock, delay, true, jul_create_function(jul_run_interval, 2, (JulValue[]){ jul_share_stream(stream), jul_retain_tagged(count) }));
 	return stream;
 }
 
@@ -3786,6 +3932,7 @@ static JulStream *jul_map_stream(JulStream *source, JulFunction *transform) {
 	JulStream *mapped = jul_allocate_stream(jul_create_function(jul_compute_map, 4, (JulValue[]){
 		jul_share_stream(source), jul_share_function(transform), jul_tag_empty(JUL_EMPTY), jul_tag_boolean(false),
 	}));
+	mapped->stopsWithoutListeners = source->stopsWithoutListeners;
 	JUL_OWNED(function) JulFunction *refresh = jul_create_stream_listener(jul_run_refresh, mapped);
 	jul_subscribe(source, refresh);
 	jul_unsubscribe_on_completed(mapped, source, refresh);
@@ -3837,6 +3984,7 @@ static JulStream *jul_combine_streams(int64_t count, const JulValue *sources) {
 	JulStream *combined = jul_allocate_stream(jul_create_function(jul_compute_combine, count, captures));
 	JUL_OWNED(function) JulFunction *refresh = jul_create_stream_listener(jul_run_refresh, combined);
 	for (int64_t index = 0; index < count; index++) {
+		combined->stopsWithoutListeners |= sources[index].value.stream->stopsWithoutListeners;
 		jul_subscribe(sources[index].value.stream, refresh);
 		captures[index * 2] = jul_retain_tagged(sources[index]);
 		captures[index * 2 + 1] = jul_share_function(refresh);
@@ -3870,6 +4018,7 @@ static JulValue jul_run_take(JulFunction *self, int64_t count, const JulValue *a
 
 static JulStream *jul_take_values(JulStream *source, int64_t count) {
 	JulStream *taken = jul_create_source(jul_retain_tagged(source->lastValue));
+	taken->stopsWithoutListeners = source->stopsWithoutListeners;
 	JUL_OWNED(function) JulFunction *listener = jul_create_function(jul_run_take, 2, (JulValue[]){ jul_share_stream(taken), jul_tag_integer(count) });
 	jul_add_listener(source, listener);
 	jul_unsubscribe_on_completed(taken, source, listener);
@@ -3975,6 +4124,7 @@ JUL_FUNCTION_LITERAL(jul_unsubscribe_inners, jul_run_unsubscribe_inners);
 static JulStream *jul_flat_merge(JulStream *source, JulFunction *transform) {
 	JUL_OWNED(stream) JulStream *streams = jul_map_stream(source, transform);
 	JulStream *merged = jul_allocate_stream(jul_create_function(jul_compute_merge, 1, (JulValue[]){ jul_share_stream(streams) }));
+	merged->stopsWithoutListeners = streams->stopsWithoutListeners;
 	JUL_OWNED(function) JulFunction *listener = jul_create_function(jul_run_merge_inner, 2, (JulValue[]){ jul_share_stream(merged), jul_share_stream(streams) });
 	jul_subscribe(streams, listener);
 	/* streams hat sonst niemand. */
@@ -3991,7 +4141,7 @@ static JulValue jul_compute_switch(JulFunction *self, int64_t count, const JulVa
 	return jul_update_stream(arguments[0].value.stream, jul_get_current_value(inner.value.stream));
 }
 
-/* Meldet sich vom vorigen inneren Stream ab: target, der innere Stream oder Empty, der Listener dort */
+/* Meldet sich vom laufenden inneren Stream ab: target, der innere Stream oder Empty, der Listener dort */
 static void jul_leave_inner(JulFunction *switchInner) {
 	if (switchInner->captures[1].tag == JUL_TAG_STREAM) {
 		jul_unsubscribe(switchInner->captures[1].value.stream, switchInner->captures[2].value.function);
@@ -4001,11 +4151,16 @@ static void jul_leave_inner(JulFunction *switchInner) {
 /* Ein neuer innerer Stream, captures wie bei jul_leave_inner */
 static JulValue jul_run_switch_inner(JulFunction *self, int64_t count, const JulValue *arguments) {
 	JulStream *inner = jul_get_argument(count, arguments, 0).value.stream;
-	jul_leave_inner(self);
+	JUL_OWNED(tagged) JulValue previous = jul_take_tagged(&self->captures[1]);
+	JUL_OWNED(tagged) JulValue previousListener = jul_take_tagged(&self->captures[2]);
 	JulFunction *refresh = jul_create_stream_listener(jul_run_refresh, self->captures[0].value.stream);
 	jul_assign_tagged(&self->captures[1], jul_share_stream(inner));
 	jul_assign_tagged(&self->captures[2], jul_tag_function(refresh));
 	jul_subscribe(inner, refresh);
+	/* Erst nach dem Abonnieren: Liefert transform$ denselben Stream erneut, verlöre er sonst kurz den letzten Abonnenten. */
+	if (previous.tag == JUL_TAG_STREAM) {
+		jul_unsubscribe(previous.value.stream, previousListener.value.function);
+	}
 	if (self->captures[0].value.stream->isCompleted) {
 		/* Der erste Wert von inner hat ihn beendet. */
 		jul_leave_inner(self);
@@ -4031,6 +4186,7 @@ static JulValue jul_run_complete_with_inner(JulFunction *self, int64_t count, co
 static JulStream *jul_flat_switch(JulStream *source, JulFunction *transform) {
 	JUL_OWNED(stream) JulStream *streams = jul_map_stream(source, transform);
 	JulStream *switched = jul_allocate_stream(jul_create_function(jul_compute_switch, 1, (JulValue[]){ jul_share_stream(streams) }));
+	switched->stopsWithoutListeners = streams->stopsWithoutListeners;
 	JUL_OWNED(function) JulFunction *listener = jul_create_function(jul_run_switch_inner, 3, (JulValue[]){
 		jul_share_stream(switched), jul_tag_empty(JUL_EMPTY), jul_tag_empty(JUL_EMPTY),
 	});

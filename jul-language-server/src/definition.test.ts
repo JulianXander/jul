@@ -70,7 +70,7 @@ double = (x: Integer) => x.multiply(2)`;
 	});
 
 	it('ein Builtin springt in die core-lib', () => {
-		const code = `x = ¦log(1)`;
+		const code = `x = ¦toJson(1)`;
 		expect(definitionAt(code)).to.have.length(1);
 		expect(definitionAt(code)[0]).to.match(/^core-lib /);
 	});

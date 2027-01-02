@@ -11,3 +11,27 @@
 2026-12-31 08:15:24	0d800327+	yugioh 9035715+	ADV-DEV-56627	engine-bench	native apply	7	301.00	312.00	312.00	Spread teilt die Form der Quelle
 2026-12-31 08:15:24	0d800327+	yugioh 9035715+	ADV-DEV-56627	engine-bench	node legal	7	217.00	228.00	228.00	Spread teilt die Form der Quelle
 2026-12-31 08:15:24	0d800327+	yugioh 9035715+	ADV-DEV-56627	engine-bench	native legal	7	448.00	455.00	455.00	Spread teilt die Form der Quelle
+2027-01-02 12:15:06	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	node game	7	460.00	476.00	476.00	Log als Service, Texte mit NUL
+2027-01-02 12:15:06	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	native game	7	946.00	1068.00	1068.00	Log als Service, Texte mit NUL
+2027-01-02 12:15:06	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	node apply	7	118.00	126.00	126.00	Log als Service, Texte mit NUL
+2027-01-02 12:15:06	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	native apply	7	283.00	297.00	297.00	Log als Service, Texte mit NUL
+2027-01-02 12:15:06	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	node legal	7	215.00	217.00	217.00	Log als Service, Texte mit NUL
+2027-01-02 12:15:06	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	native legal	7	415.00	472.00	472.00	Log als Service, Texte mit NUL
+2027-01-02 12:31:40	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	node game	7	451.00	511.00	511.00	Random als Service
+2027-01-02 12:31:40	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	native game	7	897.00	1041.00	1041.00	Random als Service
+2027-01-02 12:31:40	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	node apply	7	112.00	130.00	130.00	Random als Service
+2027-01-02 12:31:40	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	native apply	7	263.00	312.00	312.00	Random als Service
+2027-01-02 12:31:40	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	node legal	7	200.00	228.00	228.00	Random als Service
+2027-01-02 12:31:40	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	native legal	7	385.00	447.00	447.00	Random als Service
+2027-01-02 12:39:10	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	node game	7	504.00	516.00	516.00	Services nur im Einstieg
+2027-01-02 12:39:10	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	native game	7	1038.00	1045.00	1045.00	Services nur im Einstieg
+2027-01-02 12:39:10	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	node apply	7	129.00	132.00	132.00	Services nur im Einstieg
+2027-01-02 12:39:10	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	native apply	7	304.00	307.00	307.00	Services nur im Einstieg
+2027-01-02 12:39:10	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	node legal	7	225.00	228.00	228.00	Services nur im Einstieg
+2027-01-02 12:39:10	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	native legal	7	445.00	448.00	448.00	Services nur im Einstieg
+2027-01-02 12:47:57	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	node game	7	508.00	518.00	518.00	Services fertig
+2027-01-02 12:47:57	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	native game	7	1044.00	1056.00	1056.00	Services fertig
+2027-01-02 12:47:57	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	node apply	7	126.00	136.00	136.00	Services fertig
+2027-01-02 12:47:57	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	native apply	7	301.00	307.00	307.00	Services fertig
+2027-01-02 12:47:57	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	node legal	7	226.00	229.00	229.00	Services fertig
+2027-01-02 12:47:57	5df6cf38+	yugioh 49a9c8a+	ADV-DEV-56627	engine-bench	native legal	7	447.00	475.00	475.00	Services fertig

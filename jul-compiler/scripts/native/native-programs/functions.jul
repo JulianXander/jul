@@ -1,4 +1,5 @@
 (shout even) = import(§./lib/values-lib.jul§)
+log = systemLog/write
 # Verhindert, dass der Compiler schon alles ausrechnet
 read = (value: Integer) ~> Integer =>
 	log(§read§)

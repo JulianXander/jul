@@ -1,4 +1,5 @@
 # jul http-request.jul
 # node http-request.js
+log = systemLog/write
 
-httpTextRequest$(§https://api.ipify.org/?format=json§ §get§ timeoutMs = 5000f).subscribe(log)
+systemHttp/textRequest$(§https://api.ipify.org/?format=json§ §get§ timeoutMs = 5000f).subscribe(log)

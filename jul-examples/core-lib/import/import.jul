@@ -1,4 +1,6 @@
 #region jul
+log = systemLog/write
+
 # value import
 # the last expression is imported
 valueImport = import(§./file1.jul§)
@@ -15,7 +17,7 @@ log(file2/someText)
 	alias = logText
 	MyType
 ) = import(§./file2.jul§)
-alias(someText)
+alias(someText systemLog)
 _ = (x: MyType) =>
 	x/hallo
 test1: MyType = [

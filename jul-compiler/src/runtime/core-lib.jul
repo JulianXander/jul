@@ -339,25 +339,62 @@ matchRegex = native(
 #endregion Regex
 #endregion Text
 #region Date
-# Rechnet in der Zeitzone des Rechners und ist deshalb unrein: Derselbe Zeitpunkt ergibt je nach
-# Zeitzone einen anderen. Über eine Zeitumstellung ist ein Tag 23 oder 25 Stunden lang, und nahe
-# Mitternacht liegt das lokale Datum einen Tag neben dem in UTC. Monate und Jahre laufen über:
-# 31.1. plus ein Monat ergibt außerhalb von Schaltjahren den 3.3.
+# Ein Date ist ein Zeitpunkt. Darauf werden nur feste Dauern addiert, das ist von der Zeitzone unabhängig.
+# Mit Tagen, Monaten und Jahren rechnet man auf einem LocalDateTime, ihre Länge hängt vom Kalender ab.
 addDate = native(
 	(
 		date: Date
-		years: Or([] Integer)
-		months: Or([] Integer)
-		days: Or([] Integer)
 		hours: Or([] Integer)
 		minutes: Or([] Integer)
 		seconds: Or([] Integer)
 		milliseconds: Or([] Integer)
-	) ~> Date
+	) -> Or(Date Error)
 )
-currentDate = native(() ~> Date)
+# Datum und Uhrzeit ohne Zeitzone. month läuft von 1 bis 12, day beginnt bei 1.
+LocalDateTime = [
+	year: Integer
+	month: Integer
+	day: Integer
+	hour: Integer
+	minute: Integer
+	second: Integer
+	millisecond: Integer
+]
+# Addiert zuerst Jahre und Monate, dann Tage. Gibt es den Tag im Zielmonat nicht, gilt der letzte des Monats:
+# Der 31.1. plus ein Monat ist der 28.2. Liefert Error, wenn es dateTime nicht gibt.
+addLocalDateTime = native(
+	(
+		dateTime: LocalDateTime
+		years: Or([] Integer)
+		months: Or([] Integer)
+		days: Or([] Integer)
+	) -> Or(LocalDateTime Error)
+)
+# Datum und Uhrzeit, die date in der Zeitzone hat, timeZone ist ein IANA Name wie §Europe/Berlin§ oder §UTC§.
+# Hängt an den Zeitzonen-Regeln des Rechners und ist deshalb unrein.
+toLocalDateTime = native((date: Date timeZone: Text) ~> Or(LocalDateTime Error))
+# Der Zeitpunkt, an dem die Uhr in der Zeitzone dateTime zeigt. Eine Uhrzeit, die die Zeitumstellung
+# überspringt, rückt um die Lücke nach vorne, von einer doppelten gilt die erste.
+toDate = native((dateTime: LocalDateTime timeZone: Text) ~> Or(Date Error))
 # ISO 8601
 toIsoDateText = native((date: Date) -> Text)
+# Die Uhr als Service: Wer die Zeit braucht, bekommt eine Clock als Parameter.
+Clock = [
+	# Der aktuelle Zeitpunkt.
+	currentDate: () ~> Date
+	# Die Zeitzone, als IANA Name.
+	currentTimeZone: () ~> Text
+	# Ruft callback nach delayMs auf, mit repeats nach jedem weiteren delayMs wieder.
+	# Liefert die Funktion, die den Timer löscht.
+	startTimer: (delayMs: Float repeats: Boolean callback: () ~> [])
+		~>
+			() ~> []
+]
+# Die echte Uhr. Nur im Einstieg erlaubt.
+systemClock = native(Clock isEnvironment = true)
+# Eine Uhr für Tests, die stillsteht, ohne startDate beim 1. Januar 1970, Zeitzone UTC. advanceTime stellt sie um
+# durationMs vor und führt dabei alle fälligen Timer aus, in der Reihenfolge ihrer Fälligkeit.
+createTestClock = native((startDate: Or([] Date)) ~> [clock: Clock advanceTime: (durationMs: Float) ~> []])
 #endregion Date
 #region List
 # Liefert die Anzahl der Elemente in der Liste.
@@ -696,6 +733,10 @@ findKey = native(
 #region core
 # Beendet den Stream.
 complete = native((stream$: Stream(Any)) ~> [])
+# Ruft listener mit dem aktuellen und jedem weiteren Wert auf.
+# Timer (delay$, interval$) und HTTP Anfragen laufen nur, solange jemand sie abonniert: Endet der letzte daraus
+# abgeleitete Stream, enden auch sie. Ein Stream, der noch nie abonniert wurde, läuft. Was nur aus createStream
+# abgeleitet ist, läuft ohne Abonnenten weiter.
 subscribe = native(
 	(
 		stream$: Stream(Any)
@@ -725,48 +766,24 @@ completed$ = native(
 	) ~> FiniteStream(TypeOf(initialValue))
 )
 # Startwert: ()
-# Schickt eine HTTP Anfrage ab und liefert die Antwort als Text.
-# Ist die Antwort nach timeoutMs nicht vollständig da, wird die Anfrage abgebrochen und der Stream
-# liefert einen Error. Danach ist der Stream in jedem Fall beendet.
-httpTextRequest$ = native(
-	(
-		url: Text
-		method: Text
-		timeoutMs: Float
-		headers: Or([] Dictionary(Text))
-		body: Any
-	) ~> FiniteStream(Or([] Text Error))
-)
-# Startwert: ()
-# Schickt eine HTTP Anfrage ab und liefert die Antwort als Blob.
-# Ist die Antwort nach timeoutMs nicht vollständig da, wird die Anfrage abgebrochen und der Stream
-# liefert einen Error. Danach ist der Stream in jedem Fall beendet.
-httpBlobRequest$ = native(
-	(
-		url: Text
-		method: Text
-		timeoutMs: Float
-		headers: Or([] Dictionary(Text))
-		body: Any
-	) ~> FiniteStream(Or([] Blob Error))
-)
-# Startwert: ()
-# Liefert nach delayMs einmal value und ist dann beendet.
+# Liefert nach delayMs einmal value und ist dann beendet. Die Zeit misst clock.
 # Wird der Stream vorher beendet, kommt value nicht mehr.
 delay$ = native(
 	(
 		delayMs: Float
 		value: Any
+		clock: Clock
 	) ~> FiniteStream(Or([] TypeOf(value)))
 )
 # Startwert: 0
 # Liefert nach jedem Intervall von delayMs die Anzahl der vergangenen Intervalle.
 # Mit count endet der Stream nach count Intervallen, bei 0 sofort.
-# Ohne count läuft er, bis er beendet wird.
+# Ohne count läuft er, bis er beendet wird. Die Zeit misst clock, sie wird dann als clock = ... übergeben.
 interval$ = native(
 	(
 		delayMs: Float
 		count: Or([] 0 PositiveInteger)
+		clock: Clock
 	)
 		~>
 			TypeOf(count) :?
@@ -861,7 +878,7 @@ take$ = native(
 )
 # Liefert die Werte von source$, bis notifier$ einen neuen Wert liefert oder completed wird.
 # Beginnt mit dem aktuellen Wert von source$. Der aktuelle Wert von notifier$ beendet nicht.
-# Beendet wird nur der gelieferte Stream, source$ läuft weiter.
+# Beendet wird nur der gelieferte Stream, source$ läuft weiter, wenn ihn sonst jemand abonniert.
 takeUntil$ = native(
 	(
 		source$: Stream(Any)
@@ -883,8 +900,46 @@ import = native(
 		ValueType: Or([] Type)
 	) ~> Any
 )
-# Gibt die args in der Konsole aus.
-log = native((...args: Or([] List(Any))) ~> [])
+#region Random
+# Zufall rechnet rein mit einem Zustand: Jede Funktion bekommt ihn und liefert den nächsten. Gleicher Zustand ergibt
+# gleiches Ergebnis, vom Zustand zählen die unteren 32 Bit. Nur der Startwert kommt von außen, über den Service Random.
+Random = [
+	createSeed: () ~> Integer
+]
+# Der echte Zufall. Nur im Einstieg erlaubt.
+systemRandom = native(Random isEnvironment = true)
+# Eine Zahl von 1 bis bound, beide inklusive.
+drawRandomInteger = native(
+	(
+		randomState: Integer
+		bound: PositiveInteger
+	) -> [
+		value: PositiveInteger
+		nextRandomState: Integer
+	]
+)
+# Die Elemente in zufälliger Reihenfolge.
+shuffle = native(
+	(
+		values: Or([] List(Any))
+		randomState: Integer
+	) -> [
+		shuffled: Or([] List(TypeOf(values)/ElementType))
+		nextRandomState: Integer
+	]
+)
+#endregion Random
+#region Log
+# Die Ausgabe als Service: Wer etwas ausgibt, bekommt ein Log als Parameter.
+Log = [
+	# Gibt die args in der Konsole aus.
+	write: (...args: Or([] List(Any))) ~> []
+]
+# Die echte Ausgabe. Nur im Einstieg erlaubt.
+systemLog = native(Log isEnvironment = true)
+# Eine Ausgabe für Tests, die nichts ausgibt: entries liefert je Aufruf von write dessen Argumente.
+createTestLog = native(() ~> [log: Log entries: () ~> Or([] List(Or([] List(Any))))])
+#endregion Log
 # Führt den iteratee count mal aus, beginnend mit index 1.
 repeat = native(
 	(
@@ -895,16 +950,52 @@ repeat = native(
 		)) ~> []
 	) ~> []
 )
+#region Http
+# HTTP als Service: Wer Anfragen stellt, bekommt ein Http als Parameter.
+# Beide Operationen liefern einen Stream mit dem Startwert () und beenden ihn nach der Antwort. Ist diese nach timeoutMs
+# nicht vollständig da, wird die Anfrage abgebrochen und der Stream liefert einen Error.
+Http = [
+	# Schickt eine HTTP Anfrage ab und liefert die Antwort als Text.
+	textRequest$: (
+		url: Text
+		method: Text
+		timeoutMs: Float
+		headers: Or([] Dictionary(Text))
+		body: Any
+	) ~> FiniteStream(Or([] Text Error))
+	# Schickt eine HTTP Anfrage ab und liefert die Antwort als Blob.
+	blobRequest$: (
+		url: Text
+		method: Text
+		timeoutMs: Float
+		headers: Or([] Dictionary(Text))
+		body: Any
+	) ~> FiniteStream(Or([] Blob Error))
+]
+# Das echte Netz. Nur im Einstieg erlaubt.
+systemHttp = native(Http isEnvironment = true)
+# Ein Netz für Tests: Eine Anfrage bekommt sofort die erste Antwort mit passender Methode, Adresse und Art, ohne eine
+# solche einen Error. requests liefert die gestellten Anfragen.
+createTestHttp = native(
+	(responses: Or([] List([method: Text url: Text response: Or(Text Blob Error)])))
+		~> [
+			http: Http
+			requests: () ~> Or([] List([method: Text url: Text headers: Or([] Dictionary(Text)) body: Any]))
+		]
+)
+#endregion Http
 #region JavaScript
 # Führt den gegebenen Text als JavaScript aus und liefert dessen Rückgabe.
-runJs = native((js: Text) ~> Any)
+runJs = native((js: Text) ~> Any isEnvironment = true)
 # Ein Wert, den die Laufzeit des Ziels liefert, die Implementierung steht in runtime.ts. ValueType wird
 # ungeprüft angenommen, bei einer Funktion ist es ihre Signatur, bei einem Typwert Type. Fields beschreibt
-# bei einem Typwert die Felder seiner Instanzen. Nur in der core-lib.
+# bei einem Typwert die Felder seiner Instanzen. isEnvironment kennzeichnet einen Wert, über den das Programm auf seine
+# Umgebung zugreift: Er darf nur im Einstieg verwendet werden. Fields und isEnvironment gibt es nur in der core-lib.
 native = native(
 	(
 		ValueType: Type
 		Fields: Or([] Type)
+		isEnvironment: Or([] Boolean)
 	) ~> ValueType
 )
 #endregion JavaScript

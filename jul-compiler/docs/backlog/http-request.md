@@ -4,7 +4,7 @@ Idee, keine Entscheidung.
 
 ## Die Lücke
 
-`httpTextRequest$` und `httpBlobRequest$` laufen über `httpRequest$`
+Die Operationen `textRequest$` und `blobRequest$` des Typs `Http` laufen über `httpRequest$`
 ([runtime.ts](../../src/runtime/runtime.ts)), das den Body sofort mit `response.text()` bzw.
 `response.blob()` vollständig einliest. Dabei geht verloren:
 
@@ -60,7 +60,7 @@ httpRequest$ = native(
   `httpRequest$`.
 - Unterschieden wird über `?` nach Typ, wie heute zwischen `Blob` und `Error`.
 - Timeout als Leerlauf-Timeout, der bei jedem Chunk neu startet.
-- `httpTextRequest$` und `httpBlobRequest$` bleiben als Abkürzungen, möglichst in JUL auf
+- `textRequest$` und `blobRequest$` bleiben als Abkürzungen, möglichst in JUL auf
   `httpRequest$` aufgebaut.
 
 Verworfene Variante: zwei Streams (`[progress$ = … response$ = …]`). Einfacher zu konsumieren,

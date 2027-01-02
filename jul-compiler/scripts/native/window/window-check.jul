@@ -1,6 +1,7 @@
 # Bedient jul-libraries/window selbst und schreibt, was ankommt und was zu sehen ist. Erwartet wird die Ausgabe in window-check.txt.
 (closeWindow drawFrame Frame openWindow) = import(§window:window.jul§)
 (click clickRight findFirstColumn findLastColumn pressControllerButton pressKey quit readPixel resizeWindow saveImage) = import(§./probe.jul§)
+log = systemLog/write
 
 # Der Pfad des Bilds entsteht erst zur Laufzeit, sonst prüfte die Speicherprüfung ihn nicht.
 createFrame = (rectangleX: Integer) -> Frame => [
@@ -49,7 +50,7 @@ drawFrame(createFrame(rectangleX = 10))
 [§dpup§ §dpdown§ §dpleft§ §dpright§ §a§ §b§ §x§ §y§ §leftshoulder§ §rightshoulder§ §start§ §back§ §guide§].forEach(
 	(name) => pressControllerButton(name)
 )
-delay$(delayMs = 200f value = 1).subscribe(
+delay$(delayMs = 200f value = 1 clock = systemClock).subscribe(
 	(value) =>
 		value ?
 			[1] =>
@@ -58,7 +59,7 @@ delay$(delayMs = 200f value = 1).subscribe(
 				drawFrame(createFrame(rectangleX = 110))
 			() => []
 )
-delay$(delayMs = 400f value = 1).subscribe(
+delay$(delayMs = 400f value = 1 clock = systemClock).subscribe(
 	(value) =>
 		value ?
 			[1] =>
@@ -75,7 +76,7 @@ delay$(delayMs = 400f value = 1).subscribe(
 				quit()
 			() => []
 )
-delay$(delayMs = 600f value = 1).subscribe(
+delay$(delayMs = 600f value = 1 clock = systemClock).subscribe(
 	(value) =>
 		value ?
 			[1] =>

@@ -1164,3 +1164,39 @@
 2026-12-31 09:45:19	923b8747+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1915.33	1988.30	1988.30	aggregate$
 2026-12-31 09:45:19	923b8747+	-	ADV-DEV-56627	yugioh	parse	10	122.37	124.77	124.77	aggregate$
 2026-12-31 09:45:19	923b8747+	-	ADV-DEV-56627	yugioh	emit	10	131.62	154.44	154.44	aggregate$
+2027-01-02 07:59:09	7267754d+	-	ADV-DEV-56627	yugioh	parse+check	1	31779.60	31779.60	31779.60	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:59:09	7267754d+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1889.81	1943.45	1943.45	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:59:09	7267754d+	-	ADV-DEV-56627	yugioh	parse	10	124.99	129.88	129.88	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 07:59:09	7267754d+	-	ADV-DEV-56627	yugioh	emit	10	118.97	122.81	122.81	vor virtueller Zeit und Stream-Abbruch
+2027-01-02 10:22:47	7267754d+	-	ADV-DEV-56627	yugioh	parse+check	1	32567.46	32567.46	32567.46	Timer und Anfragen enden mit dem letzten Abonnenten, advanceTime
+2027-01-02 10:22:47	7267754d+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1981.12	2128.43	2128.43	Timer und Anfragen enden mit dem letzten Abonnenten, advanceTime
+2027-01-02 10:22:47	7267754d+	-	ADV-DEV-56627	yugioh	parse	10	126.70	166.22	166.22	Timer und Anfragen enden mit dem letzten Abonnenten, advanceTime
+2027-01-02 10:22:47	7267754d+	-	ADV-DEV-56627	yugioh	emit	10	128.99	134.34	134.34	Timer und Anfragen enden mit dem letzten Abonnenten, advanceTime
+2027-01-02 11:19:18	5df6cf38+	-	ADV-DEV-56627	yugioh	parse+check	1	34024.46	34024.46	34024.46	Reinheit fuer Listen und abgeleitete Typen, Import unreiner Dateien verboten
+2027-01-02 11:19:18	5df6cf38+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	2088.42	2219.31	2219.31	Reinheit fuer Listen und abgeleitete Typen, Import unreiner Dateien verboten
+2027-01-02 11:19:18	5df6cf38+	-	ADV-DEV-56627	yugioh	parse	10	137.83	148.33	148.33	Reinheit fuer Listen und abgeleitete Typen, Import unreiner Dateien verboten
+2027-01-02 11:19:18	5df6cf38+	-	ADV-DEV-56627	yugioh	emit	10	128.31	131.14	131.14	Reinheit fuer Listen und abgeleitete Typen, Import unreiner Dateien verboten
+2027-01-02 11:49:54	5df6cf38+	-	ADV-DEV-56627	yugioh	parse+check	1	35754.78	35754.78	35754.78	Clock als Service
+2027-01-02 11:49:54	5df6cf38+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1967.27	2212.47	2212.47	Clock als Service
+2027-01-02 11:49:54	5df6cf38+	-	ADV-DEV-56627	yugioh	parse	10	143.30	156.71	156.71	Clock als Service
+2027-01-02 11:49:54	5df6cf38+	-	ADV-DEV-56627	yugioh	emit	10	131.00	136.94	136.94	Clock als Service
+2027-01-02 12:06:30	5df6cf38+	-	ADV-DEV-56627	yugioh	parse+check	1	36220.77	36220.77	36220.77	Log als Service
+2027-01-02 12:06:30	5df6cf38+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	2061.52	2141.42	2141.42	Log als Service
+2027-01-02 12:06:30	5df6cf38+	-	ADV-DEV-56627	yugioh	parse	10	124.89	169.13	169.13	Log als Service
+2027-01-02 12:06:30	5df6cf38+	-	ADV-DEV-56627	yugioh	emit	10	127.63	140.65	140.65	Log als Service
+2027-01-02 12:22:22	5df6cf38+	-	ADV-DEV-56627	yugioh	parse+check	1	35293.71	35293.71	35293.71	Http als Service
+2027-01-02 12:22:22	5df6cf38+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	2006.81	2188.87	2188.87	Http als Service
+2027-01-02 12:22:22	5df6cf38+	-	ADV-DEV-56627	yugioh	parse	10	143.86	174.69	174.69	Http als Service
+2027-01-02 12:22:22	5df6cf38+	-	ADV-DEV-56627	yugioh	emit	10	124.25	138.62	138.62	Http als Service
+2027-01-02 12:30:43	5df6cf38+	-	ADV-DEV-56627	yugioh	parse+check	1	32573.42	32573.42	32573.42	Random als Service
+2027-01-02 12:30:43	5df6cf38+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	2015.29	2185.92	2185.92	Random als Service
+2027-01-02 12:30:43	5df6cf38+	-	ADV-DEV-56627	yugioh	parse	10	129.08	153.34	153.34	Random als Service
+2027-01-02 12:30:43	5df6cf38+	-	ADV-DEV-56627	yugioh	emit	10	116.37	126.46	126.46	Random als Service
+2027-01-02 12:40:20	5df6cf38+	-	ADV-DEV-56627	yugioh	parse+check	1	37151.16	37151.16	37151.16	Services nur im Einstieg
+2027-01-02 12:40:20	5df6cf38+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	2069.47	2195.79	2195.79	Services nur im Einstieg
+2027-01-02 12:40:20	5df6cf38+	-	ADV-DEV-56627	yugioh	parse	10	143.27	184.81	184.81	Services nur im Einstieg
+2027-01-02 12:40:20	5df6cf38+	-	ADV-DEV-56627	yugioh	emit	10	137.00	143.28	143.28	Services nur im Einstieg
+2027-01-02 12:47:00	5df6cf38+	-	ADV-DEV-56627	yugioh	parse+check	1	35825.90	35825.90	35825.90	Services fertig
+2027-01-02 12:47:00	5df6cf38+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	1984.78	2090.56	2090.56	Services fertig
+2027-01-02 12:47:00	5df6cf38+	-	ADV-DEV-56627	yugioh	parse	10	124.50	127.98	127.98	Services fertig
+2027-01-02 12:47:00	5df6cf38+	-	ADV-DEV-56627	yugioh	emit	10	135.67	144.79	144.79	Services fertig

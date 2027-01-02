@@ -1,2 +1,3 @@
+log = systemLog/write
 cliArguments = runJs(§process.argv§)
 log(cliArguments)

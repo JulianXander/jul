@@ -1,3 +1,4 @@
+log = systemLog/write
 someVar = 32
 
 _ = someVar ?

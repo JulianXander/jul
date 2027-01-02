@@ -141,6 +141,11 @@ flowchart LR
 - `checker/type-algebra.ts` importiert nichts aus `checker.ts`, Emitter und Language Server nutzen
   sie direkt. Der Checker gehört in keinen Importzyklus, weil er beim Laden die core-lib prüft.
 
+**Zugriff auf die Umgebung.** Uhr, Netz, Zufall, Ausgabe, Dateien und DOM darf nur der Einstieg verwenden, alles andere bekommt sie als
+Parameter. Der Checker führt je Datei die Namen, die auf die Umgebung zugreifen (`CheckResult.environmentSymbols`): aus der core-lib mit
+`native(… isEnvironment = true)`, sonst unreine `native` und TypeScript-Funktionen ohne `@pure`, auch über Importe. Im Typ steht davon
+nichts, ein Service ist ein gewöhnlicher Wert.
+
 **Besitz der Ergebnisse.** Ein `CheckResult` gilt nur für Knoten und Symbole der eigenen Datei. Für
 eine andere Datei wird deren Ergebnis genommen (`importedDocument.checkResult`, für die core-lib
 `getSymbolResult`, Typen tragen es als `literalResult`, `TypeDeclaration.result`, `symbolResult`).

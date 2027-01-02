@@ -1,3 +1,4 @@
+log = systemLog/write
 describe = (value: Or([] Integer Text Boolean)) =>
 	value ?
 		[[]] => §leer§

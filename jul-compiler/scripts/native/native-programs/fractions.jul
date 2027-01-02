@@ -1,4 +1,5 @@
 # Verhindert, dass der Compiler schon alles ausrechnet
+log = systemLog/write
 read = (value: Rational) ~> Rational =>
 	log(§read§)
 	value

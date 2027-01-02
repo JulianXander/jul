@@ -1,5 +1,5 @@
 someText = §test token 1§
-logText = (value: Text) => log(value)
+logText = (value: Text out: Log) => out/write(value)
 MyType = [
 	hallo: Integer
 ]

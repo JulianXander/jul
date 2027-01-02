@@ -3278,44 +3278,472 @@ export function _tryCreateRegex(strings: readonly string[], patterns: readonly R
 }
 //#endregion Text
 //#region Date
+
+/** Der Typ Clock der core-lib. */
+export const Clock: DictionaryLiteralType = {
+	[_julTypeSymbol]: 'dictionaryLiteral',
+	Fields: {
+		currentDate: _Function,
+		currentTimeZone: _Function,
+		startTimer: _Function,
+	},
+};
+
+/** Die echte Uhr. */
+export const systemClock = {
+	currentDate: /*#__PURE__*/ _createFunction(
+		function currentDate() {
+			return new Date();
+		},
+		{}
+	),
+	currentTimeZone: /*#__PURE__*/ _createFunction(
+		function currentTimeZone() {
+			return new Intl.DateTimeFormat().resolvedOptions().timeZone;
+		},
+		{}
+	),
+	startTimer: /*#__PURE__*/ _createFunction(
+		startRealTimer,
+		{
+			singleNames: [
+				{ name: 'delayMs', type: Float },
+				{ name: 'repeats', type: _Boolean },
+				{ name: 'callback', type: _Function },
+			]
+		}
+	),
+};
+
+/** Mehr Timer führt ein advanceTime nicht aus, sonst liefe ein Timer, der sich selbst mit 0 ms neu anlegt, endlos. */
+const maxTimerRuns = 100_000;
+
+interface VirtualTimer {
+	dueTime: number;
+	readonly intervalMs: number | undefined;
+	readonly callback: () => void;
+}
+
+function getNextTimer(timers: ReadonlySet<VirtualTimer>, endTime: number): VirtualTimer | undefined {
+	let next: VirtualTimer | undefined;
+	timers.forEach(timer => {
+		if (timer.dueTime <= endTime && (!next || timer.dueTime < next.dueTime)) {
+			next = timer;
+		}
+	});
+	return next;
+}
+
+/** Eine Uhr, die stillsteht, bis advanceTime sie vorstellt. */
+export const createTestClock = /*#__PURE__*/ _createFunction(
+	function createTestClock(startDate?: Date) {
+		const startTime = startDate?.getTime() ?? 0;
+		let elapsedMs = 0;
+		// Die Reihenfolge der Timer im Set ist die ihres Anlegens.
+		const timers = new Set<VirtualTimer>();
+		const clock = {
+			currentDate: _createFunction(
+				function currentDate() {
+					return new Date(startTime + elapsedMs);
+				},
+				{}
+			),
+			currentTimeZone: _createFunction(
+				function currentTimeZone() {
+					return 'UTC';
+				},
+				{}
+			),
+			startTimer: _createFunction(
+				function startTimer(delayMs: number, repeats: boolean, callback: () => void) {
+					// Wie Node: weniger als 1 ms gibt es nicht.
+					const duration = Math.max(1, delayMs);
+					const timer: VirtualTimer = { dueTime: elapsedMs + duration, intervalMs: repeats ? duration : undefined, callback: callback };
+					timers.add(timer);
+					return _createFunction(
+						function stopTimer(): undefined {
+							timers.delete(timer);
+						},
+						{}
+					);
+				},
+				{
+					singleNames: [
+						{ name: 'delayMs', type: Float },
+						{ name: 'repeats', type: _Boolean },
+						{ name: 'callback', type: _Function },
+					]
+				}
+			),
+		};
+		// Führt alle Timer aus, die dabei fällig werden, in der Reihenfolge ihrer Fälligkeit, bei gleicher in der
+		// ihres Anlegens.
+		const advanceTime = _createFunction(
+			function advanceTime(durationMs: number): undefined {
+				const endTime = elapsedMs + durationMs;
+				let runCount = 0;
+				let timer = getNextTimer(timers, endTime);
+				while (timer) {
+					if (++runCount > maxTimerRuns) {
+						throw new Error(`advanceTime ran ${maxTimerRuns} timers without reaching its end.`);
+					}
+					elapsedMs = timer.dueTime;
+					if (timer.intervalMs === undefined) {
+						timers.delete(timer);
+					}
+					else {
+						timer.dueTime += timer.intervalMs;
+					}
+					timer.callback();
+					timer = getNextTimer(timers, endTime);
+				}
+				elapsedMs = endTime;
+			},
+			{
+				singleNames: [
+					{ name: 'durationMs', type: Float },
+				]
+			}
+		);
+		return { clock: clock, advanceTime: advanceTime };
+	},
+	{
+		singleNames: [
+			{
+				name: 'startDate',
+				type: /*#__PURE__*/ optionalType(_Date)
+			},
+		]
+	}
+);
+
+/** Der Typ Log der core-lib. */
+export const Log: DictionaryLiteralType = {
+	[_julTypeSymbol]: 'dictionaryLiteral',
+	Fields: {
+		write: _Function,
+	},
+};
+
+/** Die echte Ausgabe. */
+export const systemLog = {
+	write: /*#__PURE__*/ _createFunction(
+		function write(...args: any[]) {
+			console.log(...args);
+		},
+		{
+			rest: { name: 'args' }
+		}
+	),
+};
+
+/** Eine Ausgabe, die sich merkt, was geschrieben wurde. */
+export const createTestLog = /*#__PURE__*/ _createFunction(
+	function createTestLog() {
+		const entries: (any[] | undefined)[] = [];
+		const log = {
+			write: _createFunction(
+				function write(...args: any[]) {
+					entries.push(args.length ? args : undefined);
+				},
+				{
+					rest: { name: 'args' }
+				}
+			),
+		};
+		const getEntries = _createFunction(
+			function getEntries() {
+				return entries.length ? [...entries] : undefined;
+			},
+			{}
+		);
+		return { log: log, entries: getEntries };
+	},
+	{}
+);
+
+export const Http: DictionaryLiteralType = {
+	[_julTypeSymbol]: 'dictionaryLiteral',
+	Fields: {
+		textRequest$: _Function,
+		blobRequest$: _Function,
+	},
+};
+
+type HttpRequestSender = (
+	url: string,
+	method: string,
+	timeoutMs: number,
+	headers: { [key: string]: string; } | undefined,
+	body: any,
+	responseType: HttpResponseType,
+) => StreamClass<undefined | string | Blob | Error>;
+
+/** Die beiden Operationen des Typs Http über demselben Versand. */
+function createHttpService(send: HttpRequestSender) {
+	const createOperation = (responseType: HttpResponseType) => _createFunction(
+		function request$(
+			url: string,
+			method: string,
+			timeoutMs: number,
+			headers: { [key: string]: string; } | undefined,
+			body: any,
+		) {
+			return send(url, method, timeoutMs, headers, body, responseType);
+		},
+		{
+			singleNames: [
+				{ name: 'url', type: _Text },
+				{ name: 'method', type: _Text },
+				{ name: 'timeoutMs', type: Float },
+				{ name: 'headers', type: optionalType(Dictionary(_Text)) },
+				{ name: 'body' },
+			]
+		}
+	);
+	return {
+		textRequest$: createOperation('text'),
+		blobRequest$: createOperation('blob'),
+	};
+}
+
+/** Das echte Netz. */
+export const systemHttp = /*#__PURE__*/ createHttpService(httpRequest$);
+
+interface TestHttpResponse {
+	method: string;
+	url: string;
+	response: string | Blob | Error;
+}
+
+/** Ein Netz für Tests, das mit den gegebenen Antworten sofort antwortet und sich die Anfragen merkt. */
+export const createTestHttp = /*#__PURE__*/ _createFunction(
+	function createTestHttp(responses?: TestHttpResponse[]) {
+		const requests: object[] = [];
+		const http = createHttpService((url, method, _timeoutMs, headers, body, responseType) => {
+			requests.push({ method: method, url: url, headers: headers, body: body });
+			const matching = responses?.find(candidate =>
+				// fetch unterscheidet bei den üblichen Methoden auch nicht zwischen get und GET.
+				candidate.method.toUpperCase() === method.toUpperCase()
+				&& candidate.url === url
+				&& (candidate.response instanceof Error
+					|| (responseType === 'text') === (typeof candidate.response === 'string')));
+			return _completed$<undefined | string | Blob | Error>(matching ? matching.response : new Error(`No response for ${method} ${url}`));
+		});
+		const getRequests = _createFunction(
+			function getRequests() {
+				return requests.length ? [...requests] : undefined;
+			},
+			{}
+		);
+		return { http: http, requests: getRequests };
+	},
+	{
+		singleNames: [
+			{ name: 'responses' },
+		]
+	}
+);
+
+//#region Random
+
+export const Random: DictionaryLiteralType = {
+	[_julTypeSymbol]: 'dictionaryLiteral',
+	Fields: {
+		createSeed: _Function,
+	},
+};
+
+/** Anzahl der Werte mit 32 Bit */
+const randomRange = 2 ** 32;
+
+/** Der echte Zufall. */
+export const systemRandom = {
+	createSeed: /*#__PURE__*/ _createFunction(
+		function createSeed() {
+			return Math.floor(Math.random() * randomRange);
+		},
+		{}
+	),
+};
+
+/** Die unteren 32 Bit eines Zufallszustands */
+function toRandomState(value: RuntimeInteger): number {
+	return typeof value === 'bigint'
+		? Number(BigInt.asUintN(32, value))
+		: value >>> 0;
+}
+
+/** Der nächste Zustand (mulberry32) */
+function advanceRandomState(state: number): number {
+	return (state + 0x6D2B79F5) >>> 0;
+}
+
+/** Die Zufallszahl mit 32 Bit zu einem Zustand */
+function getRandomBits(state: number): number {
+	let bits = state;
+	bits = Math.imul(bits ^ (bits >>> 15), bits | 1);
+	bits ^= bits + Math.imul(bits ^ (bits >>> 7), bits | 61);
+	return (bits ^ (bits >>> 14)) >>> 0;
+}
+
+/** Bis hierhin ist das Produkt mit 32 Bit Zufall in number exakt. */
+const maxFastBound = 2 ** 21;
+
+export const drawRandomInteger = /*#__PURE__*/ _createFunction(
+	function drawRandomInteger(randomState: RuntimeInteger, bound: RuntimeInteger) {
+		const state = advanceRandomState(toRandomState(randomState));
+		const bits = getRandomBits(state);
+		// floor(bits / 2^32 * bound) + 1, für jede Größe von bound exakt
+		const value = typeof bound === 'number' && bound <= maxFastBound
+			? Math.floor(bits * bound / randomRange) + 1
+			: _toCanonicalInteger((BigInt(bits) * BigInt(bound) >> 32n) + 1n);
+		return { value: value, nextRandomState: state };
+	},
+	{
+		singleNames: [
+			{ name: 'randomState', type: Integer },
+			{ name: 'bound', type: PositiveInteger },
+		]
+	}
+);
+
+/** Fisher-Yates */
+export const shuffle = /*#__PURE__*/ _createFunction(
+	function shuffle<T>(values: T[] | undefined, randomState: RuntimeInteger) {
+		if (!values) {
+			return { shuffled: undefined, nextRandomState: randomState };
+		}
+		const shuffled = [...values];
+		let state = toRandomState(randomState);
+		for (let index = shuffled.length - 1; index > 0; index--) {
+			state = advanceRandomState(state);
+			const other = Math.floor(getRandomBits(state) / randomRange * (index + 1));
+			[shuffled[index], shuffled[other]] = [shuffled[other]!, shuffled[index]!];
+		}
+		return { shuffled: shuffled, nextRandomState: state };
+	},
+	{
+		singleNames: [
+			{ name: 'values', type: /*#__PURE__*/ optionalType(/*#__PURE__*/ List(Any)) },
+			{ name: 'randomState', type: Integer },
+		]
+	}
+);
+
+//#endregion Random
+
+/** Ein Kalenderdatum mit Uhrzeit ohne Zeitzone, der Typ LocalDateTime der core-lib. */
+interface LocalDateTime {
+	year: RuntimeInteger;
+	month: RuntimeInteger;
+	day: RuntimeInteger;
+	hour: RuntimeInteger;
+	minute: RuntimeInteger;
+	second: RuntimeInteger;
+	millisecond: RuntimeInteger;
+}
+
+export const LocalDateTime: DictionaryLiteralType = {
+	[_julTypeSymbol]: 'dictionaryLiteral',
+	Fields: {
+		year: { [_julTypeSymbol]: 'integer' },
+		month: { [_julTypeSymbol]: 'integer' },
+		day: { [_julTypeSymbol]: 'integer' },
+		hour: { [_julTypeSymbol]: 'integer' },
+		minute: { [_julTypeSymbol]: 'integer' },
+		second: { [_julTypeSymbol]: 'integer' },
+		millisecond: { [_julTypeSymbol]: 'integer' },
+	},
+};
+
+/** Die Millisekunden seit 1970, wenn die Felder als UTC gelesen werden, NaN außerhalb des Bereichs von Date. */
+function utcTimeOf(local: LocalDateTime): number {
+	const date = new Date(0);
+	// Date.UTC deutet die Jahre 0 bis 99 als 1900 bis 1999.
+	date.setUTCFullYear(Number(local.year), Number(local.month) - 1, Number(local.day));
+	date.setUTCHours(Number(local.hour), Number(local.minute), Number(local.second), Number(local.millisecond));
+	return date.getTime();
+}
+
+function localDateTimeFromUtc(date: Date): LocalDateTime {
+	return {
+		year: date.getUTCFullYear(),
+		month: date.getUTCMonth() + 1,
+		day: date.getUTCDate(),
+		hour: date.getUTCHours(),
+		minute: date.getUTCMinutes(),
+		second: date.getUTCSeconds(),
+		millisecond: date.getUTCMilliseconds(),
+	};
+}
+
+/** Ob es das Datum und die Uhrzeit gibt: Date rechnet Überläufe weiter, der Rückweg ergibt dann andere Felder. */
+function isExistingLocalDateTime(local: LocalDateTime): boolean {
+	const time = utcTimeOf(local);
+	if (Number.isNaN(time)) {
+		return false;
+	}
+	const normalized = localDateTimeFromUtc(new Date(time));
+	return (Object.keys(normalized) as (keyof LocalDateTime)[])
+		.every(key => Number(normalized[key]) === Number(local[key]));
+}
+
+/** Wirft bei einer unbekannten Zeitzone. */
+function createZoneFormat(timeZone: string): Intl.DateTimeFormat {
+	return new Intl.DateTimeFormat('en-US', {
+		timeZone: timeZone,
+		hourCycle: 'h23',
+		era: 'short',
+		year: 'numeric',
+		month: 'numeric',
+		day: 'numeric',
+		hour: 'numeric',
+		minute: 'numeric',
+		second: 'numeric',
+	});
+}
+
+function localDateTimeInZone(date: Date, format: Intl.DateTimeFormat): LocalDateTime {
+	const parts: { [type: string]: string; } = {};
+	format.formatToParts(date).forEach(part => {
+		parts[part.type] = part.value;
+	});
+	const year = Number(parts.year);
+	return {
+		year: parts.era === 'BC' ? 1 - year : year,
+		month: Number(parts.month),
+		day: Number(parts.day),
+		hour: Number(parts.hour),
+		minute: Number(parts.minute),
+		second: Number(parts.second),
+		// Zeitzonen verschieben nur um ganze Sekunden.
+		millisecond: date.getUTCMilliseconds(),
+	};
+}
+
 export const addDate = /*#__PURE__*/ _createFunction(
 	function addDate(
 		date: Date,
-		years: RuntimeInteger | undefined,
-		months: RuntimeInteger | undefined,
-		days: RuntimeInteger | undefined,
 		hours: RuntimeInteger | undefined,
 		minutes: RuntimeInteger | undefined,
 		seconds: RuntimeInteger | undefined,
 		milliseconds: RuntimeInteger | undefined
 	) {
-		return new Date(
-			date.getFullYear() + Number(years ?? 0),
-			date.getMonth() + Number(months ?? 0),
-			date.getDate() + Number(days ?? 0),
-			date.getHours() + Number(hours ?? 0),
-			date.getMinutes() + Number(minutes ?? 0),
-			date.getSeconds() + Number(seconds ?? 0),
-			date.getMilliseconds() + Number(milliseconds ?? 0),
-		);
+		const result = new Date(date.getTime()
+			+ Number(hours ?? 0) * 3600000
+			+ Number(minutes ?? 0) * 60000
+			+ Number(seconds ?? 0) * 1000
+			+ Number(milliseconds ?? 0));
+		return Number.isNaN(result.getTime())
+			? new Error('Date out of range')
+			: result;
 	},
 	{
 		singleNames: [
 			{
 				name: 'date',
 				type: _Date
-			},
-			{
-				name: 'years',
-				type: /*#__PURE__*/ optionalType(Integer)
-			},
-			{
-				name: 'months',
-				type: /*#__PURE__*/ optionalType(Integer)
-			},
-			{
-				name: 'days',
-				type: /*#__PURE__*/ optionalType(Integer)
 			},
 			{
 				name: 'hours',
@@ -3336,11 +3764,117 @@ export const addDate = /*#__PURE__*/ _createFunction(
 		]
 	}
 );
-export const currentDate = /*#__PURE__*/ _createFunction(
-	function currentDate() {
-		return new Date();
+export const addLocalDateTime = /*#__PURE__*/ _createFunction(
+	function addLocalDateTime(
+		dateTime: LocalDateTime,
+		years: RuntimeInteger | undefined,
+		months: RuntimeInteger | undefined,
+		days: RuntimeInteger | undefined
+	) {
+		if (!isExistingLocalDateTime(dateTime)) {
+			return new Error('No such date');
+		}
+		const monthCount = (Number(dateTime.year) + Number(years ?? 0)) * 12 + Number(dateTime.month) - 1 + Number(months ?? 0);
+		const year = Math.floor(monthCount / 12);
+		const month = monthCount - year * 12 + 1;
+		// Tag 0 des Folgemonats ist der letzte dieses Monats.
+		const lastDay = new Date(0);
+		lastDay.setUTCFullYear(year, month, 0);
+		const time = utcTimeOf({ ...dateTime, year: year, month: month, day: Math.min(Number(dateTime.day), lastDay.getUTCDate()) })
+			+ Number(days ?? 0) * 86400000;
+		const result = new Date(time);
+		return Number.isNaN(result.getTime())
+			? new Error('Date out of range')
+			: localDateTimeFromUtc(result);
 	},
-	{}
+	{
+		singleNames: [
+			{
+				name: 'dateTime',
+				type: LocalDateTime
+			},
+			{
+				name: 'years',
+				type: /*#__PURE__*/ optionalType(Integer)
+			},
+			{
+				name: 'months',
+				type: /*#__PURE__*/ optionalType(Integer)
+			},
+			{
+				name: 'days',
+				type: /*#__PURE__*/ optionalType(Integer)
+			},
+		]
+	}
+);
+export const toLocalDateTime = /*#__PURE__*/ _createFunction(
+	function toLocalDateTime(
+		date: Date,
+		timeZone: string,
+	) {
+		try {
+			return localDateTimeInZone(date, createZoneFormat(timeZone));
+		}
+		catch (error) {
+			return error as Error;
+		}
+	},
+	{
+		singleNames: [
+			{
+				name: 'date',
+				type: _Date
+			},
+			{
+				name: 'timeZone',
+				type: _Text
+			},
+		]
+	}
+);
+export const toDate = /*#__PURE__*/ _createFunction(
+	function toDate(
+		dateTime: LocalDateTime,
+		timeZone: string,
+	) {
+		if (!isExistingLocalDateTime(dateTime)) {
+			return new Error('No such date');
+		}
+		let format: Intl.DateTimeFormat;
+		try {
+			format = createZoneFormat(timeZone);
+		}
+		catch (error) {
+			return error as Error;
+		}
+		const wanted = utcTimeOf(dateTime);
+		const offsetAt = (time: number) => utcTimeOf(localDateTimeInZone(new Date(time), format)) - time;
+		// Die Abstände zu UTC vor und nach einer möglichen Zeitumstellung.
+		const offsetBefore = offsetAt(wanted - 86400000);
+		const offsetAfter = offsetAt(wanted + 86400000);
+		const matches = [wanted - offsetBefore, wanted - offsetAfter]
+			.filter(time => time + offsetAt(time) === wanted);
+		// Doppelte Uhrzeit: die erste. Fehlende Uhrzeit (kein Treffer): um die Lücke nach vorne.
+		const result = new Date(matches.length
+			? Math.min(...matches)
+			: wanted - offsetBefore);
+		return Number.isNaN(result.getTime())
+			? new Error('Date out of range')
+			: result;
+	},
+	{
+		singleNames: [
+			{
+				name: 'dateTime',
+				type: LocalDateTime
+			},
+			{
+				name: 'timeZone',
+				type: _Text
+			},
+		]
+	}
 );
 export const toIsoDateText = /*#__PURE__*/ _createFunction(
 	function toIsoDateText(
@@ -4168,6 +4702,11 @@ class StreamClass<T> {
 	lastValue: T | null = null;
 	lastProcessId?: number;
 	completed: boolean = false;
+	/**
+	 * Steckt hinter diesem Stream Arbeit der Runtime (Timer, Anfrage), endet er mit seinem letzten Abonnenten, und die
+	 * Arbeit mit ihm. Ein abgeleiteter Stream übernimmt das von seinen Quellen. Was nur aus createStream kommt, bleibt.
+	 */
+	stopsWithoutListeners: boolean = false;
 	listeners: Listener<T>[] = [];
 	onCompletedListeners: (() => void)[] = [];
 
@@ -4217,6 +4756,9 @@ class StreamClass<T> {
 				throw new Error('Can not unsubscribe listener, because listener was not subscribed.');
 			}
 			this.listeners.splice(index, 1);
+			if (this.stopsWithoutListeners && !this.listeners.length) {
+				this.complete();
+			}
 		};
 	}
 	complete(): void {
@@ -4264,6 +4806,32 @@ function _completed$<T>(value: T): StreamClass<T> {
 	return $;
 }
 
+//#region timer
+
+/**
+ * Ruft callback nach delayMs auf, mit repeats nach jedem weiteren delayMs wieder. Liefert die Funktion, die den Timer löscht.
+ */
+export type TimerStarter = (delayMs: number, repeats: boolean, callback: () => void) => () => void;
+
+/** Die Operationen des Typs Clock der core-lib. */
+interface ClockService {
+	currentDate: () => Date;
+	currentTimeZone: () => string;
+	startTimer: TimerStarter;
+}
+
+// Als Funktionsdeklaration, weil systemClock sie schon beim Laden braucht.
+function startRealTimer(delayMs: number, repeats: boolean, callback: () => void): () => void {
+	if (repeats) {
+		const intervalId = setInterval(callback, delayMs);
+		return () => clearInterval(intervalId);
+	}
+	const timeoutId = setTimeout(callback, delayMs);
+	return () => clearTimeout(timeoutId);
+}
+
+//#endregion timer
+
 type HttpResponseType =
 	| 'blob'
 	| 'text'
@@ -4283,11 +4851,12 @@ function httpRequest$(
 ): StreamClass<undefined | string | Blob | Error> {
 	const abortController = new AbortController();
 	const response$ = _create$<undefined | string | Blob | Error>(undefined);
-	const timeoutId = setTimeout(() => {
+	response$.stopsWithoutListeners = true;
+	const stopTimeout = startRealTimer(timeoutMs, false, () => {
 		abortController.abort(new Error(`Timeout after ${timeoutMs} ms`));
-	}, timeoutMs);
+	});
 	response$.onCompleted(() => {
-		clearTimeout(timeoutId);
+		stopTimeout();
 		abortController.abort();
 	});
 	fetch(url, {
@@ -4315,10 +4884,11 @@ function httpRequest$(
 		}
 	}).then(responseText => {
 		processId++;
-		response$.push(responseText, processId);
+		response$.forward(responseText);
 	}).catch(error => {
+		// Auch der Abbruch durch complete kommt hier an, der Stream ist dann schon beendet.
 		processId++;
-		response$.push(error, processId);
+		response$.forward(error);
 	}).finally(() => {
 		response$.complete();
 	});
@@ -4329,16 +4899,15 @@ function httpRequest$(
  * Startwert undefined (Empty), nach delayMs einmal value, dann beendet. Wird der Stream vorher
  * beendet, wird der Timeout gelöscht und nichts mehr gepusht.
  */
-function _delay$<T>(delayMs: number, value: T): StreamClass<T | undefined> {
+function _delay$<T>(delayMs: number, value: T, clock: ClockService): StreamClass<T | undefined> {
 	const delayed$ = _create$<T | undefined>(undefined);
-	const timeoutId = setTimeout(() => {
+	delayed$.stopsWithoutListeners = true;
+	const stopTimeout = clock.startTimer(delayMs, false, () => {
 		processId++;
 		delayed$.push(value, processId);
 		delayed$.complete();
-	}, delayMs);
-	delayed$.onCompleted(() => {
-		clearTimeout(timeoutId);
 	});
+	delayed$.onCompleted(stopTimeout);
 	return delayed$;
 }
 
@@ -4346,23 +4915,22 @@ function _delay$<T>(delayMs: number, value: T): StreamClass<T | undefined> {
  * Startwert 0, nach jedem Intervall von delayMs die Anzahl der vergangenen Intervalle. Mit count
  * nach count Intervallen beendet, bei 0 sofort. Beendet wird das Intervall gelöscht.
  */
-function _interval$(delayMs: number, count?: RuntimeInteger): StreamClass<number> {
+function _interval$(delayMs: number, count: RuntimeInteger | undefined, clock: ClockService): StreamClass<number> {
 	const interval$ = _create$(0);
+	interval$.stopsWithoutListeners = true;
 	if (count === 0) {
 		interval$.complete();
 		return interval$;
 	}
-	const intervalId = setInterval(() => {
+	const stopInterval = clock.startTimer(delayMs, true, () => {
 		processId++;
 		const elapsed = interval$.lastValue! + 1;
 		interval$.push(elapsed, processId);
 		if (elapsed === count) {
 			interval$.complete();
 		}
-	}, delayMs);
-	interval$.onCompleted(() => {
-		clearInterval(intervalId);
 	});
+	interval$.onCompleted(stopInterval);
 	return interval$;
 }
 
@@ -4401,6 +4969,7 @@ function _map$<TSource, TTarget>(
 			return mapped$.lastValue as TTarget;
 		},
 	);
+	mapped$.stopsWithoutListeners = source$.stopsWithoutListeners;
 	const unsubscribe = source$.subscribe(() => {
 		mapped$.getValue();
 	});
@@ -4444,6 +5013,7 @@ function _combine$<T>(
 			return combined$.lastValue as T[] | undefined;
 		},
 	);
+	combined$.stopsWithoutListeners = source$s.some(source$ => source$.stopsWithoutListeners);
 	const unsubscribes = source$s.map(source$ =>
 		source$.subscribe(() => {
 			combined$.getValue();
@@ -4471,6 +5041,7 @@ function _combine$<T>(
 function _take$<T>(source$: StreamClass<T>, count: RuntimeInteger): StreamClass<T> {
 	let counter = 0;
 	const mapped$ = _create$<T>(source$.lastValue!);
+	mapped$.stopsWithoutListeners = source$.stopsWithoutListeners;
 	const unsubscribe = source$.subscribe(
 		(value) => {
 			mapped$.forward(value);
@@ -4519,6 +5090,7 @@ function flatMerge$<T>(source$$: StreamClass<StreamClass<T>>): StreamClass<T> {
 			return flat$.lastValue as T;
 		},
 	);
+	flat$.stopsWithoutListeners = source$$.stopsWithoutListeners;
 	// flat ist complete, wenn outerSource und alle innerSources complete sind
 	const completeIfDone = () => {
 		if (source$$.completed && !activeInners.size) {
@@ -4570,12 +5142,15 @@ function flatSwitch$<T>(source$$: StreamClass<StreamClass<T>>): StreamClass<T> {
 			return flat$.lastValue as T;
 		},
 	);
+	flat$.stopsWithoutListeners = source$$.stopsWithoutListeners;
 	source$$.subscribe(inner$ => {
-		unsubscribeInner?.();
+		const unsubscribePrevious = unsubscribeInner;
 		unsubscribeInner = undefined;
 		const unsubscribe = inner$.subscribe(() => {
 			flat$.getValue();
 		});
+		// Erst nach dem Abonnieren: Liefert transform$ denselben Stream erneut, verlöre er sonst kurz den letzten Abonnenten.
+		unsubscribePrevious?.();
 		if (flat$.completed) {
 			// Der erste Wert von inner$ hat ihn beendet.
 			unsubscribe();
@@ -4704,74 +5279,6 @@ export const completed$ = /*#__PURE__*/ _createFunction(
 		]
 	}
 );
-export const httpTextRequest$ = /*#__PURE__*/ _createFunction(
-	function httpTextRequest$(
-		url: string,
-		method: string,
-		timeoutMs: number,
-		headers: { [key: string]: string; } | undefined,
-		body: any,
-	) {
-		return httpRequest$(url, method, timeoutMs, headers, body, 'text');
-	},
-	{
-		singleNames: [
-			{
-				name: 'url',
-				type: _Text
-			},
-			{
-				name: 'method',
-				type: _Text
-			},
-			{
-				name: 'timeoutMs',
-				type: Float
-			},
-			{
-				name: 'headers',
-				type: /*#__PURE__*/ optionalType(/*#__PURE__*/ Dictionary(_Text))
-			},
-			{
-				name: 'body',
-			},
-		]
-	}
-);
-export const httpBlobRequest$ = /*#__PURE__*/ _createFunction(
-	function httpBlobRequest$(
-		url: string,
-		method: string,
-		timeoutMs: number,
-		headers: { [key: string]: string; } | undefined,
-		body: any,
-	) {
-		return httpRequest$(url, method, timeoutMs, headers, body, 'blob');
-	},
-	{
-		singleNames: [
-			{
-				name: 'url',
-				type: _Text
-			},
-			{
-				name: 'method',
-				type: _Text
-			},
-			{
-				name: 'timeoutMs',
-				type: Float
-			},
-			{
-				name: 'headers',
-				type: /*#__PURE__*/ optionalType(/*#__PURE__*/ Dictionary(_Text))
-			},
-			{
-				name: 'body',
-			},
-		]
-	}
-);
 export const interval$ = /*#__PURE__*/ _createFunction(
 	_interval$,
 	{
@@ -4783,6 +5290,10 @@ export const interval$ = /*#__PURE__*/ _createFunction(
 			{
 				name: 'count',
 				type: /*#__PURE__*/ optionalType(Integer)
+			},
+			{
+				name: 'clock',
+				type: Clock
 			},
 		]
 	}
@@ -4797,6 +5308,10 @@ export const delay$ = /*#__PURE__*/ _createFunction(
 			},
 			{
 				name: 'value',
+			},
+			{
+				name: 'clock',
+				type: Clock
 			},
 		]
 	}
@@ -4924,14 +5439,6 @@ export const takeUntil$ = /*#__PURE__*/ _createFunction(
 //#endregion transform
 //#endregion Stream
 //#region Utility
-export const log = /*#__PURE__*/ _createFunction(
-	function log(...args: any[]) {
-		console.log(...args);
-	},
-	{
-		rest: { name: 'args' }
-	}
-);
 export const repeat = /*#__PURE__*/ _createFunction(
 	function repeat(
 		count: RuntimeInteger,

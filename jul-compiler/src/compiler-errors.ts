@@ -290,6 +290,15 @@ export enum ErrorCode {
 	 */
 	testFileImportedOutsideTests = 3150,
 	/**
+	 * Die importierte Datei tut auf oberster Ebene etwas, das nicht beweisbar rein ist. Das geschähe beim
+	 * Import, ohne dass der Importeur es sieht. Effekte stehen nur in Dateien, die niemand importiert.
+	 */
+	impureFileImported = 3151,
+	/** Die echte Implementierung eines Service außerhalb des Einstiegs. */
+	entryOnlyBuiltin = 3152,
+	/** native mit isEnvironment außerhalb der core-lib. */
+	environmentMarkerOutsideCoreLib = 3153,
+	/**
 	 * `null` in einer Typannotation einer importierten TS-Datei. Das Leere ist in JUL `undefined`, ein
 	 * JS-`null` erfüllt `Empty` nicht - der Typ würde etwas zusichern, das die Laufzeit nicht einhält.
 	 */
@@ -615,6 +624,9 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.dynamicImportNotAllowed]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.unsupportedImportPosition]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.testFileImportedOutsideTests]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.impureFileImported]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.entryOnlyBuiltin]: { type: 'semantic', severity: 'error' },
+	[ErrorCode.environmentMarkerOutsideCoreLib]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.nullNotAllowedInTypeScriptType]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.importTypeMismatch]: { type: 'semantic', severity: 'error' },
 	[ErrorCode.importCycle]: { type: 'semantic', severity: 'error', blocksBuild: true },

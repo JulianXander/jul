@@ -16,6 +16,12 @@ import { CompileTimeAliasType, CompileTimeFunctionType, CompileTimeType, forEach
  * mit (CompileTimeFunctionType.literalResult, TypeDeclaration.result,
  * CompileTimeAliasType.symbolResult).
  */
+/**
+ * Wie ein Name auf die Umgebung zugreift: selbst, oder bei einem importierten Modul (`x = import(…)`) über die
+ * genannten Felder.
+ */
+export type EnvironmentAccess = 'self' | ReadonlyMap<string, EnvironmentAccess>;
+
 export interface CheckResult {
 	/**
 	 * Laufende Nummer je Prüflauf, für Schlüssel wie das Interning von CompileTimeAliasType.
@@ -59,6 +65,15 @@ export interface CheckResult {
 	 */
 	readonly errors: CompilerError[];
 	/**
+	 * Der erste Ausdruck auf oberster Ebene, der nicht beweisbar rein ist. Eine solche Datei darf niemand
+	 * importieren. Gesetzt am Ende des Checks.
+	 */
+	loadEffect: PositionedExpression | undefined;
+	/** Die Namen der Datei, deren Verwendung auf die Umgebung zugreift. Das darf nur der Einstieg. */
+	readonly environmentSymbols: Map<SymbolDefinition, EnvironmentAccess>;
+	/** Die erste Verwendung eines solchen Namens in dieser Datei. */
+	entryOnlyUse: { reference: PositionedExpression; name: string; } | undefined;
+	/**
 	 * Nur mit verifyNodeOwnership: die obersten Ausdrücke der Datei, gegen die jeder Zugriff prüft.
 	 */
 	readonly roots: Set<PositionedExpression> | undefined;
@@ -97,6 +112,9 @@ export function createCheckResult(file: ParsedFile): CheckResult {
 		functionRefs: createTable(symbolCount, undefined),
 		symbolUses: createTable<SymbolUse>(symbolCount, 'none'),
 		coverageBeforeBranch: new Map(),
+		loadEffect: undefined,
+		environmentSymbols: new Map(),
+		entryOnlyUse: undefined,
 		errors: [...file.syntax.errors, ...file.loadErrors ?? []],
 		roots: verifyNodeOwnership
 			? new Set<PositionedExpression>(file.syntax.expressions)

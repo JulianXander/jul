@@ -1,3 +1,4 @@
+log = systemLog/write
 myFunction = (a b) => log(a b)
 
 # 1. Argumente direkt übergeben

@@ -9,6 +9,11 @@ export function half(value: number): number {
 }
 
 /** @pure */
+export function cTextLength(text: string): bigint {
+	return BigInt(new TextEncoder().encode(text).length);
+}
+
+/** @pure */
 export function startsWith(text: string, prefix: string): boolean {
 	return text.startsWith(prefix);
 }

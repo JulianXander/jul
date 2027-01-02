@@ -8,7 +8,6 @@
 	-unknown-meldungen zeigen die schranken, außer sie passen schon zueinander, dann die namen (upperBoundsFit). am aufruf steht so weiter kind: Not(Never) statt des geschriebenen typs
 	-eine union als quelle wiederholt gleiche detailzeilen in der meldung („Can not assign 0 to GreaterInteger(0).“ zweimal in and-with-placeholder-in-signature-is-not-resolved, ebenso range-unknown-start-is-no-strict-lower-bound)
 	-ein zugriff auf eine typ-eigenschaft als wert hat den typ Any statt Type: And(Or(1 2) TypeOf(p)/ReturnType) in einer signatur meldet fälschlich JUL5010 („Can not prove that [TypeOf(Or(1 2)) Any] is assignable to (...ChoiceTypes: List(Type))“)
--addDate kann über den bereich von Date hinausrechnen (addDate(currentDate() 1000000)): das ergebnis ist ein ungültiges datum, und toIsoDateText wirft darauf einen RangeError. entscheiden, ob addDate Or(Date Error) liefert
 -berechneter wert als branch-kopf: [a.multiply(2)] => 0 [a.multiply(3)] => 1 meldet den zweiten zweig und den rest fälschlich als unerreichbar (JUL5152). readValueAsType liest einen bedingten typ (conditional) als ganze menge statt als einen unbekannten wert. das erzeugte js stimmt
 -gebundene und freie parameter-referenzen (docs/entscheidungen.md, Gebundene und freie Parameter-Referenzen), offen:
 	-typfunktionen mit einem funktionstyp als wert (MapElements, bedingte rückgabetypen) rufen den callback beim auswerten auf, statt ihn zu traversieren. prüfen, ob dort immer geöffnet wird (die prüfung auf lose referenzen schlägt in suite und yugioh nicht an)
@@ -192,12 +191,13 @@
 -ein abgeleiteter stream, der vor seiner quelle endet, bleibt in deren liste onCompletedListeners stehen, bis die quelle
 	endet. bei einer langlebigen quelle mit vielen kurzlebigen ableitungen wächst der speicher (runtime.ts und runtime.c)
 -lebensdauer-analyse für streams umsetzen, schritte in docs/stream-lifetimes.md (Umsetzung)
--httpRequest$: complete auf einen laufenden request bricht fetch ab, der catch-zweig pusht dann den
-	AbortError auf den schon beendeten stream, push wirft "Can not push to completed stream." als
-	unbehandelte rejection. erst roter test
--yugioh (eigenes repo), game-logic.jul: interval$(2000f).take$(1).map$(…) startet bei jeder
-	aufgelösten kette einen timer, der nach dem ersten wert ohne listener für immer weitertickt.
-	take$ meldet sich nur ab, beendet die quelle nicht
+-JUL2800 meldet ein interval$, das nur in einen zurückgegebenen abgeleiteten stream fließt (poll in
+	jul-examples/concurrency, interval$(…).take$(1)). der timer endet dort inzwischen mit dem letzten abonnenten. die
+	analyse müsste wissen, welcher stream das tut, der typ sagt es nicht
+-state$.flatSwitchMap$(request) als innerer stream eines flatSwitchMap$: beim wechsel läuft der request weiter, weil state$ aus
+	createStream kommt (stopsWithoutListeners übernimmt nur die quelle, nicht die inneren streams)
+?operatoren für nebenläufigkeit, die fehlen: der reihe nach (concatMap$), wer zuerst liefert (race$)
+-generator in native-streams.ts um timer erweitern, abbruch ohne abonnenten prüft bisher nur native-programs/streams.jul
 -jul-homepage/docs nachziehen: timeout bei httpTextRequest$/httpBlobRequest$, takeUntil$,
 	FiniteStream, delay$. JUL2800, JUL2900, JUL2901 und #ignore stehen schon in error-codes.md
 -"irgendeine funktion" lässt sich nicht als typ schreiben: [() :> Any] ist bei eingang Any ein fehler (JUL5159), weil
@@ -398,3 +398,8 @@
 	erwartet ist und das literal mit '=' passen würde: "meintest du '='?"
 -early return (branching als anweisung, der rest ist der default), offene punkte:
 	-refactoring "letzten arm als rest schreiben" im language server, ohne diagnose
+
+-services (docs/entscheidungen.md, Services als explizite Parameter), offen:
+	-datum nativ: es gibt kein Date, currentDate und currentTimeZone der systemClock brechen dort beim aufruf ab, createTestClock, createTestLog und createTestHttp gibt es nativ nicht, systemHttp auch nicht
+	-maxInteger(values.length() 1) beweist kein PositiveInteger, yugioh verzweigt dafür vor drawRandomInteger über die liste
+	-yugioh: die oberfläche im browser von hand durchklicken (Browser-service statt direkter DOM-importe)

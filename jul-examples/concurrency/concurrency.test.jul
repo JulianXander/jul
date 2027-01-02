@@ -1,0 +1,141 @@
+(debouncedSearch latestSearch everyClick loadBoth withDeadline poll shareResult) = import(§./concurrency.jul§)
+
+# Sammelt, was passiert ist, in seiner Reihenfolge.
+createRecorder = () =>
+	(value$ push) = createStream(Or([] List(Text)) initialValue = [])
+	[
+		entries$ = value$
+		record = (entry: Text) => push([...value$.getCurrentValue() entry])
+	]
+
+# Ein Netz, das nach 100 ms mit der Adresse antwortet. Protokolliert, ob eine Anfrage gestartet und ihre Antwort
+# verarbeitet wurde.
+createHttp = (record: (entry: Text) ~> [] clock: Clock) =>
+	[
+		textRequest$ = (url: Text) =>
+			record(§start §(url)§)
+			delay$(delayMs = 100f url clock).map$(
+				(response) =>
+					response ?
+						[Text] =>
+							record(§done §(response)§)
+							response
+						() => []
+			)
+		blobRequest$ = (url: Text) => completed$(error(§nicht nachgestellt§))
+	]
+
+test(
+	§Debounce: nur die letzte Eingabe löst einen Request aus§
+	() =>
+		(entries$ record) = createRecorder()
+		(clock advanceTime) = createTestClock()
+		(query$ = value$ setQuery = push) = createStream(Text §a§)
+		results$ = debouncedSearch(query$ createHttp(record clock) clock)
+		advanceTime(100f)
+		setQuery(§ab§)
+		advanceTime(1000f)
+		assert(§Ergebnis§ equal(results$.getCurrentValue() §ab§))
+		assert(§Anfragen§ equal(entries$.getCurrentValue() [§start ab§ §done ab§]))
+		complete(entries$)
+		complete(query$)
+)
+
+test(
+	§Neueste Suche: die überholte wird abgebrochen§
+	() =>
+		(entries$ record) = createRecorder()
+		(clock advanceTime) = createTestClock()
+		(query$ = value$ setQuery = push) = createStream(Text §a§)
+		results$ = latestSearch(query$ createHttp(record clock))
+		advanceTime(50f)
+		setQuery(§ab§)
+		advanceTime(1000f)
+		assert(§Ergebnis§ equal(results$.getCurrentValue() §ab§))
+		assert(§Anfragen§ equal(entries$.getCurrentValue() [§start a§ §start ab§ §done ab§]))
+		complete(entries$)
+		complete(query$)
+)
+
+test(
+	§Jeder Klick läuft zu Ende§
+	() =>
+		(entries$ record) = createRecorder()
+		(clock advanceTime) = createTestClock()
+		(click$ = value$ click = push) = createStream(Text §one§)
+		_ = everyClick(click$ createHttp(record clock))
+		advanceTime(50f)
+		click(§two§)
+		advanceTime(1000f)
+		assert(§Anfragen§ equal(entries$.getCurrentValue() [§start one§ §start two§ §done one§ §done two§]))
+		complete(entries$)
+		complete(click$)
+)
+
+test(
+	§Gleichzeitig laden: beide Antworten nach einer Wartezeit§
+	() =>
+		(entries$ record) = createRecorder()
+		(clock advanceTime) = createTestClock()
+		both$ = loadBoth(createHttp(record clock))
+		advanceTime(100f)
+		assert(§beide§ equal(both$.getCurrentValue() [§user§ §settings§]))
+		complete(entries$)
+)
+
+test(
+	§Frist: danach startet nichts mehr und nichts wird verarbeitet§
+	() =>
+		(entries$ record) = createRecorder()
+		(clock advanceTime) = createTestClock()
+		slowHttp = [
+			textRequest$ = (url: Text) =>
+				record(§start §(url)§)
+				delay$(delayMs = 400f url clock).map$(
+					(response) =>
+						response ?
+							[Text] =>
+								record(§done §(response)§)
+								response
+							() => []
+				)
+			blobRequest$ = (url: Text) => completed$(error(§nicht nachgestellt§))
+		]
+		_ = withDeadline(slowHttp clock)
+		advanceTime(2000f)
+		assert(§Anfragen§ equal(entries$.getCurrentValue() [§start first§ §done first§ §start second§]))
+		complete(entries$)
+)
+
+test(
+	§Polling: nach dem Beenden tickt nichts mehr§
+	() =>
+		(entries$ record) = createRecorder()
+		(clock advanceTime) = createTestClock()
+		(ticks$ = value$ tick = push) = createStream(Integer initialValue = 0)
+		results$ = poll(
+			() => tick(ticks$.getCurrentValue().add(1))
+			createHttp(record clock)
+			clock
+		)
+		advanceTime(2500f)
+		complete(results$)
+		advanceTime(5000f)
+		# einmal beim Start mit 0, dann je Intervall
+		assert(§Start und zwei Intervalle§ equal(ticks$.getCurrentValue() 3))
+		complete(entries$)
+		complete(ticks$)
+)
+
+test(
+	§Geteilte Anfrage: ein Abbrecher stört den anderen nicht§
+	() =>
+		(entries$ record) = createRecorder()
+		(clock advanceTime) = createTestClock()
+		shared = shareResult(createHttp(record clock))
+		complete(shared/first$)
+		advanceTime(200f)
+		assert(§zweiter§ equal(shared/second$.getCurrentValue() §shared§))
+		assert(§eine Anfrage§ equal(entries$.getCurrentValue() [§start shared§ §done shared§]))
+		complete(entries$)
+)

@@ -93,6 +93,7 @@ An dieser Stelle wurde ein bestimmtes Zeichen erwartet, gefunden wurde ein ander
 Die Datei endet, während der Compiler noch auf etwas wartet — zum Beispiel auf eine schließende Klammer oder ein abschließendes `§`.
 
 ```jul
+log = systemLog/write
 log(§Hallo Welt§
 ```
 
@@ -115,6 +116,7 @@ Ein Name muss mit einem Buchstaben beginnen und darf danach Buchstaben und Ziffe
 Nach dem `/` eines Indexzugriffs wurde eine Zahl ab 1 erwartet. JUL zählt Elemente ab 1, `0` ist deshalb kein gültiger Index.
 
 ```jul
+log = systemLog/write
 werte = [10 20 30]
 log(werte/1)
 ```
@@ -174,6 +176,7 @@ Rest beginnt, markiert ist der Rest bis zum Zeilenende. Häufig stehen zwei Ausd
 (`x = 1 2`), oder eine nicht geschlossene Klammer zieht ihren Inhalt über mehrere Zeilen.
 
 ```jul
+log = systemLog/write
 x = 4 ?
 	[4] =>
 		log(
@@ -669,6 +672,7 @@ Der Compiler konnte die Datei nicht bis zum Ende verarbeiten. Der gemeldete Ort 
 Nach dem `/` einer verschachtelten Referenz fehlt der Name oder Index.
 
 ```jul
+log = systemLog/write
 person = [name = §Ada§]
 log(person/)
 ```
@@ -1381,7 +1385,7 @@ seconds$ = interval$(delayMs = 1000f)   # Warnung
 show(seconds$)
 ```
 
-`take$` und `takeUntil$` beenden nur den Stream, den sie liefern, nicht ihre Quelle:
+Auch ein `interval$`, das nur über eine Ableitung wie `take$` verwendet wird, wird gemeldet:
 
 ```jul
 f = () => interval$(delayMs = 1000f).take$(count = 1) # Warnung am interval$
@@ -1389,7 +1393,7 @@ g = () => interval$(delayMs = 1000f count = 1) # keine Warnung, endet nach einem
 ```
 
 Nicht gemeldet werden Streams, die von selbst enden (`completed$`, `delay$`, `interval$` mit
-`count`, `httpTextRequest$`, `httpBlobRequest$`), Streams, die als Parameter hereinkommen, und Ableitungen einer Quelle, die
+`count`, `textRequest$` und `blobRequest$` eines `Http`), Streams, die als Parameter hereinkommen, und Ableitungen einer Quelle, die
 schon gemeldet ist.
 
 Soll ein Stream so lange leben wie die App, wird die Warnung abgeschaltet:
@@ -1477,6 +1481,7 @@ Ein Branching als Anweisung beendet die Funktion, in der es steht, wenn ein Zwei
 oberster Ebene einer Datei gibt es keine solche Funktion.
 
 ```jul
+log = systemLog/write
 value = 0
 value ?
 	[0] => log(§null§)
@@ -1485,6 +1490,7 @@ value ?
 Richtig ist:
 
 ```jul
+log = systemLog/write
 value = 0
 _ = value ?
 	[0] => log(§null§)
@@ -1499,6 +1505,7 @@ Eine Anweisung ist ein Ausdruck, dessen Wert niemand benutzt. Ihr Typ muss `[]` 
 alle Ausdrücke eines Funktionsrumpfs außer dem letzten und alle Ausdrücke auf oberster Ebene einer Datei.
 
 ```jul
+log = systemLog/write
 save = (value: Integer) :> Or([] Error) =>
 	value ?
 		[0] => error(§Nichts zu speichern§)
@@ -1621,6 +1628,59 @@ Eine `*.test.jul`-Datei lässt sich nur aus einer anderen `*.test.jul`-Datei imp
 ```jul
 # main.jul
 hilfen = import(§./hilfen.test.jul§)    # Fehler
+```
+
+### JUL3151 — Importierte Datei tut beim Laden etwas {#jul3151}
+
+`semantic` · `error` · `other.jul cannot be imported: line 2 does something impure when the file is loaded. Move it into a function.`
+
+Eine importierte Datei darf auf oberster Ebene nur Dinge tun, die beweisbar rein sind. Was etwas ausgibt, einen Stream anlegt oder die Umgebung liest,
+steht in einer Funktion. Die Einstiegsdatei, die niemand importiert, darf das auch auf oberster Ebene.
+
+```jul
+# other.jul
+(count$) = createStream(Integer 0)                  # Fehler beim Import
+createCounter = () => createStream(Integer 0)       # ok
+```
+
+### JUL3152 — Zugriff auf die Umgebung außerhalb des Einstiegs {#jul3152}
+
+`semantic` · `error` · `'systemClock' accesses the environment and can only be used in the entry file. A test passes its own implementation.`
+
+Nur die Einstiegsdatei darf auf die Umgebung zugreifen. Das betrifft:
+- `systemClock`, `systemLog`, `systemHttp`, `systemRandom` und `runJs`
+- ein `native`, dessen Typ eine unreine Funktion (`~>`) ist, enthält oder liefert
+- eine Funktion aus einer TypeScript-Datei ohne `@pure`
+
+Eine Datei, die so etwas verwendet, auch in einer Funktion, kann niemand importieren, und in einer Testdatei ist es ein Fehler. Alles andere
+bekommt den Wert als Parameter. Eine Datei, die ein solches `native` nur definiert, darf importiert werden.
+
+```jul
+# page.jul
+loadPage = (clock: Clock) => delay$(1000f §Ada§ clock)
+
+# main.jul
+(loadPage) = import(§./page.jul§)
+page$ = loadPage(systemClock)
+
+# page.test.jul
+(loadPage) = import(§./page.jul§)
+test(
+	§lädt nach einer Sekunde§
+	() =>
+		(clock advanceTime) = createTestClock()
+		page$ = loadPage(clock)
+		advanceTime(1000f)
+		assert(§Name§ equal(page$.getCurrentValue() §Ada§))
+)
+```
+
+### JUL3153 — isEnvironment außerhalb der core-lib {#jul3153}
+
+`semantic` · `error` · `'isEnvironment' is only allowed in the core library.`
+
+```jul
+a = native(Integer isEnvironment = true)   # Fehler
 ```
 
 ### JUL3160 — null in TypeScript-Typ {#jul3160}
@@ -1792,6 +1852,7 @@ Das Programm verwendet etwas, das es für native Ziele noch nicht gibt. Die Meld
 `jul`, nicht im Editor und nicht bei `jul check`. Code, den das Programm nicht erreicht, wird nicht gemeldet.
 
 ```jul
+log = systemLog/write
 name = toLowerCase(§JUL§)    # Fehler beim Bauen für platform: linux/arm64
 log(name)
 ```
@@ -1857,6 +1918,7 @@ Der Name ist weder im Code noch in der Standardbibliothek zu finden. Häufig ein
 Definitionen gelten ab ihrer Zeile. Eine Referenz weiter oben findet den Namen nicht.
 
 ```jul
+log = systemLog/write
 log(x)
 x = 1
 ```
@@ -1895,6 +1957,7 @@ darin werden deshalb gemeldet:
 
 ```jul
 (a b) = import(§./lib.jul§)   # b wird nie benutzt
+log = systemLog/write
 log(a)
 ```
 
@@ -1905,6 +1968,7 @@ log(a)
 `_` bindet nichts. Ein Wert, der an `_` geht, lässt sich danach nicht lesen.
 
 ```jul
+log = systemLog/write
 f = () =>
 	_ = log(§start§)
 	_
@@ -1918,6 +1982,7 @@ f = () =>
 Funktion.
 
 ```jul
+log = systemLog/write
 f = () =>
 	_ = log(§ende§)
 ```
@@ -1925,6 +1990,7 @@ f = () =>
 Richtig ist:
 
 ```jul
+log = systemLog/write
 f = () =>
 	log(§ende§)
 ```
@@ -2061,6 +2127,7 @@ kann es deshalb schiefgehen. Geprüft werden Definitionen mit TypeGuard, Argumen
 Die Meldung nennt den Typ des Werts und das Ziel.
 
 ```jul
+log = systemLog/write
 f = (a: Any) :> Text => a        # Fehler: Any lässt sich nicht an Text beweisen
 g = (t: Text) => t
 h = (a: Any) => g(a)             # Fehler
@@ -2155,6 +2222,7 @@ Der tatsächliche Rückgabetyp der Funktion erfüllt den deklarierten nicht.
 Ein Function Literal ist mit `->` (rein) deklariert, aber sein Rumpf ruft nachweislich etwas Unreines auf.
 
 ```jul
+log = systemLog/write
 f = () -> Empty => log(§Hallo§)
 ```
 

@@ -4,7 +4,7 @@ import type { IrExpression, IrField, IrFunction, IrListElement, IrRuntimeParamet
 import { hasNoEffect, withoutConversions } from '../../lowering/ir-util.js';
 import { getHeadTypes, getKnownCallee, getResultType, getFixedArgumentTypes } from '../../lowering/value-types.js';
 import type { CompileTimeType } from '../../syntax-tree.js';
-import { builtins, integerOrderToC, typeArgumentIndexes } from './c-builtins.js';
+import { builtins, builtinValues, integerOrderToC, typeArgumentIndexes } from './c-builtins.js';
 import { AlreadyReportedError, UnsupportedError } from './unsupported.js';
 import {
 	canBePartOfText,
@@ -684,8 +684,13 @@ function expressionToC(expression: IrExpression, body: Body, block: Block): CVal
 			}
 			return convertTo(value, target);
 		}
-		case 'builtin':
-			return builtinFunctionToC(expression.name, expression.type, program);
+		case 'builtin': {
+			const value = builtinValues[expression.name];
+			// Ein Wert entsteht bei jeder Verwendung neu, die Variable gibt ihn wieder frei.
+			return value
+				? addResult(value, program, block)
+				: builtinFunctionToC(expression.name, expression.type, program);
+		}
 		case 'call':
 			return callToC(expression, body, block);
 		case 'and':
