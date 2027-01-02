@@ -204,8 +204,6 @@
 -JUL2800 meldet ein interval$, das nur in einen zurückgegebenen abgeleiteten stream fließt (poll in
 	jul-examples/concurrency, interval$(…).take$(1)). der timer endet dort inzwischen mit dem letzten abonnenten. die
 	analyse müsste wissen, welcher stream das tut, der typ sagt es nicht
--state$.flatSwitchMap$(request) als innerer stream eines flatSwitchMap$: beim wechsel läuft der request weiter, weil state$ aus
-	createStream kommt (stopsWithoutListeners übernimmt nur die quelle, nicht die inneren streams)
 ?operatoren für nebenläufigkeit, die fehlen: der reihe nach (concatMap$), wer zuerst liefert (race$)
 -generator in native-streams.ts um timer erweitern, abbruch ohne abonnenten prüft bisher nur native-programs/streams.jul
 -jul-homepage/docs nachziehen: timeout bei httpTextRequest$/httpBlobRequest$, takeUntil$,

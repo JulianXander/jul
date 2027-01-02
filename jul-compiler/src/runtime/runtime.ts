@@ -4749,10 +4749,15 @@ class StreamClass<T> {
 	lastProcessId?: number;
 	completed: boolean = false;
 	/**
-	 * Steckt hinter diesem Stream Arbeit der Runtime (Timer, Anfrage), endet er mit seinem letzten Abonnenten, und die
-	 * Arbeit mit ihm. Ein abgeleiteter Stream übernimmt das von seinen Quellen. Was nur aus createStream kommt, bleibt.
+	 * Steckt hinter diesem Stream Arbeit der Runtime (Timer, Anfrage)? Mit 'running' endet er mit seinem letzten Abonnenten, und die
+	 * Arbeit mit ihm. 'possible': Innere Streams können sie noch mitbringen. Ein abgeleiteter Stream übernimmt das von seinen Quellen,
+	 * siehe listenTo. Was nur aus createStream kommt, bleibt.
 	 */
-	stopsWithoutListeners: boolean = false;
+	runtimeWork: 'none' | 'possible' | 'running' = 'none';
+	/** Wer nie einen Abonnenten hatte, läuft weiter. */
+	lostLastListener: boolean = false;
+	/** Nur bei 'possible': abgeleitete Streams, die 'running' übernehmen, sobald es hier gilt */
+	onRuntimeWork: (() => void)[] | undefined = undefined;
 	listeners: Listener<T>[] = [];
 	onCompletedListeners: (() => void)[] = [];
 
@@ -4802,10 +4807,58 @@ class StreamClass<T> {
 				throw new Error('Can not unsubscribe listener, because listener was not subscribed.');
 			}
 			this.listeners.splice(index, 1);
-			if (this.stopsWithoutListeners && !this.listeners.length) {
-				this.complete();
+			if (!this.listeners.length) {
+				this.lostLastListener = true;
+				this.completeIfAbandoned();
 			}
 		};
+	}
+	/**
+	 * Abonniert eine Quelle dieses abgeleiteten Streams und übernimmt von ihr runtimeWork, auch nachträglich: Hinter einem
+	 * flatSwitchMap$ über einem Zustand steckt erst Arbeit, wenn ein innerer Stream sie mitbringt.
+	 * Gibt einen unsubscribe callback zurück.
+	 */
+	listenTo<TSource>(source$: StreamClass<TSource>, listener: Listener<TSource>, evaluateOnSubscribe: boolean = true): () => void {
+		const unsubscribe = source$.subscribe(listener, evaluateOnSubscribe);
+		if (source$.runtimeWork === 'none' || this.runtimeWork === 'running') {
+			return unsubscribe;
+		}
+		if (source$.runtimeWork === 'running') {
+			this.startRuntimeWork();
+			return unsubscribe;
+		}
+		if (source$.completed) {
+			return unsubscribe;
+		}
+		this.runtimeWork = 'possible';
+		const adopt = () => {
+			this.startRuntimeWork();
+		};
+		(source$.onRuntimeWork ??= []).push(adopt);
+		return () => {
+			const index = source$.onRuntimeWork?.indexOf(adopt) ?? -1;
+			if (index !== -1) {
+				source$.onRuntimeWork!.splice(index, 1);
+			}
+			unsubscribe();
+		};
+	}
+	startRuntimeWork(): void {
+		if (this.runtimeWork === 'running') {
+			return;
+		}
+		this.runtimeWork = 'running';
+		const adopters = this.onRuntimeWork;
+		this.onRuntimeWork = undefined;
+		adopters?.forEach(adopt => {
+			adopt();
+		});
+		this.completeIfAbandoned();
+	}
+	completeIfAbandoned(): void {
+		if (this.runtimeWork === 'running' && this.lostLastListener && !this.listeners.length) {
+			this.complete();
+		}
 	}
 	complete(): void {
 		if (this.completed) {
@@ -4814,6 +4867,7 @@ class StreamClass<T> {
 		this.completed = true;
 		// dispose listeners
 		this.listeners = [];
+		this.onRuntimeWork = undefined;
 		this.onCompletedListeners.forEach(onCompletedListener => {
 			onCompletedListener();
 		});
@@ -4897,7 +4951,7 @@ function httpRequest$(
 ): StreamClass<undefined | HttpResult> {
 	const abortController = new AbortController();
 	const response$ = _create$<undefined | HttpResult>(undefined);
-	response$.stopsWithoutListeners = true;
+	response$.runtimeWork = 'running';
 	// Gemerkt statt am Abbruchgrund erkannt: Beim Lesen der Antwort kommt im Browser eine Kopie des Grunds an.
 	let timedOut = false;
 	const stopTimeout = startRealTimer(timeoutMilliseconds, false, () => {
@@ -4955,7 +5009,7 @@ function getNetworkErrorMessage(error: Error): string {
  */
 function _delay$<T>(delayMilliseconds: number, value: T, clock: ClockService): StreamClass<T | undefined> {
 	const delayed$ = _create$<T | undefined>(undefined);
-	delayed$.stopsWithoutListeners = true;
+	delayed$.runtimeWork = 'running';
 	const stopTimeout = clock.startTimer(delayMilliseconds, false, () => {
 		processId++;
 		delayed$.push(value, processId);
@@ -4971,7 +5025,7 @@ function _delay$<T>(delayMilliseconds: number, value: T, clock: ClockService): S
  */
 function _interval$(delayMilliseconds: number, count: RuntimeInteger | undefined, clock: ClockService): StreamClass<number> {
 	const interval$ = _create$(0);
-	interval$.stopsWithoutListeners = true;
+	interval$.runtimeWork = 'running';
 	if (count === 0) {
 		interval$.complete();
 		return interval$;
@@ -5023,8 +5077,7 @@ function _map$<TSource, TTarget>(
 			return mapped$.lastValue as TTarget;
 		},
 	);
-	mapped$.stopsWithoutListeners = source$.stopsWithoutListeners;
-	const unsubscribe = source$.subscribe(() => {
+	const unsubscribe = mapped$.listenTo(source$, () => {
 		mapped$.getValue();
 	});
 	mapped$.onCompleted(() => {
@@ -5067,9 +5120,8 @@ function _combine$<T>(
 			return combined$.lastValue as T[] | undefined;
 		},
 	);
-	combined$.stopsWithoutListeners = source$s.some(source$ => source$.stopsWithoutListeners);
 	const unsubscribes = source$s.map(source$ =>
-		source$.subscribe(() => {
+		combined$.listenTo(source$, () => {
 			combined$.getValue();
 		}));
 	combined$.onCompleted(() => {
@@ -5095,8 +5147,8 @@ function _combine$<T>(
 function _take$<T>(source$: StreamClass<T>, count: RuntimeInteger): StreamClass<T> {
 	let counter = 0;
 	const mapped$ = _create$<T>(source$.lastValue!);
-	mapped$.stopsWithoutListeners = source$.stopsWithoutListeners;
-	const unsubscribe = source$.subscribe(
+	const unsubscribe = mapped$.listenTo(
+		source$,
 		(value) => {
 			mapped$.forward(value);
 			counter++;
@@ -5144,15 +5196,15 @@ function flatMerge$<T>(source$$: StreamClass<StreamClass<T>>): StreamClass<T> {
 			return flat$.lastValue as T;
 		},
 	);
-	flat$.stopsWithoutListeners = source$$.stopsWithoutListeners;
+	flat$.runtimeWork = 'possible';
 	// flat ist complete, wenn outerSource und alle innerSources complete sind
 	const completeIfDone = () => {
 		if (source$$.completed && !activeInners.size) {
 			flat$.complete();
 		}
 	};
-	source$$.subscribe(inner$ => {
-		const unsubscribe = inner$.subscribe(value => {
+	flat$.listenTo(source$$, inner$ => {
+		const unsubscribe = flat$.listenTo(inner$, value => {
 			flat$.forward(value);
 		});
 		if (inner$.completed) {
@@ -5196,11 +5248,11 @@ function flatSwitch$<T>(source$$: StreamClass<StreamClass<T>>): StreamClass<T> {
 			return flat$.lastValue as T;
 		},
 	);
-	flat$.stopsWithoutListeners = source$$.stopsWithoutListeners;
-	source$$.subscribe(inner$ => {
+	flat$.runtimeWork = 'possible';
+	flat$.listenTo(source$$, inner$ => {
 		const unsubscribePrevious = unsubscribeInner;
 		unsubscribeInner = undefined;
-		const unsubscribe = inner$.subscribe(() => {
+		const unsubscribe = flat$.listenTo(inner$, () => {
 			flat$.getValue();
 		});
 		// Erst nach dem Abonnieren: Liefert transform$ denselben Stream erneut, verlöre er sonst kurz den letzten Abonnenten.

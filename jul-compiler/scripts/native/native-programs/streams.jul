@@ -98,6 +98,22 @@ showPage(2)
 endless$ = interval$(delayMilliseconds = 10f clock = systemClock)
 view$ = endless$.map$((tick) => log(§endlos§ tick))
 complete(view$)
+# Auch ein Zustand, aus dem Anfragen entstehen, gibt sie mit seinem letzten Abonnenten auf.
+(query$ = value$ setQuery = push) = createStream(Text §§)
+search = (name: Text) =>
+	query$.flatSwitchMap$(
+		(query) =>
+			query ?
+				[§§] => completed$([])
+				() => delay$(delayMilliseconds = 20f query clock = systemClock).map$((answer) => log(name answer))
+	)
+searchView$ = search(§ohne Abonnent§).map$((answer) => answer)
+complete(searchView$)
+switchedSearch$ = page$.flatSwitchMap$((page) => search(§Suche §(page)§))
+mergedSearch$ = query$.flatMergeMap$((query) => delay$(delayMilliseconds = 20f query clock = systemClock).map$((answer) => log(§Mischung§ answer)))
+mergedView$ = mergedSearch$.map$((answer) => answer)
+complete(mergedView$)
+setQuery(§a§)
 # Derselbe innere Stream noch einmal: Er verliert seinen Abonnenten nicht.
 shared$ = delay$(delayMilliseconds = 30f §geteilt§ clock = systemClock)
 again$ = page$.flatSwitchMap$((page) => shared$)

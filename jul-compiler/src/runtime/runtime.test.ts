@@ -3210,6 +3210,59 @@ describe('Streams ohne Abonnenten', () => {
 		runtime.complete(result$);
 		expect(inner$.completed).to.equal(true);
 	});
+	it('wechselt flatSwitchMap$, endet auch die Anfrage eines inneren flatSwitchMap$ über einem Zustand', () => {
+		const request$: any = runtime.interval$(1000, undefined, systemClock);
+		const query = createSource('a');
+		const page = createSource(1);
+		runtime.flatSwitchMap$(
+			page.value$,
+			((value: number) => value === 1 ? runtime.flatSwitchMap$(query.value$, () => request$) : runtime.completed$(0)) as any);
+		page.push(2);
+		expect([request$.completed, query.value$.completed]).to.deep.equal([true, false]);
+	});
+	it('wechselt flatSwitchMap$, enden auch die Anfragen eines inneren flatMergeMap$ über einem Zustand', () => {
+		const request$: any = runtime.interval$(1000, undefined, systemClock);
+		const query = createSource('a');
+		const page = createSource(1);
+		runtime.flatSwitchMap$(
+			page.value$,
+			((value: number) => value === 1 ? runtime.flatMergeMap$(query.value$, () => request$) : runtime.completed$(0)) as any);
+		page.push(2);
+		expect([request$.completed, query.value$.completed]).to.deep.equal([true, false]);
+	});
+	it('eine Anfrage, die erst nach dem letzten Abonnenten startet, endet sofort, auch hinter einer Ableitung', () => {
+		const request$: any = runtime.interval$(1000, undefined, systemClock);
+		const query = createSource('');
+		const result$: any = runtime.flatSwitchMap$(
+			query.value$,
+			((value: string) => value ? request$ : runtime.completed$(0)) as any);
+		const mapped$: any = runtime.map$(result$, (value: unknown) => value);
+		const view$: any = runtime.map$(mapped$, (value: unknown) => value);
+		runtime.complete(view$);
+		expect([result$.completed, mapped$.completed]).to.deep.equal([false, false]);
+		query.push('a');
+		expect([request$.completed, result$.completed, mapped$.completed]).to.deep.equal([true, true, true]);
+	});
+	it('eine Anfrage läuft, wenn ihr flatSwitchMap$ nie einen Abonnenten hatte', () => {
+		const request$: any = runtime.interval$(1000, undefined, systemClock);
+		const query = createSource('');
+		const result$: any = runtime.flatSwitchMap$(
+			query.value$,
+			((value: string) => value ? request$ : runtime.completed$(0)) as any);
+		query.push('a');
+		expect(request$.completed).to.equal(false);
+		runtime.complete(result$);
+		expect(request$.completed).to.equal(true);
+	});
+	it('flatSwitchMap$ und flatMergeMap$ nur über Zuständen bleiben', () => {
+		const inner = createSource('a');
+		const choice = createSource(1);
+		const switched$: any = runtime.flatSwitchMap$(choice.value$, () => inner.value$);
+		const merged$: any = runtime.flatMergeMap$(choice.value$, () => inner.value$);
+		runtime.complete(runtime.map$(switched$, (value: unknown) => value) as any);
+		runtime.complete(runtime.map$(merged$, (value: unknown) => value) as any);
+		expect([switched$.completed, merged$.completed]).to.deep.equal([false, false]);
+	});
 });
 
 describe('createTestClock', () => {

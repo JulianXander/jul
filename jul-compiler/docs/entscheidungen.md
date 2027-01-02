@@ -105,8 +105,9 @@ abhängt, `currentDate` lief nicht mit, und Timer beim Laden eines Moduls liefen
   nichts, was mit Streams nicht ginge, und wäre ein zweites Modell für Nebenläufigkeit. Neu prüfen, wenn sich verschachtelte
   `flatSwitchMap$` in echtem Code häufen.
 - **Folge:** Wer einen Timer oder eine Anfrage nur hält, ohne sie zu abonnieren, findet sie nach dem Ende des letzten Abonnenten beendet vor.
-- **Nicht erfasst:** `state$.flatSwitchMap$(request)` als innerer Stream. Seine Quelle kommt aus `createStream`, er läuft also weiter, und mit ihm die
-  Anfrage (TODO).
+- **Auch innere Streams zählen als Quellen.** `state$.flatSwitchMap$(request)` endet mit seinem letzten Abonnenten, sobald einmal eine Anfrage
+  darin lief. Kommt die erste Anfrage erst danach, endet beides sofort. Ohne Anfrage bleibt er wie jeder Zustand.
+- **Verworfen: `flatSwitchMap$` endet immer ohne Abonnenten.** Eine Auswahl zwischen reinen Zuständen stürbe mit der ersten vorübergehenden Ansicht.
 - Beispiele: `jul-examples/concurrency`.
 
 ## Eine übergebene Funktion benennt ihre Parameter frei (30.12.2026)
