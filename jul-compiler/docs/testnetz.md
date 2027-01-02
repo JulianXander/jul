@@ -23,6 +23,7 @@ Language Servers zusammen, `typecheck` und `check-runtime-purity` laufen getrenn
 | Erzeugtes JS | ungültiges JS, in fehlerfreiem Code auch einen Namen, den niemand definiert, ohne es auszuführen, für die Codebeispiele von `expectCheck` und `expectErrorCodes` und für `jul-examples` | in der Suite |
 | Runtime-Abdeckung | eine exportierte Funktion der Runtime, die `runtime.test.ts` nicht aufruft, einen Export, den das erzeugte JS unter seinem Namen nicht findet, ein Builtin ohne Export, das der Checker trotzdem als Wert annimmt, und Parameternamen, die von der core-lib abweichen | in der Suite |
 | Namen der core-lib | Verstöße gegen die Regeln in `naming.md`: unbekanntes Verb, gebrochene Zusage, Abkürzung, Schreibweise, fehlendes `$` | in der Suite |
+| Reihenfolge der core-lib | einen Namen, der in `core-lib.jul` vor seiner Definition verwendet wird: Der Checker meldet das dort nicht, der Typ wird still `Any` und falsche Argumente fallen nicht mehr auf (`core-lib-order.test.ts`) | in der Suite |
 | Bench-Fixtures | eine Fixture von `bench-runtime`, die nicht mehr kompiliert oder etwas anderes liefert, ohne Messung | in der Suite |
 | Typprüfung | Typfehler im Compiler, ein `Ternary` als Wahrheitswert, unbenutzte Importe, Variablen und Parameter, ein `case`, das in den nächsten fällt | `npm run typecheck` |
 | Browser-Bündel | Node-Builtins in Code, der im Playground läuft | Teil von `build-all` |

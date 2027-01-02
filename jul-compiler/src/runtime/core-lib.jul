@@ -190,6 +190,106 @@ Is = native((value: Any ValueType: Type) -> Type)
 
 #endregion Types
 #region Functions
+#region Environment
+# Zugriff auf die Umgebung des Programms. Ein Service ist ein Record aus Funktionen und wird als Parameter übergeben,
+# der echte (system…) ist nur im Einstieg erlaubt, ebenso runJs. Die Region steht vor den Funktionen, die einen Service
+# als Parameter haben.
+
+#region Clock
+# Die Uhr als Service: Wer die Zeit braucht, bekommt eine Clock als Parameter.
+Clock = [
+	# Der aktuelle Zeitpunkt.
+	getCurrentDate: () ~> Date
+	# Die Zeitzone, als IANA Name.
+	getCurrentTimeZone: () ~> Text
+	# Ruft callback nach delayMilliseconds auf, mit repeats nach jedem weiteren delayMilliseconds wieder.
+	# Liefert die Funktion, die den Timer löscht.
+	startTimer: (delayMilliseconds: Float repeats: Boolean callback: () ~> [])
+		~>
+			() ~> []
+]
+# Die echte Uhr. Nur im Einstieg erlaubt.
+systemClock = native(Clock isEnvironment = true)
+# Eine Uhr für Tests, die stillsteht, ohne startDate beim 1. Januar 1970, Zeitzone UTC. advanceTime stellt sie um
+# durationMilliseconds vor und führt dabei alle fälligen Timer aus, in der Reihenfolge ihrer Fälligkeit.
+createTestClock = native((startDate: Or([] Date)) ~> [clock: Clock advanceTime: (durationMilliseconds: Float) ~> []])
+#endregion Clock
+#region Http
+# Die Antwort war nicht rechtzeitig vollständig da, die Anfrage wurde abgebrochen.
+HttpTimeout = [type: §timeout§]
+# Es gab keine vollständige Antwort: kein Netz, Adresse nicht erreichbar oder ungültig, Verbindung abgebrochen, vom Browser blockiert.
+HttpNetworkError = [
+	type: §network§
+	# Beschreibt die Ursache, der Wortlaut hängt von der Umgebung ab.
+	message: Text
+]
+# Der Server hat mit einem Status außerhalb von 200 bis 299 geantwortet.
+HttpStatusError = [
+	type: §status§
+	# Der Statuscode, etwa 404.
+	status: Integer
+	# Der Inhalt der Antwort als Text.
+	body: Text
+]
+# Warum eine HTTP Anfrage keinen Inhalt liefert.
+HttpError = Or(HttpTimeout HttpNetworkError HttpStatusError)
+# HTTP als Service: Wer Anfragen stellt, bekommt ein Http als Parameter.
+# Beide Operationen liefern einen Stream mit dem Startwert () und beenden ihn nach der Antwort. Ist diese nach timeoutMilliseconds
+# nicht vollständig da, wird die Anfrage abgebrochen und der Stream liefert ein HttpTimeout.
+Http = [
+	# Schickt eine HTTP Anfrage ab und liefert die Antwort als Text.
+	textRequest$: (
+		url: Text
+		method: Text
+		timeoutMilliseconds: Float
+		headers: Or([] Dictionary(Text))
+		body: Any
+	) ~> FiniteStream(Or([] Text HttpError))
+	# Schickt eine HTTP Anfrage ab und liefert die Antwort als Blob.
+	blobRequest$: (
+		url: Text
+		method: Text
+		timeoutMilliseconds: Float
+		headers: Or([] Dictionary(Text))
+		body: Any
+	) ~> FiniteStream(Or([] Blob HttpError))
+]
+# Das echte Netz. Nur im Einstieg erlaubt.
+systemHttp = native(Http isEnvironment = true)
+# Ein Netz für Tests: Eine Anfrage bekommt sofort die erste Antwort mit passender Methode, Adresse und Art. Ein HttpError passt
+# zu beiden Operationen. Ohne passende Antwort bricht die Anfrage ab wie mit crash. getRequests liefert die gestellten Anfragen.
+createTestHttp = native(
+	(responses: Or([] List([method: Text url: Text response: Or(Text Blob HttpError)])))
+		~> [
+			http: Http
+			getRequests: () ~> Or([] List([method: Text url: Text headers: Or([] Dictionary(Text)) body: Any]))
+		]
+)
+#endregion Http
+#region Log
+# Die Ausgabe als Service: Wer etwas ausgibt, bekommt ein Log als Parameter.
+Log = [
+	# Gibt die values in der Konsole aus.
+	write: (...values: Or([] List(Any))) ~> []
+]
+# Die echte Ausgabe. Nur im Einstieg erlaubt.
+systemLog = native(Log isEnvironment = true)
+# Eine Ausgabe für Tests, die nichts ausgibt: getEntries liefert je Aufruf von write dessen Argumente.
+createTestLog = native(() ~> [log: Log getEntries: () ~> Or([] List(Or([] List(Any))))])
+#endregion Log
+#region Random
+# Der Zufall als Service: Er liefert nur den Startwert, damit rechnen drawRandomInteger und shuffle.
+Random = [
+	createSeed: () ~> Integer
+]
+# Der echte Zufall. Nur im Einstieg erlaubt.
+systemRandom = native(Random isEnvironment = true)
+#endregion Random
+#region JavaScript
+# Führt den gegebenen Text als JavaScript aus und liefert dessen Rückgabe.
+runJs = native((js: Text) ~> Any isEnvironment = true)
+#endregion JavaScript
+#endregion Environment
 #region Any
 # Liefert true, wenn die beiden Werte gleich sind. Listen und Dictionaries werden nach Inhalt verglichen,
 # Funktionen, Streams und Blobs sind nur sich selbst gleich.
@@ -338,6 +438,8 @@ matchRegex = native(
 #endregion Regex
 #endregion Text
 #region Date
+# Die aktuelle Zeit liefert der Service Clock in der Region Environment.
+
 # Ein Date ist ein Zeitpunkt. Darauf werden nur feste Dauern addiert, das ist von der Zeitzone unabhängig.
 # Mit Tagen, Monaten und Jahren rechnet man auf einem LocalDateTime, ihre Länge hängt vom Kalender ab.
 addDate = native(
@@ -377,23 +479,6 @@ toLocalDateTime = native((date: Date timeZone: Text) ~> Or(LocalDateTime Error))
 toDate = native((dateTime: LocalDateTime timeZone: Text) ~> Or(Date Error))
 # ISO 8601
 toIsoDateText = native((date: Date) -> Text)
-# Die Uhr als Service: Wer die Zeit braucht, bekommt eine Clock als Parameter.
-Clock = [
-	# Der aktuelle Zeitpunkt.
-	getCurrentDate: () ~> Date
-	# Die Zeitzone, als IANA Name.
-	getCurrentTimeZone: () ~> Text
-	# Ruft callback nach delayMilliseconds auf, mit repeats nach jedem weiteren delayMilliseconds wieder.
-	# Liefert die Funktion, die den Timer löscht.
-	startTimer: (delayMilliseconds: Float repeats: Boolean callback: () ~> [])
-		~>
-			() ~> []
-]
-# Die echte Uhr. Nur im Einstieg erlaubt.
-systemClock = native(Clock isEnvironment = true)
-# Eine Uhr für Tests, die stillsteht, ohne startDate beim 1. Januar 1970, Zeitzone UTC. advanceTime stellt sie um
-# durationMilliseconds vor und führt dabei alle fälligen Timer aus, in der Reihenfolge ihrer Fälligkeit.
-createTestClock = native((startDate: Or([] Date)) ~> [clock: Clock advanceTime: (durationMilliseconds: Float) ~> []])
 #endregion Date
 #region List
 # Liefert die Anzahl der Elemente in der Liste.
@@ -901,12 +986,8 @@ import = native(
 )
 #region Random
 # Zufall rechnet rein mit einem Zustand: Jede Funktion bekommt ihn und liefert den nächsten. Gleicher Zustand ergibt
-# gleiches Ergebnis, vom Zustand zählen die unteren 32 Bit. Nur der Startwert kommt von außen, über den Service Random.
-Random = [
-	createSeed: () ~> Integer
-]
-# Der echte Zufall. Nur im Einstieg erlaubt.
-systemRandom = native(Random isEnvironment = true)
+# gleiches Ergebnis, vom Zustand zählen die unteren 32 Bit. Nur der Startwert kommt von außen, über den Service Random
+# in der Region Environment.
 # Eine Zahl von 1 bis bound, beide inklusive.
 drawRandomInteger = native(
 	(
@@ -928,17 +1009,6 @@ shuffle = native(
 	]
 )
 #endregion Random
-#region Log
-# Die Ausgabe als Service: Wer etwas ausgibt, bekommt ein Log als Parameter.
-Log = [
-	# Gibt die values in der Konsole aus.
-	write: (...values: Or([] List(Any))) ~> []
-]
-# Die echte Ausgabe. Nur im Einstieg erlaubt.
-systemLog = native(Log isEnvironment = true)
-# Eine Ausgabe für Tests, die nichts ausgibt: getEntries liefert je Aufruf von write dessen Argumente.
-createTestLog = native(() ~> [log: Log getEntries: () ~> Or([] List(Or([] List(Any))))])
-#endregion Log
 # Führt den callback count mal aus, beginnend mit index 1.
 repeat = native(
 	(
@@ -949,61 +1019,7 @@ repeat = native(
 		)) ~> []
 	) ~> []
 )
-#region Http
-# Die Antwort war nicht rechtzeitig vollständig da, die Anfrage wurde abgebrochen.
-HttpTimeout = [type: §timeout§]
-# Es gab keine vollständige Antwort: kein Netz, Adresse nicht erreichbar oder ungültig, Verbindung abgebrochen, vom Browser blockiert.
-HttpNetworkError = [
-	type: §network§
-	# Beschreibt die Ursache, der Wortlaut hängt von der Umgebung ab.
-	message: Text
-]
-# Der Server hat mit einem Status außerhalb von 200 bis 299 geantwortet.
-HttpStatusError = [
-	type: §status§
-	# Der Statuscode, etwa 404.
-	status: Integer
-	# Der Inhalt der Antwort als Text.
-	body: Text
-]
-# Warum eine HTTP Anfrage keinen Inhalt liefert.
-HttpError = Or(HttpTimeout HttpNetworkError HttpStatusError)
-# HTTP als Service: Wer Anfragen stellt, bekommt ein Http als Parameter.
-# Beide Operationen liefern einen Stream mit dem Startwert () und beenden ihn nach der Antwort. Ist diese nach timeoutMilliseconds
-# nicht vollständig da, wird die Anfrage abgebrochen und der Stream liefert ein HttpTimeout.
-Http = [
-	# Schickt eine HTTP Anfrage ab und liefert die Antwort als Text.
-	textRequest$: (
-		url: Text
-		method: Text
-		timeoutMilliseconds: Float
-		headers: Or([] Dictionary(Text))
-		body: Any
-	) ~> FiniteStream(Or([] Text HttpError))
-	# Schickt eine HTTP Anfrage ab und liefert die Antwort als Blob.
-	blobRequest$: (
-		url: Text
-		method: Text
-		timeoutMilliseconds: Float
-		headers: Or([] Dictionary(Text))
-		body: Any
-	) ~> FiniteStream(Or([] Blob HttpError))
-]
-# Das echte Netz. Nur im Einstieg erlaubt.
-systemHttp = native(Http isEnvironment = true)
-# Ein Netz für Tests: Eine Anfrage bekommt sofort die erste Antwort mit passender Methode, Adresse und Art. Ein HttpError passt
-# zu beiden Operationen. Ohne passende Antwort bricht die Anfrage ab wie mit crash. getRequests liefert die gestellten Anfragen.
-createTestHttp = native(
-	(responses: Or([] List([method: Text url: Text response: Or(Text Blob HttpError)])))
-		~> [
-			http: Http
-			getRequests: () ~> Or([] List([method: Text url: Text headers: Or([] Dictionary(Text)) body: Any]))
-		]
-)
-#endregion Http
-#region JavaScript
-# Führt den gegebenen Text als JavaScript aus und liefert dessen Rückgabe.
-runJs = native((js: Text) ~> Any isEnvironment = true)
+#region native
 # Ein Wert, den die Laufzeit des Ziels liefert, die Implementierung steht in runtime.ts. ValueType wird
 # ungeprüft angenommen, bei einer Funktion ist es ihre Signatur, bei einem Typwert Type. Fields beschreibt
 # bei einem Typwert die Felder seiner Instanzen. isEnvironment kennzeichnet einen Wert, über den das Programm auf seine
@@ -1015,7 +1031,7 @@ native = native(
 		isEnvironment: Or([] Boolean)
 	) ~> ValueType
 )
-#endregion JavaScript
+#endregion native
 #region Test
 # Registriert einen Test, den `jul test` ausführt. Geprüft wird mit assert im callback, der Test ist
 # bestanden, wenn kein assert verletzt ist und nichts wirft.
