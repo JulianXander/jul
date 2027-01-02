@@ -3462,6 +3462,38 @@ export const createTestLog = /*#__PURE__*/ _createFunction(
 	{}
 );
 
+export const HttpTimeout: DictionaryLiteralType = {
+	[_julTypeSymbol]: 'dictionaryLiteral',
+	Fields: {
+		type: 'timeout',
+	},
+};
+export const HttpNetworkError: DictionaryLiteralType = {
+	[_julTypeSymbol]: 'dictionaryLiteral',
+	Fields: {
+		type: 'network',
+		message: _Text,
+	},
+};
+export const HttpStatusError: DictionaryLiteralType = {
+	[_julTypeSymbol]: 'dictionaryLiteral',
+	Fields: {
+		type: 'status',
+		status: Integer,
+		body: _Text,
+	},
+};
+export const HttpError = /*#__PURE__*/ Or(HttpTimeout, HttpNetworkError, HttpStatusError);
+
+/** Ein Wert des Typs HttpError. */
+type HttpErrorValue =
+	| { type: 'timeout'; }
+	| { type: 'network'; message: string; }
+	| { type: 'status'; status: number; body: string; }
+	;
+
+type HttpResult = string | Blob | HttpErrorValue;
+
 export const Http: DictionaryLiteralType = {
 	[_julTypeSymbol]: 'dictionaryLiteral',
 	Fields: {
@@ -3477,7 +3509,7 @@ type HttpRequestSender = (
 	headers: { [key: string]: string; } | undefined,
 	body: any,
 	responseType: HttpResponseType,
-) => StreamClass<undefined | string | Blob | Error>;
+) => StreamClass<undefined | HttpResult>;
 
 /** Die beiden Operationen des Typs Http über demselben Versand. */
 function createHttpService(send: HttpRequestSender) {
@@ -3513,7 +3545,17 @@ export const systemHttp = /*#__PURE__*/ createHttpService(httpRequest$);
 interface TestHttpResponse {
 	method: string;
 	url: string;
-	response: string | Blob | Error;
+	response: HttpResult;
+}
+
+/** Ob eine nachgestellte Antwort zur Operation passt. Ein Fehler passt zu beiden. */
+function isResponseOfType(response: HttpResult, responseType: HttpResponseType): boolean {
+	if (typeof response === 'string') {
+		return responseType === 'text';
+	}
+	return response instanceof Blob
+		? responseType === 'blob'
+		: true;
 }
 
 /** Ein Netz für Tests, das mit den gegebenen Antworten sofort antwortet und sich die Anfragen merkt. */
@@ -3526,9 +3568,12 @@ export const createTestHttp = /*#__PURE__*/ _createFunction(
 				// fetch unterscheidet bei den üblichen Methoden auch nicht zwischen get und GET.
 				candidate.method.toUpperCase() === method.toUpperCase()
 				&& candidate.url === url
-				&& (candidate.response instanceof Error
-					|| (responseType === 'text') === (typeof candidate.response === 'string')));
-			return _completed$<undefined | string | Blob | Error>(matching ? matching.response : new Error(`No response for ${method} ${url}`));
+				&& isResponseOfType(candidate.response, responseType));
+			if (!matching) {
+				// Kein HttpError: Den könnte das Programm behandeln, und der Test bliebe trotz fehlender Antwort grün.
+				throw new Error(`createTestHttp has no ${responseType} response for ${method} ${url}`);
+			}
+			return _completed$<undefined | HttpResult>(matching.response);
 		});
 		const getRequests = _createFunction(
 			function getRequests() {
@@ -4848,12 +4893,15 @@ function httpRequest$(
 	headers: { [key: string]: string; } | undefined,
 	body: any,
 	responseType: HttpResponseType,
-): StreamClass<undefined | string | Blob | Error> {
+): StreamClass<undefined | HttpResult> {
 	const abortController = new AbortController();
-	const response$ = _create$<undefined | string | Blob | Error>(undefined);
+	const response$ = _create$<undefined | HttpResult>(undefined);
 	response$.stopsWithoutListeners = true;
+	// Gemerkt statt am Abbruchgrund erkannt: Beim Lesen der Antwort kommt im Browser eine Kopie des Grunds an.
+	let timedOut = false;
 	const stopTimeout = startRealTimer(timeoutMilliseconds, false, () => {
-		abortController.abort(new Error(`Timeout after ${timeoutMilliseconds} ms`));
+		timedOut = true;
+		abortController.abort();
 	});
 	response$.onCompleted(() => {
 		stopTimeout();
@@ -4864,35 +4912,40 @@ function httpRequest$(
 		headers: headers ?? undefined,
 		body: body,
 		signal: abortController.signal,
-	}).then<string | Blob>(response => {
-		if (response.ok) {
-			switch (responseType) {
-				case 'text':
-					return response.text();
-				case 'blob':
-					return response.blob();
-				default: {
-					const assertNever: never = responseType;
-					throw new Error(`Unexpected HttpResponseType ${assertNever}`);
-				}
+	}).then<HttpResult>(response => {
+		if (!response.ok) {
+			return response.text().then(text => ({ type: 'status', status: response.status, body: text }));
+		}
+		switch (responseType) {
+			case 'text':
+				return response.text();
+			case 'blob':
+				return response.blob();
+			default: {
+				const assertNever: never = responseType;
+				throw new Error(`Unexpected HttpResponseType ${assertNever}`);
 			}
 		}
-		else {
-			// TODO improve error handling: return error response body (text)
-			// return response.text();
-			throw new Error(response.statusText);
-		}
-	}).then(responseText => {
-		processId++;
-		response$.forward(responseText);
-	}).catch(error => {
+	}).catch<HttpResult>(error =>
 		// Auch der Abbruch durch complete kommt hier an, der Stream ist dann schon beendet.
+		timedOut
+			? { type: 'timeout' }
+			: { type: 'network', message: getNetworkErrorMessage(error) }
+	).then(result => {
+		// Erst nach dem catch: Der Wurf eines Listeners ist kein Fehler der Anfrage.
 		processId++;
-		response$.forward(error);
+		response$.forward(result);
 	}).finally(() => {
 		response$.complete();
 	});
 	return response$;
+}
+
+/** In Node nennt erst die Ursache den Grund, die Meldung selbst ist immer „fetch failed“. */
+function getNetworkErrorMessage(error: Error): string {
+	return error.cause instanceof Error
+		? `${error.message}: ${error.cause.message}`
+		: error.message;
 }
 
 /**

@@ -2560,6 +2560,24 @@ describe('delay$', () => {
 	});
 });
 
+/** Was run an unbehandelten Rejections auslöst, als Text. */
+async function collectRejections(run: () => void): Promise<string[]> {
+	const rejections: string[] = [];
+	const mochaListeners = process.listeners('unhandledRejection');
+	process.removeAllListeners('unhandledRejection');
+	process.on('unhandledRejection', reason => rejections.push(String(reason)));
+	try {
+		run();
+		await new Promise(resolve => setImmediate(resolve));
+		await new Promise(resolve => setImmediate(resolve));
+		return rejections;
+	}
+	finally {
+		process.removeAllListeners('unhandledRejection');
+		mochaListeners.forEach(listener => process.on('unhandledRejection', listener));
+	}
+}
+
 describe('systemHttp textRequest$', () => {
 	const { tick, getActiveCount } = useManualTimers();
 	const originalFetch = globalThis.fetch;
@@ -2572,34 +2590,76 @@ describe('systemHttp textRequest$', () => {
 			init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason));
 		});
 	}
-	it('ends with an error when no answer arrives within the timeout', async () => {
+	const requestText = async () => {
+		const response$: any = systemHttp.textRequest$('https://example.org', 'get', 1000, undefined, undefined);
+		await new Promise<void>(resolve => response$.onCompleted(resolve));
+		return response$.lastValue;
+	};
+	it('ends with a timeout when no answer arrives in time', async () => {
 		globalThis.fetch = fetchNeverAnswering();
 		const response$ = systemHttp.textRequest$('https://example.org', 'get', 1000, undefined, undefined);
 		tick();
 		await new Promise(resolve => (response$ as any).onCompleted(resolve));
-		const value = (response$ as any).lastValue;
-		expect(value).to.be.instanceOf(Error);
-		expect(value.message).to.equal('Timeout after 1000 ms');
+		expect((response$ as any).lastValue).to.deep.equal({ type: 'timeout' });
+	});
+	it('läuft die Zeit erst beim Lesen der Antwort ab, ist das auch ein Timeout', async () => {
+		globalThis.fetch = async (_input, init) => new Response(new ReadableStream({
+			start: controller => {
+				init!.signal!.addEventListener('abort', () => controller.error(init!.signal!.reason));
+			},
+		}));
+		const response$: any = systemHttp.textRequest$('https://example.org', 'get', 1000, undefined, undefined);
+		await new Promise(resolve => setImmediate(resolve));
+		tick();
+		await new Promise<void>(resolve => response$.onCompleted(resolve));
+		expect(response$.lastValue).to.deep.equal({ type: 'timeout' });
+	});
+	it('ohne Antwort ein Netzfehler, mit der Ursache in der Meldung', async () => {
+		globalThis.fetch = async () => {
+			throw new TypeError('fetch failed', { cause: new Error('getaddrinfo ENOTFOUND example.org') });
+		};
+		expect(await requestText()).to.deep.equal({ type: 'network', message: 'fetch failed: getaddrinfo ENOTFOUND example.org' });
+		expect(getActiveCount()).to.equal(0);
+	});
+	it('ein Netzfehler ohne Ursache nennt nur die Meldung', async () => {
+		globalThis.fetch = async () => {
+			throw new TypeError('Failed to fetch');
+		};
+		expect(await requestText()).to.deep.equal({ type: 'network', message: 'Failed to fetch' });
+	});
+	it('bricht die Verbindung beim Lesen ab, ist das ein Netzfehler', async () => {
+		globalThis.fetch = async () => new Response(new ReadableStream({
+			start: controller => controller.error(new TypeError('terminated')),
+		}));
+		expect(await requestText()).to.deep.equal({ type: 'network', message: 'terminated' });
+	});
+	it('ein Status außerhalb von 2xx liefert Status und Inhalt', async () => {
+		globalThis.fetch = async () => new Response('{"field":"name"}', { status: 422 });
+		expect(await requestText()).to.deep.equal({ type: 'status', status: 422, body: '{"field":"name"}' });
+	});
+	it('wirft ein Listener, kommt das nicht als Ergebnis der Anfrage an', async () => {
+		globalThis.fetch = async () => new Response('answer');
+		const values: unknown[] = [];
+		const rejections = await collectRejections(() => {
+			const response$ = systemHttp.textRequest$('https://example.org', 'get', 1000, undefined, undefined);
+			subscribe(response$, (value: unknown) => {
+				values.push(value);
+				if (value === 'answer') {
+					throw new Error('Fehler im Listener');
+				}
+			});
+		});
+		expect(values).to.deep.equal([undefined, 'answer']);
+		expect(rejections).to.deep.equal(['Error: Fehler im Listener']);
+		expect(getActiveCount()).to.equal(0);
 	});
 	it('complete bricht eine laufende Anfrage ab, ohne in den beendeten Stream zu schreiben', async () => {
 		globalThis.fetch = fetchNeverAnswering();
-		// Ein Wurf im catch-Zweig wird zur unbehandelten Rejection.
-		const rejections: unknown[] = [];
-		const mochaListeners = process.listeners('unhandledRejection');
-		process.removeAllListeners('unhandledRejection');
-		process.on('unhandledRejection', reason => rejections.push(String(reason)));
-		try {
-			const response$: any = systemHttp.textRequest$('https://example.org', 'get', 1000, undefined, undefined);
-			runtime.complete(response$);
-			await new Promise(resolve => setImmediate(resolve));
-			await new Promise(resolve => setImmediate(resolve));
-			expect(rejections).to.deep.equal([]);
-			expect(response$.lastValue).to.equal(undefined);
-		}
-		finally {
-			process.removeAllListeners('unhandledRejection');
-			mochaListeners.forEach(listener => process.on('unhandledRejection', listener));
-		}
+		const response$: any = systemHttp.textRequest$('https://example.org', 'get', 1000, undefined, undefined);
+		// Ein Schreiben in den beendeten Stream würde werfen und damit zur unbehandelten Rejection.
+		const rejections = await collectRejections(() => runtime.complete(response$));
+		expect(rejections).to.deep.equal([]);
+		expect(response$.lastValue).to.equal(undefined);
 	});
 	it('verliert die Anfrage ihren letzten Abonnenten, wird sie abgebrochen', async () => {
 		let signal: AbortSignal | undefined;
@@ -2656,7 +2716,7 @@ describe('Zufall', () => {
 describe('createTestHttp', () => {
 	const createHttp = () => runtime.createTestHttp([
 		{ method: 'get', url: '/name', response: 'Ada' },
-		{ method: 'post', url: '/name', response: new Error('locked') },
+		{ method: 'post', url: '/name', response: { type: 'status', status: 423, body: 'locked' } },
 	]);
 	const getValue = (response$: any) => {
 		expect(response$.completed).to.equal(true);
@@ -2665,12 +2725,14 @@ describe('createTestHttp', () => {
 	it('antwortet sofort mit der Antwort zu Methode und Adresse, Groß- und Kleinschreibung der Methode egal', () => {
 		const { http } = createHttp();
 		expect(getValue(http.textRequest$('/name', 'GET', 1, undefined, undefined))).to.equal('Ada');
-		expect(getValue(http.textRequest$('/name', 'post', 1, undefined, undefined)).message).to.equal('locked');
+		expect(getValue(http.textRequest$('/name', 'post', 1, undefined, undefined))).to.deep.equal({ type: 'status', status: 423, body: 'locked' });
+		// Ein Fehler passt auf beide Operationen.
+		expect(getValue(http.blobRequest$('/name', 'post', 1, undefined, undefined))).to.deep.equal({ type: 'status', status: 423, body: 'locked' });
 	});
-	it('liefert ohne passende Antwort einen Error', () => {
+	it('bricht ohne passende Antwort ab', () => {
 		const { http } = createHttp();
-		expect(getValue(http.textRequest$('/other', 'get', 1, undefined, undefined)).message).to.equal('No response for get /other');
-		expect(getValue(http.blobRequest$('/name', 'get', 1, undefined, undefined)).message).to.equal('No response for get /name');
+		expect(() => http.textRequest$('/other', 'get', 1, undefined, undefined)).to.throw('createTestHttp has no text response for get /other');
+		expect(() => http.blobRequest$('/name', 'get', 1, undefined, undefined)).to.throw('createTestHttp has no blob response for get /name');
 	});
 	it('merkt sich die gestellten Anfragen', () => {
 		const { http, getRequests } = createHttp();
@@ -3107,10 +3169,9 @@ describe('systemHttp blobRequest$', () => {
 		expect(calls).to.deep.equal([['https://example.org', 'post', { a: 'b' }, 'body']]);
 		expect(getActiveCount()).to.equal(0);
 	});
-	it('ein Fehlerstatus wird zu Error', async () => {
+	it('ein Fehlerstatus liefert den Inhalt als Text', async () => {
 		const { value } = await request(new Response('x', { status: 404, statusText: 'Not Found' }));
-		expect(value).to.be.instanceOf(Error);
-		expect(value.message).to.equal('Not Found');
+		expect(value).to.deep.equal({ type: 'status', status: 404, body: 'x' });
 	});
 });
 

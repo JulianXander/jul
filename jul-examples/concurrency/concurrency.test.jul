@@ -22,7 +22,7 @@ createHttp = (record: (entry: Text) ~> [] clock: Clock) =>
 							response
 						() => []
 			)
-		blobRequest$ = (url: Text) => completed$(error(§nicht nachgestellt§))
+		blobRequest$ = (url: Text) => completed$([type = §network§ message = §nicht nachgestellt§])
 	]
 
 test(
@@ -99,7 +99,7 @@ test(
 								response
 							() => []
 				)
-			blobRequest$ = (url: Text) => completed$(error(§nicht nachgestellt§))
+			blobRequest$ = (url: Text) => completed$([type = §network§ message = §nicht nachgestellt§])
 		]
 		_ = withDeadline$(slowHttp clock)
 		advanceTime(2000f)

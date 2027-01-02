@@ -1212,3 +1212,7 @@
 2027-01-02 13:34:17	ce1542f4+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	2110.15	2185.04	2185.04	Reinheit in der Zuweisbarkeit
 2027-01-02 13:34:17	ce1542f4+	-	ADV-DEV-56627	yugioh	parse	10	126.04	141.58	141.58	Reinheit in der Zuweisbarkeit
 2027-01-02 13:34:17	ce1542f4+	-	ADV-DEV-56627	yugioh	emit	10	122.47	129.46	129.46	Reinheit in der Zuweisbarkeit
+2027-01-02 13:53:54	aac5859d+	-	ADV-DEV-56627	yugioh	parse+check	1	35649.14	35649.14	35649.14	HTTP-Fehler als eigene Records
+2027-01-02 13:53:54	aac5859d+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	2090.17	2240.16	2240.16	HTTP-Fehler als eigene Records
+2027-01-02 13:53:54	aac5859d+	-	ADV-DEV-56627	yugioh	parse	10	137.77	144.28	144.28	HTTP-Fehler als eigene Records
+2027-01-02 13:53:54	aac5859d+	-	ADV-DEV-56627	yugioh	emit	10	128.98	133.13	133.13	HTTP-Fehler als eigene Records

@@ -847,7 +847,7 @@ greet(testLog/log §Ada§)
 testLog/getEntries()    # [[§Hallo Ada§]]
 ```
 `createTestClock()` liefert entsprechend `clock` und `advanceTime`, das die Zeit von Hand vorstellt. `createTestHttp`
-bekommt die Antworten und liefert `http` und `requests`, die gestellten Anfragen:
+bekommt die Antworten und liefert `http` und `getRequests` für die gestellten Anfragen:
 ```
 load = (http: Http) =>
 	http/textRequest$(§/user§ §get§ timeoutMilliseconds = 5000f)
@@ -856,8 +856,27 @@ load = (http: Http) =>
 load(testHttp).getCurrentValue()   # §Ada§
 getRequests()                      # die eine Anfrage
 ```
-Eine Anfrage ohne passende Antwort liefert einen Error. Beide Operationen, `textRequest$` und `blobRequest$`, liefern einen
+Eine Anfrage ohne passende Antwort bricht ab wie mit `crash`. Beide Operationen, `textRequest$` und `blobRequest$`, liefern einen
 Stream, der mit `()` beginnt und nach der Antwort beendet ist. Endet ihr letzter Abonnent, wird die Anfrage abgebrochen.
+
+Geht die Anfrage schief, liefert der Stream einen `HttpError`. Das ist einer von drei Records, unterscheidbar am Typ:
+
+| Typ | Felder | Bedeutung |
+|---|---|---|
+| `HttpTimeout` | `type = §timeout§` | Die Antwort war nach `timeoutMilliseconds` nicht vollständig da |
+| `HttpNetworkError` | `type = §network§`, `message` | Es gab keine vollständige Antwort: kein Netz, Adresse nicht erreichbar oder ungültig, Verbindung abgebrochen |
+| `HttpStatusError` | `type = §status§`, `status`, `body` | Der Server hat mit einem Status außerhalb von 200 bis 299 geantwortet |
+
+```
+describe = (result: Or([] Text HttpError)) -> Text =>
+	result ?
+		[[]] => §lädt§
+		(text: Text) => text
+		[HttpTimeout] => §Der Server antwortet nicht.§
+		[HttpNetworkError] => §Keine Verbindung.§
+		(failure: HttpStatusError) => §Abgelehnt: §(failure/body)§
+```
+`createTestHttp` nimmt dieselben Records als Antwort: `response = [type = §timeout§]`.
 
 Zufall selbst rechnet rein: `drawRandomInteger` und `shuffle` bekommen einen Zustand und liefern den nächsten, gleicher
 Zustand ergibt gleiches Ergebnis. Nur der Startwert kommt von außen, ein Test nennt ihn einfach selbst:

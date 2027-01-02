@@ -4055,7 +4055,16 @@ s: Stream((x: Integer) :> Integer) = completed$(f)`);
 	});
 	// Der Timeout ist Pflicht, deshalb endet ein Request in jedem Fall.
 	it('http-request-is-finite', () => {
-		expectCheck('s: FiniteStream(Or([] Text Error)) = systemHttp/textRequest$(§u§ §get§ 1f)');
+		expectCheck('s: FiniteStream(Or([] Text HttpError)) = systemHttp/textRequest$(§u§ §get§ 1f)');
+	});
+	it('http-Fehler lassen sich vollständig unterscheiden', () => {
+		expectCheck(`describe = (result: Or([] Text HttpError)) -> Text =>
+	result ?
+		[[]] => §lädt§
+		(text: Text) => text
+		[HttpTimeout] => §Timeout§
+		(failure: HttpNetworkError) => failure/message
+		(failure: HttpStatusError) => failure/body`);
 	});
 	// Liefert einmal und endet: kein Leak, also auch keine Warnung.
 	it('delay-is-finite', () => {

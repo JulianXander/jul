@@ -10,6 +10,21 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## HTTP-Fehler als eigene Records (02.01.2027)
+
+- **Angenommen** (umgesetzt). `textRequest$` und `blobRequest$` liefern statt `Error` einen `HttpError`: `HttpTimeout`, `HttpNetworkError` oder
+  `HttpStatusError`, unterschieden am Feld `type`.
+- **Begründung:** Auf Timeout, Netzfehler und Status reagiert ein Programm verschieden. Als `Error` unterschieden sie sich nur im Text der
+  Meldung, der Status und der Inhalt einer abgelehnten Anfrage gingen verloren.
+- **Dafür braucht es keine neue Sprachfunktion,** auch kein Effektsystem: Ein vergessener Fall ist JUL5100, ein behandelter verschwindet aus dem
+  Typ, und ein weitergereichter steht im abgeleiteten Rückgabetyp.
+- **Kein `Error`, kein Stacktrace.** Ein Programm kann einen Stack nicht lesen, die Ursache steht in `message`. Ein Zweig `[Error]` fängt diese
+  Fehler nicht.
+- **`createTestHttp` bricht ohne passende Antwort ab,** wie mit `crash`. Einen `HttpNetworkError` könnte das Programm behandeln, der Test bliebe
+  trotz fehlender Antwort grün.
+- **Eine ungültige Adresse ist ein `HttpNetworkError`.** `fetch` meldet beides gleich. Verworfen: abbrechen, denn Adressen kommen oft aus Daten.
+- **`parseInteger`, `parseFloat` und `parseJson` bleiben bei `Error`:** Es gibt nur einen Grund zu scheitern, die Meldung reicht.
+
 ## `->` ist eine geprüfte Zusage (02.01.2027)
 
 - **Angenommen** (umgesetzt). Auf einen Funktionstyp mit `->` passt nur eine beweisbar reine Funktion, und ein Rumpf unter `->` muss beweisbar

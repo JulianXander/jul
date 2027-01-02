@@ -950,9 +950,27 @@ repeat = native(
 	) ~> []
 )
 #region Http
+# Die Antwort war nicht rechtzeitig vollständig da, die Anfrage wurde abgebrochen.
+HttpTimeout = [type: §timeout§]
+# Es gab keine vollständige Antwort: kein Netz, Adresse nicht erreichbar oder ungültig, Verbindung abgebrochen, vom Browser blockiert.
+HttpNetworkError = [
+	type: §network§
+	# Beschreibt die Ursache, der Wortlaut hängt von der Umgebung ab.
+	message: Text
+]
+# Der Server hat mit einem Status außerhalb von 200 bis 299 geantwortet.
+HttpStatusError = [
+	type: §status§
+	# Der Statuscode, etwa 404.
+	status: Integer
+	# Der Inhalt der Antwort als Text.
+	body: Text
+]
+# Warum eine HTTP Anfrage keinen Inhalt liefert.
+HttpError = Or(HttpTimeout HttpNetworkError HttpStatusError)
 # HTTP als Service: Wer Anfragen stellt, bekommt ein Http als Parameter.
 # Beide Operationen liefern einen Stream mit dem Startwert () und beenden ihn nach der Antwort. Ist diese nach timeoutMilliseconds
-# nicht vollständig da, wird die Anfrage abgebrochen und der Stream liefert einen Error.
+# nicht vollständig da, wird die Anfrage abgebrochen und der Stream liefert ein HttpTimeout.
 Http = [
 	# Schickt eine HTTP Anfrage ab und liefert die Antwort als Text.
 	textRequest$: (
@@ -961,7 +979,7 @@ Http = [
 		timeoutMilliseconds: Float
 		headers: Or([] Dictionary(Text))
 		body: Any
-	) ~> FiniteStream(Or([] Text Error))
+	) ~> FiniteStream(Or([] Text HttpError))
 	# Schickt eine HTTP Anfrage ab und liefert die Antwort als Blob.
 	blobRequest$: (
 		url: Text
@@ -969,14 +987,14 @@ Http = [
 		timeoutMilliseconds: Float
 		headers: Or([] Dictionary(Text))
 		body: Any
-	) ~> FiniteStream(Or([] Blob Error))
+	) ~> FiniteStream(Or([] Blob HttpError))
 ]
 # Das echte Netz. Nur im Einstieg erlaubt.
 systemHttp = native(Http isEnvironment = true)
-# Ein Netz für Tests: Eine Anfrage bekommt sofort die erste Antwort mit passender Methode, Adresse und Art, ohne eine
-# solche einen Error. getRequests liefert die gestellten Anfragen.
+# Ein Netz für Tests: Eine Anfrage bekommt sofort die erste Antwort mit passender Methode, Adresse und Art. Ein HttpError passt
+# zu beiden Operationen. Ohne passende Antwort bricht die Anfrage ab wie mit crash. getRequests liefert die gestellten Anfragen.
 createTestHttp = native(
-	(responses: Or([] List([method: Text url: Text response: Or(Text Blob Error)])))
+	(responses: Or([] List([method: Text url: Text response: Or(Text Blob HttpError)])))
 		~> [
 			http: Http
 			getRequests: () ~> Or([] List([method: Text url: Text headers: Or([] Dictionary(Text)) body: Any]))

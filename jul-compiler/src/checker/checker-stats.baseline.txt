@@ -1,5 +1,5 @@
-inferType: 14465
-upperBoundOf: 9327
-assignabilityChecks: 16235
-typeComparisons: 1984
-foldableCall: 436
+inferType: 14463
+upperBoundOf: 9329
+assignabilityChecks: 16299
+typeComparisons: 1987
+foldableCall: 434
