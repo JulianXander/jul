@@ -23,8 +23,8 @@ static JulValue reverse(JulValue values) {
 	return jul_finish_list(&builder);
 }
 
-JUL_TEXT_LITERAL(firstKey, 5, "first");
-JUL_TEXT_LITERAL(restKey, 4, "rest");
+JUL_TEXT_LITERAL(firstKey, "first");
+JUL_TEXT_LITERAL(restKey, "rest");
 JUL_SHAPE_LITERAL(splitShape, 2, JUL_TEXT(firstKey), JUL_TEXT(restKey));
 
 static JulText *copyBytes(const char *bytes, int64_t length) {

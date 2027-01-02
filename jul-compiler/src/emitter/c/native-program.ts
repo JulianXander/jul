@@ -282,5 +282,5 @@ function textLiteralToC(name: string, text: string): string {
 			? character
 			: `\\${byte.toString(8).padStart(3, '0')}`;
 	}).join('');
-	return `JUL_TEXT_LITERAL(${name}, ${bytes.length}, "${escaped}");`;
+	return `JUL_TEXT_LITERAL(${name}, "${escaped}");`;
 }

@@ -9,37 +9,37 @@ static const unsigned char window_font_file[] = {
 #embed "font/DejaVuSans.ttf"
 };
 
-JUL_TEXT_LITERAL(window_key_type, 4, "type");
-JUL_TEXT_LITERAL(window_key_path, 4, "path");
-JUL_TEXT_LITERAL(window_key_text, 4, "text");
-JUL_TEXT_LITERAL(window_key_align, 5, "align");
-JUL_TEXT_LITERAL(window_key_size, 4, "size");
-JUL_TEXT_LITERAL(window_key_x, 1, "x");
-JUL_TEXT_LITERAL(window_key_y, 1, "y");
-JUL_TEXT_LITERAL(window_key_width, 5, "width");
-JUL_TEXT_LITERAL(window_key_height, 6, "height");
-JUL_TEXT_LITERAL(window_key_color, 5, "color");
-JUL_TEXT_LITERAL(window_key_red, 3, "red");
-JUL_TEXT_LITERAL(window_key_green, 5, "green");
-JUL_TEXT_LITERAL(window_key_blue, 4, "blue");
+JUL_TEXT_LITERAL(window_key_type, "type");
+JUL_TEXT_LITERAL(window_key_path, "path");
+JUL_TEXT_LITERAL(window_key_text, "text");
+JUL_TEXT_LITERAL(window_key_align, "align");
+JUL_TEXT_LITERAL(window_key_size, "size");
+JUL_TEXT_LITERAL(window_key_x, "x");
+JUL_TEXT_LITERAL(window_key_y, "y");
+JUL_TEXT_LITERAL(window_key_width, "width");
+JUL_TEXT_LITERAL(window_key_height, "height");
+JUL_TEXT_LITERAL(window_key_color, "color");
+JUL_TEXT_LITERAL(window_key_red, "red");
+JUL_TEXT_LITERAL(window_key_green, "green");
+JUL_TEXT_LITERAL(window_key_blue, "blue");
 
-JUL_TEXT_LITERAL(window_text, 4, "text");
-JUL_TEXT_LITERAL(window_image, 5, "image");
-JUL_TEXT_LITERAL(window_center, 6, "center");
-JUL_TEXT_LITERAL(window_right, 5, "right");
+JUL_TEXT_LITERAL(window_text, "text");
+JUL_TEXT_LITERAL(window_image, "image");
+JUL_TEXT_LITERAL(window_center, "center");
+JUL_TEXT_LITERAL(window_right, "right");
 
-JUL_TEXT_LITERAL(window_button_up, 2, "up");
-JUL_TEXT_LITERAL(window_button_down, 4, "down");
-JUL_TEXT_LITERAL(window_button_left, 4, "left");
-JUL_TEXT_LITERAL(window_button_right, 5, "right");
-JUL_TEXT_LITERAL(window_button_a, 1, "a");
-JUL_TEXT_LITERAL(window_button_b, 1, "b");
-JUL_TEXT_LITERAL(window_button_x, 1, "x");
-JUL_TEXT_LITERAL(window_button_y, 1, "y");
-JUL_TEXT_LITERAL(window_button_l, 1, "l");
-JUL_TEXT_LITERAL(window_button_r, 1, "r");
-JUL_TEXT_LITERAL(window_button_start, 5, "start");
-JUL_TEXT_LITERAL(window_button_select, 6, "select");
+JUL_TEXT_LITERAL(window_button_up, "up");
+JUL_TEXT_LITERAL(window_button_down, "down");
+JUL_TEXT_LITERAL(window_button_left, "left");
+JUL_TEXT_LITERAL(window_button_right, "right");
+JUL_TEXT_LITERAL(window_button_a, "a");
+JUL_TEXT_LITERAL(window_button_b, "b");
+JUL_TEXT_LITERAL(window_button_x, "x");
+JUL_TEXT_LITERAL(window_button_y, "y");
+JUL_TEXT_LITERAL(window_button_l, "l");
+JUL_TEXT_LITERAL(window_button_r, "r");
+JUL_TEXT_LITERAL(window_button_start, "start");
+JUL_TEXT_LITERAL(window_button_select, "select");
 
 typedef struct WindowButton {
 	SDL_Keycode key;

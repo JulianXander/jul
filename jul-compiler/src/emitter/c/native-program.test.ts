@@ -105,7 +105,7 @@ describe('createNativeProgram', () => {
 		expect(getC('systemLog/write(true false)')).to.contain('2, (JulValue[]){jul_tag_boolean(true), jul_tag_boolean(false)})');
 	});
 	it('Ein Text ist UTF-8, Sonderzeichen stehen als Oktalzahlen', () => {
-		expect(getC('systemLog/write(§ä"?§)')).to.match(/^JUL_TEXT_LITERAL\(text_\d+, 4, "\\303\\244\\042\\077"\);$/m);
+		expect(getC('systemLog/write(§ä"?§)')).to.match(/^JUL_TEXT_LITERAL\(text_\d+, "\\303\\244\\042\\077"\);$/m);
 	});
 	it('Der kleinste Integer mit 64 Bit', () => {
 		expect(getC('systemLog/write(-9223372036854775808)')).to.contain('jul_tag_integer(INT64_MIN)');

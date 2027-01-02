@@ -95,6 +95,8 @@ export function compileC(
 		'-s',
 		// Eine Funktion mit native, die in ihrer .c-Datei fehlt
 		'-Werror=undefined-internal',
+		// Eine Form oder Liste mit mehr Einträgen als angegeben
+		'-Werror=excess-initializers',
 		...hasConsole ? [] : ['-Wl,--subsystem,windows'],
 		...checkLeaks ? ['-DJUL_CHECK_LEAKS'] : [],
 		join(folderPath, sourceFileName),

@@ -88,9 +88,9 @@ typedef struct JulText {
 } JulText;
 
 /* Ein Text aus dem Quellcode. C erlaubt kein statisches Objekt vom Typ JulText mit Inhalt, die Felder liegen aber gleich. */
-#define JUL_TEXT_LITERAL(name, length, content) \
-	static struct { JulObject object; int64_t byteLength; char bytes[(length) + 1]; } name = \
-		{ { { JUL_STATIC }, JUL_KIND_TEXT, 0 }, length, content }
+#define JUL_TEXT_LITERAL(name, content) \
+	static struct { JulObject object; int64_t byteLength; char bytes[sizeof(content)]; } name = \
+		{ { { JUL_STATIC }, JUL_KIND_TEXT, 0 }, sizeof(content) - 1, content }
 #define JUL_TEXT(name) ((JulText *)&(name))
 
 struct JulFraction;
@@ -1553,9 +1553,9 @@ static JulText *jul_join_texts(const JulValue *parts, int64_t count, const JulTe
 	return result;
 }
 
-JUL_TEXT_LITERAL(jul_less, 4, "less");
-JUL_TEXT_LITERAL(jul_equal, 5, "equal");
-JUL_TEXT_LITERAL(jul_greater, 7, "greater");
+JUL_TEXT_LITERAL(jul_less, "less");
+JUL_TEXT_LITERAL(jul_equal, "equal");
+JUL_TEXT_LITERAL(jul_greater, "greater");
 
 static JulText *jul_compare_ordinal(const JulText *first, const JulText *second) {
 	int order = jul_order_texts(first, second);
@@ -1580,10 +1580,10 @@ static JulError *jul_create_error(JulText *message) {
 	return error;
 }
 
-JUL_TEXT_LITERAL(jul_message, 7, "message");
-JUL_TEXT_LITERAL(jul_float_overflow, 15, "Float overflow.");
-JUL_TEXT_LITERAL(jul_invalid_number, 15, "Invalid number.");
-JUL_TEXT_LITERAL(jul_invalid_integer, 16, "Invalid integer.");
+JUL_TEXT_LITERAL(jul_message, "message");
+JUL_TEXT_LITERAL(jul_float_overflow, "Float overflow.");
+JUL_TEXT_LITERAL(jul_invalid_number, "Invalid number.");
+JUL_TEXT_LITERAL(jul_invalid_integer, "Invalid integer.");
 
 /* --- Float --- */
 
@@ -1947,8 +1947,8 @@ static const JulValue *jul_find_field(JulValue value, const JulText *key) {
 		: &dictionary->values[index];
 }
 
-JUL_TEXT_LITERAL(jul_numerator, 9, "numerator");
-JUL_TEXT_LITERAL(jul_denominator, 11, "denominator");
+JUL_TEXT_LITERAL(jul_numerator, "numerator");
+JUL_TEXT_LITERAL(jul_denominator, "denominator");
 
 /* Ein fehlendes Feld ist Empty. Auch ein Error und ein Bruch haben Felder. */
 static JulValue jul_get_field(JulValue dictionary, const JulText *key) {
@@ -2811,7 +2811,7 @@ static JulValue jul_run_system_write(JulFunction *self, int64_t count, const Jul
 	return jul_tag_empty(JUL_EMPTY);
 }
 
-JUL_TEXT_LITERAL(jul_write_key, 5, "write");
+JUL_TEXT_LITERAL(jul_write_key, "write");
 JUL_SHAPE_LITERAL(jul_log_service, 1, JUL_TEXT(jul_write_key));
 
 static JulDictionary *jul_create_system_log(void) {
@@ -3762,8 +3762,8 @@ static JulValue jul_run_push(JulFunction *self, int64_t count, const JulValue *a
 	return jul_tag_empty(JUL_EMPTY);
 }
 
-JUL_TEXT_LITERAL(jul_value_stream, 6, "value$");
-JUL_TEXT_LITERAL(jul_push, 4, "push");
+JUL_TEXT_LITERAL(jul_value_stream, "value$");
+JUL_TEXT_LITERAL(jul_push, "push");
 JUL_SHAPE_LITERAL(jul_stream_source, 2, JUL_TEXT(jul_value_stream), JUL_TEXT(jul_push));
 
 /* Übernimmt initialValue. */
@@ -3808,9 +3808,9 @@ static uint32_t jul_next_random(uint32_t *state) {
 	return bits ^ (bits >> 14);
 }
 
-JUL_TEXT_LITERAL(jul_value_key, 5, "value");
-JUL_TEXT_LITERAL(jul_shuffled_key, 8, "shuffled");
-JUL_TEXT_LITERAL(jul_next_random_state_key, 15, "nextRandomState");
+JUL_TEXT_LITERAL(jul_value_key, "value");
+JUL_TEXT_LITERAL(jul_shuffled_key, "shuffled");
+JUL_TEXT_LITERAL(jul_next_random_state_key, "nextRandomState");
 JUL_SHAPE_LITERAL(jul_draw_result, 2, JUL_TEXT(jul_value_key), JUL_TEXT(jul_next_random_state_key));
 JUL_SHAPE_LITERAL(jul_shuffle_result, 2, JUL_TEXT(jul_shuffled_key), JUL_TEXT(jul_next_random_state_key));
 
@@ -3862,7 +3862,7 @@ static JulValue jul_run_system_create_seed(JulFunction *self, int64_t count, con
 	return jul_tag_integer(jul_next_random(&state));
 }
 
-JUL_TEXT_LITERAL(jul_create_seed_key, 10, "createSeed");
+JUL_TEXT_LITERAL(jul_create_seed_key, "createSeed");
 JUL_SHAPE_LITERAL(jul_random_service, 1, JUL_TEXT(jul_create_seed_key));
 
 static JulDictionary *jul_create_system_random(void) {
@@ -3881,7 +3881,7 @@ static JulValue jul_run_system_start_timer(JulFunction *self, int64_t count, con
 	return jul_tag_function(jul_create_function(jul_run_remove_timer, 1, (JulValue[]){ jul_tag_integer(id) }));
 }
 
-JUL_TEXT_LITERAL(jul_no_date, 37, "Dates are not supported natively yet.");
+JUL_TEXT_LITERAL(jul_no_date, "Dates are not supported natively yet.");
 
 /* getCurrentDate und getCurrentTimeZone, weil es nativ noch kein Date gibt */
 static JulValue jul_run_system_date(JulFunction *self, int64_t count, const JulValue *arguments) {
@@ -3891,9 +3891,9 @@ static JulValue jul_run_system_date(JulFunction *self, int64_t count, const JulV
 	jul_crash(JUL_TEXT(jul_no_date));
 }
 
-JUL_TEXT_LITERAL(jul_current_date, 11, "getCurrentDate");
-JUL_TEXT_LITERAL(jul_current_time_zone, 15, "getCurrentTimeZone");
-JUL_TEXT_LITERAL(jul_start_timer_key, 10, "startTimer");
+JUL_TEXT_LITERAL(jul_current_date, "getCurrentDate");
+JUL_TEXT_LITERAL(jul_current_time_zone, "getCurrentTimeZone");
+JUL_TEXT_LITERAL(jul_start_timer_key, "startTimer");
 JUL_SHAPE_LITERAL(jul_clock, 3, JUL_TEXT(jul_current_date), JUL_TEXT(jul_current_time_zone), JUL_TEXT(jul_start_timer_key));
 
 static JulDictionary *jul_create_system_clock(void) {
