@@ -10,13 +10,26 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## Eine Verzweigung muss jeden Wert fangen (02.01.2027)
+
+- **Angenommen** (umgesetzt, JUL5161). Hat ein Wert keinen Zweig, oder lässt es sich nicht beweisen, ist das ein Fehler. Er nennt, was übrig
+  bleibt. Zur Laufzeit bricht das Programm dort ab wie mit `crash`. Bisher lieferte die Verzweigung einen `Error` und hatte ihn im Typ.
+- **Anlass:** In einer Funktion mit dem Rückgabetyp `Or(X Error)` ging ein vergessener Fall ohne Meldung unter. Die Prüfung fiel also gerade
+  dort aus, wo jemand Fehler ordentlich deklariert. `Error` hatte zwei Bedeutungen: erwarteter Fehler und Programmierfehler.
+- **Anweisungen bleiben offen:** Eine Verzweigung als Anweisung ist das „if ohne else“, für sie geht es mit der nächsten Zeile weiter. Deshalb
+  trägt der frühere Einwand nicht mehr, der Zwang verbiete bedingte Ausführung.
+- **Halbfertiger Code läuft weiter,** denn ein Fehler hält den JS-Build nicht auf.
+- **Bestand:** keine einzige neue Meldung in yugioh (2190 Verzweigungen), `jul-examples` und `jul-libraries`.
+- **Kosten:** Eine bedingte Anweisung am Ende eines Rumpfs oder hinter `_ =` braucht den Zweig `() => []`.
+- **Verworfen: ein eigener Typ `NoMatch`** statt `Error` im Ergebnis. Er fiele nur auf, wo ein Typ dasteht, und liefe sonst still weiter.
+
 ## HTTP-Fehler als eigene Records (02.01.2027)
 
 - **Angenommen** (umgesetzt). `textRequest$` und `blobRequest$` liefern statt `Error` einen `HttpError`: `HttpTimeout`, `HttpNetworkError` oder
   `HttpStatusError`, unterschieden am Feld `type`.
 - **Begründung:** Auf Timeout, Netzfehler und Status reagiert ein Programm verschieden. Als `Error` unterschieden sie sich nur im Text der
   Meldung, der Status und der Inhalt einer abgelehnten Anfrage gingen verloren.
-- **Dafür braucht es keine neue Sprachfunktion,** auch kein Effektsystem: Ein vergessener Fall ist JUL5100, ein behandelter verschwindet aus dem
+- **Dafür braucht es keine neue Sprachfunktion,** auch kein Effektsystem: Ein vergessener Fall ist JUL5161, ein behandelter verschwindet aus dem
   Typ, und ein weitergereichter steht im abgeleiteten Rückgabetyp.
 - **Kein `Error`, kein Stacktrace.** Ein Programm kann einen Stack nicht lesen, die Ursache steht in `message`. Ein Zweig `[Error]` fängt diese
   Fehler nicht.
@@ -279,8 +292,6 @@ abhängt, `currentDate` lief nicht mit, und Timer beim Laden eines Moduls liefen
 - **Jede Rechnung rundet einzeln** (`FP_CONTRACT OFF`). Sonst fasste C Multiplikation und Addition auf ARM zusammen, und das Ergebnis hinge vom
   Prozessor ab.
 - **Als Text dieselben Ziffern wie in JS:** so wenige, wie den Float eindeutig machen. `compare-native` vergleicht das mit zufälligen Zahlen.
-- **Eine Verzweigung ohne passenden Zweig liefert auch nativ einen Error,** wie es der Checker sagt. Die Zwischendarstellung nannte den Typ `Never`,
-  das native Programm brach deshalb ab.
 
 ## Funktionen als Wert in nativen Programmen (29.12.2026)
 
@@ -605,8 +616,8 @@ Funktion je Ziel anders ist und ihre Fassung in TypeScript oder C steht, nicht b
 
 ## Verzweigung: Unentscheidbares gilt nicht als erschöpfend (29.12.2026)
 
-- **Angenommen.** Ein branching ohne Auffangzweig hat nur dann kein `Error` im Typ, wenn die Köpfe beweisbar jeden Wert
-  fangen. Bisher zählte eine Stelle, die sich nicht entscheiden lässt, als abgedeckt (`List(Any)` mit dem Kopf
+- **Angenommen,** seit dem 02.01.2027 als Fehler statt als `Error` im Typ („Eine Verzweigung muss jeden Wert fangen“). Ein branching
+  ohne Auffangzweig hat nur dann kein `Error` im Typ, wenn die Köpfe beweisbar jeden Wert fangen. Bisher zählte eine Stelle, die sich nicht entscheiden lässt, als abgedeckt (`List(Any)` mit dem Kopf
   `[List(Integer)]`, ein Kopf an einem Parameter wie `[GreaterInteger(a)]`).
 - **Begründung:** Zur Laufzeit rutscht dort ein Wert durch und das Ergebnis ist `Error`, der Typ versprach das Gegenteil.
   `Error` im Typ ist im Zweifel ungenau, ohne ihn ist er falsch.
@@ -1703,10 +1714,7 @@ Funktion je Ziel anders ist und ihre Fassung in TypeScript oder C steht, nicht b
   erreichbar, er durfte zur Sicherheit dastehen. Er schützt aber vor nichts: Ein Wert unbekannter
   Herkunft hat den Typ `Any`, dann ist nichts beweisbar abgedeckt und der Catch-all bleibt stehen.
   Abgewehrt hätte er nur Lücken im Checker. Dafür machte er die Abdeckung blind: Kommt zu einer
-  Union eine Variante dazu, landet sie still im Rückfall, ohne ihn stünde `Error` im Typ und fiele
-  am Rückgabetyp auf. Kein Widerspruch zu „Branching ohne catchAll“ in
-  [design-principles.md](design-principles.md): Vollständigkeit wird weiter nicht erzwungen, gemeldet
-  wird nur ein Rückfall, der nie greift.
+  Union eine Variante dazu, landet sie still im Rückfall, ohne ihn ist sie ein Fehler (JUL5161).
 - **Verworfen: der Beweis für jeden Kopf.** Er fände auch andere Köpfe, die nur nachweislich leere
   Rest-Boxen überlappen, kostete in yugioh aber 10 % mehr `assignabilityChecks` (6,33 auf 6,97 Mio.). Für
   einen Catch-all allein sind es 0,9 %. Andere Köpfe entscheidet weiter die Überlappung mit dem Rest.
@@ -1805,6 +1813,7 @@ Funktion je Ziel anders ist und ihre Fassung in TypeScript oder C steht, nicht b
 
 ## Verzweigung über Any ohne Auffangzweig enthält Error
 
+- **Seit dem 02.01.2027 ein Fehler** statt `Error` im Typ („Eine Verzweigung muss jeden Wert fangen“).
 - **28.12.2026.** `(x: Any) => x ?` mit nur `[1] => 2` hat den Typ `Or(2 Error)`, wie bei einem Wert mit
   bekanntem Typ. Vorher zählte `Any` als abgedeckt, weil nichts entschieden sei. Entschieden ist es aber: `Any`
   kann jeder Wert sein, auch einer, den kein Kopf nennt.

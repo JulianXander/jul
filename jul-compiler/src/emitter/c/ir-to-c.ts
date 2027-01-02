@@ -722,14 +722,10 @@ function expressionToC(expression: IrExpression, body: Body, block: Block): CVal
 		}
 		case 'test':
 			return { c: testToC(expression.test, expressionToC(expression.value, body, block), program), representation: 'boolean' };
-		case 'unmatched': {
-			const value = expressionToC(expression.value, body, block);
-			if (getRepresentation(expression.type) === 'never') {
-				block.add('jul_unreachable();');
-				return { c: '', representation: 'never' };
-			}
-			return addResult({ c: `jul_no_branch_matched(${withRepresentation(value, 'tagged')})`, representation: 'error' }, program, block);
-		}
+		case 'unmatched':
+			// Ein offener Fall ist ein Fehler, und der hält den nativen Build auf.
+			block.add('jul_unreachable();');
+			return { c: '', representation: 'never' };
 		case 'function':
 			return functionValueToC(expression.function, undefined, body, block);
 		case 'fraction':
@@ -1055,8 +1051,6 @@ interface MatchArguments {
 	readonly getSingle: (index: number, name: string) => string;
 	/** Was ab start (0-basiert) übrig bleibt, als Liste oder Empty */
 	readonly getRest: (start: number, name: string, block: Block) => CValue;
-	/** Was die Meldung nennt, wenn kein Zweig passt */
-	readonly getUnmatched: () => string;
 }
 
 /** Der erste Zweig, dessen Kopf zu den Argumenten passt. Sein Rumpf steht wie bei inlineCallToC an Ort und Stelle. */
@@ -1089,9 +1083,7 @@ function matchToC({ arguments: args, branches }: Extract<IrExpression, { kind: '
 		return testC === 'true';
 	});
 	if (!isComplete) {
-		const inner = new Block();
-		addAssignment(result, addResult({ c: `jul_no_branch_matched(${matchArguments.getUnmatched()})`, representation: 'error' }, program, inner), inner);
-		block.addBlock('', inner);
+		block.add('jul_unreachable();');
 	}
 	block.add(`${label}:;`);
 	return toTemporary(result);
@@ -1113,7 +1105,6 @@ function matchArgumentsToC(args: IrExpression, body: Body, block: Block): MatchA
 			getSingle: (index, name) => `jul_destructure(${all}, ${index + 1}, ${program.getTextC(name)})`,
 			getRest: (start, name, restBlock) =>
 				addResult({ c: `jul_get_rest_argument(${all}, ${start + 1}, ${program.getTextC(name)})`, representation: 'tagged' }, program, restBlock),
-			getUnmatched: () => all,
 		};
 	}
 	const values = args.elements
@@ -1138,9 +1129,6 @@ function matchArgumentsToC(args: IrExpression, body: Body, block: Block): MatchA
 		getRest: (restStart, _name, restBlock) => convertTo(values.length > restStart
 			? createListToC(values.slice(restStart), program, restBlock)
 			: emptyValue, 'tagged'),
-		getUnmatched: () => values.length === 1
-			? values[0]!.c
-			: getCollection(),
 	};
 }
 

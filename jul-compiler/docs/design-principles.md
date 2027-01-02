@@ -100,8 +100,8 @@ Diff, und Fehler zu suchen, die keine Prüfung gemeldet hat. Daraus folgt:
   keine Umformatierung an anderer Stelle erzwingt (siehe Kollisionen).
 - **Neue Syntax erst bei realem Bedarf:** Bedingte Typen waren mit `Or`/`And`/`TypeOf` ausdrückbar. Eigene
   Syntax (`:?`) kam erst, als reale Signaturen der core-lib ausgeschrieben unlesbar blieben.
-- **if ohne else:** Erzwungene Exhaustivität würde den alltäglichen Fall bedingter Ausführung
-  verbieten, nur um eine Invariante zu garantieren (siehe Iterierbarkeit).
+- **if ohne else:** Bedingte Ausführung ist der alltägliche Fall und braucht keinen leeren Zweig: Eine
+  Verzweigung als Anweisung darf Werte offen lassen, es geht mit der nächsten Zeile weiter.
 
 #### Kosten
 
@@ -156,8 +156,8 @@ dort falsch laufen, sagt er es, statt zu schweigen.
 
 - **Index auf eine Liste:** `liste/5` ergibt `Or([] X)`, weil die Länge nicht feststeht. Der offene Fall steht im Typ
   und geht nicht verloren.
-- **Branching ohne catchAll:** `Error` gehört in den Rückgabetyp, wenn ein Fall fehlen kann. Ist nicht entscheidbar,
-  ob alle Fälle abgedeckt sind, steht er ebenfalls dort.
+- **Branching ohne catchAll:** Kann ein Fall fehlen, ist es ein Fehler, sobald das Ergebnis gebraucht wird. Ist nicht
+  entscheidbar, ob alle Fälle abgedeckt sind, ebenfalls.
 - **Bedingte Typen:** nicht auflösbarer Typ ⇒ Union aller Zweigergebnisse.
 - **Branching-Folding:** nur falten, wenn das Matching entscheidbar ist, sonst Union.
 
@@ -183,17 +183,15 @@ Programm wird nur verboten, wenn das Korrektheit bringt, nicht um eine Invariant
 
 #### Beispiele
 
-- **Branching ohne catchAll:** Exhaustive Pattern Matching wird **nicht erzwungen**. Das würde bedingte Ausführung
-  (if ohne else) verbieten und zu unsinnigen `() => undefined`-Fallbacks zwingen, wie in Rust. Korrekt bleibt es
-  trotzdem, weil `Error` im Rückgabetyp steht.
+- **Branching ohne catchAll:** Ein fehlender Fall wird gemeldet, das Programm läuft trotzdem und bricht erst ab, wenn
+  der Fall eintritt. Als Anweisung darf ein Branching Fälle offen lassen (if ohne else).
 - **Index auf eine Liste:** `liste/5` ist erlaubt, obwohl die Länge nicht feststeht. Ein Fehler ist nur, was
   nachweislich falsch ist: `n/2` mit `n: Integer`, denn eine Zahl hat keine Positionen, und `[1 2]/3`.
 
 #### Kosten
 
 Ein laufendes Programm ist kein geprüftes: Wer die Meldungen ignoriert, führt Code aus, der falsch sein kann. Der
-Emitter muss auch mit unvollständigen Bäumen gültiges JS erzeugen. Exhaustivität ist nicht erzwingbar, sie kann später
-als *optionales* Feature dazukommen, ohne die Semantik zu ändern.
+Emitter muss auch mit unvollständigen Bäumen gültiges JS erzeugen.
 
 ---
 

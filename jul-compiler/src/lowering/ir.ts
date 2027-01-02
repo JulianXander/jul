@@ -115,11 +115,10 @@ export type IrExpression = {
 		| { readonly kind: 'conditional'; readonly condition: IrExpression; readonly then: IrExpression; readonly else: IrExpression; }
 		/** value ist eine Variable oder Konstante, ein Backend darf sie mehrmals nennen. */
 		| { readonly kind: 'test'; readonly test: BranchTest; readonly value: IrExpression; }
-		/** Der erste Zweig, dessen runtimeParameters zu den Argumenten passen, sonst der Fehler wie bei unmatched */
+		/** Der erste Zweig, dessen runtimeParameters zu den Argumenten passen, sonst der Abbruch wie bei unmatched */
 		| { readonly kind: 'match'; readonly arguments: IrExpression; readonly branches: readonly IrExpression[]; }
 		/**
-		 * Kein Zweig passt zu value: der Error, den eine Verzweigung dann liefert. Mit dem Typ Never kommt das Programm hier laut Checker
-		 * nicht an.
+		 * Kein Zweig passt zu value: Das Programm bricht ab, der Typ ist Never. In Code ohne Fehler kommt es hier laut Checker nicht an.
 		 */
 		| { readonly kind: 'unmatched'; readonly value: IrExpression; }
 		| { readonly kind: 'list'; readonly elements: readonly IrListElement[]; }

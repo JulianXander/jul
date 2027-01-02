@@ -104,7 +104,7 @@ export interface BranchCoverage {
 	 * nur mit einem Kopf, der alles fängt.
 	 */
 	readonly checkable: boolean;
-	/** Ein Argument hat schon einen gemeldeten Fehler. Dass es kein Kopf fängt, wäre ein Folgefehler. */
+	/** Ein Argument oder ein Kopf hat schon einen gemeldeten Fehler. Ein offener Fall wäre ein Folgefehler. */
 	readonly hasReportedError: boolean;
 	/** Ein vorheriger branch fängt syntaktisch alles (() oder Any) */
 	readonly afterCatchAll: boolean;
@@ -124,6 +124,8 @@ export interface BranchHead {
 	 * entscheiden, bleibt er erreichbar.
 	 */
 	readonly isCatchAll: boolean;
+	/** Der Kopf oder der ganze branch ist schon gemeldet, was er fangen sollte ist unbekannt. */
+	readonly hasReportedError: boolean;
 }
 
 export interface BranchStep {
@@ -187,6 +189,7 @@ export function getBranchHead(paramsType: CompileTimeType): BranchHead {
 	return {
 		...getCollectionBoxes(type),
 		isCatchAll: isCatchAll,
+		hasReportedError: getRawCollectionBoxes(type).boxes.some(box => box.some(isInvalidType)),
 	};
 }
 
@@ -194,6 +197,7 @@ const unknownHead: BranchHead = {
 	boxes: [[builtinAny]],
 	exact: false,
 	isCatchAll: false,
+	hasReportedError: true,
 };
 
 interface CollectionBoxes {
@@ -311,7 +315,10 @@ function getRawCollectionBoxes(rawType: CompileTimeType): CollectionBoxes {
  * Beweis, dass der Rest leer ist. Für andere Köpfe reicht die Überlappung, der Beweis für jeden
  * Kopf kostete in yugioh 10 % mehr assignabilityChecks.
  */
-export function applyBranchHead(coverage: BranchCoverage, head: BranchHead): BranchStep {
+export function applyBranchHead(previousCoverage: BranchCoverage, head: BranchHead): BranchStep {
+	const coverage = head.hasReportedError
+		? { ...previousCoverage, hasReportedError: true }
+		: previousCoverage;
 	const afterCatchAll = coverage.afterCatchAll || head.isCatchAll;
 	const rest = coverage.rest;
 	if (!rest) {
@@ -388,10 +395,9 @@ export function findUncheckedHeadPart(coverage: BranchCoverage, head: BranchHead
 }
 
 /**
- * Ob kein Error in den Rückgabetyp gehört: Beweisbar rutscht kein Wert durch. Was sich nicht entscheiden lässt
+ * Ob kein offener Fall zu melden ist: Beweisbar rutscht kein Wert durch. Was sich nicht entscheiden lässt
  * (List(Any) gegen [List(Integer)], ein Kopf, der an einem Parameter hängt), kann durchrutschen, und dann
- * liefert das branching zur Laufzeit Error. Hat ein Argument schon einen gemeldeten Fehler, wäre Error ein
- * Folgefehler.
+ * bricht das Programm ab. Hat ein Argument oder ein Kopf schon einen gemeldeten Fehler, wäre es ein Folgefehler.
  */
 export function isCoverageExhausted(coverage: BranchCoverage): boolean {
 	return coverage.hasReportedError
@@ -409,6 +415,26 @@ export function isCoverageProvablyExhausted(coverage: BranchCoverage): boolean {
 	return coverage.checkable
 		&& !!coverage.rest
 		&& coverage.rest.every(restBox => restBox.some(isRestTypeEmpty));
+}
+
+/**
+ * Was kein branch beweisbar fängt, je Box ein Typ: bei einem Argument dessen Typ, sonst das Tupel der Argumente.
+ * undefined: Es lässt sich nicht nennen.
+ */
+export function getUncoveredTypes(coverage: BranchCoverage): CompileTimeType[] | undefined {
+	// Die letzte Stelle steht für alle weiteren, ein Kopf mit mehr Parametern verlängert die Box.
+	const argumentCount = Math.max(...coverage.start.map(box => box.length)) - 1;
+	if (!coverage.rest || argumentCount < 1) {
+		return undefined;
+	}
+	return coverage.rest
+		.filter(restBox => !restBox.some(isRestTypeEmpty))
+		.map(restBox => {
+			const types = widenBox(restBox, argumentCount + 1).slice(0, argumentCount).map(getNormalizedType);
+			return argumentCount === 1
+				? types[0]!
+				: createCompileTimeTupleType(types);
+		});
 }
 
 /**

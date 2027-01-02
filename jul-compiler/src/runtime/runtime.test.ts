@@ -925,8 +925,9 @@ describe('Text, Datum und Konsole', () => {
 		expect(runtime.runJs('1 + 2')).to.equal(3);
 		expect(runtime.runJs('typeof _createFunction')).to.equal('undefined');
 	});
-	it('_noBranchMatched ist ein Error', () => {
-		expect(runtime._noBranchMatched([1, 2]).message).to.equal('1,2 did not match any branch');
+	it('passt kein Zweig, bricht das Programm ab', () => {
+		expect(() => runtime._noBranchMatched([1, 2])).to.throw('1,2 did not match any branch');
+		expect(() => runtime._branch([1])).to.throw('1 did not match any branch');
 	});
 	it('_recordIndex merkt sich nur das zuletzt übergebene Element', () => {
 		const recorded: [number, unknown][] = [];

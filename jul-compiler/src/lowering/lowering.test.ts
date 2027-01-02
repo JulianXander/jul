@@ -958,7 +958,7 @@ _createFunction(
 var $$m0 = { f };`);
 	});
 	it('nicht erschöpfend', () => {
-		expectJs('f = (a: Integer) =>\n\ta ?\n\t\t[1] => 2\n\t\t[2] => 3', `const f = (a) => {
+		expectLoweredJs('f = (a: Integer) =>\n\ta ?\n\t\t[1] => 2\n\t\t[2] => 3', `const f = (a) => {
 	if (a === 1) {
 		return 2;
 	}

@@ -28,7 +28,7 @@ Die wichtigste Frage für Code, den niemand Zeile für Zeile liest. „Meldung�
 |---|---|---|---|---|---|---|---|
 | Unbekannter Typ (`Any`) an einer Stelle mit Typ | Meldung (JUL5010) | still bei `any` | gibt es nicht | gibt es nicht | gibt es nicht | gibt es nicht | gibt es nicht |
 | Feldzugriff auf `Any` | Meldung (JUL5012) | still bei `any` | gibt es nicht | gibt es nicht | gibt es nicht | gibt es nicht | gibt es nicht |
-| Fall in der Verzweigung vergessen | `Error` im Ergebnistyp, Meldung an einer Stelle mit Typ oder wenn ihn niemand benutzt | Meldung nur mit Rückgabetyp oder `never` | Meldung | Meldung | nicht geprüft | Meldung | Meldung |
+| Fall in der Verzweigung vergessen | Meldung (JUL5161) | Meldung nur mit Rückgabetyp oder `never` | Meldung | Meldung | nicht geprüft | Meldung | Meldung |
 | Fehlerwert verworfen | Meldung (JUL3004) | still, Exceptions stehen nicht im Typ | Warnung | Warnung | Fehler stehen in der Signatur | muss zugewiesen werden | Meldung, Fehler stehen in der Signatur (`fails`) |
 | Index außerhalb der Liste | Meldung, Ergebnis ist `Or([] X)` | nur mit `noUncheckedIndexedAccess` | kein Indexzugriff | Abbruch zur Laufzeit | Abbruch, beweisbar | Beweis verlangt | Abbruch |
 | Division durch null | Meldung | `Infinity` | ergibt 0 | Abbruch | Abbruch | Beweis verlangt | Abbruch |

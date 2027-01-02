@@ -53,11 +53,12 @@ export function _branch(args: readonly any[] | undefined, ...branches: JulFuncti
 }
 
 /**
- * Ergebnis eines branchings, das keinen branch trifft. Eigener Helper, weil der Emitter bei
- * statisch unterscheidbaren branches ohne _branch auskommt und den Fall selbst emittiert.
+ * Bricht ab, weil ein branching keinen branch trifft. Der Checker meldet einen offenen Fall, gebaut wird trotzdem.
+ * Eigener Helper, weil der Emitter bei statisch unterscheidbaren branches ohne _branch auskommt und den
+ * Fall selbst emittiert.
  */
-export function _noBranchMatched(args: unknown) {
-	return new Error(`${args} did not match any branch`);
+export function _noBranchMatched(args: unknown): never {
+	throw new Error(`${args} did not match any branch`);
 }
 
 /**

@@ -116,10 +116,12 @@ import {
 	CheckResult, createCheckResult, type EnvironmentAccess, getAliasSymbolType, getDeclaredSignature, getExpectedType, getFunctionRef, getPositionedArguments, getSymbolTypeInfo, getSymbolUse, getTypeInfo, markSymbolUsed, setCalledFunctionType, setDeclaredSignature, setExpectedType, setFunctionRef, setPositionedArguments, setSymbolTypeInfo, setTypeInfo } from './check-result.js';
 import {
 	applyBranchHead,
+	type BranchCoverage,
 	createBranchCoverage,
 	findUncheckedHeadPart,
 	getBranchHead,
 	getBranchHeadOfFunction,
+	getUncoveredTypes,
 	isCoverageExhausted,
 	mayNarrowAt,
 	narrowArgumentType,
@@ -955,7 +957,7 @@ function getReturnAssignability(
 
 /**
  * Jeder Arm einer Verzweigung gegen target, unter der Bedingung, dass er trifft. undefined, wenn ein
- * Arm keine Funktion ist. Trifft kein Arm, liefert die Verzweigung Error (siehe inferType).
+ * Arm keine Funktion ist. Ein Wert, den kein Arm trifft, ist schon gemeldet (branchingNotExhaustive).
  */
 function getArmsAssignability(
 	checkResult: CheckResult,
@@ -983,17 +985,6 @@ function getArmsAssignability(
 			previousHeads: [...previousHeads],
 		}));
 		previousHeads.push(head);
-	}
-	const lastBranch = branching.branches.at(-1);
-	const coverageBeforeLast = lastBranch && checkResult.coverageBeforeBranch.get(lastBranch.id!);
-	const isExhaustive = !!coverageBeforeLast
-		&& isCoverageExhausted(applyBranchHead(coverageBeforeLast, getBranchHeadOfFunction(getTypeInfo(checkResult, lastBranch)?.type)).coverage);
-	if (!isExhaustive) {
-		assignabilities.push(checkAssignabilityUnderCondition(builtinError, target, {
-			operands: operands,
-			head: builtinAny,
-			previousHeads: previousHeads,
-		}));
 	}
 	return joinTypeAssignabilities(assignabilities);
 }
@@ -2346,10 +2337,9 @@ function getPredicateFacts(
 		|| branchedValue.name.name !== parameterName) {
 		return undefined;
 	}
-	// Die Laufzeit matcht ein Prädikat in Typ-Position mit einer Wahrheitsprüfung. Damit würde
-	// auch der Error eines nicht erschöpfenden branchings matchen, für einen Wert, den kein
-	// branch nennt - ifTrue wäre dann zu klein. Steht hinter den Formprüfungen, weil es die
-	// einzige teure Bedingung ist.
+	// Die Laufzeit matcht ein Prädikat in Typ-Position mit einer Wahrheitsprüfung, die auch ein
+	// anderer Wert als true besteht. Steht hinter den Formprüfungen, weil es die einzige teure
+	// Bedingung ist.
 	if (subtypeRelation(returnType, builtinBoolean) !== 'yes') {
 		return undefined;
 	}
@@ -2963,16 +2953,11 @@ function inferType(
 					? dereferenceArgumentTypesNested(functionType, branchArgsType, functionType.ReturnType)
 					: getReturnTypeFromFunctionType(branchType);
 			});
-			// _branch (runtime.ts) gibt Error zurück, wenn kein branch matcht. Das gehört nur
-			// dann nicht in den Typ, wenn beweisbar kein Wert von args durchrutschen kann.
-			// Nicht entscheidbar zählt als nicht exhaustiv - lieber Error zu viel im Typ als ein
-			// unsound weggelassenes Error (Prinzip Korrektheit).
-			const isExhaustive = isCoverageExhausted(coverage);
-			const rawType = createNormalizedUnionType(
-				isExhaustive
-					? branchReturnTypes
-					: [...branchReturnTypes, builtinError]);
-			return { type: rawType };
+			// Ein Wert, den kein branch fängt, bricht zur Laufzeit ab. Er trägt deshalb nichts zum Typ bei.
+			if (branches.length && !isCoverageExhausted(coverage)) {
+				errors.push(createNotExhaustiveError(args ?? expression, coverage));
+			}
+			return { type: createNormalizedUnionType(branchReturnTypes) };
 		}
 		case 'typeBranching': {
 			// Nur als Rückgabetyp erlaubt: dort wird es nie emittiert, anderswo bräuchte es eine
@@ -6822,6 +6807,21 @@ function checkTypeGuardIsType(
 			endColumnIndex: typeGuard.endColumnIndex,
 		});
 	}
+}
+
+function createNotExhaustiveError(position: Positioned, coverage: BranchCoverage): CompilerError {
+	const uncoveredTypes = getUncoveredTypes(coverage);
+	const uncoveredText = uncoveredTypes?.length
+		? ` Not covered: ${upperBoundToString(createNormalizedUnionType(uncoveredTypes), 0, 1)}.`
+		: '';
+	return {
+		code: ErrorCode.branchingNotExhaustive,
+		message: `Not every value is proven to match a branch.${uncoveredText}`,
+		startRowIndex: position.startRowIndex,
+		startColumnIndex: position.startColumnIndex,
+		endRowIndex: position.endRowIndex,
+		endColumnIndex: position.endColumnIndex,
+	};
 }
 
 /**

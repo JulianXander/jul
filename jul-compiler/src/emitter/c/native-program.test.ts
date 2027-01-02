@@ -196,9 +196,6 @@ describe('createNativeProgram', () => {
 		expect(c).to.match(/^static bool f_\d+\(double a_\d+\);$/m);
 		expect(c).to.contain('(jul_untag_float(jul_tag_integer(INT64_C(1))))');
 	});
-	it('Trifft kein Zweig, entsteht ein Error', () => {
-		expect(getC('f = (a: Integer) =>\n\ta ?\n\t\t[1] => 5\nsystemLog/write(f(1))')).to.contain(' = jul_no_branch_matched(');
-	});
 	it('Ein Integer mit mehr als 64 Bit steht zur Basis 2^32 da, einmal je Wert', () => {
 		const c = getC('systemLog/write(-18446744073709551621 -18446744073709551621)');
 		expect(c.match(/^JUL_LARGE_INTEGER_LITERAL\(integer_\d+, true, 3, UINT32_C\(5\), UINT32_C\(0\), UINT32_C\(1\)\);$/gm)).to.have.length(1);

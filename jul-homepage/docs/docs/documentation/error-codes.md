@@ -2526,6 +2526,53 @@ half = (n: Integer) => n/2
 Failed to dereference index 2 in type Integer. An index needs a List. Use divide to divide numbers.
 ```
 
+### JUL5161 — Verzweigung lässt einen Wert offen {#jul5161}
+
+`type` · `error` · `Not every value is proven to match a branch. Not covered: ….`
+
+Eine Verzweigung, deren Ergebnis gebraucht wird, hat nicht für jeden Wert einen Zweig. Die Meldung nennt, was übrig
+bleibt. Kommt ein solcher Wert zur Laufzeit an, bricht das Programm ab.
+
+```jul
+Phase = Or(§draw§ §main§ §end§)
+next = (phase: Phase) -> Or(Text Error) =>
+	phase ?
+		[§draw§] => §main§
+		[§main§] => §end§
+		# §end§ fehlt
+```
+
+Richtig ist ein Zweig für den fehlenden Wert oder ein Auffangzweig `() =>`:
+
+```jul
+Phase = Or(§draw§ §main§ §end§)
+next = (phase: Phase) -> Or(Text Error) =>
+	phase ?
+		[§draw§] => §main§
+		[§main§] => §end§
+		[§end§] => error(§Der Zug ist zu Ende§)
+```
+
+Soll in den übrigen Fällen nichts passieren, ist das der Zweig `() => []`. Können sie nicht vorkommen, ist es ein
+Zweig mit `crash`.
+
+Der Fehler kommt auch, wenn sich nicht beweisen lässt, dass die Zweige jeden Wert fangen:
+
+```jul
+f = (values: List(Any)) =>
+	values ?
+		[List(Integer)] => 1
+```
+
+Eine Verzweigung als Anweisung darf Werte offen lassen, für sie geht es mit der nächsten Zeile weiter:
+
+```jul
+f = (value: Or([] Integer)) =>
+	value ?
+		[Empty] => 0
+	value
+```
+
 ### JUL5170 — Zirkuläre Typdefinition {#jul5170}
 
 `type` · `error` · `Circular type definition …`

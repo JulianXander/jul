@@ -224,10 +224,10 @@ Die Regel in `checkAssignability`:
   dann selbst auf die Regel.
 
 Gibt der Rumpf eine Verzweigung zurück, deren Typ das Subjekt nicht mehr nennt (`Or(§b§ false)` statt
-eines Typs über `x`), wird zusätzlich jeder Arm unter seinem Kopf geprüft, eine unvollständige
-Verzweigung dazu mit `Error` unter dem Rest. Die Arme können nur zusätzlich beweisen: Ihr Ja gilt,
-ihr Nein nur, wenn das Ganze nicht schon Nein ist. Ein bedingter Typ ohne catchAll ist im Rest
-`Never`, der Rumpf darf dort nicht zurückkehren.
+eines Typs über `x`), wird zusätzlich jeder Arm unter seinem Kopf geprüft. Die Arme können nur
+zusätzlich beweisen: Ihr Ja gilt, ihr Nein nur, wenn das Ganze nicht schon Nein ist. Ein bedingter
+Typ ohne catchAll ist im Rest `Never`, der Rumpf darf dort nicht zurückkehren. Ein Wert, den kein Arm
+fängt, zählt hier nicht: Er ist an der Verzweigung gemeldet (JUL5161) und bricht zur Laufzeit ab.
 
 **Nur das Ziel ist rigid.** Als Quelle wird ein offener Typ weiter gegen seine Schranke gelesen: In
 `(x: Integer) :> Integer => x` passt `x`, und im Rumpf darf man auf alles zugreifen, was die Schranke
@@ -440,7 +440,7 @@ Schnitt (`getLookupType`). Ein Feld zu verengen beweist auch etwas über die Que
   Ausgenommen ist das Element eines Containers: `[Invalid 2]` bleibt eine Liste. Es entsteht nur, wo für
   den Ausdruck schon ein Fehler gemeldet ist (vom Parser oder vom Checker), `findInvalidWithoutError` in
   `test-util.ts` prüft das über alle Beispiele. Unterschieden vom Laufzeit-`error` (`Error =
-  native(Type [message: Text])`, der Typ von `_branch` ohne Treffer). Die Ausdrücke im Baum tragen keine
+  native(Type [message: Text])`). Die Ausdrücke im Baum tragen keine
   Fehlermarkierung, die Fehler liegen als flache Liste pro Datei: Der Checker kann nicht fragen „hat
   dieser Teilausdruck schon Fehler“, deshalb bleibt die Herkunftsregel eine Prüfung über den ganzen
   Dokumentensatz. `hasKnownFields` und `hasKnownLength` fragen dagegen nicht nach Fehlern, sondern ob

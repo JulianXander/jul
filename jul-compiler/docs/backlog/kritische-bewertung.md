@@ -66,9 +66,9 @@ und beide weichen ab:
 
 ### 3. Fehler als stille Werte
 
-Trifft kein Branch, liefert das Branching `new Error(...)` als Wert, Exhaustivität wird bewusst
-nicht erzwungen. Zusammen mit `Any` kann ein solcher Fehlerwert weit ungeprüft durchs Programm
-wandern. „Ehrlich statt repressiv“ trägt erst, wenn ein `Error` im Rückgabetyp auch behandelt
+Erledigt: Ein offener Fall ist seit dem 02.01.2027 ein Fehler (JUL5161) und bricht zur Laufzeit ab.
+Vorher lieferte das Branching `new Error(...)` als Wert, der zusammen mit `Any` weit ungeprüft durchs Programm
+wandern konnte. „Ehrlich statt repressiv“ trägt erst, wenn ein `Error` im Rückgabetyp auch behandelt
 werden muss.
 
 ### 4. Fragile Implementierung

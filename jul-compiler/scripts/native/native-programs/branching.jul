@@ -48,16 +48,18 @@ isFirst = (value: Integer) =>
 	)
 log(isFirst(1) isFirst(2) isFirst(0))
 
-# Passt kein Zweig, ist das Ergebnis ein Error.
-incomplete = (value: Or([] Integer Text Boolean)) =>
+# Literale als Köpfe, der letzte Zweig fängt den Rest mit einem Error.
+nameOf = (value: Or([] Integer Text Boolean)) =>
 	value ?
 		[1] => §eins§
 		[§a§] => §A§
-messageOf = (value: Or(Error Text)) =>
+		() => parseInteger(§kein Name§)
+messageOf = (value: Or(Error Integer Text)) =>
 	value ?
 		[Error] => value/message
+		[Integer] => §Integer§
 		() => value
-log([[] 1 2 §a§ §b§ true].map((value) => messageOf(incomplete(value))))
-log(incomplete(3))
+log([[] 1 2 §a§ §b§ true].map((value) => messageOf(nameOf(value))))
+log(nameOf(3))
 found = [true].findFirst((value) => not(value))
 log(found)

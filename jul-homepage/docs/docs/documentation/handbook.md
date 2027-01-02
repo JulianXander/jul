@@ -413,7 +413,11 @@ _ = and(
 	second.greaterInteger(0)
 ) ?
 	[true] => log(§beide positiv§)
+	() => []
 ```
+
+Jeder mögliche Wert muss einen Zweig haben, sonst ist es ein Fehler ([JUL5161](error-codes#jul5161)). `() =>` fängt
+alles, was davor nicht passt. Nur eine [Verzweigung als Anweisung](#verzweigung-als-anweisung) darf Werte offen lassen.
 
 Wird über das Ergebnis eines Vergleichs wie `greaterInteger` oder `equal` verzweigt, hat der
 verglichene Wert in jedem Zweig den passenden Typ. Das gilt auch über einen Namen für das
@@ -469,7 +473,7 @@ describe = (value: Or([] Integer Text)) :> Text =>
 	value   # value: Text
 ```
 
-Steht die Verzweigung am Ende des Rumpfs und passt kein Zweig, ist das Ergebnis ein `Error`.
+Steht die Verzweigung am Ende des Rumpfs, ist sie dessen Ergebnis und braucht einen Zweig für jeden Wert (JUL5161).
 Decken die Zweige jeden Wert ab, etwa mit einem Zweig `() =>`, wird der Code darunter nie
 ausgeführt (JUL5152).
 

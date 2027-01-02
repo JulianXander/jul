@@ -387,7 +387,8 @@ f = (countdown: Integer) =>
 f = (countdown: Integer) =>
 	countdown ?
 		[0] => 0
-		(...rest: List(Integer)) => g(countdown)`);
+		(...rest: List(Integer)) => g(countdown)
+		() => 1`);
 	});
 	// Ein Parameter ohne TypeGuard hat den Typ Any, das darf nicht verbreitern.
 	it('branch-narrowing-untyped-param', () => {
@@ -1113,7 +1114,7 @@ _ = useType(isLegal)`);
 	it('branching-with-only-open-head-is-not-exhaustive', () => {
 		expectResolvedReturnType(`f = (x: Integer y: Integer) =>
 	x ?
-		[TypeOf(y)] => 1`, 'Or(1 Error)');
+		[TypeOf(y)] => 1`, '1', [ErrorCode.branchingNotExhaustive]);
 	});
 	// Bug: Unter Not kehrt sich die Richtung um. Gegen die Schranke aufgelöst wurde Not(TypeOf(b)) zu
 	// Not(Integer) und a im false-Zweig zu Never. Nach oben genähert steht Not(TypeOf(b)) für Any.
@@ -1532,33 +1533,15 @@ f = (v: Or(divisibleBy(5) Text)) =>
 	});
 	// Gleiches Verhalten ist nicht dasselbe Prädikat: zwei Literale sind nie gleich. Sichtbar wird
 	// das an der Erschöpfung - [isEvenB] fängt den isEvenA-Anteil nicht sicher ab, also bleibt
-	// Error im Rückgabetyp. Mit [isEvenA] ist dasselbe branching erschöpfend
+	// ein Fall offen. Mit [isEvenA] ist dasselbe branching erschöpfend
 	// (predicate-or-empty-is-exhaustive).
 	it('predicate-identity-needs-same-literal', () => {
-		expectCheck(`isEvenA = (n: Integer) => n.modulo(2).equal(0)
+		expectErrorCodes(`isEvenA = (n: Integer) => n.modulo(2).equal(0)
 isEvenB = (n: Integer) => n.modulo(2).equal(0)
 f = (v: Or(isEvenA Empty)) :> Integer =>
 	v ?
 		[isEvenB] => 1
-		[Empty] => 2`, {
-			errors: [
-				{
-					code: ErrorCode.returnTypeMismatch,
-					message: 'Return type mismatch.\nCan not assign Error to Integer.',
-					startRowIndex: 3,
-					startColumnIndex: 1,
-					endRowIndex: 5,
-					endColumnIndex: 14,
-					relatedInformation: {
-						message: 'Declared as Integer here.',
-						startRowIndex: 2,
-						startColumnIndex: 30,
-						endRowIndex: 2,
-						endColumnIndex: 37,
-					},
-				},
-			],
-		});
+		[Empty] => 2`, [ErrorCode.branchingNotExhaustive]);
 	});
 	it('predicate-and-its-complement-are-exhaustive', () => {
 		expectCheck(`isEven = (n: Integer) => n.modulo(2).equal(0)
@@ -2913,8 +2896,8 @@ f = (x: Or(Endless Integer) y: Endless) :> Integer =>
 
 	// Ein Zweig, den kein Wert erreicht, trägt keinen Wert bei, auch nicht über eine Rechnung mit Never.
 	it('unreachable-branch-with-access-adds-nothing', () => {
-		expectErrorCodes('f = (p: PositiveInteger) =>\n\td = p ?\n\t\t[§a§] => getLastElement(p)\n\td/3', [ErrorCode.unreachableBranch, ErrorCode.dereferenceFailed]);
-		expectErrorCodes('f = (p: PositiveInteger) =>\n\td = p ?\n\t\t[§a§] => slice(p p/2 p/2)\n\td/3', [ErrorCode.unreachableBranch, ErrorCode.dereferenceFailed]);
+		expectErrorCodes('f = (p: PositiveInteger) =>\n\td = p ?\n\t\t[§a§] => getLastElement(p)\n\t\t() => 1\n\td/3', [ErrorCode.unreachableBranch, ErrorCode.dereferenceFailed]);
+		expectErrorCodes('f = (p: PositiveInteger) =>\n\td = p ?\n\t\t[§a§] => slice(p p/2 p/2)\n\t\t() => 1\n\td/3', [ErrorCode.unreachableBranch, ErrorCode.dereferenceFailed]);
 	});
 
 	//#endregion Verzweigung über einen toten Zweig
@@ -4370,23 +4353,23 @@ app = make()
 		expectCheck(`${make}app/ui/counter/value$.complete()`);
 	});
 	// Beide beschreiben dieselben Werte, die Wahl der einfacheren Schreibweise steigt in beide ab.
-	// Fängt kein Zweig nachweislich den Rest, liefert das branching dort Error.
-	it('Kopf, der an einem Parameter hängt, ohne Auffangzweig: Error im Ergebnis', () => {
+	// Fängt kein Zweig nachweislich den Rest, ist der Fall offen.
+	it('Kopf, der an einem Parameter hängt, ohne Auffangzweig: offener Fall', () => {
 		expectErrorCodes(`f = (a: Integer b: Integer) :> Integer => (b) ?
-	[GreaterInteger(a)] => 1`, [ErrorCode.returnTypeMismatch]);
+	[GreaterInteger(a)] => 1`, [ErrorCode.branchingNotExhaustive]);
 	});
 	it('Kopf, der an einem Parameter hängt, und sein Gegenteil: vollständig', () => {
 		expectErrorCodes(`f = (a: Integer b: Integer) :> Integer => (b) ?
 	[GreaterInteger(a)] => 1
 	[Not(GreaterInteger(a))] => 2`, []);
 	});
-	it('Kopf List(Integer) für List(Any) ohne Auffangzweig: Error im Ergebnis', () => {
+	it('Kopf List(Integer) für List(Any) ohne Auffangzweig: offener Fall', () => {
 		expectErrorCodes(`f = (a: List(Any)) :> Integer => (a) ?
-	[List(Integer)] => 1`, [ErrorCode.returnTypeMismatch]);
+	[List(Integer)] => 1`, [ErrorCode.branchingNotExhaustive]);
 	});
-	it('Kopf mit engerem Feld für ein Feld vom Typ Any ohne Auffangzweig: Error im Ergebnis', () => {
+	it('Kopf mit engerem Feld für ein Feld vom Typ Any ohne Auffangzweig: offener Fall', () => {
 		expectErrorCodes(`f = (a: [x: Any]) :> Integer => (a) ?
-	[[x: Integer]] => 1`, [ErrorCode.returnTypeMismatch]);
+	[[x: Integer]] => 1`, [ErrorCode.branchingNotExhaustive]);
 	});
 	// Während Node geprüft wird, steht sein Typ noch nicht fest. Im Schnitt darf er deshalb nicht wegfallen.
 	it('And mit dem Typ, der gerade definiert wird: beide Seiten zählen', () => {
@@ -8119,27 +8102,7 @@ x = y ?
 			'Union sollte dedupliziert werden — erwarteter Typ: function, tatsächlich: ' + getTypeInfo(parsed.checkResult!, definition.value)?.type.julType);
 		expect(getTypeInfo(parsed.checkResult!, definition.value)?.type.julType).to.equal('function');
 	});
-	// Fehlt ein catchAll-Branch, kann `_branch` zur Laufzeit ein Error zurückgeben (siehe
-	// runtime.ts). Der Rückgabetyp muss das zeigen.
-	it('branching-without-catchall-adds-error-to-union', () => {
-		// Ein Integer, der nicht feststeht: Bei 5 ? wäre der Kopf [1] unerreichbar.
-		const code = `y: Integer = 5
-x = y ?
-	[1] => §eins§
-	[2] => §zwei§`;
-		const parsed = parseCode(code, 'dummy.jul');
-		checkTypes(parsed, {});
-		expect(getCheckErrors(parsed)).to.deep.equal([]);
-
-		const definition = parsed.checked?.expressions?.[1] as ParseSingleDefinition;
-		const type = getTypeInfo(parsed.checkResult!, definition.value)?.type;
-		expect(type?.julType).to.equal('or',
-			'Ohne catchAll muss Error Teil der Union sein — tatsächlich: ' + type?.julType);
-		const choiceTypes = type?.julType === 'or' ? type.ChoiceTypes : [];
-		expect(choiceTypes.some(choice => choice.julType === 'error')).to.equal(true,
-			'Error fehlt in der Union: ' + choiceTypes.map(choice => choice.julType).join(', '));
-	});
-	// Gegenstück: Mit catchAll ist _branch nie ohne Match, Error gehört also nicht in den Typ.
+	// Error steht nur im Typ, wenn ihn ein branch liefert.
 	it('branching-with-catchall-has-no-error-in-union', () => {
 		// Ein Integer, der nicht feststeht: Bei 5 ? wäre der Kopf [1] unerreichbar.
 		const code = `y: Integer = 5
@@ -8158,8 +8121,7 @@ x = y ?
 		expect(choiceTypes.some(choice => choice?.julType === 'error')).to.equal(false,
 			'Mit catchAll darf kein Error in der Union stehen: ' + choiceTypes.map(choice => choice?.julType).join(', '));
 	});
-	// Ohne catchAll, aber die branches decken den ganzen deklarierten Eingabetyp bereits ab -
-	// _branch kann dann nie Error zurückgeben, das muss der Checker beweisen können.
+	// Ohne catchAll, aber die branches decken den ganzen deklarierten Eingabetyp bereits ab.
 	it('branching-without-catchall-but-exhaustive-has-no-error-in-union', () => {
 		const code = `f = (x: Or(1 2)) => x ?
 	[1] => §eins§
@@ -8174,23 +8136,6 @@ x = y ?
 		const choiceTypes = returnType?.julType === 'or' ? returnType.ChoiceTypes : [returnType];
 		expect(choiceTypes.some(choice => choice?.julType === 'error')).to.equal(false,
 			'Vollständig abgedeckter Eingabetyp darf kein Error erzeugen: ' + choiceTypes.map(choice => choice?.julType).join(', '));
-	});
-	// Die Köpfe decken nur [Integer Integer] und [Text Text] ab. [Integer Text] kommt durch, obwohl
-	// jede Position einzeln abgedeckt ist: _branch gibt dann Error zurück.
-	it('multi-value-branching-with-uncovered-combination-has-error-in-union', () => {
-		const code = `f = (a: Or(Text Integer) b: Or(Text Integer)) => (a b) ?
-	(x: Integer y: Integer) => 1
-	(x: Text y: Text) => 2`;
-		const parsed = parseCode(code, 'dummy.jul');
-		checkTypes(parsed, {});
-		expect(getCheckErrors(parsed)).to.deep.equal([]);
-
-		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
-		const valueType = getTypeInfo(parsed.checkResult!, definition.value)?.type;
-			const returnType = valueType?.julType === 'function' ? valueType.ReturnType : undefined;
-		const choiceTypes = returnType?.julType === 'or' ? returnType.ChoiceTypes : [returnType];
-		expect(choiceTypes.some(choice => choice?.julType === 'error')).to.equal(true,
-			'[Integer Text] fehlt, Error muss im Rückgabetyp stehen: ' + choiceTypes.map(choice => choice?.julType).join(', '));
 	});
 	// Die vier Köpfe decken jede Kombination ab, auch wenn keiner eine Position allein abdeckt.
 	it('multi-value-branching-with-all-combinations-has-no-error-in-union', () => {
@@ -8210,35 +8155,19 @@ x = y ?
 		expect(choiceTypes.some(choice => choice?.julType === 'error')).to.equal(false,
 			'Jede Kombination ist abgedeckt, es darf kein Error im Rückgabetyp stehen: ' + choiceTypes.map(choice => choice?.julType).join(', '));
 	});
-	// Motivbeispiel: Fall 3 fehlt, ohne catchAll.
-	it('branching-without-catchall-non-exhaustive-has-error-in-union', () => {
-		const code = `f = (x: Or(1 2 3)) => x ?
-	[1] => §eins§
-	[2] => §zwei§`;
-		const parsed = parseCode(code, 'dummy.jul');
-		checkTypes(parsed, {});
-		expect(getCheckErrors(parsed)).to.deep.equal([]);
-
-		const definition = parsed.checked?.expressions?.[0] as ParseSingleDefinition;
-		const valueType = getTypeInfo(parsed.checkResult!, definition.value)?.type;
-			const returnType = valueType?.julType === 'function' ? valueType.ReturnType : undefined;
-		const choiceTypes = returnType?.julType === 'or' ? returnType.ChoiceTypes : [returnType];
-		expect(choiceTypes.some(choice => choice?.julType === 'error')).to.equal(true,
-			'Fall 3 fehlt, Error muss im Rückgabetyp stehen: ' + choiceTypes.map(choice => choice?.julType).join(', '));
-	});
 	// Ein Any kann jeder Wert sein, auch einer, den kein Kopf nennt.
-	it('Verzweigung über Any ohne Auffangzweig hat Error im Typ', () => {
+	it('Verzweigung über Any ohne Auffangzweig ist offen', () => {
 		expectResolvedReturnType(`f = (x: Any) => x ?
-	[1] => 2`, 'Or(2 Error)');
+	[1] => 2`, '2', [ErrorCode.branchingNotExhaustive]);
 	});
-	it('Verzweigung über einen Parameter ohne Typ und ohne Auffangzweig hat Error im Typ', () => {
+	it('Verzweigung über einen Parameter ohne Typ und ohne Auffangzweig ist offen', () => {
 		expectResolvedReturnType(`f = (x) => x ?
 	[1] => 2
-	[Text] => 3`, 'Or(2 3 Error)');
+	[Text] => 3`, 'Or(2 3)', [ErrorCode.branchingNotExhaustive]);
 	});
-	it('Verzweigung über Any neben einer abgedeckten Stelle hat Error im Typ', () => {
+	it('Verzweigung über Any neben einer abgedeckten Stelle ist offen', () => {
 		expectResolvedReturnType(`f = (x: Any b: Boolean) => (x b) ?
-	[1 Boolean] => 2`, 'Or(2 Error)');
+	[1 Boolean] => 2`, '2', [ErrorCode.branchingNotExhaustive]);
 	});
 	it('Verzweigung über Any mit einem Kopf und seinem Gegenteil hat kein Error im Typ', () => {
 		expectResolvedReturnType(`f = (x: Any) => x ?
@@ -8395,6 +8324,7 @@ _ = f([1 2])`, [ErrorCode.argumentTypeMismatch]);
 	it('unnamed-head-of-branch-has-parameters-type', () => {
 		expectParamsJulType(`f = (x: Any) => x ?
 	[Integer] => 1
+	() => 2
 _ = 2`, 'parameters', 0);
 	});
 	// Ein Kopf wird wie das Listenliteral ausgegeben, aus dem er entstanden ist, nicht als
@@ -10670,10 +10600,10 @@ describe('bedingte Typen', () => {
 			errors: [{ code: ErrorCode.returnTypeMismatch, startRowIndex: 4, startColumnIndex: 4 }],
 		});
 	});
-	// Trifft kein Arm, liefert die Verzweigung Error, der bedingte Typ sagt dort Never zu.
+	// Der offene Fall ist an der Verzweigung gemeldet, der Rückgabetyp passt zu den Armen, die da sind.
 	it('R5 unvollständige Verzweigung gegen Rest ohne catchAll', () => {
 		expectConditional('n = (a: Rational)\n\t->\n\t\tTypeOf(a) :?\n\t\t\t[Integer] => Integer\n\t=> a ?\n\t\t[Integer] => 1', {
-			errors: [{ code: ErrorCode.returnTypeMismatch, startRowIndex: 4, startColumnIndex: 4 }],
+			errors: [{ code: ErrorCode.branchingNotExhaustive, startRowIndex: 4, startColumnIndex: 4 }],
 		});
 	});
 	// Der zweite Arm schließt nur die Kombination aus, beide Integer. Der erste Zweig des Ziels ist
@@ -10842,10 +10772,10 @@ f = (x: Or(Integer Text)) =>
 		[true] => 1
 	b`, 'Or(1 false)');
 	});
-	it('ohne Treffer am Blockende ist Error im Rückgabetyp', () => {
+	it('ohne Treffer am Blockende ist der Fall offen', () => {
 		expectResolvedReturnType(`f = (x: Or(Integer Text)) =>
 	x ?
-		[Integer] => 1`, 'Or(1 Error)');
+		[Integer] => 1`, '1', [ErrorCode.branchingNotExhaustive]);
 	});
 	it('decken die Arme alles ab, ist der Rest unerreichbar', () => {
 		expectCheck(`f = (x: Integer) =>
@@ -12837,7 +12767,7 @@ f = (values: List(Integer) index: PositiveInteger) =>
 		expectResolvedReturnType(`f = (values: List(Integer) index: PositiveInteger) =>
 	index ?
 		[1] => 0
-		[values.length().add(values.length())] => 1`, 'Or(0 1 Error)');
+		[values.length().add(values.length())] => 1`, 'Or(0 1)', [ErrorCode.branchingNotExhaustive]);
 	});
 	it('Kontrolle: ein Typ als Kopf macht das branching vollständig', () => {
 		expectResolvedReturnType(`f = (values: List(Integer) index: PositiveInteger) =>
@@ -12880,7 +12810,7 @@ f = (values: List(Integer) x: PositiveInteger) =>
 		expectResolvedReturnType(`f = (values: List(Integer) index: PositiveInteger) =>
 	index ?
 		[1] => 0
-		[Or(5 values.length().add(values.length()))] => 1`, 'Or(0 1 Error)');
+		[Or(5 values.length().add(values.length()))] => 1`, 'Or(0 1)', [ErrorCode.branchingNotExhaustive]);
 	});
 	it('Kontrolle: ein Typ als Kopf macht spätere branches unerreichbar', () => {
 		expectErrorCodes(`f = (values: List(Integer) index: PositiveInteger) =>
@@ -12903,7 +12833,7 @@ f = (values: List(Integer) index: PositiveInteger) =>
 		expectResolvedReturnType(`f = (values: List(Integer) index: PositiveInteger) =>
 	index ?
 		[1] => 0
-		[values.length().add(1)] => 1`, 'Or(0 1 Error)');
+		[values.length().add(1)] => 1`, 'Or(0 1)', [ErrorCode.branchingNotExhaustive]);
 	});
 });
 
@@ -13512,3 +13442,120 @@ describe('Verengung über das Feld eines Werts, der kein Record ist', () => {
 });
 
 //#endregion Funde des Soundness-Generators
+
+//#region Verzweigung mit offenem Fall
+
+describe('Verzweigung mit offenem Fall (JUL5161)', () => {
+	/** Genau ein Fehler, an dem was verzweigt wird */
+	const expectNotExhaustive = reportAtCaller((code: string, uncovered: string, branchedText: string) => {
+		const parsed = parseCode(code, 'dummy.jul');
+		checkTypes(parsed, {});
+		const rows = code.split('\n');
+		const rowIndex = rows.findLastIndex(row => row.endsWith(`${branchedText} ?`));
+		const startColumnIndex = rows[rowIndex]!.length - `${branchedText} ?`.length;
+		expect(getCheckErrors(parsed)).to.deep.equal([{
+			code: ErrorCode.branchingNotExhaustive,
+			message: `Not every value is proven to match a branch. Not covered: ${uncovered}.`,
+			startRowIndex: rowIndex,
+			startColumnIndex: startColumnIndex,
+			endRowIndex: rowIndex,
+			endColumnIndex: startColumnIndex + branchedText.length,
+		}]);
+	});
+	/** Der Fehler nennt keine Werte */
+	const expectUnnamed = reportAtCaller((code: string) => {
+		const parsed = parseCode(code, 'dummy.jul');
+		checkTypes(parsed, {});
+		const messages = getCheckErrors(parsed)
+			.filter(error => error.code === ErrorCode.branchingNotExhaustive)
+			.map(error => error.message);
+		expect(messages).to.deep.equal(['Not every value is proven to match a branch.']);
+	});
+	// Bug: Deklarierte die Funktion Error, ging der vergessene Fall darin unter.
+	it('auch wenn der Rückgabetyp Error zulässt', () => {
+		expectNotExhaustive(`Phase = Or(§draw§ §main§ §end§)
+next = (phase: Phase) -> Or(Text Error) =>
+	phase ?
+		[§draw§] => §main§
+		[§main§] => §end§`, '§end§', 'phase');
+	});
+	it('ohne Rückgabetyp', () => {
+		expectNotExhaustive(`f = (x: Or(1 2 3)) =>
+	x ?
+		[1] => §eins§`, 'Or(2 3)', 'x');
+	});
+	it('als Wert einer Definition', () => {
+		expectNotExhaustive(`f = (x: Boolean) =>
+	y = x ?
+		[true] => 1
+	y`, 'false', 'x');
+	});
+	it('mehrere Argumente: nennt die fehlende Kombination', () => {
+		expectNotExhaustive(`f = (a: Or(Text Integer) b: Or(Text Integer)) =>
+	(a b) ?
+		[Integer Integer] => 1
+		[Text Any] => 2`, '[Integer Text]', '(a b)');
+	});
+	it('Any kann jeder Wert sein', () => {
+		expectNotExhaustive(`f = (x: Any) =>
+	x ?
+		[1] => 2`, 'And(Any Not(1))', 'x');
+	});
+	it('nicht entscheidbar ist auch ein Fehler', () => {
+		expectNotExhaustive(`f = (x: Integer y: Integer) =>
+	x ?
+		[TypeOf(y)] => 1`, 'Integer', 'x');
+	});
+	it('zählt nur die letzte von mehreren Verzweigungen, die davor sind Anweisungen', () => {
+		expectNotExhaustive(`f = (value: Or(1 2 3)) =>
+	value ?
+		[1] => §a§
+	value ?
+		[2] => §b§`, '3', 'value');
+	});
+	it('verschieden lange Argumentlisten: was fehlt, ist Empty', () => {
+		expectNotExhaustive(`f = (x: Or([1] [1 2])) =>
+	(...x) ?
+		[1 2] => 2`, '[1 Empty]', '(...x)');
+	});
+	it('ohne Argumente gibt es keinen Wert zu nennen', () => {
+		expectUnnamed(`f = () =>
+	() ?
+		[1] => 2`);
+	});
+	it('zu viele offene Kombinationen werden nicht aufgezählt', () => {
+		expectUnnamed(`f = (a: Integer b: Integer c: Integer d: Integer e: Integer) =>
+	(a b c d e) ?
+${Array.from({ length: 20 }, (_, index) => `		[${Array(5).fill(index).join(' ')}] => 1`).join('\n')}`);
+	});
+	it('kein Fehler: Verzweigung als Anweisung', () => {
+		expectErrorCodes(`f = (value: Or([] Integer)) =>
+	value ?
+		[Empty] => 0
+	value`, []);
+	});
+	it('kein Fehler: mit Auffangzweig', () => {
+		expectErrorCodes(`f = (x: Any) =>
+	x ?
+		[1] => 2
+		() => 3`, []);
+	});
+	it('kein Error im Typ der Verzweigung', () => {
+		expectResolvedReturnType(`f = (x: Or(1 2 3)) =>
+	x ?
+		[1] => §eins§
+		[2] => §zwei§`, 'Or(§eins§ §zwei§)', [ErrorCode.branchingNotExhaustive]);
+	});
+	it('kein Folgefehler am Rückgabetyp', () => {
+		expectErrorCodes(`f = (x: Or(1 2)) -> Text =>
+	x ?
+		[1] => §eins§`, [ErrorCode.branchingNotExhaustive]);
+	});
+	it('kein Folgefehler: Argument, Kopf oder Zweig mit Fehler, keine Zweige', () => {
+		expectErrorCodes('f = () =>\n\tmissing ?\n\t\t[1] => 2', [ErrorCode.notDefined]);
+		expectErrorCodes('f = (x: Integer) =>\n\tx ?\n\t\t[Missing] => 2', [ErrorCode.notDefined]);
+		expectErrorCodes('f = (x: Integer) =>\n\tx ?\n\t\tmissing', [ErrorCode.notDefined]);
+	});
+});
+
+//#endregion Verzweigung mit offenem Fall

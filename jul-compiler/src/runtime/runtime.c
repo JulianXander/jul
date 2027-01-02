@@ -2795,14 +2795,6 @@ static JulDictionary *jul_create_system_log(void) {
 	});
 }
 
-/* Das Ergebnis einer Verzweigung, bei der kein Zweig zu value passt */
-static JulError *jul_no_branch_matched(JulValue value) {
-	JulTextBuilder builder = { 0 };
-	jul_add_value(&builder, value, false);
-	jul_add_characters(&builder, " did not match any branch");
-	return jul_create_error(jul_finish_text(&builder));
-}
-
 /* --- JSON --- */
 
 static void jul_add_json_text(JulTextBuilder *builder, const JulText *text) {

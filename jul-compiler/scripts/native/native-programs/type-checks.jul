@@ -76,15 +76,16 @@ both = (first: Any second: Any) =>
 		() => §sonst§
 log(both(first = 1 second = 2) both(§a§ §b§) both(§a§ second = []) both([1] second = 5) both([1] §x§) both(§a§ second = 1) both(first = true second = 1))
 
-# Passt kein Zweig, ist das Ergebnis ein Error.
+# Ein Error ist an seinem Typ zu erkennen.
 messageOf = (value: Any) =>
 	value ?
 		(problem: Error) => problem/message
 		() => §kein Error§
-unmatched = (value: Any) =>
+requireInteger = (value: Any) =>
 	value ?
 		[Integer] => value
-log(messageOf(unmatched(1)) messageOf(unmatched(§x§)))
+		() => parseInteger(§x§)
+log(messageOf(requireInteger(1)) messageOf(requireInteger(§x§)))
 
 # Der Zweig sieht die Variablen ringsum und gibt ein eigenes Ergebnis zurück.
 describe = (value: Any name: Text) =>

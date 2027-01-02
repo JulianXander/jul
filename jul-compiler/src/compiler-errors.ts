@@ -489,6 +489,11 @@ export enum ErrorCode {
 	branchHeadNotCheckable = 5159,
 	dereferenceFailed = 5160,
 	/**
+	 * Ein branching, dessen Wert gebraucht wird, hat für einen Wert keinen branch, oder es lässt sich nicht
+	 * beweisen. Zur Laufzeit bricht das Programm dort ab.
+	 */
+	branchingNotExhaustive = 5161,
+	/**
 	 * Eine Definition nennt sich selbst, ohne dass ein datentragender Konstruktor dazwischenliegt.
 	 * Die Typgleichung hat dann keine eindeutige Lösung (Bad = Or(Integer Bad) wird von jeder
 	 * Obermenge von Integer erfüllt), und beim Prüfen eines Werts wird nichts kleiner.
@@ -675,6 +680,7 @@ export const errorInfos: { [Code in ErrorCode]: ErrorInfo; } = {
 	[ErrorCode.ineffectiveNot]: { type: 'type', severity: 'warning' },
 	[ErrorCode.typeFunctionEvaluated]: { type: 'type', severity: 'error' },
 	[ErrorCode.branchHeadNotCheckable]: { type: 'type', severity: 'error' },
+	[ErrorCode.branchingNotExhaustive]: { type: 'type', severity: 'error' },
 	[ErrorCode.dereferenceFailed]: { type: 'type', severity: 'error' },
 	[ErrorCode.circularTypeDefinition]: { type: 'type', severity: 'error' },
 	[ErrorCode.regexInterpolationNotRegex]: { type: 'type', severity: 'error' },

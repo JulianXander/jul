@@ -1216,3 +1216,7 @@
 2027-01-02 13:53:54	aac5859d+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	2090.17	2240.16	2240.16	HTTP-Fehler als eigene Records
 2027-01-02 13:53:54	aac5859d+	-	ADV-DEV-56627	yugioh	parse	10	137.77	144.28	144.28	HTTP-Fehler als eigene Records
 2027-01-02 13:53:54	aac5859d+	-	ADV-DEV-56627	yugioh	emit	10	128.98	133.13	133.13	HTTP-Fehler als eigene Records
+2027-01-02 14:17:10	4afa66c5+	-	ADV-DEV-56627	yugioh	parse+check	1	36615.01	36615.01	36615.01	Verzweigung muss jeden Wert fangen
+2027-01-02 14:17:10	4afa66c5+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	2161.66	2311.80	2311.80	Verzweigung muss jeden Wert fangen
+2027-01-02 14:17:10	4afa66c5+	-	ADV-DEV-56627	yugioh	parse	10	143.45	180.12	180.12	Verzweigung muss jeden Wert fangen
+2027-01-02 14:17:10	4afa66c5+	-	ADV-DEV-56627	yugioh	emit	10	122.84	132.96	132.96	Verzweigung muss jeden Wert fangen

@@ -91,10 +91,17 @@ function getValues(code: string): unknown[] {
 
 //#endregion Werteraum
 
-function describeResult(result: unknown): unknown {
-	return result instanceof Error
-		? 'no branch matched'
-		: result;
+/** Ein offener Fall bricht ab, auch das muss in beiden Fassungen gleich sein. */
+function getResult(call: () => unknown): unknown {
+	try {
+		return call();
+	}
+	catch (error) {
+		// Die Meldung nennt das Argument, in _branch als Liste.
+		return String(error).endsWith('did not match any branch')
+			? 'no branch matched'
+			: error;
+	}
 }
 
 function valueToText(value: unknown): string {
@@ -201,7 +208,7 @@ function getDispatchDifferences(type: string, branches: string, form: EmitForm =
 	const referenceJs = emitModule(getFileCheckResult(parsed), parsed.syntax.expressions!, standaloneModule).js;
 	checkTypes(parsed, {});
 	// Ein unerreichbarer branch ist nur eine Warnung, und dass der Emitter ihn weglassen darf, ist hier ein eigener Fall.
-	const typeErrors = getCheckErrors(parsed).filter(error => error.code !== ErrorCode.unreachableBranch);
+	const typeErrors = getCheckErrors(parsed).filter(error => error.code !== ErrorCode.unreachableBranch && error.code !== ErrorCode.branchingNotExhaustive);
 	expect(typeErrors, 'Typfehler').to.deep.equal([]);
 	const dispatchJs = emitModule(parsed.checkResult!, parsed.checked!.expressions!, standaloneModule).js;
 	expect(dispatchJs, 'kein Dispatch emittiert').not.to.contain('_branch(');
@@ -224,8 +231,8 @@ function getDispatchDifferences(type: string, branches: string, form: EmitForm =
 	const values = getValues(code).filter(value => runtime._isOfType(value, dispatch.T));
 	expect(values, 'kein Wert des Werteraums erfüllt den Argumenttyp').not.to.be.empty;
 	return values.flatMap(value => {
-		const dispatchResult = describeResult(dispatch.f(value, 0));
-		const referenceResult = describeResult(reference.f(value, 0));
+		const dispatchResult = getResult(() => dispatch.f(value, 0));
+		const referenceResult = getResult(() => reference.f(value, 0));
 		return runtime.equal(dispatchResult, referenceResult)
 			? []
 			: [`${valueToText(value)}: Dispatch ${valueToText(dispatchResult)}, _branch ${valueToText(referenceResult)}`];

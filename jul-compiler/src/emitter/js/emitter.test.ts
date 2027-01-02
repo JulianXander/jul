@@ -211,8 +211,8 @@ function emitCheckedFunctionBody(code: string, options: EmitOptions = {}, expect
 	return compiled.slice(bodyStart, bodyEnd);
 }
 
-const expectBranchingEmit = reportAtCaller((code: string, bodyJs: string) => {
-	expect(emitCheckedFunctionBody(code)).to.equal(bodyJs);
+const expectBranchingEmit = reportAtCaller((code: string, bodyJs: string, expectedErrors: ErrorCode[] = []) => {
+	expect(emitCheckedFunctionBody(code, {}, expectedErrors)).to.equal(bodyJs);
 });
 
 /** Fälle, in denen die Typen keinen billigeren Test hergeben: dort bleibt der volle Check über _branch */
@@ -298,7 +298,7 @@ describe('Emitter branching mit Typinformation', () => {
 	if (typeof x === 'string') {
 		return 1;
 	}
-	return _noBranchMatched(x);`);
+	return _noBranchMatched(x);`, [ErrorCode.branchingNotExhaustive]);
 	});
 	it('letzter Literal-Branch fängt den Rest: Aufruf ohne Test statt offenem Zweig', () => {
 		expectBranchingEmit(`f = (x: Or(§a§ §b§)) =>

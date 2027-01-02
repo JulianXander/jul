@@ -935,3 +935,15 @@
 2027-01-02 13:14:05	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.13	2.84	nach Umbenennung nach Namensregeln und $-Warnung
 2027-01-02 13:14:05	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	documentSymbol	3	9.09	9.25	9.25	nach Umbenennung nach Namensregeln und $-Warnung
 2027-01-02 13:14:05	5ac36f7b+	jul-compiler 5ac36f7b+	ADV-DEV-56627	yugioh	semanticTokens	3	12.29	12.63	12.63	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 14:18:29	4afa66c5+	jul-compiler 4afa66c5+	ADV-DEV-56627	yugioh	didOpen -> diagnostics	55	15.94	413.45	3003.02	Verzweigung muss jeden Wert fangen
+2027-01-02 14:18:29	4afa66c5+	jul-compiler 4afa66c5+	ADV-DEV-56627	yugioh	didChange -> diagnostics	10	457.95	472.37	472.37	Verzweigung muss jeden Wert fangen
+2027-01-02 14:18:29	4afa66c5+	jul-compiler 4afa66c5+	ADV-DEV-56627	yugioh	tippen -> diagnostics	5	398.88	445.57	445.57	Verzweigung muss jeden Wert fangen
+2027-01-02 14:18:29	4afa66c5+	jul-compiler 4afa66c5+	ADV-DEV-56627	yugioh	tippen -> importeure fertig	5	1193.94	1266.77	1266.77	Verzweigung muss jeden Wert fangen
+2027-01-02 14:18:29	4afa66c5+	jul-compiler 4afa66c5+	ADV-DEV-56627	yugioh	dauertippen -> diagnostics	3	427.01	524.11	524.11	Verzweigung muss jeden Wert fangen
+2027-01-02 14:18:29	4afa66c5+	jul-compiler 4afa66c5+	ADV-DEV-56627	yugioh	dauertippen -> max Abstand diagnostics	3	839.38	843.57	843.57	Verzweigung muss jeden Wert fangen
+2027-01-02 14:18:29	4afa66c5+	jul-compiler 4afa66c5+	ADV-DEV-56627	yugioh	hover	600	0.10	0.29	4.03	Verzweigung muss jeden Wert fangen
+2027-01-02 14:18:29	4afa66c5+	jul-compiler 4afa66c5+	ADV-DEV-56627	yugioh	definition	600	0.07	0.12	0.28	Verzweigung muss jeden Wert fangen
+2027-01-02 14:18:29	4afa66c5+	jul-compiler 4afa66c5+	ADV-DEV-56627	yugioh	completion	600	2.33	3.57	7.77	Verzweigung muss jeden Wert fangen
+2027-01-02 14:18:29	4afa66c5+	jul-compiler 4afa66c5+	ADV-DEV-56627	yugioh	signatureHelp	600	0.06	0.14	2.22	Verzweigung muss jeden Wert fangen
+2027-01-02 14:18:29	4afa66c5+	jul-compiler 4afa66c5+	ADV-DEV-56627	yugioh	documentSymbol	3	8.99	9.45	9.45	Verzweigung muss jeden Wert fangen
+2027-01-02 14:18:29	4afa66c5+	jul-compiler 4afa66c5+	ADV-DEV-56627	yugioh	semanticTokens	3	12.34	13.79	13.79	Verzweigung muss jeden Wert fangen
