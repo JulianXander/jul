@@ -180,6 +180,8 @@ createOverlay/<@webpack-internal:///./node_modules/webpack-dev-server/client/ove
 	-zugriff auf eine union (u/name) hängt an allen zweigen, rename einer deklaration kann den
 	 anderen zweig brechen, siehe risiken im dokument
 	-möglicher ausbau: eindeutige literale über den datenfluss verknüpfen (frage 3)
+	-felder aus der core-lib (message an Error, numerator an Fraction): der referenzindex sammelt ihre verwendungen nicht,
+	 getDeclaredFieldSymbols in checker.ts filtert builtins. "alle referenzen" findet dort deshalb nichts
 -webpack 5.114.1 macht in check-browser aus dem externen import('typescript') ein leeres `()`, das bündel ist dann ungültiges JS (5.110.3 und 5.112.2 gehen). check-browser bleibt deshalb auf 5.110.3; vor einem update prüfen, ob es ein fehler von webpack ist (issue?) oder an externalsType 'import' liegt
 -debug experience vebessern
 	-source maps und breakpoints: umgesetzt, offen

@@ -1846,6 +1846,27 @@ Die Regeln stehen in [naming.md](naming.md), ein Test prüft sie an der core-lib
   Übernehmen), den Namensraum weglassen (Builtins sind global), `len` und `id` als Kurzformen.
 - **`any` statt `exists`: verworfen,** es läse sich wie der Typ `Any`.
 
+## Felder eingebauter Typen stehen in der core-lib (24.11.2026)
+
+Anlass war `Error/message`: Das Feld war in der Typalgebra fest verdrahtet, Go to Definition und Hover hatten kein Ziel.
+
+- **Angenommen** (umgesetzt). `native(Type [message: Text])` nennt als zweites Argument (`Fields`) die Felder der Instanzen. So
+  deklariert sind `Error` und `Fraction`. Beide bleiben nominal: Ein Record `[message = §x§]` ist kein `Error`, ein `Error` passt nicht auf
+  `[message: Text]`.
+- **`native` ersetzt `nativeFunction` und `nativeValue`.** Eine Signatur ist auch nur ein Typ, ein Konstrukt genügt.
+- **Ein Stream hat keine Felder,** den aktuellen Wert liefert `getCurrentValue`. Mit einem Stream arbeitet man sonst auch nur über
+  Funktionen. Der Name `getValue` ist als Parametername verbreitet, und ein Builtin lässt sich nicht verdecken (JUL3203).
+- **Verworfen: `Fields` als Typfunktion**, damit `getValue` ein Feld des Streams bleibt. Neue Mechanik in der Typalgebra für ein einziges
+  Feld. Zu entwerfen erst, wenn ein Typ Daten trägt, die von seinem Parameter abhängen.
+- **Verworfen: `completed` als Feld des Streams.** Der Wert ändert sich, ein Feldzugriff gilt aber als rein.
+- **Verworfen: `length` als Feld einer Liste.** Die Funktion `length` kennt die genaue Länge, das Feld wäre nur `Integer`. Außerdem ist `/` auf
+  einer Liste ein Zugriff per Index.
+- **Verworfen: `Error` als Schnitt aus nominalem Kern und Record.** Die Verengung `x ? [Error] => …` müsste einen Schnitt abziehen, ob das
+  überall sauber aufgeht, ist offen. Der Record ist außerdem geschlossen, ein JS-Error hat weitere Felder (`stack`).
+- **Verworfen: ein eigenes `nativeType`.** Typen sind Werte, die Sprache trennt sie sonst nirgends.
+- **Verworfen: `Fields` als erstes Argument.** Dort steht der Typ des Werts selbst, `Error` läse sich als Record. Weglassen geht nur hinten.
+- **Verworfen: nur im Language Server auf `Error = …` springen.** Das landet beim Typ statt beim Feld und ergänzt eine Sonderbehandlung.
+
 ## Ältere Entscheidungen
 
 Bisher in den Themendokumenten verstreut, hier nur mit Kurzbegründung und Verweis.
@@ -1853,9 +1874,6 @@ Bisher in den Themendokumenten verstreut, hier nur mit Kurzbegründung und Verwe
 - **Schnitt aus Wert und Typguard bei `name: T = wert`: verworfen.** Die Anzeige hätte den Typguard
   zeigen müssen, der Checker hätte also anders gerechnet, als Hover und Meldungen sagen. Es gilt
   „Signatur statt Rumpf“ ([design-principles.md](design-principles.md)).
-- **`Error` als Schnitt aus nominalem Kern und Record, ein eigenes `nativeType`, `Fields` als erstes
-  oder `js` als letztes Argument von `native`, Sprung nur im Language Server: verworfen.** Begründungen
-  in [backlog/error-felder.md](backlog/error-felder.md), Abschnitt „Verworfen“.
 - **`httpRequest$` mit zwei Streams (`progress$`, `response$`): verworfen.** Offen bliebe, welcher beim
   Beenden die Anfrage abbricht, und der Typ wird umständlicher ([backlog/http-request.md](backlog/http-request.md)).
 - **Compiler-Fehler für einen `[Integer]`-Branch vor `[Float]`: verworfen**, er würde gültigen Code
