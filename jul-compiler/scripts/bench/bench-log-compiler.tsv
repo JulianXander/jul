@@ -1208,3 +1208,7 @@
 2027-01-02 13:12:42	5ac36f7b+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	2123.22	2236.93	2236.93	nach Umbenennung nach Namensregeln und $-Warnung
 2027-01-02 13:12:42	5ac36f7b+	-	ADV-DEV-56627	yugioh	parse	10	127.10	143.74	143.74	nach Umbenennung nach Namensregeln und $-Warnung
 2027-01-02 13:12:42	5ac36f7b+	-	ADV-DEV-56627	yugioh	emit	10	117.86	126.64	126.64	nach Umbenennung nach Namensregeln und $-Warnung
+2027-01-02 13:34:17	ce1542f4+	-	ADV-DEV-56627	yugioh	parse+check	1	36709.15	36709.15	36709.15	Reinheit in der Zuweisbarkeit
+2027-01-02 13:34:17	ce1542f4+	-	ADV-DEV-56627	yugioh	parse+check geteilt	10	2110.15	2185.04	2185.04	Reinheit in der Zuweisbarkeit
+2027-01-02 13:34:17	ce1542f4+	-	ADV-DEV-56627	yugioh	parse	10	126.04	141.58	141.58	Reinheit in der Zuweisbarkeit
+2027-01-02 13:34:17	ce1542f4+	-	ADV-DEV-56627	yugioh	emit	10	122.47	129.46	129.46	Reinheit in der Zuweisbarkeit

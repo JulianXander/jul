@@ -2238,16 +2238,23 @@ Der tatsächliche Rückgabetyp der Funktion erfüllt den deklarierten nicht.
 
 `type` · `error` · `Purity mismatch.`
 
-Ein Function Literal ist mit `->` (rein) deklariert, aber sein Rumpf ruft nachweislich etwas Unreines auf.
+Ein Function Literal ist mit `->` (rein) deklariert, aber ein Aufruf in seinem Rumpf ist nicht beweisbar rein.
 
 ```jul
 log = systemLog/write
 f = () -> Empty => log(§Hallo§)
 ```
 
-Ein Rumpf, dessen Reinheit sich nicht entscheiden lässt (z. B. weil er einen fremden Parameter
-aufruft oder eine `:>`-Funktion), gilt nicht als Widerspruch und wird nicht gemeldet — nur ein
-beweisbar unreiner Rumpf ist einer.
+Das gilt auch, wenn sich die Reinheit nicht entscheiden lässt, etwa beim Aufruf eines `:>`-Parameters der
+umgebenden Funktion:
+
+```jul
+outer = (callback: () :> Integer) => () -> Integer => callback()
+```
+
+Mit `callback: () -> Integer` ist der Aufruf rein, mit `() :> Integer` am inneren Literal richtet sich seine
+Reinheit nach dem Rumpf. Ruft eine Funktion nur ihren eigenen `:>`-Parameter auf, wird nichts gemeldet: Ihr
+Aufruf ist rein, wenn die übergebene Funktion es ist.
 
 ### JUL5150 — Branch ist keine Funktion {#jul5150}
 

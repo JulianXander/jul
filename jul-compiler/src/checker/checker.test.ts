@@ -5,7 +5,9 @@ import {
 	builtinEmpty,
 	createCompileTimeDictionaryLiteralType,
 	toRequiredFields,
+	builtinAny,
 	createCompileTimeFunctionType,
+	createParametersType,
 	createCompileTimeListType,
 	createCompileTimeTupleType,
 	createFunctionIdentity,
@@ -28,7 +30,7 @@ import { parseCode } from '../parser/parser.js';
 import { coreLibPath, parseFile } from '../project/node-host.js';
 import { checkTypes } from './checker.js';
 import { joinReceiver, builtInSymbols, coreLibCheckResult, getCallPurity, getCallPurityInfo, getNativeFieldsType, inferBodyPurity } from './checker.js';
-import { asFunctionType, openWithBounds, toDisplayType, typeToString, upperBoundToString } from './type-algebra.js';
+import { asFunctionType, openWithBounds, type PurityView, toDisplayType, typeToString, upperBoundToString } from './type-algebra.js';
 
 /**
  * Jeder Fall ist zugleich einer für den Emitter: Sein JS muss gültig sein und ohne Fehler im Code nur Namen
@@ -9065,7 +9067,7 @@ getEffect = (values: List(Any) trigger: PendingTrigger) =>
 	it('native-Felder: ohne Fields wirft es', () => {
 		expect(() => getNativeFieldsTypeOf('MyError = native(Type)')).to.throw('MyError');
 	});
-	// Hält den Befund fest, der zu den Purity-Pfeilen geführt hat (docs/pure-functions.md,
+	// Hält den Befund fest, der zu den Purity-Pfeilen geführt hat (docs/backlog/pure-functions.md,
 	// "Stand"): früher trug jede core-lib-Funktion pure: true, weil functionTypeLiteral das
 	// hart setzte - auch log und getCurrentDate (heute eine Operation von Clock), die offensichtlich nicht pure sind. Seit der
 	// Migration kommt die Purity aus dem geschriebenen Pfeil.
@@ -9106,15 +9108,14 @@ getEffect = (values: List(Any) trigger: PendingTrigger) =>
 	}
 
 	// E3-Tabelle, Zeile "-> ": beweisbar rein bleibt stumm pure, beweisbar unrein wird zu impure
-	// und meldet JUL5101 (Schritt 4, eigene Tests weiter unten), unbekannt bleibt stumm pure
-	// (ungeprüfte Zusicherung).
+	// und meldet JUL5101, unbekannt meldet es auch und bleibt für die Aufrufer pure (eigene Tests weiter unten).
 	it('-> mit beweisbar reinem Rumpf bleibt pure', () => {
 		expect(purityOfDefinition('f = (a: Integer) -> Integer => a', 'f')).to.equal('pure');
 	});
 	it('-> mit beweisbar unreinem Rumpf wird zu impure', () => {
 		expect(purityOfDefinition('f = () -> Any => systemLog/write()', 'f')).to.equal('impure');
 	});
-	it('-> mit unentscheidbarem Rumpf bleibt pure (ungeprüfte Zusicherung)', () => {
+	it('-> mit unentscheidbarem Rumpf bleibt pure, gemeldet ist er schon', () => {
 		expect(innerPurityOf('outer = (cb: () :> Any) => () -> Any => cb()')).to.equal('pure');
 	});
 	// E3-Tabelle, Zeile "~>": bleibt immer impure, unabhängig vom Rumpf.
@@ -9195,18 +9196,11 @@ outer = (tree: Tree) => () => [tree].map((value) => value)`)).to.equal('unknown'
 		const type = getTypeInfo(parsed.checkResult!, definition.value)!.type;
 		expect(typeToString(type, 0, 3)).to.equal('(native: Text) ~> Any');
 	});
-	// Schritt 4 (docs/pure-inference-umsetzung.md): JUL5101, gemeldet nur gegen einen echten
-	// Widerspruch, nicht gegen einen bloß unentscheidbaren Rumpf.
 	it('JUL5101: -> mit beweisbar unreinem Rumpf wird gemeldet', () => {
 		const parsed = parseCode('f = () -> Any => systemLog/write()', 'dummy.jul');
 		checkTypes(parsed, {});
 		expect(getCheckErrors(parsed)).to.have.lengthOf(1);
 		expect(getCheckErrors(parsed)[0]?.code).to.equal(ErrorCode.purityMismatch);
-	});
-	it('JUL5101: -> über einem unentscheidbaren Rumpf meldet nichts', () => {
-		const parsed = parseCode('outer = (cb: () :> Any) => () -> Any => cb()', 'dummy.jul');
-		checkTypes(parsed, {});
-		expect(getCheckErrors(parsed)).to.deep.equal([]);
 	});
 	it('JUL5101: der Fehler steht an der Aufrufstelle, nicht an der ganzen Funktion', () => {
 		const code = `f = () -> Any =>
@@ -9221,6 +9215,165 @@ outer = (tree: Tree) => () => [tree].map((value) => value)`)).to.equal('unknown'
 		expect(error?.startRowIndex).to.equal(2);
 		expect(error?.relatedInformation?.message).to.equal('Declared as pure here.');
 	});
+
+	//#region Zusage -> über Werte hinweg
+	// Ein Wert, dessen Typ -> sagt, ist beweisbar rein, auch wenn er gespeichert, herausgegeben oder festgehalten wird.
+	const purityAssignmentPrefix = `PureF = (x: Integer) -> Integer
+impureF = (x: Integer) ~> Integer =>
+	systemLog/write(x)
+	x
+`;
+	it('-> nimmt keine unreine Funktion: Argument', () => {
+		expectErrorCodes(`${purityAssignmentPrefix}use = (cb: PureF) -> Integer => cb(1)
+r = use(impureF)`, [ErrorCode.argumentTypeMismatch]);
+	});
+	it('-> nimmt keine unreine Funktion: Variable', () => {
+		expectErrorCodes(`${purityAssignmentPrefix}g: PureF = impureF`, [ErrorCode.definitionTypeMismatch]);
+	});
+	it('-> nimmt keine unreine Funktion: Feld eines Records', () => {
+		expectErrorCodes(`${purityAssignmentPrefix}Rules = [f: PureF]
+rules: Rules = [f = impureF]`, [ErrorCode.definitionTypeMismatch]);
+	});
+	it('-> nimmt keine unreine Funktion: Element einer Liste', () => {
+		expectErrorCodes(`${purityAssignmentPrefix}rules: List(PureF) = [impureF]`, [ErrorCode.definitionTypeMismatch]);
+	});
+	it('-> nimmt keine unreine Funktion: Rückgabetyp', () => {
+		expectErrorCodes(`${purityAssignmentPrefix}f = () -> PureF => impureF`, [ErrorCode.returnTypeMismatch]);
+	});
+	it('-> nimmt keinen Callback mit unbekannter Reinheit', () => {
+		expectErrorCodes(`${purityAssignmentPrefix}use = (cb: PureF) -> Integer => cb(1)
+f = (cb: (x: Integer) :> Integer) => use(cb)`, [ErrorCode.argumentTypeMismatch]);
+	});
+	it('die Meldung nennt die Reinheit', () => {
+		expectCheck(`F = () -> Integer
+f = () ~> Integer => 1
+g: F = f`, {
+			errors: [{
+				code: ErrorCode.definitionTypeMismatch,
+				message: 'Definition type mismatch.\nCan not assign () ~> Integer to () -> Integer.\n  The function is not proven to be pure.',
+				startRowIndex: 2,
+				startColumnIndex: 0,
+				endRowIndex: 2,
+				endColumnIndex: 8,
+			}],
+		});
+	});
+	it(':> und ~> nehmen auch unreine Funktionen', () => {
+		expectErrorCodes(`${purityAssignmentPrefix}AnyF = (x: Integer) :> Integer
+ImpureF = (x: Integer) ~> Integer
+g: AnyF = impureF
+h: ImpureF = impureF
+i: ImpureF = (x: Integer) => x`, []);
+	});
+	it('-> nimmt eine Funktion, deren Rumpf rein ist', () => {
+		expectErrorCodes(`${purityAssignmentPrefix}g: PureF = (x) => x
+h: PureF = (x) => add(x 1)`, []);
+	});
+	it('-> nimmt eine bedingt reine Funktion, wenn sie nur Reines übergeben bekommt', () => {
+		expectErrorCodes(`${purityAssignmentPrefix}Apply = (cb: PureF) -> Integer
+apply = (cb: (x: Integer) :> Integer) => cb(1)
+g: Apply = apply`, []);
+	});
+	it('-> nimmt keine bedingt reine Funktion, wenn sie Unreines übergeben bekommen kann', () => {
+		expectErrorCodes(`${purityAssignmentPrefix}Apply = (cb: (x: Integer) :> Integer) -> Integer
+apply = (cb: (x: Integer) :> Integer) => cb(1)
+g: Apply = apply`, [ErrorCode.definitionTypeMismatch]);
+	});
+	it('der Aufruf eines ->-Callbacks ist rein', () => {
+		expect(purityOfDefinition('f = (cb: () -> Integer) => cb()', 'f')).to.equal('pure');
+	});
+	it('der Aufruf eines festgehaltenen ->-Callbacks ist rein', () => {
+		expect(innerPurityOf('outer = (cb: () -> Integer) => () -> Integer => cb()')).to.equal('pure');
+		expect(innerPurityOf('outer = (cb: () -> Integer) => () => cb()')).to.equal('pure');
+	});
+	it('der Aufruf einer ->-Funktion aus einem Feld ist rein', () => {
+		expectErrorCodes(`${purityAssignmentPrefix}Rules = [f: PureF]
+f = (r: Rules) -> Integer => r/f(1)`, []);
+		expect(purityOfDefinition(`${purityAssignmentPrefix}Rules = [f: PureF]
+f = (r: Rules) => r/f(1)`, 'f')).to.equal('pure');
+	});
+	it('der Aufruf einer ~>-Funktion aus einem Feld ist unrein', () => {
+		expectErrorCodes(`Rules = [f: () ~> Integer]
+outer = (r: Rules) => () -> Integer => r/f()`, [ErrorCode.purityMismatch]);
+	});
+	it('JUL5101: -> über einem festgehaltenen :>-Callback ist nicht beweisbar', () => {
+		expectCheck('outer = (cb: () :> Integer) => () -> Integer => cb()', {
+			errors: [{
+				code: ErrorCode.purityMismatch,
+				message: 'Purity mismatch.\nThe function is declared pure, but this call is not proven to be pure.',
+				startRowIndex: 0,
+				startColumnIndex: 48,
+				endRowIndex: 0,
+				endColumnIndex: 52,
+				relatedInformation: {
+					message: 'Declared as pure here.',
+					startRowIndex: 0,
+					startColumnIndex: 37,
+					endRowIndex: 0,
+					endColumnIndex: 44,
+				},
+			}],
+		});
+	});
+	it('wer den eigenen Callback weitergibt, ist nur bedingt rein', () => {
+		expect(purityOfDefinition('f = (cb: (x: Integer) :> Any) => map([1 2] cb)', 'f')).to.equal('pureIfArgsPure');
+		expectErrorCodes(`${purityAssignmentPrefix}f = (cb: (x: Integer) :> Integer) => map([1 2] cb)
+g = () -> Any => f(impureF)`, [ErrorCode.purityMismatch]);
+	});
+	it('wer eine Funktion aus einem Feld des eigenen Parameters aufruft oder weitergibt, ist bedingt rein', () => {
+		expect(purityOfDefinition(`Rules = [f: (x: Integer) :> Integer]
+f = (r: Rules) -> Integer => r/f(1)`, 'f')).to.equal('pureIfArgsPure');
+		expect(purityOfDefinition(`Rules = [f: (x: Integer) :> Integer]
+f = (r: Rules) -> Any => map([1 2] r/f)`, 'f')).to.equal('pureIfArgsPure');
+	});
+	it('eine Funktion aus einem Tupel des eigenen Parameters zählt wie aus einem Feld', () => {
+		expect(purityOfDefinition(`F = (x: Integer) :> Integer
+f = (callbacks: [F F]) -> Integer => callbacks/2(1)`, 'f')).to.equal('pureIfArgsPure');
+	});
+	it('was ein eigener Callback zurückgibt, ist nicht beweisbar rein', () => {
+		expectErrorCodes(`F = (x: Integer) :> Integer
+f = (createF: () :> F) -> Integer =>
+	g = createF()
+	g(1)`, [ErrorCode.purityMismatch]);
+	});
+	it('ein Literal im Rumpf, das den eigenen Callback aufruft, ist bedingt rein', () => {
+		expectErrorCodes(`${purityAssignmentPrefix}f = (xs: List(Integer) cb: (x: Integer) :> Integer) -> Any => xs.map((x) => cb(x))
+g = () -> Any => f([1 2] (x) => x)`, []);
+		expect(purityOfDefinition(`f = (xs: List(Integer) cb: (x: Integer) :> Integer) =>
+	h = (x: Integer) => cb(x)
+	xs.map((x) => h(x))`, 'f')).to.equal('pureIfArgsPure');
+		expectErrorCodes(`${purityAssignmentPrefix}f = (xs: List(Integer) cb: (x: Integer) :> Integer) => xs.map((x) => cb(x))
+g = () -> Any => f([1 2] impureF)`, [ErrorCode.purityMismatch]);
+	});
+	it('eine Liste beliebiger Werte weiterzugeben ist rein', () => {
+		expect(purityOfDefinition('f = (values: List(Any)) -> Any => values.filter((value) => equal(value 1))', 'f')).to.equal('pure');
+		expect(purityOfDefinition(`f = (values: List(Any) others: List(Any)) -> Any =>
+	values.filter((value) => others.exists((other) => equal(value other)))`, 'f')).to.equal('pure');
+	});
+	it('wer Any erst zu einer Funktion verengt und aufruft, ist nicht beweisbar rein', () => {
+		expectErrorCodes(`AnyF = () :> Any
+f = (value: Any) -> Any =>
+	value ?
+		[AnyF] => value()
+	1`, [ErrorCode.branchHeadNotCheckable, ErrorCode.purityMismatch]);
+	});
+	it('ein bedingt reiner Zweig zählt nach dem Wert, mit dem er gerufen wird', () => {
+		expectErrorCodes(`apply = (values: List(Any)) => map(values (item) => item)
+f = (values: List(Integer)) -> Any =>
+	values ?
+		apply`, []);
+	});
+	it('ein verengter eigener Callback zählt wie der Parameter selbst', () => {
+		expectErrorCodes(`F = () :> Integer
+f = (cb: Or([] F)) -> Integer =>
+	cb ?
+		[[]] => 0
+	cb()`, []);
+	});
+	it('JUL5101: ein unbekannter Name unter -> meldet nur den Namen', () => {
+		expectErrorCodes('f = () -> Integer => missing()', [ErrorCode.notDefined]);
+	});
+	//#endregion Zusage -> über Werte hinweg
 
 	// Schritt 7: die Argument-Regel hat in dieser Hälfte noch keinen Konsumenten (der kommt erst
 	// mit dem Constant Folding) - getCallPurity wird deshalb direkt getestet, an einem
@@ -9299,24 +9452,28 @@ imp.apply()`)).to.equal('impure');
 		const listArgsType = createCompileTimeListType(impureFieldType);
 		expect(getCallPurityInfo(conditionallyPureFunctionType, listArgsType)).to.equal('impure');
 	});
-	it('getCallPurityInfo: Weitergabe des eigenen Parameters ist pure', () => {
+	const createView = (ownIdentity: FunctionIdentity): PurityView => ({ ownIdentity: ownIdentity, getUndecidedPurity: () => 'unknown' });
+	const createCallbackIdentity = () => createFunctionIdentity(createParametersType([
+		{ name: 'cb', type: createCompileTimeFunctionType(builtinEmpty, builtinAny, 'unknown') },
+	]));
+	it('getCallPurityInfo: Weitergabe des eigenen Parameters ist bedingt rein', () => {
 		const ownFunctionType = createCompileTimeFunctionType(builtinEmpty, builtinEmpty, 'pureIfArgsPure');
-		const ownIdentity = createFunctionIdentity(builtinEmpty);
+		const ownIdentity = createCallbackIdentity();
 		const ownParameter = createParameterReference('cb', 0, ownIdentity);
 		const argsType = createCompileTimeTupleType([ownParameter]);
-		expect(getCallPurityInfo(ownFunctionType, argsType, ownIdentity)).to.equal('pure');
+		expect(getCallPurityInfo(ownFunctionType, argsType, createView(ownIdentity))).to.equal('pureIfArgsPure');
 	});
 	it('getCallPurityInfo: Weitergabe eines Parameters ohne Eigentümer-Kontext ist unknown', () => {
 		const ownFunctionType = createCompileTimeFunctionType(builtinEmpty, builtinEmpty, 'pureIfArgsPure');
-		const someParameter = createParameterReference('cb', 0, createFunctionIdentity(builtinEmpty));
+		const someParameter = createParameterReference('cb', 0, createCallbackIdentity());
 		const argsType = createCompileTimeTupleType([someParameter]);
 		expect(getCallPurityInfo(ownFunctionType, argsType)).to.equal('unknown');
 	});
 	it('getCallPurityInfo: Weitergabe eines fremden Parameters ist unknown', () => {
 		const ownFunctionType = createCompileTimeFunctionType(builtinEmpty, builtinEmpty, 'pureIfArgsPure');
-		const foreignParameter = createParameterReference('cb', 0, createFunctionIdentity(builtinEmpty));
+		const foreignParameter = createParameterReference('cb', 0, createCallbackIdentity());
 		const argsType = createCompileTimeTupleType([foreignParameter]);
-		expect(getCallPurityInfo(ownFunctionType, argsType, createFunctionIdentity(builtinEmpty))).to.equal('unknown');
+		expect(getCallPurityInfo(ownFunctionType, argsType, createView(createCallbackIdentity()))).to.equal('unknown');
 	});
 
 	// Vierter Purity-Zustand pureIfArgsPure: rein, sofern die übergebenen Funktionsargumente
@@ -9362,7 +9519,7 @@ f(map)`)).to.equal('impure');
 
 	// docs/pure-inference-umsetzung.md Schritt 2: der Rumpf-Walker. Läuft direkt auf dem bereits
 	// geprüften Baum, unabhängig von der Verdrahtung in case 'functionLiteral' (Schritt 3).
-	function bodyPurityOf(code: string, definitionName = 'f'): Purity | undefined {
+	function bodyPurityOf(code: string, definitionName = 'f'): TypePurity | undefined {
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
 		const definition = parsed.checked?.expressions
@@ -9377,7 +9534,7 @@ f(map)`)).to.equal('impure');
 
 	// Für die Closure-Fälle (E2): der Rumpf, dessen Purity geprüft wird, ist die ZURÜCKGEGEBENE
 	// innere Funktion von "outer", nicht "outer" selbst.
-	function innerBodyPurityOf(code: string): Purity | undefined {
+	function innerBodyPurityOf(code: string): TypePurity | undefined {
 		const parsed = parseCode(code, 'dummy.jul');
 		checkTypes(parsed, {});
 		const definition = parsed.checked?.expressions
@@ -9444,8 +9601,8 @@ f = (x: Or(1 2)) => x ?
 	it('direkte Rekursion mit log ist impure', () => {
 		expect(bodyPurityOf('f = (n: Integer) => f(systemLog/write(n))')).to.equal('impure');
 	});
-	it('Weitergabe des eigenen Parameters an map ist pure', () => {
-		expect(bodyPurityOf('f = (cb: () :> Any) => map([1 2] cb)')).to.equal('pure');
+	it('Weitergabe des eigenen Parameters an map ist bedingt rein', () => {
+		expect(bodyPurityOf('f = (cb: () :> Any) => map([1 2] cb)')).to.equal('pureIfArgsPure');
 	});
 	// id gibt x nur zurück, ruft es nicht auf - id selbst bleibt beweisbar pure (-> ist eine
 	// unbedingte Zusicherung, keine Argumentprüfung), auch wenn das übergebene Dictionary

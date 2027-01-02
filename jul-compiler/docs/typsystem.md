@@ -315,6 +315,8 @@ Argument umgeschrieben, in einem Rückgabetyp bleibt nur ein Term einer Top-Leve
   Fakten, die nicht zur Signatur gehören: `predicate` (was aus `true`/`false` folgt, je Richtung
   getrennt), `contract` (Zusage eines nativen Builtins), `literal` und `foldable` für das Constant
   Folding, `capturedArguments` (woran die Parameter umgebender Funktionen gebunden waren).
+- **Reinheit:** `->` ist Teilmenge von `:>` und `~>`, nicht umgekehrt. Eine bedingt reine Funktion (`pureIfArgsPure`) passt auf
+  `->`, wenn das Ziel ihr laut Parametertypen nur Reines übergibt.
 - **Die Parameterliste ist offen, Tupel und Record sind geschlossen.** Ein Kopf prüft die
   Positionen, die er nennt, und lässt weitere Argumente zu. An der Parameterposition kehrt sich die
   Richtung um: `[Text] :> Boolean` ist Teilmenge von `[Text Text] :> Boolean`.

@@ -10,6 +10,17 @@ Abgrenzung: [design-principles.md](design-principles.md) sagt, *wie* entschieden
 Neue Einträge oben. Je Eintrag: Titel, Datum, Ergebnis (verworfen, angenommen), Idee, Begründung
 (bei Performance mit Messung), was stattdessen gilt, Verweise.
 
+## `->` ist eine geprüfte Zusage (02.01.2027)
+
+- **Angenommen** (umgesetzt). Auf einen Funktionstyp mit `->` passt nur eine beweisbar reine Funktion, und ein Rumpf unter `->` muss beweisbar
+  rein sein (JUL5101). `:>` und `~>` sagen nichts zu und nehmen jede Funktion.
+- **Anlass:** Die Zusage ging verloren, sobald eine Funktion gespeichert, herausgegeben oder weitergereicht wurde. Ein `~>` in einem Feld mit `->` machte
+  jeden Aufruf darüber scheinbar rein. Solange die Reinheit nur Anzeige und Bedingung fürs Falten war, fiel das nicht auf.
+- **Begründung:** Eine unbewiesene Stelle ist ein Fehler, wie bei Typen. Die core-lib verlangt bei Callbacks `:>`, in `map` darf also weiter jede Funktion stehen.
+- **Bestand:** yugioh, `jul-examples` und `jul-libraries` bekamen keine Meldung. Die Prüfzeit änderte sich nicht messbar.
+- **`Any` weiterzugeben ist rein,** weil es niemand aufrufen kann. Sonst wäre jede Funktion über `List(Any)` unentscheidbar, in yugioh die halbe Spiellogik.
+- **Verworfen: nur `~>` ablehnen, Unbekanntes durchlassen.** Über einen `:>`-Parameter ließe sich die Zusage weiter umgehen.
+
 ## Services als explizite Parameter (02.01.2027)
 
 Anlass waren Tests mit Timern: `advanceTime` tauschte unter `jul test` eine globale Uhr aus. Keiner Funktion sah man an, dass sie von der Zeit
@@ -320,7 +331,7 @@ abhängt, `currentDate` lief nicht mit, und Timer beim Laden eines Moduls liefen
   Datei, die `.jul`-Dateien bleiben unverändert. Kotlin Multiplatform (`expect`/`actual`) macht es genauso.
 - **Eine Fassung ist eine gewöhnliche Abhängigkeit** mit den Zielen, für die sie gilt. Laden, Fehlermeldung, Neuprüfung im Editor und Bündeln laufen
   über dieselben Wege wie bei einem Import.
-- **Die Reinheit wird eigens verglichen,** die Zuweisbarkeit sieht nicht darauf.
+- **Die Reinheit wird eigens verglichen,** strenger als in der Zuweisbarkeit: Auf eine Signatur mit `:>` passt keine unreine Fassung.
 - **Umgewandelt wird nach dem Typ des TS-Exports,** nicht nach der Signatur: Dort steht, ob die Funktion `bigint` oder `CanonicalInteger` nimmt.
 - **`x.node.ts` und `x.browser.ts` werden nur für ihr Ziel aufgelöst,** auch als gewöhnliche Hilfsdatei. Sonst wäre `fs` in der Fassung für Node ein
   Fehler, sobald es ein Ziel `browser` gibt. Verworfen: das Ziel vom Importeur erben. Eine Datei hätte dann je nach Ladereihenfolge

@@ -144,6 +144,13 @@ import {
 	dereferenceNameFromObject,
 	dereferenceNestedKeyFromObject,
 	getParameterUpperBound,
+	canCallAny,
+	getsOnlyPureArguments,
+	getArgumentPurity,
+	joinPurity,
+	limitToOwnParameter,
+	getFunctionPurity,
+	type PurityView,
 	getAllArgTypes,
 	getElementTypeAtIndex,
 	getLengthFromType,
@@ -152,7 +159,6 @@ import {
 	eraseValueTerms,
 	getNamedAccess,
 	asDictionaryLiteralType,
-	asParametersType,
 	getWrittenParameters,
 	isDictionaryLiteralType,
 	isDictionaryType,
@@ -163,7 +169,6 @@ import {
 	subtypeRelation,
 	isUnnamedParameters,
 	openWithBounds,
-	isTupleType,
 	checkAssignability,
 	checkPredicateFunction,
 	checkAssignabilityUnderCondition,
@@ -3826,50 +3831,44 @@ function inferType(
 			// dort nur "ruft nichts Unreines außer den übergebenen Funktionen auf".
 			if (isTypeScriptFile(filePath)) {
 				if (expression.arrow === 'pure'
-					&& !canNotHoldFunction(paramsTypeValue)) {
+					&& !getsOnlyPureArguments(paramsTypeValue, true)) {
 					purity = 'pureIfArgsPure';
 				}
 			}
 			else {
 				const bodyPurity = inferBodyPurity(checkContext.result, expression.body, identity);
-				// Ein Rumpf, der nur deshalb unentscheidbar ist, weil er eigene funktionswertige
-				// Parameter aufruft, ist nicht grundsätzlich unentscheidbar, sondern bedingt rein.
-				const conditionallyPure = bodyPurity.purity === 'unknown' && bodyPurity.unknownOnlyFromOwnParameterCalls;
 				switch (expression.arrow) {
 					case undefined:
 					case 'unknown':
-						purity = conditionallyPure ? 'pureIfArgsPure' : bodyPurity.purity;
+						purity = bodyPurity.purity;
 						break;
 					case 'impure':
 						break;
 					case 'pure':
-						if (conditionallyPure) {
-							// Still herabgesetzt, keine Diagnose: das Ergebnis ist strikt
-							// präziser als die geschriebene Zusicherung und erhält das bisherige
-							// konservative Verhalten an der Aufrufstelle.
-							purity = 'pureIfArgsPure';
-						}
-						else if (bodyPurity.purity === 'impure') {
-							purity = 'impure';
-							// expression.returnType ist gesetzt: ein Pfeil bedingt einen Rückgabetyp
-							// (functionTypeBodyParser), siehe "Geprüfte Voraussetzungen".
-							const declaredReturnType = expression.returnType!;
-							const impureExpression = bodyPurity.impureExpression ?? expression;
-							errors.push({
-								code: ErrorCode.purityMismatch,
-								message: 'Purity mismatch.\nThe function is declared pure, but this call is not.',
-								startRowIndex: impureExpression.startRowIndex,
-								startColumnIndex: impureExpression.startColumnIndex,
-								endRowIndex: impureExpression.endRowIndex,
-								endColumnIndex: impureExpression.endColumnIndex,
-								relatedInformation: {
-									message: 'Declared as pure here.',
-									startRowIndex: declaredReturnType.startRowIndex,
-									startColumnIndex: declaredReturnType.startColumnIndex,
-									endRowIndex: declaredReturnType.endRowIndex,
-									endColumnIndex: declaredReturnType.endColumnIndex,
-								},
-							});
+						switch (bodyPurity.purity) {
+							case 'pure':
+								break;
+							case 'pureIfArgsPure':
+								// Still herabgesetzt, keine Diagnose: das Ergebnis ist strikt
+								// präziser als die geschriebene Zusicherung.
+								purity = 'pureIfArgsPure';
+								break;
+							case 'unknown':
+								// Für die Aufrufer gilt die Zusicherung, gemeldet wird nur diese Stelle.
+								if (bodyPurity.unprovenExpression) {
+									errors.push(createPurityError(
+										'The function is declared pure, but this call is not proven to be pure.',
+										bodyPurity.unprovenExpression,
+										expression.returnType!));
+								}
+								break;
+							case 'impure':
+								purity = 'impure';
+								errors.push(createPurityError(
+									'The function is declared pure, but this call is not.',
+									bodyPurity.unprovenExpression ?? expression,
+									expression.returnType!));
+								break;
 						}
 						break;
 				}
@@ -5033,6 +5032,9 @@ function getImplementationProblem(
 	if (!implementationType) {
 		return `does not export '${name}'.`;
 	}
+	if (!isAsPureAs(implementationType, signature)) {
+		return `does not match the purity of '${name}'. Mark the function with @pure or declare it with ~>.`;
+	}
 	const assignability = checkAssignability(implementationType, signature);
 	switch (assignability.assignable) {
 		case 'no':
@@ -5040,13 +5042,11 @@ function getImplementationProblem(
 		case 'unknown':
 			return `can not be proven to match the type of '${name}'. It has type ${typeToString(implementationType, 0, 0)}.`;
 		case 'yes':
-			return isAsPureAs(implementationType, signature)
-				? undefined
-				: `does not match the purity of '${name}'. Mark the function with @pure or declare it with ~>.`;
+			return undefined;
 	}
 }
 
-/** Die Zuweisbarkeit sieht nicht auf die Reinheit. */
+/** Strenger als die Zuweisbarkeit: :> heißt an einer Signatur bedingt rein, eine unreine Implementierung passt nicht. */
 function isAsPureAs(rawType: CompileTimeType, rawRequiredType: CompileTimeType): boolean {
 	const type = resolveAlias(rawType);
 	const requiredType = resolveAlias(rawRequiredType);
@@ -5109,170 +5109,50 @@ function checkSpreadSource(
 
 //#region Typ Arithmetik
 
-/** pure < unknown < impure. Ein beweisbar unreiner Beitrag gewinnt, sonst ein unbekannter. */
-function joinPurity(first: Purity, second: Purity): Purity {
-	if (first === 'impure' || second === 'impure') {
-		return 'impure';
-	}
-	if (first === 'unknown' || second === 'unknown') {
-		return 'unknown';
-	}
-	return 'pure';
-}
-
 /**
- * Purity-Beitrag eines übergebenen Werts (Argument, Prefix-Argument oder ganze Argumentliste).
- * ownFunctionType ist gesetzt, wenn innerhalb eines Rumpfes inferiert wird (Schritt 2): dann zählt
- * die Weitergabe eines eigenen Parameters als rein (E1), aber nur solange die Referenz nicht aus
- * einer fremden Funktion stammt (E2). Ohne den Kontext - also bei der Faltung - zählt sie als
- * 'unknown'.
- */
-function getArgumentPurity(rawArgType: CompileTimeType, ownFunctionType: FunctionIdentity | undefined): Purity {
-	return getPurityOfPassedType(rawArgType, ownFunctionType, new Set());
-}
-
-/**
- * visited: die schon betrachteten Typen. Ein rekursiver Record (Tree mit einem Feld Or([] Tree)) enthält sich selbst,
- * die Wiederholung trägt nichts Neues bei und zählt deshalb als rein.
- */
-function getPurityOfPassedType(
-	rawArgType: CompileTimeType,
-	ownFunctionType: FunctionIdentity | undefined,
-	visited: Set<CompileTimeType>,
-): Purity {
-	const argType = resolveAlias(rawArgType);
-	if (isFunctionType(argType)) {
-		// Mit welchen Argumenten eine bedingt reine Funktion später gerufen wird, ist an der
-		// Übergabestelle nicht bekannt - sie zählt hier wie 'unknown'.
-		return argType.purity === 'pureIfArgsPure' ? 'unknown' : argType.purity;
-	}
-	if (argType.julType === 'parameterReference') {
-		if (argType.functionRef === ownFunctionType) {
-			return 'pure';
-		}
-		// Ein fremder (aus einer äußeren Funktion geschlossener) Parameter ist nicht pauschal
-		// unentscheidbar, sondern nur so weit, wie sein deklarierter Typ überhaupt eine Funktion
-		// sein kann - ein Integer ist nie aufrufbar und kann die Weitergabe nicht unrein machen.
-		// Ein Funktionsparameter landet über den deklarierten Typ oben im Funktionstyp-Zweig und
-		// trägt dort weiterhin seine eigene (bei `:>` unbekannte) Purity - für ihn ändert sich
-		// nichts.
-		const declaredType = getParameterUpperBound(argType);
-		return declaredType && declaredType !== argType
-			? getPurityOfPassedType(declaredType, ownFunctionType, visited)
-			: 'unknown';
-	}
-	// Ein Schnitt ist höchstens so groß wie sein kleinster Teil: kann ein Teil keine Funktion
-	// sein, kann es der ganze Schnitt nicht. Deshalb genügt hier ein reiner Teil - anders als bei
-	// der Vereinigung unten, wo jeder Teil möglich ist und deshalb jeder rein sein muss.
-	// Ohne diesen Abstieg fällt schon ein verengter Parameter durch (im branch steht statt `a`
-	// der genarrowte Typ `And(a Not(0))`).
-	// Jeder Teil bekommt seine eigene Kopie von visited: Was ein Teil schon gesehen hat, zählt sonst im
-	// nächsten als rein, obwohl das Ergebnis des ersten hier verfallen kann.
-	if (argType.julType === 'and') {
-		return argType.ChoiceTypes.some(choiceType =>
-			getPurityOfPassedType(choiceType, ownFunctionType, new Set(visited)) === 'pure')
-			? 'pure'
-			: 'unknown';
-	}
-	if (argType.julType === 'or') {
-		return argType.ChoiceTypes.reduce<Purity>(
-			(purity, choiceType) => joinPurity(purity, getPurityOfPassedType(choiceType, ownFunctionType, visited)),
-			'pure');
-	}
-	if (isTupleType(argType)) {
-		if (visited.has(argType)) {
-			return 'pure';
-		}
-		visited.add(argType);
-		return argType.ElementTypes.reduce<Purity>(
-			(purity, elementType) => joinPurity(purity, getPurityOfPassedType(elementType, ownFunctionType, visited)),
-			'pure');
-	}
-	// Eine Liste oder ein Dictionary enthält nur dann Funktionen, wenn es ihr Elementtyp zulässt.
-	if (argType.julType === 'list' || argType.julType === 'dictionary') {
-		if (visited.has(argType)) {
-			return 'pure';
-		}
-		visited.add(argType);
-		return getPurityOfPassedType(argType.ElementType, ownFunctionType, visited);
-	}
-	if (isDictionaryLiteralType(argType)) {
-		if (visited.has(argType)) {
-			return 'pure';
-		}
-		visited.add(argType);
-		return Object.values(argType.FieldTypes).reduce<Purity>(
-			(purity, fieldType) => joinPurity(purity, getPurityOfPassedType(fieldType, ownFunctionType, visited)),
-			'pure');
-	}
-	switch (argType.julType) {
-		case 'empty':
-		case 'integer':
-		case 'integerLiteral':
-		case 'float':
-		case 'floatLiteral':
-		case 'fraction':
-		case 'decimal':
-		case 'fractionLiteral':
-		case 'text':
-		case 'textLiteral':
-		case 'boolean':
-		case 'booleanLiteral':
-		case 'date':
-		case 'blob':
-		case 'error':
-		case 'regex':
-		// Zahlenbereiche und Rechenergebnisse sind Zahlen.
-		case 'bound':
-		case 'lengthOf':
-		// Schlüssel sind Text oder Index.
-		case 'keyOf':
-		case 'add':
-		case 'subtract':
-		case 'floatResult':
-		case 'never':
-			return 'pure';
-		// Ein Typ als Wert (Integer in aggregate(values Integer ...)) ist ein Beschreibungsobjekt und
-		// nicht aufrufbar, die Weitergabe kann nichts Unreines auslösen.
-		case 'typeOf':
-			return 'pure';
-		// Abgeleitete Typen (Feldzugriff, KeyOf, MapElements): Was sie sein können, sagt ihre Schranke.
-		default: {
-			const bound = getResolvedUpperBound(argType);
-			if (bound === argType || visited.has(argType)) {
-				return 'unknown';
-			}
-			visited.add(argType);
-			return getPurityOfPassedType(bound, ownFunctionType, visited);
-		}
-	}
-}
-
-/**
- * Purity eines konkreten Aufrufs, dreiwertig (Argument-Regel aus docs/pure-functions.md, verschärft
- * in docs/pure-inference-umsetzung.md Schritt 1): die aufgerufene Funktion muss 'pure' sein, und
- * jeder übergebene Wert - Prefix-Argument eingeschlossen - muss seinerseits 'pure' sein, sonst
- * gewinnt der schwächste Beitrag (joinPurity). Kein Fixpunkt, kein neuer Zustand im Typ - das
- * Ergebnis gilt nur für diese eine Aufrufstelle.
+ * Purity eines konkreten Aufrufs: Ist die aufgerufene Funktion nur bedingt rein, entscheidet, was sie
+ * übergeben bekommt, Empfänger eingeschlossen. Der schwächste Beitrag gewinnt (joinPurity). Das Ergebnis gilt
+ * nur für diese eine Aufrufstelle.
  */
 export function getCallPurityInfo(
 	functionType: CompileTimeType,
 	callArgsType: CompileTimeType,
-	ownFunctionType?: FunctionIdentity,
-): Purity {
-	const { receiverType: prefixArgumentType, argsType } = splitReceiver(callArgsType);
-	const resolvedFunctionType = resolveAlias(functionType);
-	if (!isFunctionType(resolvedFunctionType)) {
+	view?: PurityView,
+): TypePurity {
+	const choices = getCalleeChoices(functionType);
+	const purity = choices.length
+		? choices.reduce<TypePurity>((joined, choice) =>
+			joinPurity(joined, getChoiceCallPurity(choice, callArgsType, view)), 'pure')
+		: 'unknown';
+	return limitToOwnParameter(purity, functionType, view);
+}
+
+/** Was das Aufgerufene sein kann. Meist ist es schon eine Funktion, dann braucht es keine Schranke. */
+function getCalleeChoices(rawCalleeType: CompileTimeType): ResolvedType[] {
+	const calleeType = resolveAlias(rawCalleeType);
+	return isFunctionType(calleeType)
+		? [calleeType]
+		: getUpperBoundChoices(calleeType).map(resolveAlias);
+}
+
+function getChoiceCallPurity(
+	calleeType: ResolvedType,
+	callArgsType: CompileTimeType,
+	view: PurityView | undefined,
+): TypePurity {
+	if (!isFunctionType(calleeType)) {
 		return 'unknown';
 	}
-	if (resolvedFunctionType.purity !== 'pureIfArgsPure') {
-		return resolvedFunctionType.purity;
+	if (calleeType.purity !== 'pureIfArgsPure') {
+		return getFunctionPurity(calleeType, view);
 	}
-	const prefixPurity = prefixArgumentType
-		? getArgumentPurity(prefixArgumentType, ownFunctionType)
-		: 'pure';
-	const argsPurity = getArgumentPurity(argsType, ownFunctionType);
-	return joinPurity(prefixPurity, argsPurity);
+	const { receiverType, argsType } = splitReceiver(callArgsType);
+	const isAnyCallable = canCallAny(calleeType);
+	return joinPurity(
+		receiverType
+			? getArgumentPurity(receiverType, view, isAnyCallable)
+			: 'pure',
+		getArgumentPurity(argsType, view, isAnyCallable));
 }
 
 /** Zweiwertige Auskunft für die Faltung: nur ein Beweis genügt. */
@@ -5297,35 +5177,33 @@ function isTypeScriptFile(filePath: string): boolean {
 	return isForeignExtension(extname(filePath));
 }
 
-/**
- * Nimmt kein Parameter eine Funktion auf? Nach derselben Regel wie ein übergebener Wert
- * (getArgumentPurity): was sich nicht als funktionsfrei erweisen lässt, etwa Any oder eine
- * Liste, zählt als möglicher Callback.
- */
-function canNotHoldFunction(rawParamsType: CompileTimeType): boolean {
-	const paramsType = asParametersType(rawParamsType);
-	if (!paramsType) {
-		return false;
-	}
-	const parameters = paramsType.rest
-		? [...paramsType.singleNames, paramsType.rest]
-		: paramsType.singleNames;
-	return parameters.every(parameter =>
-		parameter.type !== undefined
-		&& getArgumentPurity(parameter.type, undefined) === 'pure');
+/** declaredReturnType: Ein Pfeil bedingt einen Rückgabetyp, er steht direkt dahinter. */
+function createPurityError(
+	message: string,
+	unprovenExpression: PositionedExpression,
+	declaredReturnType: PositionedExpression,
+): CompilerError {
+	return {
+		code: ErrorCode.purityMismatch,
+		message: `Purity mismatch.\n${message}`,
+		startRowIndex: unprovenExpression.startRowIndex,
+		startColumnIndex: unprovenExpression.startColumnIndex,
+		endRowIndex: unprovenExpression.endRowIndex,
+		endColumnIndex: unprovenExpression.endColumnIndex,
+		relatedInformation: {
+			message: 'Declared as pure here.',
+			startRowIndex: declaredReturnType.startRowIndex,
+			startColumnIndex: declaredReturnType.startColumnIndex,
+			endRowIndex: declaredReturnType.endRowIndex,
+			endColumnIndex: declaredReturnType.endColumnIndex,
+		},
+	};
 }
 
 export interface BodyPurity {
-	purity: Purity;
-	/** Erste beweisbar unreine Stelle - für JUL5101, damit der Fehler dort steht, wo er entsteht. */
-	impureExpression?: PositionedExpression;
-	/**
-	 * Nur relevant, wenn purity 'unknown' ist: true, wenn jeder unentscheidbare Beitrag aus dem
-	 * Aufruf eines eigenen funktionswertigen Parameters stammt (E1) - dann ist der Rumpf nicht
-	 * grundsätzlich unentscheidbar, sondern bedingt rein (pureIfArgsPure). Ein fremder, über eine
-	 * äußere Funktion geschlossener Parameter (E2) oder jede andere Unknown-Quelle macht false.
-	 */
-	unknownOnlyFromOwnParameterCalls: boolean;
+	purity: TypePurity;
+	/** Die erste Stelle, an der der Rumpf nicht beweisbar rein ist, für JUL5101. Fehlt, wenn dort schon ein Fehler steht. */
+	unprovenExpression?: PositionedExpression;
 }
 
 /**
@@ -5340,18 +5218,41 @@ export function inferBodyPurity(
 	body: ParseExpression[],
 	ownFunctionType: FunctionIdentity,
 ): BodyPurity {
-	let purity: Purity = 'pure';
-	let impureExpression: PositionedExpression | undefined;
-	let unknownOnlyFromOwnParameterCalls = true;
+	const literalPurities = new Map<ParseFunctionLiteral, TypePurity>();
+	const view: PurityView = {
+		ownIdentity: ownFunctionType,
+		// Was an seinem eigenen Typ der Parameter einer fremden Funktion ist, ist aus Sicht dieser vielleicht der eigene.
+		getUndecidedPurity: ({ literal, literalResult }) => {
+			if (!literal || !literalResult) {
+				return 'unknown';
+			}
+			const known = literalPurities.get(literal);
+			if (known) {
+				return known;
+			}
+			const literalPurity = inferBodyPurityFromView(literalResult, literal.body, view).purity;
+			literalPurities.set(literal, literalPurity);
+			return literalPurity;
+		},
+	};
+	return inferBodyPurityFromView(checkResult, body, view);
+}
 
-	function contribute(contributedPurity: Purity, expression: PositionedExpression, fromOwnParameterCall = false): void {
-		if (contributedPurity === 'impure' && !impureExpression) {
-			impureExpression = expression;
+function inferBodyPurityFromView(
+	checkResult: CheckResult,
+	body: ParseExpression[],
+	view: PurityView,
+): BodyPurity {
+	let purity: TypePurity = 'pure';
+	let unprovenExpression: PositionedExpression | undefined;
+
+	function contribute(contributedPurity: TypePurity, expression: PositionedExpression | undefined): void {
+		const joined = joinPurity(purity, contributedPurity);
+		// Steht die schwächste Stelle fest, zählt ihre erste.
+		if (joined !== purity) {
+			unprovenExpression = expression;
 		}
-		if (contributedPurity === 'unknown' && !fromOwnParameterCall) {
-			unknownOnlyFromOwnParameterCalls = false;
-		}
-		purity = joinPurity(purity, contributedPurity);
+		purity = joined;
 	}
 
 	function walk(expression: PositionedExpression): undefined {
@@ -5368,26 +5269,16 @@ export function inferBodyPurity(
 					contribute('pure', expression);
 				}
 				else {
-					const calleeType = getTypeInfo(checkResult, functionExpression) && resolveAlias(getTypeInfo(checkResult, functionExpression)!.type);
-					if (calleeType?.julType === 'parameterReference') {
-						// E1/E2: der eigene Parameter direkt aufzurufen ist bedingt rein - mit
-						// welchen Argumenten er später gerufen wird, entscheidet sich erst an der
-						// Aufrufstelle dieser Funktion (Schritt 4). Ein fremder (aus einer äußeren
-						// Funktion geschlossener) Parameter bleibt uneingeschränkt unentscheidbar.
-						const isOwnParameter = calleeType.functionRef === ownFunctionType;
-						contribute('unknown', expression, isOwnParameter);
-					}
-					else {
-						const argsType = joinReceiver(
-							getTypeInfo(checkResult, expression.prefixArgument)?.type,
-							getTypeInfo(checkResult, expression.arguments)?.type ?? builtinEmpty);
-						contribute(
-							getCallPurityInfo(
-								getTypeInfo(checkResult, functionExpression)?.type ?? builtinAny,
-								argsType,
-								ownFunctionType),
-							expression);
-					}
+					const calleeType = getTypeInfo(checkResult, functionExpression)?.type ?? builtinAny;
+					const argsType = joinReceiver(
+						getTypeInfo(checkResult, expression.prefixArgument)?.type,
+						getTypeInfo(checkResult, expression.arguments)?.type ?? builtinEmpty);
+					contribute(
+						getCallPurityInfo(calleeType, argsType, view),
+						// Ist das Aufgerufene keine Funktion, ist das schon gemeldet.
+						getCalleeChoices(calleeType).every(isFunctionType)
+							? expression
+							: undefined);
 				}
 				// Weitere Aufrufe können in den Argumentausdrücken stehen.
 				forEachChild(expression, walk);
@@ -5397,28 +5288,26 @@ export function inferBodyPurity(
 				// In die Zweig-Literale wird nicht abgestiegen - ihre Purity steht bereits an
 				// ihrem Typ, genau wie bei jedem anderen aufgerufenen Wert. Ein Zweig muss kein
 				// Literal sein, er kann auch eine Referenz auf eine Funktion sein.
-				const branchesPurity = expression.branches.reduce<Purity>((accumulated, branch) => {
+				expression.branches.forEach(branch => {
 					const branchType = getTypeInfo(checkResult, branch) && resolveAlias(getTypeInfo(checkResult, branch)!.type);
 					if (!branchType || !isFunctionType(branchType)) {
-						return joinPurity(accumulated, 'unknown');
+						contribute('unknown', undefined);
+						return;
 					}
-					// Ein Zweig-Literal, das nur deshalb unentscheidbar ist, weil es Parameter der
-					// umgebenden Funktion aufruft (an seinem eigenen Typ fremd, E2), ist für die
-					// umgebende Funktion bedingt rein: sein Rumpf wird aus ihrer Sicht noch einmal
-					// untersucht, dort sind diese Parameter die eigenen.
+					// Gemeldet wird die Stelle im Zweig, nicht der ganze Zweig.
 					if (branch.type === 'functionLiteral' && branchType.purity === 'unknown') {
-						const branchBodyPurity = inferBodyPurity(checkResult, branch.body, ownFunctionType);
-						contribute(
-							branchBodyPurity.purity,
-							branchBodyPurity.impureExpression ?? branch,
-							branchBodyPurity.unknownOnlyFromOwnParameterCalls);
-						return accumulated;
+						const branchBodyPurity = inferBodyPurityFromView(checkResult, branch.body, view);
+						contribute(branchBodyPurity.purity, branchBodyPurity.unprovenExpression);
+						return;
 					}
-					// Mit welchen Argumenten der getroffene Zweig gerufen wird, ist hier nicht
-					// bekannt - eine bedingt reine Funktion zählt wie bei getArgumentPurity als 'unknown'.
-					return joinPurity(accumulated, branchType.purity === 'pureIfArgsPure' ? 'unknown' : branchType.purity);
-				}, 'pure');
-				contribute(branchesPurity, expression);
+					// Jeder Zweig wird mit dem verzweigten Wert gerufen.
+					contribute(
+						getCallPurityInfo(
+							branchType,
+							getTypeInfo(checkResult, expression.args)?.type ?? builtinAny,
+							view),
+						branch);
+				});
 				if (expression.args) {
 					walk(expression.args);
 				}
@@ -5438,7 +5327,7 @@ export function inferBodyPurity(
 	}
 
 	body.forEach(walk);
-	return { purity, impureExpression, unknownOnlyFromOwnParameterCalls };
+	return { purity, unprovenExpression };
 }
 
 /**

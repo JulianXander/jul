@@ -134,11 +134,17 @@ Bei einem Function Literal (mit Rumpf) bestimmt der Rumpf die Purity, wenn der P
 `:>` geschrieben ist: lässt er sich als pure beweisen, gilt `->`; lässt er sich als unrein beweisen,
 gilt `~>`; ruft er nur deshalb unentscheidbar etwas auf, weil er einen eigenen funktionswertigen
 Parameter aufruft, gilt die Argument-Regel von oben. Ein geschriebenes `->` muss zum Rumpf passen —
-ruft er nachweislich etwas Unreines auf, ist das ein Fehler (JUL5101); ist er nur wegen eines
-eigenen Parameters unentscheidbar, wird das geschriebene `->` ohne Fehler auf die Argument-Regel
+lässt er sich nicht als pure beweisen, ist das ein Fehler (JUL5101); hängt es nur an einem eigenen
+funktionswertigen Parameter, wird das geschriebene `->` ohne Fehler auf die Argument-Regel
 herabgesetzt (angezeigt als `:>`). `~>` gilt dagegen immer wie geschrieben, unabhängig vom Rumpf.
 Bei einem Function Type Literal (ohne Rumpf, z. B. an einem Parameter) gibt es keinen Rumpf zu
-prüfen — dort gilt der Pfeil unverändert als Zusicherung.
+prüfen — dort gilt der Pfeil unverändert als Zusicherung, und nur eine beweisbar reine Funktion passt auf `->`.
+Auf `:>` und `~>` passt jede.
+```
+PureFunction = (x: Integer) -> Integer
+double: PureFunction = (x: Integer) => x.multiply(2)
+logged: PureFunction = (x: Integer) ~> Integer => x   # Fehler: nicht beweisbar rein
+```
 ```
 myAdd = (a: Integer b: Integer) -> Integer => a.add(b)
 logAndReturn = (value: Any) ~> Any =>

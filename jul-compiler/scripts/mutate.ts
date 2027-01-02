@@ -280,7 +280,7 @@ function sample<T>(items: readonly T[], count: number, random: () => number): T[
 //#region Testläufe
 
 /**
- * Eine Kopie von Compiler und Beispielen (der Checker-Snapshot liest sie). Sie liegt unterhalb von
+ * Eine Kopie von Compiler, Beispielen und Bibliotheken (der Checker-Snapshot liest sie). Sie liegt unterhalb von
  * jul-compiler, damit Node dessen node_modules findet.
  */
 function createWorkingCopy(index: number, files: readonly string[]): string {
@@ -354,7 +354,7 @@ async function main(): Promise<void> {
 	}
 
 	rmSync(workFolder, { recursive: true, force: true });
-	const files = listFiles('jul-compiler', 'jul-examples');
+	const files = listFiles('jul-compiler', 'jul-examples', 'jul-libraries');
 	const folders = Array.from({ length: Math.min(options.workers, queue.length) }, (_, index) =>
 		createWorkingCopy(index, files));
 	try {

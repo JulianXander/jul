@@ -13,11 +13,11 @@ hängt am vierten Zustand, nicht an `->` selbst — `->` heißt durchgehend „u
 übergeben wird" und ignoriert die Argumente. `typeToString` zeigt den geschriebenen bzw.
 abgeleiteten Pfeil.
 
-Ein Rumpf, der nur deshalb unentscheidbar ist, weil er einen eigenen funktionswertigen Parameter
-aufruft, wird nicht als `unknown` eingestuft, sondern als `pureIfArgsPure` — Nutzer-HOFs können
-damit rein werden, sofern sie tatsächlich nur eigene Parameter aufrufen. Das gilt auch, wenn der
-Aufruf in einem Zweig des Branchings steht: Der Rumpf des Zweig-Literals wird dann aus Sicht der
-umgebenden Funktion untersucht, in der die Parameter die eigenen sind. Fixpunkt-Iteration braucht
+Was aus einem eigenen Parameter stammt (er selbst, ein Feld, auch verengt) und laut Typ eine unreine Funktion sein
+kann, macht einen Rumpf `pureIfArgsPure`, ob er es aufruft oder weitergibt. Ein Literal im Rumpf, das einen Parameter
+der umgebenden Funktion aufruft, ist an seinem eigenen Typ `unknown`, aus Sicht der umgebenden Funktion aber ebenfalls
+bedingt rein (`PurityView`). `Any` gilt beim Weitergeben als rein: Aufrufen kann es niemand, und wer es erst zu einer
+Funktion verengt, ist selbst `unknown`. Nur eine TS-Funktion mit `any` darf es aufrufen. Fixpunkt-Iteration braucht
 die Inferenz nicht: gegenseitige Rekursion gibt es außerhalb der core-lib nicht (Vorwärtsreferenzen
 sind `JUL3202`), und für direkte Selbstrekursion genügt eine optimistische Annahme in einem
 Durchlauf.
@@ -42,10 +42,8 @@ sondern auch Nutzerfunktionen: `tryBuildCallable` emittiert das Funktionsliteral
 globales Budget pro Check-Lauf (`resetFoldBudget`), das ein erschöpftes Budget still in „nicht
 gefaltet" übersetzt, ohne Diagnose.
 
-Bewusst nicht enthalten: **keine Durchsetzung von Purity in der Zuweisbarkeit** — `pure` ist Anzeige
-und Faltungsbedingung, keine Anforderung, die einen Aufruf ablehnen könnte. Eine unreine Funktion passt also auf einen
-Parameter `(x: Integer) -> Integer`. Geprüft am 28.12.2026: Der Emitter führt solche Aufrufe trotzdem alle aus, auch wenn
-ihr Ergebnis ungenutzt oder ein Literaltyp ist.
+**Die Zuweisbarkeit setzt `->` durch** ([entscheidungen.md](../entscheidungen.md), „`->` ist eine geprüfte Zusage“): Auf `->`
+passt nur beweisbar Reines, `:>` und `~>` nehmen jede Funktion.
 
 ## Offen
 
@@ -57,23 +55,15 @@ nur an zwei Stellen einzeln nachgemessen (`regex`: nicht hostabhängig; Umrechnu
 Nicht durchgesehen: alles andere Datums- und Zahlformatierende (`toIsoDateText` u. Ä.), das an
 Zeitzone, ICU-Daten oder Node-Version der Build-Maschine hängen könnte.
 
-### Eigener Parameter in verschachteltem Literal
+### Bedingt reine Funktion als Argument
 
-Ein Zweig im Branching, der nur deshalb `unknown` ist, weil er Parameter der umschließenden
-Funktion aufruft, macht diese `pureIfArgsPure`. Beispiel: `jul-examples/core-lib/aggregate`, dort
-faltet `sumRecursive` damit. Zwei Lücken bleiben:
+Mit welchen Argumenten eine bedingt reine Funktion gerufen wird, ist an der Übergabestelle unbekannt, sie zählt dort als
+`unknown`. `f = (callbacks: List(F)) -> Any => callbacks.map((callback) => callback(1))` meldet deshalb JUL5101, obwohl `f`
+bedingt rein ist. Der Ausweg ist `:>`. Lösen ließe es sich über die Parametertypen des Callbacks in der Signatur von `map`.
 
-- Ein Zweig, der selbst `pureIfArgsPure` ist, zählt im Branching weiter als `unknown`, weil
-  unbekannt ist, mit welchen Argumenten der getroffene Zweig gerufen wird.
-- Der Aufstieg gilt nur für Zweig-Literale unmittelbar im Branching. Ein Callback, der erst in
-  einem weiter verschachtelten Literal gerufen wird, bleibt für die äußere Funktion `unknown`.
-  Zu klären ist, ob E2 dort absichtlich so streng ist.
+## Ausblick: `->` an Callbacks der core-lib
 
-## Ausblick: echte Durchsetzung
-
-Bisher entschieden gegen Durchsetzung: Constant Folding braucht nur eine Auskunft „beweisbar pure
-ja/nein", keine Zurückweisung nicht-pure Argumente. Denkbare spätere Konsumenten, für die eine echte
-`->`-Anforderung einen Mehrwert hätte, der über Auskunft hinausgeht:
+Die core-lib verlangt bisher nirgends einen reinen Callback. Kandidaten, bei denen `->` mehr wäre als eine Auskunft:
 
 - **Ein künftiges `memoize`**: Caching ist falsch, wenn die gecachte Funktion nicht bei gleichen
   Argumenten immer dasselbe liefert — hier wäre Durchsetzung, nicht nur Anzeige, der Punkt.
@@ -90,11 +80,9 @@ ja/nein", keine Zurückweisung nicht-pure Argumente. Denkbare spätere Konsument
 - **Künftige Parallelisierung von `map`/`filter`**: Reihenfolge-/Zeitpunkt-Unabhängigkeit der
   Callbacks wäre Voraussetzung für Korrektheit bei nebenläufiger Ausführung.
 
-Erst mit Durchsetzung würde auch ein Purity-Polymorphismus in der Signatur (Koka-artig) nötig.
-
 **Ausdrücklicher Gegeneinwand, der vor einer Einführung berücksichtigt werden muss:** eine `->`-Pflicht
 an diesen Positionen verbietet auch das gängige Debugging-Pattern, testweise `log` in `predicate`,
 `getKey` oder eine Vergleichsfunktion einzusetzen. Eine pauschale Durchsetzung an all diesen Stellen
-hätte also einen realen Ergonomie-Preis. Falls Durchsetzung je verfolgt wird, eher gezielt/opt-in an
+hätte also einen realen Ergonomie-Preis. Deshalb eher gezielt/opt-in an
 einzelnen, sorgfältig ausgewählten Stellen (z. B. nur `memoize`) statt als allgemeine Regel für alle
 Callback-Parameter.

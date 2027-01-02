@@ -6844,6 +6844,261 @@ function isLiteralType(type: ResolvedType): boolean {
 	}
 }
 
+//#region Reinheit
+
+const purityOrder: readonly TypePurity[] = ['pure', 'pureIfArgsPure', 'unknown', 'impure'];
+
+/**
+ * Der schwächste Beitrag gewinnt: pure < pureIfArgsPure < unknown < impure. In einem Rumpf heißt pureIfArgsPure: rein,
+ * sofern das rein ist, was die Funktion selbst übergeben bekommt.
+ */
+export function joinPurity(first: TypePurity, second: TypePurity): TypePurity {
+	return purityOrder.indexOf(first) < purityOrder.indexOf(second)
+		? second
+		: first;
+}
+
+/** Die Funktion, deren Rumpf gerade untersucht wird. */
+export interface PurityView {
+	readonly ownIdentity: FunctionIdentity;
+	/**
+	 * Ein Funktionstyp, dessen Reinheit allein nicht entscheidbar ist, aus Sicht dieser Funktion: Ruft ein
+	 * Literal in ihrem Rumpf einen ihrer Parameter auf, ist es hier bedingt rein.
+	 */
+	readonly getUndecidedPurity: (functionType: CompileTimeFunctionType) => TypePurity;
+}
+
+/**
+ * Purity-Beitrag eines übergebenen Werts (Argument, Prefix-Argument oder ganze Argumentliste).
+ * view ist gesetzt, wenn innerhalb eines Rumpfes inferiert wird: Was aus einem eigenen Parameter
+ * stammt und unrein sein kann, ist dann bedingt rein, darüber entscheidet der Aufrufer. Was aus dem Parameter
+ * einer umgebenden Funktion stammt, ist 'unknown', ebenso alles ohne diesen Kontext (Faltung).
+ */
+export function getArgumentPurity(
+	rawArgType: CompileTimeType,
+	view: PurityView | undefined,
+	isAnyCallable = false,
+): TypePurity {
+	return getPurityOfPassedType(rawArgType, { view: view, isAnyCallable: isAnyCallable }, new Set());
+}
+
+interface PassedContext {
+	readonly view: PurityView | undefined;
+	/**
+	 * Einen Wert vom Typ Any ruft in JUL niemand auf, und wer ihn erst zur Funktion verengt, ist selbst nicht
+	 * bedingt rein (isPartOfOwnParameter). TypeScript darf ihn aufrufen.
+	 */
+	readonly isAnyCallable: boolean;
+}
+
+/**
+ * visited: die schon betrachteten Typen. Ein rekursiver Record (Tree mit einem Feld Or([] Tree)) enthält sich selbst,
+ * die Wiederholung trägt nichts Neues bei und zählt deshalb als rein.
+ */
+function getPurityOfPassedType(
+	rawArgType: CompileTimeType,
+	context: PassedContext,
+	visited: Set<CompileTimeType>,
+): TypePurity {
+	const argType = resolveAlias(rawArgType);
+	if (isFunctionType(argType)) {
+		// Mit welchen Argumenten eine bedingt reine Funktion später gerufen wird, ist an der
+		// Übergabestelle nicht bekannt - sie zählt hier wie 'unknown'.
+		return argType.purity === 'pureIfArgsPure'
+			? 'unknown'
+			: getFunctionPurity(argType, context.view);
+	}
+	if (argType.julType === 'parameterReference') {
+		// Nicht pauschal unentscheidbar, sondern nur so weit, wie der deklarierte Typ überhaupt eine
+		// Funktion sein kann - ein Integer ist nie aufrufbar und kann die Weitergabe nicht unrein machen.
+		const declaredType = getParameterUpperBound(argType);
+		return limitToOwnParameter(
+			declaredType && declaredType !== argType
+				? getPurityOfPassedType(declaredType, context, visited)
+				: getAnyPurity(context),
+			argType,
+			context.view);
+	}
+	// Ein Schnitt ist höchstens so groß wie sein kleinster Teil: kann ein Teil keine Funktion
+	// sein, kann es der ganze Schnitt nicht. Deshalb genügt hier ein reiner Teil - anders als bei
+	// der Vereinigung unten, wo jeder Teil möglich ist und deshalb jeder rein sein muss.
+	// Ohne diesen Abstieg fällt schon ein verengter Parameter durch (im branch steht statt `a`
+	// der genarrowte Typ `And(a Not(0))`).
+	// Jeder Teil bekommt seine eigene Kopie von visited: Was ein Teil schon gesehen hat, zählt sonst im
+	// nächsten als rein, obwohl das Ergebnis des ersten hier verfallen kann.
+	if (argType.julType === 'and') {
+		const purities = argType.ChoiceTypes.map(choiceType =>
+			getPurityOfPassedType(choiceType, context, new Set(visited)));
+		return purities.find(purity => purity === 'pure')
+			?? purities.find(purity => purity === 'pureIfArgsPure')
+			?? 'unknown';
+	}
+	if (argType.julType === 'or') {
+		return argType.ChoiceTypes.reduce<TypePurity>(
+			(purity, choiceType) => joinPurity(purity, getPurityOfPassedType(choiceType, context, visited)),
+			'pure');
+	}
+	if (isTupleType(argType)) {
+		if (visited.has(argType)) {
+			return 'pure';
+		}
+		visited.add(argType);
+		return argType.ElementTypes.reduce<TypePurity>(
+			(purity, elementType) => joinPurity(purity, getPurityOfPassedType(elementType, context, visited)),
+			'pure');
+	}
+	// Eine Liste oder ein Dictionary enthält nur dann Funktionen, wenn es ihr Elementtyp zulässt.
+	if (argType.julType === 'list' || argType.julType === 'dictionary') {
+		if (visited.has(argType)) {
+			return 'pure';
+		}
+		visited.add(argType);
+		return getPurityOfPassedType(argType.ElementType, context, visited);
+	}
+	if (isDictionaryLiteralType(argType)) {
+		if (visited.has(argType)) {
+			return 'pure';
+		}
+		visited.add(argType);
+		return Object.values(argType.FieldTypes).reduce<TypePurity>(
+			(purity, fieldType) => joinPurity(purity, getPurityOfPassedType(fieldType, context, visited)),
+			'pure');
+	}
+	switch (argType.julType) {
+		case 'empty':
+		case 'integer':
+		case 'integerLiteral':
+		case 'float':
+		case 'floatLiteral':
+		case 'fraction':
+		case 'decimal':
+		case 'fractionLiteral':
+		case 'text':
+		case 'textLiteral':
+		case 'boolean':
+		case 'booleanLiteral':
+		case 'date':
+		case 'blob':
+		case 'error':
+		case 'regex':
+		// Zahlenbereiche und Rechenergebnisse sind Zahlen.
+		case 'bound':
+		case 'lengthOf':
+		// Schlüssel sind Text oder Index.
+		case 'keyOf':
+		case 'add':
+		case 'subtract':
+		case 'floatResult':
+		case 'never':
+		// Gemeldet ist der Fehler schon.
+		case 'invalid':
+			return 'pure';
+		// Ein Typ als Wert (Integer in aggregate(values Integer ...)) ist ein Beschreibungsobjekt und
+		// nicht aufrufbar, die Weitergabe kann nichts Unreines auslösen.
+		case 'typeOf':
+			return 'pure';
+		case 'any':
+		case 'not':
+			return getAnyPurity(context);
+		// Abgeleitete Typen (Feldzugriff, KeyOf, MapElements): Was sie sein können, sagt ihre Schranke.
+		default: {
+			const bound = getResolvedUpperBound(argType);
+			if (bound === argType || visited.has(argType)) {
+				return 'unknown';
+			}
+			visited.add(argType);
+			return limitToOwnParameter(getPurityOfPassedType(bound, context, visited), argType, context.view);
+		}
+	}
+}
+
+function getAnyPurity({ isAnyCallable }: PassedContext): TypePurity {
+	return isAnyCallable
+		? 'unknown'
+		: 'pure';
+}
+
+export function getFunctionPurity(functionType: CompileTimeFunctionType, view: PurityView | undefined): TypePurity {
+	return functionType.purity === 'unknown' && view
+		? view.getUndecidedPurity(functionType)
+		: functionType.purity;
+}
+
+/** purity ist die des Werts laut seiner Schranke. Ob ein Wert aus einem eigenen Parameter rein ist, entscheidet der Aufrufer. */
+export function limitToOwnParameter(
+	purity: TypePurity,
+	valueType: CompileTimeType,
+	view: PurityView | undefined,
+): TypePurity {
+	return purity !== 'pure' && view && isPartOfOwnParameter(valueType, view.ownIdentity)
+		? 'pureIfArgsPure'
+		: purity;
+}
+
+/**
+ * Ist der Wert ein eigener Parameter, eines seiner Felder oder Elemente, auch verengt? Nur solche Werte sieht der Aufrufer
+ * an seinem Argument (getArgumentPurity). Was ein Callback zurückgibt, gehört nicht dazu, und auch kein Parameter, der laut
+ * Typ keine Funktion enthält (Any, das erst ein Zweig verengt): Dort sucht der Aufrufer keine.
+ */
+function isPartOfOwnParameter(rawType: CompileTimeType, ownIdentity: FunctionIdentity): boolean {
+	const type = resolveAlias(rawType);
+	switch (type.julType) {
+		case 'parameterReference':
+			return type.functionRef === ownIdentity
+				&& getArgumentPurity(getParameterUpperBound(type) ?? builtinAny, undefined) !== 'pure';
+		case 'access':
+			return (type.key === 'ElementType' || typeof type.key !== 'string' || !typePropertyNames.has(type.key))
+				&& isPartOfOwnParameter(type.source, ownIdentity);
+		case 'and':
+			return type.ChoiceTypes.some(choiceType => isPartOfOwnParameter(choiceType, ownIdentity));
+		default:
+			return false;
+	}
+}
+
+/**
+ * Ist alles rein, was die Funktion laut ihren Parametertypen übergeben bekommt? isAnyCallable wie bei
+ * getArgumentPurity.
+ */
+export function getsOnlyPureArguments(rawParamsType: CompileTimeType, isAnyCallable: boolean): boolean {
+	const paramsType = asParametersType(resolveAlias(rawParamsType));
+	if (!paramsType) {
+		return false;
+	}
+	const parameters = paramsType.rest
+		? [...paramsType.singleNames, paramsType.rest]
+		: paramsType.singleNames;
+	return parameters.every(parameter =>
+		getArgumentPurity(parameter.type ?? builtinAny, undefined, isAnyCallable) === 'pure');
+}
+
+/** Je Signatur gemerkt, gefragt wird bei jedem Aufruf einer bedingt reinen Funktion. */
+const callsAnyCache = new WeakMap<CompileTimeType, boolean>();
+
+/**
+ * Kann eine bedingt reine Funktion auch Any aufrufen? Bedingt rein ohne einen Callback in der Signatur ist nur eine
+ * Funktion aus TypeScript.
+ */
+export function canCallAny(functionType: CompileTimeFunctionType): boolean {
+	const known = callsAnyCache.get(functionType.ParamsType);
+	if (known !== undefined) {
+		return known;
+	}
+	const callsAny = getsOnlyPureArguments(functionType.ParamsType, false);
+	callsAnyCache.set(functionType.ParamsType, callsAny);
+	return callsAny;
+}
+
+/**
+ * Verspricht die Funktion, was -> am Ziel zusagt? Eine bedingt reine genügt, wenn ihr das Ziel nur Reines übergibt.
+ */
+function isProvenPure(functionType: CompileTimeFunctionType, targetParamsType: CompileTimeType): boolean {
+	return functionType.purity === 'pure'
+		|| (functionType.purity === 'pureIfArgsPure' && getsOnlyPureArguments(targetParamsType, canCallAny(functionType)));
+}
+
+//#endregion Reinheit
+
 // 'unknown', 'impure' und 'pureIfArgsPure' fallen zusammen, weil kein Algorithmus sie
 // unterscheidet - sonst bekäme createNormalizedUnionType eine zweite künstliche Trennung.
 function effectivePurity(purity: TypePurity): 'pure' | 'notPure' {
@@ -9640,6 +9895,15 @@ function checkAssignabilityByStructure(
 					assignable: 'no',
 					error: new TypeError(() =>
 						`Invalid return value\n${indentLines(typeErrorToString(returnAssignability.error))}`),
+				};
+			}
+			// -> sagt zu, dass der Aufruf rein ist. :> und ~> sagen nichts zu und nehmen jede Funktion.
+			if (targetType.purity === 'pure'
+				&& !isProvenPure(sourceType, targetType.ParamsType)) {
+				return {
+					assignable: 'no',
+					error: new TypeError(() =>
+						`Can not assign ${typeToString(sourceType, 0, 0, true)} to ${typeToString(targetType, 0, 1)}.\n${indentLines('The function is not proven to be pure.')}`),
 				};
 			}
 			if (paramsAssignability.assignable === 'unknown'

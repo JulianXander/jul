@@ -445,11 +445,7 @@ export enum ErrorCode {
 	paramsTypeIsNotCollection = 5003,
 	argumentTypeMismatch = 5050,
 	returnTypeMismatch = 5100,
-	/**
-	 * Ein geschriebenes `->` (rein), dem der inferierte Rumpf nachweislich widerspricht
-	 * (docs/pure-inference-umsetzung.md). Nur der echte Widerspruch wird gemeldet - ein nicht
-	 * beweisbar reiner Rumpf ist nicht dasselbe wie ein beweisbar unreiner.
-	 */
+	/** Ein Funktionsliteral mit -> ruft etwas auf, das nicht beweisbar rein ist. Gemeldet an der Aufrufstelle. */
 	purityMismatch = 5101,
 	branchIsNotFunction = 5150,
 	valueIsNotFunction = 5151,
