@@ -83,7 +83,7 @@ Zeile kommt in den Commit mit dem Fix.
 
 - **commit:** `-` heißt: derselbe Commit wie die Zeile (`git blame`). Nur Nachträge nennen einen Hash.
 - **bereich:** `parser`, `checker`, `emitter` (auch `lowering/`), `runtime`, `cli` (auch `project/`), `language-server`,
-  `extension`, `werkzeuge`
+  `extension`, `homepage`, `werkzeuge`
 - **fund:** was den Fehler gefunden hat. `typecheck`, `suite`, `properties`, `soundness`, `fuzzer`, `mutation`, `gate` (ein
   anderes Gate oder dessen Einführung), `vergleich` (`compare-emitted`, `compare-native`, LSP-Snapshot), `review` (gezieltes Durchsehen, auch
   ein Audit), `projekt` (`jul-examples`, yugioh), `nutzer`, `zufall` (beim Bauen von etwas anderem). `unbekannt` gibt es
@@ -127,7 +127,7 @@ der Bereiche und nur bei gleicher Stichprobengröße.
 - **`testProperty`:** Ob der Checker nur erzeugbare Typen zulässt, vergleicht `generatable-type.test.ts` mit dem Generator, ob erzeugte
   Werte zum Typ passen, prüft ein Property-Test in `test-runtime.test.ts`. Im Playground läuft `testProperty` nur in der Probe von
   `check-browser`, nicht in einem echten Browser.
-- **Extension und Skripte der Homepage:** keine Tests, nur `tsc` prüft die Extension. Nach dem Umzug der CLI in einen anderen
+- **Extension und Homepage (Skripte und Oberfläche des Playgrounds):** keine Tests, nur `tsc` prüft die Extension. Nach dem Umzug der CLI in einen anderen
   Ordner fand der Test Explorer sie unter Windows deshalb unbemerkt nicht mehr. Der Pfad kommt jetzt aus `bin` in der
   `package.json` des Compilers.
 - **Performance:** Ohne Uhr geprüft wird nur der Checker (Zähler-Gate). Werden Parser, Emitter, Runtime oder

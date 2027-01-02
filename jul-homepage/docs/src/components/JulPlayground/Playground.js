@@ -114,7 +114,15 @@ export default function Playground({ files }) {
 			const updateHeight = () => {
 				container.style.height = `${Math.min(maxEditorHeight, editor.getContentHeight())}px`;
 			};
-			editor.onDidContentSizeChange(updateHeight);
+			// Erst im nächsten Frame: Beim Verkleinern des Fensters meldet Monaco die neue Höhe (der
+			// horizontale Scrollbalken kommt dazu) aus seinem ResizeObserver auf diesen Container. Ihn
+			// dort zu ändern, löst „ResizeObserver loop completed with undelivered notifications“ aus.
+			let heightFrame;
+			editor.onDidContentSizeChange(() => {
+				cancelAnimationFrame(heightFrame);
+				heightFrame = requestAnimationFrame(updateHeight);
+			});
+			editor.onDidDispose(() => cancelAnimationFrame(heightFrame));
 			updateHeight();
 			return editor;
 		});

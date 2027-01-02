@@ -5,17 +5,6 @@
 	-analysieren welche optimierungen andere sprachen machen und sinnvoll sind
 	-optimales memory layout ermitteln und mit der sprache erreichbar machen, am besten transparent oder automatisch
 
--docu seite stürzt ab beim window resizen
-ERROR
-ResizeObserver loop completed with undelivered notifications.
-handleError@webpack-internal:///./node_modules/webpack-dev-server/client/overlay.js:637:58
-createOverlay/<@webpack-internal:///./node_modules/webpack-dev-server/client/overlay.js:663:18
-ERROR
-ResizeObserver loop completed with undelivered notifications.
-handleError@webpack-internal:///./node_modules/webpack-dev-server/client/overlay.js:637:58
-createOverlay/<@webpack-internal:///./node_modules/webpack-dev-server/client/overlay.js:663:18
-
-
 -schranken-sicht vom typ getrennt (docs/entscheidungen.md, Schranken-Sicht vom Typ getrennt, Rumpf rigid geprüft), offen:
 	-signatur am aufruf (hover, signaturhilfe): ist das argument ein offener platzhalter des aufrufers, bleibt der parameter deklariert (values.filter(…) mit values: Or([] List(Text)) zeigt values: Or(Empty List(Any))). die projektion roh einzusetzen zeigte TypeOf(values)/ElementType an der parameterstelle, wo values das des aufrufers meint, nicht das des aufgerufenen
 	-marke UpperBoundView (docs/entscheidungen.md, Gespeicherte Sichten aufgelöst): ein feld eines zweigs aus getUpperBoundChoices trägt die marke nicht mehr. branch-dispatch liest daraus nur literalwerte, das bleibt disziplin
