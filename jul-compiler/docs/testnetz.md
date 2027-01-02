@@ -24,7 +24,7 @@ Language Servers zusammen, `typecheck` und `check-runtime-purity` laufen getrenn
 | Runtime-Abdeckung | eine exportierte Funktion der Runtime, die `runtime.test.ts` nicht aufruft, einen Export, den das erzeugte JS unter seinem Namen nicht findet, ein Builtin ohne Export, das der Checker trotzdem als Wert annimmt, und Parameternamen, die von der core-lib abweichen | in der Suite |
 | Namen der core-lib | Verstöße gegen die Regeln in `naming.md`: unbekanntes Verb, gebrochene Zusage, Abkürzung, Schreibweise, fehlendes `$` | in der Suite |
 | Reihenfolge der core-lib | einen Namen, der in `core-lib.jul` vor seiner Definition verwendet wird: Der Checker meldet das dort nicht, der Typ wird still `Any` und falsche Argumente fallen nicht mehr auf (`core-lib-order.test.ts`) | in der Suite |
-| Bench-Fixtures | eine Fixture von `bench-runtime`, die nicht mehr kompiliert oder etwas anderes liefert, ohne Messung | in der Suite |
+| Bench-Fixtures | eine Fixture von `bench-runtime`, die nicht mehr kompiliert, etwas anderes liefert oder sich nicht für native übersetzen lässt, ohne Messung | in der Suite |
 | Typprüfung | Typfehler im Compiler, ein `Ternary` als Wahrheitswert, unbenutzte Importe, Variablen und Parameter, ein `case`, das in den nächsten fällt | `npm run typecheck` |
 | Browser-Bündel | Node-Builtins in Code, der im Playground läuft | Teil von `build-all` |
 | Runtime-Reinheit | Seiteneffekte beim Laden, die das Tree-Shaking brechen | `npm run check-runtime-purity` |
@@ -49,6 +49,7 @@ Gate.
 | `npm run bench` | Sind Parser, Checker und Emitter auf yugioh langsamer geworden? | vor und nach einem Umbau daran |
 | `npm run bench-runtime` | Ist der erzeugte Code langsamer geworden? | vor und nach einem Umbau an Emitter oder Runtime |
 | `npm run bench-native` | Ist ein natives Programm langsamer geworden, und spielt es noch dieselben Partien wie unter Node? | vor und nach einem Umbau an `emitter/c/`, `lowering/` oder `runtime.c` |
+| `npm run bench-native-runtime` | Welche einzelne Operation ist nativ langsamer geworden, wie steht sie zu Node, und legt ein Aufruf mehr Speicher an? Die Fälle von `bench-runtime`, der Speicher ist bei jedem Lauf gleich | vor und nach einem Umbau an `emitter/c/`, `lowering/` oder `runtime.c` |
 | `npx tsx scripts/bench/bench-handwritten.ts` | Wie weit ist das erzeugte JS von handgeschriebenem entfernt? Ohne Protokoll, die Zahlen stehen in [sprachvergleich.md](sprachvergleich.md) | nach einem größeren Umbau an Emitter oder Runtime |
 | `npm run bench` in `jul-language-server` | Antwortet der Server langsamer? | vor und nach einem Umbau an Server oder Checker, nach `build-all` |
 | `jul-examples`, yugioh | Hält eine Änderung echten Projekten stand? | bei Änderungen an Parser, Checker oder Emitter |

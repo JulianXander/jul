@@ -50,7 +50,8 @@ Language Server aus `jul-compiler/out` und `jul-language-server/out` für ihre P
 
 `npm run bench -- --save --note "grund"` in `jul-compiler` (parse + check, emit) und in
 `jul-language-server` (Server-Latenzen), `npm run bench-runtime` für den erzeugten Code, `npm run bench-native` für native Programme
-(`engine-bench` von yugioh gegen Node, gut eine Minute, braucht Zig). Das `--`
+(`engine-bench` von yugioh gegen Node, gut eine Minute, braucht Zig), `npm run bench-native-runtime` für einzelne Operationen nativ samt angelegtem Speicher
+(die Fälle von `bench-runtime`, braucht Zig). Das `--`
 ist nötig, sonst erreicht `--save` das Skript nicht. **Vor und nach jedem Umbau** an Checker,
 Parser, Server, Emitter oder Runtime messen, mit `--save`: Es gibt keine CI, und einzelne Umbauten
 bleiben unter der Alarmschwelle und summieren sich trotzdem. Das Ziel ist `C:\Projects\privat\yugioh`,

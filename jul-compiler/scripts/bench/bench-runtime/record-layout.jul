@@ -1,0 +1,46 @@
+# Breite Records aus kleinen Werten, wie FieldState in yugioh: Hier zählt, wie viel Platz ein Feld braucht
+Attack = And(GreaterInteger(-1) LessInteger(100000))
+
+Unit = [
+	face: Or(§up§ §down§)
+	position: Or([] §attack§ §defense§)
+	atk: Attack
+	def: Attack
+	level: Or([] 1 2 3 4 5 6 7 8 9 10 11 12)
+	hasAttacked: Boolean
+	cannotAttack: Boolean
+	cannotBeTributed: Boolean
+	wasSummoned: Boolean
+	canChangePosition: Boolean
+	isLocked: Boolean
+	isNegated: Boolean
+	isProtected: Boolean
+	wasSet: Boolean
+	leavesPlay: Boolean
+]
+
+canAttack = (unit: Unit) =>
+	and(equal(unit/face §up§) equal(unit/position §attack§) not(unit/hasAttacked) not(unit/cannotAttack))
+
+# Nur lesen: vier kleine Felder je Record
+countAttackers = (units: List(Unit)) =>
+	units.filter((unit) => canAttack(unit)).length()
+
+# Nur lesen: ein Integer mit Grenzen je Record
+sumAttack = (units: List(Unit)) =>
+	units.aggregate(Integer initialValue = 0 (accumulator unit) => add(accumulator unit/atk))
+
+endTurn = (unit: Unit) :> Unit =>
+	[
+		...unit
+		hasAttacked = false
+		canChangePosition = true
+	]
+
+# Jeden Record mit zwei geänderten Feldern neu anlegen
+endTurns = (units: List(Unit)) =>
+	units.map((unit) => endTurn(unit)).length()
+
+# Integer mit Grenzen in einer Liste
+sumBounded = (values: List(Attack)) =>
+	values.aggregate(Integer initialValue = 0 (accumulator value) => add(accumulator value))

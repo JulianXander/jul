@@ -1,4 +1,4 @@
-import { join, resolve } from 'path';
+import { basename, join, resolve } from 'path';
 
 import { ParsedDocuments } from '../../src/checker/checker.js';
 import { getFileCheckResult } from '../../src/checker/check-result.js';
@@ -30,10 +30,10 @@ export interface BenchCase {
 	/** Name im Protokoll, wenn datei/funktion nicht eindeutig ist (dieselbe Funktion mit anderen Eingaben) */
 	label?: string;
 	/**
-	 * Zieht aus dem Ergebnis den Wert, der mit expected verglichen wird. Nötig, wenn die Funktion
+	 * Das Feld des Ergebnisses, das mit expected verglichen wird. Nötig, wenn die Funktion
 	 * bei jedem Aufruf ein neues Objekt liefert: das wäre nie identisch mit expected.
 	 */
-	select?: (result: any) => unknown;
+	resultField?: string;
 }
 
 const complexValue = {
@@ -90,6 +90,24 @@ const createGameLike = (turn: number) => ({
 	events: ['draw', 'summon'],
 	chain: [1],
 });
+// Wie die Monster auf dem Feld: jedes dritte ist verdeckt, jedes vierte hat schon angegriffen
+const createUnits = (count: number) => Array.from({ length: count }, (_, index) => ({
+	face: index % 3 ? 'up' : 'down',
+	position: index % 5 ? 'attack' : 'defense',
+	atk: 1000 + index * 100,
+	def: 1000,
+	level: index % 12 + 1,
+	hasAttacked: index % 4 === 0,
+	cannotAttack: false,
+	cannotBeTributed: false,
+	wasSummoned: index % 2 === 0,
+	canChangePosition: false,
+	isLocked: false,
+	isNegated: false,
+	isProtected: false,
+	wasSet: index % 3 === 0,
+	leavesPlay: false,
+}));
 // Gleiches Feld hp in vier Formen (andere Feldreihenfolge und andere Felder)
 const unitShapes = [
 	{ name: 'a', hp: 10, atk: 1 },
@@ -437,6 +455,34 @@ export const benchCases: BenchCase[] = [
 		calls: 1_000_000,
 	},
 	{
+		file: 'record-layout.jul',
+		functionName: 'countAttackers',
+		inputs: [createUnits(40)],
+		expected: [16],
+		calls: 50_000,
+	},
+	{
+		file: 'record-layout.jul',
+		functionName: 'sumAttack',
+		inputs: [createUnits(40)],
+		expected: [118_000],
+		calls: 100_000,
+	},
+	{
+		file: 'record-layout.jul',
+		functionName: 'endTurns',
+		inputs: [createUnits(40)],
+		expected: [40],
+		calls: 20_000,
+	},
+	{
+		file: 'record-layout.jul',
+		functionName: 'sumBounded',
+		inputs: [hundredIntegers],
+		expected: [5050],
+		calls: 100_000,
+	},
+	{
 		file: 'object-shapes.jul',
 		functionName: 'sumAtk',
 		inputs: [0, 1],
@@ -456,7 +502,7 @@ export const benchCases: BenchCase[] = [
 		label: 'json/small',
 		inputs: [smallJson],
 		expected: [7],
-		select: result => result.marker,
+		resultField: 'marker',
 		calls: 20_000,
 	},
 	{
@@ -465,7 +511,7 @@ export const benchCases: BenchCase[] = [
 		label: 'json/large',
 		inputs: [largeJson],
 		expected: [42],
-		select: result => result.marker,
+		resultField: 'marker',
 		calls: 50,
 	},
 	{
@@ -474,7 +520,7 @@ export const benchCases: BenchCase[] = [
 		label: 'json/texts',
 		inputs: [textJson],
 		expected: [3],
-		select: result => result.marker,
+		resultField: 'marker',
 		calls: 200,
 	},
 	// 20 Werte je Aufruf, der Aufbau der Streams ist mitgemessen
@@ -542,6 +588,17 @@ export const benchCases: BenchCase[] = [
 	},
 ];
 
+export function getCaseLabel({ file, functionName, label }: BenchCase): string {
+	return label ?? `${basename(file, '.jul')}/${functionName}`;
+}
+
+/** names: Dateinamen ohne .jul, ohne einen alle Fälle */
+export function selectCases(names: readonly string[]): BenchCase[] {
+	return names.length
+		? benchCases.filter(({ file }) => names.includes(basename(file, '.jul')))
+		: benchCases;
+}
+
 /** Der erzeugte Code einer Fixture mit dem Modul in $$m0 und die Namen, die er aus der Runtime braucht. */
 export function compileFixture(file: string): { js: string; runtimeNames: string[]; } {
 	const filePath = join(fixtureFolder, file);
@@ -561,15 +618,15 @@ export function compileFixture(file: string): { js: string; runtimeNames: string
 	});
 }
 
-/** Die Funktion eines Falls. Nur mit select ist sie eingewickelt, sonst misst der Bench den nackten Aufruf. */
+/** Die Funktion eines Falls. Nur mit resultField ist sie eingewickelt, sonst misst der Bench den nackten Aufruf. */
 export function getCaseFunction(benchCase: BenchCase, module: { [name: string]: unknown; }): (input: unknown) => unknown {
 	const fn = module[benchCase.functionName];
 	if (typeof fn !== 'function') {
 		throw new Error(`${benchCase.file}: ${benchCase.functionName} ist keine Funktion`);
 	}
-	const { select } = benchCase;
-	return select
-		? input => select(fn(input))
+	const { resultField } = benchCase;
+	return resultField
+		? input => fn(input)[resultField]
 		: fn as (input: unknown) => unknown;
 }
 

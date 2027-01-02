@@ -34,6 +34,7 @@
 		"bench-chart": "node scripts/bench/bench-chart.mjs",
 		"bench-runtime": "tsx scripts/bench/bench-runtime.ts",
 		"bench-native": "tsx scripts/bench/bench-native.ts",
+		"bench-native-runtime": "tsx scripts/bench/bench-native-runtime.ts",
 		"fuzz": "tsx scripts/fuzz.ts",
 		"mutate": "tsx scripts/mutate.ts",
 		"properties": "node --import=tsx --import=./test-setup.mjs scripts/properties.ts",

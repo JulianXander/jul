@@ -1,0 +1,13 @@
+# Implementiert in measure.c. Ruft function mit jeder Eingabe auf und vergleicht mit expected.
+# resultField: Verglichen wird dieses Feld des Ergebnisses statt des ganzen.
+measure = native(
+	(
+		label: Text
+		function: Any
+		inputs: List(Any)
+		expected: List(Any)
+		callCount: Integer
+		resultField: Or([] Text)
+	)
+		~> Empty
+)

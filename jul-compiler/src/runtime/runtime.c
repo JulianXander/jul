@@ -300,15 +300,33 @@ static _Noreturn void jul_unreachable(void) {
 #ifdef JUL_CHECK_LEAKS
 #define JUL_FREED INT64_C(-2)
 static int64_t jul_live_objects = 0;
+/* Wie oft das Programm Speicher verlangt hat und wie viel, auch wenn er aus einer Liste freier Plätze kam */
+static int64_t jul_allocation_count = 0;
+static int64_t jul_allocated_bytes = 0;
 static JulStream *jul_live_streams = NULL;
 #endif
 
-static void *jul_allocate_bytes(size_t size) {
+static void jul_count_allocation(size_t size) {
+#ifdef JUL_CHECK_LEAKS
+	jul_allocation_count++;
+	jul_allocated_bytes += (int64_t)size;
+#else
+	(void)size;
+#endif
+}
+
+static void *jul_allocate_from_system(size_t size) {
 	void *memory = malloc(size);
 	if (!memory) {
 		jul_abort_with("out of memory");
 	}
 	return memory;
+}
+
+/* Speicher, der kein Wert ist. Der Aufrufer gibt ihn mit free zurück. */
+static void *jul_allocate_bytes(size_t size) {
+	jul_count_allocation(size);
+	return jul_allocate_from_system(size);
 }
 
 /*
@@ -328,7 +346,7 @@ static JulObject *jul_allocate_memory(size_t size) {
 	size_t sizeClass = (size + JUL_SIZE_STEP - 1) / JUL_SIZE_STEP;
 	JulObject *object;
 	if (sizeClass >= JUL_SIZE_CLASS_COUNT) {
-		object = jul_allocate_bytes(size);
+		object = jul_allocate_from_system(size);
 		object->sizeClass = 0;
 		return object;
 	}
@@ -339,7 +357,7 @@ static JulObject *jul_allocate_memory(size_t size) {
 	}
 	size_t placeSize = sizeClass * JUL_SIZE_STEP;
 	if (jul_chunk_rest < placeSize) {
-		jul_chunk_position = jul_allocate_bytes(JUL_CHUNK_SIZE);
+		jul_chunk_position = jul_allocate_from_system(JUL_CHUNK_SIZE);
 		jul_chunk_rest = JUL_CHUNK_SIZE;
 	}
 	object = (JulObject *)jul_chunk_position;
@@ -360,6 +378,7 @@ static void jul_free_memory(JulObject *object) {
 
 /* Der erste Verweis gehört dem Aufrufer. */
 static void *jul_allocate(JulKind kind, size_t size) {
+	jul_count_allocation(size);
 	JulObject *object = jul_allocate_memory(size);
 	object->referenceCount = 1;
 	object->kind = kind;
@@ -1775,6 +1794,7 @@ static void jul_append(JulListBuilder *builder, JulValue element) {
 		size_t size = sizeof(JulList) + (size_t)capacity * sizeof(JulValue);
 		if (list && list->object.sizeClass == 0) {
 			/* Nur der Aufbau kennt die Liste, sie darf umziehen. */
+			jul_count_allocation(size);
 			list = realloc(list, size);
 			if (!list) {
 				jul_abort_with("out of memory");
